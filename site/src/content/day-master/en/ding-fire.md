@@ -1,13 +1,15 @@
 ---
-# S07 批次一草稿:published: false = 草稿,不进 dist;
-# 发布走 S07 逐批评审(published: true + reviewedBy + zh-hant 双腿同批)。
+# S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
 title: "Ding Fire Day Master (丁火)"
 description: "Ding Fire (丁火) is Yin Fire, pictured as a lamp — focused, attentive, lighting what is close at hand. How season, strength and its Ten-God pairs are read."
 slug: ding-fire
 lang: en
-updated: "2026-11-28"
-published: false
+updated: "2026-11-29"
+published: true
+reviewedBy:
+  date: "2026-11-29"
+  reviewer: "qingqingyu"
 vtext: "星火之明"
 stem: 丁
 element: 火
@@ -26,7 +28,7 @@ faq:
 
 In BaZi, your Day Master is the stem of the day you were born. It is the reference point: every other character in the chart is read as support, output, pressure or resource for it.
 
-Ding is the fourth of the ten Heavenly Stems and the Yin form of Fire. Classical texts picture it as the lamp or candle: a small, steady flame that lights what is close to it. Where [Bing Fire](/en/day-master/bing-fire) lights the whole field, Ding lights one desk — and reads every line on it.
+Ding is the fourth of the ten Heavenly Stems and the Yin form of Fire. Classical texts picture it as the lamp or candle: a small, steady flame that lights what is close to it. Where [Bing Fire](/en/day-master/bing-fire "future") lights the whole field, Ding lights one desk — and reads every line on it.
 
 ## 贰|Strengths and growth edges
 
@@ -59,18 +61,18 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin) [卯](/en/zodiac/mao) [辰](/en/zodiac/chen) | Wood feeds the lamp — steady fuel, good momentum. |
-| Summer | [巳](/en/zodiac/si) [午](/en/zodiac/wu) [未](/en/zodiac/wei) | Fire in season, but daylight is long — a small flame can get lost in it. Water moderates. |
-| Autumn | [申](/en/zodiac/shen) [酉](/en/zodiac/you) [戌](/en/zodiac/xu) | Out of season, the lamp burns over Metal — a wealth season, steady and productive. |
-| Winter | [亥](/en/zodiac/hai) [子](/en/zodiac/zi) [丑](/en/zodiac/chou) | Long nights give the lamp its work. It usually leans hardest on Wood — thick logs burn longer than kindling. |
+| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood feeds the lamp — steady fuel, good momentum. |
+| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire in season, but daylight is long — a small flame can get lost in it. Water moderates. |
+| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Out of season, the lamp burns over Metal — a wealth season, steady and productive. |
+| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Long nights give the lamp its work. It usually leans hardest on Wood — thick logs burn longer than kindling. |
 
 ## 肆|Strong vs. weak Ding Fire
 
-"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Ding usually benefits from outlets — Earth (expression) — and Water to keep the flame steady. A weak Ding usually benefits from Wood (resource) and Fire (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength).
+"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Ding usually benefits from outlets — Earth (expression) — and Water to keep the flame steady. A weak Ding usually benefits from Wood (resource) and Fire (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength "future").
 
 ## 伍|Ding Fire with the other Day Masters
 
-Seen from Ding, every other Day Master is one of the [Ten Gods](/en/ten-gods). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Ding, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
 
 <ul class="rel">
   <li><a href="/en/compatibility/ding-fire-and-jia-wood"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Direct Resource · 正印</span></a></li>
@@ -87,11 +89,11 @@ Seen from Ding, every other Day Master is one of the [Ten Gods](/en/ten-gods). T
 
 ## 陆|Work and study tendencies
 
-Ding tends to do well in depth over breadth: research, craft, analysis, care work, one-to-one roles where attention itself is the value. It tends to struggle in loud, high-churn visibility. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods) are strong in your chart — an [Eating God](/en/ten-gods/eating-god)-heavy Ding and a [Direct Officer](/en/ten-gods/direct-officer)-heavy Ding look very different at work.
+Ding tends to do well in depth over breadth: research, craft, analysis, care work, one-to-one roles where attention itself is the value. It tends to struggle in loud, high-churn visibility. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods "future") are strong in your chart — an [Eating God](/en/ten-gods/eating-god "future")-heavy Ding and a [Direct Officer](/en/ten-gods/direct-officer "future")-heavy Ding look very different at work.
 
 ## 柒|Reading Ding in your own chart
 
 1. Check the month branch. It sets the season — see the table above.
 2. Look for roots. Fire hidden in the branches (巳 午 寅 未 戌) gives Ding somewhere to stand.
 3. Count support vs. pressure. Wood and Fire support; Earth, Metal and Water spend or press.
-4. Then read the [Ten Gods](/en/ten-gods) — they say how that energy shows up.
+4. Then read the [Ten Gods](/en/ten-gods "future") — they say how that energy shows up.

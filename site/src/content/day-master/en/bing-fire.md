@@ -1,13 +1,15 @@
 ---
-# S07 批次一草稿:published: false = 草稿,不进 dist;
-# 发布走 S07 逐批评审(published: true + reviewedBy + zh-hant 双腿同批)。
+# S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
 title: "Bing Fire Day Master (丙火)"
 description: "Bing Fire (丙火) is Yang Fire, pictured as the sun — open, warm, giving light without asking for return. How its season, strength and Ten-God pairs are read."
 slug: bing-fire
 lang: en
-updated: "2026-11-28"
-published: false
+updated: "2026-11-29"
+published: true
+reviewedBy:
+  date: "2026-11-29"
+  reviewer: "qingqingyu"
 vtext: "日正中天"
 stem: 丙
 element: 火
@@ -26,7 +28,7 @@ faq:
 
 In BaZi, your Day Master is the stem of the day you were born. It is the reference point: every other character in the chart is read as support, output, pressure or resource for it.
 
-Bing is the third of the ten Heavenly Stems and the Yang form of Fire. Classical texts picture it as the sun: it shines over everything at once, openly, without asking who deserves it. Where [Ding Fire](/en/day-master/ding-fire) lights one desk, Bing lights the whole field.
+Bing is the third of the ten Heavenly Stems and the Yang form of Fire. Classical texts picture it as the sun: it shines over everything at once, openly, without asking who deserves it. Where [Ding Fire](/en/day-master/ding-fire "future") lights one desk, Bing lights the whole field.
 
 ## 贰|Strengths and growth edges
 
@@ -59,18 +61,18 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin) [卯](/en/zodiac/mao) [辰](/en/zodiac/chen) | Wood fuels Fire — the sun climbs; strong support, easy momentum. |
-| Summer | [巳](/en/zodiac/si) [午](/en/zodiac/wu) [未](/en/zodiac/wei) | Fire in season: full blaze. Often looks for Water to balance the heat — climate balance (调候). |
-| Autumn | [申](/en/zodiac/shen) [酉](/en/zodiac/you) [戌](/en/zodiac/xu) | Days shorten; the sun rides lower. Out of season, Fire turns to work on Metal — a wealth season. |
-| Winter | [亥](/en/zodiac/hai) [子](/en/zodiac/zi) [丑](/en/zodiac/chou) | Low arc, weakest season. Wood support usually matters most to keep the light. |
+| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood fuels Fire — the sun climbs; strong support, easy momentum. |
+| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire in season: full blaze. Often looks for Water to balance the heat — climate balance (调候). |
+| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Days shorten; the sun rides lower. Out of season, Fire turns to work on Metal — a wealth season. |
+| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Low arc, weakest season. Wood support usually matters most to keep the light. |
 
 ## 肆|Strong vs. weak Bing Fire
 
-"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Bing usually benefits from outlets — Earth (expression) — and Water to keep the heat balanced. A weak Bing usually benefits from Wood (resource) and Fire (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength).
+"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Bing usually benefits from outlets — Earth (expression) — and Water to keep the heat balanced. A weak Bing usually benefits from Wood (resource) and Fire (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength "future").
 
 ## 伍|Bing Fire with the other Day Masters
 
-Seen from Bing, every other Day Master is one of the [Ten Gods](/en/ten-gods). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Bing, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
 
 <ul class="rel">
   <li><a href="/en/compatibility/bing-fire-and-jia-wood"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Indirect Resource · 偏印</span></a></li>
@@ -87,11 +89,11 @@ Seen from Bing, every other Day Master is one of the [Ten Gods](/en/ten-gods). T
 
 ## 陆|Work and study tendencies
 
-Bing tends to do well where visibility and warmth are the job: leading, teaching, selling, hosting — anything with a stage. It tends to struggle in long anonymous back-office stretches. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods) are strong in your chart — an [Eating God](/en/ten-gods/eating-god)-heavy Bing and a [Seven Killings](/en/ten-gods/seven-killings)-heavy Bing look very different at work.
+Bing tends to do well where visibility and warmth are the job: leading, teaching, selling, hosting — anything with a stage. It tends to struggle in long anonymous back-office stretches. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods "future") are strong in your chart — an [Eating God](/en/ten-gods/eating-god "future")-heavy Bing and a [Seven Killings](/en/ten-gods/seven-killings "future")-heavy Bing look very different at work.
 
 ## 柒|Reading Bing in your own chart
 
 1. Check the month branch. It sets the season — see the table above.
 2. Look for roots. Fire hidden in the branches (巳 午 寅 未 戌) gives Bing somewhere to stand.
 3. Count support vs. pressure. Wood and Fire support; Earth, Metal and Water spend or press.
-4. Then read the [Ten Gods](/en/ten-gods) — they say how that energy shows up.
+4. Then read the [Ten Gods](/en/ten-gods "future") — they say how that energy shows up.

@@ -1,13 +1,15 @@
 ---
-# S07 批次一草稿:published: false = 草稿,不进 dist;
-# 发布走 S07 逐批评审(published: true + reviewedBy + zh-hant 双腿同批)。
+# S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
 title: "Yi Wood Day Master (乙木)"
 description: "Yi Wood (乙木) is the Yin form of Wood, a climbing vine — flexible, social, skilled at growing around obstacles. How its season, roots and Ten-God pairs are read."
 slug: yi-wood
 lang: en
-updated: "2026-11-28"
-published: false
+updated: "2026-11-29"
+published: true
+reviewedBy:
+  date: "2026-11-29"
+  reviewer: "qingqingyu"
 vtext: "藤蔓之柔"
 stem: 乙
 element: 木
@@ -26,7 +28,7 @@ faq:
 
 In BaZi, your Day Master is the stem of the day you were born. It is the reference point: every other character in the chart is read as support, output, pressure or resource for it.
 
-Yi is the second of the ten Heavenly Stems and the Yin form of Wood. Classical texts picture it as flowers, grass and the climbing vine: it grows by bending, not by standing. Where [Jia Wood](/en/day-master/jia-wood) holds its line, Yi finds a way around the obstacle.
+Yi is the second of the ten Heavenly Stems and the Yin form of Wood. Classical texts picture it as flowers, grass and the climbing vine: it grows by bending, not by standing. Where [Jia Wood](/en/day-master/jia-wood "future") holds its line, Yi finds a way around the obstacle.
 
 ## 贰|Strengths and growth edges
 
@@ -59,18 +61,18 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin) [卯](/en/zodiac/mao) [辰](/en/zodiac/chen) | Wood in season: fast, vigorous growth. Often looks for Metal to prune it and Fire to flower. |
-| Summer | [巳](/en/zodiac/si) [午](/en/zodiac/wu) [未](/en/zodiac/wei) | Heat dries the vine. Water becomes the key support — climate balance (调候). |
-| Autumn | [申](/en/zodiac/shen) [酉](/en/zodiac/you) [戌](/en/zodiac/xu) | Metal season cuts Wood, and a thin vine feels it sooner than a trunk. Water and Wood support tend to matter most. |
-| Winter | [亥](/en/zodiac/hai) [子](/en/zodiac/zi) [丑](/en/zodiac/chou) | Cold slows growth to a pause. Fire for warmth is usually the first need. |
+| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood in season: fast, vigorous growth. Often looks for Metal to prune it and Fire to flower. |
+| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Heat dries the vine. Water becomes the key support — climate balance (调候). |
+| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Metal season cuts Wood, and a thin vine feels it sooner than a trunk. Water and Wood support tend to matter most. |
+| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Cold slows growth to a pause. Fire for warmth is usually the first need. |
 
 ## 肆|Strong vs. weak Yi Wood
 
-"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Yi usually benefits from outlets — Fire (expression) and Metal (structure). A weak Yi usually benefits from Water (resource) and Wood (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength).
+"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Yi usually benefits from outlets — Fire (expression) and Metal (structure). A weak Yi usually benefits from Water (resource) and Wood (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength "future").
 
 ## 伍|Yi Wood with the other Day Masters
 
-Seen from Yi, every other Day Master is one of the [Ten Gods](/en/ten-gods). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Yi, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
 
 <ul class="rel">
   <li><a href="/en/compatibility/yi-wood-and-jia-wood"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Rob Wealth · 劫财</span></a></li>
@@ -87,11 +89,11 @@ Seen from Yi, every other Day Master is one of the [Ten Gods](/en/ten-gods). Thi
 
 ## 陆|Work and study tendencies
 
-Yi tends to do well where relationships and adaptability are the job: partnerships, client work, community-building, coordination — anywhere the plan shifts and reading the room wins. It tends to struggle in rigid lanes with no room to maneuver. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods) are strong in your chart — a [Hurting Officer](/en/ten-gods/hurting-officer)-heavy Yi and a [Direct Officer](/en/ten-gods/direct-officer)-heavy Yi look very different at work.
+Yi tends to do well where relationships and adaptability are the job: partnerships, client work, community-building, coordination — anywhere the plan shifts and reading the room wins. It tends to struggle in rigid lanes with no room to maneuver. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods "future") are strong in your chart — a [Hurting Officer](/en/ten-gods/hurting-officer "future")-heavy Yi and a [Direct Officer](/en/ten-gods/direct-officer "future")-heavy Yi look very different at work.
 
 ## 柒|Reading Yi in your own chart
 
 1. Check the month branch. It sets the season — see the table above.
 2. Look for roots. Wood hidden in the branches (寅 卯 亥 辰 未) gives Yi somewhere to stand.
 3. Count support vs. pressure. Water and Wood support; Fire, Earth and Metal spend or press.
-4. Then read the [Ten Gods](/en/ten-gods) — they say how that energy shows up.
+4. Then read the [Ten Gods](/en/ten-gods "future") — they say how that energy shows up.

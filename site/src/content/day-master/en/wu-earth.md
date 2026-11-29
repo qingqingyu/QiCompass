@@ -1,13 +1,15 @@
 ---
-# S07 批次一草稿:published: false = 草稿,不进 dist;
-# 发布走 S07 逐批评审(published: true + reviewedBy + zh-hant 双腿同批)。
+# S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
 title: "Wu Earth Day Master (戊土)"
 description: "Wu Earth (戊土) is Yang Earth, pictured as a mountain — stable, protective, slow to move and hard to shake. How season, strength and its pairs are read."
 slug: wu-earth
 lang: en
-updated: "2026-11-28"
-published: false
+updated: "2026-11-29"
+published: true
+reviewedBy:
+  date: "2026-11-29"
+  reviewer: "qingqingyu"
 vtext: "山岳之厚"
 stem: 戊
 element: 土
@@ -26,7 +28,7 @@ faq:
 
 In BaZi, your Day Master is the stem of the day you were born. It is the reference point: every other character in the chart is read as support, output, pressure or resource for it.
 
-Wu is the fifth of the ten Heavenly Stems and the Yang form of Earth. Classical texts picture it as the mountain: it carries weight, holds its outline through weather, and moves on a scale of seasons. Where [Ji Earth](/en/day-master/ji-earth) is soil things grow in, Wu is the ground they stand on.
+Wu is the fifth of the ten Heavenly Stems and the Yang form of Earth. Classical texts picture it as the mountain: it carries weight, holds its outline through weather, and moves on a scale of seasons. Where [Ji Earth](/en/day-master/ji-earth "future") is soil things grow in, Wu is the ground they stand on.
 
 ## 贰|Strengths and growth edges
 
@@ -59,20 +61,20 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin) [卯](/en/zodiac/mao) [辰](/en/zodiac/chen) | Wood presses on Earth — growing things break the soil. The busiest, most pressured season. |
-| Summer | [巳](/en/zodiac/si) [午](/en/zodiac/wu) [未](/en/zodiac/wei) | Fire feeds Earth — the strongest support. The mountain sits in full sun, solid and generous. |
-| Autumn | [申](/en/zodiac/shen) [酉](/en/zodiac/you) [戌](/en/zodiac/xu) | Earth drains into Metal — the mountain is quarried. Productive, but tiring. |
-| Winter | [亥](/en/zodiac/hai) [子](/en/zodiac/zi) [丑](/en/zodiac/chou) | Frozen ground. Fire for warmth is usually the first need. |
+| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood presses on Earth — growing things break the soil. The busiest, most pressured season. |
+| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire feeds Earth — the strongest support. The mountain sits in full sun, solid and generous. |
+| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Earth drains into Metal — the mountain is quarried. Productive, but tiring. |
+| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Frozen ground. Fire for warmth is usually the first need. |
 
-Earth also has four "own" months of its own — the last month of each season ([辰](/en/zodiac/chen) [未](/en/zodiac/wei) [戌](/en/zodiac/xu) [丑](/en/zodiac/chou)) — when it is at its fullest.
+Earth also has four "own" months of its own — the last month of each season ([辰](/en/zodiac/chen "future") [未](/en/zodiac/wei "future") [戌](/en/zodiac/xu "future") [丑](/en/zodiac/chou "future")) — when it is at its fullest.
 
 ## 肆|Strong vs. weak Wu Earth
 
-"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Wu usually benefits from outlets — Metal (expression) — and Wood to keep its shape, with Water as what it works toward. A weak Wu usually benefits from Fire (resource) and Earth (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength).
+"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Wu usually benefits from outlets — Metal (expression) — and Wood to keep its shape, with Water as what it works toward. A weak Wu usually benefits from Fire (resource) and Earth (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength "future").
 
 ## 伍|Wu Earth with the other Day Masters
 
-Seen from Wu, every other Day Master is one of the [Ten Gods](/en/ten-gods). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Wu, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
 
 <ul class="rel">
   <li><a href="/en/compatibility/wu-earth-and-jia-wood"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Seven Killings · 七杀</span></a></li>
@@ -89,11 +91,11 @@ Seen from Wu, every other Day Master is one of the [Ten Gods](/en/ten-gods). Thi
 
 ## 陆|Work and study tendencies
 
-Wu tends to do well where being the fixed point is the value: operations, infrastructure, trust-heavy long-cycle work, keeping large systems standing. It tends to struggle where the direction pivots weekly. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods) are strong in your chart — an [Eating God](/en/ten-gods/eating-god)-heavy Wu and a [Seven Killings](/en/ten-gods/seven-killings)-heavy Wu look very different at work.
+Wu tends to do well where being the fixed point is the value: operations, infrastructure, trust-heavy long-cycle work, keeping large systems standing. It tends to struggle where the direction pivots weekly. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods "future") are strong in your chart — an [Eating God](/en/ten-gods/eating-god "future")-heavy Wu and a [Seven Killings](/en/ten-gods/seven-killings "future")-heavy Wu look very different at work.
 
 ## 柒|Reading Wu in your own chart
 
 1. Check the month branch. It sets the season — see the table above.
 2. Look for roots. Earth stands in its own months (丑 辰 未 戌) and hides in 寅 巳 午 申 as well.
 3. Count support vs. pressure. Fire and Earth support; Metal, Water and Wood spend or press.
-4. Then read the [Ten Gods](/en/ten-gods) — they say how that energy shows up.
+4. Then read the [Ten Gods](/en/ten-gods "future") — they say how that energy shows up.

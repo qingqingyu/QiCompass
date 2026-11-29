@@ -1,13 +1,15 @@
 ---
-# 甲木日主页样张(S03 验收样张):published: false = 草稿,不进 dist;
-# 发布走 S07 批量评审(published: true + reviewedBy + zh-hant 双腿同批)。
+# 甲木日主页(S07 批次一已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
 title: "Jia Wood Day Master (甲木)"
 description: "Jia Wood (甲木) is BaZi's first day master: Yang Wood, a tall tree — upright, principled, slow to bend. What it describes, how season changes it, and its pairs."
 slug: jia-wood
 lang: en
-updated: "2026-11-27"
-published: false
+updated: "2026-11-29"
+published: true
+reviewedBy:
+  date: "2026-11-29"
+  reviewer: "qingqingyu"
 vtext: "参天之木"
 stem: 甲
 element: 木
@@ -26,7 +28,7 @@ faq:
 
 In BaZi, your Day Master is the stem of the day you were born. It is the reference point: every other character in the chart is read as support, output, pressure or resource for it.
 
-Jia is the first of the ten Heavenly Stems and the Yang form of Wood. Classical texts picture it as a great tree: rooted, upright, growing in one direction for a long time. Where [Yi Wood](/en/day-master/yi-wood) bends and climbs, Jia stands.
+Jia is the first of the ten Heavenly Stems and the Yang form of Wood. Classical texts picture it as a great tree: rooted, upright, growing in one direction for a long time. Where [Yi Wood](/en/day-master/yi-wood "future") bends and climbs, Jia stands.
 
 ## 贰|Strengths and growth edges
 
@@ -59,18 +61,18 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin) [卯](/en/zodiac/mao) [辰](/en/zodiac/chen) | Wood in season: strong and self-directed. Often looks for Metal to shape it and Fire to express it. |
-| Summer | [巳](/en/zodiac/si) [午](/en/zodiac/wu) [未](/en/zodiac/wei) | Heat drains the tree. Water becomes the key support — climate balance (调候). |
-| Autumn | [申](/en/zodiac/shen) [酉](/en/zodiac/you) [戌](/en/zodiac/xu) | Metal season presses on Wood. Water and Wood support tend to matter most. |
-| Winter | [亥](/en/zodiac/hai) [子](/en/zodiac/zi) [丑](/en/zodiac/chou) | Cold, wet roots. Fire for warmth is usually the first need. |
+| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood in season: strong and self-directed. Often looks for Metal to shape it and Fire to express it. |
+| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Heat drains the tree. Water becomes the key support — climate balance (调候). |
+| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Metal season presses on Wood. Water and Wood support tend to matter most. |
+| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Cold, wet roots. Fire for warmth is usually the first need. |
 
 ## 肆|Strong vs. weak Jia Wood
 
-"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Jia usually benefits from outlets — Fire (expression) and Metal (structure). A weak Jia usually benefits from Water (resource) and Wood (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength).
+"Strong" isn't better. It describes whether the Day Master has more support than pressure. A strong Jia usually benefits from outlets — Fire (expression) and Metal (structure). A weak Jia usually benefits from Water (resource) and Wood (peers). Strength is judged from season, roots in the branches, and visible support — here's the [full method](/en/guides/day-master-strength "future").
 
 ## 伍|Jia Wood with the other Day Masters
 
-Seen from Jia, every other Day Master is one of the [Ten Gods](/en/ten-gods). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Jia, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
 
 <ul class="rel">
   <li><a href="/en/compatibility/jia-wood-and-jia-wood"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Companion · 比肩</span></a></li>
@@ -87,11 +89,11 @@ Seen from Jia, every other Day Master is one of the [Ten Gods](/en/ten-gods). Th
 
 ## 陆|Work and study tendencies
 
-Jia tends to do well where growth is slow and visible: building something over years, teaching, planning, roles with a clear line of responsibility. It tends to struggle where direction changes weekly. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods) are strong in your chart — an [Eating God](/en/ten-gods/eating-god)-heavy Jia and an [Officer](/en/ten-gods/direct-officer)-heavy Jia look very different at work.
+Jia tends to do well where growth is slow and visible: building something over years, teaching, planning, roles with a clear line of responsibility. It tends to struggle where direction changes weekly. Which kind of work suits you depends on which [Ten Gods](/en/ten-gods "future") are strong in your chart — an [Eating God](/en/ten-gods/eating-god "future")-heavy Jia and an [Officer](/en/ten-gods/direct-officer "future")-heavy Jia look very different at work.
 
 ## 柒|Reading Jia in your own chart
 
 1. Check the month branch. It sets the season — see the table above.
 2. Look for roots. Wood hidden in the branches (寅 卯 亥 辰 未) gives Jia somewhere to stand.
 3. Count support vs. pressure. Water and Wood support; Fire, Earth and Metal spend or press.
-4. Then read the [Ten Gods](/en/ten-gods) — they say how that energy shows up.
+4. Then read the [Ten Gods](/en/ten-gods "future") — they say how that energy shows up.
