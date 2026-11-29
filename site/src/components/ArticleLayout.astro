@@ -521,7 +521,10 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
     font-size: 18px;
     white-space: nowrap;
   }
-  .prose :global(td a) {
+  .prose :global(td a),
+  /* 灰链降级 span 同款(S07:rehype-gray-links 把不可达 td 链接降为
+     span.not-launched,zh 大字形态不随降级丢失) */
+  .prose :global(td span.not-launched) {
     font-family: var(--f-zh);
     font-size: 19px;
   }
@@ -530,7 +533,10 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
     padding: 0;
     margin: 8px 0 0;
   }
-  .prose :global(.rel a) {
+  .prose :global(.rel a),
+  /* 灰链降级 span 同款(S07 批次一实测:raw 锚点降级后 .rel a 选择器失配,
+     9 行×5 页的 48px/1fr/auto 网格整片塌成内联流) */
+  .prose :global(.rel span.not-launched) {
     display: grid;
     grid-template-columns: 48px 1fr auto;
     gap: 16px;

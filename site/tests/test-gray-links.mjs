@@ -1,7 +1,8 @@
 // rehype-gray-links 插件行为锚定(S07)。
 // 运行:node --test site/tests/test-gray-links.mjs(与 launch.test.mjs 同模式,零依赖)。
-// 注意「内容页目标不可达」用例依赖仓库当前状态(jia-wood 是草稿且 dayMaster
-// 分区未开):发布该页并开分区后,该用例须翻转为「保留为链接」——届时改断言,别删用例。
+// 注意「目标不可达」用例依赖仓库当前状态(相关分区在 launch.json 未开:
+// zodiac / compatibility / dayMaster——dayMaster 页面已发布,仅分区关):
+// 某分区上线后,指向该分区的用例须翻转为「保留为链接」——届时改断言,别删用例。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rehypeGrayLinks, isReachable } from '../src/plugins/rehype-gray-links.mjs';
@@ -31,10 +32,10 @@ test('不存在的目标降级为 span.not-launched(zodiac 二批才上线)', ()
   assert.equal(node.children[0].value, 'x'); // 链接文字保留
 });
 
-test('内容页目标不可达降级为灰(jia-wood 目前是草稿且 dayMaster 分区未开)', () => {
+test('内容页目标不可达降级为灰(jia-wood 已发布但 dayMaster 分区未开)', () => {
   // 不可达有两个独立前提:页面是草稿(published:false)或分区关
-  // (launch.json dayMaster.enabled=false)。S08 开分区但页面仍草稿时断言
-  // 不变;页面发布且分区也开时才须翻转为「保留为链接」——届时改断言,别删用例。
+  // (launch.json dayMaster.enabled=false)。S07 批次一发布后页面 published:true,
+  // 不可达原因只剩分区关;分区也开时才须翻转为「保留为链接」——届时改断言,别删用例。
   assert.equal(isReachable('/en/day-master/jia-wood'), false);
   const [node] = run([a('/en/day-master/jia-wood')]);
   assert.equal(node.tagName, 'span');
@@ -77,4 +78,58 @@ test('href 带锚点/尾斜杠按净化后路径判定', () => {
   assert.equal(node.tagName, 'span');
   const [ok] = run([a('/en/about#team')]);
   assert.equal(ok.tagName, 'a');
+});
+
+// raw 内联 HTML(.rel 名单)是字符串直通节点,不解析成 element——
+// 单独覆盖字符串层降级(S07 批次一实测补:compatibility 名单在 dist 裸奔)。
+function raw(value) {
+  return { type: 'raw', value };
+}
+
+test('raw 锚点(markdown 手写 HTML)不可达降级为 span,保留 data-*/class', () => {
+  const [node] = run([
+    raw('<ul><li><a href="/en/compatibility/bing-fire-and-jia-wood" data-x="1" class="rel-link"><span class="zh">甲</span><span>Jia Wood</span></a></li></ul>'),
+  ]);
+  assert.doesNotMatch(node.value, /<a /);
+  assert.match(node.value, /<span data-x="1" class="rel-link not-launched">/);
+  // 内层结构原样保留
+  assert.match(node.value, /<span class="zh">甲<\/span>/);
+});
+
+test('raw 锚点可达则原样不动', () => {
+  const v = '<li><a href="/en/about">About</a></li>';
+  const [node] = run([raw(v)]);
+  assert.equal(node.value, v);
+});
+
+test('raw 属性形态认不全(单引号 href)保守不动,交 dist 死链扫描兜底', () => {
+  const v = "<li><a href='/en/zodiac/yin'>寅</a></li>";
+  const [node] = run([raw(v)]);
+  assert.equal(node.value, v);
+});
+
+test('raw 属性值含空格(aria-label 多词)是合法双引号形态,照常降级', () => {
+  // 回归锚:残料校验曾只剥 attrsBody 一侧空白,多词值被误判「认不出」跳过
+  const [node] = run([
+    raw('<li><a href="/en/zodiac/yin" aria-label="Tiger branch page">寅</a></li>'),
+  ]);
+  assert.doesNotMatch(node.value, /<a /);
+  assert.match(node.value, /<span aria-label="Tiger branch page" class="not-launched">/);
+});
+
+test('raw 属性 = 两侧带空格同样认得,照常降级', () => {
+  const [node] = run([raw('<li><a href = "/en/zodiac/yin">寅</a></li>')]);
+  assert.doesNotMatch(node.value, /<a /);
+  assert.match(node.value, /<span class="not-launched">/);
+});
+
+test('raw 锚点可达且带 title="future" 声明,剥 future 其余原样(与 element 分支同语义)', () => {
+  const [node] = run([raw('<li><a title="future" href="/en/about" data-x="1">About</a></li>')]);
+  assert.equal(node.value, '<li><a href="/en/about" data-x="1">About</a></li>');
+});
+
+test('裸属性(disabled)认不全保守不动', () => {
+  const v = '<li><a href="/en/zodiac/yin" disabled>寅</a></li>';
+  const [node] = run([raw(v)]);
+  assert.equal(node.value, v);
 });

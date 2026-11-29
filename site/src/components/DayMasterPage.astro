@@ -7,6 +7,7 @@ import { SITE, langPath, ogPath, type Lang } from "../data/site";
 import { CONFIG } from "../config.mjs";
 import { STEM_ORDER, STEM_ELEMENT, ELEMENT_SEASON, STEM_COMBINE, stemNeighbor, type ElementKey } from "../lib/daymaster.mjs";
 import { sectionTocFromBody } from "../lib/headings.mjs";
+import { isReachable } from "../plugins/rehype-gray-links.mjs";
 import terms from "../data/terms.json";
 import type { CollectionEntry } from "astro:content";
 
@@ -97,7 +98,11 @@ const facts = [
   },
   {
     dt: zh ? "五合" : "Combines with",
-    html: `<a href="${langPath(lang, combineT.path)}"><span class="zh">${combineKey}</span> ${zh ? combineT.zhHant : combineT.en}</a>`,
+    // 灰链(S07):目标日主页未发布/分区未上线 → 非链接灰显,口径与 markdown 侧
+    // rehype-gray-links 相同(isReachable 单一事实源);上线后重建自动恢复。
+    html: isReachable(langPath(lang, combineT.path))
+      ? `<a href="${langPath(lang, combineT.path)}"><span class="zh">${combineKey}</span> ${zh ? combineT.zhHant : combineT.en}</a>`
+      : `<span class="not-launched"><span class="zh">${combineKey}</span> ${zh ? combineT.zhHant : combineT.en}</span>`,
   },
 ];
 
@@ -224,12 +229,17 @@ for (const it of toc) {
       {STEM_ORDER.map((s) => {
         const st = term("heavenlyStems", s);
         const ek = STEM_ELEMENT[s];
+        const href = langPath(lang, st.path);
+        const inner = (
+          <Fragment>
+            <span class={`zh s ${EL_CLASS[ek]}`}>{s}</span>
+            <span class="rn">{lang === "en" ? `${st.en} ${term("fiveElements", ek).en}` : `${s}${term("fiveElements", ek).zhHant}`}</span>
+          </Fragment>
+        );
         return (
           <li class={s === stemKey ? "cur" : undefined}>
-            <a href={langPath(lang, st.path)}>
-              <span class={`zh s ${EL_CLASS[ek]}`}>{s}</span>
-              <span class="rn">{lang === "en" ? `${st.en} ${term("fiveElements", ek).en}` : `${s}${term("fiveElements", ek).zhHant}`}</span>
-            </a>
+            {/* 灰链(S07):目标不可达时降级 span,布局同款(见下方样式) */}
+            {isReachable(href) ? <a href={href}>{inner}</a> : <span class="not-launched">{inner}</span>}
           </li>
         );
       })}
@@ -250,7 +260,9 @@ for (const it of toc) {
     margin: 0;
     padding: 0;
   }
-  .rail-list a {
+  /* 灰链降级 span 与 a 同款网格(S07:未上线期导航灰显不失形) */
+  .rail-list a,
+  .rail-list span.not-launched {
     display: grid;
     grid-template-columns: 30px 1fr;
     gap: 10px;

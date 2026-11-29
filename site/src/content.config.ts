@@ -18,6 +18,14 @@ const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式 YYYY-MM-DD
 const isoMoment = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, '时刻格式 YYYY-MM-DDTHH:mm(北京时间)');
 const urlSlug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug 格式:小写字母数字加连字符');
 
+// 双语腿 entry id(S07 批次一实测修):astro glob loader 的默认 id 优先取
+// frontmatter slug(generateIdDefault),而双腿 slug 天然同名(jia-wood 的
+// en/zh-hant 两腿都叫 jia-wood)→ 撞 id,字典序靠后的腿(zh-hant)静默覆盖
+// 靠前的(en 五页整批从 collection 消失、不进 dist,只留一条 WARN)。id 改用
+// 「语言目录/文件名」(entry = base 起的 posix 相对路径,如 en/jia-wood.md),
+// 语言内天然唯一;URL 仍由 frontmatter slug 承担,不受影响。
+const langLegId = ({ entry }: { entry: string }) => entry.replace(/\.md$/, '');
+
 // H2 章节约定(详见 CONTENT_GUIDE.md):正文用 `## 壹|人生主线` 形式,
 // 模板按 `{中文数字}|{标题}` 拆分渲染大写数字编号;不用 frontmatter sections 数组。
 const base = z.object({
@@ -84,7 +92,7 @@ function refineBase(data, ctx) {
 }
 
 const dayMaster = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/day-master' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/day-master', generateId: langLegId }),
   schema: base
     .extend({
       /** 日主天干(甲…癸;术语枚举来自 terms.json) */
@@ -98,7 +106,7 @@ const dayMaster = defineCollection({
 });
 
 const tenGods = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/ten-gods' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/ten-gods', generateId: langLegId }),
   schema: base
     .extend({
       /** 十神(比肩…偏印;偏官与七杀同页) */
@@ -108,7 +116,7 @@ const tenGods = defineCollection({
 });
 
 const fiveElements = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/five-elements' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/five-elements', generateId: langLegId }),
   schema: base
     .extend({
       /** 五行(木火土金水;规格 §3 一批含 5 个总览页,S07 产出) */
@@ -118,7 +126,7 @@ const fiveElements = defineCollection({
 });
 
 const stars = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/stars' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/stars', generateId: langLegId }),
   schema: base
     .extend({
       /** 神煞(天乙贵人…红艳,20 个) */
@@ -130,7 +138,7 @@ const stars = defineCollection({
 });
 
 const guides = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/guides' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/guides', generateId: langLegId }),
   schema: base
     .extend({
       /** 阅读时长(分钟;首页 Guides 列表展示) */
@@ -140,7 +148,7 @@ const guides = defineCollection({
 });
 
 const zodiac = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac', generateId: langLegId }),
   schema: base
     .extend({
       /** 生肖(地支与生肖合一,规格 §3) */
@@ -158,7 +166,7 @@ const zodiac = defineCollection({
 });
 
 const zodiacYear = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac-year' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac-year', generateId: langLegId }),
   schema: base
     .extend({
       /** 年份(公历) */

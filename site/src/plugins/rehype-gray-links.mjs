@@ -24,10 +24,18 @@
 // 渲染层按可达性统一降级(不依赖 future 标记,future 只是给 checker 的声明)。
 // 双向兜底:漏标 future → checker FAIL;绕过 npm build → dist 无降级时
 // checker 的产物死链扫描兜底。
+// 已知盲区:raw 手写 HTML 锚点(checker 源级扫描只认 markdown 链接语法)
+// href 打错字 = 永久灰链,两个兜底都看不见——raw 锚点的拼写靠人工评审
+// (reviewedBy)把关;markdown 链接同场景会被 future 合理性校验拦下。
 //
 // 可达集在构建进程内只算一次(单次构建中文件系统不变)。astro dev 下改
 // launch.json / 内容发布态需重启 dev server 才反映——本插件是构建面工具,
 // 产物以 `npm run build` 为准。
+//
+// 模板侧约定(S07 批次一实测教训):任何 a 绑定的布局选择器(如 .rel a、
+// td a、.rail-list a)都必须并列同款 span.not-launched 选择器——降级 span
+// 不匹配 a 选择器,漏配 = 灰显区布局整片塌陷(.rel 曾 9 行×5 页塌成内联流)。
+// 全局 .not-launched 只管 opacity/cursor,不管上下文布局。
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -177,9 +185,55 @@ function walk(node) {
           demote(child);
         }
       }
+    } else if (child.type === 'raw' && typeof child.value === 'string' && child.value.includes('<a ')) {
+      // 守卫只认 '<a '(空格分隔):<a\t / <a\n 形态不进降级——保守跳过,
+      // 交 dist 死链扫描兜底,别把守卫放宽成递归解析
+      child.value = demoteRawValue(child.value);
     }
     walk(child);
   }
+}
+
+// raw 内联 HTML 降级(S07 批次一实测补):markdown 里手写的 HTML(.rel 名单等)
+// 在本管线里以 {type:'raw'} 字符串直通序列化,不解析成元素——element 分支
+// 看不见,dist 里 <a> 原样漏出(2026-11-29 实测:compatibility 名单全裸奔)。
+// 在字符串层做同语义变换:配对 <a …>…</a>,不可达 → <span class="not-launched">;
+// 可达但带 title="future" → 剥掉 future 声明(与 element 分支 L174 同语义)。
+// 属性只认「名="双引号值"」形态(值内空格、= 两侧空格都算认得);出现真认不出的
+// 形态(单引号/无引号/裸属性)保守不动这个锚——宁可漏降级被 dist 死链扫描
+// 兜底 FAIL,不猜着改写。
+const RAW_ANCHOR_RE = /<a\b([^>]*)>([\s\S]*?)<\/a>/g;
+const RAW_ATTR_RE = /([^\s=]+)\s*=\s*"([^"]*)"/g;
+
+function demoteRawValue(value) {
+  return value.replace(RAW_ANCHOR_RE, (whole, attrsBody, inner) => {
+    const attrs = [...attrsBody.matchAll(RAW_ATTR_RE)];
+    const attr = (name) => attrs.find(([, n]) => n === name)?.[2];
+    const href = attr('href');
+    if (typeof href !== 'string' || !href.startsWith('/') || href.startsWith('/#')) {
+      return whole;
+    }
+    // 残料校验:两侧同剥空白后比对(只剥 attrsBody 一侧会把「值内含空格」
+    // 「= 两侧含空格」的合法双引号形态误判成认不出——2026-11-29 review 修)。
+    // 剥空比对相等 ⇔ 属性段的每个非空白字符都被已识别属性覆盖,空白间插无害。
+    const consumed = attrs.map(([match]) => match).join('').replace(/\s+/g, '');
+    if (consumed !== attrsBody.replace(/\s+/g, '')) return whole;
+    if (isReachable(href)) {
+      // 可达:常态字节不动;仅当带 future 声明时重建(剥 title,其余属性原样)
+      if (!attrs.some(([, name, val]) => name === 'title' && val === 'future')) return whole;
+      const keptAttrs = attrs.filter(([, name, val]) => !(name === 'title' && val === 'future'));
+      return `<a ${keptAttrs.map(([match]) => match).join(' ')}>${inner}</a>`;
+    }
+    const kept = [];
+    let classVal = null;
+    for (const [, name, val] of attrs) {
+      if (NAV_PROPS.has(name)) continue;
+      if (name === 'class') { classVal = val; continue; }
+      kept.push(`${name}="${val}"`);
+    }
+    kept.push(`class="${classVal ? `${classVal} not-launched` : 'not-launched'}"`);
+    return `<span ${kept.join(' ')}>${inner}</span>`;
+  });
 }
 
 export function rehypeGrayLinks() {

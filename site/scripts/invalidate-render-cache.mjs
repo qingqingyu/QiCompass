@@ -30,12 +30,22 @@ const DEPS_FILE = STORE_DIR + ".render-deps.json";
 
 // 渲染输出的全部输入(除内容文件本身):config 装配管线,plugins 决定链接,
 // src/lib 是插件的依赖库(headings.mjs 等被插件 import,改它=改插件行为,
-// 但不在指纹里就会静默复用旧渲染——2026-11-27 实测),两个 data 文件喂插件。
+// 但不在指纹里就会静默复用旧渲染——2026-11-27 实测),三个 data 文件喂插件
+// (terms/term-defs 喂 remark-term-links;launch.json 喂 rehype-gray-links 的
+// 灰链判定——markdown 侧降级烙进缓存的 rendered.html,翻分区不失效 = 同页
+// 模板侧链接已恢复、正文链接滞灰,2026-11-29 review 实测),launch.mjs 是
+// matchSection 实现(同样被插件 import,与 lib 同理),content.config.ts 是
+// schema——条目的 parseData 结果按文件 digest 缓存,schema 变更(加默认字段/
+// 改校验)不会重解析未改动的文件,同样静默复用旧数据(与 2026-11-25 同类
+// 缺陷,S07 批次一排查 id 撞车时发现)。
 // 按目录展开,新增文件无需登记。
 const RENDER_DEPS = [
   "astro.config.mjs",
+  "src/content.config.ts",
   "src/data/terms.json",
   "src/data/term-defs.json",
+  "src/data/launch.json",
+  "src/data/launch.mjs",
   ...listFilesIn("src/plugins", [".mjs", ".js"]),
   ...listFilesIn("src/lib", [".mjs", ".js"]),
 ];
