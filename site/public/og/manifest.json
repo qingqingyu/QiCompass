@@ -1,7 +1,7 @@
 {
   "fonts": {
-    "knowfate-sc.woff2": "509bce495c500287a724fef2e8822cde492d439936c094b7d16bf42e0971da04",
-    "knowfate-tc.woff2": "55ca29b7ace90363e2ad4d269a974b18f1232c4e4e6988f456b80e14c4c11240",
+    "knowfate-sc.woff2": "0904885ae1d1b1d0674329944328c7ec4ae6ad15aeca0ca3cfd0983fc81af6d9",
+    "knowfate-tc.woff2": "90b31a15222e06a69914bfc8d814f15585e99dfb479da526b75fc28602c06ee7",
     "newsreader-400.woff2": "b4e63b460149d3bc2a2c6bd25d8f360253d8817558d56f47f2e861af03f8929a",
     "newsreader-italic-300.woff2": "550d4278e091a87ca5d332b47e088489a47d8675ca4445d939940153a5255cf2"
   },
@@ -15,7 +15,9 @@
     "library-en.png": "7bf36f6d52fec20c273e99b9058e4aaf6857b668bde52ab974d2f641822efbce",
     "library-zh-hant.png": "ab17d50f6d6dfb7b6720560661de35f729ffea17d09cbd3c23c7f26504fbed6d",
     "page-en.png": "a2b8cc3af184444151cfa9d0021382bf1499ae39283a41c9810be974b302082c",
-    "page-zh-hant.png": "5a0be51fde44042839cb31afc74841837c4ed6b299ee1f79d43b8be05ce360fc"
+    "page-zh-hant.png": "5a0be51fde44042839cb31afc74841837c4ed6b299ee1f79d43b8be05ce360fc",
+    "ten-gods-en.png": "5b1f68afd52a956272e5144ba8a3976d8d1528639acd6f74921cf2bd6229523b",
+    "ten-gods-zh-hant.png": "ef170fce9f72df25c2d29bc1693bf2d0855228fc441c0936a481c5ee6d2a825e"
   },
-  "script_sha": "9851d2417a2607fb7a3e5d4ab28ed30764e9f1e19ce34490e42daa84557e5bce"
+  "script_sha": "23fd6010b82d044e08e06ba81ad2fcd6f17de954b94ecdc773c9f16162b99c9c"
 }

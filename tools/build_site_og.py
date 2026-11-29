@@ -74,6 +74,11 @@ OG_PAGES: dict[str, dict] = {
         "en": {"title": "Ten Day Masters", "sub": "Start from your stem"},
         "zh-hant": {"title": "十日主", "sub": "從你的日主讀起"},
     },
+    "ten-gods": {
+        "glyph": "神",
+        "en": {"title": "The Ten Gods", "sub": "Ten ways stems relate"},
+        "zh-hant": {"title": "十神", "sub": "天干之間的十種關係"},
+    },
     "page": {
         "glyph": "觀",
         "en": {"title": "KnowFate", "sub": "A BaZi app, carefully made"},

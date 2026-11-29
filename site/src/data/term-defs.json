@@ -4,5 +4,10 @@
   "火": "Fire — the phase of peak expression; in a chart it reads as expression, visibility and warmth.",
   "土": "Earth — the phase of stability and seasonal transition; in a chart it reads as grounding and mediation.",
   "金": "Metal — the phase of contraction and structure; in a chart it reads as order, precision and resolve.",
-  "水": "Water — the phase of stillness and storage; in a chart it reads as thought, adaptability and resource."
+  "水": "Water — the phase of stillness and storage; in a chart it reads as thought, adaptability and resource.",
+  "七杀": "Seven Killings — the stem that controls the Day Master with matching polarity; in a chart it reads as concentrated pressure, drive and decisiveness.",
+  "食神": "Eating God — the stem the Day Master produces with matching polarity; in a chart it reads as steady, enjoyable output: craft, food, teaching, care.",
+  "伤官": "Hurting Officer — the stem the Day Master produces with opposite polarity; in a chart it reads as sharp, unconventional brilliance and expression.",
+  "正官": "Direct Officer — the stem that controls the Day Master with opposite polarity; in a chart it reads as structure, duty and legitimate order.",
+  "偏印": "Indirect Resource — the stem that produces the Day Master with matching polarity; in a chart it reads as unconventional learning, solitude and niche depth."
 }
