@@ -3,7 +3,9 @@
 // 事实源)+ lib/tengods.mjs(关系/产生干权威表)派生全部展示数据;lang 相关
 // 文案集中在本文件的 L 表。模板 ArticleLayout 不写死任何十神内容(红线)。
 // 十神无固定五行(随日主变),hero glyph 不着 el-* 色,用默认墨色——不伪造归属。
+// 单字印/五族标签/右栏 rail 抽到 TenGodsRail.astro(与分区总览页共用)。
 import ArticleLayout from "./ArticleLayout.astro";
+import TenGodsRail, { GOD_GLYPH_SC, GOD_GLYPH_TC, FAMILY_LABEL } from "./TenGodsRail.astro";
 import { SITE, langPath, ogPath, type Lang } from "../data/site";
 import { CONFIG } from "../config.mjs";
 import { GOD_FAMILY, GOD_RELATION, godSibling, godNeighbor } from "../lib/tengods.mjs";
@@ -16,28 +18,6 @@ const term = (group: string, key: string): { en: string; zhHant: string; path: s
   const hit = (terms.groups as Record<string, Record<string, { en: string; zhHant: string; path: string }>>)[group]?.[key];
   if (!hit) throw new Error(`TenGodsPage: terms.json 缺 ${group}.${key}`);
   return hit;
-};
-
-// hero 单字印(十神名取代表字;財/印两族同字,靠标题与 rail 全名区分)。
-// 按语言腿分简/繁两表:en 腿中文点缀一律简体(站内口径:NUMS 用 SC、术语
-// hover 键/Library en/正文标注均简体),且 SC 子集无 傷/財/殺——繁体上 en
-// 腿会掉系统字体;zh-hant 腿用 TC 表(TC 子集已含)。
-const GOD_GLYPH_SC: Record<string, string> = {
-  比肩: "比", 劫财: "劫", 食神: "食", 伤官: "伤", 偏财: "财",
-  正财: "财", 正官: "官", 七杀: "杀", 正印: "印", 偏印: "印",
-};
-const GOD_GLYPH_TC: Record<string, string> = {
-  比肩: "比", 劫财: "劫", 食神: "食", 伤官: "傷", 偏财: "財",
-  正财: "財", 正官: "官", 七杀: "殺", 正印: "印", 偏印: "印",
-};
-
-// 五族展示名(与 Library 十神分组同口径)
-const FAMILY_LABEL: Record<string, { en: string; zhHant: string }> = {
-  companions: { en: "Companions (比劫)", zhHant: "比劫族" },
-  output: { en: "Output (食傷)", zhHant: "食傷族" },
-  wealth: { en: "Wealth (財)", zhHant: "財星族" },
-  officer: { en: "Officer & Killings (官殺)", zhHant: "官殺族" },
-  resource: { en: "Resource (印)", zhHant: "印星族" },
 };
 
 // 关系文案(五行方向,相对日主)
@@ -169,7 +149,6 @@ const L = {
     },
     sticky: { text: `Find your ${nameEn}`, goLabel: "Check your chart", dismissLabel: "Dismiss" },
     neighborsLabel: "The ten gods",
-    railLabel: "All ten gods",
     sourcesHtml: `<strong>Sources.</strong> Classical BaZi (Ziping) ten-gods framework, cross-checked against the app's own engine rules. For entertainment and self-reflection only.`,
     aboutTerm: `${nameEn} (${nameZh})`,
     citation: "Classical Ziping method",
@@ -200,7 +179,6 @@ const L = {
     },
     sticky: { text: `看你的${nameZh}`, goLabel: "去看看", dismissLabel: "關閉" },
     neighborsLabel: "十神速查",
-    railLabel: "十神速查",
     sourcesHtml: `<strong>資料來源。</strong>古典子平十神框架,與 App 引擎規則交叉核對。內容僅供娛樂與自我省思。`,
     aboutTerm: `${nameZh}`,
     citation: "古典子平法",
@@ -218,20 +196,6 @@ for (const it of toc) {
     );
   }
 }
-
-// rail 行数据(五族分组)
-const railRows = GOD_FAMILY.map((fam) => ({
-  label: zh ? FAMILY_LABEL[fam.key].zhHant : FAMILY_LABEL[fam.key].en,
-  gods: fam.gods.map((g) => {
-    const gt = term("tenGods", g);
-    return {
-      key: g,
-      href: langPath(lang, gt.path),
-      name: lang === "en" ? gt.en : gt.zhHant,
-      glyph: glyphOf(g),
-    };
-  }),
-}));
 ---
 
 <ArticleLayout
@@ -271,78 +235,6 @@ const railRows = GOD_FAMILY.map((fam) => ({
   aboutTerm={t.aboutTerm}
   citation={t.citation}
 >
-  <nav class="rail-list" slot="rail" aria-label={t.railLabel}>
-    <p class="kicker rail-h">{t.railLabel}</p>
-    {railRows.map((fam) => (
-      <Fragment>
-        <p class="rail-fam">{fam.label}</p>
-        <ul>
-          {fam.gods.map((g) => {
-            const inner = (
-              <Fragment>
-                <span class="zh s">{g.glyph}</span>
-                <span class="rn">{g.name}</span>
-              </Fragment>
-            );
-            return (
-              <li class={g.key === godKey ? "cur" : undefined}>
-                {/* 灰链(S07):目标不可达时降级 span,布局同款(见下方样式) */}
-                {isReachable(g.href) ? <a href={g.href}>{inner}</a> : <span class="not-launched">{inner}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </Fragment>
-    ))}
-  </nav>
+  <TenGodsRail slot="rail" lang={lang} cur={godKey} />
 </ArticleLayout>
 
-<style>
-  .rail-list .rail-h {
-    font: 500 11px/1 var(--f-sans);
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-    margin: 0 0 14px;
-  }
-  .rail-list .rail-fam {
-    font: 500 11px/1 var(--f-sans);
-    letter-spacing: 0.14em;
-    color: var(--ink-muted);
-    margin: 16px 0 4px;
-  }
-  .rail-list ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  /* 灰链降级 span 与 a 同款网格(S07:未上线期导航灰显不失形) */
-  .rail-list a,
-  .rail-list span.not-launched {
-    display: grid;
-    grid-template-columns: 30px 1fr;
-    gap: 10px;
-    align-items: baseline;
-    padding: 9px 0;
-    text-decoration: none;
-    border-bottom: 1px dashed var(--hairline);
-  }
-  .rail-list .s {
-    font-size: 20px;
-  }
-  .rail-list .rn {
-    font-size: 12.5px;
-    color: var(--ink-muted);
-  }
-  .rail-list a:hover .rn {
-    color: var(--ink);
-  }
-  .rail-list li.cur a {
-    border-bottom-style: solid;
-    border-bottom-color: var(--ink);
-  }
-  .rail-list li.cur .rn {
-    color: var(--ink);
-    font-weight: 600;
-  }
-</style>

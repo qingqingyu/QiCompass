@@ -103,6 +103,16 @@ function staticRoutes() {
   return routes;
 }
 
+/** 内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};overview 集合是
+ *  分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
+ *  pages/[lang]/{section}.astro)——与 tools/check_site_content.py 的
+ *  content_route() 同口径,两处不得分叉(漏特例 = 总览页永久灰链,
+ *  S07 批次五 review 修)。 */
+function contentRoute(colName, langName, fileName) {
+  const slug = fileName.replace(/\.md$/, '');
+  return colName === 'overview' ? `/${langName}/${slug}` : `/${langName}/${colName}/${slug}`;
+}
+
 /** 内容页路由:content/{collection}/{lang}/{slug}.md。默认只算 published: true;
  *  SITE_PREVIEW_DRAFTS=1 预览构建放宽到全部(与 [slug].astro getStaticPaths 的
  *  preview || published 同口径——预览 dist 里草稿页真实存在,链接不该被误灰显)。 */
@@ -118,7 +128,7 @@ function publishedRoutes() {
         const text = readFileSync(join(contentDir, col.name, lang.name, f.name), 'utf8');
         const fm = text.split('---', 2)[1] ?? '';
         if (PREVIEW_DRAFTS || /^\s*published:\s*true\s*$/m.test(fm)) {
-          routes.add(`/${lang.name}/${col.name}/${f.name.replace(/\.md$/, '')}`);
+          routes.add(contentRoute(col.name, lang.name, f.name));
         }
       }
     }

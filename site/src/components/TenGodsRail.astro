@@ -1,0 +1,167 @@
+---
+// 十神右栏速查 rail(单体页 TenGodsPage 与分区总览页 TenGodsOverviewPage 共用):
+// 置顶「总览」行(分区根路径,翻 tenGods 分区开关后成链)+ 五族分组全十神。
+// 灰链(S07):目标不可达(未发布/分区未上线)→ 非链接灰显(isReachable 单一
+// 事实源),上线后重建自动恢复。cur = 当前高亮键(god 键或 "overview")。
+import { langPath, type Lang } from "../data/site";
+import { isReachable } from "../plugins/rehype-gray-links.mjs";
+import { GOD_FAMILY } from "../lib/tengods.mjs";
+import terms from "../data/terms.json";
+
+// hero/rail 单字印(十神名取代表字;財/印两族同字,靠标题与 rail 全名区分)。
+// 按语言腿分简/繁两表:en 腿中文点缀一律简体(站内口径:NUMS 用 SC、术语
+// hover 键/Library en/正文标注均简体),且 SC 子集无 傷/財/殺——繁体上 en
+// 腿会掉系统字体;zh-hant 腿用 TC 表(TC 子集已含)。导出供 TenGodsPage
+// (hero 单字/facts/邻页大字槽)与 TenGodsOverviewPage(邻页)复用。
+export const GOD_GLYPH_SC: Record<string, string> = {
+  比肩: "比", 劫财: "劫", 食神: "食", 伤官: "伤", 偏财: "财",
+  正财: "财", 正官: "官", 七杀: "杀", 正印: "印", 偏印: "印",
+};
+export const GOD_GLYPH_TC: Record<string, string> = {
+  比肩: "比", 劫财: "劫", 食神: "食", 伤官: "傷", 偏财: "財",
+  正财: "財", 正官: "官", 七杀: "殺", 正印: "印", 偏印: "印",
+};
+
+// 五族展示名(与 Library 十神分组同口径);导出供 TenGodsPage facts 复用。
+// 类型经 interface 中转:@astrojs/compiler 提升 export 语句时,注解里嵌 {}
+// (Record<string, {...}>)会让它在首个 depth-0 } 后遇 > 提前截断,把声明
+// 劈进组件闭包 → esbuild「Expected ">" but found "const"」。嵌套字面量
+// 一律先提 interface,export 注解保持扁平。
+export interface FamLabel { en: string; zhHant: string }
+export const FAMILY_LABEL: Record<string, FamLabel> = {
+  companions: { en: "Companions (比劫)", zhHant: "比劫族" },
+  output: { en: "Output (食傷)", zhHant: "食傷族" },
+  wealth: { en: "Wealth (財)", zhHant: "財星族" },
+  officer: { en: "Officer & Killings (官殺)", zhHant: "官殺族" },
+  resource: { en: "Resource (印)", zhHant: "印星族" },
+};
+
+interface Props {
+  lang: Lang;
+  /** 当前页高亮键:god 键(单体页)或 "overview"(总览页) */
+  cur?: string;
+}
+const { lang, cur } = Astro.props as Props;
+const zh = lang === "en" ? false : true;
+const GOD_GLYPH = lang === "en" ? GOD_GLYPH_SC : GOD_GLYPH_TC;
+const glyphOf = (god: string): string => {
+  const g = GOD_GLYPH[god];
+  if (!g) throw new Error(`TenGodsRail: 未登记单字 ${god}`);
+  return g;
+};
+const term = (key: string): { en: string; zhHant: string; path: string } => {
+  const hit = (terms.groups as Record<string, Record<string, { en: string; zhHant: string; path: string }>>)
+    .tenGods?.[key];
+  if (!hit) throw new Error(`TenGodsRail: terms.json 缺 tenGods.${key}`);
+  return hit;
+};
+
+const label = zh ? "十神速查" : "All ten gods";
+// 总览行:en 腿单字与标签用简体(同上口径),zh-hant 腿用繁体
+const ovHref = langPath(lang, "/ten-gods");
+const ovGlyph = zh ? "總" : "总";
+const ovLabel = zh ? "總覽" : "Overview";
+
+const railRows = GOD_FAMILY.map((fam) => ({
+  label: zh ? FAMILY_LABEL[fam.key].zhHant : FAMILY_LABEL[fam.key].en,
+  gods: fam.gods.map((g) => {
+    const gt = term(g);
+    return {
+      key: g,
+      href: langPath(lang, gt.path),
+      name: lang === "en" ? gt.en : gt.zhHant,
+      glyph: glyphOf(g),
+    };
+  }),
+}));
+---
+
+<nav class="rail-list" aria-label={label}>
+  <p class="kicker rail-h">{label}</p>
+  <ul>
+    <li class={cur === "overview" ? "cur" : undefined}>
+      {/* 灰链(S07):目标不可达时降级 span,布局同款(见下方样式) */}
+      {isReachable(ovHref) ? (
+        <a href={ovHref}>
+          <span class="zh s">{ovGlyph}</span>
+          <span class="rn">{ovLabel}</span>
+        </a>
+      ) : (
+        <span class="not-launched">
+          <span class="zh s">{ovGlyph}</span>
+          <span class="rn">{ovLabel}</span>
+        </span>
+      )}
+    </li>
+  </ul>
+  {railRows.map((fam) => (
+    <Fragment>
+      <p class="rail-fam">{fam.label}</p>
+      <ul>
+        {fam.gods.map((g) => {
+          const inner = (
+            <Fragment>
+              <span class="zh s">{g.glyph}</span>
+              <span class="rn">{g.name}</span>
+            </Fragment>
+          );
+          return (
+            <li class={g.key === cur ? "cur" : undefined}>
+              {isReachable(g.href) ? <a href={g.href}>{inner}</a> : <span class="not-launched">{inner}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </Fragment>
+  ))}
+</nav>
+
+<style>
+  .rail-list .rail-h {
+    font: 500 11px/1 var(--f-sans);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin: 0 0 14px;
+  }
+  .rail-list .rail-fam {
+    font: 500 11px/1 var(--f-sans);
+    letter-spacing: 0.14em;
+    color: var(--ink-muted);
+    margin: 16px 0 4px;
+  }
+  .rail-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* 灰链降级 span 与 a 同款网格(S07:未上线期导航灰显不失形) */
+  .rail-list a,
+  .rail-list span.not-launched {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    gap: 10px;
+    align-items: baseline;
+    padding: 9px 0;
+    text-decoration: none;
+    border-bottom: 1px dashed var(--hairline);
+  }
+  .rail-list .s {
+    font-size: 20px;
+  }
+  .rail-list .rn {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .rail-list a:hover .rn {
+    color: var(--ink);
+  }
+  .rail-list li.cur a {
+    border-bottom-style: solid;
+    border-bottom-color: var(--ink);
+  }
+  .rail-list li.cur .rn {
+    color: var(--ink);
+    font-weight: 600;
+  }
+</style>

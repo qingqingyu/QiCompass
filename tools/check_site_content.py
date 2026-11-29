@@ -22,6 +22,9 @@
   5. 关键字段取值必须在 terms.json 对应组内(stem/god/star/element/branch)
   8. 草稿不进 dist:published: false 的页面路由出现在 dist = FAIL
      (SITE_PREVIEW_DRAFTS=1 预览构建后忘了重跑默认 build 的兜底)
+  9. overview 分区总览页必须有对应页面文件 pages/[lang]/{slug}.astro:
+     该集合由页面文件硬映射驱动(见 content.config.ts overview 注释),
+     漏建 = 页面静默不构建(发布态也不进 dist),任何其他闸门都不拦
 
 用法(仓库根):
     python3 tools/check_site_content.py                 # 校验 site/src/content
@@ -40,8 +43,21 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 CONTENT = ROOT / "site" / "src" / "content"
 TERMS_JSON = ROOT / "site" / "src" / "data" / "terms.json"
-COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zodiac", "zodiac-year")
+COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zodiac", "zodiac-year",
+               # overview = 分区总览页:slug 即路由段(/{lang}/{slug},无集合段,
+               # 见 content_route() 特例),路由由 pages/[lang]/{section}.astro 出
+               "overview")
 CJK_RE = re.compile(r"[　-鿿豈-﫿]")
+
+
+def content_route(collection: str, lang: str, slug: str) -> str:
+    """内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};overview 集合是
+    分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
+    pages/[lang]/{section}.astro)——main() 的路由推导与 check_file 的草稿
+    登记共用本函数,两处口径不得分叉。"""
+    if collection == "overview":
+        return f"/{lang}/{slug}"
+    return f"/{lang}/{collection}/{slug}"
 
 sys.path.insert(0, str(BACKEND))
 from app.ai.forbidden_words import scan as backend_scan  # noqa: E402  (纯词表扫描,无 pydantic 依赖)
@@ -357,7 +373,7 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         # 规则 8 的数据源:草稿路由登记(页面层 getStaticPaths 按 published 正向过滤,
         # 这里登记给 main() 对 dist 反向兜底)
         if not published and isinstance(slug, str) and isinstance(lang, str):
-            draft_routes.add(f"/{lang}/{collection}/{slug}")
+            draft_routes.add(content_route(collection, lang, slug))
 
     # 4. 术语键取值必须在 terms.json 对应组内(非字符串取值同样 FAIL,不靠异常兜底)
     field_groups = {"stem": "heavenlyStems", "god": "tenGods", "star": "shensha",
@@ -491,7 +507,7 @@ def main() -> int:
         parts = p.relative_to(content_dir).parts
         if len(parts) != 3:
             continue
-        route = f"/{parts[1]}/{parts[0]}/{parts[2][:-3]}"
+        route = content_route(parts[0], parts[1], parts[2][:-3])
         all_content_routes.add(route)
         if _fm_published(p):
             routes.add(route)
@@ -520,6 +536,22 @@ def main() -> int:
             print(f"FAIL: site/dist 不存在({dist})——先 `cd site && npm run build`,"
                   f"产物死链校验是本脚本的一部分,不静默跳过", file=sys.stderr)
             return 1
+
+        # 9. overview 页面文件存在性(2026-11-29 S07 批次五):overview 集合由
+        #    pages/[lang]/{slug}.astro 硬映射驱动,漏建页面文件 = 页面静默不
+        #    构建且无任何报错(显式传播纪律)。只在真实内容目录模式下检查
+        #    (fixtures 不模拟 pages 树,同 dist 扫描的闸门口径)。放在 dist
+        #    存在性早退之后——failures 收集了就必须走到末尾打印,不被吞。
+        overview_pages = ROOT / "site" / "src" / "pages" / "[lang]"
+        for p in files:
+            rel = p.relative_to(content_dir)
+            if len(rel.parts) == 3 and rel.parts[0] == "overview":
+                page_file = overview_pages / f"{rel.parts[2][:-3]}.astro"
+                if not page_file.is_file():
+                    failures.append(
+                        f"{rel}: overview 页面文件缺失 site/src/pages/[lang]/{rel.parts[2][:-3]}.astro"
+                        "(集合由页面文件硬映射驱动,漏建 = 页面静默不构建)"
+                    )
         static_exts = (".css", ".js", ".ico", ".svg", ".png", ".jpg", ".webp",
                        ".woff2", ".txt", ".xml", ".webmanifest", ".map", ".json")
         for page in sorted(dist.rglob("*.html")):

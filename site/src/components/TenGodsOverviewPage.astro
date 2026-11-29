@@ -1,0 +1,203 @@
+---
+// 十神分区总览页(/{lang}/ten-gods 根路径,overview 集合驱动):结构与单体页
+// (TenGodsPage)同构——ArticleLayout 承载、共用 TenGodsRail、facts/CTA/FAQ。
+// 与单体页的差异:
+// - 无 god frontmatter 键:hero/事实格/文案是分区级(体系/两軸/基准/查法);
+// - 路径走 path 覆盖(/{lang}/ten-gods,无 slug 段),ArticleLayout 其余按
+//   同口径推 canonical/hreflang/JSON-LD;slug 传 "index" 供 CTA/enso id;
+// - 邻页只给 next(比肩——十神环的入口),prev 留空(总览在环外);
+// - 十神无固定五行(随日主变),hero glyph 不着 el-* 色(同单体页,不伪造归属)。
+import ArticleLayout from "./ArticleLayout.astro";
+import TenGodsRail, { GOD_GLYPH_SC, GOD_GLYPH_TC } from "./TenGodsRail.astro";
+import { SITE, langPath, ogPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { sectionTocFromBody } from "../lib/headings.mjs";
+import terms from "../data/terms.json";
+import type { CollectionEntry } from "astro:content";
+
+const term = (group: string, key: string): { en: string; zhHant: string; path: string } => {
+  const hit = (terms.groups as Record<string, Record<string, { en: string; zhHant: string; path: string }>>)[group]?.[key];
+  if (!hit) throw new Error(`TenGodsOverviewPage: terms.json 缺 ${group}.${key}`);
+  return hit;
+};
+
+interface Props {
+  entry: CollectionEntry<"overview">;
+}
+const { entry } = Astro.props as Props;
+const data = entry.data;
+const lang = data.lang as Lang;
+const zh = lang === "en" ? false : true;
+const slug = "index"; // CTA 标识/enso id 用;真实路径走 path 覆盖
+// 神 简繁同形,两腿共用
+const glyph = "神";
+const nameZh = zh ? "十神總覽" : "十神";
+
+// 错误显式传播:正文或渲染结果缺失时抛错,不用 ?? "" 产出空文章页
+const body = entry.body;
+if (typeof body !== "string" || body.trim() === "") {
+  throw new Error(`TenGodsOverviewPage: entry.body 缺失,拒绝渲染空文章页`);
+}
+const articleHtml = entry.rendered?.html;
+if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
+  throw new Error(`TenGodsOverviewPage: entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
+}
+
+const live = CONFIG.cta.state === "live";
+const ctaTarget = live ? "/bazi-calculator" : "/library";
+const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=ten-gods-index-${slotName}`;
+
+// 阅读时长:CJK 按 400 字/分,拉丁词按 200 词/分,加权求和
+const readMinutes = (() => {
+  // 端点用 \u 转义(build_site_fonts.py 会把字面区间端点当正文用字扫进字体硬性要求)
+  const cjkRe = /[\u3000-\u9fff\uf900-\ufaff]/g;
+  const cjk = (body.match(cjkRe) ?? []).length;
+  const words = body.replace(cjkRe, " ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(cjk / 400 + words / 200));
+})();
+
+// 邻页:十神环从比肩起读;总览在环外,只给 next 不给 prev
+const firstKey = "比肩";
+const firstT = term("tenGods", firstKey);
+const next = {
+  href: langPath(lang, firstT.path),
+  zh: (lang === "en" ? GOD_GLYPH_SC : GOD_GLYPH_TC)[firstKey],
+  name: lang === "en" ? firstT.en : firstT.zhHant,
+};
+
+// 事实格(分区级;查法格是 live 链接——calculator 分区恒上线)
+const facts = [
+  {
+    dt: zh ? "體系" : "System",
+    html: zh ? "十種關係、五個家族" : "Ten relations, five families",
+  },
+  {
+    dt: zh ? "兩軸" : "Axes",
+    html: zh ? "五行關係 × 陰陽" : "Five-phase relation × polarity",
+  },
+  {
+    dt: zh ? "基準" : "Anchor",
+    html: zh ? "日主——出生當天的天干" : "The Day Master — the day stem",
+  },
+  {
+    dt: zh ? "查法" : "Where",
+    html: `<a href="${ctHref("facts")}">${zh ? "免費排盤:逐一標出" : "Free calculator — every god marked"}</a>`,
+  },
+];
+
+const L = {
+  en: {
+    homeCrumb: "Home",
+    crumbs: [{ label: "Library", href: langPath(lang, "/library") }],
+    toc: "On this page",
+    answer: "In short",
+    faqHeading: "Frequently asked",
+    byline: ["KnowFate editors", "Checked against classical Ziping method", `Updated ${data.updated}`, `${readMinutes} min read`],
+    kicker: "Ten Gods",
+    inline: {
+      question: "Where do your ten gods sit?",
+      caption: "The app reads all ten gods from a birth date and hour — free, no sign-up.",
+      labelLive: "Check your chart",
+      labelPrelaunch: "Explore the library",
+    },
+    panel: {
+      kicker: "Next",
+      title: "This page maps the ten-god framework. Your chart shows where you stand in it.",
+      bodyLive: "Enter a birth date and hour; the chart takes about a minute.",
+      buttonLive: "Calculate my chart",
+      buttonApp: "Get the app",
+      emailPlaceholder: "you@example.com",
+      formButton: "Notify me",
+      formCaption: "One email when the app launches. No spam.",
+    },
+    sticky: { text: "Find your ten gods", goLabel: "Check your chart", dismissLabel: "Dismiss" },
+    neighborsLabel: "The ten gods",
+    sourcesHtml: `<strong>Sources.</strong> Classical BaZi (Ziping) ten-gods framework, cross-checked against the app's own engine rules. For entertainment and self-reflection only.`,
+    aboutTerm: "Ten Gods (十神)",
+    citation: "Classical Ziping method",
+  },
+  "zh-hant": {
+    homeCrumb: "首頁",
+    crumbs: [{ label: "知識庫", href: langPath(lang, "/library") }],
+    toc: "本頁目錄",
+    answer: "簡答",
+    faqHeading: "常見問題",
+    byline: ["觀命編輯部", "以古典子平法為底本校對", `${data.updated} 更新`, `閱讀約 ${readMinutes} 分鐘`],
+    kicker: "十神",
+    inline: {
+      question: "你的命局裡,十神落在哪裡?",
+      caption: "App 從出生日期與時辰讀出全部十神——免費、免註冊。",
+      labelLive: "排我的命盤",
+      labelPrelaunch: "瀏覽知識庫",
+    },
+    panel: {
+      kicker: "下一步",
+      title: "本頁說的是十神的整體框架。你的命盤說的才是你的。",
+      bodyLive: "輸入出生日期與時辰,一分鐘左右排好。",
+      buttonLive: "排我的命盤",
+      buttonApp: "取得 App",
+      emailPlaceholder: "you@example.com",
+      formButton: "上線通知我",
+      formCaption: "上線時一封信,不發垃圾郵件。",
+    },
+    sticky: { text: "看你的十神", goLabel: "去看看", dismissLabel: "關閉" },
+    neighborsLabel: "十神速查",
+    sourcesHtml: `<strong>資料來源。</strong>古典子平十神框架,與 App 引擎規則交叉核對。內容僅供娛樂與自我省思。`,
+    aboutTerm: `十神`,
+    citation: "古典子平法",
+  },
+} as const;
+const t = L[lang];
+
+// 目录:与 rehype 插件同一解析源(lib/headings.mjs),id 必然一致
+const toc = sectionTocFromBody(body);
+// 护栏:约定外标题不赋 id 而 TOC 照常收录 → 锚点静默失效;逐条断言(同 TenGodsPage)
+for (const it of toc) {
+  if (!articleHtml.includes(`id="${it.id}"`)) {
+    throw new Error(
+      `TenGodsOverviewPage: 章节「${it.numeral}|${it.title}」渲染后无锚点 id="${it.id}"(标题含内联元素?请改纯文本标题)`
+    );
+  }
+}
+---
+
+<ArticleLayout
+  lang={lang}
+  collection="ten-gods"
+  slug={slug}
+  path={langPath(lang, "/ten-gods")}
+  title={data.title}
+  description={data.description}
+  ogImage={SITE.domain + ogPath("ten-gods", lang)}
+  published={data.published}
+  updated={data.updated}
+  inShort={data.inShort}
+  faq={data.faq}
+  html={articleHtml}
+  {toc}
+  {readMinutes}
+  hero={{
+    kicker: t.kicker,
+    kickerZh: lang === "en" ? `十神 · 总览` : nameZh,
+    glyph,
+    elClass: "",
+    sealChar: glyph,
+    vtext: data.vtext,
+  }}
+  byline={[...t.byline]}
+  crumbs={[...t.crumbs]}
+  texts={{ homeCrumb: t.homeCrumb, toc: t.toc, answer: t.answer, faqHeading: t.faqHeading }}
+  {facts}
+  cta={{
+    inline: { type: "ten-gods", ...t.inline, glyphClass: "", glyphChar: glyph },
+    panel: { type: "ten-gods", ...t.panel },
+    sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
+  }}
+  neighbors={{ next: { ...next, dirLabel: zh ? "下一篇" : "Next" } }}
+  neighborsLabel={t.neighborsLabel}
+  sourcesHtml={t.sourcesHtml}
+  aboutTerm={t.aboutTerm}
+  citation={t.citation}
+>
+  <TenGodsRail slot="rail" lang={lang} cur="overview" />
+</ArticleLayout>

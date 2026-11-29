@@ -28,6 +28,9 @@ interface Props {
   /** 集合名(= URL rest 首段:day-master / ten-gods / …) */
   collection: string;
   slug: string;
+  /** 完整路径覆盖(默认按 /{collection}/{slug} 推)。分区总览页在
+   *  /{collection} 根路径(无 slug 段)——slug 仍传,供 CTA 标识/enso id 用。 */
+  path?: string;
   title: string;
   description: string;
   /** OG 图绝对 URL(S06);缺省按集合名推页面类型(day-master 等),
@@ -100,7 +103,7 @@ interface Props {
 }
 const props = Astro.props as Props;
 const {
-  lang, collection, slug, title, description, ogImage, published, updated, inShort, faq,
+  lang, collection, slug, path, title, description, ogImage, published, updated, inShort, faq,
   html, toc, readMinutes, hero, byline, crumbs, texts, facts, cta,
   neighbors, neighborsLabel, sourcesHtml, aboutTerm, citation,
 } = props;
@@ -142,7 +145,7 @@ const [htmlBefore, htmlAfter] = (() => {
 })();
 
 // ---- JSON-LD(同一 frontmatter 单一来源) ----
-const pagePath = langPath(lang, `/${collection}/${slug}`);
+const pagePath = path ?? langPath(lang, `/${collection}/${slug}`);
 const canonical = SITE.domain + pagePath;
 const wireLang = lang === "en" ? "en" : "zh-Hant";
 const crumbItems = [

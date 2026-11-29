@@ -180,6 +180,16 @@ const zodiacYear = defineCollection({
     .superRefine(refineBase),
 });
 
+// 分区总览页(ten-gods / five-elements / … 分区的 /{lang}/{section} 根路径):
+// slug = 分区名(路由段),URL 无集合段。页面层 pages/[lang]/{section}.astro 按
+// slug 硬映射(新分区须同步建页面文件);用 dynamic [lang] 换 getStaticPaths
+// 草稿门(published:false 不进 dist,同各 [slug].astro)。check_site_content.py
+// 对本集合做路由推导特例(/{lang}/{slug},无 /overview 段)。
+const overview = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/overview', generateId: langLegId }),
+  schema: base.superRefine(refineBase),
+});
+
 export const collections = {
   'day-master': dayMaster,
   'ten-gods': tenGods,
@@ -188,4 +198,5 @@ export const collections = {
   guides,
   zodiac,
   'zodiac-year': zodiacYear,
+  overview,
 };

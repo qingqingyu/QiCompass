@@ -5,6 +5,9 @@
 // 某分区上线后,指向该分区的用例须翻转为「保留为链接」——届时改断言,别删用例。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { rehypeGrayLinks, isReachable } from '../src/plugins/rehype-gray-links.mjs';
 
 function a(href, extra = {}) {
@@ -132,4 +135,26 @@ test('裸属性(disabled)认不全保守不动', () => {
   const v = '<li><a href="/en/zodiac/yin" disabled>寅</a></li>';
   const [node] = run([raw(v)]);
   assert.equal(node.value, v);
+});
+
+// overview 集合(分区总览页)路由须按 /{lang}/{slug} 登记(S07 批次五修):
+// publishedRoutes 曾把 overview 登记成 /{lang}/overview/{slug} 集合段路由 ——
+// 真实页面 /{lang}/ten-gods 永不可达(rail 总览行永久灰链),同时集合段
+// 幽灵路由被误判可达。PREVIEW_DRAFTS 在模块加载期定格,须子进程注入环境
+// 变量探真实行为(overview 草稿只在预览模式下登记进可达集)。
+test('overview 集合按 /{lang}/{slug} 登记路由(无 /overview 幽灵路由)', () => {
+  const siteRoot = fileURLToPath(new URL('..', import.meta.url));
+  const mod = pathToFileURL(join(siteRoot, 'src/plugins/rehype-gray-links.mjs')).href;
+  const out = execFileSync(process.execPath, ['-e',
+    `import(${JSON.stringify(mod)}).then((m) => {` +
+    `  console.log(m.isReachable('/en/overview/ten-gods') ? 'phantom' : 'clean');` +
+    `  console.log(m.isReachable('/en/ten-gods') ? 'live' : 'gray');` +
+    `})`,
+  ], { cwd: siteRoot, env: { ...process.env, SITE_PREVIEW_DRAFTS: '1' } });
+  const [phantom, overview] = out.toString().trim().split('\n');
+  // 幽灵集合段路由必须不存在(存在 = contentRoute 特例回归)
+  assert.equal(phantom, 'clean');
+  // tenGods 分区开关未开(launch.json,S08):预览模式下草稿已登记、仍被
+  // 开关挡住 → 灰。翻开关后此处须翻转为 'live'——届时改断言,别删用例。
+  assert.equal(overview, 'gray');
 });
