@@ -13,6 +13,9 @@
   3. 内链:每页正文站内链接 ≥ 8 条;published: true 的页面逐条解析路由
      (内容页路由由 content/** 中 published: true 的文件推导,经 launch.json
      上线开关过滤;固定路由 = 站点骨架页清单,同样过开关过滤);
+     指向未发布/未上线目标的链接以 `"future"`(title 位)标记豁免死链
+     (豁免不是大赦:future 目标须为草稿内容路由或落在未上线分区,否则按
+     笔误 FAIL——typo + future = 永久灰链,渲染层与产物扫描都看不见);
      published: false 的草稿豁免逐条解析(草稿区块可能整段未上线,
      2026-11-27 S03 拍板),但草稿绝不进 dist(规则 8)
   4. zodiac 的 friends/clash 若手填,必须与 terms.json branchRelations 一致
@@ -284,7 +287,8 @@ def _fm_published(path: Path) -> bool:
 
 
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
-               slugs_seen: dict, failures: list[str], draft_routes: set[str]) -> None:
+               slugs_seen: dict, failures: list[str], draft_routes: set[str],
+               all_content_routes: set[str], sections: dict[str, dict]) -> None:
     text = path.read_text(encoding="utf-8")
 
     def line_of(needle: str) -> int | None:
@@ -416,17 +420,42 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         seen.add((locate, label))
         failures.append(f"{rel}:{line_of(locate)}: 禁词命中 {label}(原文 {locate!r})")
 
-    # 7. 内链 ≥ 8;published: true 逐条解析路由,草稿豁免解析(见 docstring 规则 3)
+    # 7. 内链 ≥ 8;published: true 逐条解析路由,草稿豁免解析(见 docstring 规则 3)。
+    #    链接可带 `"future"` 标记(title 位)声明「目标页未发布/分区未上线」:
+    #    计入 ≥8 计数、豁免死链——渲染层(rehype-gray-links)负责把不可达目标
+    #    降级为灰 span,目标就绪后自动恢复链接,无需回改源文件。
     links = re.findall(r"(?<!\!)\[[^\]]*\]\((/[^)]+)\)", body)
-    internal = [l for l in links if not l.startswith(("http://", "https://", "mailto:", "#"))]
+    internal: list[str] = []
+    future: set[str] = set()
+    for l in links:
+        if l.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        url, _sep, title = l.partition(' "')
+        if title == 'future"':
+            future.add(url.split("#")[0].rstrip("/") or "/")
+        internal.append(url)
     if len(internal) < 8:
         failures.append(f"{rel}: 站内链接 {len(internal)} 条,要求 ≥ 8")
     if not published:
         return
     for link in internal:
         clean = link.split("#")[0].rstrip("/") or "/"
-        if clean not in routes:
-            failures.append(f"{rel}:{line_of(link)}: 死链 {link}(路由不存在)")
+        if clean not in routes and clean not in future:
+            failures.append(
+                f"{rel}:{line_of(link)}: 死链 {link}(路由不存在;"
+                f"若目标页尚未发布/分区未上线,链接写成 [文字]({clean} \"future\") 声明灰链)"
+            )
+    # future 合理性校验:豁免不是大赦。合法的 future 目标 = 草稿内容路由
+    # (页面存在、待发布)或落在未上线分区(分区开了就有);两者都不是的
+    # (已上线分区里的不存在路由)= 疑似笔误——typo + future 是永久灰链,
+    # 渲染层降级后产物死链扫描也看不见,必须在源级拦下。
+    for target in sorted(future):
+        if target in routes or target in all_content_routes or not _route_launched(target, sections):
+            continue
+        failures.append(
+            f"{rel}:{line_of(target)}: future 标记的 {target} 既非草稿路由也不在"
+            "未上线分区(疑似笔误;future 只能声明「目标页未发布/分区未上线」)"
+        )
 
 
 def main() -> int:
@@ -453,15 +482,19 @@ def main() -> int:
 
     files = sorted(p for p in content_dir.rglob("*.md") if not p.name.startswith("."))
     routes = set(KNOWN_STATIC_ROUTES)
-    # 内容路由只算已发布页面(TASK-18 外评第 5 条:published:false 的草稿
-    # 不算「存在的路由」,发布页链到草稿 = 死链)。frontmatter 解析失败的
-    # 文件跳过推导——check_file 会把它报成 FAIL,不静默。
-    routes.update({
-        f"/{parts[1]}/{parts[0]}/{parts[2][:-3]}"
-        for p in files
-        if len(parts := p.relative_to(content_dir).parts) == 3
-        and _fm_published(p)
-    })
+    # 内容路由全部登记(all_content_routes,供 check_file 的 future 合理性
+    # 校验用「草稿也算存在的目标」);可达集只收已发布页面(TASK-18 外评
+    # 第 5 条:published:false 的草稿不算「存在的路由」,发布页链到草稿 = 死链)。
+    # frontmatter 解析失败的文件跳过推导——check_file 会把它报成 FAIL,不静默。
+    all_content_routes: set[str] = set()
+    for p in files:
+        parts = p.relative_to(content_dir).parts
+        if len(parts) != 3:
+            continue
+        route = f"/{parts[1]}/{parts[0]}/{parts[2][:-3]}"
+        all_content_routes.add(route)
+        if _fm_published(p):
+            routes.add(route)
     # 上线开关感知:未上线区块的路由不算存在,内容内链到它们 = 死链;
     # KNOWN_STATIC_ROUTES 一并过滤(/support 等随之受开关约束)。
     routes = {r for r in routes if _route_launched(r, sections)}
@@ -470,7 +503,8 @@ def main() -> int:
     slugs_seen: dict = {}
     draft_routes: set[str] = set()
     for path in files:
-        check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes)
+        check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
+                   all_content_routes, sections)
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27
     # TASK-18 修:此前 dist 路径按 content_dir 相对推导,--dir 指到 fixtures
