@@ -19,8 +19,12 @@
      (TASK-24,2026-11-30:简体字对繁体读者是错字,且同一套思源宋体两套
      子集让 SC 兜底渲染后肉眼无感——2026-11-30 外评实测全站唯一漏网是
      「叁」×6)。可见面 = 剥 <script>/<style>/HTML 注释后的文本 +
-     title/alt/aria-label 属性值(data-q 等检索键含简体,不可见,不算);
-     白名单从空开始,确有必要的非 Big5 用字才加并写明原因
+     title/alt/aria-label/placeholder 属性值 + data-zh/data-title/data-def
+     (enhance.ts 会把这三个属性渲染进悬停释义卡,是读者看得到的文字,
+     TASK-26 补入)+ meta description / og:title / og:description 的 content
+     (出现在搜索结果与分享卡里)。data-q 是 Library 检索键,有意含简体
+     方便简体输入检索,不显示,继续排除;白名单从空开始,确有必要的
+     非 Big5 用字才加并写明原因
 
 CJK 判定与 build_site_fonts.py 的 is_cjk 同口径(区间 + WEB_SYMBOLS)。两处
 各写一份是刻意的:本脚本不能 import build_site_fonts(模块级 import
@@ -65,10 +69,21 @@ HAN_RE = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # 不可见面:<script>/<style> 块(内联 JSON-LD、检索数据、前端逻辑都住这里,
 # 含简体检索键是设计而非错字)+ HTML 注释
 INVISIBLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1>", re.I | re.S)
-# 可见属性值(title/alt/aria-label 渲染给用户;data-* 是机器面,不查)
+# 可见属性值:渲染给用户的属性。data-* 里只有 data-zh/data-title/data-def 可见
+# (enhance.ts 渲染进释义卡,TASK-26);data-q 是检索键(有意含简体,不显示),
+# 不在此列。data-* 备选必须排在 title 之前——\b 在 "data-title" 的连字符后也成立,
+# title 排前面会把 data-title 的值错收进 title 组(值碰巧相同则静默,不同则漏报)
 TAG_RE = re.compile(r"<[^>]+>")
 # 上面 INVISIBLE_RE 已剥块级不可见面;本式剥剩余标签,只留文本节点
-VISIBLE_ATTR_RE = re.compile(r'\b(?:title|alt|aria-label)="([^"]*)"')
+VISIBLE_ATTR_RE = re.compile(
+    r'\b(?:data-zh|data-title|data-def|placeholder|title|alt|aria-label)="([^"]*)"'
+)
+# meta description / og:title / og:description 的 content:进搜索结果与分享卡的文字
+# (content 与 name/property 的先后两种属性序都接受)
+META_DESC_RE = re.compile(
+    r'<meta\b[^>]*\b(?:name|property)="(?:description|og:title|og:description)"[^>]*\bcontent="([^"]*)"'
+    r'|<meta\b[^>]*\bcontent="([^"]*)"[^>]*\b(?:name|property)="(?:description|og:title|og:description)"'
+)
 
 # 非 Big5 白名单:从空开始;确有必要的字才加(键=字,值=原因)。当前为零——
 # 2026-11-30 全站繁中页可见文字实测除「叁」(本次修复)外无非 Big5 汉字。
@@ -181,14 +196,21 @@ def main() -> int:
                 errors.append(f"{rel}: 缺字 {''.join(missing[:60])}"
                               f"(共 {len(missing)} 个,不在 {leg} 字体码位;"
                               f"跑 `python3 tools/build_site_fonts.py` 重建子集)")
-            # ---- 5 zh-hant 可见文字非 Big5 汉字(TASK-24)----
+            # ---- 5 zh-hant 可见文字非 Big5 汉字(TASK-24;TASK-26 补释义卡属性)----
             # 可见面 = 剥 <script>/<style>(上面已剥注释)后的文本 +
-            # title/alt/aria-label 属性值(实体先还原);白名单外不可编码即 FAIL
+            # 可见属性值(data-zh/data-title/data-def/placeholder/title/alt/
+            # aria-label)+ meta description / og:title / og:description 的
+            # content(实体先还原);白名单外不可编码即 FAIL
             if sub == "zh-hant":
-                # 文本节点 = 剥 script/style/注释后再剥全部标签(属性值不是
-                # 可见文字——data-zh/data-q 等机器面含简体是设计而非错字)
+                # 文本节点 = 剥 script/style/注释后再剥全部标签;可见属性另取
+                # (data-zh/data-title/data-def 会渲染进释义卡,data-q 是检索键
+                # 不显示、有意含简体,故排除)
                 visible = html_mod.unescape(TAG_RE.sub("", INVISIBLE_RE.sub("", text)))
-                attr_text = "".join(html_mod.unescape(m) for m in VISIBLE_ATTR_RE.findall(text))
+                attr_text = "".join(
+                    html_mod.unescape(m)
+                    for m in VISIBLE_ATTR_RE.findall(text)
+                    + [a or b for a, b in META_DESC_RE.findall(text)]
+                )
                 bad = set()
                 for ch in HAN_RE.findall(visible + attr_text):
                     if ch in ZH_HANT_BIG5_WHITELIST:

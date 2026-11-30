@@ -3,8 +3,8 @@
 // 自动包链接,不走这里;模板/Facts 等组件化输出里手工标注术语时用本组件。
 // 渲染与全局 .term 样式一致;data-* 属性供 enhance.ts 的 hover 释义卡读取。
 interface Props {
-  /** en 术语名(popover 标题) */
-  title: string;
+  /** en 术语名(popover 标题);zh-hant 卡不输出标题(字头即标题),缺省即可 */
+  title?: string;
   /** 中文字(popover 里的展示字) */
   zh?: string;
   /** 一句「是什么」定义(缺省无 data-def,enhance 不弹卡) */
@@ -15,7 +15,7 @@ interface Props {
 }
 const { title, zh, def, href, class: className } = Astro.props;
 const dataAttrs = {
-  "data-title": title,
+  ...(title ? { "data-title": title } : {}),
   ...(zh ? { "data-zh": zh } : {}),
   ...(def ? { "data-def": def } : {}),
 };

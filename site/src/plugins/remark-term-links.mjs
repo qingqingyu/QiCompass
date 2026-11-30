@@ -1,8 +1,12 @@
 // 术语自动内链 remark 插件(S02 #4)。仓库内使用,不发包。
 //
 // 规则(规格 §5 内链):
-//   - 正文里每个术语的**首次出现**包成 <a class="term" data-zh data-title data-def href>;
-//     def 来自 site/src/data/term-defs.json(缺 → 不带 data-def,释义卡自然不激活)
+//   - 正文里每个术语的**首次出现**包成 <a class="term" data-zh [data-title] [data-def] href>;
+//     释义来自 site/src/data/term-defs.json(术语键 → { en, zhHant? }),按页面语言取值:
+//       en 页      data-zh=组键(简体) data-title=en 名      data-def=defs[key].en
+//       zh-hant 页 data-zh=terms.zhHant data-title 不输出     data-def=defs[key].zhHant
+//     任一缺 → 不带该属性;zh-hant 缺 zhHant = 不带 data-def,释义卡不弹——
+//     **禁止**回落英文或简体兜底(TASK-26:读者面前不得出现跨语言卡片)
 //   - 标题(heading)里不链;已有链接(link)内部不重复包;code/inlineCode 不链
 //   - 本页自身不链:按文件路径推导本页 URL,自动跳过;另支持 frontmatter selfTermKeys
 //   - 同一匹配串被更长术语占用时让位(最长匹配优先),术语之间不嵌套
@@ -21,9 +25,11 @@ const LINKABLE_GROUPS_HANT = new Set(["tenGods", "shensha"]);
 /**
  * @param {object} options
  * @param {object} options.terms   site/src/data/terms.json 的解析结果
- * @param {Record<string, string>} options.defs  术语键 → 英文定义(缺省 {})
+ * @param {Record<string, {en: string, zhHant?: string}>} options.defs
+ *   术语键 → 双语定义(缺省 {};结构不符直接抛错,不静默降级)
  */
 export default function remarkTermLinks({ terms, defs = {} }) {
+  validateDefs(defs);
   const matchers = {
     en: buildMatchers(terms, "en", LINKABLE_GROUPS_EN, defs),
     "zh-hant": buildMatchers(terms, "zh-hant", LINKABLE_GROUPS_HANT, defs),
@@ -80,7 +86,7 @@ export default function remarkTermLinks({ terms, defs = {} }) {
           hProperties: {
             class: "term",
             "data-zh": matcher.zh,
-            "data-title": matcher.title,
+            ...(matcher.title ? { "data-title": matcher.title } : {}),
             ...(matcher.def ? { "data-def": matcher.def } : {}),
           },
         },
@@ -99,25 +105,56 @@ export default function remarkTermLinks({ terms, defs = {} }) {
   };
 }
 
+/** 释义表结构校验:值须为 { en, zhHant? } 对象。旧版「键 → 字符串」或缺 en
+ *  一律构建期抛错并点名该键——静默当成「没有释义」会让 en 释义卡集体消失且
+ *  无人察觉(错误显式传播)。zhHant 缺省合法(= 繁中页不弹卡)。
+ *  `_` 前缀键是文件元数据(_meta),与 terms.json 同约定,不参与校验。 */
+function validateDefs(defs) {
+  for (const [key, value] of Object.entries(defs)) {
+    if (key.startsWith("_")) continue;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new Error(
+        `term-defs.json「${key}」:值须为 { en, zhHant? } 对象,实际是 ` +
+        `${Array.isArray(value) ? "array" : typeof value}(旧版「键 → 字符串」结构已废弃,TASK-26)`,
+      );
+    }
+    if (typeof value.en !== "string" || !value.en.trim()) {
+      throw new Error(`term-defs.json「${key}」:缺非空字符串 en 释义`);
+    }
+    if (
+      value.zhHant !== undefined &&
+      (typeof value.zhHant !== "string" || !value.zhHant.trim())
+    ) {
+      throw new Error(
+        `term-defs.json「${key}」:zhHant 须为非空字符串或整个省略` +
+        `(缺省 = 繁中页不弹卡;禁止空串或英文/简体兜底)`,
+      );
+    }
+  }
+}
+
 function buildMatchers(terms, lang, groups, defs) {
+  const hant = lang === "zh-hant";
   const out = [];
   for (const [group, entries] of Object.entries(terms.groups)) {
     if (!groups.has(group)) continue;
     for (const [key, t] of Object.entries(entries)) {
       if (!t.path) continue;
-      const match = lang === "zh-hant" ? t.zhHant : t.en;
+      const match = hant ? t.zhHant : t.en;
       if (!match || !match.trim()) continue;
       out.push({
         key,
         group,
         match,
-        zh: key,
-        title: t.en,
-        def: defs[key] ?? null,
-        ascii: lang === "en",
+        zh: hant ? t.zhHant : key,
+        // zh-hant 卡头只显示繁体字头一次,标题不输出(enhance.ts 对缺省不渲染)
+        title: hant ? null : t.en,
+        // 释义严格按页面语言取值;zhHant 缺省 = 无释义(卡不弹),不回落 en
+        def: hant ? defs[key]?.zhHant ?? null : defs[key]?.en ?? null,
+        ascii: !hant,
         // en 名含空格(Rob Wealth)→ 词边界正则逐段转义;非 global(exec 恒从 0 起,
         // 无 lastIndex 共享状态)
-        re: lang === "en" ? new RegExp(`\\b${match.split(" ").map(escapeRe).join("\\s+")}\\b`) : null,
+        re: hant ? null : new RegExp(`\\b${match.split(" ").map(escapeRe).join("\\s+")}\\b`),
         href: (l) => `/${l}${t.path}`,
       });
     }
