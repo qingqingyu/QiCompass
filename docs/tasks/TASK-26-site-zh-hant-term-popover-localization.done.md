@@ -150,3 +150,41 @@ Seven Killings — the stem that controls the Day Master with matching polarity;
 - 错误显式传播:释义表结构不符就直接抛错;不得用英文或简体兜底
 - 不得新增任何依赖
 - 构建只用 `cd site && npm run build`:插件改动要靠 prebuild 钩子让渲染缓存失效,绕过它会静默复用旧 HTML
+
+---
+
+# 实施记录(2026-11-30,复核批二)
+
+已全部实现(第 1–4 条 `f993b03` + 双 review `f58acc9`;第 5 条 HITL `d8a4740`),
+commits 共 3 个;任务书改名 .done。
+
+- **第 1 条**:term-defs.json 改 `{ en, zhHant? }` 双语结构,en 文案逐字未动;
+  `_meta` 与 CONTENT_GUIDE.md 写明双语结构 + HITL 约定。插件 validateDefs 构建
+  期校验结构(旧字符串格式/缺 en/空 zhHant/孤儿键一律抛错点名,review 补孤儿键
+  校验),不静默降级。
+- **第 2 条**:remark-term-links 按页面语言取值——en 页三属性与改动前逐条一致
+  (/tmp 基线快照比对 + term-cards.test.mjs 独立第二实现锁定);zh-hant 页
+  data-zh=繁体字头、不输出 data-title、data-def 取 zhHant,缺省不弹卡、禁英文/
+  简体兜底。KitchenSink 演示术语按语言取值(繁中示例),TermLink.title 改可选。
+- **第 3 条**:enhance.ts 卡头只显示一次(data-title 缺省或与 data-zh 相同不渲染
+  标题 span);zh-hant 首页手写卡删冗余 data-title。Playwright 实测「日主」卡头
+  单次、en 卡「七杀 Seven Killings」不变。
+- **第 4 条**:check_site_glyphs 规则 5 可见面补 data-zh/data-title/data-def/
+  placeholder + meta description/og:title/og:description content;data-q 显式
+  排除(检索键,有意含简体)并修正两处「data-* 是机器面」注释;属性锚
+  `(?<![\w-])` 防 data-* 变体中段误吸(review 加固)。
+- **第 5 条(HITL)**:10 条繁中释义草稿以繁中十神页已过目行文为锚起草,**用户
+  逐条过目(AskUserQuestion 一题一问,2026-11-30)——10/10 全部选「带字头版」**
+  (卡身以「{字頭}——」开头,与 en 卡结构一致;卡头字头单次由第 3 条去重承担,
+  卡身重复字头为用户知情取舍)。通过后写入 zhHant:写前复验字头与 terms.json
+  一致 + 全文 Big5;字体重建链 fonts → og → --check 全 PASS,TC 470.6KB 零新增
+  码位(释义用字全在既有繁体集)。终态 Playwright 走查:eating-god 页七殺卡 =
+  「七殺」字头单次 + 繁中释义 + 閱讀完整條目,无简体无英文;en 卡逐字不变。
+- **测试**:remark-terms 新增 zh-hant/结构校验/孤儿键用例;term-cards.test.mjs
+  (dist 产物断言:zh-hant data-zh=繁体、data-def=zhHant 且无拉丁字母、en 三属性
+  与数据文件一致);test_glyphs_visible_attrs.py 5 用例(含 data-def 混简体必
+  FAIL 点名 + data-q/前缀变体排除)。最终全量:build 链绿、node 37/37、content
+  44 文件、glyphs 5/5 + 3/3、s06 15/15、launch 7/7、content_future 12/12、s02 9/9。
+
+双 review 显式遗留(非阻塞):KitchenSink 与 zh-hant 首页日主繁中 def 字符串两处
+重复(抽常量不值,drift 可容忍)。
