@@ -130,3 +130,40 @@ planned_routes = planned_route_set(terms) | all_content_routes
 - 错误显式传播:`STEM_ORDER` 解析失败、天干 slug 对不上,一律直接抛错,不静默跳过
 - 不得新增任何依赖
 - 构建只用 `cd site && npm run build`
+
+---
+
+# 实施记录(2026-11-30,复核批二)
+
+已全部实现并双 review 收敛(3 轮 6 修),commits `864e4cc` + `fbf2dc0`。
+
+- **第 1 条**:一次性脚本(/tmp,不进仓)改 20 个日主页 md:90 条反序 href 按天干
+  顺序改正序、200 条全部补 `title="future"`。diff 逐行核对:400 行变更 = 200 旧 +
+  200 新、全部是 `<li><a>` 行,名单顺序与可见文案零变化,frontmatter `updated`
+  未动;源码反序残留 0 条(程序化复核)。
+- **第 2 条**:`parsePair` 接受自配对(a===b 合法)、自配对零重定向规则(自己跳
+  自己 = 死循环);解析不出天干/未知天干仍抛错。双 review 补:**分区总览页
+  index.html 显式豁免**(S11 上线后 index.html 与配对页同目录,此前会炸构建),
+  test_s06 加用例锁定。
+- **第 3 条**:正文手写 HTML `<a href>` 与 Markdown 链接同一条规则(死链 /
+  future / 规划路由 / 合盘正序);**≥8 内链计数口径不变,仍只算 Markdown**(失败
+  文案已标明口径,review 补)。rehype-gray-links「已知盲区」注释改写(盲区收窄到
+  模板/组件锚点,dist 扫描兜底)。
+- **第 4 条**:规划路由全集并入 KNOWN_STATIC_ROUTES + 合盘 55 对正序(45 组合 +
+  10 自配对)× 双语;天干顺序从 daymaster.mjs STEM_ORDER 解析(与 gen-pair 同一
+  事实源,不另写 Python 天干表),解析失败/两侧对不上 → exit 2(case L 锁定)。
+- **第 5 条**:规则 3b——反序合盘链接 FAIL 并给出正序网址(注明 S11 只有正序页
+  + 301 原因);draft 页同样生效。
+- **第 6 条**:`line_of` 改按链接语法(`](url` / `href="url"`,边界断言防
+  /en/guides 被 /en/guides/day-master-strength 前缀遮蔽),同一目标多处全列。
+- **第 7 条**:CONTENT_GUIDE.md(HTML 同规则 + 正序约定)/ CLAUDE.md 官网内容
+  守护栏(review 更正逐项归因:terms.json path 为 TASK-22 补,KNOWN_STATIC_ROUTES
+  与合盘为 TASK-27 补)/ S11 slice 文档(55 对含 10 自配对;路由须被
+  reachability.mjs 识别,否则上线后 200 条链接仍灰)同步。
+- **测试**:test_content_future 6→12 用例(F–K + I2 行号断言 + L exit 2);
+  test_s06 13→15;4 个背景实测场景复测全部符合预期(拼错 HTML 链接 FAIL /
+  反序 FAIL / 自配对不炸 / future 固定页 PASS);dist 无残留 future 声明,
+  _redirects 生成段仍 0 条。
+
+显式遗留(非阻塞):check_file 10 个位置参数,后续加维度建议收敛为 context 对象;
+compat_stem_slugs 集合不一致分支与 case L 共享同一条 exit-2 接线,未单独成测。

@@ -88,3 +88,34 @@
 - commit 必须三段式 body:Why / What / Impact
 - 错误显式传播;不得新增任何依赖(`check_site_glyphs.py` 只用标准库)
 - 构建只用 `cd site && npm run build`
+
+---
+
+# 实施记录(2026-11-30,复核批二)
+
+已全部实现并双 review 收敛(2 轮 10 修),commits `491acfe` + `6af35a5`。
+
+1. **页脚五行逐元素出链**:可达 `<a>` / 不可达灰 span,分隔符「 · 」归入其后元素
+   的灰显状态(review 修:全灰行不裸留全亮分隔符)。test_launch 新增真实构建测试
+   (WOOD_EN 木页夹具 + 翻 fiveElements):木 `<a>`、火/土灰 span、旧整行形态
+   不回归、finally 还原复绿。**已知缺口(测试锁定)**:five-elements 集合无
+   pages/ 路由,内容先行时页脚出链会被 seo checker 报内链 404——S11/S12 建路由
+   后自然消除,测试断言 seo 失败恰好全部由 wood 404 构成。
+2. **孤页来源排除 nofollow**:`is_nofollow`(robots meta 含 nofollow 不算入链
+   来源;noindex 不带 nofollow 仍算);review 把 robots 正则提单源
+   `robots_content()`(is_indexable / is_nofollow 不再各写一份)。test_s06 2b
+   负向夹具:about 只剩 kitchen-sink 一条入链 → FAIL 点名。
+3. **数字共享表**:46 处属性形态归零 + review 补漏「不玄 · 叁」纯文本插值形态
+   (grep 对该形态是盲区,已改 `{N[2]}`);数字替换部分 dist 逐字节一致
+   (构建比对 0 差异);zh-hant/app 章名表加长度守卫(失配构建期抛错)。
+4. **缺字检查覆盖脚本**:check_site_glyphs 新增规则 6——en/zh-hant 页面引用的
+   `/_astro/*.js` CJK ⊆ SC ∪ TC(并集:同一脚本两腿共用,按引用页语言分腿会让
+   同一文件两套口径),引用文件缺失 FAIL;新增 test_glyphs_script_coverage.py
+   (正向 / 缺字 FAIL 点名 / 缺文件 FAIL,3 用例;注入字「㐀」实测不在码位)。
+5. **TASK-23 记录更正**:done.md 末尾追加「记录更正」小节。双 review 对数字做了
+   三重复测(coverage.json × dist × 旧字体 cmap)后整段重写:is_cjk 口径
+   1570 / 在用 1397(89.0%)/ 页外 173,纯汉字口径对照 1554 / 1385 / 169
+   (与第五轮复核前两数精确吻合;其「162」系 1554−1385 的旧账笔误,一并更正);
+   归因更正——TASK-23 字体重建是缩量(1630 → 1570)零新增,1554 与 1570 之差
+   是口径差;论点「正文用字主导 ~89%」成立保留。unicode-range 分片为后续建议,
+   本任务不实施。
