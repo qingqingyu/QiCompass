@@ -69,3 +69,27 @@
 - commit 必须三段式 body:Why / What / Impact
 - 错误显式传播:`coverage.json` 缺失或结构不符直接 FAIL,不静默跳过
 - 不得新增任何依赖:`check_site_glyphs.py` 只用标准库;fontTools、brotli 仅在 `build_site_fonts.py` 中使用(已批准)
+
+## 实施记录(2026-11-30)
+
+按任务书全量实施,另有两处任务书未点名但同根的修复:
+
+- **HTML 注释两条腿都剥**:任务书只要求 TC 腿剥 `<!-- -->`;实测 Astro 会把模板
+  HTML 注释原样渲进产物,SC 腿不剥则含新汉字的模板注释照样经产物漏进字体集
+  (测试用例「加注释 → 不重建仍 PASS」对任意注释形态都须成立)。CSS/JS/
+  frontmatter 注释本就不进产物,天然免疫。
+- **subsetter 码位排序喂入**:TC 产物曾随 PYTHONHASHSEED 漂移(集合迭代序影响
+  glyph 闭包顺序;进程内双跑检查同 seed 抓不到,跨进程/跨 seed 字节不同,破
+  byte-identical 承诺)——`populate(unicodes=sorted(...))` 修复,跨 seed
+  (1 / 99999 / 随机)三跑全部 byte-identical(woff2 + coverage.json)。
+- 体积/字形:TC 1663 字形 / 490.5KB → **1599 字形 / 470.6KB**(注释用字剔除,
+  只减不增;超 400KB 预算为术语表全量主导,既有状态);SC 351 / 82.3KB →
+  324 / 75.5KB。coverage.json 5 字体登记,--verify 含清单核对。
+- 测试矩阵全过:模板 HTML 注释与 frontmatter JS 注释加新汉字(龘䲜龖)→ 不
+  重建字体,build 与 --verify 均 PASS;zh-hant 正文加「龘」→ build FAIL 点名
+  `zh-hant/about.html 缺字 龘`,还原复绿;coverage.json 改一个 sha256 → FAIL
+  (sha 不一致);删 TC 独有且页面在用的码位(「上」)→ FAIL 点名缺字;双跑
+  byte-identical。404 页跳过(实测不引用站点字体)。
+- 验证:`build_site_fonts.py --verify` PASS;`build_site_og.py --check` PASS
+  (字体重建后 OG 按连体链重渲染);`npm run build` PASS(链尾新增
+  check_site_glyphs,现全链 = astro → sitemap → pair-redirects → seo → glyphs)。

@@ -18,9 +18,17 @@
 字表(中文,规格 S01 #4 + §6「按页面实际用字做子集」,按语言腿拆分):
   SC = en 页面产物扫描 CJK ∪ 品牌字 ∪ 天干点缀 ∪ 日期变字(节气名/干支,
        2026-11-28:产物只含构建当天的值,随日期变化的字从 calendar.json 整体收);
-  TC = zh-hant 页面 + 共享文件扫描 CJK ∪ 术语表全部 CJK ∪ 品牌字(繁)。
+  TC = zh-hant 页面产物扫描 CJK(剥 HTML 注释;TASK-23,2026-11-30 改扫产物,
+       此前扫源码会把中文注释/报错文案当"正文用字",每写一句带新汉字的注释
+       字体校验就变红)+ zh-hant 页引用的 dist/_astro/*.js 的 CJK
+       ∪ 术语表全部 CJK ∪ 日期变字 ∪ 品牌字(繁)。
   硬性要求字符缺失 → FAIL(错误显式传播;TC 腿沿用 build_songti_fonts 的 hant_subset 口径:
   Big5 外字符多为简体,由 SC 腿渲染,不算 TC 缺字)。
+
+重建时额外写出 site/public/fonts/coverage.json(每个 woff2 的文件名、sha256、
+覆盖码位,排序后写出);--verify 校验清单与实际产物一致;纯标准库的
+tools/check_site_glyphs.py 消费同一清单,挂在构建链末尾拦截页面缺字
+(部署环境没有 fontTools 也能跑)。
 
 确定性:同输入 → byte-identical(构建时双跑比对 SHA256,不一致即 FAIL)。
 
@@ -34,6 +42,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -82,8 +91,6 @@ NR_UNICODES = (
     | {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x2039, 0x203A, 0x2022, 0x00D7, 0x00F7}
 )
 
-SCAN_EXTS = {".astro", ".ts", ".tsx", ".js", ".mjs", ".css", ".html", ".json", ".md", ".mdx", ".txt", ".xml", ".svg"}
-
 BIG5_ONLY_NOTE = "(Big5 外字符由 SC 腿渲染,不计 TC 硬性要求)"
 
 
@@ -116,28 +123,32 @@ def big5_chars() -> set[str]:
 
 
 def scan_site_chars() -> tuple[set[str], set[str]]:
-    """扫描 site/src/** 与 site/public/** 文本文件,按语言腿拆分(规格 §6:Web 端按页面实际用字做子集)。
+    """扫描构建产物,按语言腿拆分(规格 §6:Web 端按页面实际用字做子集)。
+
+    两条腿都按产物取字:SC 腿 2026-11-28 改,T C 腿 2026-11-30(TASK-23)改。
+    扫源码时中文注释/报错文案会被当"正文用字"收进字体——SC 曾实显 113 字
+    vs 收 795 字(en 访客白背 ~100KB);TC 则每写一句带新汉字的注释,
+    --verify 就变红(2026-11-30 第三次在全 main 上不通过,根因即此)。
+    产物是渲染面的真值。
 
     返回 (sc_chars, tc_chars):
-      sc_chars = en 页面(pages/en/**)+ 双语言共享文件(组件/布局/数据/样式/脚本)+ public 文本
-                 —— SC 腿在站内只渲染 en 页面的点缀中文(简中站以后再做),不背全量字表;
-      tc_chars = zh-hant 页面(pages/zh-hant/**)+ 同一批共享文件 + public 文本
-                 —— zh-hant 页是正文主消费者。
-      术语表(term_translations.py)只进 TC(zh-hant 内容的术语以它为事实源)。
+      sc_chars = en 页面产物 CJK;zh-hant 页 Big5 外字符也由 SC 腿兜底渲染
+                 (hant_subset 同口径);
+      tc_chars = zh-hant 页面产物 CJK(HTML 注释两条腿都剥——属性值与内联
+                 数据会被前端脚本渲染,不能只取可见文本,但注释不是渲染面)
+                 + zh-hant 页引用的 dist/_astro/*.js 的 CJK(构建后脚本已
+                 压缩不含注释;客户端脚本会往页面写中文,html 字面量只是
+                 其中一部分)。
     """
-    # ---- SC 腿:改扫构建产物(2026-11-28 外评根治)----
-    # 扫源码时 content.config.ts / global.css / remark 插件里的中文注释与
-    # 报错文案全被当"正文用字"收进 SC(en 页实显 113 字 vs 收 795 字,en
-    # 访客白背 ~100KB)。产物是渲染面的真值:en 页 html = SC 腿全部实显
-    # (含共享组件渲染结果,如语言切换「繁體中文」与天干 zh-l 点缀);
-    # zh-hant 页 html 中 Big5 外字符也由 SC 腿兜底渲染(hant_subset 同口径)。
     dist = SITE / "dist"
     if not dist.is_dir():
         raise RuntimeError(
-            f"site/dist 不存在:{dist}。SC 腿按构建产物取字(2026-11-28),"
-            f"先 `cd site && npm run build` 再跑本脚本(--verify 同样要求;)"
-            f"——不静默回落源码扫描,那正是本修复要消灭的口径。")
+            f"site/dist 不存在:{dist}。两条腿都按构建产物取字"
+            f"(SC 2026-11-28 / TC 2026-11-30),先 `cd site && npm run build` "
+            f"再跑本脚本(--verify 同样要求)——不静默回落源码扫描,那正是"
+            f"要消灭的口径。")
     sc: set[str] = set()
+    tc: set[str] = set()
     big5 = big5_chars() | set(WEB_SYMBOLS)
     # 产物两种布局都要扫:dist/<lang>/**.html 与顶层 dist/<lang>.html
     # (首页是 en.html 文件而非 en/index.html——2026-11-28 实测漏扫首页,
@@ -150,31 +161,24 @@ def scan_site_chars() -> tuple[set[str], set[str]]:
         top = dist / f"{sub}.html"
         if top.is_file():
             pages.append((sub, top))
+    zh_scripts: set[Path] = set()
     for sub, path in pages:
-        chars = {ch for ch in path.read_text(encoding="utf-8") if is_cjk(ch)}
+        text = path.read_text(encoding="utf-8")
+        # HTML 注释两条腿都剥(Astro 会把模板注释原样渲进产物,但注释不是
+        # 渲染面——TASK-23 实测:含新汉字的模板注释会经 SC 腿漏进字体集)
+        stripped = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+        chars = {ch for ch in stripped if is_cjk(ch)}
         if sub == "en":
             sc |= chars
         else:
             sc |= {ch for ch in chars if ch not in big5}
-
-    # ---- TC 腿:源码扫描 + 术语表全量(事实源;占位页未显示的术语字也须备好)----
-    tc: set[str] = set()
-    for base in (SITE / "src", SITE / "public"):
-        for path in sorted(base.rglob("*")):
-            if not path.is_file() or path.suffix.lower() not in SCAN_EXTS:
-                continue
-            chars = {ch for ch in path.read_text(encoding="utf-8") if is_cjk(ch)}
-            rel = path.relative_to(SITE).as_posix()
-            if rel.startswith("src/pages/zh-hant"):
-                tc |= chars
-            elif rel.startswith("src/data/terms"):
-                # 术语数据只进 TC(2026-11-27):en 页不背全量术语字表;
-                # en 页实显的天干点缀已随产物扫描进 SC(en_rendered_term_chars
-                # 的兜底并集保留,双保险无害)
-                tc |= chars
-            else:
-                # 共享文件只灌 TC(SC 腿已走产物,源码注释/报错文案不是渲染面)
-                tc |= chars
+            tc |= chars
+            for src in re.findall(r'src="(/_astro/[^"]+\.js)"', text):
+                zh_scripts.add(dist / src.lstrip("/"))
+    for js in sorted(zh_scripts):
+        if not js.is_file():
+            raise RuntimeError(f"产物脚本缺失:{js}(dist html 引用与实际文件不一致)")
+        tc |= {ch for ch in js.read_text(encoding="utf-8") if is_cjk(ch)}
     return sc, tc
 
 
@@ -198,14 +202,15 @@ SOLAR_TERM_COUNT = 24  # 二十四节气
 GANZHI_CHAR_COUNT = 22  # 十天干 + 十二地支(干支组合的字元全集)
 
 
-def en_date_varying_chars() -> set[str]:
-    """en 首页「今日」条随日期变化的 CJK —— 年/月/日三柱干支 + 当前/下一节气名。
+def date_varying_chars() -> set[str]:
+    """首页「今日」条随日期变化的 CJK —— 年/月/日三柱干支 + 当前/下一节气名。
 
-    SC 腿按构建产物取字,而产物只含**构建当天**的值:2026-11-28 外评发现
+    两条腿都按构建产物取字,而产物只含**构建当天**的值:2026-11-28 外评发现
     24 个节气名缺 20 个字(12-21「冬至」会掉系统字体),每天重建也抓不到
     (重建只换页面不换字体,verify 也只看当天)。修法与 en_rendered_term_chars
     同思路:从 calendar.json(后端引擎导出的确定性数据)整体收全部可能值。
-    TC 腿不受此坑:calendar.json 作为共享文件已整体进 TC 源码扫描。
+    TC 腿改扫产物后(TASK-23,2026-11-30)同样只含当天值,calendar.json
+    一并整体收进 TC 硬性集合。
     断言节气 24 个 / 干支字 22 个——导出窗缩短导致覆盖不全时 FAIL,
     不静默产出缺字字体(错误显式传播)。"""
     data = json.loads(CALENDAR_JSON.read_text(encoding="utf-8"))
@@ -235,9 +240,10 @@ def en_date_varying_chars() -> set[str]:
 def scan_hard_chars(sc_chars: set[str], tc_chars: set[str]) -> tuple[set[str], set[str]]:
     """返回 (SC 硬性要求, TC 硬性要求)。
 
-    SC = en 页/共享文件实际用字 ∪ en 页渲染的天干点缀 ∪ 日期变字(节气/干支)∪ 品牌字(简体);
-    TC = zh-hant 页/共享文件用字 ∪ 术语表全部 CJK(术语单一事实源)∪ 品牌字(繁体)。
-    术语表不再整体进 SC:简中站「以后再做」,SC 在站内只服务 en 页点缀,
+    SC = en 页实际用字 ∪ en 页渲染的天干点缀 ∪ 日期变字(节气/干支)∪ 品牌字(简体);
+    TC = zh-hant 页实际用字(TASK-23 起按产物)∪ 术语表全部 CJK(术语单一事实源,
+    为后续内容批次预备——页面未显示的术语字也须备好)∪ 日期变字 ∪ 品牌字(繁体)。
+    术语表不整体进 SC:简中站「以后再做」,SC 在站内只服务 en 页点缀,
     全量术语字表曾把 SC 撑到 1179 字形(304KB),en 页为此背 300KB + 364ms 的
     一次性 CFF 应用开销(S01 trace 实测),与规格 §6「按页面实际用字做子集」冲突;
     但 en 页**确实渲染**的天干 zh-l 点缀必须收录(en_rendered_term_chars)。
@@ -248,9 +254,11 @@ def scan_hard_chars(sc_chars: set[str], tc_chars: set[str]) -> tuple[set[str], s
     # 图上是 PNG 渲染,不进 dist 扫描,必须在硬性集合显式收,否则掉系统字体
     from build_site_og import og_image_chars
     og_sc, og_tc = og_image_chars()
-    # 日期变字(节气名/干支)必须进 SC 硬性集合:SC 腿扫产物只含构建当天的值
-    return (sc_chars | brand | en_rendered_term_chars() | en_date_varying_chars() | og_sc,
-            tc_chars | term | brand | og_tc)
+    # 日期变字(节气名/干支)进两条腿的硬性集合:产物只含构建当天的值,
+    # TC 腿改扫产物后(TASK-23,2026-11-30)同样如此,calendar.json 整体收
+    date_chars = date_varying_chars()
+    return (sc_chars | brand | en_rendered_term_chars() | date_chars | og_sc,
+            tc_chars | term | brand | date_chars | og_tc)
 
 
 def rename_family(font: TTFont, family: str, style: str) -> None:
@@ -272,7 +280,11 @@ def subset_unicodes(source: Path, out: Path, unicodes: set[int], family: str, st
     opts.layout_features = ["*"]  # 保留 vert/vrt2(竖排题签)
     font = subset.load_font(str(source), opts)
     subsetter = subset.Subsetter(options=opts)
-    subsetter.populate(unicodes=unicodes)
+    # sorted:populate 的码位集合若按 set 迭代序喂入,子集的 glyph 闭包顺序
+    # 随 PYTHONHASHSEED 漂移 → 同输入跨进程字节不同(TASK-23 实测 knowfate-tc
+    # 两种 hash seed 两种产物;进程内双跑检查抓不到——同进程同 seed)。
+    # 排序后喂列表,字节与 hash seed 无关。
+    subsetter.populate(unicodes=sorted(unicodes))
     subsetter.subset(font)
     rename_family(font, family, style)
     font.flavor = "woff2"
@@ -289,7 +301,7 @@ def _newsreader_from_instance(font: TTFont, out: Path, style: str) -> None:
     opts.recalc_bounds = True
     opts.layout_features = ["*"]
     subsetter = subset.Subsetter(options=opts)
-    subsetter.populate(unicodes=NR_UNICODES)
+    subsetter.populate(unicodes=sorted(NR_UNICODES))  # sorted:同 subset_unicodes 的 hash seed 漂移修复
     subsetter.subset(font)
     rename_family(font, FAMILY_NR, style)
     font.flavor = "woff2"
@@ -349,6 +361,68 @@ def build_all(hard_sc: set[str], hard_tc: set[str]) -> list[Path]:
     return outputs
 
 
+COVERAGE_JSON = FONTS_OUT / "coverage.json"
+
+
+def write_coverage(outputs: list[Path]) -> Path:
+    """写出 coverage.json(TASK-23,2026-11-30):每个 woff2 的文件名、sha256、
+    覆盖码位(升序)。字体产物 byte-identical ⇒ 清单 byte-identical(键序与
+    列表序都固定,排序后写出)。消费方:--verify(防清单过期)与纯标准库的
+    tools/check_site_glyphs.py(构建链缺字检查——部署环境没有 fontTools,
+    靠这份清单拿到码位集,不直接读字体)。"""
+    entries = []
+    for out in sorted(outputs, key=lambda p: p.name):
+        cmap = TTFont(str(out)).getBestCmap()
+        entries.append({
+            "file": out.name,
+            "sha256": sha256(out),
+            "codepoints": sorted(cmap.keys()),
+        })
+    COVERAGE_JSON.write_text(json.dumps({"fonts": entries}, indent=2) + "\n", encoding="utf-8")
+    return COVERAGE_JSON
+
+
+def coverage_problems() -> list[str]:
+    """--verify 的清单核对:coverage.json 存在、结构合法、与实际 woff2 一致
+    (文件集合互为镜像 + 每个文件 sha256 相符 + 码位集与 cmap 相符)。"""
+    problems: list[str] = []
+    if not COVERAGE_JSON.exists():
+        return [f"coverage.json 不存在:{COVERAGE_JSON}(跑构建模式生成;"
+                f"check_site_glyphs.py 依赖它,清单缺失不静默跳过)"]
+    try:
+        cov = json.loads(COVERAGE_JSON.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        return [f"coverage.json 解析失败:{e}"]
+    fonts = cov.get("fonts") if isinstance(cov, dict) else None
+    if not isinstance(fonts, list) or not fonts:
+        return ["coverage.json 结构不符:须为 {\"fonts\": [{file, sha256, codepoints}, …]}(至少一个字体)"]
+    actual = {p.name: p for p in sorted(FONTS_OUT.glob("*.woff2"))}
+    listed: dict[str, dict] = {}
+    for e in fonts:
+        if isinstance(e, dict) and isinstance(e.get("file"), str):
+            listed[e["file"]] = e
+    for name in sorted(set(actual) - set(listed)):
+        problems.append(f"coverage.json 缺 {name} 的登记(字体重建后清单未更新)")
+    for name in sorted(set(listed) - set(actual)):
+        problems.append(f"coverage.json 多出 {name}(产物已不在,清单过期)")
+    for name, entry in sorted(listed.items()):
+        f = actual.get(name)
+        if f is None:
+            continue  # 文件缺失已在上面报
+        digest = entry.get("sha256")
+        codepoints = entry.get("codepoints")
+        if not isinstance(digest, str) or not isinstance(codepoints, list) \
+                or not all(isinstance(c, int) for c in codepoints):
+            problems.append(f"coverage.json:{name} 条目结构不符(sha256 须字符串,codepoints 须整数码位列表)")
+            continue
+        if digest != sha256(f):
+            problems.append(f"coverage.json:{name} sha256 与实际文件不符(字体重建后清单未更新)")
+            continue
+        if sorted(TTFont(str(f)).getBestCmap().keys()) != codepoints:
+            problems.append(f"coverage.json:{name} 码位集与实际 cmap 不符(清单过期)")
+    return problems
+
+
 def verify(hard_sc: set[str], hard_tc: set[str]) -> list[str]:
     problems: list[str] = []
 
@@ -382,6 +456,7 @@ def verify(hard_sc: set[str], hard_tc: set[str]) -> list[str]:
         kb = out.stat().st_size / 1024
         if out.name.startswith("knowfate") and kb > 400:
             print(f"⚠ {out.name} {kb:.1f} KB 超过 400KB 预算(验收允许,须在交付报告写实测值和原因)")
+    problems += coverage_problems()
     return problems
 
 
@@ -418,7 +493,8 @@ def main() -> int:
             print(f"FAIL: SC 源缺硬性字符 {len(missing_sc)} 个:{''.join(missing_sc[:50])}", file=sys.stderr)
             return 1
         outputs = build_all(hard_sc, hard_tc)
-        print("已写入:" + ", ".join(f.name for f in outputs))
+        coverage = write_coverage(outputs)
+        print(f"已写入:" + ", ".join(f.name for f in outputs) + f" + {coverage.name}")
 
     problems = verify(hard_sc, hard_tc)
     if problems:

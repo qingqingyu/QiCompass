@@ -88,7 +88,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### 官网 SEO 守护栏(2026-11-28,官网 S06)
 
 - **强制**:动了 `tools/check_site_seo.py`、`site/scripts/gen-sitemap.mjs`、`site/scripts/gen-pair-redirects.mjs`、`site/public/robots.txt`/`llms.txt`、`site/src/data/site.ts` 的 `OG_TYPES` 任一,必须 `cd site && npm run build` PASS(构建链末尾已自动挂 seo checker,见 `site/package.json`)+ `python3 -I site/tests/test_s06.py` 全绿(负向夹具:重复 title / hreflang 语言映射错位 / 幽灵重定向目标 / og:image 语言腿 / OG 枚举双源漂移 / 未知天干抛错 / 孤页)才算完成
-- **强制**:OG 图与站点字体是连体产物——动 `tools/build_site_og.py`(文案/版式/字体栈)或 OG 用字波及字集时,必须按序:`python3 tools/build_site_fonts.py`(TC 硬性集含 `og_image_chars()`)→ `python3 tools/build_site_og.py`(重渲染,含排版探针:标题折行/与副题间距 <12px 即抛)→ `python3 tools/build_site_og.py --check`(manifest 三向哈希 script/fonts/pngs + woff2 cmap 覆盖);跳步 = --check 按漂移源点名。**注意**:共享组件/布局里中文**注释**的字也进 TC 硬性集(TC 腿源码扫描口径,2026-11-28 实测「逃逸/百分号」3 字逼一次字体重建),注释引入新汉字后同样须重跑字体脚本
+- **强制**:OG 图与站点字体是连体产物——动 `tools/build_site_og.py`(文案/版式/字体栈)或 OG 用字波及字集时,必须按序:`python3 tools/build_site_fonts.py`(TC 硬性集含 `og_image_chars()`)→ `python3 tools/build_site_og.py`(重渲染,含排版探针:标题折行/与副题间距 <12px 即抛)→ `python3 tools/build_site_og.py --check`(manifest 三向哈希 script/fonts/pngs + woff2 cmap 覆盖);跳步 = --check 按漂移源点名。**注释不入字集**(TASK-23,2026-11-30):字体两条腿都按构建产物取字(TC 腿同 SC 腿口径,HTML 注释两侧都剥、zh-hant 页引用的 `_astro/*.js` 并入 TC),中文注释(JS/CSS/frontmatter/模板)不再影响字体;`build_site_fonts.py` 重建时写出 `site/public/fonts/coverage.json`(每字体 sha256 + 码位清单),构建链末尾的 `tools/check_site_glyphs.py`(**纯标准库**,部署环境可跑)按清单核对 sha256 并拦截页面缺字(en ⊆ SC;zh-hant ⊆ TC ∪ SC;404 跳过);subsetter 码位按排序喂入(集合序随 PYTHONHASHSEED 漂移会破 byte-identical)
 - sitemap/pair 重定向以 dist 产物为单一事实源(构建后扫),页面 canonical/hreflang/noindex 变更靠重跑 build 链生效,不手改产物
 
 ### 引擎规则版本 × 合盘 prompt 版本联动守护栏(2026-10-07,第九轮外评)
