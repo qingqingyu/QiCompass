@@ -211,6 +211,7 @@ def planned_route_set(terms: dict) -> set[str]:
                 out.add(f"/{lang}{path}")
     return out
 
+
 def compat_stem_slugs(terms: dict) -> list[str]:
     """10 个天干 slug,按 STEM_ORDER 排序(TASK-27:合盘正序校验与规划路由
     共用的顺序事实源)。天干顺序从 site/src/lib/daymaster.mjs 的 STEM_ORDER
@@ -584,7 +585,7 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             "反序链接的目标页不存在、上线后永远灰链)"
         )
     if md_count < 8:
-        failures.append(f"{rel}: 站内链接 {md_count} 条,要求 ≥ 8")
+        failures.append(f"{rel}: 站内链接(Markdown 口径,HTML 链接同规则但不计入 ≥8){md_count} 条,要求 ≥ 8")
     if not published:
         return
     for link, _is_future in links:

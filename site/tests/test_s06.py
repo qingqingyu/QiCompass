@@ -193,6 +193,19 @@ def main() -> int:
         record("pair_redirects_reversed_file_normalized", r.returncode == 0 and want in body,
                f"rc={r.returncode} want={want}")
 
+        # 4d 分区总览页 index.html(→ /{lang}/compatibility)→ 不抛错、不产出
+        # 规则(TASK-27 复核:S11/S12 合盘分区总览页与配对页同目录,显式点名
+        # 跳过;其余解析不出已知天干的文件仍须抛错,见用例 4 未知天干)
+        d = copy_dist(tmp / "compindex")
+        comp = d / "en" / "compatibility"
+        comp.mkdir(parents=True)
+        write(comp / "index.html", "<html><body>fixture compatibility overview</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        body = read(d / "_redirects")
+        record("pair_redirects_compat_index_skipped",
+               r.returncode == 0 and "generated: pair canonicalization" not in body,
+               f"rc={r.returncode} stderr={r.stderr.strip()[:120]}")
+
     # 5 OG 枚举双源漂移(site.ts 塞假类型 → checker 报漂移;真实 dist,源级检查)
     ts = SITE / "src" / "data" / "site.ts"
     orig_ts = read(ts)

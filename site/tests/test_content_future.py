@@ -20,6 +20,8 @@
 #           报错里给出正序网址
 #   case J/K(TASK-27):正序合盘 / 自配对 + future → PASS(规划全集含
 #           55 对正序 × 双语,自配对含在内)
+#   case L(TASK-27 复核):daymaster.mjs STEM_ORDER 与 terms.json 漂移 →
+#           checker exit 2(合盘顺序事实源解析失败显式传播,不静默跳过)
 import json
 import re
 import subprocess
@@ -228,8 +230,26 @@ def main() -> int:
         code, out = run_checker(tmp)
         assert code == 0, f"case K 应 PASS(自配对在规划全集),退出码 {code}:\n{out}"
 
-    print("test_content_future: 11 用例全过(豁免生效 + 漏标死链拦 + 笔误拦 ×2 + 开分区规划路由合法 "
-          "+ 已可达保持现状 + 固定页合法 + HTML 拼错/死链拦 + 反序合盘拦×2 + 正序/自配对合法)")
+    # case L(TASK-27 复核):daymaster.mjs STEM_ORDER 缺一个天干(与
+    # terms.json heavenlyStems 漂移)→ checker 必须以退出码 2(脚本自身错误,
+    # 区别于内容 FAIL 的 1)显式失败,不得静默跳过合盘正序校验全绿
+    dm_path = REPO / "site" / "src" / "lib" / "daymaster.mjs"
+    orig_dm = dm_path.read_text(encoding="utf-8")
+    assert orig_dm.count('", "癸"') == 1, "fixture:daymaster.mjs STEM_ORDER 模式变化,改用例的漂移注入方式"
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        write_page(tmp, '/en/zodiac/yin "future"', '/en/zodiac/hai "future"')
+        try:
+            dm_path.write_text(orig_dm.replace('", "癸"', '"'), encoding="utf-8")
+            code, out = run_checker(tmp)
+            assert code == 2, f"case L 应 exit 2(顺序事实源漂移属脚本自身错误),实际 {code}:\n{out}"
+            assert "STEM_ORDER 解析异常" in out, f"报错应点名 STEM_ORDER 漂移:\n{out}"
+        finally:
+            dm_path.write_text(orig_dm, encoding="utf-8")
+
+    print("test_content_future: 12 用例全过(豁免生效 + 漏标死链拦 + 笔误拦 ×2 + 开分区规划路由合法 "
+          "+ 已可达保持现状 + 固定页合法 + HTML 拼错/死链拦 + 反序合盘拦×2 + 正序/自配对合法 "
+          "+ STEM_ORDER 漂移 exit 2)")
     return 0
 
 

@@ -75,6 +75,10 @@ for (const lang of ["en", "zh-hant"]) {
   if (!existsSync(dir)) continue;
   for (const name of readdirSync(dir).sort()) {
     if (!name.endsWith(".html")) continue;
+    // 分区总览页(index.html → /{lang}/compatibility)不是配对页,显式跳过;
+    // 其余解析不出已知天干的文件仍抛错(TASK-27:只豁免点名的 index,
+    // 不放宽成「认不出就跳过」——那会把拼错的配对文件静默漏掉)
+    if (name === "index.html") continue;
     const slug = name.replace(/\.html$/, "");
     const pair = parsePair(slug);
     if (!pair) {
