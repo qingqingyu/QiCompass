@@ -165,6 +165,20 @@ test("term-defs 结构不符:值为字符串或缺 en → 抛错并点名该键"
   );
 });
 
+test("term-defs 孤儿键:不是 terms.json 任何组的组键 → 抛错并点名", () => {
+  assert.throws(
+    // 繁体「七殺」对组键「七杀」——拼错键渲染时永远 miss,卡片静默消失
+    () => remarkTermLinks({ terms, defs: { 七殺: { en: "typo key" } } }),
+    /七殺/,
+    "拼错的键必须构建期抛错",
+  );
+  // 非链接组(地支不参与自动内链)的合法组键不算孤儿,不得误伤
+  assert.doesNotThrow(
+    () => remarkTermLinks({ terms, defs: { 子: { en: "Zi — the first branch." } } }),
+    "任何组的合法组键都允许(def 挂在不链接的组上只是不渲染,不是数据事故)",
+  );
+});
+
 test("英文整词边界:companionship 不链", async () => {
   const tree = await transform("Companionship is not the term.");
   assert.equal(termLinks(tree).length, 0);

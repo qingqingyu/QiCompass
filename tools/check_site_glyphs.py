@@ -70,19 +70,21 @@ HAN_RE = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # 含简体检索键是设计而非错字)+ HTML 注释
 INVISIBLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1>", re.I | re.S)
 # 可见属性值:渲染给用户的属性。data-* 里只有 data-zh/data-title/data-def 可见
-# (enhance.ts 渲染进释义卡,TASK-26);data-q 是检索键(有意含简体,不显示),
-# 不在此列。data-* 备选必须排在 title 之前——\b 在 "data-title" 的连字符后也成立,
-# title 排前面会把 data-title 的值错收进 title 组(值碰巧相同则静默,不同则漏报)
+# (enhance.ts 渲染进释义卡,TASK-26),在此逐一点名(白名单语义:data-q 是
+# 检索键,有意含简体、不显示,不在此列)。属性名起点锚必须用 (?<![\w-]) 而非
+# \b:\b 在连字符后照样成立,本表没点名的 data-* 名(data-placeholder 等)
+# 会被 title/alt/placeholder 备选从属性名中段误吸进可见面;备选枚举顺序则
+# 不影响取值(正则从属性名起点原子消费整个属性)
 TAG_RE = re.compile(r"<[^>]+>")
 # 上面 INVISIBLE_RE 已剥块级不可见面;本式剥剩余标签,只留文本节点
 VISIBLE_ATTR_RE = re.compile(
-    r'\b(?:data-zh|data-title|data-def|placeholder|title|alt|aria-label)="([^"]*)"'
+    r'(?<![\w-])(?:data-zh|data-title|data-def|placeholder|title|alt|aria-label)="([^"]*)"'
 )
 # meta description / og:title / og:description 的 content:进搜索结果与分享卡的文字
-# (content 与 name/property 的先后两种属性序都接受)
+# (content 与 name/property 的先后两种属性序都接受;锚点用 (?<![\w-]),理由同上)
 META_DESC_RE = re.compile(
-    r'<meta\b[^>]*\b(?:name|property)="(?:description|og:title|og:description)"[^>]*\bcontent="([^"]*)"'
-    r'|<meta\b[^>]*\bcontent="([^"]*)"[^>]*\b(?:name|property)="(?:description|og:title|og:description)"'
+    r'<meta\b[^>]*(?<![\w-])(?:name|property)="(?:description|og:title|og:description)"[^>]*(?<![\w-])content="([^"]*)"'
+    r'|<meta\b[^>]*(?<![\w-])content="([^"]*)"[^>]*(?<![\w-])(?:name|property)="(?:description|og:title|og:description)"'
 )
 
 # 非 Big5 白名单:从空开始;确有必要的字才加(键=字,值=原因)。当前为零——

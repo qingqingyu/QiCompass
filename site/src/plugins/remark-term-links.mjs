@@ -29,7 +29,7 @@ const LINKABLE_GROUPS_HANT = new Set(["tenGods", "shensha"]);
  *   术语键 → 双语定义(缺省 {};结构不符直接抛错,不静默降级)
  */
 export default function remarkTermLinks({ terms, defs = {} }) {
-  validateDefs(defs);
+  validateDefs(defs, terms);
   const matchers = {
     en: buildMatchers(terms, "en", LINKABLE_GROUPS_EN, defs),
     "zh-hant": buildMatchers(terms, "zh-hant", LINKABLE_GROUPS_HANT, defs),
@@ -108,10 +108,21 @@ export default function remarkTermLinks({ terms, defs = {} }) {
 /** 释义表结构校验:值须为 { en, zhHant? } 对象。旧版「键 → 字符串」或缺 en
  *  一律构建期抛错并点名该键——静默当成「没有释义」会让 en 释义卡集体消失且
  *  无人察觉(错误显式传播)。zhHant 缺省合法(= 繁中页不弹卡)。
+ *  键还须是 terms.json 任何组的真实组键:拼错的键(如繁体「七殺」对组键
+ *  「七杀」)渲染时永远 miss,释义卡在所有页面静默消失,必须构建期点名。
  *  `_` 前缀键是文件元数据(_meta),与 terms.json 同约定,不参与校验。 */
-function validateDefs(defs) {
+function validateDefs(defs, terms) {
+  const knownKeys = new Set(
+    Object.values(terms.groups).flatMap((entries) => Object.keys(entries)),
+  );
   for (const [key, value] of Object.entries(defs)) {
     if (key.startsWith("_")) continue;
+    if (!knownKeys.has(key)) {
+      throw new Error(
+        `term-defs.json「${key}」:不是 terms.json 任何组的组键` +
+        `(拼错的键 = 释义卡静默消失;键必须与 terms.json 组键逐字一致)`,
+      );
+    }
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       throw new Error(
         `term-defs.json「${key}」:值须为 { en, zhHant? } 对象,实际是 ` +
