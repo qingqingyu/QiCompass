@@ -1,6 +1,4 @@
 // 站点常量与 i18n UI 词条(S01 基础版;术语译名一律等 S02 从 backend 导出,不在这里另起)。
-import launchJson from "./launch.json";
-import { matchSection, type LaunchSections } from "./launch.mjs";
 
 export const SITE = {
   domain: 'https://knowfate.app',
@@ -120,18 +118,18 @@ export const UI: Record<Lang, UiStrings> = {
   },
 };
 
-// 上线开关(TASK-18,2026-11-27):唯一事实源是 site/src/data/launch.json——
-// 翻开关只改那一个文件;页头/页脚/校验脚本(check_site_content.py)都消费它,
-// 不再有任何「两处同改」的白名单。匹配核心在 launch.mjs(TS 与裸 Node 测试
-// 共用),Python 侧按同一规则另有一份实现,行为一致性由两侧共读的
-// site/tests/fixtures/launch-cases.json 锁定。页头/页脚不再按开关键门控,
-// 统一对每条链接的 rest 路径调 isLaunched;未上线条目照旧灰显不出 <a>
-// (防 S08 最小上线时搜索引擎首抓即撞 404)。
-
-/** rest(不带语言前缀的路径)是否已上线;未登记路径(首页、语言根等)恒 true。 */
-export function isLaunched(rest: string): boolean {
-  return matchSection(launchJson.sections as LaunchSections, rest);
-}
+// 上线开关(TASK-18,2026-11-27;语义 TASK-22 修订,2026-11-30):唯一事实源是
+// site/src/data/launch.json——翻开关只改那一个文件;校验脚本
+// (check_site_content.py)与可达性数据层(reachability.mjs)都消费它。
+// 匹配核心在 launch.mjs(TS 与裸 Node 测试共用),Python 侧按同一规则另有一份
+// 实现,行为一致性由两侧共读的 site/tests/fixtures/launch-cases.json 锁定。
+//
+// 分区开关的含义(TASK-22 起改为「该分区允许出链」):开关开着 ∧ 目标页存在
+// 才出链(页面级可达 isReachable,见 reachability.mjs),没写的目标照旧灰显——
+// 每发布一批内容页即可开放对应分区,不必等整个分区写完;反过来,关分区前必须
+// 先把该分区已发布的页改回 published: false,否则 check_site_seo 的孤页检查
+// 会拦下。组件侧不再有 isLaunched:出链一律过 reachability.mjs 的 isReachable
+// (此前三种判断并存的根源,已收敛为单一数据层)。
 
 /** 页头主导航(hreflang 互指 + 面包屑都以这些路径为骨架)。
  * path 一律存「rest 形态」(不带语言前缀)——langPath(lang, path) 的契约如此,

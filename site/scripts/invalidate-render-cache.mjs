@@ -46,6 +46,7 @@ const RENDER_DEPS = [
   "src/data/term-defs.json",
   "src/data/launch.json",
   "src/data/launch.mjs",
+  "src/data/reachability.mjs",
   ...listFilesIn("src/plugins", [".mjs", ".js"]),
   ...listFilesIn("src/lib", [".mjs", ".js"]),
 ];

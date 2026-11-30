@@ -1,11 +1,24 @@
 ---
 // 首页十天干日主卡(S04,home.html 移植)。
-// 一期形态:day-master/* 目标页未上线 → div 非链接 + not-launched 灰显;
-// hover/聚焦的 blur 释义浮现是设计动作,保留(tabindex=0 保键盘可达)。
-import { type Lang } from "../data/site";
+// TASK-22 起:每张卡按页面级可达 isReachable 出链——目标页已发布且分区已上线
+// → <a>(path 取 terms.json heavenlyStems 单一事实源,缺键显式抛错);
+// 未发布/分区未上线 → div 非链接 + not-launched 灰显(一期形态)。
+// hover/聚焦的 blur 释义浮现是设计动作,两种形态都保留(灰显卡 tabindex=0
+// 保键盘可达;链接形态 <a> 原生可聚焦)。
+import { langPath, type Lang } from "../data/site";
+import { isReachable } from "../data/reachability.mjs";
+import terms from "../data/terms.json";
 
 const { lang }: { lang: Lang } = Astro.props;
 const tc = lang === "zh-hant";
+
+// 卡片 → 目标页 path:键是 DMS 的 ch(甲…癸),必须与 terms.json 天干键一致
+const STEMS = (terms.groups as Record<string, Record<string, { path: string }>>).heavenlyStems;
+const stemPath = (ch: string): string => {
+  const hit = STEMS[ch];
+  if (!hit?.path) throw new Error(`DayMasterGrid: terms.json 缺 heavenlyStems.${ch}(卡片与术语表键失配)`);
+  return hit.path;
+};
 
 // en 文案逐字设计稿;zh-hant 对译
 const DMS = tc
@@ -36,13 +49,29 @@ const DMS = tc
 ---
 
 <div class="dms reveal">
-  {DMS.map((d) => (
-    <div class="dm not-launched" tabindex="0">
-      <span class="yy">{d.yy}</span>
-      <span class={`ch zh el-${d.el}`}>{d.ch}</span>
-      <span class="nm">{d.nm}</span>
-      <span class="im">{d.im}</span>
-      <span class="more">{d.more}</span>
-    </div>
-  ))}
+  {DMS.map((d) => {
+    const inner = (
+      <Fragment>
+        <span class="yy">{d.yy}</span>
+        <span class={`ch zh el-${d.el}`}>{d.ch}</span>
+        <span class="nm">{d.nm}</span>
+        <span class="im">{d.im}</span>
+        <span class="more">{d.more}</span>
+      </Fragment>
+    );
+    const href = langPath(lang, stemPath(d.ch));
+    return isReachable(href) ? (
+      <a class="dm" href={href}>{inner}</a>
+    ) : (
+      <div class="dm not-launched" tabindex="0">{inner}</div>
+    );
+  })}
 </div>
+
+<style>
+  /* 链接形态与灰显卡同款卡面:基线 a 有下划线(text-decoration-color hairline),
+     卡片语境去装饰,hover 底色浮层仍由 global.css .dms .dm:hover 承担 */
+  .dms a.dm {
+    text-decoration: none;
+  }
+</style>

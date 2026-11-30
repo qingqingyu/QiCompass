@@ -89,3 +89,13 @@ S07 批次一已发布 10 页(甲木 / 乙木 / 丙火 / 丁火 / 戊土 × en /
 - 错误显式传播:禁止空 catch / 吞异常 / 用默认值掩盖失败
 - 不得新增任何依赖
 - 构建只用 `cd site && npm run build`
+
+## 实施记录(2026-11-30,commit `48eccb4`)
+
+按任务书全量实施,另有两处按当前树状态(任务书针对 `3f71ce75` 写就,本分支已含 S07 批次二~五)的适配:
+
+- **tenGods 分区一并打开**(任务书只点名 dayMaster):本分支十神 10+10 页与总览 1+1 页均已发布(published+reviewedBy),它们与日主页同为「已发布但分区关」的孤页形态——孤页检查上线上后必然命中;按「开关 = 允许出链」的新语义,分区内容齐备即可开。dayMaster 全 10 干同样已发布,「5 个未发布日主页灰显」的验收场景在本分支已不存在,对应断言转为「五行/神煞等未发布词条在 Library 保持灰显 + dist 无其 <a>」。
+- **新建 `/guides/day-master-strength` 双语草稿**:新 future 规则暴露 42 处(十神 21 页 × 2 腿)指向该指南的 future 链接——指南在 S07 规划内但无内容文件,按 checker 既有哲学(「草稿也算规划中」)以 `published: false` 草稿声明路由,待指南批次填充与用户过目。
+- 验证:`npm run build` 58 页 / SEO checker PASS(含孤页规则 13);`check_site_content.py` 44 文件 PASS;node 30/30、`test_launch` 5/5、`test_s02` 9/9、`test_content_future` 6/6(新增 C2/C/D/E 用例)、`test_s06` 11/11(新增孤页负向夹具,strip 29 页后 FAIL 点名)。
+- 日主页入链数(排除自身与语言兄弟)55–56 条/页,孤页 0;`grep isLaunched( site/src/{components,pages}` 零残留。
+- 验收中「删入链→FAIL→恢复 PASS」由 test_s06 夹具覆盖;「10 个已发布日主页为 <a>」升级为 20 页(双腿全发布)。

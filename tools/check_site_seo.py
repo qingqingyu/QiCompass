@@ -18,6 +18,12 @@
  11  og:image 语言腿:文件名 -en/-zh-hant 尾段与页面语言一致
  12  OG 枚举双源:site.ts OG_TYPES ↔ build_site_og.py OG_PAGES 键集相等,
      且 dist/og 文件集 == 类型 × 语言全积(png_size 单源自 build_site_og)
+ 13  孤页(TASK-22,2026-11-30):每个 indexable 页必须至少有 1 条来自
+     「其他页面」的站内入链(<a href>),入链来源排除自身与 hreflang 语言
+     兄弟页——语言切换互指不算发现途径(2026-11-30 外评:已发布的日主页
+     唯一入链是语言兄弟,搜索引擎只能从 sitemap 发现,规格 §5 内链网状
+     结构失效)。以后关分区前须先把该分区已发布页改回 published:false,
+     否则本检查拦下(上线手册已写明)
 
 FAIL 语义:任何一项不过 exit 1 并列出全部问题(不静默、不截断)。
 用法(仓库根):python3 tools/check_site_seo.py [--dist <dir>]
@@ -331,6 +337,53 @@ def main() -> int:
                 continue
             if not target.is_file():
                 errors.append(f"{rel}: 内链 404:{href}")
+
+    # ---- 13 孤页检查(TASK-22,S08 前必修)----
+    # 每个 indexable 页 ≥1 条来自其他页面的站内入链;来源排除自身与 hreflang
+    # 语言兄弟页(en/x.html ↔ zh-hant/x.html、根级 en.html ↔ zh-hant.html,
+    # 4b 同款映射)——语言切换的互指不是发现途径。来源页取全部 dist 页
+    # (含 noindex 与 404):noindex 页被爬虫抓取后其链接照样可被跟随,
+    # 规格未排除;排除后反而给「只在 404 页藏一个入链」留了豁免争议。
+    def lang_sibling(p: Path) -> Path | None:
+        rel = p.relative_to(DIST).as_posix()
+        if rel.startswith("en/"):
+            alt = DIST / ("zh-hant/" + rel[len("en/"):])
+        elif rel.startswith("zh-hant/"):
+            alt = DIST / ("en/" + rel[len("zh-hant/"):])
+        elif rel == "en.html":
+            alt = DIST / "zh-hant.html"
+        elif rel == "zh-hant.html":
+            alt = DIST / "en.html"
+        else:
+            return None
+        return alt if alt in pages else None
+
+    lang_sib: dict[Path, Path] = {}
+    for p in indexable:
+        sib = lang_sibling(p)
+        if sib is not None:
+            lang_sib[p] = sib
+
+    inbound: dict[Path, int] = {p: 0 for p in indexable}
+    for src in sorted(pages):
+        src_rel = src.relative_to(DIST).as_posix()
+        for href in re.findall(r'<a[^>]+href="([^"]+)"', pages[src]["html"]):
+            target = resolve(href, src_rel)
+            if target is None or target not in inbound:
+                continue
+            if src == target or lang_sib.get(target) == src:
+                continue  # 自指与语言兄弟互指都不算发现途径
+            inbound[target] += 1
+
+    for p in sorted(indexable):
+        if inbound[p] == 0:
+            rel = p.relative_to(DIST).as_posix()
+            sib = lang_sib.get(p)
+            note = f"(唯一入链疑为语言兄弟页 {sib.relative_to(DIST).as_posix()},已排除)" if sib else ""
+            errors.append(
+                f"{rel}: 孤页——站内入链 0 条(排除自身与语言兄弟页{note};"
+                "已发布页须有至少 1 条其他页面的 <a> 入链:补页头/页脚/矩阵/"
+                "Library 等站内入口,或把该页改回 published: false 再关分区)")
 
     # ---- 10 pair 重定向目标存在(外链/带通配目标跳过)----
     redirs = DIST / "_redirects"
