@@ -64,15 +64,25 @@ def die(errors: list[str]) -> None:
     sys.exit(1)
 
 
+# robots meta 单源:is_indexable / is_nofollow 必须解析同一个 meta,正则
+# 各写一份会单侧演化出语义漂移(nofollow 认得的形态 indexable 不认得)
+ROBOTS_META_RE = re.compile(r'<meta name="robots" content="([^"]*)"')
+
+
+def robots_content(html: str) -> str | None:
+    m = ROBOTS_META_RE.search(html)
+    return m.group(1) if m else None
+
+
 def is_indexable(html: str) -> bool:
-    m = re.search(r'<meta name="robots" content="([^"]*)"', html)
-    return not (m and "noindex" in m.group(1))
+    c = robots_content(html)
+    return not (c and "noindex" in c)
 
 
 def is_nofollow(html: str) -> bool:
     """robots meta 含 nofollow(TASK-28 规则 13:这类页的出链不算入链来源)。"""
-    m = re.search(r'<meta name="robots" content="([^"]*)"', html)
-    return bool(m and "nofollow" in m.group(1))
+    c = robots_content(html)
+    return bool(c and "nofollow" in c)
 
 
 def main() -> int:

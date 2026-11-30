@@ -111,13 +111,18 @@ const toolName = (x: { name: string; nameHant: string }) => (lang === "en" ? x.n
               出链:可达即 <a>,不可达即灰 span——只发布「木」时木先点亮,
               同行其余照旧灰。此前的整行 every 门控与 TASK-22「逐页判断、
               发布一批开一批」不一致:一行里只要有一个未发布,已发布的元素
-              也被闷掉。分隔符 " · " 照常保留,li 本身不再整行加 not-launched */}
+              也被闷掉。分隔符 " · " 归入其后元素的灰显状态(其后灰则随灰,
+              全灰行不裸留全亮分隔符——旧整行门控注释「不裸留在 li 里」的
+              同一意图,门控改逐元素后由分隔符自己承担);li 本身不再整行
+              加 not-launched */}
           {[elements.slice(0, 3), elements.slice(3)].map((row) => (
             <li>
               {row.map((e, i) => isReachable(P(e.path)) ? (
                 <>{i > 0 && " · "}<a href={P(e.path)}>{nameOf(e)}</a></>
+              ) : i > 0 ? (
+                <span class="not-launched">{" · "}{nameOf(e)}</span>
               ) : (
-                <>{i > 0 && " · "}<span class="not-launched">{nameOf(e)}</span></>
+                <span class="not-launched">{nameOf(e)}</span>
               ))}
             </li>
           ))}

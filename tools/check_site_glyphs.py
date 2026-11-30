@@ -25,8 +25,9 @@
      (出现在搜索结果与分享卡里)。data-q 是 Library 检索键,有意含简体
      方便简体输入检索,不显示,继续排除;白名单从空开始,确有必要的
      非 Big5 用字才加并写明原因
-  6  en 与 zh-hant 页面 <script src="/_astro/*.js"> 引用的脚本,其 CJK
-     ⊆ 简体 ∪ 繁体字体码位(TASK-28,2026-11-30)。用并集:同一个脚本
+  6  en 与 zh-hant 页面 <script src> 引用的站内绝对 .js 脚本(实现按
+     `<script … src="/…​.js">` 匹配任意站内绝对路径,不限于 /_astro/),
+     其 CJK ⊆ 简体 ∪ 繁体字体码位(TASK-28,2026-11-30)。用并集:同一个脚本
      同时被 en 与 zh-hant 页引用(如 Base 脚本里的「閱讀完整條目」只在
      繁中页显示),按引用页语言分腿会让同一文件两套口径。build_site_fonts
      的繁体腿收录这些脚本,本检查此前只扫 HTML——前端脚本新增中文文案
@@ -265,7 +266,7 @@ def main() -> int:
         return fail(errors)
     print(f"check_site_glyphs: PASS(清单 {len(listed)} 字体 sha256 全符;"
           f"en/zh-hant 页面 CJK 全部在字体码位内;引用脚本 {len(script_refs)} 个"
-          f"CJK ⊆ SC ∪ TC;404 跳过)")
+          f" CJK ⊆ SC ∪ TC;404 跳过)")
     return 0
 
 

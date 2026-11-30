@@ -15,6 +15,9 @@
      中 /bazi-calculator 出链状态必须一致(临时改真实 launch.json,finally
      还原)。calculator 自 S05 起默认开启,「全关」相是显式写入 false 的测试
      态而非默认态——测试结束后须重跑默认 build 再做依赖 dist 的校验。
+  5. 页脚五行逐元素出链(TASK-28):临时放一篇已发布的 en 木页并打开
+     fiveElements 分区,构建后断言页脚木是 <a>、火/土是灰 span(含随灰
+     分隔符);夹具与开关在 finally 还原并重跑默认 build。
 """
 from __future__ import annotations
 
@@ -66,7 +69,9 @@ faq:
 {DRAFT_C_BODY}"""
 
 # TASK-28 第 1 条夹具:已发布的 en 木页(five-elements 集合)。正文 8 条内链全部
-# 指向已上线路由;描述按 en 档 140–160 字符(test_footer_five_elements_rows 里断言)。
+# 指向已上线路由;frontmatter 约束(description en 档 140–160 / faq 2–4 /
+# reviewedBy 等)不由本测试断言,由 Astro schema(refineBase)构建期强制——
+# 违反即 astro build 失败、astro_done=False 显式红。
 WOOD_EN = """---
 title: "Wood: the growth phase in BaZi"
 description: "Wood is the phase of growth and outward movement. This reference page gathers what classical BaZi reads from a strong or a weak Wood element in plain words."
@@ -248,11 +253,13 @@ def test_footer_five_elements_rows() -> None:
             html = (SITE / "dist" / "en.html").read_text(encoding="utf-8")
             footer = html.split("<footer", 1)[1] if "<footer" in html else ""
             wood_a = '<a href="/en/five-elements/wood">Wood</a>' in footer
-            fire_grey = '<span class="not-launched">Fire</span>' in footer
-            earth_grey = '<span class="not-launched">Earth</span>' in footer
+            # 灰元素的分隔符 " · " 归入同一灰 span(其后灰则随灰,不裸留全亮)
+            fire_grey = '<span class="not-launched"> · Fire</span>' in footer
+            earth_grey = '<span class="not-launched"> · Earth</span>' in footer
             li_grey = '<li class="not-launched">Wood' in footer  # 旧整行门控形态不得回归
-            ok = wood_a and fire_grey and earth_grey and not li_grey
-            detail += f"; 木<a>={wood_a} 火灰={fire_grey} 土灰={earth_grey} 旧整行灰={li_grey}"
+            bare_sep = ' · <span class="not-launched">' in footer  # 灰元素前不得有裸亮分隔符
+            ok = wood_a and fire_grey and earth_grey and not li_grey and not bare_sep
+            detail += f"; 木<a>={wood_a} 火灰={fire_grey} 土灰={earth_grey} 旧整行灰={li_grey} 裸亮分隔符={bare_sep}"
         record("页脚五行逐元素出链(木 <a>,火/土 灰 span)", ok, detail)
     finally:
         LAUNCH_JSON.write_text(original, encoding="utf-8")

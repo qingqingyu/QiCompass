@@ -23,8 +23,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 SITE = REPO / "site"
 DIST = SITE / "dist"
 CHECKER = REPO / "tools" / "check_site_glyphs.py"
-# 负向注入字:Ext A 首字,实测不在 SC ∪ TC 码位(is_cjk 范围内,字体子集没有)
-INJECT_CHAR = "㐀"  # 㐀
+# 负向注入字:Ext A 首字(㐀),实测不在 SC ∪ TC 码位(is_cjk 范围内,字体子集没有)
+INJECT_CHAR = "㐀"
 
 passed: list[str] = []
 failed: list[str] = []
