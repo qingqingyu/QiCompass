@@ -84,7 +84,7 @@ App 尚未上架,受影响的只有 TestFlight 用户,但上架前不修,首批�
   groupRoot 无 store(干净设备常态)、落盘目录即 groupRoot(旧布局运行时)。
 - pin 测试改写为**布局无关锚定**(不再断言任何具体目录):迁移目标 ==
   `config.url` 所在目录 + 容器初始化后 store 确实出现在 `config.url`;
-  新(容器根)/旧(`<group>/Library/Application Support/`)两种布局都必须成立,
+  新(`<group>/Library/Application Support/`)/旧(容器根)两种布局都必须成立,
   SwiftData 再改布局此测试先红。清理只删本次新建文件,不动既有库。
 - 验证:`LegacyStoreMigratorTests` 11/11(模拟器 DA0476D9,zh-Hans);全量
   875 用例绿(其中 1 个 M0 fixture 回归系 main 侧 60f3a2e 自带,另以
@@ -92,3 +92,15 @@ App 尚未上架,受影响的只有 TestFlight 用户,但上架前不修,首批�
   save-failed 权限日志,不挂任何断言,归属待观察。
 - **真人步骤(HITL,未做)**:真机老设备覆盖安装走查——按任务书验收条款
   并入改名 S06 走查;日志核对 store 实际路径与 remediation action。
+
+## 用户决策(2026-11-30,TASK-25 追加)
+
+> 以下为 `docs/tasks/TASK-25-swiftdata-migration-test-hardening.md` §用户决策原文,按该任务书要求追加至此。
+
+复核指出:2026-11-01 至 11-28 期间的 TestFlight 版本在新布局系统上会把旧数据搬到 App 读不到的位置,而且那些版本首次启动时就已在实际位置建了一个空库,所以 TASK-20 的补救遇到的通常是「两处都有库」,按设计两份都保留、不自动救回。
+
+用户确认:**这段时间只有用户本人的手机装过 TestFlight 版本**。因此:
+
+- **不做**「实际位置是空库 → 备份后用旧库替换」的补救增强
+- 用户本人手机若覆盖安装后数据不见:删除 App 重装、重新排盘,已购内容走「恢复购买」
+- 把以上决策追加到 `docs/tasks/TASK-20-swiftdata-migration-destination.done.md` 的实施记录末尾
