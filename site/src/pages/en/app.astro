@@ -2,6 +2,7 @@
 // App 介绍页(S05 站务页)。页内 App 名用 App Store 英文名(S05 明文)。
 // prelaunch 态 CTA = NotifyOrAppStore(通知表单);live 态同一组件切 App Store 徽章。
 // 捌章名称与免费/解锁标记沿用设计稿 calculator.html 的 reading 清单(与 App 一致)。
+import { numerals } from "../../data/numerals.mjs";
 import Base from "../../layouts/Base.astro";
 import Numeral from "../../components/Numeral.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
@@ -10,15 +11,17 @@ import { SITE, ogPath, type Lang } from "../../data/site";
 const lang: Lang = "en";
 const path = "/en/app";
 
+const N = numerals("en");
+
 const chapters = [
-  { zh: "壹", name: "Your main thread", note: "Free in the app" },
-  { zh: "贰", name: "Native talents", note: "Free in the app" },
-  { zh: "叁", name: "High gear vs. low gear", note: "One-time unlock", locked: true },
-  { zh: "肆", name: "Operating manual", note: "One-time unlock", locked: true },
-  { zh: "伍", name: "Energy curve", note: "One-time unlock", locked: true },
-  { zh: "陆", name: "How you make money", note: "One-time unlock", locked: true },
-  { zh: "柒", name: "Upgrade path", note: "One-time unlock", locked: true },
-  { zh: "捌", name: "Field manual — the next 90 days", note: "One-time unlock", locked: true },
+  { zh: N[0], name: "Your main thread", note: "Free in the app" },
+  { zh: N[1], name: "Native talents", note: "Free in the app" },
+  { zh: N[2], name: "High gear vs. low gear", note: "One-time unlock", locked: true },
+  { zh: N[3], name: "Operating manual", note: "One-time unlock", locked: true },
+  { zh: N[4], name: "Energy curve", note: "One-time unlock", locked: true },
+  { zh: N[5], name: "How you make money", note: "One-time unlock", locked: true },
+  { zh: N[6], name: "Upgrade path", note: "One-time unlock", locked: true },
+  { zh: N[7], name: "Field manual — the next 90 days", note: "One-time unlock", locked: true },
 ] as const;
 ---
 

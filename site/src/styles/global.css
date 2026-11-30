@@ -583,8 +583,14 @@ div.not-launched {
 .scr-cta { margin-top: auto; background: #17161A; color: #F3F1EC; border-radius: 5px; height: 42px; display: grid; place-items: center; font: 13px var(--f-zh); letter-spacing: .3em; }
 @media (max-width: 900px) { .app-grid { grid-template-columns: 1fr; gap: 48px; } .phone { width: 260px; } }
 
-/* ---------- 19. Library(S04,library.html 移植;一期词条目标页未上线,
-   除六十甲子格(纯参照数据)外一律 div.not-launched 非链接) ---------- */
+/* ---------- 19. Library(S04,library.html 移植;TASK-22 起词条按页面级
+   可达出链:目标页已发布且分区已上线 → <a>,否则 div.not-launched 非链接
+   灰显;六十甲子格为纯参照数据) ---------- */
+/* 词条/日主卡链接形态与灰显 div 同款卡面:去基线 a 的下划线,
+   hover 反馈由各语境已有的 :hover 底色规则承担 */
+a.dm,
+a.entry,
+a.lib-item { text-decoration: none; }
 .lib-head { padding: 12px 0 40px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: end; }
 .lib-head .vtext { font-size: 30px; letter-spacing: .5em; }
 @media (max-width: 900px) { .lib-head { grid-template-columns: 1fr; } .lib-head .vtext { display: none; } }

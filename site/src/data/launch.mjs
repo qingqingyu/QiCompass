@@ -13,6 +13,14 @@
 //   不受它门控——2026-11-27 外评第 1 条误伤的根源)。
 //   一个 rest 同时命中多条 prefix 时,取最长 prefix 所属区块(单字符前缀
 //   撞车保护);未命中任何区块的路径视为已上线(首页、语言根、未登记页)。
+//
+// 分区开关的含义(TASK-22 修订,2026-11-30):enabled = 「该分区允许出链」。
+// 出链一律按页面级可达判定(src/data/reachability.mjs isReachable = 本函数
+// 判分区 ∧ 目标页存在),所以开分区后没写完的目标照旧灰显、不会变成死链——
+// 每发布一批内容页即可把对应分区翻 true,不必等整个分区写完;反过来,关分区
+// 前必须先把该分区已发布的页改回 published: false,否则 check_site_seo 的
+// 孤页检查会拦下(无站内入链的已发布页)。launch.json 是纯 JSON 不带注释,
+// 本 docstring 即其语义事实源。
 
 /**
  * @typedef {{ enabled: boolean, prefixes: string[] }} LaunchSection

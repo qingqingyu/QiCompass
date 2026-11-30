@@ -1,7 +1,7 @@
 ---
 // 首頁(zh-hant,S04,home.html 移植):與 en 版同構,文案繁中對譯。
 // 差異點:h1 em 走 :lang(zh-Hant) 去斜(中文無斜體字形,見 global.css);
-// 數字符號用繁體(壹貳叁肆伍);節氣名經 jieqiHant 映射(谷雨→穀雨等 5 個)。
+// 數字符號用繁體(壹貳參肆伍,單一事實源 data/numerals.mjs);節氣名經 jieqiHant 映射(谷雨→穀雨等 5 個)。
 // 今日條數據 build 期生成(calendar.json,lunar_python + setSect(1))。
 import Base from "../../layouts/Base.astro";
 import Kicker from "../../components/Kicker.astro";
@@ -10,6 +10,7 @@ import Seal from "../../components/Seal.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
 import ShichenDial from "../../components/ShichenDial.astro";
 import WuxingCycle from "../../components/WuxingCycle.astro";
+import { numerals } from "../../data/numerals.mjs";
 import DayMasterGrid from "../../components/DayMasterGrid.astro";
 import { todayEntry, shortDateZh, weekdayZh, lunarMonthZh, lunarDayZh, jieqiHant } from "../../data/calendar";
 import { SITE, ogPath, type Lang } from "../../data/site";
@@ -70,10 +71,13 @@ const jsonld = [
 ];
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 
+// 大写数字单一事实源(TASK-24:此前手写「叁」是简体,应为「參」)
+const N = numerals("zh-hant");
+
 const guides = [
   { n: "壹", h: "一步步教讀八字命盤", p: "從日主往外讀:五行、十神,再看大運。", t: "12 分鐘" },
   { n: "貳", h: "沒有出生時辰,八字還能讀什麼", p: "八個字裡六個仍然確定——能讀什麼、不能讀什麼。", t: "7 分鐘" },
-  { n: "叁", h: "真太陽時:為什麼你的時柱可能移位", p: "經度、時區與夏令時,附一個完整算例。", t: "6 分鐘" },
+  { n: N[2], h: "真太陽時:為什麼你的時柱可能移位", p: "經度、時區與夏令時,附一個完整算例。", t: "6 分鐘" },
   { n: "肆", h: "日主強 vs 弱,一次講清", p: "月令、通根與生扶:強弱怎麼判,為什麼重要。", t: "9 分鐘" },
   { n: "伍", h: "八字 vs 西方占星,到底差在哪", p: "一套曆法系統,不是一張星圖——平靜的並排對照。", t: "8 分鐘" },
 ];
@@ -151,7 +155,7 @@ const guides = [
       <div class="promises reveal">
         <div><span class="zh">同盤 · 壹</span><h3 class="h3">同一輸入,同一命盤</h3><p>每一張盤都由同一個確定性引擎計算。問兩次,得到同樣的八個字——與同樣的解讀。</p></div>
         <div><span class="zh">真時 · 貳</span><h3 class="h3">真太陽時</h3><p>鐘錶時間按出生地的經度修正,出生在時辰邊界附近也能落對柱。</p></div>
-        <div><span class="zh">不玄 · 叁</span><h3 class="h3">不算命</h3><p>我們描述命局裡的傾向。不許諾結果,不賣化解,不給你蓋一個固定的「型」。</p></div>
+        <div><span class="zh">不玄 · {N[2]}</span><h3 class="h3">不算命</h3><p>我們描述命局裡的傾向。不許諾結果,不賣化解,不給你蓋一個固定的「型」。</p></div>
       </div>
     </div>
   </section>
@@ -174,7 +178,7 @@ const guides = [
   <!-- 6. 五行 -->
   <section class="section" id="five-elements" style="padding-top:0">
     <div class="wrap">
-      <div style="display:flex;gap:14px;align-items:center;margin-bottom:32px"><Numeral char="叁" /><span class="kicker">五行</span></div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:32px"><Numeral char={N[2]} /><span class="kicker">五行</span></div>
       <WuxingCycle {lang} />
     </div>
   </section>
@@ -213,7 +217,7 @@ const guides = [
         <ul class="chapters">
           <li><Numeral char="壹" />人生主線——這張盤被什麼驅動<span class="free">免費</span></li>
           <li><Numeral char="貳" />天賦本事——以及悄悄消耗你的東西<span class="free">免費</span></li>
-          <li><Numeral char="叁" locked />高配 vs 低配<span class="paid">付費</span></li>
+          <li><Numeral char={N[2]} locked />高配 vs 低配<span class="paid">付費</span></li>
           <li><Numeral char="肆" locked />使用說明<span class="paid">付費</span></li>
           <li style="color:var(--ink-muted)"><Numeral char="伍" locked />…還有四章,外加每日宜忌與兩人合盤</li>
         </ul>
@@ -228,7 +232,7 @@ const guides = [
           <div class="scr-book">命書 <small>0 / 8</small></div>
           <div class="scr-ch"><Numeral char="壹" />人生主線<span class="chev" /></div>
           <div class="scr-ch"><Numeral char="貳" />天賦本事<span class="chev" /></div>
-          <div class="scr-ch"><Numeral char="叁" locked />高配 vs 低配<span class="paid">付費</span></div>
+          <div class="scr-ch"><Numeral char={N[2]} locked />高配 vs 低配<span class="paid">付費</span></div>
           <div class="scr-ch"><Numeral char="肆" locked />使用說明<span class="paid">付費</span></div>
           <div class="scr-cta">開 卷</div>
         </div></div>
@@ -244,7 +248,7 @@ const guides = [
       <div class="faq">
         <details open><summary><Numeral char="壹" />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
         <details><summary><Numeral char="貳" />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
-        <details><summary><Numeral char="叁" />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
+        <details><summary><Numeral char={N[2]} />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
         <details><summary><Numeral char="肆" />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
         <details><summary><Numeral char="伍" />{faq[4].q}</summary><div class="ans">網頁排盤器畫完命盤後不保留你的出生資料。詳見<a href="/zh-hant/privacy">隱私政策</a>,或來信 <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>。</div></details>
       </div>

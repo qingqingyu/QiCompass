@@ -1,14 +1,16 @@
-// rehype-gray-links 插件行为锚定(S07)。
+// rehype-gray-links 插件行为锚定(S07;TASK-22 起 isReachable 移至
+// src/data/reachability.mjs 单一数据层,插件与组件共用)。
 // 运行:node --test site/tests/test-gray-links.mjs(与 launch.test.mjs 同模式,零依赖)。
-// 注意「目标不可达」用例依赖仓库当前状态(相关分区在 launch.json 未开:
-// zodiac / compatibility / dayMaster——dayMaster 页面已发布,仅分区关):
+// 注意「目标不可达」用例依赖仓库当前状态(zodiac / compatibility / five-elements /
+// stars 等分区在 launch.json 未开;dayMaster / tenGods 已随 TASK-22 打开):
 // 某分区上线后,指向该分区的用例须翻转为「保留为链接」——届时改断言,别删用例。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { rehypeGrayLinks, isReachable } from '../src/plugins/rehype-gray-links.mjs';
+import { rehypeGrayLinks } from '../src/plugins/rehype-gray-links.mjs';
+import { isReachable } from '../src/data/reachability.mjs';
 
 function a(href, extra = {}) {
   return { type: 'element', tagName: 'a', properties: { href, ...extra }, children: [{ type: 'text', value: 'x' }] };
@@ -35,13 +37,14 @@ test('不存在的目标降级为 span.not-launched(zodiac 二批才上线)', ()
   assert.equal(node.children[0].value, 'x'); // 链接文字保留
 });
 
-test('内容页目标不可达降级为灰(jia-wood 已发布但 dayMaster 分区未开)', () => {
+test('内容页已发布且分区已上线 → 保留为链接(dayMaster 已随 TASK-22 打开)', () => {
   // 不可达有两个独立前提:页面是草稿(published:false)或分区关
   // (launch.json dayMaster.enabled=false)。S07 批次一发布后页面 published:true,
-  // 不可达原因只剩分区关;分区也开时才须翻转为「保留为链接」——届时改断言,别删用例。
-  assert.equal(isReachable('/en/day-master/jia-wood'), false);
+  // TASK-22(2026-11-30)打开分区后此例按文件头注释翻转为「保留为链接」。
+  // 再关分区须先把已发布页改回草稿(否则孤页检查拦截)。
+  assert.equal(isReachable('/en/day-master/jia-wood'), true);
   const [node] = run([a('/en/day-master/jia-wood')]);
-  assert.equal(node.tagName, 'span');
+  assert.equal(node.tagName, 'a');
 });
 
 test('根路径 / 可达(_redirects 302 → /en,不对应 pages 文件)', () => {
@@ -154,7 +157,7 @@ test('overview 集合按 /{lang}/{slug} 登记路由(无 /overview 幽灵路由)
   const [phantom, overview] = out.toString().trim().split('\n');
   // 幽灵集合段路由必须不存在(存在 = contentRoute 特例回归)
   assert.equal(phantom, 'clean');
-  // tenGods 分区开关未开(launch.json,S08):预览模式下草稿已登记、仍被
-  // 开关挡住 → 灰。翻开关后此处须翻转为 'live'——届时改断言,别删用例。
-  assert.equal(overview, 'gray');
+  // tenGods 分区已随 TASK-22(2026-11-30)打开:预览模式与常态下总览路由
+  // 都可达。再关分区须先把已发布页改回草稿(否则孤页检查拦截),届时改回 'gray'。
+  assert.equal(overview, 'live');
 });

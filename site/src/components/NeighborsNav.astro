@@ -3,7 +3,7 @@
 // 目标与文案由页面传入(日主页 = 天干环形前驱/后继)。
 // 灰链(S07):目标不可达(未发布/分区未上线)→ 非链接灰显,口径与 markdown 侧
 // rehype-gray-links 相同(isReachable 单一事实源);上线后重建自动恢复。
-import { isReachable } from "../plugins/rehype-gray-links.mjs";
+import { isReachable } from "../data/reachability.mjs";
 
 export interface NeighborLink {
   href: string;

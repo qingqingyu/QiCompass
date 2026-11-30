@@ -4,7 +4,7 @@
 // 灰链(S07):目标不可达(未发布/分区未上线)→ 非链接灰显(isReachable 单一
 // 事实源),上线后重建自动恢复。cur = 当前高亮键(god 键或 "overview")。
 import { langPath, type Lang } from "../data/site";
-import { isReachable } from "../plugins/rehype-gray-links.mjs";
+import { isReachable } from "../data/reachability.mjs";
 import { GOD_FAMILY } from "../lib/tengods.mjs";
 import terms from "../data/terms.json";
 

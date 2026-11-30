@@ -118,6 +118,25 @@ def main() -> int:
         record("checker_home_leg_mapping_fail", r.returncode == 1 and "语言映射错位" in r.stdout,
                f"rc={r.returncode}")
 
+        # 2f 孤页检查(TASK-22):剥掉指向 en/day-master/jia-wood 的全部站内
+        #    入链(<a href>,语言兄弟页来源由 checker 排除、fixture 不碰它;
+        #    canonical/hreflang 是绝对 URL,替换模式天然不命中)→ checker 必须
+        #    FAIL 并点名该页。PASS 侧由用例 1(真实 dist 全绿)覆盖。
+        d = copy_dist(tmp / "f")
+        stripped = 0
+        for page in d.rglob("*.html"):
+            if page.relative_to(d).as_posix() == "zh-hant/day-master/jia-wood.html":
+                continue  # 语言兄弟页:排除语义由 checker 保证,fixture 保留原样
+            text = read(page)
+            new = text.replace('href="/en/day-master/jia-wood"', 'href="#"')
+            if new != text:
+                stripped += 1
+                write(page, new)
+        assert stripped >= 1, "fixture: dist 里没有可剥离的 jia-wood 入链(检查目标选错,换一个已发布页)"
+        r = checker(d)
+        record("checker_orphan_page_fail", r.returncode == 1 and "en/day-master/jia-wood.html: 孤页" in r.stdout,
+               f"rc={r.returncode} stripped_pages={stripped}")
+
         # 3 正序 pair 页产出反序别名规则(slug 取 terms.json 真实值,不自带第二份表)
         dm = read(SITE / "src" / "lib" / "daymaster.mjs")
         stems = re.findall(r'"([^"]+)"', re.search(r"STEM_ORDER\s*=\s*\[([^\]]*)\]", dm).group(1))

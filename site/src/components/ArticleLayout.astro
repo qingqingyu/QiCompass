@@ -13,6 +13,7 @@
 import Base from "../layouts/Base.astro";
 import Enso from "./Enso.astro";
 import Seal from "./Seal.astro";
+import { numerals } from "../data/numerals.mjs";
 import AnswerBox from "./AnswerBox.astro";
 import Facts, { type FactCell } from "./Facts.astro";
 import Toc, { type TocItem } from "./Toc.astro";
@@ -118,10 +119,8 @@ const resolvedOgImage = ogImage ?? (() => {
   return SITE.domain + ogPath(collection as OgType, lang);
 })();
 
-// 大写数字按语言腿(TC 子集无 贰/叁/陆;与 KitchenSink 同表)
-const NUMS = lang === "en"
-  ? ["壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌"]
-  : ["壹", "貳", "參", "肆", "伍", "陸", "柒", "捌"];
+// 大写数字按语言腿(TC 子集无 贰/叁/陆;单一事实源 data/numerals.mjs,TASK-24)
+const NUMS = numerals(lang);
 if (toc.length > 7) {
   throw new Error(
     `ArticleLayout(${collection}/${slug}): 正文 ${toc.length} 节 + FAQ,超出壹–捌编号上限;超过 7 节请拆页`

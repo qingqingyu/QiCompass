@@ -14,8 +14,11 @@
      (内容页路由由 content/** 中 published: true 的文件推导,经 launch.json
      上线开关过滤;固定路由 = 站点骨架页清单,同样过开关过滤);
      指向未发布/未上线目标的链接以 `"future"`(title 位)标记豁免死链
-     (豁免不是大赦:future 目标须为草稿内容路由或落在未上线分区,否则按
-     笔误 FAIL——typo + future = 永久灰链,渲染层与产物扫描都看不见);
+     (豁免不是大赦:future 目标必须落在「规划路由全集」= KNOWN_STATIC_ROUTES
+     ∪ 全部内容路由(含草稿)∪ terms.json 各组条目 path × 双语(TASK-22,
+     2026-11-30;此前「草稿路由或未上线分区」的规则在分区打开后会把指向
+     尚未编写页面的合法 future 误判成笔误),不在全集内 = 疑似笔误 FAIL——
+     typo + future = 永久灰链,渲染层与产物扫描都看不见);
      published: false 的草稿豁免逐条解析(草稿区块可能整段未上线,
      2026-11-27 S03 拍板),但草稿绝不进 dist(规则 8)
   4. zodiac 的 friends/clash 若手填,必须与 terms.json branchRelations 一致
@@ -174,6 +177,33 @@ KNOWN_STATIC_ROUTES = {
     "/en/kitchen-sink", "/zh-hant/kitchen-sink",
 }
 
+# terms.json 路由的两条语言腿(规划路由全集用;组键是简体,path 语言无关)
+PLANNED_LANGS = ("en", "zh-hant")
+
+
+def planned_route_set(terms: dict) -> set[str]:
+    """terms.json 各组条目的 path × 双语(TASK-22 future 校验的规划面来源)。
+
+    组结构异质(branchRelations 的值是 {friends, clash} 无 path;nayin 等
+    可能不是 dict)——逐层 isinstance 守卫,只收「dict 条目且 path 是 / 开头
+    字符串」的条目;结构异常不静默吞(path 缺失的条目本来就没有路由可登记)。"""
+    out: set[str] = set()
+    groups = terms.get("groups")
+    if not isinstance(groups, dict):
+        return out
+    for entries in groups.values():
+        if not isinstance(entries, dict):
+            continue
+        for entry in entries.values():
+            if not isinstance(entry, dict):
+                continue
+            path = entry.get("path")
+            if not isinstance(path, str) or not path.startswith("/"):
+                continue
+            for lang in PLANNED_LANGS:
+                out.add(f"/{lang}{path}")
+    return out
+
 # ---------- 迷你 YAML 解析(只支持 CONTENT_GUIDE.md 约定的形态;越界即报错) ----------
 
 
@@ -304,7 +334,7 @@ def _fm_published(path: Path) -> bool:
 
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                slugs_seen: dict, failures: list[str], draft_routes: set[str],
-               all_content_routes: set[str], sections: dict[str, dict]) -> None:
+               all_content_routes: set[str], planned_routes: set[str]) -> None:
     text = path.read_text(encoding="utf-8")
 
     def line_of(needle: str) -> int | None:
@@ -461,16 +491,19 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                 f"{rel}:{line_of(link)}: 死链 {link}(路由不存在;"
                 f"若目标页尚未发布/分区未上线,链接写成 [文字]({clean} \"future\") 声明灰链)"
             )
-    # future 合理性校验:豁免不是大赦。合法的 future 目标 = 草稿内容路由
-    # (页面存在、待发布)或落在未上线分区(分区开了就有);两者都不是的
-    # (已上线分区里的不存在路由)= 疑似笔误——typo + future 是永久灰链,
-    # 渲染层降级后产物死链扫描也看不见,必须在源级拦下。
+    # future 合理性校验(TASK-22 规划路由全集口径,2026-11-30):豁免不是大赦。
+    # future 合法 ⇔ 目标不可达 ∧ 目标在「规划路由全集」内(KNOWN_STATIC_ROUTES
+    # ∪ 全部内容路由(含草稿)∪ terms.json 各组 path × 双语)——分区打开后,
+    # 指向该分区尚未编写页面的 future(如日主邻页指向未写的干)不再是笔误,
+    # 反过来分区关闭时指向闭区乱造路径也不再被「未上线分区」一把豁免。
+    # 已可达目标仍标 future 不报错(保持现状:渲染层会剥掉 future 声明)。
     for target in sorted(future):
-        if target in routes or target in all_content_routes or not _route_launched(target, sections):
+        if target in routes or target in planned_routes:
             continue
         failures.append(
-            f"{rel}:{line_of(target)}: future 标记的 {target} 既非草稿路由也不在"
-            "未上线分区(疑似笔误;future 只能声明「目标页未发布/分区未上线」)"
+            f"{rel}:{line_of(target)}: future 标记的 {target} 不在规划路由全集"
+            "(KNOWN_STATIC_ROUTES ∪ 内容路由(含草稿)∪ terms.json 各组 path × 双语;"
+            "疑似笔误——future 只能声明「目标页未发布/分区未上线」且目标必须是规划中的路由)"
         )
 
 
@@ -515,12 +548,18 @@ def main() -> int:
     # KNOWN_STATIC_ROUTES 一并过滤(/support 等随之受开关约束)。
     routes = {r for r in routes if _route_launched(r, sections)}
 
+    # 规划路由全集(future 合理性校验的合法性边界,TASK-22):「这页将来会存在」
+    # 的全集 = 站点骨架固定路由 ∪ 全部内容路由(含草稿)∪ terms.json 各组条目
+    # 的 path × 双语(日主/十神/五行/神煞/生肖等术语页是规划中的路由,即使内容
+    # 文件尚未编写)。不按上线开关过滤——future 声明的正是「现在不可达、将来有」。
+    planned_routes = planned_route_set(terms) | all_content_routes
+
     failures: list[str] = []
     slugs_seen: dict = {}
     draft_routes: set[str] = set()
     for path in files:
         check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
-                   all_content_routes, sections)
+                   all_content_routes, planned_routes)
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27
     # TASK-18 修:此前 dist 路径按 content_dir 相对推导,--dir 指到 fixtures

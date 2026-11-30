@@ -2,14 +2,21 @@
 // 知識庫頁(zh-hant,S04,library.html 移植):與 en 版同構。
 // 翻轉約定:各區主名 = 繁中,次要注音位(.zh span)放英文——繁中用戶直接
 // 讀中文,英文檢索仍可命中(data-q 保留設計稿簡體+英文關鍵詞,檢索面
-// 雙語覆蓋)。其餘形態約定見 en/library.astro 頭註。
+// 雙語覆蓋)。TASK-22 起詞條出鏈按頁面級可達判定(isReachable),path 經
+// 共享對表 lib/library-links.mjs 取 terms.json(繁中主名對不上簡體組鍵,
+// 十神/神煞按 en 次名反查,見模組頭註)。其餘形態約定見 en/library.astro 頭註。
 import Base from "../../layouts/Base.astro";
 import JiaziGrid from "../../components/JiaziGrid.astro";
 import { todayEntry } from "../../data/calendar";
-import { SITE, ogPath, type Lang } from "../../data/site";
+import { SITE, langPath, ogPath, type Lang } from "../../data/site";
+import { isReachable } from "../../data/reachability.mjs";
+import { libraryLinks } from "../../lib/library-links.mjs";
+import terms from "../../data/terms.json";
 
 const lang: Lang = "zh-hant";
 const todayGz = todayEntry().d;
+// 詞條 → terms.json path 對表(日主/五行按漢字鍵,十神/神煞按 en 反查)
+const LK = libraryLinks(terms.groups);
 
 // 十日主(繁中主名;data-q 與 en 版逐字一致)
 const DMS = [
@@ -108,7 +115,7 @@ for (const g of GLOSS) {
   else GLOSS_GROUPS.push({ letter: g.letter, items: [g] });
 }
 
-// CollectionPage only(零條已上線詞條,不出 DefinedTermSet)
+// CollectionPage only(已上線詞條暫不出 DefinedTermSet,待詞條面擴齊後補;不虛構 URL)
 const jsonld = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
@@ -171,57 +178,87 @@ const SUBNAV = [
   </nav>
 
   <div class="wrap">
-    <!-- 1. 十日主:一期灰顯卡 -->
+    <!-- 1. 十日主:已發布詞條出鏈,未發布照舊灰顯卡 -->
     <section class="lib-sec" id="day-masters">
       <header><h2 class="h2">日主 <span class="zh">Day Masters</span></h2></header>
       <div class="dm-row">
-        {DMS.map((d) => (
-          <div class="dm lib-item not-launched" data-q={d.q}>
-            <span class={`zh el-${d.el}`}>{d.ch}</span><span class="l">{d.nm}</span>
-          </div>
-        ))}
+        {DMS.map((d) => {
+          const href = langPath(lang, LK.stem(d.ch));
+          const inner = (<><span class={`zh el-${d.el}`}>{d.ch}</span><span class="l">{d.nm}</span></>);
+          return isReachable(href) ? (
+            <a class="dm lib-item" href={href} data-q={d.q}>{inner}</a>
+          ) : (
+            <div class="dm lib-item not-launched" data-q={d.q}>{inner}</div>
+          );
+        })}
       </div>
     </section>
 
-    <!-- 2. 十神:五族灰顯條目 -->
+    <!-- 2. 十神:五族條目(已發布出鏈) -->
     <section class="lib-sec" id="ten-gods">
       <header><h2 class="h2">十神 <span class="zh">Ten Gods</span></h2></header>
       <div class="gods">
         {FAMS.map((f) => (
           <div class="fam"><span>{f.name}</span><small>{f.sub}</small>
-            {f.gods.map((g) => (
-              <div class="entry lib-item not-launched" data-q={g.q}><b>{g.nm}<span class="zh">{g.en}</span></b><i>{g.pol}</i></div>
-            ))}
+            {f.gods.map((g) => {
+              const href = langPath(lang, LK.god(g.en));
+              const inner = (<b>{g.nm}<span class="zh">{g.en}</span></b>);
+              return isReachable(href) ? (
+                <a class="entry lib-item" href={href} data-q={g.q}>{inner}<i>{g.pol}</i></a>
+              ) : (
+                <div class="entry lib-item not-launched" data-q={g.q}>{inner}<i>{g.pol}</i></div>
+              );
+            })}
           </div>
         ))}
       </div>
     </section>
 
-    <!-- 3. 五行:灰顯卡(概覽/過多/缺失頁一期未上線) -->
+    <!-- 3. 五行:概覽/過多/缺失頁一期未上線,當前全部灰顯(結構已按可達出鏈) -->
     <section class="lib-sec" id="elements">
       <header><h2 class="h2">五行 <span class="zh">Five Elements</span></h2></header>
       <div class="els">
-        {ELS.map((e) => (
-          <div class="lib-item not-launched" data-q={`${e.en.toLowerCase()} ${e.ch} element`}>
-            <span class={`zh el-${e.el}`}>{e.ch}</span><b>{e.ch}行</b>
-          </div>
-        ))}
+        {ELS.map((e) => {
+          const href = langPath(lang, LK.element(e.ch));
+          const inner = (<><span class={`zh el-${e.el}`}>{e.ch}</span><b>{e.ch}行</b></>);
+          return isReachable(href) ? (
+            <a class="lib-item" href={href} data-q={`${e.en.toLowerCase()} ${e.ch} element`}>{inner}</a>
+          ) : (
+            <div class="lib-item not-launched" data-q={`${e.en.toLowerCase()} ${e.ch} element`}>{inner}</div>
+          );
+        })}
       </div>
     </section>
 
-    <!-- 4. 神煞:吉 11 + 煞 9 -->
+    <!-- 4. 神煞:吉 11 + 煞 9(目標頁未發布,當前全部灰顯) -->
     <section class="lib-sec" id="stars">
       <header><h2 class="h2">神煞 <span class="zh">Symbolic Stars</span></h2><span class="caption">單一固定表,源自《三命通會》</span></header>
       <div class="stars">
         <div><h3><span class="zh" style="color:var(--jade);letter-spacing:.1em">吉</span>扶助 · 11</h3><ul>
-          {JI.map((s) => (
-            <li><div class="entry lib-item not-launched" data-q={s.q}><span class="zh">{s.en}</span>{s.nm}</div></li>
-          ))}
+          {JI.map((s) => {
+            const href = langPath(lang, LK.star(s.en));
+            const inner = (<><span class="zh">{s.en}</span>{s.nm}</>);
+            return (
+              <li>{isReachable(href) ? (
+                <a class="entry lib-item" href={href} data-q={s.q}>{inner}</a>
+              ) : (
+                <div class="entry lib-item not-launched" data-q={s.q}>{inner}</div>
+              )}</li>
+            );
+          })}
         </ul></div>
         <div><h3><span class="zh" style="letter-spacing:.1em">煞</span>挑戰 · 9</h3><ul>
-          {SHA.map((s) => (
-            <li><div class="entry lib-item not-launched" data-q={s.q}><span class="zh">{s.en}</span>{s.nm}</div></li>
-          ))}
+          {SHA.map((s) => {
+            const href = langPath(lang, LK.star(s.en));
+            const inner = (<><span class="zh">{s.en}</span>{s.nm}</>);
+            return (
+              <li>{isReachable(href) ? (
+                <a class="entry lib-item" href={href} data-q={s.q}>{inner}</a>
+              ) : (
+                <div class="entry lib-item not-launched" data-q={s.q}>{inner}</div>
+              )}</li>
+            );
+          })}
         </ul></div>
       </div>
     </section>

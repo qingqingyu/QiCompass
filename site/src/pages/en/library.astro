@@ -1,17 +1,23 @@
 ---
 // 知識庫頁(S04,library.html 移植):檢索 + 錨點副導航 + 六分區。
-// 一期形態(day-master/ten-gods/five-elements/stars/glossary/day-pillar
-// 目標頁均未上線,launch.json):全部词条 div.not-launched 非链接灰显,
-// 六十甲子格为纯参照数据(JiaziGrid,含 today 标记);无 DefinedTermSet
-// JSON-LD(零条已上线词条,不虚构)。搜索/scrollspy JS 仅做高亮过滤,
-// 无 JS 时全部内容静态可达。
+// TASK-22 起:词条出链按页面级可达判定(isReachable = 目标页已发布 ∧ 分区
+// 已上线)——日主/十神等已发布词条渲染为 <a>,未发布/未上线词条照旧
+// div.not-launched 灰显;目标 path 一律取 terms.json(共享对表 lib/library-
+// links.mjs,键失配构建期抛错,不在页面另起译名/路径)。六十甲子格为纯参照
+// 数据(JiaziGrid,含 today 标记);辞典 A–Z 词条暂无目标页,保持灰显。
+// 搜索/scrollspy JS 仅做高亮过滤,无 JS 时全部内容静态可达。
 import Base from "../../layouts/Base.astro";
 import JiaziGrid from "../../components/JiaziGrid.astro";
 import { todayEntry } from "../../data/calendar";
-import { SITE, ogPath, type Lang } from "../../data/site";
+import { SITE, langPath, ogPath, type Lang } from "../../data/site";
+import { isReachable } from "../../data/reachability.mjs";
+import { libraryLinks } from "../../lib/library-links.mjs";
+import terms from "../../data/terms.json";
 
 const lang: Lang = "en";
 const todayGz = todayEntry().d;
+// 词条 → terms.json path 对表(日主/五行按汉字键,十神/神煞按 en 反查)
+const LK = libraryLinks(terms.groups);
 
 // 十日主(en 设计稿逐字)
 const DMS = [
@@ -111,7 +117,8 @@ for (const g of GLOSS) {
   else GLOSS_GROUPS.push({ letter: g.letter, items: [g] });
 }
 
-// CollectionPage only:词条详情页零上线,不出 DefinedTermSet(不虚构 URL)
+// CollectionPage only:已上线词条(day-master/ten-gods)暂不出 DefinedTermSet
+// ——该 JSON-LD 要求词条级定义 URL 一一登记,待词条面扩齐后随 S08 后续补(不虚构 URL)
 const jsonld = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
@@ -174,57 +181,87 @@ const SUBNAV = [
   </nav>
 
   <div class="wrap">
-    <!-- 1. 十日主:一期灰显卡(目标页未上线) -->
+    <!-- 1. 十日主:已发布词条出链,未发布照旧灰显卡 -->
     <section class="lib-sec" id="day-masters">
       <header><h2 class="h2">Day Masters <span class="zh">日主</span></h2></header>
       <div class="dm-row">
-        {DMS.map((d) => (
-          <div class="dm lib-item not-launched" data-q={d.q}>
-            <span class={`zh el-${d.el}`}>{d.ch}</span><span class="l">{d.en}</span>
-          </div>
-        ))}
+        {DMS.map((d) => {
+          const href = langPath(lang, LK.stem(d.ch));
+          const inner = (<><span class={`zh el-${d.el}`}>{d.ch}</span><span class="l">{d.en}</span></>);
+          return isReachable(href) ? (
+            <a class="dm lib-item" href={href} data-q={d.q}>{inner}</a>
+          ) : (
+            <div class="dm lib-item not-launched" data-q={d.q}>{inner}</div>
+          );
+        })}
       </div>
     </section>
 
-    <!-- 2. 十神:五族灰显条目 -->
+    <!-- 2. 十神:五族条目(已发布出链) -->
     <section class="lib-sec" id="ten-gods">
       <header><h2 class="h2">Ten Gods <span class="zh">十神</span></h2></header>
       <div class="gods">
         {FAMS.map((f) => (
           <div class="fam"><span>{f.name}</span><small>{f.sub}</small>
-            {f.gods.map((g) => (
-              <div class="entry lib-item not-launched" data-q={g.q}><b>{g.en}<span class="zh">{g.zh}</span></b><i>{g.pol}</i></div>
-            ))}
+            {f.gods.map((g) => {
+              const href = langPath(lang, LK.god(g.en));
+              const inner = (<b>{g.en}<span class="zh">{g.zh}</span></b>);
+              return isReachable(href) ? (
+                <a class="entry lib-item" href={href} data-q={g.q}>{inner}<i>{g.pol}</i></a>
+              ) : (
+                <div class="entry lib-item not-launched" data-q={g.q}>{inner}<i>{g.pol}</i></div>
+              );
+            })}
           </div>
         ))}
       </div>
     </section>
 
-    <!-- 3. 五行:灰显卡(概览/过多/缺失页一期未上线,不渲染链接行) -->
+    <!-- 3. 五行:概览/过多/缺失页一期未上线,当前全部灰显(结构已按可达出链) -->
     <section class="lib-sec" id="elements">
       <header><h2 class="h2">Five Elements <span class="zh">五行</span></h2></header>
       <div class="els">
-        {ELS.map((e) => (
-          <div class="lib-item not-launched" data-q={`${e.en.toLowerCase()} ${e.ch} element`}>
-            <span class={`zh el-${e.el}`}>{e.ch}</span><b>{e.en}</b>
-          </div>
-        ))}
+        {ELS.map((e) => {
+          const href = langPath(lang, LK.element(e.ch));
+          const inner = (<><span class={`zh el-${e.el}`}>{e.ch}</span><b>{e.en}</b></>);
+          return isReachable(href) ? (
+            <a class="lib-item" href={href} data-q={`${e.en.toLowerCase()} ${e.ch} element`}>{inner}</a>
+          ) : (
+            <div class="lib-item not-launched" data-q={`${e.en.toLowerCase()} ${e.ch} element`}>{inner}</div>
+          );
+        })}
       </div>
     </section>
 
-    <!-- 4. 神煞:吉 11 + 煞 9,单一固定表 -->
+    <!-- 4. 神煞:吉 11 + 煞 9,单一固定表(目标页未发布,当前全部灰显) -->
     <section class="lib-sec" id="stars">
       <header><h2 class="h2">Symbolic Stars <span class="zh">神煞</span></h2><span class="caption">One fixed table, from <em>Sanming Tonghui</em></span></header>
       <div class="stars">
         <div><h3><span class="zh" style="color:var(--jade);letter-spacing:.1em">吉</span>Supportive · 11</h3><ul>
-          {JI.map((s) => (
-            <li><div class="entry lib-item not-launched" data-q={s.q}><span class="zh">{s.zh}</span>{s.en}</div></li>
-          ))}
+          {JI.map((s) => {
+            const href = langPath(lang, LK.star(s.en));
+            const inner = (<><span class="zh">{s.zh}</span>{s.en}</>);
+            return (
+              <li>{isReachable(href) ? (
+                <a class="entry lib-item" href={href} data-q={s.q}>{inner}</a>
+              ) : (
+                <div class="entry lib-item not-launched" data-q={s.q}>{inner}</div>
+              )}</li>
+            );
+          })}
         </ul></div>
         <div><h3><span class="zh" style="letter-spacing:.1em">煞</span>Challenging · 9</h3><ul>
-          {SHA.map((s) => (
-            <li><div class="entry lib-item not-launched" data-q={s.q}><span class="zh">{s.zh}</span>{s.en}</div></li>
-          ))}
+          {SHA.map((s) => {
+            const href = langPath(lang, LK.star(s.en));
+            const inner = (<><span class="zh">{s.zh}</span>{s.en}</>);
+            return (
+              <li>{isReachable(href) ? (
+                <a class="entry lib-item" href={href} data-q={s.q}>{inner}</a>
+              ) : (
+                <div class="entry lib-item not-launched" data-q={s.q}>{inner}</div>
+              )}</li>
+            );
+          })}
         </ul></div>
       </div>
     </section>
