@@ -15,6 +15,9 @@
      中 /bazi-calculator 出链状态必须一致(临时改真实 launch.json,finally
      还原)。calculator 自 S05 起默认开启,「全关」相是显式写入 false 的测试
      态而非默认态——测试结束后须重跑默认 build 再做依赖 dist 的校验。
+  5. 页脚五行逐元素出链(TASK-28):临时放一篇已发布的 en 木页并打开
+     fiveElements 分区,构建后断言页脚木是 <a>、火/土是灰 span(含随灰
+     分隔符);夹具与开关在 finally 还原并重跑默认 build。
 """
 from __future__ import annotations
 
@@ -64,6 +67,37 @@ faq:
 ---
 
 {DRAFT_C_BODY}"""
+
+# TASK-28 第 1 条夹具:已发布的 en 木页(five-elements 集合)。正文 8 条内链全部
+# 指向已上线路由;frontmatter 约束(description en 档 140–160 / faq 2–4 /
+# reviewedBy 等)不由本测试断言,由 Astro schema(refineBase)构建期强制——
+# 违反即 astro build 失败、astro_done=False 显式红。
+WOOD_EN = """---
+title: "Wood: the growth phase in BaZi"
+description: "Wood is the phase of growth and outward movement. This reference page gathers what classical BaZi reads from a strong or a weak Wood element in plain words."
+slug: wood
+lang: en
+updated: "2026-11-30"
+published: true
+reviewedBy:
+  date: "2026-11-30"
+  reviewer: "TASK-28 footer fixture"
+element: 木
+inShort: "Wood is the element of growth: initiative, development, outward movement."
+faq:
+  - q: "What does Wood mean in BaZi?"
+    a: "It is the phase of growth and outward movement — initiative and development."
+  - q: "Is a strong Wood element good?"
+    a: "Strength is not a verdict. The chart is read as a balance, not a score."
+---
+
+## 壹|Fixture body
+
+Start from the [home page](/en), browse the [library](/en/library), read the
+[Ten Gods](/en/ten-gods) overview, meet the [Jia Wood](/en/day-master/jia-wood)
+Day Master, then check [about](/en/about), [privacy](/en/privacy), the free
+[calculator](/en/bazi-calculator) and [support](/en/support).
+"""
 
 passed: list[str] = []
 failed: list[str] = []
@@ -188,12 +222,59 @@ def test_header_footer_consistency() -> None:
         LAUNCH_JSON.write_text(original, encoding="utf-8")
 
 
+def test_footer_five_elements_rows() -> None:
+    """TASK-28 第 1 条:页脚五行逐元素出链——临时放一篇已发布的木页并打开
+    fiveElements 分区,构建后断言页脚第一行木是 <a>、火和土是灰 span。
+
+    已知缺口(测试依赖并锁定):five-elements 集合有 content 收集与 reachability
+    判定,但 pages/ 尚无对应路由(S05–S07 未含)——木页可达后全站页脚出现
+    /en/five-elements/wood 出链,目标页不存在,构建链 seo checker 必报内链 404。
+    因此本测试断言的是:astro build 完成、dist 可断言,且 seo 失败恰好全部由
+    wood 404 构成(多一个失败都说明夹具本身引入了别的破绽)。"""
+    original = LAUNCH_JSON.read_text(encoding="utf-8")
+    fixture = SITE / "src" / "content" / "five-elements" / "en" / "wood.md"
+    fixture.parent.mkdir(parents=True, exist_ok=True)
+    fixture.write_text(WOOD_EN, encoding="utf-8")
+    try:
+        data = json.loads(original)
+        assert "fiveElements" in data["sections"], "fixture: launch.json 缺 fiveElements 分区"
+        data["sections"]["fiveElements"]["enabled"] = True
+        LAUNCH_JSON.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        r = run(["npm", "run", "build"], cwd=str(SITE))
+        # astro build 必须完成(dist 已产出);seo checker 因 wood 无路由报 404,
+        # 且报错只能是 wood——其余任何失败都算夹具破绽
+        astro_done = "Complete!" in (r.stdout + r.stderr)
+        seo_fails = [ln for ln in (r.stdout + r.stderr).splitlines() if "内链 404" in ln]
+        only_wood = bool(seo_fails) and all("/en/five-elements/wood" in ln for ln in seo_fails)
+        ok = astro_done and only_wood
+        detail = f"build exit={r.returncode} astro完成={astro_done} 404条数={len(seo_fails)} 全为wood={only_wood}"
+        if ok:
+            html = (SITE / "dist" / "en.html").read_text(encoding="utf-8")
+            footer = html.split("<footer", 1)[1] if "<footer" in html else ""
+            wood_a = '<a href="/en/five-elements/wood">Wood</a>' in footer
+            # 灰元素的分隔符 " · " 归入同一灰 span(其后灰则随灰,不裸留全亮)
+            fire_grey = '<span class="not-launched"> · Fire</span>' in footer
+            earth_grey = '<span class="not-launched"> · Earth</span>' in footer
+            li_grey = '<li class="not-launched">Wood' in footer  # 旧整行门控形态不得回归
+            bare_sep = ' · <span class="not-launched">' in footer  # 灰元素前不得有裸亮分隔符
+            ok = wood_a and fire_grey and earth_grey and not li_grey and not bare_sep
+            detail += f"; 木<a>={wood_a} 火灰={fire_grey} 土灰={earth_grey} 旧整行灰={li_grey} 裸亮分隔符={bare_sep}"
+        record("页脚五行逐元素出链(木 <a>,火/土 灰 span)", ok, detail)
+    finally:
+        LAUNCH_JSON.write_text(original, encoding="utf-8")
+        fixture.unlink(missing_ok=True)
+        r = run(["npm", "run", "build"], cwd=str(SITE))
+        record("夹具还原后默认 build 复绿", r.returncode == 0, f"build exit={r.returncode}")
+
+
 def main() -> int:
     print("=== TASK-18 验收测试(launch.json 单一事实源) ===")
     test_launch_cases_python_side()
     test_real_launch_json_structure()
     test_draft_link_flip()
     test_header_footer_consistency()
+    test_footer_five_elements_rows()
     print(f"=== {len(passed)} 过 / {len(failed)} 败 ===")
     return 1 if failed else 0
 

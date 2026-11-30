@@ -77,16 +77,16 @@ Earth also has four "own" months of its own — the last month of each season ([
 Seen from Wu, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
 
 <ul class="rel">
-  <li><a href="/en/compatibility/wu-earth-and-jia-wood"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Seven Killings · 七杀</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-yi-wood"><span class="zh el-wood">乙</span><span>Yi Wood</span><span class="god">Direct Officer · 正官</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-bing-fire"><span class="zh el-fire">丙</span><span>Bing Fire</span><span class="god">Indirect Resource · 偏印</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-ding-fire"><span class="zh el-fire">丁</span><span>Ding Fire</span><span class="god">Direct Resource · 正印</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-wu-earth"><span class="zh el-earth">戊</span><span>Wu Earth</span><span class="god">Companion · 比肩</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-ji-earth"><span class="zh el-earth">己</span><span>Ji Earth</span><span class="god">Rob Wealth · 劫财</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-geng-metal"><span class="zh el-metal">庚</span><span>Geng Metal</span><span class="god">Eating God · 食神</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-xin-metal"><span class="zh el-metal">辛</span><span>Xin Metal</span><span class="god">Hurting Officer · 伤官</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-ren-water"><span class="zh el-water">壬</span><span>Ren Water</span><span class="god">Indirect Wealth · 偏财</span></a></li>
-  <li><a href="/en/compatibility/wu-earth-and-gui-water"><span class="zh el-water">癸</span><span>Gui Water</span><span class="god hl">戊癸合 · Direct Wealth 正财</span></a></li>
+  <li><a href="/en/compatibility/jia-wood-and-wu-earth" title="future"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Seven Killings · 七杀</span></a></li>
+  <li><a href="/en/compatibility/yi-wood-and-wu-earth" title="future"><span class="zh el-wood">乙</span><span>Yi Wood</span><span class="god">Direct Officer · 正官</span></a></li>
+  <li><a href="/en/compatibility/bing-fire-and-wu-earth" title="future"><span class="zh el-fire">丙</span><span>Bing Fire</span><span class="god">Indirect Resource · 偏印</span></a></li>
+  <li><a href="/en/compatibility/ding-fire-and-wu-earth" title="future"><span class="zh el-fire">丁</span><span>Ding Fire</span><span class="god">Direct Resource · 正印</span></a></li>
+  <li><a href="/en/compatibility/wu-earth-and-wu-earth" title="future"><span class="zh el-earth">戊</span><span>Wu Earth</span><span class="god">Companion · 比肩</span></a></li>
+  <li><a href="/en/compatibility/wu-earth-and-ji-earth" title="future"><span class="zh el-earth">己</span><span>Ji Earth</span><span class="god">Rob Wealth · 劫财</span></a></li>
+  <li><a href="/en/compatibility/wu-earth-and-geng-metal" title="future"><span class="zh el-metal">庚</span><span>Geng Metal</span><span class="god">Eating God · 食神</span></a></li>
+  <li><a href="/en/compatibility/wu-earth-and-xin-metal" title="future"><span class="zh el-metal">辛</span><span>Xin Metal</span><span class="god">Hurting Officer · 伤官</span></a></li>
+  <li><a href="/en/compatibility/wu-earth-and-ren-water" title="future"><span class="zh el-water">壬</span><span>Ren Water</span><span class="god">Indirect Wealth · 偏财</span></a></li>
+  <li><a href="/en/compatibility/wu-earth-and-gui-water" title="future"><span class="zh el-water">癸</span><span>Gui Water</span><span class="god hl">戊癸合 · Direct Wealth 正财</span></a></li>
 </ul>
 
 ## 陆|Work and study tendencies

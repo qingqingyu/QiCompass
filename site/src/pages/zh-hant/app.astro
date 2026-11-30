@@ -5,20 +5,28 @@ import Base from "../../layouts/Base.astro";
 import Numeral from "../../components/Numeral.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
 import { SITE, ogPath } from "../../data/site";
+import { numerals } from "../../data/numerals.mjs";
 
 const lang = "zh-hant" as const;
 const path = "/zh-hant/app";
 
-const chapters = [
-  { zh: "壹", name: "人生主線", note: "App 內免費" },
-  { zh: "貳", name: "原生天賦", note: "App 內免費" },
-  { zh: "參", name: "高檔與低檔", note: "一次性解鎖", locked: true },
-  { zh: "肆", name: "操作手冊", note: "一次性解鎖", locked: true },
-  { zh: "伍", name: "能量曲線", note: "一次性解鎖", locked: true },
-  { zh: "陸", name: "你怎麼賺錢", note: "一次性解鎖", locked: true },
-  { zh: "柒", name: "升級路徑", note: "一次性解鎖", locked: true },
-  { zh: "捌", name: "實戰手冊——未來九十天", note: "一次性解鎖", locked: true },
+// 章号走大写数字共享表(TASK-28:编号不再手写字面量);锁位:前两章免費。
+const chapterNames = [
+  "人生主線", "原生天賦", "高檔與低檔", "操作手冊",
+  "能量曲線", "你怎麼賺錢", "升級路徑", "實戰手冊——未來九十天",
 ] as const;
+const N = numerals("zh-hant");
+// 表长失配显式抛错,不静默出 undefined 章名(numerals.mjs「调用方显式抛错」
+// 同一约定;Footer starPaths 失配即抛同款)
+if (N.length !== chapterNames.length) {
+  throw new Error(`zh-hant/app: numerals("zh-hant") ${N.length} 项 ≠ 章名表 ${chapterNames.length} 项——numerals.mjs 与 chapterNames 必须同步改`);
+}
+const chapters = N.map((zh, i) => ({
+  zh,
+  name: chapterNames[i],
+  note: i < 2 ? "App 內免費" : "一次性解鎖",
+  locked: i >= 2,
+}));
 ---
 
 <Base

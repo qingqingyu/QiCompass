@@ -266,7 +266,11 @@ const numerals = numeralsOf(en ? "en" : "zh-hant");
         <p>{L.answerText}</p>
       </div>
       <p>
-        <TermLink title="Day Master" zh="日主" def="The Heavenly Stem of your day pillar." href="#">Day Master</TermLink>
+        {en ? (
+          <TermLink title="Day Master" zh="日主" def="The Heavenly Stem of your day pillar." href="#">Day Master</TermLink>
+        ) : (
+          <TermLink zh="日主" def="日柱的天干。命盤中其餘七字都相對它而讀。" href="#">日主</TermLink>
+        )}
         {" — term links get dotted underlines and hover cards."}
       </p>
       <div class="cta-inline">

@@ -19,8 +19,20 @@
      (TASK-24,2026-11-30:简体字对繁体读者是错字,且同一套思源宋体两套
      子集让 SC 兜底渲染后肉眼无感——2026-11-30 外评实测全站唯一漏网是
      「叁」×6)。可见面 = 剥 <script>/<style>/HTML 注释后的文本 +
-     title/alt/aria-label 属性值(data-q 等检索键含简体,不可见,不算);
-     白名单从空开始,确有必要的非 Big5 用字才加并写明原因
+     title/alt/aria-label/placeholder 属性值 + data-zh/data-title/data-def
+     (enhance.ts 会把这三个属性渲染进悬停释义卡,是读者看得到的文字,
+     TASK-26 补入)+ meta description / og:title / og:description 的 content
+     (出现在搜索结果与分享卡里)。data-q 是 Library 检索键,有意含简体
+     方便简体输入检索,不显示,继续排除;白名单从空开始,确有必要的
+     非 Big5 用字才加并写明原因
+  6  en 与 zh-hant 页面 <script src> 引用的站内绝对 .js 脚本(实现按
+     `<script … src="/…​.js">` 匹配任意站内绝对路径,不限于 /_astro/),
+     其 CJK ⊆ 简体 ∪ 繁体字体码位(TASK-28,2026-11-30)。用并集:同一个脚本
+     同时被 en 与 zh-hant 页引用(如 Base 脚本里的「閱讀完整條目」只在
+     繁中页显示),按引用页语言分腿会让同一文件两套口径。build_site_fonts
+     的繁体腿收录这些脚本,本检查此前只扫 HTML——前端脚本新增中文文案
+     而字体没重建时构建链拦不住。页面引用的脚本文件不存在 = FAIL,
+     与 build_site_fonts 同一态度(缺文件静默跳过 = 覆盖面静默缩水)
 
 CJK 判定与 build_site_fonts.py 的 is_cjk 同口径(区间 + WEB_SYMBOLS)。两处
 各写一份是刻意的:本脚本不能 import build_site_fonts(模块级 import
@@ -65,10 +77,23 @@ HAN_RE = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # 不可见面:<script>/<style> 块(内联 JSON-LD、检索数据、前端逻辑都住这里,
 # 含简体检索键是设计而非错字)+ HTML 注释
 INVISIBLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1>", re.I | re.S)
-# 可见属性值(title/alt/aria-label 渲染给用户;data-* 是机器面,不查)
+# 可见属性值:渲染给用户的属性。data-* 里只有 data-zh/data-title/data-def 可见
+# (enhance.ts 渲染进释义卡,TASK-26),在此逐一点名(白名单语义:data-q 是
+# 检索键,有意含简体、不显示,不在此列)。属性名起点锚必须用 (?<![\w-]) 而非
+# \b:\b 在连字符后照样成立,本表没点名的 data-* 名(data-placeholder 等)
+# 会被 title/alt/placeholder 备选从属性名中段误吸进可见面;备选枚举顺序则
+# 不影响取值(正则从属性名起点原子消费整个属性)
 TAG_RE = re.compile(r"<[^>]+>")
 # 上面 INVISIBLE_RE 已剥块级不可见面;本式剥剩余标签,只留文本节点
-VISIBLE_ATTR_RE = re.compile(r'\b(?:title|alt|aria-label)="([^"]*)"')
+VISIBLE_ATTR_RE = re.compile(
+    r'(?<![\w-])(?:data-zh|data-title|data-def|placeholder|title|alt|aria-label)="([^"]*)"'
+)
+# meta description / og:title / og:description 的 content:进搜索结果与分享卡的文字
+# (content 与 name/property 的先后两种属性序都接受;锚点用 (?<![\w-]),理由同上)
+META_DESC_RE = re.compile(
+    r'<meta\b[^>]*(?<![\w-])(?:name|property)="(?:description|og:title|og:description)"[^>]*(?<![\w-])content="([^"]*)"'
+    r'|<meta\b[^>]*(?<![\w-])content="([^"]*)"[^>]*(?<![\w-])(?:name|property)="(?:description|og:title|og:description)"'
+)
 
 # 非 Big5 白名单:从空开始;确有必要的字才加(键=字,值=原因)。当前为零——
 # 2026-11-30 全站繁中页可见文字实测除「叁」(本次修复)外无非 Big5 汉字。
@@ -167,6 +192,13 @@ def main() -> int:
                 pages.append((sub, top))
         if not pages:
             errors.append(f"dist 中没有任何语言腿页面(checked {dist})")
+        # 页面引用的本地脚本(规则 6;src → 引用页,供缺文件报错点名来源)
+        SCRIPT_SRC_RE = re.compile(r'<script[^>]*\bsrc="(/[^"]+\.js)"')
+        script_refs: dict[str, list[str]] = {}
+        for _sub, path in pages:
+            rel = path.relative_to(dist).as_posix()
+            for src in SCRIPT_SRC_RE.findall(path.read_text(encoding="utf-8", errors="replace")):
+                script_refs.setdefault(src, []).append(rel)
         for sub, path in pages:
             text = path.read_text(encoding="utf-8", errors="replace")
             # HTML 注释两条腿都剥(与 build 侧同口径:注释不是渲染面)
@@ -181,14 +213,21 @@ def main() -> int:
                 errors.append(f"{rel}: 缺字 {''.join(missing[:60])}"
                               f"(共 {len(missing)} 个,不在 {leg} 字体码位;"
                               f"跑 `python3 tools/build_site_fonts.py` 重建子集)")
-            # ---- 5 zh-hant 可见文字非 Big5 汉字(TASK-24)----
+            # ---- 5 zh-hant 可见文字非 Big5 汉字(TASK-24;TASK-26 补释义卡属性)----
             # 可见面 = 剥 <script>/<style>(上面已剥注释)后的文本 +
-            # title/alt/aria-label 属性值(实体先还原);白名单外不可编码即 FAIL
+            # 可见属性值(data-zh/data-title/data-def/placeholder/title/alt/
+            # aria-label)+ meta description / og:title / og:description 的
+            # content(实体先还原);白名单外不可编码即 FAIL
             if sub == "zh-hant":
-                # 文本节点 = 剥 script/style/注释后再剥全部标签(属性值不是
-                # 可见文字——data-zh/data-q 等机器面含简体是设计而非错字)
+                # 文本节点 = 剥 script/style/注释后再剥全部标签;可见属性另取
+                # (data-zh/data-title/data-def 会渲染进释义卡,data-q 是检索键
+                # 不显示、有意含简体,故排除)
                 visible = html_mod.unescape(TAG_RE.sub("", INVISIBLE_RE.sub("", text)))
-                attr_text = "".join(html_mod.unescape(m) for m in VISIBLE_ATTR_RE.findall(text))
+                attr_text = "".join(
+                    html_mod.unescape(m)
+                    for m in VISIBLE_ATTR_RE.findall(text)
+                    + [a or b for a, b in META_DESC_RE.findall(text)]
+                )
                 bad = set()
                 for ch in HAN_RE.findall(visible + attr_text):
                     if ch in ZH_HANT_BIG5_WHITELIST:
@@ -202,13 +241,32 @@ def main() -> int:
                     errors.append(f"{rel}: 繁中页可见文字含非 Big5 汉字 {''.join(sorted(bad))}"
                                   f"(共 {len(bad)} 个——对繁体读者是错字;确有必要入"
                                   f"ZH_HANT_BIG5_WHITELIST 须写明原因)")
+        # ---- 6 页面引用脚本的 CJK ⊆ SC ∪ TC(TASK-28)----
+        # en 与 zh-hant 页面引用的 /_astro/*.js;并集口径(docstring 规则 6):
+        # 同一脚本被两腿页面共用(如 Base 的「閱讀完整條目」只在繁中页显示),
+        # 按引用页语言分腿会让同一文件两套口径
+        for src in sorted(script_refs):
+            f = dist / src.lstrip("/")
+            if not f.is_file():
+                refs = "、".join(sorted(set(script_refs[src]))[:5])
+                more = "…" if len(set(script_refs[src])) > 5 else ""
+                errors.append(f"页面引用的脚本不存在:{src}(引用页 {refs}{more})"
+                              "——缺文件静默跳过会让覆盖面静默缩水,FAIL")
+                continue
+            script_cjk = {ch for ch in f.read_text(encoding="utf-8", errors="replace") if is_cjk(ch)}
+            missing = sorted(ch for ch in script_cjk if ord(ch) not in sc_cp | tc_cp)
+            if missing:
+                errors.append(f"{src}: 脚本缺字 {''.join(missing[:60])}(共 {len(missing)} 个,"
+                              "不在 SC ∪ TC 字体码位;脚本由页面引用渲染给用户,"
+                              "跑 `python3 tools/build_site_fonts.py` 重建子集)")
         if not pages:
             return fail(errors)
 
     if errors:
         return fail(errors)
     print(f"check_site_glyphs: PASS(清单 {len(listed)} 字体 sha256 全符;"
-          f"en/zh-hant 页面 CJK 全部在字体码位内;404 跳过)")
+          f"en/zh-hant 页面 CJK 全部在字体码位内;引用脚本 {len(script_refs)} 个"
+          f" CJK ⊆ SC ∪ TC;404 跳过)")
     return 0
 
 

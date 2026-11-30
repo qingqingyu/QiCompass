@@ -131,9 +131,14 @@
         z.textContent = zh;
         h.appendChild(z);
       }
-      const t = document.createElement("span");
-      t.textContent = term.getAttribute("data-title") ?? "";
-      h.appendChild(t);
+      // 卡头只显示一次:data-title 缺省(zh-hant 卡,字头即标题)或与 data-zh
+      // 相同(手写属性重复)时不渲染标题 span,避免「日主 日主」两遍(TASK-26)
+      const title = term.getAttribute("data-title");
+      if (title && title !== zh) {
+        const t = document.createElement("span");
+        t.textContent = title;
+        h.appendChild(t);
+      }
       pop.appendChild(h);
       const d = document.createElement("p");
       d.textContent = def;

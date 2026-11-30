@@ -8,8 +8,10 @@
 // 反序文件若也存在,则同样归一到正序页(两路规则经 Set 去重)。
 //
 // 天干顺序与术语 slug 均取既有单一事实源(STEM_ORDER / terms.json),
-// 本脚本不自带第二份天干表。属同一对干(x-and-x)或 slug 解析不出
-// 天干 → 直接抛错;天干不在 STEM_ORDER 里也抛错(排 -1 会静默产生
+// 本脚本不自带第二份天干表。自配对页(x-and-x)是规划内的页面(55 对含
+// 10 个自配对,TASK-27):它的规范网址就是自己,「反序」与正序同一个网址,
+// 产出重定向规则 = 自己跳自己的死循环——因此**不产出任何规则**,直接跳过;
+// slug 解析不出天干或天干不在 STEM_ORDER 里仍抛错(排 -1 会静默产生
 // 错误排序,2026-11-28 review A7)。
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -61,7 +63,8 @@ function parsePair(slug) {
   if (!m) return null;
   const a = stemSlugRank.get(m[1]);
   const b = stemSlugRank.get(m[2]);
-  if (a === undefined || b === undefined || a === b) return null;
+  // 自配对(a === b)合法:返回 lo === hi,由调用方跳过规则产出(TASK-27)
+  if (a === undefined || b === undefined) return null;
   return { lo: Math.min(a, b), hi: Math.max(a, b), straight: a < b };
 }
 
@@ -72,14 +75,22 @@ for (const lang of ["en", "zh-hant"]) {
   if (!existsSync(dir)) continue;
   for (const name of readdirSync(dir).sort()) {
     if (!name.endsWith(".html")) continue;
+    // 分区总览页(index.html → /{lang}/compatibility)不是配对页,显式跳过;
+    // 其余解析不出已知天干的文件仍抛错(TASK-27:只豁免点名的 index,
+    // 不放宽成「认不出就跳过」——那会把拼错的配对文件静默漏掉)
+    if (name === "index.html") continue;
     const slug = name.replace(/\.html$/, "");
     const pair = parsePair(slug);
     if (!pair) {
       throw new Error(
-        `${lang}/compatibility/${name}: slug 解析不出两个不同天干(命名约定 <stem>-and-<stem>,slug 取 terms.json path 末段)`
+        `${lang}/compatibility/${name}: slug 解析不出两个已知天干(命名约定 <stem>-and-<stem>,slug 取 terms.json path 末段)`
       );
     }
     const canonical = `${rankToSlug.get(pair.lo)}-and-${rankToSlug.get(pair.hi)}`;
+    if (pair.lo === pair.hi) {
+      // 自配对页:规范网址就是它自己,不产出规则(自己跳自己 = 死循环,TASK-27)
+      continue;
+    }
     // 反序文件:自身 301 到正序页
     if (!pair.straight) {
       rules.add(`/${lang}/compatibility/${slug} /${lang}/compatibility/${canonical} 301`);

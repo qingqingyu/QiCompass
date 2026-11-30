@@ -78,11 +78,11 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 const N = numerals("en");
 
 const guides = [
-  { n: "壹", h: "How to read a BaZi chart, step by step", p: "From the Day Master outward: elements, Ten Gods, then luck pillars.", t: "12 min" },
-  { n: "贰", h: "BaZi without a birth time: what still works", p: "Six of eight characters stay certain. Here's what you can and can't read.", t: "7 min" },
+  { n: N[0], h: "How to read a BaZi chart, step by step", p: "From the Day Master outward: elements, Ten Gods, then luck pillars.", t: "12 min" },
+  { n: N[1], h: "BaZi without a birth time: what still works", p: "Six of eight characters stay certain. Here's what you can and can't read.", t: "7 min" },
   { n: N[2], h: "True Solar Time, and why your hour pillar may shift", p: "Longitude, time zones and daylight saving — with a worked example.", t: "6 min" },
-  { n: "肆", h: "Strong vs. weak Day Master, explained", p: "Season, roots and support: how strength is judged, and why it matters.", t: "9 min" },
-  { n: "伍", h: "BaZi vs. Western astrology: what's actually different", p: "A calendar system, not a sky map — a calm side-by-side.", t: "8 min" },
+  { n: N[3], h: "Strong vs. weak Day Master, explained", p: "Season, roots and support: how strength is judged, and why it matters.", t: "9 min" },
+  { n: N[4], h: "BaZi vs. Western astrology: what's actually different", p: "A calendar system, not a sky map — a calm side-by-side.", t: "8 min" },
 ];
 ---
 
@@ -132,7 +132,7 @@ const guides = [
   <section class="section" id="what-is-bazi">
     <div class="wrap two">
       <div class="reveal">
-        <div style="display:flex;gap:14px;align-items:center;margin-bottom:24px"><Numeral char="壹" /><span class="kicker">The basics</span></div>
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:24px"><Numeral char={N[0]} /><span class="kicker">The basics</span></div>
         <h2 class="h2">What is BaZi?</h2>
         <div class="answer">
           <p>BaZi (八字, "eight characters") describes the moment you were born as four pillars — year, month, day and hour. Each pillar holds a Heavenly Stem and an Earthly Branch, giving eight characters that show how the Five Elements are balanced in your chart.</p>
@@ -156,9 +156,9 @@ const guides = [
     <div class="wrap">
       <h2 id="promise-h" class="sr-only">How this calculator works</h2>
       <div class="promises reveal">
-        <div><span class="zh">同盘 · 壹</span><h3 class="h3">Same input, same chart</h3><p>Every chart is computed by one deterministic engine. Ask twice, get the same eight characters — and the same app reading.</p></div>
-        <div><span class="zh">真时 · 贰</span><h3 class="h3">True Solar Time</h3><p>Clock time is corrected for your birthplace's longitude, so a birth near an hour boundary lands in the right pillar.</p></div>
-        <div><span class="zh">不玄 · 叁</span><h3 class="h3">No fortune-telling</h3><p>We describe tendencies in the chart. We don't promise outcomes, sell remedies, or stamp you with a fixed "type".</p></div>
+        <div><span class="zh">同盘 · {N[0]}</span><h3 class="h3">Same input, same chart</h3><p>Every chart is computed by one deterministic engine. Ask twice, get the same eight characters — and the same app reading.</p></div>
+        <div><span class="zh">真时 · {N[1]}</span><h3 class="h3">True Solar Time</h3><p>Clock time is corrected for your birthplace's longitude, so a birth near an hour boundary lands in the right pillar.</p></div>
+        <div><span class="zh">不玄 · {N[2]}</span><h3 class="h3">No fortune-telling</h3><p>We describe tendencies in the chart. We don't promise outcomes, sell remedies, or stamp you with a fixed "type".</p></div>
       </div>
     </div>
   </section>
@@ -169,7 +169,7 @@ const guides = [
       <div class="section-head reveal">
         <span class="vmark" aria-hidden="true">十天干</span>
         <div>
-          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char="贰" /><span class="kicker">Library</span></div>
+          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[1]} /><span class="kicker">Library</span></div>
           <h2 class="h2">The ten Day Masters</h2>
           <p class="lede muted" style="margin-top:14px">Your Day Master is the stem of the day you were born — the reference point every other character is read against.</p>
         </div>
@@ -192,7 +192,7 @@ const guides = [
       <div class="section-head reveal">
         <span class="vmark" aria-hidden="true">读盘指南</span>
         <div>
-          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char="肆" /><span class="kicker">Guides</span></div>
+          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[3]} /><span class="kicker">Guides</span></div>
           <h2 class="h2">Read your own chart</h2>
         </div>
       </div>
@@ -218,11 +218,11 @@ const guides = [
         <h2 class="h2">When a chart isn't enough, read it as a book.</h2>
         <p class="lede muted" style="margin-top:16px">The app turns your chart into eight chapters written for you. The rules decide; the AI only finds the words. The first two chapters are free.</p>
         <ul class="chapters">
-          <li><Numeral char="壹" />Your main thread — what drives this chart<span class="free">FREE</span></li>
-          <li><Numeral char="贰" />Native talents — and what quietly drains you<span class="free">FREE</span></li>
+          <li><Numeral char={N[0]} />Your main thread — what drives this chart<span class="free">FREE</span></li>
+          <li><Numeral char={N[1]} />Native talents — and what quietly drains you<span class="free">FREE</span></li>
           <li><Numeral char={N[2]} locked />High gear vs. low gear<span class="paid">付费</span></li>
-          <li><Numeral char="肆" locked />Your operating manual<span class="paid">付费</span></li>
-          <li style="color:var(--ink-muted)"><Numeral char="伍" locked />…and four more, plus daily do's &amp; don'ts and two-person compatibility</li>
+          <li><Numeral char={N[3]} locked />Your operating manual<span class="paid">付费</span></li>
+          <li style="color:var(--ink-muted)"><Numeral char={N[4]} locked />…and four more, plus daily do's &amp; don'ts and two-person compatibility</li>
         </ul>
         <NotifyOrAppStore {lang} source="app-notify" />
       </div>
@@ -233,10 +233,10 @@ const guides = [
           <div class="scr-line"></div>
           <div class="scr-anchor">一棵春天的树，根扎在水里，枝叶伸向火光。</div>
           <div class="scr-book">命书 <small>0 / 8</small></div>
-          <div class="scr-ch"><Numeral char="壹" />人生主线<span class="chev" /></div>
-          <div class="scr-ch"><Numeral char="贰" />天赋本事<span class="chev" /></div>
+          <div class="scr-ch"><Numeral char={N[0]} />人生主线<span class="chev" /></div>
+          <div class="scr-ch"><Numeral char={N[1]} />天赋本事<span class="chev" /></div>
           <div class="scr-ch"><Numeral char={N[2]} locked />高配 vs 低配<span class="paid">付费</span></div>
-          <div class="scr-ch"><Numeral char="肆" locked />使用说明<span class="paid">付费</span></div>
+          <div class="scr-ch"><Numeral char={N[3]} locked />使用说明<span class="paid">付费</span></div>
           <div class="scr-cta">开 卷</div>
         </div></div>
       </div>
@@ -246,14 +246,14 @@ const guides = [
   <!-- 9. FAQ -->
   <section class="section" id="faq">
     <div class="wrap" style="max-width:880px">
-      <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char="伍" /><span class="kicker">Questions</span></div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[4]} /><span class="kicker">Questions</span></div>
       <h2 class="h2" style="margin-bottom:36px">Frequently asked</h2>
       <div class="faq">
-        <details open><summary><Numeral char="壹" />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
-        <details><summary><Numeral char="贰" />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
+        <details open><summary><Numeral char={N[0]} />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
+        <details><summary><Numeral char={N[1]} />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
         <details><summary><Numeral char={N[2]} />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
-        <details><summary><Numeral char="肆" />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
-        <details><summary><Numeral char="伍" />{faq[4].q}</summary><div class="ans">The web calculator doesn't keep your birth details after the chart is drawn. See <a href="/en/privacy">Privacy</a>, or write to <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>.</div></details>
+        <details><summary><Numeral char={N[3]} />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
+        <details><summary><Numeral char={N[4]} />{faq[4].q}</summary><div class="ans">The web calculator doesn't keep your birth details after the chart is drawn. See <a href="/en/privacy">Privacy</a>, or write to <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>.</div></details>
       </div>
     </div>
   </section>

@@ -1,18 +1,58 @@
 {
-  "_meta": "术语释义卡文案(术语键 → 英文一句定义)。remark-term-links 消费:有 def 才渲染 data-def(悬停释义卡)。S03/S07 写内容时逐术语补;只写「是什么」的定义句,不写判断,遵守 CONTENT_GUIDE.md 禁语。",
-  "木": "Wood — the phase of growth and outward expansion; in a chart it reads as initiative and development.",
-  "火": "Fire — the phase of peak expression; in a chart it reads as expression, visibility and warmth.",
-  "土": "Earth — the phase of stability and seasonal transition; in a chart it reads as grounding and mediation.",
-  "金": "Metal — the phase of contraction and structure; in a chart it reads as order, precision and resolve.",
-  "水": "Water — the phase of stillness and storage; in a chart it reads as thought, adaptability and resource.",
-  "七杀": "Seven Killings — the stem that controls the Day Master with matching polarity; in a chart it reads as concentrated pressure, drive and decisiveness.",
-  "食神": "Eating God — the stem the Day Master produces with matching polarity; in a chart it reads as steady, enjoyable output: craft, food, teaching, care.",
-  "伤官": "Hurting Officer — the stem the Day Master produces with opposite polarity; in a chart it reads as sharp, unconventional brilliance and expression.",
-  "正官": "Direct Officer — the stem that controls the Day Master with opposite polarity; in a chart it reads as structure, duty and legitimate order.",
-  "偏印": "Indirect Resource — the stem that produces the Day Master with matching polarity; in a chart it reads as unconventional learning, solitude and niche depth.",
-  "比肩": "Companion — the stem that shares the Day Master's element and polarity; in a chart it reads as peers and self-reliance: partnership, siblings, one's own ground.",
-  "劫财": "Rob Wealth — the stem sharing the Day Master's element with opposite polarity; in a chart it reads as sharing and contesting: bold deals, quick alliances, rivalry.",
-  "偏财": "Indirect Wealth — the wealth stem sharing the Day Master's polarity; classical texts call it wealth from many hands: enterprise, trade, side income.",
-  "正财": "Direct Wealth — the wealth stem of opposite polarity; in a chart it reads as money at rest: wages, savings, what is held in one's own name.",
-  "正印": "Direct Resource — the stem that produces the Day Master with opposite polarity; in a chart it reads as orthodox support: formal learning, credentials, open care."
+  "_meta": "术语释义卡文案(术语键 → { en, zhHant? } 双语对象)。remark-term-links 消费:en 页取 en,zh-hant 页取 zhHant;zhHant 缺省 = 繁中页不弹卡,**禁止**为让卡片出现而填英文或简体兜底。zhHant 与正文一样须用户过目,确认后才写入(见 CONTENT_GUIDE.md 术语释义卡节)。S03/S07 写内容时逐术语补 en;只写「是什么」的定义句,不写判断,遵守 CONTENT_GUIDE.md 禁语。",
+  "木": {
+    "en": "Wood — the phase of growth and outward expansion; in a chart it reads as initiative and development."
+  },
+  "火": {
+    "en": "Fire — the phase of peak expression; in a chart it reads as expression, visibility and warmth."
+  },
+  "土": {
+    "en": "Earth — the phase of stability and seasonal transition; in a chart it reads as grounding and mediation."
+  },
+  "金": {
+    "en": "Metal — the phase of contraction and structure; in a chart it reads as order, precision and resolve."
+  },
+  "水": {
+    "en": "Water — the phase of stillness and storage; in a chart it reads as thought, adaptability and resource."
+  },
+  "七杀": {
+    "en": "Seven Killings — the stem that controls the Day Master with matching polarity; in a chart it reads as concentrated pressure, drive and decisiveness.",
+    "zhHant": "七殺——剋日主而陰陽與日主相同的天干;命局中常讀作集中的壓力、推動力與決斷。"
+  },
+  "食神": {
+    "en": "Eating God — the stem the Day Master produces with matching polarity; in a chart it reads as steady, enjoyable output: craft, food, teaching, care.",
+    "zhHant": "食神——日主所生而陰陽與日主相同的天干;常讀作平順的輸出:手藝、飲食、教學、照顧。"
+  },
+  "伤官": {
+    "en": "Hurting Officer — the stem the Day Master produces with opposite polarity; in a chart it reads as sharp, unconventional brilliance and expression.",
+    "zhHant": "傷官——日主所生而陰陽與日主相反的天干;常讀作鋒利不羈的才華與表達。"
+  },
+  "正官": {
+    "en": "Direct Officer — the stem that controls the Day Master with opposite polarity; in a chart it reads as structure, duty and legitimate order.",
+    "zhHant": "正官——剋日主而陰陽與日主相反的天干;常讀作結構、責任與正當的秩序。"
+  },
+  "偏印": {
+    "en": "Indirect Resource — the stem that produces the Day Master with matching polarity; in a chart it reads as unconventional learning, solitude and niche depth.",
+    "zhHant": "偏印——生日主而陰陽與日主相同的天干;常讀作非常規的學習、獨處與冷門的深度。"
+  },
+  "比肩": {
+    "en": "Companion — the stem that shares the Day Master's element and polarity; in a chart it reads as peers and self-reliance: partnership, siblings, one's own ground.",
+    "zhHant": "比肩——與日主同五行、同陰陽的天干;常讀作同輩與自力:伙伴、手足、自己的立足之地。"
+  },
+  "劫财": {
+    "en": "Rob Wealth — the stem sharing the Day Master's element with opposite polarity; in a chart it reads as sharing and contesting: bold deals, quick alliances, rivalry.",
+    "zhHant": "劫財——與日主同五行而陰陽相反的天干;常讀作共享與相爭:大膽的交易、結盟與競逐。"
+  },
+  "偏财": {
+    "en": "Indirect Wealth — the wealth stem sharing the Day Master's polarity; classical texts call it wealth from many hands: enterprise, trade, side income.",
+    "zhHant": "偏財——日主所剋而陰陽與日主相同的財星;古書稱眾人之財:經營、買賣、業外收入。"
+  },
+  "正财": {
+    "en": "Direct Wealth — the wealth stem of opposite polarity; in a chart it reads as money at rest: wages, savings, what is held in one's own name.",
+    "zhHant": "正財——日主所剋而陰陽與日主相異的財星;常讀作安穩之財:薪水、積蓄、名下之物。"
+  },
+  "正印": {
+    "en": "Direct Resource — the stem that produces the Day Master with opposite polarity; in a chart it reads as orthodox support: formal learning, credentials, open care.",
+    "zhHant": "正印——生日主而陰陽與日主相異的天干;常讀作正統的支援:正規學習、憑證、公開的照拂。"
+  }
 }

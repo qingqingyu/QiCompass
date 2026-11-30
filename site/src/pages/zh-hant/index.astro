@@ -75,11 +75,11 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 const N = numerals("zh-hant");
 
 const guides = [
-  { n: "壹", h: "一步步教讀八字命盤", p: "從日主往外讀:五行、十神,再看大運。", t: "12 分鐘" },
-  { n: "貳", h: "沒有出生時辰,八字還能讀什麼", p: "八個字裡六個仍然確定——能讀什麼、不能讀什麼。", t: "7 分鐘" },
+  { n: N[0], h: "一步步教讀八字命盤", p: "從日主往外讀:五行、十神,再看大運。", t: "12 分鐘" },
+  { n: N[1], h: "沒有出生時辰,八字還能讀什麼", p: "八個字裡六個仍然確定——能讀什麼、不能讀什麼。", t: "7 分鐘" },
   { n: N[2], h: "真太陽時:為什麼你的時柱可能移位", p: "經度、時區與夏令時,附一個完整算例。", t: "6 分鐘" },
-  { n: "肆", h: "日主強 vs 弱,一次講清", p: "月令、通根與生扶:強弱怎麼判,為什麼重要。", t: "9 分鐘" },
-  { n: "伍", h: "八字 vs 西方占星,到底差在哪", p: "一套曆法系統,不是一張星圖——平靜的並排對照。", t: "8 分鐘" },
+  { n: N[3], h: "日主強 vs 弱,一次講清", p: "月令、通根與生扶:強弱怎麼判,為什麼重要。", t: "9 分鐘" },
+  { n: N[4], h: "八字 vs 西方占星,到底差在哪", p: "一套曆法系統,不是一張星圖——平靜的並排對照。", t: "8 分鐘" },
 ];
 ---
 
@@ -129,12 +129,12 @@ const guides = [
   <section class="section" id="what-is-bazi">
     <div class="wrap two">
       <div class="reveal">
-        <div style="display:flex;gap:14px;align-items:center;margin-bottom:24px"><Numeral char="壹" /><span class="kicker">基礎</span></div>
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:24px"><Numeral char={N[0]} /><span class="kicker">基礎</span></div>
         <h2 class="h2">什麼是八字?</h2>
         <div class="answer">
           <p>八字把出生的那一刻寫成四柱——年、月、日、時。每柱由一個天干與一個地支組成,合為八個字,顯示五行在你命局中的平衡。</p>
         </div>
-        <p class="muted">日柱的天干是你的<span class="term" data-title="日主" data-zh="日主" data-def="日柱的天干。命盤中其餘七字都相對它而讀。">日主</span>——整張盤都以它為參照點。其餘七字與它的關係,歸為<span class="term" data-title="十神" data-zh="十神" data-def="日主與其餘各干之間的十種關係類型:比肩、食神、正官等。">十神</span>。</p>
+        <p class="muted">日柱的天干是你的<span class="term" data-zh="日主" data-def="日柱的天干。命盤中其餘七字都相對它而讀。">日主</span>——整張盤都以它為參照點。其餘七字與它的關係,歸為<span class="term" data-zh="十神" data-def="日主與其餘各干之間的十種關係類型:比肩、食神、正官等。">十神</span>。</p>
       </div>
       <figure class="reveal" style="margin:0">
         <div class="four">
@@ -153,8 +153,8 @@ const guides = [
     <div class="wrap">
       <h2 id="promise-h" class="sr-only">這個排盤器如何工作</h2>
       <div class="promises reveal">
-        <div><span class="zh">同盤 · 壹</span><h3 class="h3">同一輸入,同一命盤</h3><p>每一張盤都由同一個確定性引擎計算。問兩次,得到同樣的八個字——與同樣的解讀。</p></div>
-        <div><span class="zh">真時 · 貳</span><h3 class="h3">真太陽時</h3><p>鐘錶時間按出生地的經度修正,出生在時辰邊界附近也能落對柱。</p></div>
+        <div><span class="zh">同盤 · {N[0]}</span><h3 class="h3">同一輸入,同一命盤</h3><p>每一張盤都由同一個確定性引擎計算。問兩次,得到同樣的八個字——與同樣的解讀。</p></div>
+        <div><span class="zh">真時 · {N[1]}</span><h3 class="h3">真太陽時</h3><p>鐘錶時間按出生地的經度修正,出生在時辰邊界附近也能落對柱。</p></div>
         <div><span class="zh">不玄 · {N[2]}</span><h3 class="h3">不算命</h3><p>我們描述命局裡的傾向。不許諾結果,不賣化解,不給你蓋一個固定的「型」。</p></div>
       </div>
     </div>
@@ -166,7 +166,7 @@ const guides = [
       <div class="section-head reveal">
         <span class="vmark" aria-hidden="true">十天干</span>
         <div>
-          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char="貳" /><span class="kicker">知識庫</span></div>
+          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[1]} /><span class="kicker">知識庫</span></div>
           <h2 class="h2">十天干日主</h2>
           <p class="lede muted" style="margin-top:14px">日主是你出生那天的天干——其餘七字都相對它而讀。</p>
         </div>
@@ -189,7 +189,7 @@ const guides = [
       <div class="section-head reveal">
         <span class="vmark" aria-hidden="true">讀盤指南</span>
         <div>
-          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char="肆" /><span class="kicker">指南</span></div>
+          <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[3]} /><span class="kicker">指南</span></div>
           <h2 class="h2">讀你自己的命盤</h2>
         </div>
       </div>
@@ -215,11 +215,11 @@ const guides = [
         <h2 class="h2">一張盤不夠,就把它讀成一本書。</h2>
         <p class="lede muted" style="margin-top:16px">App 把你的命盤寫成八章,專為你而寫。規則做判斷,AI 只找措辭。前兩章免費。</p>
         <ul class="chapters">
-          <li><Numeral char="壹" />人生主線——這張盤被什麼驅動<span class="free">免費</span></li>
-          <li><Numeral char="貳" />天賦本事——以及悄悄消耗你的東西<span class="free">免費</span></li>
+          <li><Numeral char={N[0]} />人生主線——這張盤被什麼驅動<span class="free">免費</span></li>
+          <li><Numeral char={N[1]} />天賦本事——以及悄悄消耗你的東西<span class="free">免費</span></li>
           <li><Numeral char={N[2]} locked />高配 vs 低配<span class="paid">付費</span></li>
-          <li><Numeral char="肆" locked />使用說明<span class="paid">付費</span></li>
-          <li style="color:var(--ink-muted)"><Numeral char="伍" locked />…還有四章,外加每日宜忌與兩人合盤</li>
+          <li><Numeral char={N[3]} locked />使用說明<span class="paid">付費</span></li>
+          <li style="color:var(--ink-muted)"><Numeral char={N[4]} locked />…還有四章,外加每日宜忌與兩人合盤</li>
         </ul>
         <NotifyOrAppStore {lang} source="app-notify" />
       </div>
@@ -230,10 +230,10 @@ const guides = [
           <div class="scr-line"></div>
           <div class="scr-anchor">一棵春天的樹,根扎在水裡,枝葉伸向火光。</div>
           <div class="scr-book">命書 <small>0 / 8</small></div>
-          <div class="scr-ch"><Numeral char="壹" />人生主線<span class="chev" /></div>
-          <div class="scr-ch"><Numeral char="貳" />天賦本事<span class="chev" /></div>
+          <div class="scr-ch"><Numeral char={N[0]} />人生主線<span class="chev" /></div>
+          <div class="scr-ch"><Numeral char={N[1]} />天賦本事<span class="chev" /></div>
           <div class="scr-ch"><Numeral char={N[2]} locked />高配 vs 低配<span class="paid">付費</span></div>
-          <div class="scr-ch"><Numeral char="肆" locked />使用說明<span class="paid">付費</span></div>
+          <div class="scr-ch"><Numeral char={N[3]} locked />使用說明<span class="paid">付費</span></div>
           <div class="scr-cta">開 卷</div>
         </div></div>
       </div>
@@ -243,14 +243,14 @@ const guides = [
   <!-- 9. FAQ -->
   <section class="section" id="faq">
     <div class="wrap" style="max-width:880px">
-      <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char="伍" /><span class="kicker">常見問題</span></div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[4]} /><span class="kicker">常見問題</span></div>
       <h2 class="h2" style="margin-bottom:36px">常見問題</h2>
       <div class="faq">
-        <details open><summary><Numeral char="壹" />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
-        <details><summary><Numeral char="貳" />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
+        <details open><summary><Numeral char={N[0]} />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
+        <details><summary><Numeral char={N[1]} />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
         <details><summary><Numeral char={N[2]} />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
-        <details><summary><Numeral char="肆" />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
-        <details><summary><Numeral char="伍" />{faq[4].q}</summary><div class="ans">網頁排盤器畫完命盤後不保留你的出生資料。詳見<a href="/zh-hant/privacy">隱私政策</a>,或來信 <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>。</div></details>
+        <details><summary><Numeral char={N[3]} />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
+        <details><summary><Numeral char={N[4]} />{faq[4].q}</summary><div class="ans">網頁排盤器畫完命盤後不保留你的出生資料。詳見<a href="/zh-hant/privacy">隱私政策</a>,或來信 <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>。</div></details>
       </div>
     </div>
   </section>

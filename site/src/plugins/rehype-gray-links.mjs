@@ -13,14 +13,15 @@
 // data-zh/data-title/data-def 驱动 hover 释义卡(enhance.ts 查 .term[data-def]),
 // 目标页上线前释义卡照常工作,灰显的只是跳转。
 //
-// 与 checker 的分工:checker(Python)对 markdown 链接做源级死链检查,
-// 指向未发布/未上线目标的链接须在源里标 `"future"`(title)豁免;本插件在
-// 渲染层按可达性统一降级(不依赖 future 标记,future 只是给 checker 的声明)。
-// 双向兜底:漏标 future → checker FAIL;绕过 npm build → dist 无降级时
-// checker 的产物死链扫描兜底。
-// 已知盲区:raw 手写 HTML 锚点(checker 源级扫描只认 markdown 链接语法)
-// href 打错字 = 永久灰链,两个兜底都看不见——raw 锚点的拼写靠人工评审
-// (reviewedBy)把关;markdown 链接同场景会被 future 合理性校验拦下。
+// 与 checker 的分工:checker(Python)对 markdown 与正文手写 HTML(<a href>)
+// 两种链接语法做同一条源级校验——死链 / future 豁免 / 规划路由 / 合盘正序
+// (TASK-27,2026-11-30:此前只认 markdown 语法,200 条手写 HTML 合盘链接的
+// 反序+拼错完全不受校验);指向未发布/未上线目标的链接须在源里标
+// `"future"`(title 位)豁免。本插件在渲染层按可达性统一降级(不依赖
+// future 标记,future 只是给 checker 的声明)。双向兜底:漏标 future →
+// checker FAIL;绕过 npm build → dist 无降级时 checker 的产物死链扫描兜底。
+// 剩余盲区收窄到「模板/组件(.astro)里的手写锚点」:checker 只扫 content
+// 正文,组件出链靠 dist 死链扫描兜底。
 //
 // 模板侧约定(S07 批次一实测教训):任何 a 绑定的布局选择器(如 .rel a、
 // td a、.rail-list a)都必须并列同款 span.not-launched 选择器——降级 span

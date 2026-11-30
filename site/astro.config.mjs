@@ -6,7 +6,8 @@ import { rehypeGrayLinks } from './src/plugins/rehype-gray-links.mjs';
 import { SITE } from './src/data/site';
 
 // 术语自动内链数据(S02):terms.json 由 tools/export_site_terms.py 生成(进 git);
-// defs = term-defs.json(释义卡文案,S03/S07 逐术语补,缺 → 链接无 data-def)
+// defs = term-defs.json(术语键 → { en, zhHant? } 双语释义,结构由插件校验:
+// S03/S07 逐术语补 en;zhHant 缺省 = 繁中页不弹卡,禁止英文/简体兜底)
 const terms = JSON.parse(readFileSync(new URL('./src/data/terms.json', import.meta.url), 'utf-8'));
 let termDefs = {};
 try {
