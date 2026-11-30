@@ -119,8 +119,12 @@ enum ModelContainerFactory {
         guard fileManager.fileExists(atPath: misplacedStore.path) else {
             return nil
         }
-        guard actualStoreDirectory.standardizedFileURL
-            != groupRoot.standardizedFileURL else {
+        // TASK-25:比较前先解析符号链接(如 /var ↔ /private/var、指向同一
+        // 目录的容器路径变体)——standardizedFileURL 只做词法规范化不解析
+        // 链接,单用会把同一目录的两种写法判成两处,误报 destinationExists
+        // fault 并污染排查。
+        guard actualStoreDirectory.resolvingSymlinksInPath().standardizedFileURL
+            != groupRoot.resolvingSymlinksInPath().standardizedFileURL else {
             // 旧布局运行时:store 本就落容器根,groupRoot 的库不是错位
             return nil
         }
