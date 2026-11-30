@@ -15,6 +15,12 @@
      ⊆ 繁体 ∪ 简体字体码位(Big5 外的字由简体字体兜底渲染,hant_subset 同口径)
   4  dist/404.html 跳过:该页不引用站点字体(自带极简内联样式,实测
      grep 不到 fonts/*.woff2 引用),扫了只会误报
+  5  zh-hant 页面的**可见文字**里的汉字必须能 ch.encode("big5") 编码
+     (TASK-24,2026-11-30:简体字对繁体读者是错字,且同一套思源宋体两套
+     子集让 SC 兜底渲染后肉眼无感——2026-11-30 外评实测全站唯一漏网是
+     「叁」×6)。可见面 = 剥 <script>/<style>/HTML 注释后的文本 +
+     title/alt/aria-label 属性值(data-q 等检索键含简体,不可见,不算);
+     白名单从空开始,确有必要的非 Big5 用字才加并写明原因
 
 CJK 判定与 build_site_fonts.py 的 is_cjk 同口径(区间 + WEB_SYMBOLS)。两处
 各写一份是刻意的:本脚本不能 import build_site_fonts(模块级 import
@@ -33,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html as html_mod
 import json
 import re
 import sys
@@ -50,6 +57,22 @@ TC_FONT = "knowfate-tc.woff2"
 WEB_SYMBOLS = "·—–…‘’“”‹›«»※「」『』《》〈〉〇°×÷±↑↓←→"
 
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+
+# ---- zh-hant 可见文字的 Big5 检查(TASK-24)----
+# 汉字区间(扩展 A + 基本 + 兼容):只查汉字,标点/符号不在列(Big5 符号面
+# 与站内排版符号的交集复杂,误报无收益——错字风险在汉字)
+HAN_RE = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+# 不可见面:<script>/<style> 块(内联 JSON-LD、检索数据、前端逻辑都住这里,
+# 含简体检索键是设计而非错字)+ HTML 注释
+INVISIBLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1>", re.I | re.S)
+# 可见属性值(title/alt/aria-label 渲染给用户;data-* 是机器面,不查)
+TAG_RE = re.compile(r"<[^>]+>")
+# 上面 INVISIBLE_RE 已剥块级不可见面;本式剥剩余标签,只留文本节点
+VISIBLE_ATTR_RE = re.compile(r'\b(?:title|alt|aria-label)="([^"]*)"')
+
+# 非 Big5 白名单:从空开始;确有必要的字才加(键=字,值=原因)。当前为零——
+# 2026-11-30 全站繁中页可见文字实测除「叁」(本次修复)外无非 Big5 汉字。
+ZH_HANT_BIG5_WHITELIST: dict[str, str] = {}
 
 
 def is_cjk(ch: str) -> bool:
@@ -158,6 +181,27 @@ def main() -> int:
                 errors.append(f"{rel}: 缺字 {''.join(missing[:60])}"
                               f"(共 {len(missing)} 个,不在 {leg} 字体码位;"
                               f"跑 `python3 tools/build_site_fonts.py` 重建子集)")
+            # ---- 5 zh-hant 可见文字非 Big5 汉字(TASK-24)----
+            # 可见面 = 剥 <script>/<style>(上面已剥注释)后的文本 +
+            # title/alt/aria-label 属性值(实体先还原);白名单外不可编码即 FAIL
+            if sub == "zh-hant":
+                # 文本节点 = 剥 script/style/注释后再剥全部标签(属性值不是
+                # 可见文字——data-zh/data-q 等机器面含简体是设计而非错字)
+                visible = html_mod.unescape(TAG_RE.sub("", INVISIBLE_RE.sub("", text)))
+                attr_text = "".join(html_mod.unescape(m) for m in VISIBLE_ATTR_RE.findall(text))
+                bad = set()
+                for ch in HAN_RE.findall(visible + attr_text):
+                    if ch in ZH_HANT_BIG5_WHITELIST:
+                        continue
+                    try:
+                        ch.encode("big5")
+                    except UnicodeEncodeError:
+                        bad.add(ch)
+                if bad:
+                    rel = path.relative_to(dist).as_posix()
+                    errors.append(f"{rel}: 繁中页可见文字含非 Big5 汉字 {''.join(sorted(bad))}"
+                                  f"(共 {len(bad)} 个——对繁体读者是错字;确有必要入"
+                                  f"ZH_HANT_BIG5_WHITELIST 须写明原因)")
         if not pages:
             return fail(errors)
 

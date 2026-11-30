@@ -12,6 +12,7 @@ import Seal from "../../components/Seal.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
 import ShichenDial from "../../components/ShichenDial.astro";
 import WuxingCycle from "../../components/WuxingCycle.astro";
+import { numerals } from "../../data/numerals.mjs";
 import DayMasterGrid from "../../components/DayMasterGrid.astro";
 import { todayEntry, shortDateEn, longDateEn, weekdayEn, lunarMonthEn, lunarDayEn } from "../../data/calendar";
 import { SITE, ogPath, type Lang } from "../../data/site";
@@ -73,10 +74,13 @@ const jsonld = [
 ];
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 
+// 大写数字单一事实源(TASK-24:组件/页面不再自带字面量表)
+const N = numerals("en");
+
 const guides = [
   { n: "壹", h: "How to read a BaZi chart, step by step", p: "From the Day Master outward: elements, Ten Gods, then luck pillars.", t: "12 min" },
   { n: "贰", h: "BaZi without a birth time: what still works", p: "Six of eight characters stay certain. Here's what you can and can't read.", t: "7 min" },
-  { n: "叁", h: "True Solar Time, and why your hour pillar may shift", p: "Longitude, time zones and daylight saving — with a worked example.", t: "6 min" },
+  { n: N[2], h: "True Solar Time, and why your hour pillar may shift", p: "Longitude, time zones and daylight saving — with a worked example.", t: "6 min" },
   { n: "肆", h: "Strong vs. weak Day Master, explained", p: "Season, roots and support: how strength is judged, and why it matters.", t: "9 min" },
   { n: "伍", h: "BaZi vs. Western astrology: what's actually different", p: "A calendar system, not a sky map — a calm side-by-side.", t: "8 min" },
 ];
@@ -177,7 +181,7 @@ const guides = [
   <!-- 6. FIVE ELEMENTS -->
   <section class="section" id="five-elements" style="padding-top:0">
     <div class="wrap">
-      <div style="display:flex;gap:14px;align-items:center;margin-bottom:32px"><Numeral char="叁" /><span class="kicker">Five Elements · <span class="zh">五行</span></span></div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:32px"><Numeral char={N[2]} /><span class="kicker">Five Elements · <span class="zh">五行</span></span></div>
       <WuxingCycle {lang} />
     </div>
   </section>
@@ -216,7 +220,7 @@ const guides = [
         <ul class="chapters">
           <li><Numeral char="壹" />Your main thread — what drives this chart<span class="free">FREE</span></li>
           <li><Numeral char="贰" />Native talents — and what quietly drains you<span class="free">FREE</span></li>
-          <li><Numeral char="叁" locked />High gear vs. low gear<span class="paid">付费</span></li>
+          <li><Numeral char={N[2]} locked />High gear vs. low gear<span class="paid">付费</span></li>
           <li><Numeral char="肆" locked />Your operating manual<span class="paid">付费</span></li>
           <li style="color:var(--ink-muted)"><Numeral char="伍" locked />…and four more, plus daily do's &amp; don'ts and two-person compatibility</li>
         </ul>
@@ -231,7 +235,7 @@ const guides = [
           <div class="scr-book">命书 <small>0 / 8</small></div>
           <div class="scr-ch"><Numeral char="壹" />人生主线<span class="chev" /></div>
           <div class="scr-ch"><Numeral char="贰" />天赋本事<span class="chev" /></div>
-          <div class="scr-ch"><Numeral char="叁" locked />高配 vs 低配<span class="paid">付费</span></div>
+          <div class="scr-ch"><Numeral char={N[2]} locked />高配 vs 低配<span class="paid">付费</span></div>
           <div class="scr-ch"><Numeral char="肆" locked />使用说明<span class="paid">付费</span></div>
           <div class="scr-cta">开 卷</div>
         </div></div>
@@ -247,7 +251,7 @@ const guides = [
       <div class="faq">
         <details open><summary><Numeral char="壹" />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
         <details><summary><Numeral char="贰" />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
-        <details><summary><Numeral char="叁" />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
+        <details><summary><Numeral char={N[2]} />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
         <details><summary><Numeral char="肆" />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
         <details><summary><Numeral char="伍" />{faq[4].q}</summary><div class="ans">The web calculator doesn't keep your birth details after the chart is drawn. See <a href="/en/privacy">Privacy</a>, or write to <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>.</div></details>
       </div>

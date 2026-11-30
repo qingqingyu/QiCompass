@@ -38,3 +38,21 @@
 - 开工前读 `CLAUDE.md` 全文(「官网内容守护栏」「官网 SEO 守护栏」为强制项)
 - commit 必须三段式 body:Why / What / Impact
 - 错误显式传播;不得新增任何依赖
+
+## 实施记录(2026-11-30)
+
+- 共享表 `site/src/data/numerals.mjs`(+ .d.mts):组件副本三份
+  (ArticleLayout / FaqBlock / KitchenSink)与页面字面量全部接入;任务书验收
+  `grep '"叁"' site/src/components site/src/pages` 为零,因此 en 首页与 en/app
+  的简体字面量也一并改经表取(dist 输出字节不变,en 腿仍简体)。
+- zh-hant 首页 6 处「叁」→ `numerals("zh-hant")[2]`(參),第 4 行注释同步更正。
+- check_site_glyphs.py 新增规则 5:zh-hant 页**可见文字**(剥 script/style/注释
+  后**再剥全部标签**只留文本节点 + title/alt/aria-label 属性值,实体还原)的
+  汉字必须可 `ch.encode("big5")`;白名单从空开始。可见面第一版漏剥标签时
+  data-zh/data-q 属性里的简体被误判——机器面属性不是可见文字,已按文本节点
+  口径修正(任务书勘查「全站唯一漏网是叁」在十神页上线前的树上成立;本分支
+  十神页存在后,数据属性里的 杀/财 若按错误口径会假报,正确口径下为零)。
+- 测试:zh-hant 页加简体(这/测试)→ build FAIL 点名页面与字,还原复绿;
+  dist/zh-hant.html 与 dist/zh-hant/** 无 叁/贰/陆;en 腿保留简体
+  (en.html 贰×6/叁×6,en/app.html 陆×1);zh-hant/app.html 陸×2;
+  build_site_fonts --verify PASS(參已在 TC 字体,无需重建)。
