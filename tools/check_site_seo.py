@@ -69,6 +69,12 @@ def is_indexable(html: str) -> bool:
     return not (m and "noindex" in m.group(1))
 
 
+def is_nofollow(html: str) -> bool:
+    """robots meta 含 nofollow(TASK-28 规则 13:这类页的出链不算入链来源)。"""
+    m = re.search(r'<meta name="robots" content="([^"]*)"', html)
+    return bool(m and "nofollow" in m.group(1))
+
+
 def main() -> int:
     global DIST
     ap = argparse.ArgumentParser()
@@ -93,6 +99,8 @@ def main() -> int:
         info = {
             "html": raw,
             "indexable": is_indexable(raw),
+            # nofollow 来源页标记(规则 13 入链来源排除;TASK-28)
+            "nofollow": is_nofollow(raw),
             "title": (re.search(r"<title>(.*?)</title>", raw, re.S) or [None, ""])[1],
             "desc": (re.search(r'<meta name="description" content="([^"]*)"', raw) or [None, None])[1],
             "canonical": (re.search(r'<link rel="canonical" href="([^"]*)"', raw) or [None, None])[1],
@@ -338,12 +346,15 @@ def main() -> int:
             if not target.is_file():
                 errors.append(f"{rel}: 内链 404:{href}")
 
-    # ---- 13 孤页检查(TASK-22,S08 前必修)----
+    # ---- 13 孤页检查(TASK-22,S08 前必修;TASK-28 收紧 nofollow 来源)----
     # 每个 indexable 页 ≥1 条来自其他页面的站内入链;来源排除自身与 hreflang
     # 语言兄弟页(en/x.html ↔ zh-hant/x.html、根级 en.html ↔ zh-hant.html,
-    # 4b 同款映射)——语言切换的互指不是发现途径。来源页取全部 dist 页
-    # (含 noindex 与 404):noindex 页被爬虫抓取后其链接照样可被跟随,
-    # 规格未排除;排除后反而给「只在 404 页藏一个入链」留了豁免争议。
+    # 4b 同款映射)——语言切换的互指不是发现途径。来源页取全部 dist 页,但
+    # robots meta 含 nofollow 的页不算(TASK-28,2026-11-30:nofollow 的意思正是
+    # 「不跟随本页出链」——kitchen-sink 组件演示页与 404 都是 noindex,nofollow,
+    # 只靠它们撑着的入链爬虫根本不会走)。noindex 但不带 nofollow 的页,链接
+    # 照样会被跟随,继续算入链(此前「noindex 页链接照样可被跟随」的说法
+    # 只对不带 nofollow 的 noindex 成立)。
     def lang_sibling(p: Path) -> Path | None:
         rel = p.relative_to(DIST).as_posix()
         if rel.startswith("en/"):
@@ -366,6 +377,8 @@ def main() -> int:
 
     inbound: dict[Path, int] = {p: 0 for p in indexable}
     for src in sorted(pages):
+        if pages[src]["nofollow"]:
+            continue  # nofollow 页的出链爬虫不会跟随,不算入链来源(TASK-28)
         src_rel = src.relative_to(DIST).as_posix()
         for href in re.findall(r'<a[^>]+href="([^"]+)"', pages[src]["html"]):
             target = resolve(href, src_rel)

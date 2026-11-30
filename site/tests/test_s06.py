@@ -137,6 +137,27 @@ def main() -> int:
         record("checker_orphan_page_fail", r.returncode == 1 and "en/day-master/jia-wood.html: 孤页" in r.stdout,
                f"rc={r.returncode} stripped_pages={stripped}")
 
+        # 2b 孤页入链来源排除 nofollow 页(TASK-28,2026-11-30):让 /en/about
+        # 只剩一条来自 kitchen-sink(noindex,nofollow 组件演示页)的入链 →
+        # 必须按孤页 FAIL 并点名;nofollow = 爬虫不跟随本页出链,撑不住发现途径
+        d = copy_dist(tmp / "nofollow-src")
+        stripped = 0
+        for page in d.rglob("*.html"):
+            text = read(page)
+            new = text.replace('href="/en/about"', 'href="#"')
+            if new != text:
+                stripped += 1
+                write(page, new)
+        ks = d / "en" / "kitchen-sink.html"
+        assert ks.is_file(), "fixture: kitchen-sink.html 不在 dist(检查前提失效)"
+        assert 'robots" content="noindex, nofollow' in read(ks) or "nofollow" in read(ks), \
+            "fixture: kitchen-sink 不再是 nofollow,本用例前提失效"
+        write(ks, read(ks).replace("</body>", '<a href="/en/about">about</a></body>', 1))
+        r = checker(d)
+        record("checker_orphan_nofollow_source_fail",
+               r.returncode == 1 and "en/about.html: 孤页" in r.stdout,
+               f"rc={r.returncode} stripped_pages={stripped}")
+
         # 3 正序 pair 页产出反序别名规则(slug 取 terms.json 真实值,不自带第二份表)
         dm = read(SITE / "src" / "lib" / "daymaster.mjs")
         stems = re.findall(r'"([^"]+)"', re.search(r"STEM_ORDER\s*=\s*\[([^\]]*)\]", dm).group(1))

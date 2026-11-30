@@ -25,6 +25,13 @@
      (出现在搜索结果与分享卡里)。data-q 是 Library 检索键,有意含简体
      方便简体输入检索,不显示,继续排除;白名单从空开始,确有必要的
      非 Big5 用字才加并写明原因
+  6  en 与 zh-hant 页面 <script src="/_astro/*.js"> 引用的脚本,其 CJK
+     ⊆ 简体 ∪ 繁体字体码位(TASK-28,2026-11-30)。用并集:同一个脚本
+     同时被 en 与 zh-hant 页引用(如 Base 脚本里的「閱讀完整條目」只在
+     繁中页显示),按引用页语言分腿会让同一文件两套口径。build_site_fonts
+     的繁体腿收录这些脚本,本检查此前只扫 HTML——前端脚本新增中文文案
+     而字体没重建时构建链拦不住。页面引用的脚本文件不存在 = FAIL,
+     与 build_site_fonts 同一态度(缺文件静默跳过 = 覆盖面静默缩水)
 
 CJK 判定与 build_site_fonts.py 的 is_cjk 同口径(区间 + WEB_SYMBOLS)。两处
 各写一份是刻意的:本脚本不能 import build_site_fonts(模块级 import
@@ -184,6 +191,13 @@ def main() -> int:
                 pages.append((sub, top))
         if not pages:
             errors.append(f"dist 中没有任何语言腿页面(checked {dist})")
+        # 页面引用的本地脚本(规则 6;src → 引用页,供缺文件报错点名来源)
+        SCRIPT_SRC_RE = re.compile(r'<script[^>]*\bsrc="(/[^"]+\.js)"')
+        script_refs: dict[str, list[str]] = {}
+        for _sub, path in pages:
+            rel = path.relative_to(dist).as_posix()
+            for src in SCRIPT_SRC_RE.findall(path.read_text(encoding="utf-8", errors="replace")):
+                script_refs.setdefault(src, []).append(rel)
         for sub, path in pages:
             text = path.read_text(encoding="utf-8", errors="replace")
             # HTML 注释两条腿都剥(与 build 侧同口径:注释不是渲染面)
@@ -226,13 +240,32 @@ def main() -> int:
                     errors.append(f"{rel}: 繁中页可见文字含非 Big5 汉字 {''.join(sorted(bad))}"
                                   f"(共 {len(bad)} 个——对繁体读者是错字;确有必要入"
                                   f"ZH_HANT_BIG5_WHITELIST 须写明原因)")
+        # ---- 6 页面引用脚本的 CJK ⊆ SC ∪ TC(TASK-28)----
+        # en 与 zh-hant 页面引用的 /_astro/*.js;并集口径(docstring 规则 6):
+        # 同一脚本被两腿页面共用(如 Base 的「閱讀完整條目」只在繁中页显示),
+        # 按引用页语言分腿会让同一文件两套口径
+        for src in sorted(script_refs):
+            f = dist / src.lstrip("/")
+            if not f.is_file():
+                refs = "、".join(sorted(set(script_refs[src]))[:5])
+                more = "…" if len(set(script_refs[src])) > 5 else ""
+                errors.append(f"页面引用的脚本不存在:{src}(引用页 {refs}{more})"
+                              "——缺文件静默跳过会让覆盖面静默缩水,FAIL")
+                continue
+            script_cjk = {ch for ch in f.read_text(encoding="utf-8", errors="replace") if is_cjk(ch)}
+            missing = sorted(ch for ch in script_cjk if ord(ch) not in sc_cp | tc_cp)
+            if missing:
+                errors.append(f"{src}: 脚本缺字 {''.join(missing[:60])}(共 {len(missing)} 个,"
+                              "不在 SC ∪ TC 字体码位;脚本由页面引用渲染给用户,"
+                              "跑 `python3 tools/build_site_fonts.py` 重建子集)")
         if not pages:
             return fail(errors)
 
     if errors:
         return fail(errors)
     print(f"check_site_glyphs: PASS(清单 {len(listed)} 字体 sha256 全符;"
-          f"en/zh-hant 页面 CJK 全部在字体码位内;404 跳过)")
+          f"en/zh-hant 页面 CJK 全部在字体码位内;引用脚本 {len(script_refs)} 个"
+          f"CJK ⊆ SC ∪ TC;404 跳过)")
     return 0
 
 

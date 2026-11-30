@@ -107,12 +107,19 @@ const toolName = (x: { name: string; nameHant: string }) => (lang === "en" ? x.n
       <div>
         <h2 class="foot-h">{t.footer.colElements}</h2>
         <ul>
-          {/* 两行五行各占一个 <li>(ul 只允许 li 子节点);灰显同其余列在 li 级
-              门控——分隔符 " · " 一并降透明度,不裸留在 li 里 */}
-          {[elements.slice(0, 3), elements.slice(3)].map((row) => row.every((e) => isReachable(P(e.path))) ? (
-            <li>{row.map((e, i) => (<>{i > 0 && " · "}<a href={P(e.path)}>{nameOf(e)}</a></>))}</li>
-          ) : (
-            <li class="not-launched">{row.map((e, i) => (<>{i > 0 && " · "}{nameOf(e)}</>))}</li>
+          {/* 两行五行各占一个 <li>(ul 只允许 li 子节点);TASK-28 改逐元素
+              出链:可达即 <a>,不可达即灰 span——只发布「木」时木先点亮,
+              同行其余照旧灰。此前的整行 every 门控与 TASK-22「逐页判断、
+              发布一批开一批」不一致:一行里只要有一个未发布,已发布的元素
+              也被闷掉。分隔符 " · " 照常保留,li 本身不再整行加 not-launched */}
+          {[elements.slice(0, 3), elements.slice(3)].map((row) => (
+            <li>
+              {row.map((e, i) => isReachable(P(e.path)) ? (
+                <>{i > 0 && " · "}<a href={P(e.path)}>{nameOf(e)}</a></>
+              ) : (
+                <>{i > 0 && " · "}<span class="not-launched">{nameOf(e)}</span></>
+              ))}
+            </li>
           ))}
           {stars.map((s) => isReachable(P(s.path)) ? (
             <li><a href={P(s.path)}>{nameOf(s)}</a></li>
