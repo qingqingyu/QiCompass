@@ -92,3 +92,46 @@
 - commit 必须三段式 body:Why / What / Impact
 - 错误显式传播;不得新增任何依赖
 - 构建只用 `cd site && npm run build`:term-defs.json 的改动要靠 prebuild 钩子让渲染缓存失效
+
+---
+
+# 实施记录(2026-11-30,复核批三)
+
+已全部实现,单 commit;无依赖新增(检查器纯标准库)。
+
+1. **替换 13 处**:`companion.md`(伙伴 3 / 合伙 5)、`indirect-wealth.md`(各 1)、
+   `rob-wealth.md`(合伙 2)、`term-defs.json` 比肩 zhHant(伙伴 1),sed 词级替换
+   一次完成;frontmatter `updated` 未动。产物里原有的「合夥」(yi-wood、
+   十神总览)本就正确,未触碰。
+2. **规则 7**:`tools/check_site_glyphs.py` 新增 `ZH_HANT_WORD_DENYLIST`
+   (伙伴→夥伴 / 合伙→合夥),与规则 5 同一可见面(visible 与 attr_text 分开
+   查,避免两段拼接边界的假匹配);按词匹配,命中 FAIL 并给页面、词数、
+   建议写法、前后 6 字片段。docstring 规则列表与 PASS 摘要行同步更新。
+3. **文档**:`site/CONTENT_GUIDE.md` 新增「繁中用字」一节(台湾教育部标准字形 +
+   词表位置与加词条流程)。
+4. **测试**:新增 `site/tests/test_glyphs_zh_hant_words.py` 5 用例(正文 FAIL
+   点名 / data-def FAIL / data-q 不报 / 「伙食」不报 / en 页不报)。en 用例在
+   夹具里给 SC 码位补上「伙伴」二字(模拟 en 页真用这两个词、字体重建后的
+   状态),排除规则 2 缺字抢跑,只隔离规则 7 作用域;断言用错误行特征词
+   (含误写/应作),不用「误写」二字——PASS 摘要行含「繁中误写词表 N 词
+   0 命中」会撞串(review 自修)。
+5. **字体**:`build_site_fonts.py --verify` PASS(「夥」已在 TC 码位,零重建;
+   TC 470.6 KB 超 400KB 预算为既有状态,见 TASK-23 记录)。
+
+## 验收(全过)
+
+- `cd site && npm run build` 全链绿(astro → sitemap → pair-redirects → seo
+  → glyphs,规则 7 挂链:繁中误写词表 2 词 0 命中)
+- `python3 tools/check_site_content.py` PASS(44 文件)
+- `python3 tools/build_site_fonts.py --verify` PASS
+- 站点测试全绿:node 37/37;test_content_future 12、test_glyphs_script_coverage 3、
+  test_glyphs_visible_attrs 5、test_glyphs_zh_hant_words 5(新)、test_launch 7、
+  test_s02 9、test_s06 15
+- 产物 grep:`grep -rn "伙伴\|合伙" site/dist/zh-hant.html site/dist/zh-hant/` 无结果
+- **产物逐字节对比**(新旧两次完整构建 diff -r):仅
+  `zh-hant/ten-gods/{companion,indirect-wealth,rob-wealth}.html` 三页有变化,
+  页内 diff 除 diff 头/分隔符外全部是字形替换行(companion 8 行、
+  indirect-wealth 1 行、rob-wealth 3 行,可见文字 + FAQ JSON-LD 合计 12+3 处),
+  其余 53 页逐字节一致
+- 规则 7 真实负向验证:临时还原旧内容重建,构建链当场 FAIL 并逐页点名 13 处
+  (companion 8 / indirect-wealth 1 / rob-wealth 2 + term-defs 未进产物)
