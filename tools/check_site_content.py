@@ -10,17 +10,24 @@
      en 140–160 字符、zh-hant 60–90 字 / inShort en ≤60 词或中文 ≤120 字 /
      faq 2–4)、lang 与目录一致、
      slug 与文件名一致且唯一、reviewedBy 非空才可 published: true
-  3. 内链:每页正文站内链接 ≥ 8 条;published: true 的页面逐条解析路由
-     (内容页路由由 content/** 中 published: true 的文件推导,经 launch.json
-     上线开关过滤;固定路由 = 站点骨架页清单,同样过开关过滤);
+  3. 内链:每页正文站内链接 ≥ 8 条(计数只算 Markdown 语法);published: true
+     的页面逐条解析路由(内容页路由由 content/** 中 published: true 的文件推导,
+     经 launch.json 上线开关过滤;固定路由 = 站点骨架页清单,同样过开关过滤);
+     **Markdown 与正文手写 HTML(<a href>)两种语法同一条规则**(TASK-27,
+     2026-11-30:此前 HTML 链接完全不受校验,200 条合盘链接的反序+拼错都看不见);
      指向未发布/未上线目标的链接以 `"future"`(title 位)标记豁免死链
      (豁免不是大赦:future 目标必须落在「规划路由全集」= KNOWN_STATIC_ROUTES
      ∪ 全部内容路由(含草稿)∪ terms.json 各组条目 path × 双语(TASK-22,
      2026-11-30;此前「草稿路由或未上线分区」的规则在分区打开后会把指向
-     尚未编写页面的合法 future 误判成笔误),不在全集内 = 疑似笔误 FAIL——
+     尚未编写页面的合法 future 误判成笔误)∪ 合盘 55 对正序 slug × 双语
+     (TASK-27,2026-11-30),不在全集内 = 疑似笔误 FAIL——
      typo + future = 永久灰链,渲染层与产物扫描都看不见);
      published: false 的草稿豁免逐条解析(草稿区块可能整段未上线,
      2026-11-27 S03 拍板),但草稿绝不进 dist(规则 8)
+  3b. 合盘链接必须正序(TASK-27,S11 前必修):正文里任何
+     /{lang}/compatibility/{a}-and-{b} 链接(Markdown 或 HTML)若 a 排在
+     b 之后 = FAIL 并给出正序网址——配对页只按天干顺序建页(55 对含
+     10 个自配对),反序网址只做 301,反序链接上线后目标页不存在、永远灰链
   4. zodiac 的 friends/clash 若手填,必须与 terms.json branchRelations 一致
   5. 关键字段取值必须在 terms.json 对应组内(stem/god/star/element/branch)
   8. 草稿不进 dist:published: false 的页面路由出现在 dist = FAIL
@@ -204,6 +211,54 @@ def planned_route_set(terms: dict) -> set[str]:
                 out.add(f"/{lang}{path}")
     return out
 
+def compat_stem_slugs(terms: dict) -> list[str]:
+    """10 个天干 slug,按 STEM_ORDER 排序(TASK-27:合盘正序校验与规划路由
+    共用的顺序事实源)。天干顺序从 site/src/lib/daymaster.mjs 的 STEM_ORDER
+    解析——与 gen-pair-redirects.mjs 同一事实源,不在 Python 里另写天干表;
+    slug 取 terms.json heavenlyStems 各条 path 末段。解析失败 / 两侧集合对
+    不上 → 抛 RuntimeError(main() 转 exit 2),不静默跳过。"""
+    dm_path = ROOT / "site" / "src" / "lib" / "daymaster.mjs"
+    m = re.search(r"STEM_ORDER\s*=\s*\[([^\]]*)\]", dm_path.read_text(encoding="utf-8"))
+    if not m:
+        raise RuntimeError(f"daymaster.mjs 里解析不出 STEM_ORDER({dm_path})")
+    stems = re.findall(r'"([^"]+)"', m.group(1))
+    if len(stems) != 10 or len(set(stems)) != 10:
+        raise RuntimeError(f"STEM_ORDER 解析异常:{stems}(须 10 个互异天干)")
+    entries = terms.get("groups", {}).get("heavenlyStems")
+    if not isinstance(entries, dict):
+        raise RuntimeError("terms.json 缺 groups.heavenlyStems(合盘路由无从推导)")
+    slug_by_stem: dict[str, str] = {}
+    for stem, entry in entries.items():
+        if not isinstance(entry, dict):
+            continue
+        path = entry.get("path")
+        if not (isinstance(path, str) and path.startswith("/")):
+            raise RuntimeError(f"terms.json heavenlyStems「{stem}」缺合法 path(合盘路由无从推导)")
+        slug_by_stem[stem] = path.rstrip("/").split("/")[-1]
+    if set(slug_by_stem) != set(stems):
+        raise RuntimeError(
+            f"terms.json heavenlyStems 与 daymaster.mjs STEM_ORDER 集合不一致:"
+            f"{sorted(slug_by_stem)} vs {stems}"
+        )
+    slugs = [slug_by_stem[s] for s in stems]
+    if len(set(slugs)) != 10:
+        raise RuntimeError(f"heavenlyStems path 末段重复:{slugs}")
+    return slugs
+
+
+def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
+    """合盘规划路由:55 对(45 个不同天干组合 + 10 个自配对)正序 slug × 双语
+    (TASK-27)。配对页只按天干顺序建页(S11),反序网址只做 301、没有页面,
+    故规划全集只收正序;j 从 i 起(含 i == j 的自配对)。"""
+    out: set[str] = set()
+    for i in range(len(ordered_slugs)):
+        for j in range(i, len(ordered_slugs)):
+            pair = f"{ordered_slugs[i]}-and-{ordered_slugs[j]}"
+            for lang in PLANNED_LANGS:
+                out.add(f"/{lang}/compatibility/{pair}")
+    return out
+
+
 # ---------- 迷你 YAML 解析(只支持 CONTENT_GUIDE.md 约定的形态;越界即报错) ----------
 
 
@@ -334,15 +389,30 @@ def _fm_published(path: Path) -> bool:
 
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                slugs_seen: dict, failures: list[str], draft_routes: set[str],
-               all_content_routes: set[str], planned_routes: set[str]) -> None:
+               all_content_routes: set[str], planned_routes: set[str],
+               pair_slugs: list[str]) -> None:
     text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
 
-    def line_of(needle: str) -> int | None:
+    def line_of(needle: str) -> list[int]:
+        """报错行号:优先按链接语法定位(`](目标` / `href="目标"`,目标后随
+        闭引号/右括号/#/?/空白/行尾才算命中,避免 /en/guides 被
+        /en/guides/day-master-strength 的前缀遮蔽);同一目标出现多处时
+        全部列出。链接语法找不到(禁词等非 URL 场景)退回子串扫描(前 24 字符)。"""
         probe = needle if len(needle) <= 24 else needle[:24]
-        for idx, ln in enumerate(text.splitlines(), start=1):
-            if probe in ln:
-                return idx
-        return None
+        esc = re.escape(needle)
+        hits: list[int] = []
+        for pat in (re.compile(r"\]\(" + esc + r"(?=[\"'#?)\s]|$)"),
+                    re.compile(r'href="' + esc + r'"')):
+            for idx, ln in enumerate(lines, start=1):
+                if pat.search(ln) and idx not in hits:
+                    hits.append(idx)
+        if hits:
+            return sorted(hits)
+        return [idx for idx, ln in enumerate(lines, start=1) if probe in ln]
+
+    def fmt(idx: list[int]) -> str:
+        return ",".join(map(str, idx)) if idx else "?"
 
     try:
         fm, body = parse_frontmatter(text)
@@ -464,45 +534,80 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         if (locate, label) in seen:  # 去重保序
             continue
         seen.add((locate, label))
-        failures.append(f"{rel}:{line_of(locate)}: 禁词命中 {label}(原文 {locate!r})")
+        failures.append(f"{rel}:{fmt(line_of(locate))}: 禁词命中 {label}(原文 {locate!r})")
 
     # 7. 内链 ≥ 8;published: true 逐条解析路由,草稿豁免解析(见 docstring 规则 3)。
+    #    链接两种语法都认(TASK-27):Markdown [文字](/路径) 与正文手写 HTML
+    #    <a href="/路径">——死链 / future / 规划路由 / 合盘正序同一条规则;
+    #    此前 HTML 链接完全不受校验(200 条合盘链接的反序+拼错都看不见)。
     #    链接可带 `"future"` 标记(title 位)声明「目标页未发布/分区未上线」:
-    #    计入 ≥8 计数、豁免死链——渲染层(rehype-gray-links)负责把不可达目标
-    #    降级为灰 span,目标就绪后自动恢复链接,无需回改源文件。
-    links = re.findall(r"(?<!\!)\[[^\]]*\]\((/[^)]+)\)", body)
-    internal: list[str] = []
-    future: set[str] = set()
-    for l in links:
+    #    豁免死链——渲染层(rehype-gray-links)负责把不可达目标降级为灰 span,
+    #    目标就绪后自动恢复链接,无需回改源文件。「≥ 8 条」计数口径不变,
+    #    仍只算 Markdown 链接。
+    links: list[tuple[str, bool]] = []  # (url, 是否带 future 声明)
+    md_count = 0  # ≥8 计数口径:只算 Markdown 链接(与既有行为一致)
+    for l in re.findall(r"(?<!\!)\[[^\]]*\]\((/[^)]+)\)", body):
         if l.startswith(("http://", "https://", "mailto:", "#")):
             continue
         url, _sep, title = l.partition(' "')
-        if title == 'future"':
+        links.append((url, title == 'future"'))
+        md_count += 1
+    for tag_s in re.findall(r"<a\b[^>]*>", body):
+        m_href = re.search(r'(?<![\w-])href="(/[^"]*)"', tag_s)
+        if not m_href:
+            continue
+        url = m_href.group(1)
+        if url.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        m_title = re.search(r'(?<![\w-])title="([^"]*)"', tag_s)
+        links.append((url, m_title is not None and m_title.group(1) == "future"))
+    future: set[str] = set()
+    for url, is_future in links:
+        if is_future:
             future.add(url.split("#")[0].rstrip("/") or "/")
-        internal.append(url)
-    if len(internal) < 8:
-        failures.append(f"{rel}: 站内链接 {len(internal)} 条,要求 ≥ 8")
+    # 合盘链接必须正序(docstring 规则 3b,TASK-27)。slug 未知(拼错)不在此拦,
+    # 交死链 / future 合理性校验点名;本规则只管「两个已知天干且写反了」。
+    for url, _is_future in links:
+        m_pair = re.match(r"^/(en|zh-hant)/compatibility/([a-z0-9-]+)-and-([a-z0-9-]+)(?:[?#].*)?$", url)
+        if not m_pair:
+            continue
+        slug_a, slug_b = m_pair.group(2), m_pair.group(3)
+        if slug_a not in pair_slugs or slug_b not in pair_slugs:
+            continue
+        ia, ib = pair_slugs.index(slug_a), pair_slugs.index(slug_b)
+        if ia <= ib:
+            continue
+        fixed = f"/{m_pair.group(1)}/compatibility/{pair_slugs[ib]}-and-{pair_slugs[ia]}"
+        failures.append(
+            f"{rel}:{fmt(line_of(url))}: 合盘链接反序 {url}(应写 {fixed}——"
+            "S11 配对页只按天干顺序建页(55 对含 10 自配对),反序网址只做 301,"
+            "反序链接的目标页不存在、上线后永远灰链)"
+        )
+    if md_count < 8:
+        failures.append(f"{rel}: 站内链接 {md_count} 条,要求 ≥ 8")
     if not published:
         return
-    for link in internal:
+    for link, _is_future in links:
         clean = link.split("#")[0].rstrip("/") or "/"
         if clean not in routes and clean not in future:
             failures.append(
-                f"{rel}:{line_of(link)}: 死链 {link}(路由不存在;"
-                f"若目标页尚未发布/分区未上线,链接写成 [文字]({clean} \"future\") 声明灰链)"
+                f"{rel}:{fmt(line_of(link))}: 死链 {link}(路由不存在;"
+                f"若目标页尚未发布/分区未上线,链接标 title=\"future\" 声明灰链)"
             )
-    # future 合理性校验(TASK-22 规划路由全集口径,2026-11-30):豁免不是大赦。
-    # future 合法 ⇔ 目标不可达 ∧ 目标在「规划路由全集」内(KNOWN_STATIC_ROUTES
-    # ∪ 全部内容路由(含草稿)∪ terms.json 各组 path × 双语)——分区打开后,
-    # 指向该分区尚未编写页面的 future(如日主邻页指向未写的干)不再是笔误,
-    # 反过来分区关闭时指向闭区乱造路径也不再被「未上线分区」一把豁免。
-    # 已可达目标仍标 future 不报错(保持现状:渲染层会剥掉 future 声明)。
+    # future 合理性校验(TASK-22 规划路由全集口径,2026-11-30;TASK-27 补合盘):
+    # 豁免不是大赦。future 合法 ⇔ 目标不可达 ∧ 目标在「规划路由全集」内
+    # (KNOWN_STATIC_ROUTES ∪ 全部内容路由(含草稿)∪ terms.json 各组 path × 双语
+    # ∪ 合盘 55 对正序 slug × 双语)——分区打开后,指向该分区尚未编写页面的
+    # future(如日主邻页指向未写的干)不再是笔误,反过来分区关闭时指向闭区
+    # 乱造路径也不再被「未上线分区」一把豁免。已可达目标仍标 future 不报错
+    # (保持现状:渲染层会剥掉 future 声明)。
     for target in sorted(future):
         if target in routes or target in planned_routes:
             continue
         failures.append(
-            f"{rel}:{line_of(target)}: future 标记的 {target} 不在规划路由全集"
-            "(KNOWN_STATIC_ROUTES ∪ 内容路由(含草稿)∪ terms.json 各组 path × 双语;"
+            f"{rel}:{fmt(line_of(target))}: future 标记的 {target} 不在规划路由全集"
+            "(KNOWN_STATIC_ROUTES ∪ 内容路由(含草稿)∪ terms.json 各组 path × 双语"
+            "∪ 合盘 55 对正序 × 双语;"
             "疑似笔误——future 只能声明「目标页未发布/分区未上线」且目标必须是规划中的路由)"
         )
 
@@ -548,18 +653,32 @@ def main() -> int:
     # KNOWN_STATIC_ROUTES 一并过滤(/support 等随之受开关约束)。
     routes = {r for r in routes if _route_launched(r, sections)}
 
-    # 规划路由全集(future 合理性校验的合法性边界,TASK-22):「这页将来会存在」
-    # 的全集 = 站点骨架固定路由 ∪ 全部内容路由(含草稿)∪ terms.json 各组条目
-    # 的 path × 双语(日主/十神/五行/神煞/生肖等术语页是规划中的路由,即使内容
-    # 文件尚未编写)。不按上线开关过滤——future 声明的正是「现在不可达、将来有」。
-    planned_routes = planned_route_set(terms) | all_content_routes
+    # 合盘正序表(TASK-27):STEM_ORDER × terms.json heavenlyStems 推导;
+    # 顺序事实源解析失败/两侧对不上 → exit 2(错误显式传播,不静默跳过)。
+    try:
+        pair_slugs = compat_stem_slugs(terms)
+        compat_routes = compatibility_pair_routes(pair_slugs)
+    except RuntimeError as e:
+        print(f"脚本自身错误: {e}", file=sys.stderr)
+        return 2
+
+    # 规划路由全集(future 合理性校验的合法性边界,TASK-22;TASK-27 补两项):
+    # 「这页将来会存在」的全集 = 站点骨架固定路由(KNOWN_STATIC_ROUTES——
+    # 文件头/规则注释/报错文案历来都说包含它,2026-11-30 复核发现实际漏并,
+    # 指向 /en/guides 等规划中固定页的 future 被误判成笔误)∪ 全部内容路由
+    # (含草稿)∪ terms.json 各组条目的 path × 双语(日主/十神/五行/神煞/
+    # 生肖等术语页是规划中的路由,即使内容文件尚未编写)∪ 合盘 55 对正序
+    # slug × 双语(45 组合 + 10 自配对;反序网址只做 301,不在全集)。
+    # 不按上线开关过滤——future 声明的正是「现在不可达、将来有」。
+    planned_routes = (planned_route_set(terms) | all_content_routes
+                      | set(KNOWN_STATIC_ROUTES) | compat_routes)
 
     failures: list[str] = []
     slugs_seen: dict = {}
     draft_routes: set[str] = set()
     for path in files:
         check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
-                   all_content_routes, planned_routes)
+                   all_content_routes, planned_routes, pair_slugs)
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27
     # TASK-18 修:此前 dist 路径按 content_dir 相对推导,--dir 指到 fixtures

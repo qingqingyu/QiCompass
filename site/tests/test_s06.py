@@ -167,6 +167,32 @@ def main() -> int:
         finally:
             write(terms_path, orig_terms)
 
+        # 4b 自配对页(TASK-27:55 对含 10 个 x-and-x)→ 不抛错、不产出任何
+        # 规则(规范网址就是自己,自己跳自己 = 死循环);此前实现直接抛错,
+        # 二期一生成自配对页整个构建就失败
+        d = copy_dist(tmp / "selfpair")
+        comp = d / "en" / "compatibility"
+        comp.mkdir(parents=True)
+        write(comp / f"{s0}-and-{s0}.html", "<html><body>fixture self pair page</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        body = read(d / "_redirects")
+        self_rule = f"/en/compatibility/{s0}-and-{s0} /en/compatibility/{s0}-and-{s0} 301"
+        record("pair_redirects_selfpair_no_rule",
+               r.returncode == 0 and self_rule not in body and "generated: pair canonicalization" not in body,
+               f"rc={r.returncode} 自循环规则存在={self_rule in body}")
+
+        # 4c 反序文件(只有 b-and-a.html,无正序文件)→ 归一规则仍产出(TASK-27
+        # 回归锚:parsePair 放开自配对后,未知/反序两条旧语义都不得回退)
+        d = copy_dist(tmp / "reverse")
+        comp = d / "en" / "compatibility"
+        comp.mkdir(parents=True)
+        write(comp / f"{s1}-and-{s0}.html", "<html><body>fixture reversed pair page</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        body = read(d / "_redirects")
+        want = f"/en/compatibility/{s1}-and-{s0} /en/compatibility/{s0}-and-{s1} 301"
+        record("pair_redirects_reversed_file_normalized", r.returncode == 0 and want in body,
+               f"rc={r.returncode} want={want}")
+
     # 5 OG 枚举双源漂移(site.ts 塞假类型 → checker 报漂移;真实 dist,源级检查)
     ts = SITE / "src" / "data" / "site.ts"
     orig_ts = read(ts)

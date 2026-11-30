@@ -75,16 +75,16 @@ faq:
 從壬看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。
 
 <ul class="rel">
-  <li><a href="/zh-hant/compatibility/ren-water-and-jia-wood"><span class="zh el-wood">甲</span><span>甲木</span><span class="god">食神</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-yi-wood"><span class="zh el-wood">乙</span><span>乙木</span><span class="god">傷官</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-bing-fire"><span class="zh el-fire">丙</span><span>丙火</span><span class="god">偏財</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-ding-fire"><span class="zh el-fire">丁</span><span>丁火</span><span class="god hl">丁壬合 · 正財</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-wu-earth"><span class="zh el-earth">戊</span><span>戊土</span><span class="god">七殺</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-ji-earth"><span class="zh el-earth">己</span><span>己土</span><span class="god">正官</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-geng-metal"><span class="zh el-metal">庚</span><span>庚金</span><span class="god">偏印</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-xin-metal"><span class="zh el-metal">辛</span><span>辛金</span><span class="god">正印</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-ren-water"><span class="zh el-water">壬</span><span>壬水</span><span class="god">比肩</span></a></li>
-  <li><a href="/zh-hant/compatibility/ren-water-and-gui-water"><span class="zh el-water">癸</span><span>癸水</span><span class="god">劫財</span></a></li>
+  <li><a href="/zh-hant/compatibility/jia-wood-and-ren-water" title="future"><span class="zh el-wood">甲</span><span>甲木</span><span class="god">食神</span></a></li>
+  <li><a href="/zh-hant/compatibility/yi-wood-and-ren-water" title="future"><span class="zh el-wood">乙</span><span>乙木</span><span class="god">傷官</span></a></li>
+  <li><a href="/zh-hant/compatibility/bing-fire-and-ren-water" title="future"><span class="zh el-fire">丙</span><span>丙火</span><span class="god">偏財</span></a></li>
+  <li><a href="/zh-hant/compatibility/ding-fire-and-ren-water" title="future"><span class="zh el-fire">丁</span><span>丁火</span><span class="god hl">丁壬合 · 正財</span></a></li>
+  <li><a href="/zh-hant/compatibility/wu-earth-and-ren-water" title="future"><span class="zh el-earth">戊</span><span>戊土</span><span class="god">七殺</span></a></li>
+  <li><a href="/zh-hant/compatibility/ji-earth-and-ren-water" title="future"><span class="zh el-earth">己</span><span>己土</span><span class="god">正官</span></a></li>
+  <li><a href="/zh-hant/compatibility/geng-metal-and-ren-water" title="future"><span class="zh el-metal">庚</span><span>庚金</span><span class="god">偏印</span></a></li>
+  <li><a href="/zh-hant/compatibility/xin-metal-and-ren-water" title="future"><span class="zh el-metal">辛</span><span>辛金</span><span class="god">正印</span></a></li>
+  <li><a href="/zh-hant/compatibility/ren-water-and-ren-water" title="future"><span class="zh el-water">壬</span><span>壬水</span><span class="god">比肩</span></a></li>
+  <li><a href="/zh-hant/compatibility/ren-water-and-gui-water" title="future"><span class="zh el-water">癸</span><span>癸水</span><span class="god">劫財</span></a></li>
 </ul>
 
 ## 陸|工作與學習傾向
