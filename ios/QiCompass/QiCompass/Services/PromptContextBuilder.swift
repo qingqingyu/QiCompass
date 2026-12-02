@@ -1,95 +1,19 @@
 import Foundation
 
-/// BaziResponse → InterpretRequest.context 映射(bazi_deep module)。
+/// BaziResponse / DailyFortuneResponse → InterpretRequest.context 映射的共享工具。
 ///
-/// 必须覆盖后端 `REQUIRED_FIELDS["bazi_deep"]` 全部 40 个字段
-/// (见 backend/app/ai/prompts.py:128-145)。缺字段 → 后端 validate_context 抛 422。
-///
-/// 关键映射:
-/// - gender/city 从原始 request 取(BaziResponse 不含这两字段)
-/// - day_master_strength 为 nil 时传字面量 "special_pattern" 触发后端
-///   `BAZI_DEEP_SPECIAL_PATTERN_SUFFIX` 诚实降级段(方案 §4.7)
-/// - favorable/unfavorable 为空数组(special_pattern)时传空字符串
-/// - shensha_list / element_balance 拼接为可读字符串
+/// 本文件:v1 prompt 系统的 chart JSON(`buildV1ChartJSON`)、每日运势 context
+/// (`buildDailyFortune`)与复用的格式化 helper;合盘 context 在
+/// `PromptContextBuilder+Compatibility.swift`。字段清单须覆盖 backend
+/// `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS`(缺字段 → validate_context 422),
+/// 由 `tools/check_prompt_sync.py` 的三边一致性校验锁定。缺柱(时辰未知 / 柱歧义)
+/// 一律走 `hourUnknownPlaceholder` 占位,不猜干支。
 enum PromptContextBuilder {
 
     /// 时辰未知占位值(S05):柱缺失(时辰未知 / S02 柱歧义)时对应 context key
     /// 走此占位——**key 只增不删**(REQUIRED ⊆ builder keys 校验恒 PASS),值语义
     /// 由 S06 模板定稿;不猜任何干支。真太阳时缺失同理(12:00 占位属假精度)。
     static let hourUnknownPlaceholder = "时辰未知"
-
-    /// 构造 bazi_deep module 的 prompt context。
-    static func build(
-        response: BaziResponse,
-        request: BaziCalculateRequest
-    ) -> [String: AnyCodableJSON] {
-        let p = response.pillars
-        let placeholder = Self.hourUnknownPlaceholder
-        // S05:hour_known=false → 后端 true_solar_time=null,柱缺失走占位。
-        // T10(2026-11-22 竞品差评对照):按**出生地时区**渲染(birthClockText,
-        // 同合盘 birth_a/birth_b 口径)——此前 dateTimeFormatter 用设备时区,
-        // 手机时区 ≠ 出生地时区时 prompt 里的出生时刻会差几个小时。
-        // true_solar_time 不在任何 context token 绑定字段集
-        // (backend context_binding.py:19/:167 显式排除),本修复不触碰绑定口径
-        let trueSolarTimeStr = response.trueSolarTime
-            .map { Self.birthClockText($0, timezoneID: response.calcRuleSnapshot.birthTimezone) }
-            ?? placeholder
-        // S03:city key 保留(prompt 契约不变),取值换物理真值来源(Q4)
-        let cityDisplay = request.placeName ?? "自定义地点(经度 \(request.longitude))"
-
-        return [
-            // 命主(gender 转中文,prompt 模板期望"男"/"女"而非"male"/"female")
-            "gender": AnyCodableJSON(Self.genderToChinese(request.gender)),
-            "city": AnyCodableJSON(cityDisplay),
-            "true_solar_time": AnyCodableJSON(trueSolarTimeStr),
-            // 年柱(歧义 → 占位,不猜)
-            "year_gan": AnyCodableJSON(p.year?.gan ?? placeholder),
-            "year_zhi": AnyCodableJSON(p.year?.zhi ?? placeholder),
-            "year_gan_element": AnyCodableJSON(p.year.map { Self.elementToChinese($0.ganElement) } ?? placeholder),
-            "year_zhi_element": AnyCodableJSON(p.year.map { Self.elementToChinese($0.zhiElement) } ?? placeholder),
-            "year_shishen_gan": AnyCodableJSON(p.year?.shishenGan ?? placeholder),
-            "year_hide_gan": AnyCodableJSON(p.year?.hideGan.joined(separator: ", ") ?? placeholder),
-            // 月柱(歧义 → 占位)
-            "month_gan": AnyCodableJSON(p.month?.gan ?? placeholder),
-            "month_zhi": AnyCodableJSON(p.month?.zhi ?? placeholder),
-            "month_gan_element": AnyCodableJSON(p.month.map { Self.elementToChinese($0.ganElement) } ?? placeholder),
-            "month_zhi_element": AnyCodableJSON(p.month.map { Self.elementToChinese($0.zhiElement) } ?? placeholder),
-            "month_shishen_gan": AnyCodableJSON(p.month?.shishenGan ?? placeholder),
-            "month_hide_gan": AnyCodableJSON(p.month?.hideGan.joined(separator: ", ") ?? placeholder),
-            // 日柱(歧义 → 占位)
-            "day_gan": AnyCodableJSON(p.day?.gan ?? placeholder),
-            "day_zhi": AnyCodableJSON(p.day?.zhi ?? placeholder),
-            "day_gan_element": AnyCodableJSON(p.day.map { Self.elementToChinese($0.ganElement) } ?? placeholder),
-            "day_shishen_zhi": AnyCodableJSON(p.day?.shishenZhi.joined(separator: ", ") ?? placeholder),
-            "day_hide_gan": AnyCodableJSON(p.day?.hideGan.joined(separator: ", ") ?? placeholder),
-            // 时柱(时辰未知 → 占位;7 个 hour_* key 一个不漏,勿漏 hour_nayin)
-            "hour_gan": AnyCodableJSON(p.hour?.gan ?? placeholder),
-            "hour_zhi": AnyCodableJSON(p.hour?.zhi ?? placeholder),
-            "hour_gan_element": AnyCodableJSON(p.hour.map { Self.elementToChinese($0.ganElement) } ?? placeholder),
-            "hour_zhi_element": AnyCodableJSON(p.hour.map { Self.elementToChinese($0.zhiElement) } ?? placeholder),
-            "hour_shishen_gan": AnyCodableJSON(p.hour?.shishenGan ?? placeholder),
-            "hour_hide_gan": AnyCodableJSON(p.hour?.hideGan.joined(separator: ", ") ?? placeholder),
-            // 纳音
-            "year_nayin": AnyCodableJSON(p.year?.nayin ?? placeholder),
-            "month_nayin": AnyCodableJSON(p.month?.nayin ?? placeholder),
-            "day_nayin": AnyCodableJSON(p.day?.nayin ?? placeholder),
-            "hour_nayin": AnyCodableJSON(p.hour?.nayin ?? placeholder),
-            // 命宫
-            "ming_gong": AnyCodableJSON(response.mingGong.ganZhi),
-            "ming_gong_nayin": AnyCodableJSON(response.mingGong.nayin),
-            // 神煞 / 五行
-            "shensha_list": AnyCodableJSON(formatShensha(response.shensha)),
-            "element_balance": AnyCodableJSON(formatElementBalance(response.elementBalance)),
-            // 喜忌(从格时 favorable/unfavorable 为空,day_master_strength 传 "special_pattern")
-            "day_master_strength": AnyCodableJSON(response.dayMasterStrength ?? "special_pattern"),
-            "favorable_elements": AnyCodableJSON(response.favorableElements.joined(separator: ", ")),
-            "unfavorable_elements": AnyCodableJSON(response.unfavorableElements.joined(separator: ", ")),
-            "tiaoshou_applied": AnyCodableJSON(response.tiaoshouApplied),
-            // 当前柱
-            "current_luck_pillar": AnyCodableJSON(response.currentLuckPillar?.ganZhi ?? "未排"),
-            "current_year_pillar": AnyCodableJSON(response.currentYearPillar ?? "未排"),
-        ]
-    }
 
     // MARK: - v1 Prompt System(Stage 7b)
 
@@ -100,7 +24,7 @@ enum PromptContextBuilder {
     /// - meta:出生上下文(透传 BaziResponse.meta,Stage 1 后端引入)
     /// - pillars:完整 Pillar(含 gan_zhi/gan/zhi/gan_element/zhi_element/hide_gan/
     ///   shishen_gan/shishen_zhi/nayin/dishi/xunkong),不缩减为 stem/branch
-    ///   (backend chart_builder.py:179-182 明确注释"完整信息对 LLM 更友好")
+    ///   (backend chart_builder.build_v1_chart 注释"完整信息对 LLM 更友好")
     /// - day_master:{stem, element, strength_score=null, strength_label}
     ///   (strength_score 留 null,BaziResponse 不透传 xiji.score,LLM 走 label 判断)
     /// - ten_gods:{year_stem, month_stem, hour_stem, hidden: {year_branch, ...}}
@@ -110,7 +34,8 @@ enum PromptContextBuilder {
     /// - useful_god_candidates:喜用五行中文 list(透传,special_pattern 时为空)
     /// - luck_pillars:[{start_age, stem, branch}] (gan_zhi 拆前后 1 字)
     /// - current_luck:{start_age, stem, branch, ten_god=null} | null
-    ///   (ten_god 留 null,后端没现成工具算 gan-vs-gan 十神,LLM 自推)
+    ///   (ten_god 客户端留 null;后端渲染前由 chart_builder.enrich_v1_chart_ten_gods
+    ///   按 SHISHEN_GAN 表确定性注入,不让 LLM 自推)
     /// - current_year:{stem, branch, ten_god=null}
     ///
     /// - Parameter response:后端 BaziResponse(必须含 meta / tenGodWeights /
@@ -128,7 +53,7 @@ enum PromptContextBuilder {
         let p = response.pillars
 
         // 拆 gan_zhi 2 字为 stem + branch(大运/流年)。
-        // 长度异常显式抛错(对齐 backend chart_builder.py:120-122 的 ValueError,
+        // 长度异常显式抛错(对齐 backend chart_builder.build_v1_chart 的 luck_pillars 长度校验 ValueError,
         // 不静默兜底空字符串 — 那会让 LLM 看到空 stem/branch 困惑且难追踪根因)。
         func splitGanZhi(_ gz: String, field: String) throws -> [String: String] {
             guard gz.count == 2 else {
@@ -144,7 +69,7 @@ enum PromptContextBuilder {
             ]
         }
 
-        // 完整 Pillar dict(对齐 backend chart_builder.py:182 "pillars 传完整 Pillar")
+        // 完整 Pillar dict(对齐 backend chart_builder.build_v1_chart 的 "pillars 传完整 Pillar")
         func pillarDict(_ pillar: PillarDTO) -> [String: Any] {
             return [
                 "gan_zhi": pillar.ganZhi,
@@ -180,8 +105,8 @@ enum PromptContextBuilder {
             let startAge = response.luckPillars.first { $0.startYear == clp.startYear }?.startAge
             var dict: [String: Any] = try splitGanZhi(clp.ganZhi, field: "current_luck_pillar")
             dict["start_age"] = startAge ?? NSNull()
-            // ten_god 留 null:后端没现成工具算 gan-vs-gan 十神,LLM 自推
-            // (对齐 backend chart_builder.py:153-156)
+            // ten_god 留 null:后端渲染前由 chart_builder.enrich_v1_chart_ten_gods 确定性注入
+            // (对齐 backend chart_builder.build_v1_chart 的 current_luck)
             dict["ten_god"] = NSNull()
             currentLuck = dict
         } else {
@@ -189,7 +114,7 @@ enum PromptContextBuilder {
         }
 
         // current_year 拆 gan_zhi(后端语义保证非空,但 mock / 老 response 可能 nil)
-        // nil 时显式抛错(对齐 backend chart_builder.py:163-167)
+        // nil 时显式抛错(对齐 backend chart_builder.build_v1_chart 的 current_year_pillar 校验)
         guard let cypStr = response.currentYearPillar else {
             throw PromptContextError.missingCurrentYear(
                 contentHash: response.contentHash
@@ -198,8 +123,8 @@ enum PromptContextBuilder {
         var currentYear: [String: Any] = try splitGanZhi(cypStr, field: "current_year_pillar")
         currentYear["ten_god"] = NSNull()
 
-        // day_master.strength_label:英文枚举 → 中文 label(对齐 backend chart_builder.py:69-72
-        // + _STRENGTH_LABEL_ZH 映射)。response.dayMasterStrength 是英文枚举
+        // day_master.strength_label:英文枚举 → 中文 label(对齐 backend chart_builder 的
+        // _STRENGTH_LABEL_ZH 映射)。response.dayMasterStrength 是英文枚举
         // (strong/weak/balanced/special_pattern/unknown_hour)。
         // nil = 老 response,兜底"未判定";非 nil 但不在已知枚举 = 代码 bug,显式抛错。
         // unknown_hour(S01):时柱缺失或日柱歧义 → 引擎不硬算,诚实标注(S06 模板
@@ -245,7 +170,7 @@ enum PromptContextBuilder {
             "stem": dayPillar.gan,
             "element": Self.elementToChinese(dayPillar.ganElement),
             // strength_score 留 null:BaziResponse 不透传 xiji.score,
-            // LLM 走 strength_label 判断(对齐 backend chart_builder.py:76-79)
+            // LLM 走 strength_label 判断(对齐 backend chart_builder.build_v1_chart 的 strength_score)
             "strength_score": jsonNull,
             "strength_label": strengthLabel,
         ]
@@ -311,8 +236,8 @@ enum PromptContextBuilder {
 
     // MARK: - Daily Fortune
 
-    /// 构造 daily_fortune module 的 prompt context。覆盖后端 `REQUIRED_FIELDS["daily_fortune"]`
-    /// 全部 17 字段(见 backend/app/ai/prompts.py:158-167)。
+    /// 构造 daily_fortune module 的 prompt context。覆盖后端 `backend/app/ai/prompts.py`
+    /// 的 `_DAILY_FORTUNE_REQUIRED_FIELDS` 全部 17 字段。
     ///
     /// 输入:
     /// - `chartPayload`:从存档 ChartSnapshot.payload 解出的日主/喜忌/四柱
@@ -391,15 +316,12 @@ enum PromptContextBuilder {
         return f
     }()
 
-    /// 出生地钟面串(A1,纯函数供单测):合盘 prompt 的 birth_a/birth_b 出生串
-    /// (trueSolarTime 派生)按**出生地时区**渲染,不随设备时区漂移——美东
-    /// 设备看北京盘,按 .current 渲染会把钟面/日期错位喂进 prompt。tzID
-    /// nil/非法(老快照)兜底 .current(维持既有行为)。formatter 按调用新建
-    /// (timeZone 异构不共享;调用方均为低频路径——合盘 chartContext 生成
-    /// 与 bazi_deep build() 单次解读,频度可忽略)。
-    /// T10(2026-11-22):bazi_deep 的 true_solar_time 注入也走本函数(deep 族
-    /// token 绑定字段集**不含** true_solar_time——backend context_binding.py
-    /// :19/:167 显式排除设备时区相关字段,故此改动不触碰验签口径)。
+    /// 出生地钟面串(纯函数供单测):prompt 里的出生串(trueSolarTime 派生)按**出生地
+    /// 时区**渲染,不随设备时区漂移——美东设备看北京盘,按 .current 渲染会把钟面/日期
+    /// 错位喂进 prompt。tzID nil/非法(老快照)兜底 .current。formatter 按调用新建
+    /// (timeZone 异构不共享;调用方均为低频路径,频度可忽略)。true_solar_time 不在任何
+    /// token 绑定字段集里(backend context_binding.py 模块 docstring 的「绑定字段子集
+    /// 原则」显式排除设备时区相关字段),按出生地时区渲染不触碰验签口径。
     static func birthClockText(_ date: Date, timezoneID: String?) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -424,11 +346,6 @@ enum PromptContextBuilder {
         case "water": return "水"
         default: return element
         }
-    }
-
-    static func formatShensha(_ items: [ShenshaItemDTO]) -> String {
-        if items.isEmpty { return "无" }
-        return items.map { "\($0.name)(\($0.position))" }.joined(separator: "、")
     }
 
     static func formatElementBalance(_ balance: ElementBalanceDTO) -> String {

@@ -41,7 +41,7 @@ final class CachedInterpretationReader {
     /// 读 AI 缓存。
     /// - Parameters:
     ///   - contentHash: `ChartSnapshot.contentHash` 或 `CompatibilitySnapshot.compatibilityHash`
-    ///   - module: `"bazi_deep"` / `"compatibility"` / `"daily_fortune"`,以及
+    ///   - module: `"compatibility_free"` / `"compatibility_paid"` / `"daily_fortune"`,以及
     ///     M0-M7 模块名(`ModuleID.rawValue`,走 `purgeIfPoisoned` 中毒自愈)
     ///   - targetDate: 每日运势传 date,其他传 nil(默认)
     ///   - maxAge: 新鲜度上限,`nil` = 不过期(`DeepAnalysis` 瞬时显示用);其他传 `24 * 3600`

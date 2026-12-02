@@ -654,15 +654,13 @@ extension BaziResponse {
 
     /// interpret module → context_token(2026-10-07 P0 收口,单一事实源)。
     ///
-    /// bazi_deep 家族(含 alias/free/paid)用 "deep" 族;m0-m7 用 "v1" 族
+    /// m0-m7 用 "v1" 族 token;其它 module 不走本函数(合盘 / 每日由各自 orchestrator 另取)
     /// (m7_manual 无 chart 字段,后端做签名级校验,同 v1 族取件)。
     /// 合盘/每日模块不经此取(各自从 CompatibilityResponse.contextToken /
     /// DailyFortuneResponse.contextToken 取,内容 hash 维度不同)。
     /// 老快照无 token → nil(后端 403 CONTEXT_TOKEN_REQUIRED 显式暴露,重新排盘即恢复)。
     func contextToken(forModule module: String) -> String? {
         switch module {
-        case "bazi_deep", "bazi_deep_free", "bazi_deep_paid":
-            return contextTokens?["deep"]
         default:
             return contextTokens?["v1"]
         }

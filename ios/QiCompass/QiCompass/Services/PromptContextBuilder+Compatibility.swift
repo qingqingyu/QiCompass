@@ -2,8 +2,8 @@ import Foundation
 
 /// 单人 prompt 上下文(从 ChartSnapshot / BaziResponse 提炼的字段集合)。
 ///
-/// 设计理由:bazi_deep 的 prompt 用单个 chart;compatibility 需要两份。
-/// 抽出此结构后 PromptContextBuilder 不依赖具体数据源,只接受提炼后的字段。
+/// 设计理由:单人解读的 prompt 用单个 chart;compatibility 需要两份。
+/// 抽出此结构后 buildCompatibility 不依赖具体数据源,只接受提炼后的字段。
 struct ChartPromptContext {
     let gender: String              // "男" / "女"
     let cityDisplay: String         // 格式化好的可读字符串
@@ -23,7 +23,7 @@ extension PromptContextBuilder {
     // MARK: - Compatibility
 
     /// 构造 compatibility module 的 prompt context。
-    /// 覆盖后端 `REQUIRED_FIELDS["compatibility"]` 全部 26 字段(见 prompts.py:147-158)。
+    /// 覆盖后端 `backend/app/ai/prompts.py` 的 `_COMPATIBILITY_REQUIRED_FIELDS` 全部 28 字段。
     ///
     /// - Parameters:
     ///   - contextLabel: 中文语境标签("通用" / "婚姻" / "事业")
