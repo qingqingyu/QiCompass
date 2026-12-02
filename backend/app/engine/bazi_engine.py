@@ -47,7 +47,7 @@ from ..engine.pillars import (
     year_pillar_ganzhi,
 )
 from ..engine.shensha import compute_shensha
-from ..engine.verification import pick_past_node
+from ..engine.past_nodes import pick_past_node
 from ..engine.xiji import compute_xiji
 from ..errors import BaziCalculationFailedError
 from ..models.bazi import LunarNewYearYear, MetaBlock
