@@ -15,7 +15,7 @@ from typing import Any
 
 # 直接复用 spike 函数(避免 38 字段映射重复)
 # sys.path 在 main.py 已注入 backend/,此处 import 安全
-from spikes.prompt_validation.run_spike import build_bazi_deep_context
+from spike_helpers import build_bazi_deep_context
 
 
 # ---------- 共用映射 ----------
@@ -71,7 +71,7 @@ def build_bazi_context(
 ) -> dict[str, Any]:
     """深度解析 context(对照 _BAZI_DEEP_REQUIRED_FIELDS,40 字段)。
 
-    Thin wrapper 转调 spikes.run_spike.build_bazi_deep_context,然后:
+    Thin wrapper 转调 spike_helpers.build_bazi_deep_context(原 spikes 冻结副本),然后:
     - 若 city 提供,覆盖 spike builder 硬编码的 "经度 xxx" 为真实城市名
       (对齐 iOS PromptContextBuilder:city 是城市名而非经度串,让 AI 话术自然)
 
