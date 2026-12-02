@@ -16,7 +16,7 @@
 ## 为什么旧版本文件还留着
 
 翻译端点(`POST /api/interpret/translate`)的防伪核对会用上游缓存行**自己的**
-`prompt_version` 重新渲染上游 prompt 来比对 hash(`api/interpret.py` 里的
+`prompt_version` 重新渲染上游 prompt 来比对 hash(`api/interpret/translate_chain.py` 里的
 `render_prompt(..., prompt_version=...)`)。删掉旧版本文件,由旧版本上游生成的缓存行
 就核对不了,这类翻译请求会 409,客户端改走重新生成(多一次 LLM 调用)。
 去留是产品决策(TASK-30 待决策 D2),拍板前不删任何 `.md`。

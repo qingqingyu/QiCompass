@@ -63,7 +63,8 @@ from ..models.daily_ask import (
     DailyAskResponse,
     DailyAskTurn,
 )
-from .interpret import _normalize_client_ip, _strip_code_fences
+from .interpret.output_contracts import _strip_code_fences
+from .interpret.quota import _normalize_client_ip
 from .language import resolve_language
 
 router = APIRouter()

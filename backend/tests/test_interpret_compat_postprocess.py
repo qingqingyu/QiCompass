@@ -1,6 +1,6 @@
 """合盘 interpret 后置处理单测(2026-09-27:A/B 代号替换 + 干支接地观测)。
 
-对应 app/api/interpret.py 的 `_replace_ab_labels` / `_log_offchart_ganzhi`:
+对应 app/api/interpret/compat_postprocess.py 的 `_replace_ab_labels` / `_log_offchart_ganzhi`:
 prompt v4 之外的确定性兜底——LLM 违约在叙述里残留 standalone A/B 时代号被
 替换为两人称呼;输出提及盘外干支时记 warning 观测(log-only,不拦截)。
 末尾 TestRoutePostprocess 锁 interpret() 内 3 行接线(module 成员判定 +
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 
-from app.api.interpret import _log_offchart_ganzhi, _replace_ab_labels
+from app.api.interpret.compat_postprocess import _log_offchart_ganzhi, _replace_ab_labels
 from tests.fixtures.interpret_cases import COMPATIBILITY_CONTEXT
 
 
@@ -169,7 +169,7 @@ class TestReplaceAbLabels:
         ② ∉ {A,B}(否则代号轮把哨兵当 standalone 吃掉);
         ③ ≥3 个不同字符(避让集最多 2 个字符,保证 _shield_for 的
         next() 永不耗尽抛 StopIteration)。"""
-        from app.api.interpret import (
+        from app.api.interpret.compat_postprocess import (
             _AB_SHIELD_SENTINEL_CANDIDATES, _ASCII_ALNUM,
         )
         for c in _AB_SHIELD_SENTINEL_CANDIDATES:
@@ -202,17 +202,17 @@ class TestMaybeReplaceAbLabels:
     """
 
     def test_zh_replaces(self):
-        from app.api.interpret import _maybe_replace_ab_labels
+        from app.api.interpret.compat_postprocess import _maybe_replace_ab_labels
         assert _maybe_replace_ab_labels(
             "A 倾向于快,B 稳。", "你", "小林", "zh") == "你倾向于快,小林稳。"
 
     def test_zh_hant_replaces(self):
-        from app.api.interpret import _maybe_replace_ab_labels
+        from app.api.interpret.compat_postprocess import _maybe_replace_ab_labels
         assert _maybe_replace_ab_labels(
             "B 傾向先說結論", "你", "小林", "zh-hant") == "小林傾向先說結論"
 
     def test_en_skips_article(self):
-        from app.api.interpret import _maybe_replace_ab_labels
+        from app.api.interpret.compat_postprocess import _maybe_replace_ab_labels
         text = "A steady rhythm suits them, and a plan B helps."
         assert _maybe_replace_ab_labels(text, "May", "Alex", "en") == text
 
@@ -256,7 +256,7 @@ class TestOffchartGanzhi:
     def test_name_chars_excluded_from_offchart(self, caplog):
         """两人称呼里的干支字(如「李酉」的酉)已被 _replace_ab_labels 注入
         正文,属称呼本身而非 LLM 引用 → 不计入 offchart 违约(防污染信号)。"""
-        from app.api.interpret import _COMPAT_GANZHI_SOURCE_FIELDS
+        from app.api.interpret.compat_postprocess import _COMPAT_GANZHI_SOURCE_FIELDS
         context = dict(self.CONTEXT, name_a="你", name_b="李酉")
         # 前置:酉 不在任一干支来源字段(四柱=子卯寅午巳丑,synced=乙巳丁未)
         source_text = "".join(

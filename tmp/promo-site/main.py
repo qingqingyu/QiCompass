@@ -612,7 +612,7 @@ async def _interpret_with_tier(client: Any, prompt: str, length_tier: str) -> st
 
 
 def _strip_code_fences(text: str) -> str:
-    """剥 LLM 违约附加的 ```json 围栏(镜像 backend/app/api/interpret.py
+    """剥 LLM 违约附加的 ```json 围栏(镜像 backend/app/api/interpret/output_contracts.py
     `_strip_code_fences`,后者又镜像 iOS OrderedJSONParser.stripCodeFences,
     三处算法必须逐字符对齐——口径:容忍围栏,prompt 已禁只是防御)。
     不直接 import backend 那份:它是 api 层的下划线私有函数,跨层引用会把

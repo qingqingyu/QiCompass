@@ -17,7 +17,7 @@ backfill(登录时点)够不到的竞态行。恶意/坏 token 仍然 401。
 5. 写表(INSERT OR IGNORE,极小概率并发 redeem)
 6. 返回 entitled=true + 时间戳
 
-错误显式传播(对齐 backend/app/api/interpret.py):
+错误显式传播(对齐 backend/app/api/interpret/):
 - Apple 调用失败不吞,抛 AppleVerificationError
 - DB 失败不吞,抛 InterpretationCacheError(复用 500 体系)
 - product_id 不匹配不静默接受,抛 AppleVerificationError

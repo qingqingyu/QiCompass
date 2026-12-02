@@ -98,7 +98,7 @@ M0_V9_EXAMPLE_PHRASES: tuple[str, ...] = (
 
 # ---------- 模板注册表 ----------
 
-# 合盘 module 全集:render_prompt 的 name_* setdefault 兜底与 api/interpret.py 的
+# 合盘 module 全集:render_prompt 的 name_* setdefault 兜底与 api/interpret/compat_postprocess.py 的
 # 合盘后置处理(A/B 替换 + 干支观测)共用此单一事实源。= compat token 族的模块
 # (两者是同一件事:合盘 context 就是两盘合参、按 compat 族签发 token)。
 COMPATIBILITY_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "compat")

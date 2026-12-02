@@ -48,7 +48,7 @@
    - 再按需翻 `命理引擎设计决策.md`(喜忌 / 神煞 / ChartSnapshot / 从格边界)
 5. 代码入口,按调用链读:
    - **后端排盘**:`backend/app/api/bazi.py` → `backend/app/engine/bazi_engine.py`(lunar_python 封装,`setSect(1)` 强制)
-   - **后端解读**:`backend/app/api/interpret.py`(解读 / 翻译 / 章节反馈三端点 + 配额 + 缓存)
+   - **后端解读**:路由包 `backend/app/api/interpret/`——`backend/app/api/interpret/routes.py`(三端点与请求级编排)、`backend/app/api/interpret/prompt_prep.py`(两端点共享的校验 → 翻译 → 渲染 → 算缓存键)、`backend/app/api/interpret/quota.py`(配额)、`backend/app/api/interpret/cache_guard.py`(缓存命中行自愈)、`backend/app/api/interpret/output_contracts.py`(输出契约)、`backend/app/api/interpret/compat_postprocess.py`(合盘后置处理)、`backend/app/api/interpret/translate_chain.py`(翻译链回溯);职责边界见 `backend/app/api/interpret/__init__.py`
    - **prompt**:`backend/app/ai/prompts.py`(PROMPT_VERSIONS / REQUIRED_FIELDS / 渲染)与 `backend/app/ai/prompts/` 下三语模板
    - **context token**:`backend/app/context_binding.py`(签发 / 验签 / 字段镜像,客户端组装上下文的配套防伪)
    - **iOS 入口**:`ios/QiCompass/QiCompass/QiCompassApp.swift` → `ios/QiCompass/QiCompass/App/RootTabView.swift`(四 tab)

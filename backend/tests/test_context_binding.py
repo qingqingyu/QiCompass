@@ -610,7 +610,7 @@ async def test_quota_paid_daily_limit(
 ):
     """付费每日上限(第十四轮拍板):达 PAID_DAILY_LIMIT → 429 QUOTA_EXCEEDED,
     LLM 零多余调用;M4/M5 式「换输入无限烧」通道被收口。"""
-    monkeypatch.setattr("app.api.interpret.PAID_DAILY_LIMIT", 2)
+    monkeypatch.setattr("app.api.interpret.quota.PAID_DAILY_LIMIT", 2)
     mock_ai_client.set_response(json.dumps(
         {"structure_fingerprint": "结构指纹", "main_axis": "印",
          "core_loop": "印→比"}, ensure_ascii=False))
@@ -662,7 +662,7 @@ def test_quota_tier_routes_all_module_families():
     paid 桶」的路由前提钉死),免费族进 free 档;付费桶按 **entitlement
     主体**(paid:ent:{user_id|user_local_id})分桶——CGNAT 后付费用户不再
     共享 IP 桶(100 < 免费桶 150 的倒挂一并消除);免费桶保持无前缀旧格式。"""
-    from app.api.interpret import _quota_bucket, _quota_tier
+    from app.api.interpret.quota import _quota_bucket, _quota_tier
     from app.config import FREE_DAILY_LIMIT, PAID_DAILY_LIMIT
     from app.models.interpret import InterpretRequest
 
@@ -716,7 +716,7 @@ def test_paid_bucket_owner_from_entitlement_record():
     owner token 带 id 类型前缀(user:/ulid:)——user_id 与 user_local_id
     同为 UUID 字符串、共用键空间,不区分则 paid:ent:{uuid} 理论可撞键。
     """
-    from app.api.interpret import _paid_bucket_owner, _quota_bucket
+    from app.api.interpret.quota import _paid_bucket_owner, _quota_bucket
     from app.models.interpret import InterpretRequest
 
     def req(module: str = "m4_health") -> InterpretRequest:
@@ -809,7 +809,7 @@ def test_normalize_client_ip_ipv4_mapped_unwrapped():
     IPv6 /64 归并,::ffff:* 全部落到 ::/64,全站 IPv4 匿名用户共享一个配额
     桶;修复后解出内层 IPv4 按单地址分桶。原生 IPv6 仍 /64;非 IP 原样。
     """
-    from app.api.interpret import _normalize_client_ip
+    from app.api.interpret.quota import _normalize_client_ip
     assert _normalize_client_ip("::ffff:1.2.3.4") == "1.2.3.4"
     assert _normalize_client_ip("::ffff:5.6.7.8") == "5.6.7.8"
     assert (_normalize_client_ip("::ffff:1.2.3.4")

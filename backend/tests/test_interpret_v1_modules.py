@@ -22,7 +22,7 @@ import typing
 
 import pytest
 
-from app.api.interpret import _hash_parent_fingerprint, _hash_user_input
+from app.api.interpret.prompt_prep import _hash_parent_fingerprint, _hash_user_input
 from app.config import resolve_temperature
 from app.models.interpret import (
     PAID_MODULES,
@@ -626,7 +626,7 @@ _V1_M0_CONTEXT = {"chart": '{"pillars": "test-chart"}'}
     ('```json\n{"a": 1', '{"a": 1'),
 ])
 def test_strip_code_fences_matches_ios_parser(text, expected):
-    from app.api.interpret import _strip_code_fences
+    from app.api.interpret.output_contracts import _strip_code_fences
     assert _strip_code_fences(text) == expected
 
 

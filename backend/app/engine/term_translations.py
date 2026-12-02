@@ -55,7 +55,7 @@ class ChartJSONDecodeError(ValueError):
 
     ValueError 子类(向后兼容既有 `pytest.raises(ValueError)` 口径):
     `json.loads` 的 JSONDecodeError 在翻译层收窄包成本类,路由层
-    (api/interpret.py)只对本类包装「chart 非合法 JSON」的结构化 500——
+    (api/interpret/prompt_prep.py)只对本类包装「chart 非合法 JSON」的结构化 500——
     validate_context / render_prompt 的其他 ValueError(如模板花括号
     写错)不再被误报成 chart 问题(2026-09-23 review P2-5)。
     """
@@ -1355,7 +1355,7 @@ def _translate_chart_scalar(value: str, table: dict[str, str],
     return value
 
 
-# 合盘 context 翻译的字段分组,适用模块 = compat 族(与 prompts.COMPATIBILITY_MODULES 同一集合)。
+# 合盘 context 翻译的字段分组,模块集合 = prompts.COMPATIBILITY_MODULES。
 # 取值域事实源:_COMPATIBILITY_REQUIRED_FIELDS + 模板占位符。
 _COMPAT_FREE_PAID_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "compat")
 

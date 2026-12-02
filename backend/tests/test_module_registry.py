@@ -13,13 +13,13 @@ from __future__ import annotations
 import typing
 
 from app.ai.prompts import COMPATIBILITY_MODULES, PROMPT_VERSIONS, REQUIRED_FIELDS, V1_CHAIN_PRODUCER
-from app.api.interpret import (
-    _COMPAT_POSTPROCESS_MODULES,
-    _REFUND_CONTRACT_EXEMPT_MODULES,
-    _REFUND_FIDELITY_EXEMPT_MODULES,
-    _TRANSLATE_COMPAT_MODULES,
-    _V1_SOURCE_WALK_DEPS,
+from app.api.interpret.compat_postprocess import (
+    _COMPAT_POSTPROCESS_MODULES, _TRANSLATE_COMPAT_MODULES,
 )
+from app.api.interpret.quota import (
+    _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES,
+)
+from app.api.interpret.translate_chain import _V1_SOURCE_WALK_DEPS
 from app.config import MODULE_TEMPERATURES
 from app.context_binding import _MODULE_FAMILY
 from app.engine.term_translations import _COMPAT_FREE_PAID_MODULES, _V1_DEEP_MODULES

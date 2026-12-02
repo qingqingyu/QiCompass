@@ -91,7 +91,7 @@ def _seed_source_row(cache, payload: dict, text: str,
     「test-anthropic-model」PK 可区分)。
     """
     from app.ai.cache_key import CacheKey
-    from app.api.interpret import _prepare_prompt_and_key
+    from app.api.interpret.prompt_prep import _prepare_prompt_and_key
     from app.models.interpret import TranslateRequest
 
     if target_date is not None:
@@ -734,8 +734,8 @@ async def test_m6_translate_budget_interleaves_leaf_verification(
     409。修复后 DFS 找到一条完整分支立即核对,首分支命中即整树短路,
     陈旧变体子树不再被展开。
     """
-    import app.api.interpret as interpret_module
-    monkeypatch.setattr(interpret_module, "_V1_CHAIN_WALK_RENDER_BUDGET", 3)
+    import app.api.interpret.translate_chain as translate_chain_module
+    monkeypatch.setattr(translate_chain_module, "_V1_CHAIN_WALK_RENDER_BUDGET", 3)
 
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m6-budget"
@@ -1355,7 +1355,7 @@ def test_v1_chain_tables_sync_guard():
        (随请求回传),不得出现第三类未知来源字段。
     """
     from app.ai.prompts import REQUIRED_FIELDS, V1_CHAIN_PRODUCER
-    from app.api.interpret import _V1_SOURCE_WALK_DEPS
+    from app.api.interpret.translate_chain import _V1_SOURCE_WALK_DEPS
     from app.models.interpret import V1_CHILDREN_MODULES, V1_MODULES
 
     # ① 键域
@@ -1456,7 +1456,7 @@ async def test_same_language_returns_422(interpret_client):
 
 async def test_oversized_source_returns_422(interpret_client):
     """原文超长(语言分档上限)→ 422(防通用翻译器滥用)。"""
-    from app.api.interpret import _SOURCE_INTERPRETATION_CHAR_LIMITS
+    from app.api.interpret.routes import _SOURCE_INTERPRETATION_CHAR_LIMITS
     payload = _m0_translate_payload(
         source_interpretation="字" * (
             _SOURCE_INTERPRETATION_CHAR_LIMITS["zh"] + 1))
@@ -1477,7 +1477,7 @@ async def test_en_source_uses_en_char_limit(
     en 档的 en 合盘原文(散文契约,无 JSON 前置形状校验):不应在长度门
     422,而是走到防伪核验(409 = 已过长度门)。
     """
-    from app.api.interpret import _SOURCE_INTERPRETATION_CHAR_LIMITS
+    from app.api.interpret.routes import _SOURCE_INTERPRETATION_CHAR_LIMITS
     zh_limit = _SOURCE_INTERPRETATION_CHAR_LIMITS["zh"]
     en_limit = _SOURCE_INTERPRETATION_CHAR_LIMITS["en"]
     assert en_limit > zh_limit, "en 档必须比 zh 档宽(4 字符/token vs 1 字/token)"
@@ -1494,7 +1494,7 @@ async def test_en_source_uses_en_char_limit(
 
 async def test_en_source_over_en_limit_422(interpret_client):
     """en 原文超过 en 档(×4)→ 仍 422(上限的防滥用语义保留)。"""
-    from app.api.interpret import _SOURCE_INTERPRETATION_CHAR_LIMITS
+    from app.api.interpret.routes import _SOURCE_INTERPRETATION_CHAR_LIMITS
     payload = _m0_translate_payload(
         source_interpretation="a" * (
             _SOURCE_INTERPRETATION_CHAR_LIMITS["en"] + 1),
@@ -1517,7 +1517,7 @@ def test_char_limits_cover_all_source_languages():
     """
     import typing
 
-    from app.api.interpret import _SOURCE_INTERPRETATION_CHAR_LIMITS
+    from app.api.interpret.routes import _SOURCE_INTERPRETATION_CHAR_LIMITS
     from app.models.interpret import TranslateRequest
     annotation = TranslateRequest.model_fields["source_language"].annotation
     allowed = set(typing.get_args(annotation))
@@ -2525,7 +2525,7 @@ def test_match_exact_v1_rows_four_way_identity():
     import hashlib
 
     from app.ai.cache_key import CacheKey
-    from app.api.interpret import _match_exact_v1_rows
+    from app.api.interpret.translate_chain import _match_exact_v1_rows
 
     def row(version: int, salt: str, parent: str = "p",
             user_input: str = "",
@@ -2706,7 +2706,7 @@ async def test_paid_translate_quota_peek_429_when_exhausted(
     import sqlite3
     from tests.test_interpret_paid import _seed_entitlement
 
-    monkeypatch.setattr("app.api.interpret.PAID_DAILY_LIMIT", 1)
+    monkeypatch.setattr("app.api.interpret.quota.PAID_DAILY_LIMIT", 1)
     ch = "paid-peek-h"
     _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="peek-user")
