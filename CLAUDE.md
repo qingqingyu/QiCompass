@@ -45,7 +45,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### prompt 三边一致性（2026-08-14 拍板）
 
 - prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`，该目录 36 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
-- **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
+- **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处，v1 module 清单从它派生）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：三模块 REQUIRED ⊆ builder keys（iOS 静态提取，promo 运行时调 builder）+ v1 module ID 三边相等；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
 

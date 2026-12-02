@@ -2,8 +2,9 @@
 
 契约对齐最终方案 §3 + MONETIZATION.md(M2 拆分)+ v1 prompt 系统(M0-M7):
 - content_hash 提升为顶层必填(设计文档 :209 未显式列出,D2 缓存键需要)
-- module ∈ 老五值 + v1 新八值
-  - daily_fortune / daily_ask / compatibility_free / compatibility_paid
+- module ∈ 非 v1 三值 + v1 新八值
+  - compatibility_free / compatibility_paid / daily_fortune
+    (daily_ask 走独立端点 /api/daily/ask、daily_fortune_image 走插画生成,都不在本 Literal)
   - v1 新:m0_structure(免费)~ m7_manual(付费),按 v1 prompt 系统模块化
 - target_date 与 module 交叉校验(daily_fortune 必填,其他必须 null)
 - user_local_id 与 module 交叉校验(PAID_MODULES 必填,其他可选)
@@ -21,7 +22,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
+from ..module_registry import MODULES
 
+
+# 静态 Literal(pydantic / 类型检查需要,不能派生);须等于注册表里 entry == "interpret"
+# 的模块名,由 tests/test_module_registry.py 锁定。
 Module = Literal[
     # 老 module(M2 拆分 + alias + 合盘 M4 拆分 + 每日)
     "compatibility_free", # M4 拆分:2 章免费
@@ -39,40 +44,19 @@ Module = Literal[
     "m7_manual",          # 付费:落地手册
 ]
 
-
-# v1 prompt 系统模块集合(常量化,避免字面值散落)
-V1_MODULES: frozenset[str] = frozenset({
-    "m0_structure", "m1_talent", "m2_high_low",
-    "m3_system", "m4_health", "m5_wealth",
-    "m6_dynamics", "m7_manual",
-})
+# v1 prompt 系统模块 = v1 token 族的模块(同一件事:v1 模块都以 chart JSON 按 v1 族签发 token)
+V1_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "v1")
 
 # 付费 module 白名单(替代老 endswith("_paid") 判定;v1 新模块无 _paid 后缀)
-# 用 frozenset 作 O(1) 查找;literal 与 Module 对齐
-PAID_MODULES: frozenset[str] = frozenset({
-    # 老 module:含 _paid 后缀的
-    # 合盘:M4 拆分付费 + 拆分前 alias(6 章全文含付费内容,同样要门控;
-    # 2026-08-23 修复:alias 此前不在白名单,直调可白拿付费章节)
-    "compatibility_paid",
-    # v1 新 module:M2-M7 付费(M0+M1 免费)
-    "m2_high_low", "m3_system", "m4_health", "m5_wealth",
-    "m6_dynamics", "m7_manual",
-})
+# 用 frozenset 作 O(1) 查找;= 注册表里带权益名的模块
+PAID_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.entitlement is not None)
 
 # 付费 module → entitlement 表存的 base module 名(单一映射,路由层消费)。
 # 设计依据 MONETIZATION.md §商品 SKU:单 SKU(deep_analysis.single ¥128)解锁
-# 该 content_hash 的**全部**深度付费内容——老 bazi_deep_paid 8 章 + v1 M2-M7
-# 模块共享同一笔 entitlement(MONETIZATION 08-14/08-15 两次章节演化均写明
-# 「付费结构(entitlement 校验)不变」)。合盘同理(compatibility.single ¥88)。
-_ENTITLEMENT_BASE_MODULE: dict[str, str] = {
-    "compatibility_paid": "compatibility",
-    "m2_high_low": "bazi_deep",
-    "m3_system": "bazi_deep",
-    "m4_health": "bazi_deep",
-    "m5_wealth": "bazi_deep",
-    "m6_dynamics": "bazi_deep",
-    "m7_manual": "bazi_deep",
-}
+# 该 content_hash 的**全部**深度付费内容——v1 M2-M7 模块共享同一笔 entitlement
+# (MONETIZATION 08-14/08-15 两次章节演化均写明「付费结构(entitlement 校验)不变」)。
+# 合盘同理(compatibility.single ¥88)。
+_ENTITLEMENT_BASE_MODULE: dict[str, str] = {m.name: m.entitlement for m in MODULES if m.entitlement}
 
 
 def entitlement_base_module(module: str) -> str:
@@ -91,7 +75,8 @@ def entitlement_base_module(module: str) -> str:
             f"需同步补映射(entitlement 查询无法确定 base module 名)") from None
 
 # 需要 parent_fingerprint(M0 输出)的 module:M1-M7(M0 自身不需要)
-V1_CHILDREN_MODULES: frozenset[str] = V1_MODULES - {"m0_structure"}
+# = 有章节上游的模块(同一件事:要注入上游字段的正是这些模块)
+V1_CHILDREN_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.chain_upstream)
 
 # 需要用户输入(M4/M5)的 module
 V1_NEEDS_USER_INPUT: frozenset[str] = frozenset({"m4_health", "m5_wealth"})
@@ -326,10 +311,8 @@ class InterpretResponse(BaseModel):
 # 每日运势 2026-10-01 拍板扩入(L5/F3,修订 D10 模块表):原「切语言直接
 # 重新生成」会扣每日次数,次数耗尽时切语言当天一段新语言解读都没有;
 # 改为「当天已有其它语言解读则翻译(不扣次数、结论不变),无则生成」。
-# alias 老模块不进(老 App 兼容路径不投入,en/zh-hant 本就无模板)。
-TRANSLATE_MODULES: frozenset[str] = frozenset(
-    V1_MODULES | {"compatibility_free", "compatibility_paid", "daily_fortune"}
-)
+# 取值 = 注册表 translatable 标记(v1 八模块 + 合盘现役两件 + 每日运势)。
+TRANSLATE_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.translatable)
 
 
 class TranslateRequest(InterpretRequest):

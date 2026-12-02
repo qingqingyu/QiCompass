@@ -39,6 +39,7 @@ import logging
 import re
 from typing import Final
 
+from ..module_registry import MODULES
 from .chart_builder import (
     enrich_v1_chart_branch_relations,
     enrich_v1_chart_ten_gods,
@@ -1254,10 +1255,7 @@ def _translate_daily_fortune_context(context: dict, language: str) -> dict:
 #   en 链路本身即英文(zh 产出注入 en 请求属用户中途切语言的边缘情形,LLM 可理解)
 # - 用户输入字段(age / current_concern / assets_summary / preference):自由文本,
 #   不属于术语表职责(决策 1 翻译责任层只覆盖 engine 确定性术语)
-_V1_DEEP_MODULES: Final[frozenset[str]] = frozenset({
-    "m0_structure", "m1_talent", "m2_high_low", "m3_system", "m4_health",
-    "m5_wealth", "m6_dynamics", "m7_manual",
-})
+_V1_DEEP_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "v1")
 
 
 def _translate_deep_context(context: dict, language: str) -> dict:
@@ -1357,11 +1355,9 @@ def _translate_chart_scalar(value: str, table: dict[str, str],
     return value
 
 
-# 合盘(compatibility_free / compatibility_paid)context 翻译的字段分组。
+# 合盘 context 翻译的字段分组,适用模块 = compat 族(与 prompts.COMPATIBILITY_MODULES 同一集合)。
 # 取值域事实源:_COMPATIBILITY_REQUIRED_FIELDS + 模板占位符。
-_COMPAT_FREE_PAID_MODULES: Final[frozenset[str]] = frozenset({
-    "compatibility_free", "compatibility_paid",
-})
+_COMPAT_FREE_PAID_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "compat")
 
 # 单术语字段(严格:未注册抛 KeyError,对齐 daily 策略)
 _COMPAT_SINGLE_TERM_FIELDS: Final[tuple[str, ...]] = (

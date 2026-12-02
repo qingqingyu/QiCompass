@@ -1,7 +1,7 @@
 """POST /api/interpret v1 prompt 系统 m0-m7 module 行为测试(Stage 4)。
 
 覆盖:
-- Module Literal 接受 m0-m7 + 非 v1 模块(daily_fortune / daily_ask / compatibility_free / compatibility_paid);未登记名 422
+- Module Literal 接受 m0-m7 + 非 v1 模块(daily_fortune / compatibility_free / compatibility_paid);未登记名 422
 - PAID_MODULES 白名单含 m2-m7,不含 m0/m1
 - M1-M7 缺 parent_fingerprint → 422(链式调用契约)
 - M0 缺 parent_fingerprint 不报错(它是 fingerprint 产生者)

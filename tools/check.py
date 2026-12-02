@@ -435,7 +435,7 @@ def new_swift_files(base: str, changed: list[str]) -> list[str]:
 CHECKS: tuple[Check, ...] = (
     Check("backend-tests", ("backend/**",), ("backend/evalkit/runs/**",), source="全局"),
     Check("prompt-sync", (
-        "backend/app/ai/prompts.py", "backend/app/ai/prompts/**",
+        "backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/app/module_registry.py",
         "ios/**/PromptContextBuilder*.swift", "ios/**/ModuleDefinitions.swift",
         "tmp/promo-site/context_builder.py", "tmp/promo-site/v1_chain.py",
     ), source="prompt 三边一致性"),
@@ -455,6 +455,7 @@ CHECKS: tuple[Check, ...] = (
     Check("context-binding", (
         "backend/app/context_binding.py", "backend/app/api/interpret.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
+        "backend/app/module_registry.py",  # _MODULE_FAMILY(族归属)从注册表派生
         "ios/**/PromptContextBuilder*.swift", "ios/**/BaziDTOs.swift",
     ), source="context_token 绑定"),
     Check("rule-version", always=True, source="引擎规则版本联动"),

@@ -3,6 +3,8 @@
 import os
 import re
 
+from .module_registry import MODULES
+
 # lunar_python 版本(与 requirements.txt 锁定一致)
 LUNAR_PYTHON_VERSION = "1.4.8"
 
@@ -86,24 +88,8 @@ AI_TIMEOUT_SECONDS = 150.0
 # - M3-M7 叙述要有质感,适度放开创造性
 # 老模块(bazi_deep_*/compatibility_*/daily_fortune)走默认值 0.6(向后兼容)
 AI_DEFAULT_TEMPERATURE = 0.6
-MODULE_TEMPERATURES: dict[str, float] = {
-    # 老模块(向后兼容,不传 temperature 时也走 0.6)
-    "compatibility_free": 0.6, "compatibility_paid": 0.6,
-    "daily_fortune": 0.6,
-    # 问事(S4b 2026-10-25):踩盘问答,与 daily_fortune 同档;对话感靠
-    # prompt 的 follow_up/重复问指令塑造,不靠 temperature
-    "daily_ask": 0.6,
-    # 插画走 images/generations,无 temperature 参数——键存在只为
-    # test_module_temperatures_covers_all_known_modules 的全覆盖断言
-    # (PROMPT_VERSIONS 的 key 必须都在,防漂移),值不被消费。
-    "daily_fortune_image": 0.6,
-    # v1 新模块:M0-M2 结构层稳, M3-M7 叙述层放
-    "m0_structure": 0.3, "m1_talent": 0.3, "m2_high_low": 0.3,
-    "m3_system": 0.6, "m4_health": 0.6, "m5_wealth": 0.6,
-    "m6_dynamics": 0.6, "m7_manual": 0.6,
-    # 翻译(D10.2,2026-10-01):只做语言转换,压最低档抑制改写
-    "translate": 0.2,
-}
+# 每模块的 temperature 由注册表声明(v1 M0-M2 结构层 0.3、叙述层 0.6;翻译压最低档)
+MODULE_TEMPERATURES: dict[str, float] = {m.name: m.temperature for m in MODULES}
 
 
 def resolve_temperature(module: str) -> float:

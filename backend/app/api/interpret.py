@@ -94,6 +94,7 @@ from ..models.interpret import (
     V1_NEEDS_USER_INPUT,
     entitlement_base_module,
 )
+from ..module_registry import MODULES
 from .language import resolve_language
 
 router = APIRouter()
@@ -469,26 +470,13 @@ def _log_offchart_ganzhi(
 # (render_prompt 内联规范化,直调渲染的 evalkit/spike 与线上字节对齐),
 # 本文件经 import 消费,不再各持一份。
 
-# M1-M7 的源键重建依赖(拓扑序:被依赖者在前)。镜像 iOS
+# M1-M7 的源键重建依赖(拓扑序:被依赖者在前),取自注册表的 chain_upstream
+# (含全部祖先:m5 自身只消费 m1/m3 的输出,但走到 m3 层要按 m3 的 REQUIRED 重渲染,
+# 故 m2 必须排在 m3 前——guard ③ 拓扑序锁定)。镜像 iOS
 # ModuleDefinitions.swift dependencies;m7 模板不读 chart 但其请求仍带
 # chart(DeepAnalysisOrchestrator.buildV1Request 恒注入)且 parent_fingerprint
 # 取自 M0 产出,故 m0 也在依赖内。
-_V1_SOURCE_WALK_DEPS: Final[dict[str, tuple[str, ...]]] = {
-    # 层序 = _iter_v1_chain_branches 的逐层展开序:下游模块自身 REQUIRED_FIELDS
-    # 里的链字段必须全部由**排在它前面的层**产出(m3 v3 起消费 m2 的 threshold,
-    # 故 m2_high_low 必须在 m3_system 之前;2026-10-10 L1 加粗链条,mirror
-    # REQUIRED_FIELDS 与 iOS ModuleID.dependencies)。
-    "m1_talent": ("m0_structure",),
-    "m2_high_low": ("m0_structure", "m1_talent"),
-    "m3_system": ("m0_structure", "m1_talent", "m2_high_low"),
-    "m4_health": ("m0_structure", "m1_talent"),
-    # m5 自身只消费 m1/m3 的输出,但走到 m3 层要按 m3 的 REQUIRED(含
-    # threshold)重渲染 → m2 必须排在 m3 前(guard ③ 拓扑序锁定)
-    "m5_wealth": ("m0_structure", "m1_talent", "m2_high_low", "m3_system"),
-    "m6_dynamics": ("m0_structure", "m1_talent", "m2_high_low"),
-    "m7_manual": ("m0_structure", "m1_talent", "m2_high_low", "m3_system",
-                  "m6_dynamics"),
-}
+_V1_SOURCE_WALK_DEPS: Final[dict[str, tuple[str, ...]]] = {m.name: m.chain_upstream for m in MODULES if m.chain_upstream}
 
 
 def _canonical_chain_value(value: object) -> str | None:
@@ -956,18 +944,13 @@ async def _refund_daily_quota(
 #   zh 原文作为语法粒子必然出现,en 译文必然不含此汉字)。
 # m0_structure/daily_fortune 的 context 全部服务端确定性派生(chart 由
 # token 绑定+根行核验、日期固定格式),契约/保真失败不可注入触发,
-# 退款保留。
-_REFUND_CONTRACT_EXEMPT_MODULES: Final[frozenset[str]] = frozenset({
-    "m1_talent", "m2_high_low", "m3_system", "m4_health",
-    "m5_wealth", "m6_dynamics", "m7_manual",
-})
-_REFUND_FIDELITY_EXEMPT_MODULES: Final[frozenset[str]] = frozenset({
-    "compatibility_free",
-    # 十五轮 #4 扩面:付费盘称呼同样客户端可控(name_a/b 不在绑定集),
-    # 「的」类必败称呼对 compatibility_paid 同样成立,滥用面 = 付费桶
-    # 退款额度(每日 ≤REFUND_DAILY_LIMIT 次真烧 LLM)。
-    "compatibility_paid",
-})
+# 退款保留。付费盘(compatibility_paid)称呼同样客户端可控,滥用面 = 付费桶
+# 退款额度(每日 ≤REFUND_DAILY_LIMIT 次真烧 LLM)。
+# 契约退款豁免 = 有上游链字段的 v1 模块(链字段是客户端注入向量;m0 只收 token
+# 绑定的 chart,客户端无法触发契约失败,故退款保留)。
+_REFUND_CONTRACT_EXEMPT_MODULES: Final[frozenset[str]] = V1_CHILDREN_MODULES
+# 保真退款豁免 = 合盘模块(name_a/name_b 是用户输入、不在 token 绑定集)
+_REFUND_FIDELITY_EXEMPT_MODULES: Final[frozenset[str]] = COMPATIBILITY_MODULES
 
 
 async def _load_validated_cache_row(
@@ -1751,10 +1734,8 @@ _SOURCE_INTERPRETATION_CHAR_LIMITS: Final[dict[str, int]] = {
     "en": int(AI_MAX_OUTPUT_TOKENS * 4),
 }
 
-# 翻译端点的合盘后置处理范围(白名单 TRANSLATE_MODULES 已排除其余)
-_TRANSLATE_COMPAT_MODULES: Final[frozenset[str]] = frozenset({
-    "compatibility_free", "compatibility_paid",
-})
+# 翻译端点的合盘后置处理范围 = 合盘模块(白名单 TRANSLATE_MODULES 已排除其余)
+_TRANSLATE_COMPAT_MODULES: Final[frozenset[str]] = COMPATIBILITY_MODULES
 
 # 合盘章节标题行(iOS CompatibilityInterpretationSection 同款口径:zh/zh-hant
 # 「第X章 …」/ en "Chapter N …";X 为汉字数字)

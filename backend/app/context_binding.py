@@ -48,6 +48,7 @@ from .config import JWT_SECRET_KEY
 from .engine.chart_builder import lookup_current_luck_start_age
 from .engine.pillars import EN2ZH, GAN_ELEMENT, ZHI_ELEMENT
 from .errors import ContextTokenInvalidError, ContextTokenRequiredError
+from .module_registry import MODULES
 
 logger = logging.getLogger(__name__)
 
@@ -149,16 +150,9 @@ def verify_token(
 
 # m7_manual 无 chart 字段(基于 M1-M6 结论),退化为「签名 + hash + 族」校验
 # (仍要求攻击者取得该盘的合法签发;其 prompt 注入面由长度上限兜底)。
-_MODULE_FAMILY: dict[str, str] = {
-    "compatibility_free": "compat", "compatibility_paid": "compat",
-    "daily_fortune": "daily",
-    # 问事(S4b 2026-10-25):上下文=命盘+今日,正是 daily 族绑的两维
-    # (MONETIZATION.md §问事窗拍板:复用,不新开族)
-    "daily_ask": "daily",
-    **{m: "v1" for m in (
-        "m0_structure", "m1_talent", "m2_high_low", "m3_system",
-        "m4_health", "m5_wealth", "m6_dynamics", "m7_manual")},
-}
+# 族归属取自注册表 family(daily_ask 复用 daily 族:上下文=命盘+今日,正是 daily
+# 族绑的两维,MONETIZATION.md §问事窗拍板);family 为空的模块(插画 / translate)不签发 token。
+_MODULE_FAMILY: dict[str, str] = {m.name: m.family for m in MODULES if m.family}
 
 
 

@@ -33,6 +33,7 @@ from pathlib import Path
 
 from ..errors import InvalidInputError
 from ..models.interpret import V1_MODULES
+from ..module_registry import MODULES
 
 logger = logging.getLogger(__name__)
 
@@ -114,12 +115,10 @@ M0_V9_EXAMPLE_PHRASES: tuple[str, ...] = (
 
 # ---------- 模板注册表 ----------
 
-# 合盘 module 全集(alias + M4 拆分):render_prompt 的 name_* setdefault 兜底
-# 与 api/interpret.py 的合盘后置处理(A/B 替换 + 干支观测)共用此单一事实源,
-# 防两处字面量漂移(新增合盘变体时只改这里)。
-COMPATIBILITY_MODULES: frozenset[str] = frozenset({
-    "compatibility_free", "compatibility_paid",
-})
+# 合盘 module 全集:render_prompt 的 name_* setdefault 兜底与 api/interpret.py 的
+# 合盘后置处理(A/B 替换 + 干支观测)共用此单一事实源。= compat token 族的模块
+# (两者是同一件事:合盘 context 就是两盘合参、按 compat 族签发 token)。
+COMPATIBILITY_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "compat")
 
 
 

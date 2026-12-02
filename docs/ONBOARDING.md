@@ -74,6 +74,18 @@
 | App 中文字体(思源宋体子集) | `tools/build_songti_fonts.py` + `ios/QiCompass/QiCompass/` 下两个 .otf | `tools/build_songti_fonts.py --verify` |
 | 视觉规范 | `DESIGN.md`(水墨孤本) | 无命令;动任何 UI 前必读,偏离须用户批准 |
 | 付费策略 | `MONETIZATION.md` | 无命令;改 SKU / 次数包口径先改这份再动代码 |
+| 模块属性(付不付费 / token 族 / 温度 / 可否翻译 / 章节上游) | `backend/app/module_registry.py`(其余按模块划分的集合都从它派生) | `backend/tests/test_module_registry.py`(含在 backend pytest 里) |
+
+## 加一个模块要改哪里
+
+模块 = 解读端点 POST /api/interpret 的一个 `module` 取值(或 ask / image / translate 这类独立入口)。属性只在一处声明,其余自动派生:
+
+1. `backend/app/module_registry.py`:在 `MODULES` 加一行 `ModuleSpec`(入口 / 权益名 / token 族 / 温度 / 可否翻译 / 章节上游)
+2. 三语模板:在 `backend/app/ai/prompts/` 的 zh / zh-hant / en 三个目录下各建一份 v1 版模板文件(module_v1.md 命名)(目录规则与改模板流程见 `backend/app/ai/prompts/README.md`)
+3. `backend/app/ai/prompts.py`:`REQUIRED_FIELDS` 加字段清单;`PROMPT_VERSIONS` 加版本号(走 v1 章节链的还要在 `V1_CHAIN_PRODUCER` 登记它产出的链字段)
+4. 走 POST /api/interpret 的模块还要加进 `backend/app/models/interpret.py` 的 `Module` Literal(静态 Literal 没法派生,漏了会被 `backend/tests/test_module_registry.py` 拦下)
+
+不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `V1_MODULES` / `V1_CHILDREN_MODULES` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / `_MODULE_FAMILY` / `_V1_SOURCE_WALK_DEPS` / 退款豁免集 / 术语翻译分组。iOS 侧的模块清单 `ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift` 仍要手动同步,`python3 tools/check_prompt_sync.py` 会比对。
 
 ## 可以先跳过
 
