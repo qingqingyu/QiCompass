@@ -4,6 +4,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 关键文档
 
+- `docs/ONBOARDING.md` — 新人导读(仓库地图 / 阅读路径 / 事实源表 / 多义词),第一天从这里开始
 - `bazi-app-design-doc.md` — 主设计文档（架构 / API 契约 / SwiftData / prompt 模板 / Next Steps）
 - `命理引擎设计决策.md` — 命理层决策（决策 1 喜忌 / 决策 2 神煞 / 决策 3 ChartSnapshot / 决策 3b Schema 演化 / 决策 4 AI 缓存 / 决策 1b 从格边界）
 - `archive/` — 旧"玄机问道"卷轴方案归档（参考用，不复用）
@@ -39,7 +40,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### prompt 三边一致性（2026-08-14 拍板）
 
-- prompt 文本单一事实源在 backend（`app/ai/prompts.py`），iOS 与 promo-site（`tmp/promo-site/`，gitignore）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
+- prompt 文本单一事实源在 backend（`app/ai/prompts.py`），iOS 与 promo-site（`tmp/promo-site/`，该目录 34 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
 - **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：三模块 REQUIRED ⊆ builder keys（iOS 静态提取，promo 运行时调 builder）+ v1 module ID 三边相等；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
@@ -120,7 +121,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 客户端 SwiftData `InterpretationCache` + 后端 SQLite 两级缓存
 - 缓存键：`(content_hash, module, prompt_version)`，每日运势多一维 `target_date`
 - prompt 改 → `prompt_version +1` → 老缓存自然失效（desired behavior）
-- **不做** singleflight / Redis（v2 再说）
+- singleflight 已实现（`backend/app/ai/singleflight.py`，同 key 并发只烧一次 LLM）；**不做** Redis（v2 再说）
 
 ### 后端
 
@@ -137,16 +138,16 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - 六爻 / 灵签 / 卷轴命运地图（旧"玄机问道"方案已归档到 `archive/`）
 - 格局判定规则引擎（延后立项，等付费用户反馈）
-- 紫微斗数 / 流月流年深度运势 / 账号系统 + 云同步 / 英文国际化 / 命盘导出图片（v2+）
+- 紫微斗数 / 流月流年深度运势 / 命盘导出图片（v2+）。注:账号系统 + 云同步与三语国际化**已实现**（`backend/app/auth/`、`backend/app/sync/`、三语模板）,不再是"不做"
 - 多人命盘管理 UI（v1 通过 `UserSnapshotLink` 数据层支持多 snapshot，UI 进 v2）
 - Background Tasks 预生成每日运势（iOS 不可靠，改用按需生成 + 24h 缓存）
 
-## 当前阶段
+## 当前阶段(2026-12)
 
-设计文档已完成并经过 plan-eng-review（P0 D1/D2/D3 + P1 神煞工作量/iOS 17.2/对盘数据源 已锁定）。
-库选型 spike 已完成（`lunar_python` 1.4.8 实测字段对照表已校准 API 契约）。后端排盘核心 slice 已实现（`backend/`,30 用例对盘通过:库层 20 + 封装层 10）。
-准备进入下一 slice,按 10 个 vertical slice 推进(见 `bazi-app-design-doc.md` Next Steps)。
-2026-08-18:prompt 回归评测机 evalkit 已落地（S01-S06,`backend/evalkit/`,pytest 全绿;见上方「Prompt 回归守护栏」与 `docs/prompt评测机设计决策.md`）,首轮真实基线待跑。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1640 用例、iOS QiCompassTests 876 用例。
+- 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
+- 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
+- 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。
 
 ## Design System
 
