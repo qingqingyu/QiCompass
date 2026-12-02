@@ -884,3 +884,80 @@ for f in sys.argv[1:]:
     n, p, r = ratio(f)
     print(f"{f}: lines={n} prose_lines={p} prose_ratio={r:.0%}")
 ```
+
+---
+
+# 实施记录(2026-12-02 ~ 12-03,分支 `task/task30-simplify`,worktree `.worktrees/renwu`)
+
+## 环境
+
+- macOS(Darwin 25.5.0)+ Xcode 26.6;backend venv 借主仓 `backend/.venv`(30.2 后经 `python3 tools/backend_python.py` 解析,自动带 `arch -arm64`)。
+- 基线 `e760ec6`(任务书所在提交;`git diff --stat 96091cf e760ec6 -- backend tools tmp/promo-site` 为空,代码同 `96091cf`)。
+- 30.1–30.3 由上一会话完成,本次接手时逐项复核验收(见各条);30.4–30.13 本次完成。
+- 机械校验脚本放 `/tmp/task30/`(不入库):附录 A 快照、附录 C AST 等价、附录 D 纯搬移(含只允许相对 import 层级差异的归一化版)、附录 E dry-run 比对、promo 渲染不变性、pytest 逐文件计数、iOS 测试跑法。
+
+## 逐子任务
+
+| 子任务 | commit | 验收证据 / 偏差 |
+|---|---|---|
+| 30.1 文档纠错 + ONBOARDING | `b3e7f18` | 复核:三条 grep 无结果;`git diff --stat b3e7f18~1 b3e7f18 -- . ':!*.md'` 为空;附录 B 对 `docs/ONBOARDING.md` OK(96 行 ≤ 250) |
+| 30.2 统一 venv 定位 | `d41b84a` | 复核:`/Users/` 与 `arch -arm64` 两条 grep 无结果;`QICOMPASS_BACKEND_PYTHON=/nonexistent/python` 显式 ValueError 并报出路径;`python3 tools/export_site_terms.py` 幂等(`git status` 干净);`python3 -I site/tests/test_s02.py` 9 过 / 0 跳过 |
+| 30.3 `tools/check.py` | `ee04db7` | 复核:`--list` 覆盖全部「改完要跑命令」规则(对照表见下);`--all` 除 MANUAL / city-db NOT-RUN 外全 PASS;`tools/tests` 全过 |
+| 30.4 仓库瘦身 | `fdc91d5` | 前一会话 commit 自带:pytest 1640 → 1638(删 2 个 spike 自身函数的测试);`docs/model-eval` 跟踪文件 10 个 |
+| 30.5 `verification.py` → `past_nodes.py` | `044832a` + `1e0a35c` | **实施偏差**:`044832a` 只把新文件入库,旧文件删除留在暂存区 → HEAD 新旧并存、用例数虚高 20;按 0.1 第 2 条不改写历史,用 `1e0a35c` 补提删除,pytest 回到 1638 |
+| 30.6 删遗留 prompt 模块 | `be27423` | 前置确认:`DeepAnalysis` 下 `runInterpretation(` 零调用方;合盘唯一调用点显式传 `module:`。**接手现场修正**:前一会话误删两个与 deep 族无关的测试(`test_v1_token_parity_with_ios_style_chart_json`——CLAUDE.md 点名的 parity 锁、`test_payload_token_matches_chart_payload_shape`),已恢复;两个无人用的 helper 与一处文不对题的 docstring 修正;验收 grep 残留 2 处改为通用锁;`legacy_prompts.py` 未 `git add -f`,已补。pytest 1638 → 1614(-25 删 / +1 增,逐条在 commit body);附录 A vs 基线 0 新增 / 190 删除,全是 4 模块(+deep 族)条目;附录 E 160/160 逐字节相同;promo 渲染不变性 19 条 sha256 一致(盘:普通 1990-03-15 14:30 北京男 / 从格 1903-12-01 00:30 / 时辰未知 1990-03-15 上海女)。**发现**:基线上 promo 自身 context 构造对时辰未知盘抛 AttributeError(`true_solar_time=None`),两边一致;时辰未知后缀分支用探针(同盘 hour_known=True 建 context 再置 `day_master_strength`)覆盖,free\|app 带后缀、paid 不带 |
+| 30.7 模板只留一份正文 | `ed343b7` | `prompts.py` 1206 → 462 行;CHANGELOG 289 行(注释原样搬运,节内倒序);README 36 行;`M0_V9_EXAMPLE_PHRASES` 保留(evalkit grounding 消费);删 1 替 1 测试,1614 不变;附录 A 同 30.6;附录 E 逐字节相同;CLAUDE.md 守护栏触发改为 `.md` 文件 + `render_prompt` 逻辑,`check.py` 映射无需改 |
+| 30.8 模块注册表 | `eedd9d5` | `backend/app/module_registry.py`(ModuleSpec 7 字段,paid 为派生属性);14 个集合改为派生表达式、3 处例外留原处(对照见 commit body);+7 测试(1614 → 1621);附录 A 同 30.7;附录 E 逐字节相同;ONBOARDING 加「加一个模块要改哪里」;顺带修正 30.6 写错的 docstring(`daily_ask` 不在 `Module` Literal)。清单外仍手写:`V1_NEEDS_USER_INPUT`(可从 REQUIRED_FIELDS 用户输入字段推但口径不稳) |
+| 30.9 注释瘦身 | `472dcac` | 附录 C(base `eedd9d5`)12 个文件 OK;行号引用 17 处改「文件 + 符号名」(Swift 内留 30.11);附录 F 前→后:config 43→38%、prompts 56→51%、interpret 37→34%、chart_builder 35→34%、models/interpret 31→30%、context_binding 25→24%,共删 205 行。**未到 25% 参考线**:剩余为契约 / 安全理由 / 配额与缓存键不变量,按任务书「不为凑数字删有用注释」止步 |
+| 30.10 拆 `interpret.py` | `eb725c8` | 包 `backend/app/api/interpret/`:`__init__` 48 / routes 785 / translate_chain 457 / output_contracts 311 / quota 282 / prompt_prep 219 / compat_postprocess 189 / cache_guard 108;依赖 routes → 其余,其余无环。附录 D 原版:差异 = 恰好 6 个带函数内相对 import 的函数 + `__init__` 的 `__all__`(任务书要求);归一化版(只允许 ImportFrom 相对层级差)排除 `__init__` → **OK:59 个顶层语句全部恰好搬移一次**。pytest 1621;附录 E 逐字节相同;`check.py --all` 除 MANUAL / city-db NOT-RUN 外 PASS;monkeypatch 三处负向验证(改无效位置 / 改坏值 → FAIL)。**实施偏差**:① 原版附录 D 把嵌套 ImportFrom 算进函数体,「只调整 import」必被报差异;② routes.py 785 行超「尽量 700」(translate 端点约 400 行编排不可拆;`chapter_feedback` 因 main.py 只挂 `interpret_api.router` 留在 routes)。`api/daily_ask.py` 生产代码也从 `.interpret` import 私有 helper,改到子模块 |
+| 30.11 iOS 死代码与过期注释 | `edcdf87` | 删 `DeepAnalysisOrchestrator.runInterpretation`、`PromptContextBuilder.build(response:request:)` 与独占的 `formatShensha`、`contextToken(forModule:)` 的 bazi_deep 分支;合盘 `runInterpretation` 的 `module` 改必填(唯一调用方本就显式传);12 处行号引用改符号名;3 个测试改为经现役入口 `chartContext` 测(占位逻辑在共享 helper)。Xcode 26.6 编译通过,`QiCompassTests` **876 passed / 0 failed**(改动前同 876);`check_prompt_sync` PASS;三条验收 grep 无结果;无新建 / 删除 .swift,pbxproj 零改动 |
+| 30.12 iOS 常量由后端生成 | — | **跳过**:待决策 D6 未拍板 |
+| 30.13 服务端上下文设计文档 | `6d2b295` | `docs/服务端上下文与章节链设计决策.md`(164 行):§1 行数全部实测(生产 ~1740 / 测试 ~5950,逐文件);推荐 B1 + S1-S5 切片;只新增这一个文件;代码引用「文件 + 符号名」全部可找到 |
+
+## 规则 → 检查 ID 对照表(`python3 tools/check.py --list`)
+
+| `CLAUDE.md` 规则 | 检查 ID |
+|---|---|
+| commit 三段式 body | `commit-format` |
+| prompt 三边一致性 | `prompt-sync` |
+| 城市数据库 | `city-db`(GoldenQueriesTests 为 MANUAL,并入 `ios-tests`) |
+| Prompt 回归守护栏 | `evalkit-dry`(冒烟)+ `evalkit-real`(MANUAL:有 AI key 的环境跑真实 run) |
+| 三语模板 / 术语同步守护栏 | 模板:`template-parity`;术语:`term-sync` + `songti`(该表也在思源宋体字集里) |
+| SKU→module 映射 | `sku-sync` |
+| 官网内容守护栏 | `site-build`(链尾含 seo / 缺字)+ `site-launch` + `site-future` + `site-node-tests`;「构建只用 `npm run build`」为流程规则——`site-build` 的执行命令就是它 |
+| 官网 SEO 守护栏 | `site-seo-tests` + `site-og-fonts` + `site-build` |
+| 引擎规则版本 × 合盘 prompt 版本联动 | `rule-version`(静态比对两个版本号;bump 时提示 evalkit 真实 run) |
+| context_token 绑定守护栏 | `context-binding` |
+| SwiftData(最低 iOS 17.2 / D1 设计) | **不适用**(设计约束,无「改完要跑的命令」) |
+| Design System:任何 UI 决策先读 `DESIGN.md` | **不适用**(流程规则,无命令) |
+| Design System:新 .swift 文件 pbxproj 4 处登记 | `pbxproj` |
+| Design System:思源宋体子集护栏 | `songti`(`--verify`)+ `songti-manual`(Swift 字面量查不到,MANUAL) |
+| iOS 测试(Xcode) | `ios-tests`(MANUAL,需 macOS + Xcode) |
+| `tools/check.py` 自身 | `check-self` |
+
+## 整体验收
+
+- backend pytest:基线 1640 → **1621**(-2 为 30.4 删 spike 测试,-25/+1 为 30.6,-1/+1 为 30.7,+7 为 30.8;每一项在对应 commit 的 `Impact:`)。
+- evalkit `--dry-run` 160/160,`prompt.txt` / `chart.json` 与基线逐字节相同(30.6–30.10 每步都跑)。
+- 附录 A 快照:30.7、30.8、30.9 三步与上一步完全相同(30.10 起包化,改用附录 D)。
+- 最后一个 commit 上 `python3 tools/check.py --all`:除 MANUAL(`evalkit-real` / `ios-tests` / `songti-manual` 为 `--all` 无条件提示)与 **city-db NOT-RUN**(本 worktree 与主仓都没有 GeoNames 缓存,需 `alternateNamesV2.zip` 数百 MB 下载;本分支未动城市库任何文件)外全部 PASS。
+- `git grep -nE "/Users/[A-Za-z]+" -- ':!docs/model-eval' ':!docs/tasks'` 无结果。
+
+## 需要用户亲自做的事
+
+- **U1** 提交 `bazi-prompt-system-v1.md` 设计源到 `docs/`(目前 `prompts.py` 与 ONBOARDING 仍写「尚未入库」)。
+- **U2** 确认没有已分发的 TestFlight / App Store 构建会请求 `bazi_deep` / `bazi_deep_free` / `bazi_deep_paid` / prompt 模块 `compatibility`(30.6 已按任务书默认「上线前、无外部调用方」处理)。
+- **U3** 已完成:30.11 在 macOS + Xcode 26.6 上实施并跑过 `QiCompassTests`(876 全绿)。
+- **U4** 确认 30.6 / 30.7 用「dry-run 逐字节一致」代替 evalkit 真实 run(两步不改模板、不改渲染结果);有 AI key 的环境可补跑一轮。
+- **U5** 审阅待决策 D1–D6(30.13 的推荐与 D4a / D4b 子项见设计文档 §5)。
+- **city-db**:想让它在本机跑起来,执行一次 `python3 tools/build_city_db.py` 让它下载 GeoNames 缓存(之后 `check.py --all` 的 city-db 项不再 NOT-RUN)。
+- 合并与推送:本分支 13 个 commit 在 worktree `.worktrees/renwu`(`task/task30-simplify`),未合 main、未推送。
+
+## 实施中发现的坑(供后来者)
+
+- **`backend/app/engine/term_translations.py` 的全部 CJK 字符(含注释)都在站点 TC 字体硬性集里**(`tools/build_site_fonts.py` 的 `scan_hard_chars` 整文件收录):在该文件改注释引入新字(本次「适用」的「适」)会让 `build_site_fonts --verify` FAIL,要么重建字体链,要么改措辞避开。
+- Python 3.8+ 的 `FunctionDef.lineno` 指向 `def` 行,装饰器在 `decorator_list` 里——按 `lineno` 切源码会丢装饰器(30.10 首版把 `@router.post` 全丢,157 个 404)。
+- `from __future__ import annotations` 下注解不求值,symtable 看不到注解里的名字——按 symtable 生成 import 头要单独补注解名。
+- 附录 D 原版把函数内嵌套 ImportFrom 算进函数体 AST;包化后局部相对 import 层级 +1 是「只调整 import」的必然结果,需用归一化版校验。
+- iOS 测试跑法见记忆要领:UDID destination + `pipefail` + `-parallel-testing-enabled NO` + 独立 `-derivedDataPath`(拷兄弟 DerivedData 的 `SourcePackages`)+ `-skipPackageUpdates`。
+
