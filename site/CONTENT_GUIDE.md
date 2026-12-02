@@ -15,7 +15,7 @@ python3 tools/check_site_content.py --dir site/tests/fixtures/content   # fixtur
 动 `backend/app/engine/term_translations.py` 或 `site/src/data/terms.json` 另须跑:
 
 ```bash
-arch -arm64 backend/.venv/bin/python tools/check_term_sync.py
+python3 tools/check_term_sync.py
 ```
 
 **渲染缓存陷阱**:Astro content layer 把条目渲染结果缓存在 `node_modules/.astro/`,

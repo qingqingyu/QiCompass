@@ -38,6 +38,12 @@ PROMO = ROOT / "tmp" / "promo-site"
 sys.path.insert(0, str(BACKEND))
 os.environ.setdefault("JWT_SECRET_KEY", "prompt-sync-check-not-used")
 
+# venv 定位统一走 tools/backend_python.py:非 venv 解释器自动切换 backend venv 再 import 后端
+sys.path.insert(0, str(ROOT / "tools"))
+from backend_python import ensure_backend_python  # noqa: E402
+
+ensure_backend_python()
+
 from app.ai.prompts import PROMPT_VERSIONS, REQUIRED_FIELDS  # noqa: E402
 
 # ---------- 提取器 ----------

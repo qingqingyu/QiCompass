@@ -5,7 +5,7 @@
 说明:
   - 「缺 reviewedBy 却 published」用真实 Astro build 验证(把坏 fixture 放进
     site/src/content → npm build 必须非零 → 清理),对应 S02 验收第 4 条;
-  - check_term_sync 负例需要 backend venv(arch -arm64);venv 不可用时 SKIP 并说明。
+  - check_term_sync 负例需要 backend venv(经 tools/backend_python.py 自动定位);venv 不可用时 SKIP 并说明。
 """
 from __future__ import annotations
 
@@ -155,10 +155,15 @@ def test_missing_reviewed_by_breaks_build() -> None:
 
 
 def test_term_sync_negative() -> None:
-    venv = Path("/Users/TWJ/工作/git/QiCompass/backend/.venv/bin/python")
-    if not venv.exists():
-        skipped.append("term_sync 负例(backend venv 不可用)")
-        print("  ⊘ term_sync 负例 — backend venv 不可用,SKIP")
+    # check_term_sync.py 自带 venv 定位(tools/backend_python.py),venv 缺失时它自身
+    # 解析失败;这里先探测 resolve_venv_python(),失败才 SKIP(原因带原始错误)
+    probe = run([sys.executable, "-c",
+                 "import sys; sys.path.insert(0, 'tools');"
+                 "from backend_python import resolve_venv_python; resolve_venv_python()"])
+    if probe.returncode != 0:
+        reason = probe.stderr.strip().splitlines()[-1][:160] if probe.stderr.strip() else "未知错误"
+        skipped.append(f"term_sync 负例(backend venv 不可用:{reason})")
+        print(f"  ⊘ term_sync 负例 — backend venv 不可用,SKIP({reason})")
         return
     original = TERMS_JSON.read_text(encoding="utf-8")
     data = json.loads(original)
@@ -167,12 +172,12 @@ def test_term_sync_negative() -> None:
     data["groups"][group][key]["en"] = "Drifted Term"
     TERMS_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     try:
-        r = run(["arch", "-arm64", str(venv), "tools/check_term_sync.py"])
+        r = run([sys.executable, "tools/check_term_sync.py"])
         ok = r.returncode == 1 and "值漂移" in r.stdout
         record("故意改坏 terms.json en 值 → check_term_sync FAIL", ok, "" if ok else f"exit={r.returncode}")
     finally:
         TERMS_JSON.write_text(original, encoding="utf-8")
-    r2 = run(["arch", "-arm64", str(venv), "tools/check_term_sync.py"])
+    r2 = run([sys.executable, "tools/check_term_sync.py"])
     record("还原后 check_term_sync PASS", r2.returncode == 0, r2.stdout[-120:] if r2.returncode else "")
 
 

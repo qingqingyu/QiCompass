@@ -130,7 +130,7 @@ PROMPT_VERSIONS: dict[str, int] = {
     # v3 2026-09-01 glass-v2 浅绛设色:赭石+花青淡设色,颜色透得过 hero 玻璃
     # 纱罩(gettoken 双底图实测),底色仍锁 #E7E2D5;意象表未动。
     "daily_fortune_image": 3,
-    # v1 prompt 系统(Stage 5 落地,设计源 /Users/TWJ/Downloads/bazi-prompt-system-v1.md)
+    # v1 prompt 系统(Stage 5 落地;设计源 bazi-prompt-system-v1.md 尚未入库,见 TASK-30 用户动作 U1)
     # M0-M7 共 8 模块,双轨保留:老 7 module 不动,iOS 切换后可下线老的
     # 链式调用:M0 产 structure_fingerprint → M1-M7 各自带 parent_fingerprint 注入
     # 2026-09-27 全量 1→2:模板内容不变(_v1.md → _v2.md 改名,byte-identical),
