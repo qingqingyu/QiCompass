@@ -1,27 +1,16 @@
 """AI 命书 prompt 模板 + 渲染 + 字段校验。
 
-老 7 个模板(bazi_deep × 3 + compatibility × 3 + daily_fortune),结构对齐
-bazi-app-design-doc.md:410-496。v1 prompt 系统 8 个模板(M0-M7),设计源
-bazi-prompt-system-v1.md §2-3(双轨保留,iOS 切换后下线老的)。
+模板文件化于 prompts/{lang}/:daily_fortune / compatibility_free / _paid 与
+v1 prompt 系统 8 个模板(M0-M7,设计源 bazi-prompt-system-v1.md §2-3)。
 
 PROMPT_VERSIONS 与模板常量放同文件邻近位置:改模板时必须 bump 对应版本号,
 否则老用户拿到旧解读(老 key 永不命中,老条目自然死,不主动删)。
 
-从格诚实降级(对齐 CLAUDE.md "从格检测…LLM 诚实告知"):
-- bazi_deep 模板渲染时检查 day_master_strength == "special_pattern"
-- 命中则在 prompt 末尾追加降级约束段,要求 LLM 诚实告知未下硬性喜忌结论
-- v1 prompt 系统不走 render-time suffix:从格约束以静态条款写在模板里(m0 自
-  v7 数据口径节、m1-m7 自 v13 从格盘条款),从格命中时 chart_builder 把
-  useful_god_candidates=[],m1-m6 条款据此触发,m7 不接盘面凭上游结论声明触发
-
-时辰未知诚实降级(S06,docs/时辰未知-slices/S06,镜像从格先例但双语):
-- day_master_strength == "unknown_hour"(S01 引擎输出,喜忌留空)时,
-  bazi_deep / bazi_deep_free 在 prompt 末尾追加降级约束段:叙事换轴到
-  日主×年月日柱十神结构 + 诚实告知"时辰未知,喜忌与时柱分析需要准确出生时刻"
-- zh/en 两份 suffix 双常量同机制渲染(S06 修订 2026-09-01):unknown_hour
-  是本功能刻意制造的常态,非中文不得像 special_pattern 那样 raise
-- bazi_deep_paid 不追加:无时辰用户在 iOS 付费墙即被拦(S07),到不了付费内容,
-  付费模板不加无意义分支(slice 拍板)
+从格/时辰未知的诚实降级:v1 prompt 系统不走 render-time suffix——从格约束以
+静态条款写在模板里(m0 自 v7 数据口径节、m1-m7 自 v13 从格盘条款),从格
+命中时 chart_builder 把 useful_god_candidates=[],m1-m6 条款据此触发,m7
+不接盘面凭上游结论声明触发(老的 bazi_deep render-time suffix 已随遗留
+模块删除,TASK-30.6)。
 
 时辰未知诚实降级(S09,daily_fortune,镜像 S06 换轨思路但走模板变体而非 suffix):
 - context day_master_strength == "unknown_hour"(S01 引擎输出)时,daily_fortune
@@ -49,8 +38,7 @@ logger = logging.getLogger(__name__)
 # ---------- 外部模板文件根目录 ----------
 # 结构:prompts/{lang}/{module}_v{version}.md
 # i18n 决策 4(方案 B):模板/代码分离,加语言只加目录,git diff 清晰。
-# Slice 1 已迁移:daily_fortune(zh + en)。
-# Slice 2/3/4 将迁移:bazi_deep(_free/_paid)、compatibility(_free/_paid)。
+# 已全部文件化(遗留 alias 模块已删除,TASK-30.6)。
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 # ---------- prompt 版本号(改模板/换模型时 bump)----------
@@ -59,10 +47,6 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 # (短句节奏 + 直言 actionable + 每段聚焦一个洞察),老 iOS 本地缓存按
 # prompt_version 隔离自动失效。详见 bazi-app-design-doc.md §AI Voice 规范。
 PROMPT_VERSIONS: dict[str, int] = {
-    "bazi_deep": 3,        # alias(决策 B 保留,向后兼容老 iOS);v3=随 S06 时辰未知免费降级统一 bump
-    "bazi_deep_free": 3,   # M2 拆分:2 章免费,Medium-deep voice(200-300 字/章);v3=S06 时辰未知降级叙事(日主为轴,喜忌空不谈)
-    "bazi_deep_paid": 6,   # 8 章命书框架(2026-08-15 晚重构:9 章→8 章拆并);v6=随 S06 系列统一 bump(模板未变,老缓存随新版本号自然失效)
-    "compatibility": 3,    # alias(M4 拆分前单 template 6 章,向后兼容老 iOS);v3=五行共振章节替换
     # v4(2026-09-27 合盘结果页修复):header A/B 盘 → {name_a}/{name_b} 名字化
     # (iOS 注入,A=「你/you」,B=对方称呼;老客户端 context 无名字由 render_prompt
     # setdefault 兜底 A/B) + 干支接地禁令(禁引用盘外干支,修「申位庚金」编造)
@@ -225,7 +209,7 @@ PROMPT_VERSIONS: dict[str, int] = {
     # 缓存无引擎规则维度,翻转盘的旧缓存命书会与新喜忌卡同屏错配(与合盘
     # 「引擎规则版本×prompt 版本联动」护栏同构问题,review 抓出后用户拍板
     # 修)。全部 8 模块 +1,三语文件 byte-identical(纯缓存失效,无文案变化);
-    # daily 族 24h 自愈、bazi_deep legacy 仅喂老 App,不在本批。
+    # daily 族 24h 自愈,不在本批。
     "m0_structure": 13,    # 免费:识别主线结构 + 产 structure_fingerprint
     # v3 2026-10-08 排版/内容评审收口(证据引用纪律五条):①evidence 禁机器字段名
     # (ten_god_weights/year_stem/hour_branch 等裸引四次复现,像看日志);②藏干十神
@@ -276,173 +260,14 @@ PROMPT_VERSIONS: dict[str, int] = {
     "translate": 4,
 }
 
-# ---------- 深度解析 ----------
-# 共享 header(命主 + 四柱 + 神煞 + 五行 + 喜忌 + 大运流年)
-# 三个 bazi_deep 模板(alias / _free / _paid)共用此 header
-_BAZI_DEEP_HEADER = """你是一位精通中国传统四柱八字命理的大师。请基于以下排盘数据进行深度命书解读。
 
-命主：{gender}，出生于 {city}，真太阳时 {true_solar_time}
 
-四柱：
-- 年柱：{year_gan}{year_zhi}（{year_gan_element}/{year_zhi_element}），十神 {year_shishen_gan}，藏干 {year_hide_gan}
-- 月柱：{month_gan}{month_zhi}（{month_gan_element}/{month_zhi_element}），十神 {month_shishen_gan}，藏干 {month_hide_gan}
-- 日柱：{day_gan}{day_zhi}（日主 {day_gan_element}），地支十神 {day_shishen_zhi}，藏干 {day_hide_gan}
-- 时柱：{hour_gan}{hour_zhi}（{hour_gan_element}/{hour_zhi_element}），十神 {hour_shishen_gan}，藏干 {hour_hide_gan}
 
-纳音：年 {year_nayin} / 月 {month_nayin} / 日 {day_nayin} / 时 {hour_nayin}
-命宫：{ming_gong}（{ming_gong_nayin}）
-神煞：{shensha_list}
-五行统计：{element_balance}
-日主旺衰：{day_master_strength}
-喜用五行：{favorable_elements}
-忌讳五行：{unfavorable_elements}
-调候是否触发：{tiaoshou_applied}
-当前大运：{current_luck_pillar}
-当前流年：{current_year_pillar}
-"""
 
-# alias 模板(向后兼容,对齐 bazi-app-design-doc.md:410-438)
-# 决策 B:M2 保留 module=bazi_deep 作 alias,内部生成综合版本
-# iOS M3 跟上改用 _free / _paid 后,可删此 alias
-# 2026-08-01 grill-me V2:voice 改 Medium-deep(短句节奏 + 直言 actionable)
-BAZI_DEEP_TEMPLATE = _BAZI_DEEP_HEADER + """
-写作要求（综合版本，约 300-500 字）：
-1. 围绕日主旺衰 + 喜忌 + 神煞 + 大运流年走势，给出 actionable 洞察
-2. 短句节奏：每段 2-3 句，每句尽量 <50 字，不写长句堆术语
-3. 直言不绕弯：不用"传统认为..."、"古人云..."；直接"你是..."
-4. 核心术语保留但不主动解释（日主 / 十神 / 喜忌 / 大运等术语直接用）
-5. 不确定性保留：用"倾向 / 可能 / 容易"，禁用"必 / 一定 / 肯定"
-6. **重要**：格局作为叙事概念模糊处理，用"命局呈现××倾向"，**不得**给出"正官格/偏印格"等硬性分类
-7. **重要**：喜忌已由后端确定性给出，你必须严格按后端的 favorable/unfavorable 写，不得自行推断或修改
-"""
 
-# M2 拆分:免费 2 章(对齐 MONETIZATION.md §免费/付费内容分界)
-# 章节:1. 性格底色 2. 事业方向
-# 免费内容必须真有料,让用户感知"AI 真有料"才肯买(设计哲学 §诚实)
-# 2026-08-01 grill-me V2:voice 改 Medium-deep(短句节奏 + 每段聚焦一个洞察)
-# 2026-08-31 S06:喜忌约束改条件式——喜忌为空(时辰未知/从格)时不再声称"喜忌已给出"
-# (那句话对空喜忌是谎言,LLM 会拿空值硬写),换轴指令由 render_prompt 追加的
-# BAZI_DEEP_UNKNOWN_HOUR_SUFFIX 补全
-BAZI_DEEP_FREE_TEMPLATE = _BAZI_DEEP_HEADER + """
-写作要求（免费 2 章，每章 200-300 字，总 400-600 字）：
 
-**第一章：性格底色**（200-300 字）
-围绕日主本质 + 五行倾向 + 整体命局倾向，分 3-5 段，每段 2-3 短句。
-每段聚焦一个具体 actionable 洞察。例如：日主心性、五行偏盛带来的行为模式、人际相处倾向。
 
-**第二章：事业方向**（200-300 字）
-围绕适合的职业领域 + 岗位类型 + 发展节奏，分 3-5 段，每段 2-3 短句。
-每段聚焦一个具体方向，不空泛。例如：适合的行业五行属性、岗位类型（管理 / 创作 / 执行）、节奏建议（早发 / 大器晚成）。
 
-通用要求：
-- 短句节奏：每段 2-3 句，每句尽量 <50 字，不写长句堆术语
-- 直言不绕弯：不用"传统认为..."、"古人云..."；直接"你是..."
-- 核心术语保留但不主动解释：日主 / 十神 / 喜忌 等术语直接用
-- 不确定性保留：用"倾向 / 可能 / 容易"，禁用"必 / 一定 / 肯定"
-- **重要**：格局作为叙事概念模糊处理，用"命局呈现××倾向"，**不得**给出"正官格/偏印格"等硬性分类
-- **重要**：喜忌只按后端给出的写——上下文喜忌非空时，严格按后端的 favorable/unfavorable 展开，不得自行推断或修改；上下文喜忌为空时，不谈喜忌，改以日主与已知柱位的十神结构为叙事轴
-"""
-
-# M2 拆分:付费 8 章(需 entitlement 才能调用)
-# 章节(2026-08-15 晚重构,参考传统命书框架,用户拍板):
-#   1.命盘 2.日元 3.五行 4.格局倾向 5.事业与财富 6.婚姻感情 7.学习成长 8.身体健康
-# 具体领域预测是用户付费动力(MONETIZATION.md §决策汇总)
-# 2026-08-01 grill-me V2:voice 改 Medium-deep(短句节奏 + 每段聚焦一个洞察)
-# 2026-08-14 加「十神结构与命局主线」章(v2→v3);08-15 加 v1 叙事 3 章(v3→v4);
-# 08-15 晚按命书 8 章框架重构拆并(9 章→8 章:十神结构并入命盘,财运+事业+晚运
-# 并入事业与财富,爱情+六亲并入婚姻感情,天赋/高低配并入学习成长,格局章按
-# 「格局倾向」模糊叙事红线处理),prompt_version 4→5
-BAZI_DEEP_PAID_TEMPLATE = _BAZI_DEEP_HEADER + """
-写作要求（付费 8 章，每章 200-300 字，总 1600-2400 字）：
-
-**第一章：命盘**（200-300 字）
-以命书口吻总览全局：年月日时四柱与十神透藏的排布格局，十神主线三层（主导 / 次要 / 潜伏，点名柱位与藏干依据），核心循环（哪两个十神 A→B→A，靠什么驱动、在哪里损耗）。分 3-5 段，每段 2-3 短句。
-末段用一句「命局呈现××结构倾向」收束并引出后文（不给格局硬分类）。
-
-**第二章：日元**（200-300 字）
-日主五行的本质与心性（阴阳属性带来的性情底色）+ 旺衰强弱（按排盘数据结论，点到得令 / 得地 / 得势）+ 由此而来的行为习惯与能量节奏。分 3-5 段，落到具体场景，不堆形容词。
-
-**第三章：五行**（200-300 字）
-五行分布（哪个偏旺、哪个偏衰，对应到柱位）+ 喜忌（严格按后端给出的 favorable / unfavorable 写，不得自行推断或修改）+ 调候需求与身心节奏的影响。分 3-5 段，每段 2-3 短句。
-
-**第四章：格局倾向**（200-300 字）
-只做模糊叙事：用结构类型概括命局运转方式（如"流通顺畅型""身强担财型""食伤泄秀型"等倾向表述），点明这种倾向的长处与代价。分 3-5 段。
-**禁止**出现"正官格 / 偏印格 / 七杀格"等硬分类名词，统一用"命局呈现××倾向"。
-
-**第五章：事业与财富**（200-300 字）
-事业方向（行业五行匹配 / 岗位类型 / 发展节奏）+ 正财偏财倾向与求财方式 + 富贵层级 + 关键流年窗口（结合大运流年点名年份）+ 最怕的工作环境（一句失效机制）。末段晚运趋势（哪步大运换轨、晚年安顿方向）。分 3-5 段，每段聚焦一个具体洞察。
-
-**第六章：婚姻感情**（200-300 字）
-婚姻方向 + 配偶特征（配偶星 + 配偶宫）+ 婚期窗口 + 相处模式与磨合点；六亲缘（父母 / 兄弟 / 子女）以关系视角各点到一段，给相处建议。分 3-5 段。
-
-**第七章：学习成长**（200-300 字）
-最自然、不费力的天赋能力（写具体行为场景，区分天生 / 环境训练出来的）+ 同一个自己高低配表现的分界变量（点最关键的一个，如高质量输入 / 自我觉察）+ 可执行的充电方式。这是"怎么变得更好"的一章。分 3-5 段。
-
-**第八章：身体健康**（200-300 字）
-体质倾向（五行偏盛偏衰对应）+ 需要注意的部位 + 调候建议 + 作息与运动方向。写到具体可执行，不停留在"注意身体"。分 3-5 段。
-
-通用要求：
-- 短句节奏：每段 2-3 句，每句尽量 <50 字，不写长句堆术语
-- 直言不绕弯，不堆 5+ 字术语链（"伤官见官" 需拆开或换说法）
-- 核心术语保留但不主动解释
-- 不确定性保留：用"倾向 / 可能 / 容易"，禁用"必 / 一定 / 肯定"
-- **重要**：格局作为叙事概念模糊处理，用"命局呈现××倾向"，**不得**给出"正官格/偏印格"等硬性分类
-- **重要**：喜忌已由后端确定性给出，你必须严格按后端的 favorable/unfavorable 写，不得自行推断或修改
-"""
-
-# 从格诚实降级约束段(day_master_strength == "special_pattern" 时追加)
-# M2 拆分后三个 bazi_deep module(alias / _free / _paid)共用此 suffix。
-# T1c(2026-09-22)起 prod 走文件 prompts/{language}/_special_pattern_suffix_v{version}.md
-# (zh 文件与本常量 byte-identical);常量保留作 tests 断言锚点(M0-M7 模板同款口径)。
-BAZI_DEEP_SPECIAL_PATTERN_SUFFIX = """
-**本命盘呈现从格特征，喜忌结论留空。请诚实告知用户：当前未下硬性喜忌结论，避免编造扶抑法喜忌。
-可围绕命局呈现的从格倾向（如专旺/从强/从弱等）做叙事性描述，但不得给出确定性的"宜×忌×"结论。**
-"""
-
-# 时辰未知诚实降级约束段(day_master_strength == "unknown_hour" 时追加,S06)
-# 免费内容照给但换轴:日主×三柱结构,不谈喜忌(docs/时辰未知设计决策.md D5「降级可讲」)
-# 只挂 bazi_deep / bazi_deep_free(免费面);bazi_deep_paid 不挂:
-# 无时辰用户在 iOS 付费墙即被拦(S07),付费模板不加无意义分支
-BAZI_DEEP_UNKNOWN_HOUR_SUFFIX = """
-**本命盘出生时辰未知，时柱与喜忌均不可用。请诚实告知用户：时辰未知，喜忌与时柱分析需要准确出生时刻。**
-叙事一律以日主为轴，围绕年柱 / 月柱 / 日柱三柱的十神结构与五行分布如实展开；
-排盘数据中的时柱一栏（干支 / 十神 / 藏干 / 纳音）一律不作为叙事依据，**不得**编造或暗示任何时柱影响；
-喜忌未判定，**不得**推断或编造喜忌结论（不出现"宜×忌×"类表述）。
-"""
-
-# 同上,英文版(S06 修订 2026-09-01)。与 special_pattern 的「非中文 raise」
-# 先例**有意不同**:special_pattern 是罕见命局,拿 raise 当占位可接受;
-# unknown_hour 是本功能刻意制造并主动引导的常态,非中文用户 raise = 硬报错
-# 而非降级解读。zh/en 同机制双常量;未来注册新语言需同步补对应版本。
-BAZI_DEEP_UNKNOWN_HOUR_SUFFIX_EN = """
-**The birth hour of this chart is unknown, so the hour pillar and favorable/unfavorable
-element conclusions are unavailable. Honestly tell the user: the birth hour is unknown,
-and hour-pillar / favorable-element analysis requires an accurate birth time.**
-Anchor the reading on the day master: narrate strictly from the ten-god structure and
-elemental distribution of the year / month / day pillars.
-Never use the hour-pillar row of the chart data (stems / branches / hidden stems / nayin)
-as a narrative basis, and never fabricate or imply any hour-pillar influence.
-Favorable/unfavorable elements are undetermined: never infer or invent them
-(no "favor X / avoid Y" statements).
-"""
-
-# 同上,zh-Hant 版(S2,i18n-zh-hant-plan.md D5)。干支/藏干的"干"为天干义,
-# 维持"干"字形(与术语表口径一致);未来注册新语言需同步补对应版本,
-# _UNKNOWN_HOUR_SUFFIXES 显式映射缺语言时抛 KeyError,不静默回落其他语言。
-BAZI_DEEP_UNKNOWN_HOUR_SUFFIX_ZH_HANT = """
-**本命盤出生時辰未知，時柱與喜忌均不可用。請誠實告知用戶：時辰未知，喜忌與時柱分析需要準確出生時刻。**
-敘事一律以日主為軸，圍繞年柱 / 月柱 / 日柱三柱的十神結構與五行分佈如實展開；
-排盤數據中的時柱一欄（干支 / 十神 / 藏干 / 納音）一律不作為敘事依據，**不得**編造或暗示任何時柱影響；
-喜忌未判定，**不得**推斷或編造喜忌結論（不出現"宜×忌×"類表述）。
-"""
-
-# unknown_hour suffix 的语言映射(显式注册;见各常量注释——新语言必须补常量,
-# 缺语言 KeyError 显式暴露,不静默回落英文)
-_UNKNOWN_HOUR_SUFFIXES: dict[str, str] = {
-    "zh": BAZI_DEEP_UNKNOWN_HOUR_SUFFIX,
-    "zh-hant": BAZI_DEEP_UNKNOWN_HOUR_SUFFIX_ZH_HANT,
-    "en": BAZI_DEEP_UNKNOWN_HOUR_SUFFIX_EN,
-}
 
 # ---------- 合盘 ----------
 # 对齐 bazi-app-design-doc.md:440-468 + 2026-08-01 grill-me V2 voice 改 Medium
@@ -452,27 +277,6 @@ _UNKNOWN_HOUR_SUFFIXES: dict[str, str] = {
 # alias `compatibility` 供老 iOS,内容冻结在 v3(含「A 盘/B 盘」字样,老客户端
 # context 无名字字段,新 header 会 KeyError),独立 legacy header。
 
-# alias(老 iOS)专用 header:v3 内容冻结,不随 v4 演化
-_COMPATIBILITY_LEGACY_HEADER = """你是一位精通八字合婚/合盘的大师。请基于以下两人命盘进行 {context_label} 合盘解读。
-
-A 盘（{gender_a}，{city_a}，{birth_a}）：日主 {day_master_a}，{day_master_strength_a}，喜 {favorable_a}
-- 年柱：{year_a} 月柱：{month_a} 日柱：{day_a} 时柱：{hour_a}
-- 五行：{element_balance_a}
-
-B 盘（{gender_b}，{city_b}，{birth_b}）：日主 {day_master_b}，{day_master_strength_b}，喜 {favorable_b}
-- 年柱：{year_b} 月柱：{month_b} 日柱：{day_b} 时柱：{hour_b}
-- 五行：{element_balance_b}
-
-定性评估（后端已给，你负责展开）：
-- 五行互补：{five_elements_assessment}
-- 日主关系：{day_master_relation}
-- 生肖匹配：{zodiac_match}
-- 地支合冲：{branch_harmony}
-
-流年同步性（未来 3 年）：
-{synced_fortune_table}
-
-"""
 
 # v4 header(2026-09-27 名字化):现役 _free/_paid 共用;name_a/name_b 为可选
 # 扩展字段(render_prompt setdefault 兜底 "A"/"B",老客户端兼容)
@@ -497,42 +301,6 @@ _COMPATIBILITY_HEADER = """你是一位精通八字合婚/合盘的大师。请�
 
 """
 
-# alias 模板(向后兼容老客户端,对齐 BAZI_DEEP_TEMPLATE 模式)
-# M4 拆分后 iOS 改用 _free / _paid,此 alias 可后续删除
-# v4(2026-09-27)起内容冻结在 v3(legacy header + 6 章老文案),不随现役模板演化
-COMPATIBILITY_TEMPLATE = _COMPATIBILITY_LEGACY_HEADER + """写作要求（6 章，每章 200-300 字，总 1200-1800 字）：
-
-**第一章：基础相处模式**（200-300 字）
-两人日常互动的基调。分 3-5 段，每段一个相处场景洞察。
-
-**第二章：互补与冲突总览**（200-300 字）
-五行互补 + 日主关系 + 地支合冲的具体表现。分 3-5 段。
-
-**第三章：五行共振**（200-300 字）
-两人五行的生克共振：谁给谁补喜神、谁的旺相消耗对方、日主生克链路，
-以及这些共振在两人互动中的体现。分 3-5 段，每段 2-3 短句。
-每段聚焦一个具体共振点（滋养点 / 张力点 / 时间维度的稳定性）。
-不预设关系类型（婚恋/友谊/合作），聚焦能量互动本身。
-
-**第四章：合作事业**（200-300 字）
-事业 / 工作合作的契合度 + 协作建议。分 3-5 段。
-聚焦公共目标层面的协作（涵盖夫妻共业/朋友共谋/合伙人共事），不写具体关系预设。
-
-**第五章：财运合拍**（200-300 字）
-金钱观契合度 + 共同财运趋势。分 3-5 段。
-
-**第六章：流年同步**（200-300 字）
-未来 3 年流年同步性，每年一段，指出同步走强 / 走弱的窗口。
-
-通用要求：
-- 叙事用「两人」而非「情侣/夫妻/朋友/合伙人」；不预设关系类型（婚恋/友谊/合作/亲情）
-- 短句节奏：每段 2-3 句，每句尽量 <50 字，不写长句堆术语
-- 直言不绕弯，不堆 5+ 字术语链
-- 围绕 {context_label} 维度展开
-- 流年同步：指出同步进好运 / 坏运的年份
-- **绝对禁忌**：不得给出"必成 / 必分 / 必破财"等绝对结论
-- 不确定性保留：用"倾向 / 可能 / 容易"，禁用"必 / 一定 / 肯定"
-"""
 
 # M4 拆分:免费 2 章(对齐 MONETIZATION.md §合盘 §免费/付费内容分界)
 # 章节:1. 基础相处模式 2. 互补与冲突总览
@@ -616,9 +384,9 @@ COMPATIBILITY_PAID_TEMPLATE = _COMPATIBILITY_HEADER + """写作要求（付费 4
 # v3(S09):喜忌约束改条件式(喜忌为空——从格/时辰未知——不再声称"喜忌已给出");
 # 时辰未知降级变体 daily_fortune_unknown_hour_v{version}.md(zh/en 双语,
 # 日柱×流日为轴,数据块无喜忌栏/12 时辰段),由 render_prompt 按 context 切换。
-# 后续 Slice 2/3/4 同步迁移 bazi_deep / compatibility 系列
-# → T1a(2026-09-22)已迁 compatibility_free/paid;alias 4 个(bazi_deep×3 +
-#   compatibility)留 _LEGACY_TEMPLATES 待用户确认老版本下线后处置。
+# T1a(2026-09-22)已迁 compatibility_free/paid;alias 4 个遗留模块
+#   (bazi_deep×3 + compatibility)已于 TASK-30.6(2026-12-02)删除——
+#   App 未上线无外部调用方,promo 侧冻结于 tmp/promo-site/legacy_prompts.py。
 
 # ---------- v1 prompt 系统(Stage 5,设计源 bazi-prompt-system-v1.md)----------
 # 双轨保留:老 7 module 不动,本段是新 v1 系统的 8 个 module
@@ -1094,45 +862,12 @@ leverage(M6 杠杆点): {leverage}
 # 与 api/interpret.py 的合盘后置处理(A/B 替换 + 干支观测)共用此单一事实源,
 # 防两处字面量漂移(新增合盘变体时只改这里)。
 COMPATIBILITY_MODULES: frozenset[str] = frozenset({
-    "compatibility", "compatibility_free", "compatibility_paid",
+    "compatibility_free", "compatibility_paid",
 })
 
-# Slice 1 i18n 改造:_TEMPLATES → _LEGACY_TEMPLATES;T1a(2026-09-22)现役 10 模块
-# (M0-M7 + compatibility_free/paid)已 byte-identical 迁移到外部 Markdown 文件
-# (prompts/zh/{module}_v{version}.md,sha256 前后相等见迁移 commit)。
-# 此 dict 只剩 alias 4 个(bazi_deep×3 + compatibility,向后兼容老 App,
-# 是否文件化等用户确认老版本下线)。
-# _load_template 加载失败时,中文 fallback 到此 dict;英文显式抛错(避免英文 prompt 误用中文)。
-# 注:M0-M7 / compatibility_free/paid 的模板常量保留定义——tests 以常量为
-# 内容断言锚点(篇幅约束等),且与文件 byte-identical(tests 断言)。
-_LEGACY_TEMPLATES: dict[str, str] = {
-    "bazi_deep": BAZI_DEEP_TEMPLATE,
-    "bazi_deep_free": BAZI_DEEP_FREE_TEMPLATE,
-    "bazi_deep_paid": BAZI_DEEP_PAID_TEMPLATE,
-    "compatibility": COMPATIBILITY_TEMPLATE,
-}
 
-# 各 module 必填字段清单(渲染前 validate_context 逐项检查)
-# 注:bazi_deep / bazi_deep_free / bazi_deep_paid 共用同一份字段清单(共享 header)
-_BAZI_DEEP_REQUIRED_FIELDS = [
-    "gender", "city", "true_solar_time",
-    "year_gan", "year_zhi", "year_gan_element", "year_zhi_element",
-    "year_shishen_gan", "year_hide_gan",
-    "month_gan", "month_zhi", "month_gan_element", "month_zhi_element",
-    "month_shishen_gan", "month_hide_gan",
-    "day_gan", "day_zhi", "day_gan_element", "day_shishen_zhi", "day_hide_gan",
-    "hour_gan", "hour_zhi", "hour_gan_element", "hour_zhi_element",
-    "hour_shishen_gan", "hour_hide_gan",
-    "year_nayin", "month_nayin", "day_nayin", "hour_nayin",
-    "ming_gong", "ming_gong_nayin",
-    "shensha_list", "element_balance",
-    "day_master_strength",
-    "favorable_elements", "unfavorable_elements",
-    "tiaoshou_applied",
-    "current_luck_pillar", "current_year_pillar",
-]
 
-# 注:compatibility / compatibility_free / compatibility_paid 共用同一份字段清单(共享 header)
+# 注:compatibility_free / compatibility_paid 共用同一份字段清单(共享 header)
 _COMPATIBILITY_REQUIRED_FIELDS = [
     "context_label",
     "gender_a", "city_a", "birth_a", "day_master_a",
@@ -1172,10 +907,6 @@ _DAILY_FORTUNE_KNOWN_HOUR_ONLY_FIELDS: tuple[str, ...] = (
 )
 
 REQUIRED_FIELDS: dict[str, list[str]] = {
-    "bazi_deep": _BAZI_DEEP_REQUIRED_FIELDS,
-    "bazi_deep_free": _BAZI_DEEP_REQUIRED_FIELDS,
-    "bazi_deep_paid": _BAZI_DEEP_REQUIRED_FIELDS,
-    "compatibility": _COMPATIBILITY_REQUIRED_FIELDS,
     "compatibility_free": _COMPATIBILITY_REQUIRED_FIELDS,
     "compatibility_paid": _COMPATIBILITY_REQUIRED_FIELDS,
     "daily_fortune": _DAILY_FORTUNE_REQUIRED_FIELDS,
@@ -1384,39 +1115,23 @@ def _load_template(module: str, language: str, version: int) -> str:
 
     i18n 决策 4(方案 B):模板存外部 Markdown 文件,按 (module, language, version) 寻址。
 
-    fallback 策略(严格区分 zh / 非 zh):
-    - 优先读 prompts/{language}/{module}_v{version}.md
-    - 中文(zh)文件不存在时,fallback 到 _LEGACY_TEMPLATES[module](T1a 后此表
-      仅剩 alias 4 个:bazi_deep×3 + compatibility,向后兼容老 App),log warning
-    - 非中文(如 en)文件不存在时,**显式抛 FileNotFoundError**(绝不静默 fallback
-      到中文,避免英文 prompt 误用中文模板)
+    文件不存在时**显式抛 FileNotFoundError**(绝不静默 fallback 到另一语言,
+    避免英文 prompt 误用中文模板;遗留 alias 的 zh 内联回落已随模块删除)。
 
     Args:
-        module: 7 module 之一
-        language: "zh" / "en"(未来扩展)
+        module: 注册到 PROMPT_VERSIONS 的任一 module
+        language: "zh" / "zh-hant" / "en"
         version: prompt_version 数字
 
     Returns:
         模板字符串(含 {xxx} 占位符,由 str.format_map 填充)
 
     Raises:
-        FileNotFoundError: 模板文件缺失且无法 fallback
+        FileNotFoundError: 模板文件缺失
     """
     primary_path = PROMPTS_DIR / language / f"{module}_v{version}.md"
     if primary_path.exists():
         return primary_path.read_text(encoding="utf-8")
-
-    # 文件不存在时的处理
-    if language == "zh" and module in _LEGACY_TEMPLATES:
-        # 中文 fallback 到硬编码常量(Slice 1 阶段过渡,等 Slice 2/3/4 迁移)
-        logger.warning(
-            "prompt 模板 module=%s v%s 缺 zh 文件版,fallback 到 _LEGACY_TEMPLATES"
-            "(后续 slice 迁移到 prompts/zh/)",
-            module, version,
-        )
-        return _LEGACY_TEMPLATES[module]
-
-    # 非中文或缺中文硬编码 → 显式抛错(避免英文 prompt 误用中文)
     raise FileNotFoundError(
         f"prompt 模板缺失: module={module!r} language={language!r} version=v{version}"
         f"(需在 prompts/{language}/{module}_v{version}.md 补齐)"
@@ -1434,13 +1149,6 @@ def render_prompt(
     可能落在早于当前版本的键下,须按行自身存储的版本重渲染才能逐字复原其
     prompt_hash;默认 None = 当前版本(全部既有调用方行为不变)。
 
-    bazi_deep 系列(alias / _free / _paid)命中 day_master_strength ==
-    "special_pattern" 时追加从格诚实降级约束段(T1c 文件化:
-    prompts/{language}/_special_pattern_suffix_v{version}.md,缺文件显式
-    FileNotFoundError);
-    命中 "unknown_hour"(时辰未知,S01 引擎输出)时对 alias / _free 追加
-    时辰未知降级约束段(**zh/en 双常量按 language 选,均不 raise**,S06
-    2026-09-01 修订)——付费 module 不加(iOS S07 付费墙已拦,无意义分支);
     daily_fortune 命中 "unknown_hour" 时**整体切换**到降级模板变体
     daily_fortune_unknown_hour_v{version}.md(S09:日柱×流日为轴,数据块
     无喜忌栏/12 时辰段——数据不进 prompt,不是靠指令压制;变体与主模板
@@ -1451,8 +1159,8 @@ def render_prompt(
     等)与老模板共用同一渲染路径,无需分流。
 
     Args:
-        module: 注册到 PROMPT_VERSIONS 的任一 module(现役模板文件化于
-            prompts/{language}/,alias 4 个 zh 走 _LEGACY_TEMPLATES fallback)
+        module: 注册到 PROMPT_VERSIONS 的任一 module(模板文件化于
+            prompts/{language}/)
         context: prompt 渲染负载(必须含 REQUIRED_FIELDS[module] 所有字段)
         language: 目标语言代码(默认 "zh" 向后兼容;i18n 决策 9)
 
@@ -1495,36 +1203,4 @@ def render_prompt(
         template = _load_template(module, language, version)
     # str.format_map 用 _StrictFormatDict:即使 validate_context 漏了某个字段
     # (模板有占位符但 REQUIRED_FIELDS 没列),也会抛清晰 KeyError 而非静默填空
-    rendered = template.format_map(_StrictFormatDict(context))
-
-    # 从格诚实降级(bazi_deep 系列三个 module 共用同一份 suffix)。
-    # T1c 文件化:prompts/{language}/_special_pattern_suffix_v{version}.md
-    # (zh = 原 BAZI_DEEP_SPECIAL_PATTERN_SUFFIX byte-identical,en 新译)。
-    # 原非 zh 显式 raise 移除——缺文件时 _load_template 自然 FileNotFoundError,
-    # 错误显式传播不变;alias module 现无 en 主模板,非 zh 请求会先在主模板处 500,
-    # suffix 的 en 文件为后续 alias 补 en / T3 zh-hant 预置。
-    if (module in ("bazi_deep", "bazi_deep_free", "bazi_deep_paid")
-            and context.get("day_master_strength") == "special_pattern"):
-        rendered = rendered + _load_template(
-            "_special_pattern_suffix", language, version)
-
-    # 时辰未知诚实降级(S06):只挂免费面 module(alias + _free)。
-    # bazi_deep_paid 不挂——无时辰用户在 iOS 付费墙即被拦(S07),
-    # 到不了付费内容,付费模板不加无意义分支(slice 拍板)。
-    # zh / zh-hant / en 多常量同机制渲染(S06 修订 2026-09-01;S2 加 zh-hant):
-    # unknown_hour 是本功能刻意制造的常态,非中文**不得 raise**(与上方
-    # special_pattern 的既有债有意不同——那是罕见命局的临时占位)。
-    # _UNKNOWN_HOUR_SUFFIXES 显式映射:未来注册新语言时补常量,缺语言
-    # KeyError 显式暴露,不静默回落英文。
-    if (module in ("bazi_deep", "bazi_deep_free")
-            and context.get("day_master_strength") == "unknown_hour"):
-        try:
-            suffix = _UNKNOWN_HOUR_SUFFIXES[language]
-        except KeyError:
-            raise KeyError(
-                f"unknown_hour 降级 suffix 未注册语言 {language!r}"
-                f"(需补 BAZI_DEEP_UNKNOWN_HOUR_SUFFIX_* 常量并登记"
-                f"_UNKNOWN_HOUR_SUFFIXES,不静默回落其他语言)") from None
-        rendered = rendered + suffix
-
-    return rendered
+    return template.format_map(_StrictFormatDict(context))

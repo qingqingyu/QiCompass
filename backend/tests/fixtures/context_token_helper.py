@@ -12,7 +12,6 @@ import json
 from app.context_binding import (
     _COMPAT_BIND_FIELDS,
     _DAILY_BIND_FIELDS,
-    _DEEP_BIND_FIELDS,
     issue_token,
 )
 
@@ -30,10 +29,6 @@ def token_for_context(
         return issue_token(
             content_hash=content_hash, family="v1",
             fields={"chart": json.loads(context["chart"])})
-    if module.startswith("bazi_deep"):
-        return issue_token(
-            content_hash=content_hash, family="deep",
-            fields={k: context.get(k) for k in _DEEP_BIND_FIELDS})
     if module.startswith("compatibility"):
         return issue_token(
             content_hash=content_hash, family="compat",

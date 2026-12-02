@@ -150,8 +150,6 @@ def verify_token(
 # m7_manual 无 chart 字段(基于 M1-M6 结论),退化为「签名 + hash + 族」校验
 # (仍要求攻击者取得该盘的合法签发;其 prompt 注入面由长度上限兜底)。
 _MODULE_FAMILY: dict[str, str] = {
-    "bazi_deep": "deep", "bazi_deep_free": "deep", "bazi_deep_paid": "deep",
-    "compatibility": "compat",
     "compatibility_free": "compat", "compatibility_paid": "compat",
     "daily_fortune": "daily",
     # 问事(S4b 2026-10-25):上下文=命盘+今日,正是 daily 族绑的两维
@@ -163,126 +161,11 @@ _MODULE_FAMILY: dict[str, str] = {
 }
 
 
-# ---------- deep 族:bazi_deep 家族 context 核心字段 ----------
-
-# = _BAZI_DEEP_REQUIRED_FIELDS 去掉 gender / city / true_solar_time
-# (设备/用户相关,签发时不可复现;镜像 PromptContextBuilder.build)
-_DEEP_BIND_FIELDS: tuple[str, ...] = (
-    "year_gan", "year_zhi", "year_gan_element", "year_zhi_element",
-    "year_shishen_gan", "year_hide_gan",
-    "month_gan", "month_zhi", "month_gan_element", "month_zhi_element",
-    "month_shishen_gan", "month_hide_gan",
-    "day_gan", "day_zhi", "day_gan_element", "day_shishen_zhi",
-    "day_hide_gan",
-    "hour_gan", "hour_zhi", "hour_gan_element", "hour_zhi_element",
-    "hour_shishen_gan", "hour_hide_gan",
-    "year_nayin", "month_nayin", "day_nayin", "hour_nayin",
-    "ming_gong", "ming_gong_nayin",
-    "shensha_list", "element_balance",
-    "day_master_strength", "favorable_elements", "unfavorable_elements",
-    "tiaoshou_applied", "current_luck_pillar", "current_year_pillar",
-)
 
 
 def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
     p = pillars.get(pos)
     return p if isinstance(p, dict) else None
-
-
-def _deep_fields(result: dict) -> dict[str, Any]:
-    """从引擎 snapshot 镜像 iOS PromptContextBuilder.build 的绑定字段。
-
-    镜像规则(与 Swift 端逐条对应,漂移由 round-trip 测试锁定):
-    - 柱缺失(时辰未知/歧义)→ 占位「时辰未知」;day 无 zhi_element/shishen_gan
-      维度(与 REQUIRED_FIELDS 一致)
-    - hide_gan / day_shishen_zhi: ", ".join
-    - gan/zhi_element: EN2ZH 英文→中文
-    - shensha_list: 空 → 「无」;否则 「、」join「名(柱)」
-    - element_balance: 「木:x 火:x 土:x 金:x 水:x」
-    - day_master_strength: None → "special_pattern"(从格诚实降级口径)
-    - favorable/unfavorable: ", ".join(空列表 → 空串)
-    - current_luck_pillar: None → 「未排」;current_year_pilar 同
-    """
-    ph = _HOUR_UNKNOWN_PLACEHOLDER
-    pillars = result["pillars"]
-
-    def _gan(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["gan"] if p else ph
-
-    def _zhi(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["zhi"] if p else ph
-
-    def _element(pos: str, key: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return EN2ZH[p[key]] if p else ph
-
-    def _shishen_gan(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["shishen_gan"] if p else ph
-
-    def _hide_gan(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return ", ".join(p["hide_gan"]) if p else ph
-
-    def _day_shishen_zhi() -> str:
-        p = _pillar_or_none(pillars, "day")
-        return ", ".join(p["shishen_zhi"]) if p else ph
-
-    def _nayin(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["nayin"] if p else ph
-
-    shensha = result.get("shensha") or []
-    shensha_list = (
-        "无" if not shensha
-        else "、".join(f'{s["name"]}({s["position"]})' for s in shensha)
-    )
-    eb = result["element_balance"]
-    clp = result.get("current_luck_pillar")
-    strength = result.get("day_master_strength")
-
-    fields: dict[str, Any] = {
-        "year_gan": _gan("year"), "year_zhi": _zhi("year"),
-        "year_gan_element": _element("year", "gan_element"),
-        "year_zhi_element": _element("year", "zhi_element"),
-        "year_shishen_gan": _shishen_gan("year"),
-        "year_hide_gan": _hide_gan("year"),
-        "month_gan": _gan("month"), "month_zhi": _zhi("month"),
-        "month_gan_element": _element("month", "gan_element"),
-        "month_zhi_element": _element("month", "zhi_element"),
-        "month_shishen_gan": _shishen_gan("month"),
-        "month_hide_gan": _hide_gan("month"),
-        "day_gan": _gan("day"), "day_zhi": _zhi("day"),
-        "day_gan_element": _element("day", "gan_element"),
-        "day_shishen_zhi": _day_shishen_zhi(),
-        "day_hide_gan": _hide_gan("day"),
-        "hour_gan": _gan("hour"), "hour_zhi": _zhi("hour"),
-        "hour_gan_element": _element("hour", "gan_element"),
-        "hour_zhi_element": _element("hour", "zhi_element"),
-        "hour_shishen_gan": _shishen_gan("hour"),
-        "hour_hide_gan": _hide_gan("hour"),
-        "year_nayin": _nayin("year"), "month_nayin": _nayin("month"),
-        "day_nayin": _nayin("day"), "hour_nayin": _nayin("hour"),
-        "ming_gong": result["ming_gong"]["gan_zhi"],
-        "ming_gong_nayin": result["ming_gong"]["nayin"],
-        "shensha_list": shensha_list,
-        "element_balance": (
-            f"木:{eb['wood']} 火:{eb['fire']} 土:{eb['earth']}"
-            f" 金:{eb['metal']} 水:{eb['water']}"
-        ),
-        "day_master_strength": strength if strength else "special_pattern",
-        "favorable_elements": ", ".join(result.get("favorable_elements") or []),
-        "unfavorable_elements": ", ".join(
-            result.get("unfavorable_elements") or []),
-        "tiaoshou_applied": bool(result.get("tiaoshou_applied")),
-        "current_luck_pillar": clp["gan_zhi"] if clp else "未排",
-        "current_year_pillar": result.get("current_year_pillar") or "未排",
-    }
-    assert set(fields) == set(_DEEP_BIND_FIELDS), (
-        "_deep_fields 与 _DEEP_BIND_FIELDS 漂移(提取/签发不一致 = 验签必炸)")
-    return fields
 
 
 # ---------- v1 族:M0-M7 的 chart JSON ----------
@@ -673,8 +556,7 @@ def verify_interpret_context(
         return
 
     bind = (
-        _DEEP_BIND_FIELDS if family == "deep"
-        else _COMPAT_BIND_FIELDS if family == "compat"
+        _COMPAT_BIND_FIELDS if family == "compat"
         else _DAILY_BIND_FIELDS
     )
     extracted = {name: context.get(name) for name in bind}
@@ -692,15 +574,13 @@ def verify_interpret_context(
 
 
 def build_chart_tokens(result: dict) -> dict[str, str]:
-    """/api/bazi/calculate 签发:deep + v1 + payload 三族 token。
+    """/api/bazi/calculate 签发:payload + v1 两族 token。
 
     v1 族对时辰未知/数据缺失盘不签发(iOS 端同场景显式抛错,v1 链不可达);
     客户端对老快照无 token 的迁移:重跑 calculate 即可(确定性,同 hash)。
     """
     h = result["content_hash"]
     tokens = {
-        "deep": issue_token(
-            content_hash=h, family="deep", fields=_deep_fields(result)),
         "payload": issue_token(
             content_hash=h, family="payload", fields=payload_fields(result)),
     }

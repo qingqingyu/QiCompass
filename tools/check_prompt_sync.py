@@ -80,7 +80,7 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
     from app.engine.daily_fortune import compute_daily_fortune
     from app.models.compatibility import CompatibilityRequest
     from app.models.daily_fortune import ChartPayload
-    from context_builder import build_bazi_context, build_compat_context, build_daily_context
+    from context_builder import build_compat_context, build_daily_context
 
     def to_payload(chart: dict) -> ChartPayload:
         p = chart["pillars"]
@@ -109,8 +109,6 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
         birth=birth_b, gender="female", longitude=121.47, zi_hour_rule="zi_next_day",
     )
 
-    bazi_keys = set(build_bazi_context(chart_a, birth_a, "male", 116.41, city="北京"))
-
     compat_resp = compute_compatibility(req=CompatibilityRequest(
         person_a_hash=chart_a["content_hash"],
         person_b_hash=chart_b["content_hash"],
@@ -133,7 +131,6 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
     daily_keys = set(build_daily_context(chart_a, daily_resp, target))
 
     return {
-        "bazi_deep": bazi_keys,
         "compatibility": compat_keys,
         "daily_fortune": daily_keys,
     }
@@ -191,7 +188,8 @@ def main() -> int:
 
     ios_builders = {
         # module 组(取 paid 代表;free/paid 同一份字段清单) → Swift 提取
-        "bazi_deep": swift_keys(pb, "static func build(", "static func buildV1ChartJSON"),
+        # (bazi_deep 组已随遗留模块删除,TASK-30.6;深度解析的 builder 键
+        #  仍被 v1 ②③ 与 context_binding 镜像测试覆盖)
         "compatibility": swift_keys(pc, "static func buildCompatibility"),
         "daily_fortune": swift_keys(pb, "static func buildDailyFortune("),
     }

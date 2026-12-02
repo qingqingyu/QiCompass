@@ -283,8 +283,8 @@ def _validate_daily_fortune_json(module: str, interpretation: str) -> None:
 
 # ---------- 合盘后置处理(2026-09-27:名字化 + 干支接地观测)----------
 
-# A/B 代号替换覆盖的 module(alias + M4 拆分;老 iOS alias 请求无名字 →
-# setdefault 兜底 "A"/"B",替换退化为恒等,无害)。
+# A/B 代号替换覆盖的 module(M4 拆分;请求无名字 → setdefault 兜底
+# "A"/"B",替换退化为恒等,无害)。
 # 单一事实源 = prompts.COMPATIBILITY_MODULES,与 render_prompt 名字兜底共用。
 _COMPAT_POSTPROCESS_MODULES: frozenset[str] = COMPATIBILITY_MODULES
 
@@ -1078,8 +1078,9 @@ async def interpret(
     # 2.5 Entitlement 检查(仅 PAID_MODULES;MONETIZATION.md M2 越狱保护核心防线)
     # 越狱设备绕过 iOS UI 直调 /api/interpret 付费 module → 此处拦下;
     # base module 映射(entitlement_base_module 单一事实源):
-    # bazi_deep_paid / v1 m2-m7 → "bazi_deep"(单 SKU 解锁该盘全部深度付费内容)
-    # compatibility_paid / compatibility alias → "compatibility"
+    # v1 m2-m7 → "bazi_deep"(单 SKU 解锁该盘全部深度付费内容;
+    #                 bazi_deep_paid 遗留模块已删,权益名沿用)
+    # compatibility_paid → "compatibility"
     # 2026-08-23 修复:v1 m2-m7 此前按原名查 entitlement,而 iOS redeem 恒写
     # "bazi_deep" → 已购用户点 M2-M7 也 403(跨层断链),统一映射后闭合
     entitlement = await _require_entitlement(
@@ -1750,7 +1751,7 @@ _SOURCE_INTERPRETATION_CHAR_LIMITS: Final[dict[str, int]] = {
     "en": int(AI_MAX_OUTPUT_TOKENS * 4),
 }
 
-# 翻译端点的合盘后置处理范围(不含 alias:白名单 TRANSLATE_MODULES 已排除)
+# 翻译端点的合盘后置处理范围(白名单 TRANSLATE_MODULES 已排除其余)
 _TRANSLATE_COMPAT_MODULES: Final[frozenset[str]] = frozenset({
     "compatibility_free", "compatibility_paid",
 })

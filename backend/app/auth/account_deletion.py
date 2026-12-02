@@ -38,7 +38,7 @@ DELETED_SENTINEL = "deleted"
 # 是刻意的独立清单——删除 SQL 不 import prompts(引擎层),漂移由
 # test_compat_module_names_match_prompts 锁定)
 _COMPAT_MODULES_FOR_DELETION = (
-    "compatibility", "compatibility_free", "compatibility_paid",
+    "compatibility_free", "compatibility_paid",
 )
 
 

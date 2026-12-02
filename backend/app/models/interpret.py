@@ -3,8 +3,7 @@
 契约对齐最终方案 §3 + MONETIZATION.md(M2 拆分)+ v1 prompt 系统(M0-M7):
 - content_hash 提升为顶层必填(设计文档 :209 未显式列出,D2 缓存键需要)
 - module ∈ 老五值 + v1 新八值
-  - 老:bazi_deep(alias)/ bazi_deep_free(2 章免费)/ bazi_deep_paid(5 章付费)/
-        compatibility / daily_fortune
+  - daily_fortune / daily_ask / compatibility_free / compatibility_paid
   - v1 新:m0_structure(免费)~ m7_manual(付费),按 v1 prompt 系统模块化
 - target_date 与 module 交叉校验(daily_fortune 必填,其他必须 null)
 - user_local_id 与 module 交叉校验(PAID_MODULES 必填,其他可选)
@@ -25,10 +24,6 @@ from pydantic import BaseModel, Field, field_serializer, field_validator, model_
 
 Module = Literal[
     # 老 module(M2 拆分 + alias + 合盘 M4 拆分 + 每日)
-    "bazi_deep",          # alias(M2 决策 B 保留,旧 iOS 兼容)
-    "bazi_deep_free",     # M2 拆分:2 章免费
-    "bazi_deep_paid",     # M2 拆分:8 章付费(需 entitlement)
-    "compatibility",      # M4 拆分前 alias(付费 6 章全文,需 entitlement)
     "compatibility_free", # M4 拆分:2 章免费
     "compatibility_paid", # M4 拆分:4 章付费(需 entitlement)
     "daily_fortune",
@@ -56,11 +51,9 @@ V1_MODULES: frozenset[str] = frozenset({
 # 用 frozenset 作 O(1) 查找;literal 与 Module 对齐
 PAID_MODULES: frozenset[str] = frozenset({
     # 老 module:含 _paid 后缀的
-    "bazi_deep_paid",
     # 合盘:M4 拆分付费 + 拆分前 alias(6 章全文含付费内容,同样要门控;
     # 2026-08-23 修复:alias 此前不在白名单,直调可白拿付费章节)
     "compatibility_paid",
-    "compatibility",
     # v1 新 module:M2-M7 付费(M0+M1 免费)
     "m2_high_low", "m3_system", "m4_health", "m5_wealth",
     "m6_dynamics", "m7_manual",
@@ -72,9 +65,7 @@ PAID_MODULES: frozenset[str] = frozenset({
 # 模块共享同一笔 entitlement(MONETIZATION 08-14/08-15 两次章节演化均写明
 # 「付费结构(entitlement 校验)不变」)。合盘同理(compatibility.single ¥88)。
 _ENTITLEMENT_BASE_MODULE: dict[str, str] = {
-    "bazi_deep_paid": "bazi_deep",
     "compatibility_paid": "compatibility",
-    "compatibility": "compatibility",
     "m2_high_low": "bazi_deep",
     "m3_system": "bazi_deep",
     "m4_health": "bazi_deep",
@@ -111,7 +102,7 @@ class InterpretRequest(BaseModel):
 
     content_hash: str = Field(
         ..., max_length=128,
-        description="缓存键:bazi_deep 用命盘 hash,compatibility 用 compatibility_hash,"
+        description="缓存键:深度/每日用命盘 hash,compatibility 用 compatibility_hash,"
                     "daily_fortune 用命盘 hash")
     module: Module
     context: dict[str, Any] = Field(
@@ -233,7 +224,7 @@ class InterpretRequest(BaseModel):
         """v1 prompt 系统:M1-M7 必须带 parent_fingerprint(M0 输出)。
 
         M0 自身不需要 parent(它是 fingerprint 的产生者)。
-        老模块(bazi_deep_*等)不需要 parent(走老 prompt 路径)。
+        v1 之外的模块(daily/compat)不需要 parent。
         链式调用:M0 先跑 → 客户端解析 structure_fingerprint → 注入 M1-M7 请求。
         """
         if self.module in V1_CHILDREN_MODULES and not self.parent_fingerprint:

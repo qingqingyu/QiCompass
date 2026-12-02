@@ -744,9 +744,8 @@ def translate_context(context: dict, language: str, module: str) -> dict:
         return _translate_deep_context(context, language)
     if module in _COMPAT_FREE_PAID_MODULES:
         return _translate_compat_context(context, language)
-    # alias(bazi_deep×3 / compatibility)默认不补 en 模板(handoff T1 拍板),
-    # 翻译规则同样不实现——en 请求在 render_prompt 模板加载处显式 FileNotFoundError
-    # → 500(既有行为);zh 请求不走本函数。老 App 兼容面维持现状。
+    # 未知/未实现翻译规则的 module:context 保留中文原样返回,en 请求会在
+    # render_prompt 模板加载处显式 FileNotFoundError → 500(错误显式传播)。
     logger.warning(
         "translate_context: module=%s 暂未实现 %s 翻译规则,context 保留中文 "
         "(下游 render_prompt 将因模板缺失抛 FileNotFoundError → 500;"

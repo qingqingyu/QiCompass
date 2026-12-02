@@ -88,8 +88,7 @@ AI_TIMEOUT_SECONDS = 150.0
 AI_DEFAULT_TEMPERATURE = 0.6
 MODULE_TEMPERATURES: dict[str, float] = {
     # 老模块(向后兼容,不传 temperature 时也走 0.6)
-    "bazi_deep": 0.6, "bazi_deep_free": 0.6, "bazi_deep_paid": 0.6,
-    "compatibility": 0.6, "compatibility_free": 0.6, "compatibility_paid": 0.6,
+    "compatibility_free": 0.6, "compatibility_paid": 0.6,
     "daily_fortune": 0.6,
     # 问事(S4b 2026-10-25):踩盘问答,与 daily_fortune 同档;对话感靠
     # prompt 的 follow_up/重复问指令塑造,不靠 temperature

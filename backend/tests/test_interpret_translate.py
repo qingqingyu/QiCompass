@@ -383,7 +383,7 @@ async def test_m2_translate_walks_m0_m1_chain(
     """
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m2"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="chain-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -455,7 +455,7 @@ async def test_translate_paid_consume_peek_refund_same_entitlement_bucket(
 
     ch = "hash-tr-same-bucket"
     # 匿名购买(user_id NULL):登录账号 acct-cross 经 ulid 兜底命中同一笔
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="anon-ulid-tr")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -565,7 +565,7 @@ async def test_m2_translate_provider_variant_fork_backtracks(
     """
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m2-fork"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="fork-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -654,7 +654,7 @@ async def test_m2_translate_poisoned_variant_branch_skipped_not_422(
     """
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m2-pois"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="pois-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -739,7 +739,7 @@ async def test_m6_translate_budget_interleaves_leaf_verification(
 
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m6-budget"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="budget-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -839,7 +839,7 @@ async def test_m2_translate_from_en_walks_translated_chart(
     """
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m2-en"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="chain-en-user")
     m0_en = {
         "structure_fingerprint": "Seven Killings driven structure",
@@ -942,7 +942,7 @@ async def test_m4_translate_cross_user_input_blocked(
     """
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m4"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="m4-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -1005,7 +1005,7 @@ async def test_m7_translate_full_chain(
     无条件注入),四级上游链(M1/M2/M3/M6)重建可核验 → 200。"""
     from tests.test_interpret_paid import _seed_entitlement
     ch = "hash-chain-m7"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="m7-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -1117,7 +1117,7 @@ async def test_m3_translate_walks_legacy_pre_core_loop_m2_row(
 
     legacy_m2_version = 2  # 钉死,勿改回 PROMPT_VERSIONS-1(见 docstring)
     ch = "hash-chain-mixed-v2m2"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="mixed-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -1414,13 +1414,14 @@ async def test_stale_source_returns_409(interpret_client):
 
 
 @pytest.mark.parametrize("module,extra", [
-    ("bazi_deep", {}),
+    ("daily_ask", {}),  # 白名单外免费模块(遗留 bazi_deep 已删,TASK-30.6)
 ])
 async def test_module_whitelist_rejects_non_translatable(
         interpret_client, module, extra):
-    """白名单外 module(已退役散文模块)→ 422(D10.1;daily_fortune 于
-    2026-10-01 L5/F3 扩入白名单,不再是 422 项;alias "compatibility"
-    撞付费 user_local_id 前置校验,不在此重复覆盖)。"""
+    """白名单外 module → 422(D10.1)。TASK-30.6 后白名单 = Literal 全集,
+    「不支持翻译」分支只在未来加 module 漏登白名单时可达;已删除的遗留
+    模块名(daily_ask 不在 translate Literal)被 pydantic 先拦,同为
+    422 INVALID_INPUT——两形态都收。"""
     payload = _m0_translate_payload()
     payload["module"] = module
     payload.update(extra)
@@ -1429,7 +1430,9 @@ async def test_module_whitelist_rejects_non_translatable(
         headers={"X-QiCompass-Lang": "zh-hant"},
     )
     assert resp.status_code == 422, resp.text
-    assert "不支持翻译" in str(resp.json())
+    assert resp.json()["error"]["code"] == "INVALID_INPUT"
+    assert ("不支持翻译" in str(resp.json())
+            or "Input should be" in str(resp.json()))
 
 
 def test_translate_modules_whitelist_contents():
@@ -1757,7 +1760,7 @@ async def test_paid_translate_consume_lands_on_entitlement_owner_bucket(
 
     ch = "paid-tr-owner-h"
     # 匿名购买(user_id NULL):get_active 对登录账号走 ulid 兜底命中
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="anon-ulid")
 
     m0_out = json.dumps({
@@ -2308,7 +2311,7 @@ async def test_m2_translate_survives_junk_m1_rows(
     from tests.test_interpret_paid import _seed_entitlement
 
     ch = "hash-chain-junk-m2"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="chain-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -2388,7 +2391,7 @@ async def test_m2_translate_survives_mass_newer_junk_rows_exact_lookup(
     from tests.test_interpret_paid import _seed_entitlement
 
     ch = "hash-chain-evict-m2"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="chain-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -2467,7 +2470,7 @@ async def test_m1_translate_survives_m0_root_variant_flood(
     from tests.test_interpret_paid import _seed_entitlement
 
     ch = "hash-m0-flood"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="flood-user")
     m0_zh = json.loads(M0_ZH_JSON)
     m1_zh = json.loads(M1_ZH_JSON)
@@ -2705,7 +2708,7 @@ async def test_paid_translate_quota_peek_429_when_exhausted(
 
     monkeypatch.setattr("app.api.interpret.PAID_DAILY_LIMIT", 1)
     ch = "paid-peek-h"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="peek-user")
     m2_ctx = {
         "chart": M0_CHART, "structure_fingerprint": "fp-peek",
@@ -2766,7 +2769,7 @@ async def test_m2_contract_failure_injected_not_refunded(
     from tests.test_interpret_paid import _seed_entitlement
 
     ch = "inject-m2-h"
-    _seed_entitlement(tmp_entitlement_store, content_hash=ch,
+    _seed_entitlement(tmp_entitlement_store, content_hash=ch, module="bazi_deep",
                       user_local_id="inj-user")
     mock_ai_client.set_response('{"high_config": {"portrait": "输')  # 半截 JSON
     resp = await interpret_client.post("/api/interpret", json={

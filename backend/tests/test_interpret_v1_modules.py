@@ -1,7 +1,7 @@
 """POST /api/interpret v1 prompt 系统 m0-m7 module 行为测试(Stage 4)。
 
 覆盖:
-- Module Literal 接受 m0-m7 + 老 5 个 module
+- Module Literal 接受 m0-m7 + 非 v1 模块(daily_fortune / daily_ask / compatibility_free / compatibility_paid);未登记名 422
 - PAID_MODULES 白名单含 m2-m7,不含 m0/m1
 - M1-M7 缺 parent_fingerprint → 422(链式调用契约)
 - M0 缺 parent_fingerprint 不报错(它是 fingerprint 产生者)
@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import hashlib
+import typing
 
 import pytest
 
@@ -30,7 +31,11 @@ from app.models.interpret import (
     InterpretRequest,
 )
 from app.models.interpret import Module as ModuleType  # noqa: F401 (类型导出检查)
-from tests.fixtures.interpret_cases import BAZI_DEEP_CONTEXT
+from tests.fixtures.interpret_cases import (
+    BAZI_DEEP_CONTEXT,
+    COMPATIBILITY_CONTEXT,
+    DAILY_FORTUNE_CONTEXT,
+)
 
 
 # ===== Module Literal / 白名单常量 =====
@@ -86,9 +91,20 @@ def test_paid_modules_includes_v1_m2_to_m7_excludes_m0_m1():
         assert m in PAID_MODULES, f"{m} 应在 PAID_MODULES"
 
 
-def test_paid_modules_keeps_old_bazi_deep_paid():
-    """老 bazi_deep_paid 必须保留在 PAID_MODULES(向后兼容)。"""
-    assert "bazi_deep_paid" in PAID_MODULES
+def test_paid_modules_subset_of_module_literal():
+    """PAID_MODULES ⊆ Module Literal:白名单里不得残留任何已从 Module 删除的名字
+    (遗留 alias 模块随 TASK-30.6 删除后即靠这条锁定)。"""
+    unknown = PAID_MODULES - set(typing.get_args(ModuleType))
+    assert not unknown, f"PAID_MODULES 含未登记 module: {sorted(unknown)}"
+
+
+async def test_unregistered_module_returns_422(interpret_client):
+    """未登记的 module 名 → Schema 层 422(Literal 校验,先于 token 闸)。"""
+    resp = await interpret_client.post("/api/interpret", json={
+        "content_hash": "h-unknown-module", "module": "nonexistent_module",
+        "context": {}, "target_date": None,
+    })
+    assert resp.status_code == 422
 
 
 def test_v1_children_excludes_m0():
@@ -298,11 +314,12 @@ def _seed_entitlement_for_v1(
 async def test_old_module_passes_default_temperature_to_provider(
     interpret_client, mock_ai_client,
 ):
-    """老模块(bazi_deep_free)走 resolve_temperature = AI_DEFAULT_TEMPERATURE = 0.6。"""
+    """非 v1 模块(compatibility_free,散文无 JSON 契约)走
+    resolve_temperature = AI_DEFAULT_TEMPERATURE = 0.6。"""
     resp = await interpret_client.post("/api/interpret", json={
         "content_hash": "hash-old-temp",
-        "module": "bazi_deep_free",
-        "context": BAZI_DEEP_CONTEXT,
+        "module": "compatibility_free",
+        "context": COMPATIBILITY_CONTEXT,
         "target_date": None,
     })
     assert resp.status_code == 200, resp.json()
@@ -347,12 +364,12 @@ def test_hash_parent_fingerprint_value_returns_sha256():
 
 
 def test_hash_user_input_old_module_returns_empty():
-    """老模块(bazi_deep_free)无用户输入维度 → 空串。"""
+    """非 v1 模块(daily_fortune)无用户输入维度 → 空串。"""
     req = InterpretRequest(
         content_hash="h",
-        module="bazi_deep_free",
-        context=BAZI_DEEP_CONTEXT,
-        target_date=None,
+        module="daily_fortune",
+        context=DAILY_FORTUNE_CONTEXT,
+        target_date="2026-07-12",
     )
     assert _hash_user_input(req) == ""
 
@@ -449,10 +466,10 @@ def test_entitlement_base_module_mapping_covers_all_paid_modules():
 
 
 def test_entitlement_base_module_deep_modules_map_to_bazi_deep():
-    """bazi_deep_paid + v1 M2-M7 → bazi_deep(单 SKU 解锁全部深度付费内容,
-    MONETIZATION.md 设计本意;iOS redeem 恒写 bazi_deep)。"""
+    """v1 M2-M7 → bazi_deep(单 SKU 解锁全部深度付费内容,
+    MONETIZATION.md 设计本意;iOS redeem 恒写 bazi_deep;bazi_deep_paid
+    遗留模块已删,权益名沿用)。"""
     from app.models.interpret import entitlement_base_module
-    assert entitlement_base_module("bazi_deep_paid") == "bazi_deep"
     for m in ("m2_high_low", "m3_system", "m4_health",
               "m5_wealth", "m6_dynamics", "m7_manual"):
         assert entitlement_base_module(m) == "bazi_deep", (
@@ -464,7 +481,6 @@ def test_entitlement_base_module_compatibility_modules_map_to_compatibility():
     """compatibility_paid + compatibility alias → compatibility。"""
     from app.models.interpret import entitlement_base_module
     assert entitlement_base_module("compatibility_paid") == "compatibility"
-    assert entitlement_base_module("compatibility") == "compatibility"
 
 
 def test_entitlement_base_module_unknown_raises_runtime_error():
@@ -496,10 +512,6 @@ def test_module_literal_accepts_compatibility_split_modules():
     InterpretRequest(module="compatibility_free", **base_kwargs)
     InterpretRequest(
         module="compatibility_paid", user_local_id="user-1", **base_kwargs,
-    )
-    # compatibility alias 进 PAID_MODULES 后也要求 user_local_id
-    InterpretRequest(
-        module="compatibility", user_local_id="user-1", **base_kwargs,
     )
 
 
@@ -742,11 +754,11 @@ async def test_v1_module_object_with_mixed_null_renderable_passes(
 async def test_old_module_prose_response_still_passes(
     interpret_client, mock_ai_client,
 ):
-    """老模块(bazi_deep_free)无 JSON 契约:散文应答照常 200(校验只拦 v1)。"""
+    """compatibility_free 无 JSON 契约:散文应答照常 200(校验只拦 v1/daily 族)。"""
     payload = {
         "content_hash": "hash-old-prose",
-        "module": "bazi_deep_free",
-        "context": BAZI_DEEP_CONTEXT,
+        "module": "compatibility_free",
+        "context": COMPATIBILITY_CONTEXT,
         "target_date": None,
     }
     resp = await interpret_client.post("/api/interpret", json=payload)

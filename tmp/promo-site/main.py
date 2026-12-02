@@ -87,6 +87,7 @@ from v1_chain import (  # noqa: E402
     run_v1_chain,
 )
 
+import legacy_prompts
 from promo_prompts import (  # noqa: E402
     CHART_QA_MAX_OUTPUT_TOKENS,
     CHART_QA_TIMEOUT_SECONDS,
@@ -770,7 +771,7 @@ async def bazi_handler(request: Request):
         module = f"bazi_deep_{module_tier}"
         # 现实对照变体(2026-08-15 方案 A+C):付费+加长版 且 填了现状 → 第七阶段
         reality = (form.get("reality_summary") or "").strip()
-        if reality and module == "bazi_deep_paid" and length_tier == LENGTH_TIER_PROMO:
+        if reality and module == legacy_prompts.PAID and length_tier == LENGTH_TIER_PROMO:
             module = "bazi_deep_paid_reality"
             context["reality_summary"] = reality
         prompt = render_prompt_with_length(module, context, length_tier)
