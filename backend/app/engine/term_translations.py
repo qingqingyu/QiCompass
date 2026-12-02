@@ -1497,9 +1497,9 @@ def _translate_element_list(elements: str, table: dict[str, str],
     逐 token 尝试逐字符翻译,所有字符都在表里才翻译,否则返回
     _TRANSLATION_FAILED。
     容忍 ", " / "、" 分隔的多 token:真实 wire 格式 iOS 客户端喜忌用
-    ", " join(`favorableElements.joined(separator: ", ")`,PromptContextBuilder
-    .swift:79 / +Compatibility.swift:99),旧实现只认纯 CJK 连写串,对
-    "木, 火" 整体判失败 → en prompt 静默留中文(T1 review 修复)。
+    ", " join(`favorableElements.joined(separator: ", ")`,见 PromptContextBuilder.swift /
+    PromptContextBuilder+Compatibility.swift 的喜忌格式化),只认纯 CJK 连写串会对
+    "木, 火" 整体判失败 → en prompt 静默留中文。
     分隔符输出归一为 ", ";token 内字符连接用 joiner(en 空格 /
     zh-hant 连写)。
     """

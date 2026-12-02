@@ -1,4 +1,4 @@
-"""context_token:context 与 content_hash 绑定的签发-验签(2026-10-07 安全收口)。
+"""context_token:context 与 content_hash 绑定的签发-验签。
 
 威胁模型(P0,已 PoC 实证):
 /api/interpret 的权限检查只认 (content_hash, module, user_local_id),而渲染
@@ -6,7 +6,7 @@ prompt 的 context 完全由客户端提交、从不与 content_hash 对账—�
 即可给任意其他命盘生成付费内容(3 张不同盘 context 全部 200 且真烧 LLM);
 翻译端点同理可把「伪造原文」固化进受害者的目标语言共享缓存键。
 
-修复思路(用户拍板 2026-10-07:HMAC token 锁核心字段 + 付费免费一刀切):
+修复思路(用户拍板:HMAC token 锁核心字段 + 付费免费一刀切):
 - 排盘端点(/api/bazi/calculate)对每个命盘签发自包含签名 token,claims 绑定
   「盘身份核心字段」(四柱/藏干/纳音/喜忌/日主强度/大运等纯透传值);
 - interpret/translate 一刀切强制验签(免费模块同样验,否则翻译投毒关不死);
@@ -106,13 +106,9 @@ def verify_token(
             "context_token 格式非法(期望 v1.<body>.<sig>)",
             content_hash=content_hash)
     _, body, sig = parts
-    # body/sig 必须是 ASCII(base64url body + hex sig)。非 ASCII(中文/emoji
-    # 等)直接判非法——`body.encode("ascii")` 会抛 UnicodeEncodeError、
-    # `hmac.compare_digest` 遇非 ASCII str 会抛 TypeError,二者都不该让
-    # 畸形 token 打出 500(2026-10-07 review 实测复现,须回 403)。
-    # 注:与 main 3f9e343 的 utf-8 方案合并时取本实现——main 版只把 body
-    # 改 utf-8,sig 仍走 str 比较,非 ASCII sig 会让 compare_digest 抛
-    # TypeError 仍回 500;本实现 body/sig 均显式 ascii 收口 403。
+    # body/sig 必须是 ASCII(base64url body + hex sig):非 ASCII 会让 body.encode("ascii")
+    # 抛 UnicodeEncodeError、compare_digest 遇非 ASCII str 抛 TypeError——畸形 token
+    # 不得打出 500,一律收口 403。
     try:
         body_bytes = body.encode("ascii")
         sig_bytes = sig.encode("ascii")
@@ -153,8 +149,6 @@ def verify_token(
 # 族归属取自注册表 family(daily_ask 复用 daily 族:上下文=命盘+今日,正是 daily
 # 族绑的两维,MONETIZATION.md §问事窗拍板);family 为空的模块(插画 / translate)不签发 token。
 _MODULE_FAMILY: dict[str, str] = {m.name: m.family for m in MODULES if m.family}
-
-
 
 
 def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
@@ -489,13 +483,12 @@ def daily_fields(
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict:
     """json.loads 的 object_pairs_hook:对象内同名键重复即抛错。
 
-    2026-10-08 外评(第十四轮)关死的注入通道:json.loads 默认保留重复键
-    的**最后一个**值,而渲染层用原始字符串——「{"current_luck":"注入指令",
-    …真实命盘(含 current_luck)…}」解析值与 token 镜像完全相等 → 验签
-    通过,但注入文本原样进 zh prompt(落注入 prompt_hash 键);translate
-    目标侧 _translate_chart_json 的 loads+dumps 重序列化又把重复键折叠
-    → 毒译文落**干净共享键**(M0 精确核验/链走查同时被绕过:链根本身
-    可投毒)。拒绝重复键,让「验签解析到的」与「渲染的」内容恒一致。
+    json.loads 默认保留重复键的**最后一个**值,而渲染层用原始字符串——
+    「{"current_luck":"注入指令",…真实命盘(含 current_luck)…}」解析值与
+    token 镜像完全相等 → 验签通过,但注入文本原样进 zh prompt(落注入
+    prompt_hash 键);translate 目标侧 loads+dumps 重序列化又把重复键折叠
+    → 毒译文落**干净共享键**(M0 精确核验 / 链走查同时被绕过)。拒绝重复键,
+    让「验签解析到的」与「渲染的」内容恒一致。
     """
     out: dict = {}
     for key, value in pairs:

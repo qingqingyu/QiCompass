@@ -44,7 +44,7 @@ if str(_BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(_BACKEND_ROOT))
 
 # ---------- JWT_SECRET_KEY 占位符(必须在任何 backend import 之前) ----------
-# 原因:backend/app/config.py:127 在 import 时强制检查 JWT_SECRET_KEY,
+# 原因:backend/app/config.py 在 import 时强制检查 JWT_SECRET_KEY 必填,
 # 而 app.ai.client → app.ai.anthropic_client 间接 import config。
 # promo-site 不用 JWT(无用户系统),设一个 dev 占位符通过 import 守卫。
 # 用户 shell 已设则不覆盖。
@@ -478,7 +478,7 @@ async def ai_test(request: Request):
 
 # ---------- 深度解析(阶段 2) ----------
 
-# element 英文 → 中文(与 spike run_spike.py:61 _ELEMENT_ZH 对齐)
+# element 英文 → 中文(与 backend/spikes/prompt_validation/run_spike.py 的 _ELEMENT_ZH 表对齐)
 _ELEMENT_ZH = {"wood": "木", "fire": "火", "earth": "土", "metal": "金", "water": "水"}
 
 _STRENGTH_LABEL_ZH = {

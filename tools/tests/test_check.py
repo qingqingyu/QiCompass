@@ -46,8 +46,8 @@ class SelectCheckTest(unittest.TestCase):
 
 
 class RuleVersionTest(unittest.TestCase):
-    # 与真实代码同形态(backend/app/models/compatibility.py:42、
-    # Services/CompatibilitySnapshotStore.swift:187,均无类型注解)
+    # 与真实代码同形态(backend/app/models/compatibility.py 的 COMPATIBILITY_RULE_VERSION、
+    # ios CompatibilitySnapshotStore.swift 的 expectedEngineRuleVersion,均无类型注解)
     PY = "COMPATIBILITY_RULE_VERSION = 7"
     SWIFT = "static let expectedEngineRuleVersion = 7"
     PROMPTS = '''PROMPT_VERSIONS: Final[dict[str, int]] = {

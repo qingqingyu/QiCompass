@@ -3,9 +3,9 @@
 把 engine 返回值拍平成 prompt 占位符 dict,对齐 backend/app/ai/prompts.py 的 REQUIRED_FIELDS。
 
 字段映射参考(逻辑与 iOS PromptContextBuilder 一致):
-- bazi_deep:backend/spikes/prompt_validation/run_spike.py:75(已 20 盘验证)
-- compatibility:ios/QiCompass/.../PromptContextBuilder+Compatibility.swift:34
-- daily_fortune:ios/QiCompass/.../PromptContextBuilder.swift:280
+- bazi_deep:spike_helpers.build_bazi_deep_context(冻结自 backend/spikes,已 20 盘验证)
+- compatibility:ios/QiCompass/QiCompass/Services/PromptContextBuilder+Compatibility.swift 的 buildCompatibility
+- daily_fortune:ios/QiCompass/QiCompass/Services/PromptContextBuilder.swift 的 buildDailyFortune
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def _format_favorable(favorable: list[str]) -> str:
 def _format_synced_fortune(items: list[Any]) -> str:
     """流年同步 list → '- 2026:A「乙亥运 丙午年」 B「丁丑运 丙午年」→ 同步走强' 多行。
 
-    与 iOS PromptContextBuilder+Compatibility.swift:118 formatSyncedFortune 对齐。
+    与 iOS PromptContextBuilder+Compatibility.swift 的 formatSyncedFortune 对齐。
     """
     return "\n".join(
         f"- {sf.year}:A「{sf.person_a}」 B「{sf.person_b}」→ {sf.sync}"
@@ -180,7 +180,7 @@ def build_compat_context(
 def _format_hour_pillars(hours: list[Any]) -> str:
     """12 时辰 → '- 子时(23:00-01:00):甲子 比肩 冲午(年支寅)...' 多行。
 
-    与 iOS PromptContextBuilder.swift:307 hourPillarsStr 对齐。
+    与 iOS PromptContextBuilder.swift 的 hourPillarsStr 对齐。
     """
     lines: list[str] = []
     for hp in hours:
@@ -198,7 +198,7 @@ def _format_hour_pillars(hours: list[Any]) -> str:
 def _format_day_chong(day_chong: str | None, targets: list[str]) -> str:
     """流日冲 → '午(冲年支寅)' / '午' / '无'。
 
-    与 iOS PromptContextBuilder.swift:296 dayChongDisplay 对齐。
+    与 iOS PromptContextBuilder.swift 的 dayChongDisplay 对齐。
     """
     if not day_chong:
         return "无"

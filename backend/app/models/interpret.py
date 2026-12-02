@@ -192,11 +192,9 @@ class InterpretRequest(BaseModel):
     def paid_module_requires_user_local_id(self) -> "InterpretRequest":
         """付费 module 必须带 user_local_id(entitlement 查询需要)。
 
-        路由层(/api/interpret)在步骤 2.5 会用 (content_hash, module, user_local_id)
-        查 entitlement,缺一不可。这里在 schema 层先拦,返 422 比 403 更准确。
-
-        白名单 PAID_MODULES 替代老 endswith("_paid") 判定:v1 新 module
-        (m2_high_low ~ m7_manual)无 _paid 后缀但都是付费。
+        路由层(/api/interpret)会用 (content_hash, module, user_local_id) 查
+        entitlement,缺一不可;这里在 schema 层先拦,返 422 比 403 更准确。
+        付费判定走 PAID_MODULES 白名单而非 _paid 后缀(v1 模块无后缀但付费)。
         """
         if self.module in PAID_MODULES and not self.user_local_id:
             raise ValueError(
@@ -307,11 +305,9 @@ class InterpretResponse(BaseModel):
 
 # ---------- D10:翻译端点(POST /api/interpret/translate) ----------
 
-# 支持翻译的 module 白名单:v1 深度模块 + 合盘现役两件 + 每日运势(单一事实源)。
-# 每日运势 2026-10-01 拍板扩入(L5/F3,修订 D10 模块表):原「切语言直接
-# 重新生成」会扣每日次数,次数耗尽时切语言当天一段新语言解读都没有;
-# 改为「当天已有其它语言解读则翻译(不扣次数、结论不变),无则生成」。
-# 取值 = 注册表 translatable 标记(v1 八模块 + 合盘现役两件 + 每日运势)。
+# 支持翻译的 module 白名单 = 注册表 translatable 标记(v1 八模块 + 合盘两件 + 每日运势)。
+# 每日运势在列(拍板,i18n-zh-hant-plan.md D10):切语言直接重新生成会扣
+# 每日次数,改为「当天已有其它语言解读则翻译(不扣次数、结论不变),无则生成」。
 TRANSLATE_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.translatable)
 
 
@@ -347,16 +343,15 @@ class TranslateRequest(InterpretRequest):
     def source_interpretation_not_blank(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("source_interpretation 不能为空")
-        # 原样返回(不 strip,2026-10-02 修复):防伪比对是逐字相等
-        # (cache.has_interpretation_text 的 SQL `interpretation=?`),客户端
-        # 回传的原文 = 后端生成返回的原样文本;此处若去首尾空白,LLM 输出
-        # 带围栏前导换行/尾随空白的真实原文会永远核验失败 → 409 死路,
-        # 客户端反复重试并重复扣次数。空白判定只做门,不做改写。
+        # 原样返回(不 strip):防伪比对是逐字相等(cache.has_interpretation_text 的
+        # SQL `interpretation=?`),客户端回传的原文 = 后端生成返回的原样文本;若在此
+        # 去首尾空白,LLM 输出带围栏前导换行/尾随空白的真实原文会永远核验失败 →
+        # 409 死路,客户端反复重试并重复扣次数。空白判定只做门,不做改写。
         return v
 
     @model_validator(mode="after")
     def module_must_support_translation(self) -> "TranslateRequest":
-        """白名单外 module(alias 老模块等)→ 422(D10.1)。"""
+        """白名单(TRANSLATE_MODULES)外的 module → 422(D10.1)。"""
         if self.module not in TRANSLATE_MODULES:
             raise ValueError(
                 f"module={self.module} 不支持翻译(白名单: v1 M0-M7 + "
@@ -365,13 +360,12 @@ class TranslateRequest(InterpretRequest):
         return self
 
 
-# ---------- 章末反馈(POST /api/interpret/feedback,2026-11-15) ----------
-# 拍板背景:章末「准 / 不准」三拍控件(B6 极简 × B9 三拍退场),用户读完一章
-# 即评;客户端只报展示层事实,prompt_version / provider / model 由后端从
-# interpretation_cache 同 (content_hash, module) 最新行 best-effort 反查
-# (用户读的是本地缓存,后端行可能已被清 → 反查 miss 落 NULL,不拒绝)。
-# 反馈幂等尽力而为:同 (content_hash, module, client_ip, 日) 重复上报 /
-# 达 IP 日限都回 200,差异只在日志与落表与否(见 ai/feedback_store.py)。
+# ---------- 章末反馈(POST /api/interpret/feedback) ----------
+# 客户端只报展示层事实(章末「准 / 不准」),prompt_version / provider / model 由后端从
+# interpretation_cache 同 (content_hash, module) 最新行 best-effort 反查(用户读的是
+# 本地缓存,后端行可能已被清 → 反查 miss 落 NULL,不拒绝)。
+# 幂等尽力而为:同 (content_hash, module, client_ip, 日) 重复上报 / 达 IP 日限都回 200,
+# 差异只在日志与落表与否(见 ai/feedback_store.py)。
 
 
 class ChapterFeedbackRequest(BaseModel):
@@ -395,7 +389,7 @@ class ChapterFeedbackRequest(BaseModel):
     @field_validator("module")
     @classmethod
     def module_must_be_v1(cls, v: str) -> str:
-        """反馈只对 v1 章节(M0-M7)有意义;alias 老模块 → 422。"""
+        """反馈只对 v1 章节(M0-M7)有意义;其它 module → 422。"""
         if v not in V1_MODULES:
             raise ValueError(
                 f"module={v} 不在 v1 模块集(反馈只收 M0-M7)")
