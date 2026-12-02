@@ -44,7 +44,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### prompt 三边一致性（2026-08-14 拍板）
 
-- prompt 文本单一事实源在 backend（`app/ai/prompts.py`），iOS 与 promo-site（`tmp/promo-site/`，该目录 34 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
+- prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`，该目录 36 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
 - **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：三模块 REQUIRED ⊆ builder keys（iOS 静态提取，promo 运行时调 builder）+ v1 module ID 三边相等；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
@@ -60,7 +60,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### Prompt 回归守护栏（2026-08-18，evalkit S06）
 
-- **强制**：动了 `app/ai/prompts.py` 的 M0-M7 模板（`m0_structure` ~ `m7_manual`）任一，必须 `cd backend && python -m evalkit.runner` 跑一轮且**无 regression**（退出码 0）才算完成
+- **强制**：动了 `backend/app/ai/prompts/{zh,zh-hant,en}/m[0-7]_*.md`（M0-M7 模板文件）任一，或改变了 `render_prompt` 的渲染逻辑，必须 `cd backend && python -m evalkit.runner` 跑一轮且**无 regression**（退出码 0）才算完成
 - 改模板必须同时 bump 对应 `PROMPT_VERSIONS`（老缓存自然失效，同时让 run 身份可辨认；evalkit 响应缓存按渲染后 prompt hash 失效，只重跑改动模块及下游）
 - 有 regression 的正确处理：`cd backend && ./eval.sh` 起 UI（127.0.0.1:8899）看退化清单逐条判断——真退化就改模板，判据误报就修 `evalkit/checks/`；**禁止**直接改 BASELINE 掩盖退化
 - 首轮基线未定（真实跑 20 盘 × 8 模块 = 160 次调用 + L2 failure 全量人工复核 + S05 裁判校准，属真人步骤）；基线定了之后 `backend/evalkit/runs/BASELINE` 进 git

@@ -417,7 +417,7 @@ def _v1_chart_json() -> str:
 
 
 def test_v1_m0_renders_with_chart_only():
-    """M0 只需 chart context,渲染后含 _V1_SYSTEM_PROMPT + chart JSON。"""
+    """M0 只需 chart context,渲染后含全局 System Prompt + chart JSON。"""
     prompt = render_prompt("m0_structure", {"chart": _v1_chart_json()})
     # 全局 system prompt 关键短语
     for marker in _V1_SYSTEM_PROMPT_MARKERS:
@@ -450,7 +450,7 @@ def test_v1_m1_renders_with_chain_inputs():
     # 无未填充占位符(与 M0/M2-M6 同标准检查)
     leftover = re.findall(r'(?<!\{)\{[a-z_][a-z0-9_]*\}(?!\})', prompt)
     assert not leftover, f"M1 prompt 中仍有未填充占位符: {leftover}"
-    # M1 追加了 _V1_LENGTH_HINT_LONG(篇幅约束 1500-2500 字)
+    # M1 模板含篇幅约束(1500-2500 字,长文模块)
     assert "1500-2500" in prompt, "M1 应含篇幅约束(加长版)"
 
 
