@@ -8,7 +8,7 @@ python3(x86_64)装不上 arm64 的 pydantic_core;AST 解析让本脚本在任意
 失败/键集合与 zh-hant 表不等)→ 直接 FAIL,不用默认值兜底。
 
 branchRelations 不静态解析:六合/三合/六冲 + 组合逻辑是行为不是数据,复制会漂移。
-改用 subprocess 调 backend venv(arch -arm64)执行 compute_friends_and_clash——
+改用 subprocess 调 backend venv(命令由 tools/backend_python.py 给出)执行 compute_friends_and_clash——
 与 check_term_sync.py 现状一致的 venv 依赖;venv 缺失/架构不符 → FAIL(显式传播)。
 check_term_sync ⑤ 组另做 terms.json ↔ backend 交叉校验闭环(防手改 JSON)。
 
@@ -42,36 +42,10 @@ BACKEND = ROOT / "backend"
 OUT = ROOT / "site" / "src" / "data" / "terms.json"
 
 
-def resolve_venv_python() -> Path:
-    """backend venv python:先找本仓,worktree 里回退主仓(venv 不进 git,只在主仓存在)。"""
-    candidates = [BACKEND / ".venv" / "bin" / "python"]
-    try:
-        common = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, timeout=10, check=True,
-        ).stdout.strip()
-        candidates.append(Path(common).parent / "backend" / ".venv" / "bin" / "python")
-    except (subprocess.SubprocessError, OSError):
-        pass  # 非 git 环境只看本仓
-    for c in candidates:
-        if c.exists():
-            return c
-    raise ValueError(
-        "backend venv python 找不到(试过 " + "; ".join(str(c) for c in candidates) + ");"
-        "branchRelations 需要它调后端权威逻辑(worktree 场景见 CLAUDE.md「evalkit 要领」)"
-    )
-
-
-# venv 解析放懒加载(__main__ 的 try 覆盖得到 ValueError → 干净的 exit 2;
-# 顶层即抛会变裸 traceback + exit 1,违背 docstring 退出码约定)
-VENV_PY: Path | None = None
-
-
-def venv_python() -> Path:
-    global VENV_PY
-    if VENV_PY is None:
-        VENV_PY = resolve_venv_python()
-    return VENV_PY
+# venv 定位统一走 tools/backend_python.py(QICOMPASS_BACKEND_PYTHON > 本仓 > 主仓,
+# macOS 自动带架构前缀);python3 -I 不把 tools/ 放进 sys.path,须显式垫入
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backend_python import backend_python_cmd  # noqa: E402
 
 TERM_TRANS = BACKEND / "app" / "engine" / "term_translations.py"
 PILLARS = BACKEND / "app" / "engine" / "pillars.py"
@@ -125,7 +99,7 @@ def backend_branch_relations() -> dict[str, dict]:
     ) % str(BACKEND)
     try:
         proc = subprocess.run(
-            ["arch", "-arm64", str(venv_python()), "-c", code],
+            [*backend_python_cmd(), "-c", code],
             capture_output=True, text=True, timeout=60,
         )
     except (OSError, subprocess.TimeoutExpired) as e:

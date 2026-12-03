@@ -161,7 +161,7 @@ def _seed_full_account(db: str, user_id: str, local_id: str = "ulid-A") -> None:
     # 注:真实生产里合盘行的 content_hash 是 compute_compatibility_hash
     # 组合哈希(已购=经 entitlement 覆盖;免费组合哈希无账号联动,是已知
     # 拍板项,见 review 记录)。此处种子用个体盘哈希 = 模拟「已购联动」形态。
-    _cache("hash-me-1", "compatibility", "")            # 合盘(含称呼)→ 删
+    _cache("hash-me-1", "compatibility_paid", "")      # 合盘(含称呼)→ 删
     _cache("hash-other-1", "m4_health", "uih-999")     # 他人 → 保留
     _cache("hash-other-1", "m0_structure", "")         # 他人 → 保留
 

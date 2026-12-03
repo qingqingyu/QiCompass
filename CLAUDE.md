@@ -4,6 +4,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 关键文档
 
+- `docs/ONBOARDING.md` — 新人导读(仓库地图 / 阅读路径 / 事实源表 / 多义词),第一天从这里开始
 - `bazi-app-design-doc.md` — 主设计文档（架构 / API 契约 / SwiftData / prompt 模板 / Next Steps）
 - `命理引擎设计决策.md` — 命理层决策（决策 1 喜忌 / 决策 2 神煞 / 决策 3 ChartSnapshot / 决策 3b Schema 演化 / 决策 4 AI 缓存 / 决策 1b 从格边界）
 - `archive/` — 旧"玄机问道"卷轴方案归档（参考用，不复用）
@@ -12,6 +13,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `i18n-implementation-plan.md` — i18n 战略与执行决策(2026-08-12,v1 中英)
 - `i18n-zh-hant-plan.md` — 繁体 + App 内语言切换方案(2026-09-07,D1-D10 决策 + S1-S7 slice,修订 08-12 plan 两项;10-01 增补 D9 单一语言开关 + D10 切语言翻译原文)
 - `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
+- `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的决策草案(2026-12-03;推荐 B1 重算 + 组装,S1-S5 切片;**未拍板**,落地待 D4)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 图标与品牌印「观」/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
 
@@ -22,6 +24,10 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **不擅自加依赖**：引入任何新库/框架/外部依赖前必须征得同意。提出时说明：引入理由 / 替代方案 / 不引入的代价
 
 ## 项目特定约束
+
+### 统一检查入口（2026-12-02，TASK-30.3）
+
+- **提交前跑 `python3 tools/check.py`**：按改动文件自动跑该跑的检查（默认对比 origin/main 的 merge-base + 工作区暂存/未暂存/未跟踪；`--all` 全量、`--list` 看映射、`--base <ref>` 指定基准；状态 PASS / FAIL / NOT-RUN / MANUAL，有 FAIL 或 NOT-RUN 退出码 1）。下面各条守护栏是它的执行依据，**改守护栏规则时要同步改 `tools/check.py` 的映射表**。两条纯流程规则不映射：构建只用 `npm run build`（已内嵌在 site-build 检查的执行方式里）；动 UI 前必读 `DESIGN.md`（无法自动判定）。MANUAL 项（evalkit 真实 run / Xcode 测试 / Swift 字面量字体重建）仍须人工做。
 
 ### 八字计算必须确定性
 
@@ -39,8 +45,8 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### prompt 三边一致性（2026-08-14 拍板）
 
-- prompt 文本单一事实源在 backend（`app/ai/prompts.py`），iOS 与 promo-site（`tmp/promo-site/`，gitignore）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
-- **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
+- prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`，该目录 36 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
+- **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处，v1 module 清单从它派生）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：三模块 REQUIRED ⊆ builder keys（iOS 静态提取，promo 运行时调 builder）+ v1 module ID 三边相等；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
 
@@ -55,7 +61,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### Prompt 回归守护栏（2026-08-18，evalkit S06）
 
-- **强制**：动了 `app/ai/prompts.py` 的 M0-M7 模板（`m0_structure` ~ `m7_manual`）任一，必须 `cd backend && python -m evalkit.runner` 跑一轮且**无 regression**（退出码 0）才算完成
+- **强制**：动了 `backend/app/ai/prompts/{zh,zh-hant,en}/m[0-7]_*.md`（M0-M7 模板文件）任一，或改变了 `render_prompt` 的渲染逻辑，必须 `cd backend && python -m evalkit.runner` 跑一轮且**无 regression**（退出码 0）才算完成
 - 改模板必须同时 bump 对应 `PROMPT_VERSIONS`（老缓存自然失效，同时让 run 身份可辨认；evalkit 响应缓存按渲染后 prompt hash 失效，只重跑改动模块及下游）
 - 有 regression 的正确处理：`cd backend && ./eval.sh` 起 UI（127.0.0.1:8899）看退化清单逐条判断——真退化就改模板，判据误报就修 `evalkit/checks/`；**禁止**直接改 BASELINE 掩盖退化
 - 首轮基线未定（真实跑 20 盘 × 8 模块 = 160 次调用 + L2 failure 全量人工复核 + S05 裁判校准，属真人步骤）；基线定了之后 `backend/evalkit/runs/BASELINE` 进 git
@@ -66,7 +72,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### 三语模板/术语同步守护栏（2026-10-01，yuyan S2-S7）
 
 - **强制**：动 `backend/app/ai/prompts.py` 或 bump 任何 `PROMPT_VERSIONS`（含 `translate`），新版本模板文件须 **zh / zh-hant / en 三语同步创建**——`backend/tests/test_i18n.py::TestZhHantTemplateFileParity` 锁定（漏一语 → zh-hant 用户版本切换后直接 FileNotFoundError → 500）
-- **强制**：动 `backend/app/engine/term_translations.py` 的 zh-hant 表或 iOS `BaziTerms.swift` 的 zhHant 列任一，必须 `arch -arm64 backend/.venv/bin/python tools/check_term_sync.py` PASS（backend 表经 chart_builder 依赖 pydantic；系统 python3 是 x86_64 装不上 arm64 pydantic_core，裸 python3 跑不了，脚本会给出引导报错）——①③ 组已升级为 **en/zh-hant 值三相等**（双端任一侧改词即 FAIL）；zh-hant 术语用词以 iOS 人工校对稿为锚（信息不足→信息不足 是有意锁定，勿单侧改 資訊不足）
+- **强制**：动 `backend/app/engine/term_translations.py` 的 zh-hant 表或 iOS `BaziTerms.swift` 的 zhHant 列任一，必须 `python3 tools/check_term_sync.py` PASS（backend 表经 chart_builder 依赖 pydantic；脚本经 `tools/backend_python.py` 自动切 backend venv——非 venv / 架构不符的解释器会自动重新执行，venv 缺失则显式报错）——①③ 组已升级为 **en/zh-hant 值三相等**（双端任一侧改词即 FAIL）；zh-hant 术语用词以 iOS 人工校对稿为锚（信息不足→信息不足 是有意锁定，勿单侧改 資訊不足）
 - 翻译端点 `POST /api/interpret/translate`（D10）：译后内容落**目标语言正常生成的缓存键**（`_prepare_prompt_and_key` 共享函数，双端点共用，禁止复制粘贴）；动 iOS 翻译链时 `TranslationFlowTests` 的「译后 M0 fingerprint 驱动 M1 请求」用例是键对齐的回归锚点
 - 全仓语言来源唯一：iOS 只经 `AppLanguage.current` / `currentWire` 取语言（D9）；zh-hant 干支术语连写无空格（`_TERM_JOINERS`），en 拼音空格分隔——加语言时在 `_TERM_JOINERS` / `_UNKNOWN_HOUR_SUFFIXES` / `_match_language` 三处登记
 
@@ -80,7 +86,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - **强制**：动了 `site/src/content/**`、`site/src/plugins/**`、`site/src/data/term-defs.json`、`site/src/data/launch.json`(上线开关)或 `tools/check_site_content.py` 任一，必须 `python3 tools/check_site_content.py` PASS（禁词 / frontmatter 长度与 reviewedBy / 内链 ≥8 且无死链 / 术语键取值）+ `cd site && npm run build` 通过才算完成
 - **强制**(TASK-18,2026-11-27;开关语义 TASK-22 修订 2026-11-30):上线开关唯一事实源是 `site/src/data/launch.json`——翻开关只改该文件;**开关含义 =「该分区允许出链」**:出链判定统一走页面级可达 `isReachable`(`site/src/data/reachability.mjs` 单一数据层 = 分区已上线 ∧ 目标页存在;组件禁止再调 isLaunched 或写死灰显),发布一批内容页即可开对应分区、不必等整分区写完;**关分区前必须先把该分区已发布页改回 `published: false`**,否则 `check_site_seo.py` 的孤页检查(indexable 页必须有其他页面的站内入链,语言兄弟互指不算)拦截。匹配规则 TS/Python 两侧各有一份实现(`site/src/data/launch.mjs` matchSection × checker `is_launched`),改动须两侧同步并过 `node --test site/tests/launch.test.mjs` + `python3 -I site/tests/test_launch.py`(共读 `site/tests/fixtures/launch-cases.json` 锁 parity;规则:整路径或 `prefix+"/"` 才命中、最长前缀胜出、未登记恒上线);checker 的 `future` 豁免按「规划路由全集」(KNOWN_STATIC_ROUTES ∪ 内容路由含草稿 ∪ terms.json path × 双语 ∪ 合盘 55 对正序 slug × 双语;terms.json path 为 TASK-22 补,KNOWN_STATIC_ROUTES 与合盘为 TASK-27 补)校验,**正文手写 HTML(`<a href>`)链接与 Markdown 链接同一条规则**(死链/future/规划路由/合盘正序,TASK-27),规划中的未写页面须以草稿文件声明,过 `python3 -I site/tests/test_content_future.py`
-- **强制**：动了 `site/src/data/terms.json`（或 backend 术语表变更波及站点），必须重跑 `python3 tools/export_site_terms.py`（幂等,勿手改 JSON）且 `arch -arm64 backend/.venv/bin/python tools/check_term_sync.py` PASS——⑤ 组锁 terms.json ↔ backend 七组三相等 + branchRelations 直算一致
+- **强制**：动了 `site/src/data/terms.json`（或 backend 术语表变更波及站点），必须重跑 `python3 tools/export_site_terms.py`（幂等,勿手改 JSON）且 `python3 tools/check_term_sync.py` PASS（脚本自动切 backend venv）——⑤ 组锁 terms.json ↔ backend 七组三相等 + branchRelations 直算一致
 - **强制**：构建只用 `cd site && npm run build`（勿绕过 npm 直接调 astro build）——prebuild 钩子 `site/scripts/invalidate-render-cache.mjs` 按「插件 + terms.json + term-defs.json + astro.config.mjs」指纹失效 content-layer 渲染缓存；这组文件变更 Astro 自己不感知（失效判据只有内容 digest），绕过钩子 = build 全绿但 dist 静默复用旧 HTML（2026-11-25 实测）
 - 写作规范事实源:`site/CONTENT_GUIDE.md`(H2 章节约定 `## 壹|标题`、禁词清单、术语自动内链的匹配面);`published: true` 必须带 `reviewedBy`,缺审 = Astro 构建失败(非警告)
 - 不接 GitHub Actions(本地优先),拦截靠本规则
@@ -89,6 +95,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - **强制**:动了 `tools/check_site_seo.py`、`site/scripts/gen-sitemap.mjs`、`site/scripts/gen-pair-redirects.mjs`、`site/public/robots.txt`/`llms.txt`、`site/src/data/site.ts` 的 `OG_TYPES` 任一,必须 `cd site && npm run build` PASS(构建链末尾已自动挂 seo checker,见 `site/package.json`)+ `python3 -I site/tests/test_s06.py` 全绿(负向夹具:重复 title / hreflang 语言映射错位 / 幽灵重定向目标 / og:image 语言腿 / OG 枚举双源漂移 / 未知天干抛错 / 孤页)才算完成
 - **强制**:OG 图与站点字体是连体产物——动 `tools/build_site_og.py`(文案/版式/字体栈)或 OG 用字波及字集时,必须按序:`python3 tools/build_site_fonts.py`(TC 硬性集含 `og_image_chars()`)→ `python3 tools/build_site_og.py`(重渲染,含排版探针:标题折行/与副题间距 <12px 即抛)→ `python3 tools/build_site_og.py --check`(manifest 三向哈希 script/fonts/pngs + woff2 cmap 覆盖);跳步 = --check 按漂移源点名。**注释不入字集**(TASK-23,2026-11-30):字体两条腿都按构建产物取字(TC 腿同 SC 腿口径,HTML 注释两侧都剥、zh-hant 页引用的 `_astro/*.js` 并入 TC),中文注释(JS/CSS/frontmatter/模板)不再影响字体;`build_site_fonts.py` 重建时写出 `site/public/fonts/coverage.json`(每字体 sha256 + 码位清单),构建链末尾的 `tools/check_site_glyphs.py`(**纯标准库**,部署环境可跑)按清单核对 sha256 并拦截页面缺字(en ⊆ SC;zh-hant ⊆ TC ∪ SC;404 跳过);subsetter 码位按排序喂入(集合序随 PYTHONHASHSEED 漂移会破 byte-identical)
+- **强制**:`backend/app/engine/term_translations.py` 的**全部** CJK(含注释)同时在站点 TC 腿硬性集(`build_site_fonts.py::scan_hard_chars`)与 iOS 宋体硬性集(`build_songti_fonts.py`)里——改它之后 `python3 tools/build_site_fonts.py --verify` 与 `python3 tools/build_songti_fonts.py --verify` 须 PASS;新字须按上面的字体链重建(`tools/check.py` 的 site-og-fonts / songti 两项按改动文件自动跑;TASK-30.10 实测一条注释里的新字即 FAIL)
 - sitemap/pair 重定向以 dist 产物为单一事实源(构建后扫),页面 canonical/hreflang/noindex 变更靠重跑 build 链生效,不手改产物
 
 ### 引擎规则版本 × 合盘 prompt 版本联动守护栏(2026-10-07,第九轮外评)
@@ -102,9 +109,9 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### context_token 绑定守护栏（2026-10-07，P0 安全收口）
 
-- **背景**（已 PoC 实证）：interpret/translate 权限只认 `(content_hash, module, user_local_id)`，context 从不与 hash 对账 → 买一次盘即可给任意命盘生成付费内容；翻译端点同理可把伪造原文投进受害者目标语言共享缓存键。收口 = 排盘端点签发自包含签名 token（五族：`deep`/`v1`/`payload`/`compat`/`daily`），interpret/translate 一刀切验签（免费+付费），合盘/每日端点先做 per-chart `payload` token 对账再签发
-- **强制**：动了以下任一，必须跑 `cd backend && arch -arm64 /Users/TWJ/工作/git/QiCompass/backend/.venv/bin/python -m pytest tests/test_context_binding.py` 全绿才算完成——backend `app/context_binding.py`（族字段集/镜像格式化/canonical）、`app/api/interpret.py`（验签与配额闸位）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `_deep_fields`/`compat_fields`/`daily_fields` 镜像逐条对应，改一侧必改另一侧**）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
-- 镜像 parity 由 `test_deep_token_parity_with_swift_style_context` / `test_v1_token_parity_with_ios_style_chart_json` 锁定（测试内**独立**第二实现，不 import 镜像函数）；iOS 真机走查含「老快照无 token → 403 → 重新排盘恢复」路径
+- **背景**（已 PoC 实证）：interpret/translate 权限只认 `(content_hash, module, user_local_id)`，context 从不与 hash 对账 → 买一次盘即可给任意命盘生成付费内容；翻译端点同理可把伪造原文投进受害者目标语言共享缓存键。收口 = 排盘端点签发自包含签名 token（四族：`v1`/`payload`/`compat`/`daily`；`deep` 族已随遗留模块删除 TASK-30.6），interpret/translate 一刀切验签（免费+付费），合盘/每日端点先做 per-chart `payload` token 对账再签发
+- **强制**：动了以下任一，必须跑 `cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py` 全绿才算完成（`backend_python.py` 自动定位 backend venv 并透传执行，macOS 自动带架构前缀；也可直接 `python3 tools/check.py`，见 30.3）——backend `app/context_binding.py`（族字段集/镜像格式化/canonical）、`app/api/interpret/`（路由包；验签在 `routes.py`，配额闸位在 `quota.py`）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `compat_fields`/`daily_fields` 镜像逐条对应，改一侧必改另一侧**）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
+- 镜像 parity 由 `test_v1_token_parity_with_ios_style_chart_json` 锁定（测试内**独立**第二实现，不 import 镜像函数；deep 族 parity 已随遗留模块删除 TASK-30.6）；iOS 真机走查含「老快照无 token → 403 → 重新排盘恢复」路径
 - token secret 从 `JWT_SECRET_KEY` HMAC 域分隔派生（轮换 JWT 密钥 = 同时轮换 token，老 token 全 403，重排盘即恢复，无孤儿化）；`QICOMPASS_ALLOW_MOCK_APPLE` / `QICOMPASS_FREE_DAILY_LIMIT` 见 `backend/.env.example`
 - 免费滥用护栏：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，付费豁免缓存命中不计）
 
@@ -120,7 +127,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 客户端 SwiftData `InterpretationCache` + 后端 SQLite 两级缓存
 - 缓存键：`(content_hash, module, prompt_version)`，每日运势多一维 `target_date`
 - prompt 改 → `prompt_version +1` → 老缓存自然失效（desired behavior）
-- **不做** singleflight / Redis（v2 再说）
+- singleflight 已实现（`backend/app/ai/singleflight.py`，同 key 并发只烧一次 LLM）；**不做** Redis（v2 再说）
 
 ### 后端
 
@@ -137,16 +144,16 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - 六爻 / 灵签 / 卷轴命运地图（旧"玄机问道"方案已归档到 `archive/`）
 - 格局判定规则引擎（延后立项，等付费用户反馈）
-- 紫微斗数 / 流月流年深度运势 / 账号系统 + 云同步 / 英文国际化 / 命盘导出图片（v2+）
+- 紫微斗数 / 流月流年深度运势 / 命盘导出图片（v2+）。注:账号系统 + 云同步与三语国际化**已实现**（`backend/app/auth/`、`backend/app/sync/`、三语模板）,不再是"不做"
 - 多人命盘管理 UI（v1 通过 `UserSnapshotLink` 数据层支持多 snapshot，UI 进 v2）
 - Background Tasks 预生成每日运势（iOS 不可靠，改用按需生成 + 24h 缓存）
 
-## 当前阶段
+## 当前阶段(2026-12)
 
-设计文档已完成并经过 plan-eng-review（P0 D1/D2/D3 + P1 神煞工作量/iOS 17.2/对盘数据源 已锁定）。
-库选型 spike 已完成（`lunar_python` 1.4.8 实测字段对照表已校准 API 契约）。后端排盘核心 slice 已实现（`backend/`,30 用例对盘通过:库层 20 + 封装层 10）。
-准备进入下一 slice,按 10 个 vertical slice 推进(见 `bazi-app-design-doc.md` Next Steps)。
-2026-08-18:prompt 回归评测机 evalkit 已落地（S01-S06,`backend/evalkit/`,pytest 全绿;见上方「Prompt 回归守护栏」与 `docs/prompt评测机设计决策.md`）,首轮真实基线待跑。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1621 用例、iOS QiCompassTests 876 用例。
+- 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
+- 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
+- 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。
 
 ## Design System
 

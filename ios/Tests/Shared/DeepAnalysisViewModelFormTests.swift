@@ -741,61 +741,55 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         ziHourRule: "zi_next_day"
     )
 
-    func testPromptContextBuilderHourUnknownPlaceholders() throws {
-        // hour_known=false:全部 7 个 hour_* key(含 hour_nayin)走占位,
-        // key 只增不删(REQUIRED ⊆ builder keys 校验恒 PASS)
+    func testPromptContextBuilderHourUnknownPlaceholders() {
+        // hour_known=false:时柱缺失与真太阳时 null 都走占位(不猜干支,不漏 12:00 假精度)。
+        // 单文本 bazi_deep builder 已删(TASK-30.11),占位逻辑在合盘 chartContext 共用。
         let response = Self.makeResponse(pillars: PillarsDTO(
             year: Self.fixturePillar, month: Self.fixturePillar,
             day: Self.fixturePillar, hour: nil
         ), trueSolarTime: nil, hourKnown: false)
-        let context = PromptContextBuilder.build(response: response, request: Self.fixtureRequest)
+        let context = PromptContextBuilder.chartContext(
+            from: response, gender: "male", cityDisplay: "北京")
 
-        let hourKeys = ["hour_gan", "hour_zhi", "hour_gan_element", "hour_zhi_element",
-                        "hour_shishen_gan", "hour_hide_gan", "hour_nayin"]
-        for key in hourKeys {
-            let value = try XCTUnwrap(context[key], "hour_known=false 时 \(key) 必须仍在(只增不删)")
-            XCTAssertEqual(value.value as? String, PromptContextBuilder.hourUnknownPlaceholder,
-                           "\(key) 缺时柱 → 占位值")
-        }
-        XCTAssertEqual(context["true_solar_time"]?.value as? String,
-                       PromptContextBuilder.hourUnknownPlaceholder,
-                       "真太阳时 null → 占位(不漏 12:00 假精度)")
+        XCTAssertEqual(context.hourPillar, PromptContextBuilder.hourUnknownPlaceholder,
+                       "缺时柱 → 占位值")
+        XCTAssertEqual(context.birthDisplay, PromptContextBuilder.hourUnknownPlaceholder,
+                       "真太阳时 null → 占位")
         // 未歧义柱照常
-        XCTAssertEqual(context["day_gan"]?.value as? String, "甲")
+        XCTAssertEqual(context.dayMaster, "甲")
+        XCTAssertEqual(context.dayPillar, "甲子")
     }
 
-    func testPromptContextBuilderDayAndYearAmbiguityPlaceholders() throws {
-        // S02 歧义:day null → day_* 占位;year null → year_* 占位(同理不猜)
+    func testPromptContextBuilderDayAndYearAmbiguityPlaceholders() {
+        // 柱歧义:day null → 日柱占位;year null → 年柱占位(同理不猜)
         let response = Self.makeResponse(pillars: PillarsDTO(
             year: nil, month: Self.fixturePillar,
             day: nil, hour: Self.fixturePillar
         ), dayMasterStrength: "unknown_hour", hourKnown: false)
-        let context = PromptContextBuilder.build(response: response, request: Self.fixtureRequest)
+        let context = PromptContextBuilder.chartContext(
+            from: response, gender: "male", cityDisplay: "北京")
 
-        for key in ["day_gan", "day_zhi", "day_gan_element", "day_shishen_zhi",
-                    "day_hide_gan", "day_nayin"] {
-            XCTAssertEqual(context[key]?.value as? String,
-                           PromptContextBuilder.hourUnknownPlaceholder, "\(key) 日柱歧义 → 占位")
-        }
-        for key in ["year_gan", "year_zhi", "year_gan_element", "year_zhi_element",
-                    "year_shishen_gan", "year_hide_gan", "year_nayin"] {
-            XCTAssertEqual(context[key]?.value as? String,
-                           PromptContextBuilder.hourUnknownPlaceholder, "\(key) 年柱歧义 → 占位")
-        }
+        XCTAssertEqual(context.dayMaster, PromptContextBuilder.hourUnknownPlaceholder,
+                       "日柱歧义 → 占位")
+        XCTAssertEqual(context.dayPillar, PromptContextBuilder.hourUnknownPlaceholder,
+                       "日柱歧义 → 占位")
+        XCTAssertEqual(context.yearPillar, PromptContextBuilder.hourUnknownPlaceholder,
+                       "年柱歧义 → 占位")
+        XCTAssertEqual(context.monthPillar, "甲子", "未歧义柱照常")
     }
 
-    func testPromptContextBuilderFullPillarsUnchanged() throws {
-        // 老盘(四柱齐全)context 输出与现状一致(值不走占位)
+    func testPromptContextBuilderFullPillarsUnchanged() {
+        // 四柱齐全时值不走占位
         let response = Self.makeResponse(pillars: PillarsDTO(
             year: Self.fixturePillar, month: Self.fixturePillar,
             day: Self.fixturePillar, hour: Self.fixturePillar
         ))
-        let context = PromptContextBuilder.build(response: response, request: Self.fixtureRequest)
-        XCTAssertEqual(context["hour_gan"]?.value as? String, "甲")
-        XCTAssertEqual(context["hour_nayin"]?.value as? String, "海中金")
-        XCTAssertEqual(context["day_gan_element"]?.value as? String, "木")
-        XCTAssertNotEqual(context["true_solar_time"]?.value as? String,
-                          PromptContextBuilder.hourUnknownPlaceholder)
+        let context = PromptContextBuilder.chartContext(
+            from: response, gender: "male", cityDisplay: "北京")
+        XCTAssertEqual(context.hourPillar, "甲子")
+        XCTAssertEqual(context.dayPillar, "甲子")
+        XCTAssertEqual(context.dayMasterStrength, "balanced")
+        XCTAssertNotEqual(context.birthDisplay, PromptContextBuilder.hourUnknownPlaceholder)
     }
 
     func testBuildV1ChartJSONHourUnknownEmitsNulls() throws {

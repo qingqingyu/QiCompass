@@ -13,9 +13,8 @@
 - **fail-loud**:自检断言不过、纳音键不在 terms.json、当日不在窗口内,
   一律非零退出,绝不静默产出缺数据站点(README §12「今日条 build 期生成,fail-loud」)。
 
-用法(必须用 backend venv,worktree 借主仓):
-  arch -arm64 /Users/TWJ/工作/git/QiCompass/backend/.venv/bin/python \
-    tools/export_site_calendar.py [--days 400] [--build-day YYYY-MM-DD]
+用法(需要 backend venv;非 venv 解释器会自动切换,见 tools/backend_python.py):
+  python3 tools/export_site_calendar.py [--days 400] [--build-day YYYY-MM-DD]
 
 build-day 仅用于测试;默认取 UTC+8 当天。CI/发布构建必须走默认。
 """
@@ -29,7 +28,13 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from lunar_python import Solar
+# venv 定位统一走 tools/backend_python.py:lunar_python 只在 backend venv 里
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backend_python import ensure_backend_python  # noqa: E402
+
+ensure_backend_python(probe=("lunar_python",))
+
+from lunar_python import Solar  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 SITE_DATA = REPO / "site" / "src" / "data"

@@ -1,8 +1,9 @@
 """L1 确定性校验层(不花钱,必跑)。
 
 判据实现(validate_v1_module_output + 两张表)迁自
-spikes/prompt_validation/run_v1_chain_spike.py,**单一事实源**:
-spike 与 evalkit 共用本模块,禁止第二份拷贝。
+spikes/prompt_validation/run_v1_chain_spike.py(该 spike 自 TASK-30.4 起冻结,
+见 backend/spikes/README.md,不再与 evalkit 共用代码),**单一事实源**:
+本模块是唯一现役副本,禁止第二份拷贝。
 
 L1 判什么:JSON 可解析(在 llm_json.parse_llm_json)/ 必填顶层字段齐 /
 数组长度精确 / structure_fingerprint 非空且 ≤40 字 / 双层禁词

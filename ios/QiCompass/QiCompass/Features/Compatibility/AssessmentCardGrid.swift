@@ -127,7 +127,7 @@ struct AssessmentCardGrid: View {
         return String(format: format, pairs.joined(separator: "、"))
     }
 
-    /// 评估值 → 简短解释(后端枚举取值集,见 compatibility.py:107-119)。
+    /// 评估值 → 简短解释(后端枚举取值集,见 backend/app/models/compatibility.py 的 QualitativeAssessment 字段 Literal)。
     /// 未知值留空(UI 不展示,避免编造)。解释文案走 xcstrings
     /// (zh 原句为 key 的 defaultValue;en 已登记)。
     private static func explanation(for value: String) -> String {

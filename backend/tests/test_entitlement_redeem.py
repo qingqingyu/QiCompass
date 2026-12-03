@@ -547,7 +547,7 @@ async def test_redeem_invalid_product_id_returns_422(redeem_client, auth_headers
 
 async def test_redeem_invalid_module_returns_422(redeem_client, auth_headers):
     """module 不在 {bazi_deep, compatibility} → 422。"""
-    payload = _redeem_payload(module="bazi_deep_paid")  # _paid 不合法(要基础名)
+    payload = _redeem_payload(module="m2_high_low")  # 模块名不合法(要权益基础名)
     resp = await redeem_client.post(
         "/api/entitlement/redeem", json=payload, headers=auth_headers)
     assert resp.status_code == 422

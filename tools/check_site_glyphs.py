@@ -33,6 +33,14 @@
      的繁体腿收录这些脚本,本检查此前只扫 HTML——前端脚本新增中文文案
      而字体没重建时构建链拦不住。页面引用的脚本文件不存在 = FAIL,
      与 build_site_fonts 同一态度(缺文件静默跳过 = 覆盖面静默缩水)
+  7  zh-hant 页面的**可见文字**(范围与规则 5 相同)不得出现繁中误写词表
+     ZH_HANT_WORD_DENYLIST 里的写法(TASK-29,2026-11-30:第六轮复核发现
+     繁中内容写成了简体习惯的「伙伴 / 合伙」共 13 处——「伙」本身在 Big5
+     里,规则 5 的非 Big5 检查对它无效;台湾教育部标准字形是「夥伴 / 合夥」)。
+     按**词**匹配不按单字:「伙食」「伙房」在繁体里是对的,按单字必误报。
+     命中 = FAIL,报错写明页面、命中的词、建议写法与上下文片段(方便作者
+     回源文件搜索);发现新误写就往词表里加,每条注明来源(哪次复核、
+     哪个页面)
 
 CJK 判定与 build_site_fonts.py 的 is_cjk 同口径(区间 + WEB_SYMBOLS)。两处
 各写一份是刻意的:本脚本不能 import build_site_fonts(模块级 import
@@ -98,6 +106,16 @@ META_DESC_RE = re.compile(
 # 非 Big5 白名单:从空开始;确有必要的字才加(键=字,值=原因)。当前为零——
 # 2026-11-30 全站繁中页可见文字实测除「叁」(本次修复)外无非 Big5 汉字。
 ZH_HANT_BIG5_WHITELIST: dict[str, str] = {}
+
+# 繁中误写词表(TASK-29,2026-11-30;docstring 规则 7):键 = 繁中页不得出现的
+# 简体习惯写法,值 = 台湾教育部标准写法(报错时给作者)。按词匹配——「伙食」
+# 「伙房」在繁体里是对的,按单字必误报。来源:2026-11-30 第六轮复核,
+# companion / indirect-wealth / rob-wealth 三个繁中十神页 + term-defs 比肩释义
+# 共 13 处。发现新误写就往里加,并在注释里注明来源(哪次复核、哪个页面)。
+ZH_HANT_WORD_DENYLIST: dict[str, str] = {
+    "伙伴": "夥伴",
+    "合伙": "合夥",
+}
 
 
 def is_cjk(ch: str) -> bool:
@@ -241,6 +259,22 @@ def main() -> int:
                     errors.append(f"{rel}: 繁中页可见文字含非 Big5 汉字 {''.join(sorted(bad))}"
                                   f"(共 {len(bad)} 个——对繁体读者是错字;确有必要入"
                                   f"ZH_HANT_BIG5_WHITELIST 须写明原因)")
+                # ---- 7 繁中误写词表(TASK-29;docstring 规则 7)----
+                # 与规则 5 同一可见面(visible / attr_text 分开查,避免两段拼接
+                # 边界上的假匹配);按词匹配,命中即 FAIL 并给建议写法与片段
+                for word, fix in ZH_HANT_WORD_DENYLIST.items():
+                    for piece in (visible, attr_text):
+                        hits = [m.start() for m in re.finditer(re.escape(word), piece)]
+                        if not hits:
+                            continue
+                        first = hits[0]
+                        snippet = piece[max(0, first - 6): first + len(word) + 6]
+                        rel = path.relative_to(dist).as_posix()
+                        errors.append(
+                            f"{rel}: 繁中页可见文字含误写「{word}」(共 {len(hits)} 处)"
+                            f"→ 应作「{fix}」(片段:…{snippet}…;词表"
+                            f"ZH_HANT_WORD_DENYLIST,发现新误写就加进去)"
+                        )
         # ---- 6 页面引用脚本的 CJK ⊆ SC ∪ TC(TASK-28)----
         # en 与 zh-hant 页面引用的 /_astro/*.js;并集口径(docstring 规则 6):
         # 同一脚本被两腿页面共用(如 Base 的「閱讀完整條目」只在繁中页显示),
@@ -266,7 +300,8 @@ def main() -> int:
         return fail(errors)
     print(f"check_site_glyphs: PASS(清单 {len(listed)} 字体 sha256 全符;"
           f"en/zh-hant 页面 CJK 全部在字体码位内;引用脚本 {len(script_refs)} 个"
-          f" CJK ⊆ SC ∪ TC;404 跳过)")
+          f" CJK ⊆ SC ∪ TC;繁中误写词表 {len(ZH_HANT_WORD_DENYLIST)} 词 0 命中;"
+          f"404 跳过)")
     return 0
 
 

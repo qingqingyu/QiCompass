@@ -138,8 +138,7 @@ def build_v1_chart(snapshot: dict[str, Any]) -> dict[str, Any]:
             "start_age": lp["start_age"],
             "stem": gz[0],
             "branch": gz[1],
-            # 运神:大运天干对日主的十神,确定性查表(2026-11-07 借鉴项①,
-            # 修「LLM 自推十神」概率翻车面;表已上移 pillars.SHISHEN_GAN)
+            # 运神:大运天干对日主的十神,确定性查表(不让 LLM 自推——有概率翻车)
             "ten_god": ten_god(day_gan, gz[0]),
         })
 
@@ -166,17 +165,14 @@ def build_v1_chart(snapshot: dict[str, Any]) -> dict[str, Any]:
             "start_age": start_age,
             "stem": gz[0],
             "branch": gz[1],
-            # 当前大运运神,确定性查表(旧注释「后端没现成工具算 gan-vs-gan
-            # 十神,留 None 让 LLM 自推」已过时:pillars.SHISHEN_GAN 即是表,
-            # 且 LLM 自推有概率翻车前科,见 prompts.py 证据纪律注释)
+            # 当前大运运神,确定性查表(同 luck_pillars.ten_god)
             "ten_god": ten_god(day_gan, gz[0]),
         }
 
     # ----- current_year(字符串 "丙午" → stem "丙" + branch "午") -----
-    # models/bazi.py:186 声明 current_year_pillar: str | None,引擎当前实现
-    # 总是返回非 None 字符串,但 model 类型允许 None(防御性)。None 时显式
-    # 抛 ValueError,而非 len(None) → TypeError(违反 build_v1_chart docstring
-    # 承诺的 ValueError 契约)
+    # models/bazi.py 的 BaziCalculateResponse.current_year_pillar 声明 str | None,引擎当前
+    # 实现总是返回非 None 字符串,但 model 类型允许 None(防御性)。None 时显式抛
+    # ValueError,而非 len(None) → TypeError(守住本函数 docstring 承诺的 ValueError 契约)
     cyp_str = snapshot["current_year_pillar"]
     if cyp_str is None:
         raise ValueError(
@@ -206,11 +202,10 @@ def build_v1_chart(snapshot: dict[str, Any]) -> dict[str, Any]:
         "luck_pillars": luck_pillars_v1,
         "current_luck": current_luck,
         "current_year": current_year,
-        # 四柱地支关系清单(2026-11-07 借鉴项②:三合局/三会方/六合/六冲/
-        # 相害/三刑+自刑,成化不判定——引擎有数据 deep 链没接的缺口补上)
+        # 四柱地支关系清单(三合局/三会方/六合/六冲/相害/三刑+自刑,成化不判定)
         "branch_relations": analyze_natal_branch_relations(pillars_dict),
-        # 喜用口径分层明细(2026-11-07 借鉴项③:扶抑/调候分列+闭集理由,
-        # 纯暴露不改规则;从格/时辰未知 → None,模板诚实降级条款接管)
+        # 喜用口径分层明细(扶抑/调候分列+闭集理由,纯暴露不改规则;
+        # 从格/时辰未知 → None,模板诚实降级条款接管)
         "xiji_detail": _xiji_detail_for_chart(
             pillars_dict, strength_label,
             list(snapshot["useful_god_candidates"])),
@@ -237,7 +232,7 @@ def lookup_current_luck_start_age(
     return None
 
 
-# ---------- v1 chart 运神注入(2026-11-07 借鉴项①,方案 B 后端注入)----------
+# ---------- v1 chart 运神注入(后端注入;不进 token 绑定契约)----------
 
 def enrich_v1_chart_ten_gods(chart_json: str) -> str:
     """为 v1 chart 注入大运运神十神(luck_pillars / current_luck / current_year)。
@@ -309,9 +304,9 @@ def enrich_v1_chart_ten_gods(chart_json: str) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 def enrich_v1_chart_branch_relations(chart_json: str) -> str:
-    """为 v1 chart 注入四柱地支关系清单(branch_relations,借鉴项②)。
+    """为 v1 chart 注入四柱地支关系清单(branch_relations)。
 
-    与 enrich_v1_chart_ten_gods 同契约(2026-11-07 借鉴项①②共用注入基建):
+    与 enrich_v1_chart_ten_gods 同契约(两者共用注入基建):
     - 地支关系不在 token 绑定契约里(客户端 chart 不带该键,镜像不动),
       渲染前由后端从 chart 自身四柱地支确定性推导注入
     - 幂等:build_v1_chart 直出的 chart(已带值)再过本函数是字节级 no-op;
@@ -342,7 +337,7 @@ def enrich_v1_chart_branch_relations(chart_json: str) -> str:
     data["branch_relations"] = expected
     return json.dumps(data, ensure_ascii=False, indent=2)
 
-# ---------- v1 chart 喜用口径分层注入(2026-11-07 借鉴项③)----------
+# ---------- v1 chart 喜用口径分层注入 ----------
 
 def _xiji_detail_for_chart(
     pillars_dict: dict[str, Any],
@@ -388,7 +383,7 @@ def _xiji_detail_for_chart(
 
 
 def enrich_v1_chart_xiji_detail(chart_json: str) -> str:
-    """为 v1 chart 注入喜用口径分层明细(xiji_detail,借鉴项③)。
+    """为 v1 chart 注入喜用口径分层明细(xiji_detail)。
 
     与前两个注入器同契约(幂等/漂移 raise/defer-to-gate);差异点:
     引擎重算与 chart 期望不一致时**降级跳过**而非失败(前向兼容,

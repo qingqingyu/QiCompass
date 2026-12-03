@@ -572,8 +572,8 @@ final class MockAPIClient: APIClient {
         // 刻意不含 innate/defensive——保留「M1 输出缺链式字段 → 下游守卫拦
         // .pending」的既有测试场景(testRestoreRebuildsChainFieldsForDownstream)。
         // daily_fortune v4(S6)起同为 JSON 五段契约,mock 同步(orchestrator
-        // 缓存嗅探 DailyInsight.parse 会把散文行当毒化绕过);bazi_deep /
-        // compatibility 是散文契约,维持占位散文。
+        // 缓存嗅探 DailyInsight.parse 会把散文行当毒化绕过);compatibility
+        // 是散文契约,维持占位散文。
         let interpretation: String
         if request.module == "m0_structure" {
             interpretation = "{\"structure_fingerprint\":\"mock-fp\",\"main_axis\":{},\"core_loop\":{}}"

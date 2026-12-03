@@ -1,6 +1,6 @@
 """每日运势引擎:流日柱 / 12 时辰 / 流日冲 / 黄历 / 明日预告。
 
-纯 CPU 同步函数,由 API 层 `run_in_threadpool` 包(对齐 `bazi_engine.py:52`)。
+纯 CPU 同步函数,由 API 层 `run_in_threadpool` 包(线程模型同 `bazi_engine.py` 的 BaziEngine.calculate)。
 
 设计要点:
 - 服务端**无状态**:不持久化 ChartSnapshot,不反推 birth_datetime,不感知 zi_hour_rule

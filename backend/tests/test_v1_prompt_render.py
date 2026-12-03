@@ -3,7 +3,7 @@
 覆盖范围(Stage 5C):
 1. M0-M7 各自 render_prompt 基本路径
 2. M0-M7 必填字段缺失 → InvalidInputError
-3. _V1_SYSTEM_PROMPT 前缀拼接(所有 v1 模块以"你是一位命理结构分析师"开头)
+3. 全局 System Prompt 前缀拼接(所有 v1 模块以"你是一位命理结构分析师"开头)
 4. chart 字段是 JSON 字符串(含 ensure_ascii=False)
 5. 链式注入字段(structure_fingerprint 等)是 JSON 字符串
 6. PROMPT_VERSIONS 8 个新 entry 全部 = 1
@@ -20,16 +20,9 @@ from copy import deepcopy
 import pytest
 
 from app.ai.prompts import (
-    M0_STRUCTURE_TEMPLATE,
-    M1_TALENT_TEMPLATE,
-    M2_HIGH_LOW_TEMPLATE,
-    M3_SYSTEM_TEMPLATE,
-    M4_HEALTH_TEMPLATE,
-    M5_WEALTH_TEMPLATE,
-    M6_DYNAMICS_TEMPLATE,
-    M7_MANUAL_TEMPLATE,
     PROMPT_VERSIONS,
     REQUIRED_FIELDS,
+    _load_template,
     render_prompt,
 )
 from app.engine.branch_relations import analyze_natal_branch_relations
@@ -41,6 +34,11 @@ from app.engine.chart_builder import (
 )
 from app.engine.term_translations import translate_context
 from app.errors import InvalidInputError
+
+
+def _zh_template(module: str) -> str:
+    """取模块现役 zh 模板正文(模板正文只存 .md 文件,TASK-30.7)。"""
+    return _load_template(module, "zh", PROMPT_VERSIONS[module])
 
 
 # ===== Fixtures =====
@@ -208,7 +206,7 @@ def test_v1_module_unknown_raises():
         render_prompt("m8_unknown", {"chart": "{}"})
 
 
-# ===== 3. _V1_SYSTEM_PROMPT 前缀拼接 =====
+# ===== 3. 全局 System Prompt 前缀拼接 =====
 
 @pytest.mark.parametrize("module", _V1_MODULES)
 def test_v1_module_starts_with_system_prompt(module: str):
@@ -269,25 +267,8 @@ def test_v1_prompt_versions_registry_matches_expected():
         "m0_structure", "m1_talent", "m2_high_low", "m3_system",
         "m4_health", "m5_wealth", "m6_dynamics", "m7_manual",
     }
-    # v3 2026-10-08:m0 单独 bump(证据引用纪律五条,见 prompts.py 注释)。
-    # v3 2026-10-10 L1 加粗链条:m2/m3/m4 bump(注入集加厚,见 prompts.py 注释)。
-    # v4→v5/v3→v4 2026-10-10~11 L3 模板深化 + 解析回归修正:全 8 模块随共享
-    # header【输出前自检】升版,v4 措辞诱导草稿泄漏后改「内部完成+引号规则」。
-    # v6/v5 2026-10-11 EN 质量批(母语者外评):en 模板加证据纪律扩全模块 +
-    # 裸数据格式禁令 + 母语风格基准;zh/zh-hant v-next byte-identical 纯失效。
-    # v7(m0) 2026-10-12 M0 主线结构内容质量修复:禁复合格局名/分层权重一致/
-    # 十神归类与地支五行自检/数据口径声明/短板配条件出路/字段职责去重。
-    # v8(m0) 2026-10-13 review 修复:flow/leak 代价矛盾/从格示例去样本盘
-    # 干支/zh·zh-hant 补「数字只进 evidence 式句子」规则(对齐 EN v7)。
-    # v9(m0) 2026-10-14 白话结论层:每题三层(白话结论/展开/据)+十神白话
-    # 释义表+数字干支只进据+工程腔禁词+示例句不得复用(plan 见 docs)。
-    # v10(m0) 2026-10-16 大运括注放宽:「约 X 岁起的那十年(某某运)」,干支
-    # 只许在括注里,岁数/干支须与输入大运对账;结论层仍禁括注(plan 见 docs)。
-    # v11(m0) 2026-10-21 leak 三段化(A′ 排版批):core_loop.leak 固定三段
-    # (\n 分隔:代价/何时会变/现在怎么做)+ JSON 换行转义规则进自检块。
-    # v12/6/7…(2026-11-09 deep×XIJI 联动 bump,xiji v2 喜忌翻转后的缓存
-    # 错配收口;三语 byte-identical 纯失效,见 prompts.py 版本注释)
-    # v13/7/8…(2026-11-10 DeepSeek 质量适配批:照抄/禁词/干支注记/从格条款)
+    # 各版本 bump 的动机与内容见 backend/app/ai/prompts/CHANGELOG.md
+    # (v1 prompt 系统共享一节 + m0_structure 小节),此处只锁当前数值。
     expected = {m: 2 for m in v1_modules}
     expected["m0_structure"] = 13
     expected["m1_talent"] = 7
@@ -304,33 +285,26 @@ def test_v1_prompt_versions_registry_matches_expected():
 
 
 def test_v1_modules_all_registered_in_templates_and_required_fields():
-    """8 个 v1 module 的 zh 模板已文件化(T1a)且与常量 byte-identical。
+    """8 个 v1 module 的 zh 模板已文件化,且 PROMPT_VERSIONS 指向的现役文件
+    存在、非空、可加载;同时登记在 REQUIRED_FIELDS / PROMPT_VERSIONS。
 
-    T1a(2026-09-22)后 _LEGACY_TEMPLATES 仅剩 alias 4 个(bazi_deep×3 +
-    compatibility);v1 模板事实源迁到 prompts/zh/{module}_v{version}.md,
-    常量保留作断言锚点(篇幅约束等测试引用)。
+    模板正文只存 prompts/zh/{module}_v{version}.md 一份(TASK-30.7 删掉了
+    prompts.py 里逐字节相同的内联常量),这里只锁「现役文件在、能读」,
+    内容断言由下方各渲染测试覆盖。
     """
     from pathlib import Path
 
     from app.ai.prompts import PROMPTS_DIR
-    constants = {
-        "m0_structure": M0_STRUCTURE_TEMPLATE, "m1_talent": M1_TALENT_TEMPLATE,
-        "m2_high_low": M2_HIGH_LOW_TEMPLATE, "m3_system": M3_SYSTEM_TEMPLATE,
-        "m4_health": M4_HEALTH_TEMPLATE, "m5_wealth": M5_WEALTH_TEMPLATE,
-        "m6_dynamics": M6_DYNAMICS_TEMPLATE, "m7_manual": M7_MANUAL_TEMPLATE,
-    }
     for module in _V1_MODULES:
-        version = PROMPT_VERSIONS[module]
-        path = Path(PROMPTS_DIR) / "zh" / f"{module}_v{version}.md"
+        path = Path(PROMPTS_DIR) / "zh" / f"{module}_v{PROMPT_VERSIONS[module]}.md"
         assert path.exists(), f"{module} 缺 zh 模板文件 {path}"
-        assert path.read_text(encoding="utf-8") == constants[module], (
-            f"{module} 文件与常量不一致(必须 byte-identical,见 T1a 迁移)")
+        assert _zh_template(module).strip(), f"{module} zh 模板文件为空 {path}"
         assert module in REQUIRED_FIELDS, f"{module} 未注册 REQUIRED_FIELDS"
         assert module in PROMPT_VERSIONS, f"{module} 未注册 PROMPT_VERSIONS"
 
 
 def test_v1_special_pattern_clause_trigger_scope():
-    """v13 从格条款: m1-m7 常量都含条款,触发条件按各模块可见输入分流。
+    """v13 从格条款: m1-m7 模板都含条款,触发条件按各模块可见输入分流。
 
     m1-m6 接 {chart}(看得到 useful_god_candidates),条款以「字段为空」为
     触发;m7 不接 chart(REQUIRED_FIELDS 仅四项上游结论,ModuleDefinitions
@@ -340,50 +314,38 @@ def test_v1_special_pattern_clause_trigger_scope():
     规范句「引擎不下喜忌结论」(m0 数据口径节),不得再出「未下」变体——
     同一张从格盘的命书里 M0 章与 M1-M7 章声明必须同文。
     """
-    with_chart = [
-        ("m1_talent", M1_TALENT_TEMPLATE), ("m2_high_low", M2_HIGH_LOW_TEMPLATE),
-        ("m3_system", M3_SYSTEM_TEMPLATE), ("m4_health", M4_HEALTH_TEMPLATE),
-        ("m5_wealth", M5_WEALTH_TEMPLATE), ("m6_dynamics", M6_DYNAMICS_TEMPLATE),
-    ]
+    with_chart = [("m1_talent", _zh_template("m1_talent")),
+                  ("m2_high_low", _zh_template("m2_high_low")),
+                  ("m3_system", _zh_template("m3_system")),
+                  ("m4_health", _zh_template("m4_health")),
+                  ("m5_wealth", _zh_template("m5_wealth")),
+                  ("m6_dynamics", _zh_template("m6_dynamics"))]
     for name, tpl in with_chart:
         assert "从格盘条款（收到 chart 且 useful_god_candidates 是空列表时适用——从格/专旺盘）：" in tpl, (
             f"{name} 缺从格条款(字段为空触发)")
         assert "引擎不下喜忌结论" in tpl, f"{name} 声明句不是规范句"
     # m7:不接盘面,触发改凭上游结论;模板渲染面不得出现 useful_god_candidates
-    assert "useful_god_candidates" not in M7_MANUAL_TEMPLATE, (
+    m7 = _zh_template("m7_manual")
+    assert "useful_god_candidates" not in m7, (
         "M7 不接 chart,模板里出现 useful_god_candidates = 引用不可见字段")
-    assert "上游任一结论声明过「本盘不入常格」" in M7_MANUAL_TEMPLATE
-    assert "引擎不下喜忌结论" in M7_MANUAL_TEMPLATE
+    assert "上游任一结论声明过「本盘不入常格」" in m7
+    assert "引擎不下喜忌结论" in m7
     # 全模块声明句不得出现「未下」变体(与 M0 规范句一字之差)
-    for name, tpl in [*with_chart, ("m7_manual", M7_MANUAL_TEMPLATE)]:
+    for name, tpl in [*with_chart, ("m7_manual", m7)]:
         assert "引擎未下喜忌结论" not in tpl, f"{name} 声明句出现「未下」变体"
 
 
-def test_compat_free_paid_zh_files_byte_identical():
-    """compatibility_free / compatibility_paid 的 zh 模板文件与常量 byte-identical。
+def test_compat_free_paid_zh_files_load():
+    """compatibility_free / compatibility_paid 的现役 zh 模板文件存在、可加载。
 
     T1a 迁移覆盖现役 10 模块(含合盘两个),但上面的断言只遍历 _V1_MODULES——
-    合盘模板的 byte-identical 保证此前无测试锁定(render 测试只间接覆盖内容,
-    换行级 drift 不会失败)。补上,防"顺手改 zh 模板文件"绕过常量锚点。
+    合盘模板的文件存在性此前无测试锁定(render 测试只间接覆盖内容)。
     """
-    from pathlib import Path
-
-    from app.ai.prompts import (
-        COMPATIBILITY_FREE_TEMPLATE,
-        COMPATIBILITY_PAID_TEMPLATE,
-        PROMPTS_DIR,
-    )
-    constants = {
-        "compatibility_free": COMPATIBILITY_FREE_TEMPLATE,
-        "compatibility_paid": COMPATIBILITY_PAID_TEMPLATE,
-    }
-    for module, const in constants.items():
-        version = PROMPT_VERSIONS[module]
-        path = Path(PROMPTS_DIR) / "zh" / f"{module}_v{version}.md"
-        assert path.exists(), f"{module} 缺 zh 模板文件 {path}"
-        assert path.read_text(encoding="utf-8") == const, (
-            f"{module} 文件与常量不一致(必须 byte-identical,见 T1a 迁移;"
-            f"改文案须动常量+文件并 bump PROMPT_VERSIONS,见 CLAUDE.md 守护栏)")
+    for module in ("compatibility_free", "compatibility_paid"):
+        tpl = _zh_template(module)
+        assert tpl.startswith("你是一位精通八字合婚/合盘的大师"), (
+            f"{module} zh 模板开头不合预期")
+        assert "写作要求（" in tpl, f"{module} zh 模板缺写作要求块"
 
 
 # ===== 7. 篇幅约束(用户决策 2026-08-11: M1/M2/M3/M5/M7 加长至 1500-2500 字) =====
@@ -395,22 +357,13 @@ _SHORT_MODULES = ["m0_structure", "m4_health", "m6_dynamics"]
 @pytest.mark.parametrize("module", _LONG_MODULES)
 def test_v1_long_modules_have_length_hint(module: str):
     """M1/M2/M3/M5/M7 模板含'1500-2500 字'篇幅约束。"""
-    tpl = {
-        "m1_talent": M1_TALENT_TEMPLATE, "m2_high_low": M2_HIGH_LOW_TEMPLATE,
-        "m3_system": M3_SYSTEM_TEMPLATE, "m5_wealth": M5_WEALTH_TEMPLATE,
-        "m7_manual": M7_MANUAL_TEMPLATE,
-    }[module]
-    assert "1500-2500 字" in tpl, f"{module} 模板缺篇幅约束"
+    assert "1500-2500 字" in _zh_template(module), f"{module} 模板缺篇幅约束"
 
 
 @pytest.mark.parametrize("module", _SHORT_MODULES)
 def test_v1_short_modules_no_length_hint(module: str):
     """M0/M4/M6 模板不含'1500-2500 字'约束(保持精简)。"""
-    tpl = {
-        "m0_structure": M0_STRUCTURE_TEMPLATE, "m4_health": M4_HEALTH_TEMPLATE,
-        "m6_dynamics": M6_DYNAMICS_TEMPLATE,
-    }[module]
-    assert "1500-2500 字" not in tpl, (
+    assert "1500-2500 字" not in _zh_template(module), (
         f"{module} 不应有篇幅约束(M0/M4/M6 保持精简)")
 
 

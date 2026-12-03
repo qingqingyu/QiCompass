@@ -6,11 +6,11 @@ import Foundation
 /// (m0_structure ~ m7_manual),以及 `app/config.py:MODULE_TEMPERATURES`。
 ///
 /// 设计决策(2026-08-11 用户拍板):
-/// - M0+M1 免费,M2-M7 付费(替代老 bazi_deep_free / _paid 2+5 拆分)
+/// - M0+M1 免费,M2-M7 付费
 /// - M4/M5 按需模块,需要用户输入(age+concern / assets+preference)
 /// - M0 是 fingerprint 产生者,M1-M7 链式注入 parent_fingerprint
 ///
-/// 现有 InterpretState(单文本态)保留给合盘 / 每日运势 / 老 bazi_deep 路径继续用,
+/// 现有 InterpretState(单文本态)保留给合盘 / 每日运势继续用,
 /// 本 enum 仅服务 v1 模块化路径(DeepAnalysisViewModel 的 moduleStates 字典)。
 enum ModuleID: String, CaseIterable, Codable, Sendable {
     case m0 = "m0_structure"     // 免费:人生主线(rawValue 是 backend module ID,不随章名改)

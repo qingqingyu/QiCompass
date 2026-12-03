@@ -8,8 +8,8 @@ import Foundation
 /// 禁止客户端决定)。
 ///
 /// Stage 7b 扩展:加 v1 prompt 系统链式调用字段(parentFingerprint)+ 按需模块
-/// 用户输入(m4Age/m4CurrentConcern/m5AssetsSummary/m5Preference)。默认 nil
-/// 向后兼容老 module(bazi_deep_*/compatibility_*/daily_fortune)调用。
+/// 用户输入(m4Age/m4CurrentConcern/m5AssetsSummary/m5Preference)。默认 nil;
+/// 非 v1 模块(compatibility_free/paid、daily_fortune)不传这些字段。
 struct InterpretRequest: Codable, Sendable {
     let contentHash: String
     let module: String

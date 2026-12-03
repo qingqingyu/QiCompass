@@ -2,9 +2,9 @@
 
 契约对齐最终方案 §3 + MONETIZATION.md(M2 拆分)+ v1 prompt 系统(M0-M7):
 - content_hash 提升为顶层必填(设计文档 :209 未显式列出,D2 缓存键需要)
-- module ∈ 老五值 + v1 新八值
-  - 老:bazi_deep(alias)/ bazi_deep_free(2 章免费)/ bazi_deep_paid(5 章付费)/
-        compatibility / daily_fortune
+- module ∈ 非 v1 三值 + v1 新八值
+  - compatibility_free / compatibility_paid / daily_fortune
+    (daily_ask 走独立端点 /api/daily/ask、daily_fortune_image 走插画生成,都不在本 Literal)
   - v1 新:m0_structure(免费)~ m7_manual(付费),按 v1 prompt 系统模块化
 - target_date 与 module 交叉校验(daily_fortune 必填,其他必须 null)
 - user_local_id 与 module 交叉校验(PAID_MODULES 必填,其他可选)
@@ -22,13 +22,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
+from ..module_registry import MODULES
 
+
+# 静态 Literal(pydantic / 类型检查需要,不能派生);须等于注册表里 entry == "interpret"
+# 的模块名,由 tests/test_module_registry.py 锁定。
 Module = Literal[
     # 老 module(M2 拆分 + alias + 合盘 M4 拆分 + 每日)
-    "bazi_deep",          # alias(M2 决策 B 保留,旧 iOS 兼容)
-    "bazi_deep_free",     # M2 拆分:2 章免费
-    "bazi_deep_paid",     # M2 拆分:8 章付费(需 entitlement)
-    "compatibility",      # M4 拆分前 alias(付费 6 章全文,需 entitlement)
     "compatibility_free", # M4 拆分:2 章免费
     "compatibility_paid", # M4 拆分:4 章付费(需 entitlement)
     "daily_fortune",
@@ -44,44 +44,19 @@ Module = Literal[
     "m7_manual",          # 付费:落地手册
 ]
 
-
-# v1 prompt 系统模块集合(常量化,避免字面值散落)
-V1_MODULES: frozenset[str] = frozenset({
-    "m0_structure", "m1_talent", "m2_high_low",
-    "m3_system", "m4_health", "m5_wealth",
-    "m6_dynamics", "m7_manual",
-})
+# v1 prompt 系统模块 = v1 token 族的模块(同一件事:v1 模块都以 chart JSON 按 v1 族签发 token)
+V1_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "v1")
 
 # 付费 module 白名单(替代老 endswith("_paid") 判定;v1 新模块无 _paid 后缀)
-# 用 frozenset 作 O(1) 查找;literal 与 Module 对齐
-PAID_MODULES: frozenset[str] = frozenset({
-    # 老 module:含 _paid 后缀的
-    "bazi_deep_paid",
-    # 合盘:M4 拆分付费 + 拆分前 alias(6 章全文含付费内容,同样要门控;
-    # 2026-08-23 修复:alias 此前不在白名单,直调可白拿付费章节)
-    "compatibility_paid",
-    "compatibility",
-    # v1 新 module:M2-M7 付费(M0+M1 免费)
-    "m2_high_low", "m3_system", "m4_health", "m5_wealth",
-    "m6_dynamics", "m7_manual",
-})
+# 用 frozenset 作 O(1) 查找;= 注册表里带权益名的模块
+PAID_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.entitlement is not None)
 
 # 付费 module → entitlement 表存的 base module 名(单一映射,路由层消费)。
 # 设计依据 MONETIZATION.md §商品 SKU:单 SKU(deep_analysis.single ¥128)解锁
-# 该 content_hash 的**全部**深度付费内容——老 bazi_deep_paid 8 章 + v1 M2-M7
-# 模块共享同一笔 entitlement(MONETIZATION 08-14/08-15 两次章节演化均写明
-# 「付费结构(entitlement 校验)不变」)。合盘同理(compatibility.single ¥88)。
-_ENTITLEMENT_BASE_MODULE: dict[str, str] = {
-    "bazi_deep_paid": "bazi_deep",
-    "compatibility_paid": "compatibility",
-    "compatibility": "compatibility",
-    "m2_high_low": "bazi_deep",
-    "m3_system": "bazi_deep",
-    "m4_health": "bazi_deep",
-    "m5_wealth": "bazi_deep",
-    "m6_dynamics": "bazi_deep",
-    "m7_manual": "bazi_deep",
-}
+# 该 content_hash 的**全部**深度付费内容——v1 M2-M7 模块共享同一笔 entitlement
+# (MONETIZATION 08-14/08-15 两次章节演化均写明「付费结构(entitlement 校验)不变」)。
+# 合盘同理(compatibility.single ¥88)。
+_ENTITLEMENT_BASE_MODULE: dict[str, str] = {m.name: m.entitlement for m in MODULES if m.entitlement}
 
 
 def entitlement_base_module(module: str) -> str:
@@ -100,7 +75,8 @@ def entitlement_base_module(module: str) -> str:
             f"需同步补映射(entitlement 查询无法确定 base module 名)") from None
 
 # 需要 parent_fingerprint(M0 输出)的 module:M1-M7(M0 自身不需要)
-V1_CHILDREN_MODULES: frozenset[str] = V1_MODULES - {"m0_structure"}
+# = 有章节上游的模块(同一件事:要注入上游字段的正是这些模块)
+V1_CHILDREN_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.chain_upstream)
 
 # 需要用户输入(M4/M5)的 module
 V1_NEEDS_USER_INPUT: frozenset[str] = frozenset({"m4_health", "m5_wealth"})
@@ -111,7 +87,7 @@ class InterpretRequest(BaseModel):
 
     content_hash: str = Field(
         ..., max_length=128,
-        description="缓存键:bazi_deep 用命盘 hash,compatibility 用 compatibility_hash,"
+        description="缓存键:深度/每日用命盘 hash,compatibility 用 compatibility_hash,"
                     "daily_fortune 用命盘 hash")
     module: Module
     context: dict[str, Any] = Field(
@@ -216,11 +192,9 @@ class InterpretRequest(BaseModel):
     def paid_module_requires_user_local_id(self) -> "InterpretRequest":
         """付费 module 必须带 user_local_id(entitlement 查询需要)。
 
-        路由层(/api/interpret)在步骤 2.5 会用 (content_hash, module, user_local_id)
-        查 entitlement,缺一不可。这里在 schema 层先拦,返 422 比 403 更准确。
-
-        白名单 PAID_MODULES 替代老 endswith("_paid") 判定:v1 新 module
-        (m2_high_low ~ m7_manual)无 _paid 后缀但都是付费。
+        路由层(/api/interpret)会用 (content_hash, module, user_local_id) 查
+        entitlement,缺一不可;这里在 schema 层先拦,返 422 比 403 更准确。
+        付费判定走 PAID_MODULES 白名单而非 _paid 后缀(v1 模块无后缀但付费)。
         """
         if self.module in PAID_MODULES and not self.user_local_id:
             raise ValueError(
@@ -233,7 +207,7 @@ class InterpretRequest(BaseModel):
         """v1 prompt 系统:M1-M7 必须带 parent_fingerprint(M0 输出)。
 
         M0 自身不需要 parent(它是 fingerprint 的产生者)。
-        老模块(bazi_deep_*等)不需要 parent(走老 prompt 路径)。
+        v1 之外的模块(daily/compat)不需要 parent。
         链式调用:M0 先跑 → 客户端解析 structure_fingerprint → 注入 M1-M7 请求。
         """
         if self.module in V1_CHILDREN_MODULES and not self.parent_fingerprint:
@@ -331,14 +305,10 @@ class InterpretResponse(BaseModel):
 
 # ---------- D10:翻译端点(POST /api/interpret/translate) ----------
 
-# 支持翻译的 module 白名单:v1 深度模块 + 合盘现役两件 + 每日运势(单一事实源)。
-# 每日运势 2026-10-01 拍板扩入(L5/F3,修订 D10 模块表):原「切语言直接
-# 重新生成」会扣每日次数,次数耗尽时切语言当天一段新语言解读都没有;
-# 改为「当天已有其它语言解读则翻译(不扣次数、结论不变),无则生成」。
-# alias 老模块不进(老 App 兼容路径不投入,en/zh-hant 本就无模板)。
-TRANSLATE_MODULES: frozenset[str] = frozenset(
-    V1_MODULES | {"compatibility_free", "compatibility_paid", "daily_fortune"}
-)
+# 支持翻译的 module 白名单 = 注册表 translatable 标记(v1 八模块 + 合盘两件 + 每日运势)。
+# 每日运势在列(拍板,i18n-zh-hant-plan.md D10):切语言直接重新生成会扣
+# 每日次数,改为「当天已有其它语言解读则翻译(不扣次数、结论不变),无则生成」。
+TRANSLATE_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.translatable)
 
 
 class TranslateRequest(InterpretRequest):
@@ -373,16 +343,15 @@ class TranslateRequest(InterpretRequest):
     def source_interpretation_not_blank(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("source_interpretation 不能为空")
-        # 原样返回(不 strip,2026-10-02 修复):防伪比对是逐字相等
-        # (cache.has_interpretation_text 的 SQL `interpretation=?`),客户端
-        # 回传的原文 = 后端生成返回的原样文本;此处若去首尾空白,LLM 输出
-        # 带围栏前导换行/尾随空白的真实原文会永远核验失败 → 409 死路,
-        # 客户端反复重试并重复扣次数。空白判定只做门,不做改写。
+        # 原样返回(不 strip):防伪比对是逐字相等(cache.has_interpretation_text 的
+        # SQL `interpretation=?`),客户端回传的原文 = 后端生成返回的原样文本;若在此
+        # 去首尾空白,LLM 输出带围栏前导换行/尾随空白的真实原文会永远核验失败 →
+        # 409 死路,客户端反复重试并重复扣次数。空白判定只做门,不做改写。
         return v
 
     @model_validator(mode="after")
     def module_must_support_translation(self) -> "TranslateRequest":
-        """白名单外 module(alias 老模块等)→ 422(D10.1)。"""
+        """白名单(TRANSLATE_MODULES)外的 module → 422(D10.1)。"""
         if self.module not in TRANSLATE_MODULES:
             raise ValueError(
                 f"module={self.module} 不支持翻译(白名单: v1 M0-M7 + "
@@ -391,13 +360,12 @@ class TranslateRequest(InterpretRequest):
         return self
 
 
-# ---------- 章末反馈(POST /api/interpret/feedback,2026-11-15) ----------
-# 拍板背景:章末「准 / 不准」三拍控件(B6 极简 × B9 三拍退场),用户读完一章
-# 即评;客户端只报展示层事实,prompt_version / provider / model 由后端从
-# interpretation_cache 同 (content_hash, module) 最新行 best-effort 反查
-# (用户读的是本地缓存,后端行可能已被清 → 反查 miss 落 NULL,不拒绝)。
-# 反馈幂等尽力而为:同 (content_hash, module, client_ip, 日) 重复上报 /
-# 达 IP 日限都回 200,差异只在日志与落表与否(见 ai/feedback_store.py)。
+# ---------- 章末反馈(POST /api/interpret/feedback) ----------
+# 客户端只报展示层事实(章末「准 / 不准」),prompt_version / provider / model 由后端从
+# interpretation_cache 同 (content_hash, module) 最新行 best-effort 反查(用户读的是
+# 本地缓存,后端行可能已被清 → 反查 miss 落 NULL,不拒绝)。
+# 幂等尽力而为:同 (content_hash, module, client_ip, 日) 重复上报 / 达 IP 日限都回 200,
+# 差异只在日志与落表与否(见 ai/feedback_store.py)。
 
 
 class ChapterFeedbackRequest(BaseModel):
@@ -421,7 +389,7 @@ class ChapterFeedbackRequest(BaseModel):
     @field_validator("module")
     @classmethod
     def module_must_be_v1(cls, v: str) -> str:
-        """反馈只对 v1 章节(M0-M7)有意义;alias 老模块 → 422。"""
+        """反馈只对 v1 章节(M0-M7)有意义;其它 module → 422。"""
         if v not in V1_MODULES:
             raise ValueError(
                 f"module={v} 不在 v1 模块集(反馈只收 M0-M7)")

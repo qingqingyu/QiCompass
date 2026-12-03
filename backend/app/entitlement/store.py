@@ -7,7 +7,7 @@
 - is_active:退款 / 撤销后置 0
 - refunded_at / revoked_at:记录 deactivate 原因和时间
 
-错误显式传播(对齐 ai/cache.py:11-14):
+错误显式传播(口径同 ai/cache.py 模块 docstring):
 - sqlite3 异常不吞,向上抛 → 路由层包成 BaziError(500)
 - insert 用 INSERT OR IGNORE 幂等(并发 redeem 不炸)
 - deactivate 用 WHERE is_active=1 幂等(重复 webhook 不重复扣)
@@ -54,7 +54,7 @@ CREATE INDEX IF NOT EXISTS idx_entitlement_user_id
 ON entitlement(user_id, is_active);
 """
 
-# 列集合校验:旧表 schema 不匹配时丢弃(对齐 ai/cache.py:189-203)
+# 列集合校验:旧表 schema 不匹配时丢弃(策略同 ai/cache.py 的 _drop_legacy_cache_if_needed)
 # 注:entitlement 表是 M2 新建的,无 legacy;但保留校验防御未来 schema 演化
 # PR2.5 加 user_id 字段(老表 schema 不含 user_id,_drop_legacy 会触发重建 —
 # 但我们改用 ALTER TABLE 增量加 user_id 字段避免丢数据,见 _add_user_id_column_if_needed)
@@ -69,7 +69,7 @@ def _drop_legacy_entitlement_if_needed(conn: sqlite3.Connection) -> None:
     """旧表 schema 不匹配(缺列/多列)时丢弃。
 
     entitlement 表是 M2 全新表,首次启动无 legacy,但保留校验防御未来字段演化。
-    与 ai/cache.py:189-203 的策略一致:不冒险 migrate,直接 DROP 重建。
+    与 ai/cache.py 的 _drop_legacy_cache_if_needed 策略一致:不冒险 migrate,直接 DROP 重建。
     """
     row = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='entitlement'"
@@ -155,7 +155,7 @@ class EntitlementStore:
         self._db_path = db_path
 
     def _connect(self) -> sqlite3.Connection:
-        """开短连接 + busy_timeout=5s(对齐 ai/cache.py:58-66)。"""
+        """开短连接 + busy_timeout=5s(对齐 ai/cache.py 的 InterpretationCache._connect)。"""
         return sqlite3.connect(self._db_path, timeout=5.0)
 
     def init_schema(self) -> None:

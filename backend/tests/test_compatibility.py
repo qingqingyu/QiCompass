@@ -648,7 +648,7 @@ async def test_endpoint_mode_b_happy_path():
     assert tokens, ("模式 B 现排 B 盘必须同源签发 context_tokens"
                     "(否则 iOS 隐式落地后无 token,403 死锁)")
     b_hash = body["person_b_chart"]["content_hash"]
-    for family in ("deep", "payload"):
+    for family in ("payload",):  # deep 族已随遗留模块删除(TASK-30.6)
         claims = verify_token(tokens[family], content_hash=b_hash,
                               family=family)
         assert claims["hash"] == b_hash

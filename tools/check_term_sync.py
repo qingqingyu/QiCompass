@@ -26,9 +26,9 @@ COMPAT_TERMS_EN 已入 ① 组(AssessmentCardGrid 展示消费);xijiMethods 值�
 backend/app/engine/xiji.py 的代码字面量,后端无表,无法机器比对(改值时人工同步)。
 
 用法:
-    arch -arm64 backend/.venv/bin/python tools/check_term_sync.py   # repo 根执行
-    (backend 表经 chart_builder 依赖 pydantic;本机 venv 是 arm64,系统 python3
-    是 x86_64,直接 python3 会 dlopen 失败——2026-11-25 实测,脚本会给出明确报错)
+    python3 tools/check_term_sync.py   # repo 根执行;非 venv 解释器会自动切换 backend venv
+    (backend 表经 chart_builder 依赖 pydantic;macOS 上 venv 是 arm64,系统 python3
+    可能是 x86_64,直接 import 会 dlopen 失败——2026-11-25 实测,故自动 re-exec)
 退出码:0 = 全部一致;1 = 有 FAIL;2 = 脚本自身错误(文件缺失等)。
 """
 
@@ -44,18 +44,12 @@ BACKEND = ROOT / "backend"
 
 sys.path.insert(0, str(BACKEND))
 
-try:
-    import pydantic  # noqa: F401  触发架构探测:arm64 pydantic_core 在 x86_64 python 下 dlopen 即失败
-except ImportError as _e:
-    if "incompatible architecture" in str(_e):
-        print(
-            "FAIL(脚本自身错误):backend 表依赖 pydantic,当前 python 架构与 pydantic_core 不符。\n"
-            "改用:arch -arm64 backend/.venv/bin/python tools/check_term_sync.py\n"
-            f"(原始错误: {_e})",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-    raise
+# venv 定位统一走 tools/backend_python.py:非 venv 解释器(含 x86_64 python 撞
+# arm64 pydantic_core)自动用 backend venv 重新执行本脚本,stderr 有切换提示
+sys.path.insert(0, str(ROOT / "tools"))
+from backend_python import ensure_backend_python  # noqa: E402
+
+ensure_backend_python()
 
 from app.engine.shensha import _PILLAR_LABELS  # noqa: E402
 from app.engine.term_translations import (  # noqa: E402

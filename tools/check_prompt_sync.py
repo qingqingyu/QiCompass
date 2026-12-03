@@ -38,6 +38,12 @@ PROMO = ROOT / "tmp" / "promo-site"
 sys.path.insert(0, str(BACKEND))
 os.environ.setdefault("JWT_SECRET_KEY", "prompt-sync-check-not-used")
 
+# venv 定位统一走 tools/backend_python.py:非 venv 解释器自动切换 backend venv 再 import 后端
+sys.path.insert(0, str(ROOT / "tools"))
+from backend_python import ensure_backend_python  # noqa: E402
+
+ensure_backend_python()
+
 from app.ai.prompts import PROMPT_VERSIONS, REQUIRED_FIELDS  # noqa: E402
 
 # ---------- 提取器 ----------
@@ -74,7 +80,7 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
     from app.engine.daily_fortune import compute_daily_fortune
     from app.models.compatibility import CompatibilityRequest
     from app.models.daily_fortune import ChartPayload
-    from context_builder import build_bazi_context, build_compat_context, build_daily_context
+    from context_builder import build_compat_context, build_daily_context
 
     def to_payload(chart: dict) -> ChartPayload:
         p = chart["pillars"]
@@ -103,8 +109,6 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
         birth=birth_b, gender="female", longitude=121.47, zi_hour_rule="zi_next_day",
     )
 
-    bazi_keys = set(build_bazi_context(chart_a, birth_a, "male", 116.41, city="北京"))
-
     compat_resp = compute_compatibility(req=CompatibilityRequest(
         person_a_hash=chart_a["content_hash"],
         person_b_hash=chart_b["content_hash"],
@@ -127,7 +131,6 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
     daily_keys = set(build_daily_context(chart_a, daily_resp, target))
 
     return {
-        "bazi_deep": bazi_keys,
         "compatibility": compat_keys,
         "daily_fortune": daily_keys,
     }
@@ -176,6 +179,13 @@ def promo_v1_modules() -> set[str] | None:
 
 # ---------- 主流程 ----------
 
+# REQUIRED_FIELDS 键 → builder 组名(ios_builders / promo_runtime_keys 的键)。
+# 不在表里的模块按自身名查;查不到 builder 的(如 daily_ask:上下文由端点组装,iOS 不产键)跳过。
+_BUILDER_GROUP: dict[str, str] = {
+    "compatibility_free": "compatibility",
+    "compatibility_paid": "compatibility",
+}
+
 def main() -> int:
     failures: list[str] = []
     warnings: list[str] = []
@@ -185,7 +195,8 @@ def main() -> int:
 
     ios_builders = {
         # module 组(取 paid 代表;free/paid 同一份字段清单) → Swift 提取
-        "bazi_deep": swift_keys(pb, "static func build(", "static func buildV1ChartJSON"),
+        # (bazi_deep 组已随遗留模块删除,TASK-30.6;深度解析的 builder 键
+        #  仍被 v1 ②③ 与 context_binding 镜像测试覆盖)
         "compatibility": swift_keys(pc, "static func buildCompatibility"),
         "daily_fortune": swift_keys(pb, "static func buildDailyFortune("),
     }
@@ -204,11 +215,20 @@ def main() -> int:
     print("=" * 64)
     print("① 三模块 context 字段(backend REQUIRED ⊆ builder keys)")
     print("=" * 64)
+    # REQUIRED_FIELDS 键 → builder 组:合盘 free/paid 共用同一份字段清单与同一个 builder
+    # (组名 "compatibility")。必须按组名映射——30.6 删掉 alias "compatibility" 后,若仍按
+    # module 名直接查 ios_builders,合盘组会悄悄退出本检查(实测:只剩 daily_fortune 在比)。
+    # 每组只比第一个模块(同组字段清单同引用,比对两次是重复)。
+    seen_groups: set[str] = set()
     for module, required in REQUIRED_FIELDS.items():
         if module.startswith("m") and "_" in module:
             continue  # v1 module 走下面 ②(module ID 集合)+ ③(链式字段)
+        group = _BUILDER_GROUP.get(module, module)
+        if group not in ios_builders or group in seen_groups:
+            continue
+        seen_groups.add(group)
         req = set(required)
-        for side, keys in (("ios", ios_builders.get(module)), ("promo", promo_builders.get(module))):
+        for side, keys in (("ios", ios_builders.get(group)), ("promo", promo_builders.get(group))):
             if keys is None:
                 continue
             missing = req - keys

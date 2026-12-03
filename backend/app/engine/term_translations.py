@@ -39,6 +39,7 @@ import logging
 import re
 from typing import Final
 
+from ..module_registry import MODULES
 from .chart_builder import (
     enrich_v1_chart_branch_relations,
     enrich_v1_chart_ten_gods,
@@ -54,7 +55,7 @@ class ChartJSONDecodeError(ValueError):
 
     ValueError 子类(向后兼容既有 `pytest.raises(ValueError)` 口径):
     `json.loads` 的 JSONDecodeError 在翻译层收窄包成本类,路由层
-    (api/interpret.py)只对本类包装「chart 非合法 JSON」的结构化 500——
+    (api/interpret/prompt_prep.py)只对本类包装「chart 非合法 JSON」的结构化 500——
     validate_context / render_prompt 的其他 ValueError(如模板花括号
     写错)不再被误报成 chart 问题(2026-09-23 review P2-5)。
     """
@@ -744,13 +745,12 @@ def translate_context(context: dict, language: str, module: str) -> dict:
         return _translate_deep_context(context, language)
     if module in _COMPAT_FREE_PAID_MODULES:
         return _translate_compat_context(context, language)
-    # alias(bazi_deep×3 / compatibility)默认不补 en 模板(handoff T1 拍板),
-    # 翻译规则同样不实现——en 请求在 render_prompt 模板加载处显式 FileNotFoundError
-    # → 500(既有行为);zh 请求不走本函数。老 App 兼容面维持现状。
+    # 未知/未实现翻译规则的 module:context 保留中文原样返回(防御分支——
+    # Module Literal 内的模块都已有翻译规则,正常请求到不了这里);目标语言
+    # 模板缺失时由 render_prompt 显式抛 FileNotFoundError → 500(错误显式传播)。
     logger.warning(
         "translate_context: module=%s 暂未实现 %s 翻译规则,context 保留中文 "
-        "(下游 render_prompt 将因模板缺失抛 FileNotFoundError → 500;"
-        "alias module 默认不补 en 模板,见 i18n-trilingual handoff T1)",
+        "(下游 render_prompt 缺模板时抛 FileNotFoundError → 500)",
         module, language,
     )
     return context
@@ -1255,10 +1255,7 @@ def _translate_daily_fortune_context(context: dict, language: str) -> dict:
 #   en 链路本身即英文(zh 产出注入 en 请求属用户中途切语言的边缘情形,LLM 可理解)
 # - 用户输入字段(age / current_concern / assets_summary / preference):自由文本,
 #   不属于术语表职责(决策 1 翻译责任层只覆盖 engine 确定性术语)
-_V1_DEEP_MODULES: Final[frozenset[str]] = frozenset({
-    "m0_structure", "m1_talent", "m2_high_low", "m3_system", "m4_health",
-    "m5_wealth", "m6_dynamics", "m7_manual",
-})
+_V1_DEEP_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "v1")
 
 
 def _translate_deep_context(context: dict, language: str) -> dict:
@@ -1358,11 +1355,9 @@ def _translate_chart_scalar(value: str, table: dict[str, str],
     return value
 
 
-# 合盘(compatibility_free / compatibility_paid)context 翻译的字段分组。
+# 合盘 context 翻译的字段分组,模块集合 = prompts.COMPATIBILITY_MODULES。
 # 取值域事实源:_COMPATIBILITY_REQUIRED_FIELDS + 模板占位符。
-_COMPAT_FREE_PAID_MODULES: Final[frozenset[str]] = frozenset({
-    "compatibility_free", "compatibility_paid",
-})
+_COMPAT_FREE_PAID_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "compat")
 
 # 单术语字段(严格:未注册抛 KeyError,对齐 daily 策略)
 _COMPAT_SINGLE_TERM_FIELDS: Final[tuple[str, ...]] = (
@@ -1502,9 +1497,9 @@ def _translate_element_list(elements: str, table: dict[str, str],
     逐 token 尝试逐字符翻译,所有字符都在表里才翻译,否则返回
     _TRANSLATION_FAILED。
     容忍 ", " / "、" 分隔的多 token:真实 wire 格式 iOS 客户端喜忌用
-    ", " join(`favorableElements.joined(separator: ", ")`,PromptContextBuilder
-    .swift:79 / +Compatibility.swift:99),旧实现只认纯 CJK 连写串,对
-    "木, 火" 整体判失败 → en prompt 静默留中文(T1 review 修复)。
+    ", " join(`favorableElements.joined(separator: ", ")`,见 PromptContextBuilder.swift /
+    PromptContextBuilder+Compatibility.swift 的喜忌格式化),只认纯 CJK 连写串会对
+    "木, 火" 整体判失败 → en prompt 静默留中文。
     分隔符输出归一为 ", ";token 内字符连接用 joiner(en 空格 /
     zh-hant 连写)。
     """

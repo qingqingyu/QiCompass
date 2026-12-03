@@ -1,4 +1,4 @@
-"""context_token:context 与 content_hash 绑定的签发-验签(2026-10-07 安全收口)。
+"""context_token:context 与 content_hash 绑定的签发-验签。
 
 威胁模型(P0,已 PoC 实证):
 /api/interpret 的权限检查只认 (content_hash, module, user_local_id),而渲染
@@ -6,7 +6,7 @@ prompt 的 context 完全由客户端提交、从不与 content_hash 对账—�
 即可给任意其他命盘生成付费内容(3 张不同盘 context 全部 200 且真烧 LLM);
 翻译端点同理可把「伪造原文」固化进受害者的目标语言共享缓存键。
 
-修复思路(用户拍板 2026-10-07:HMAC token 锁核心字段 + 付费免费一刀切):
+修复思路(用户拍板:HMAC token 锁核心字段 + 付费免费一刀切):
 - 排盘端点(/api/bazi/calculate)对每个命盘签发自包含签名 token,claims 绑定
   「盘身份核心字段」(四柱/藏干/纳音/喜忌/日主强度/大运等纯透传值);
 - interpret/translate 一刀切强制验签(免费模块同样验,否则翻译投毒关不死);
@@ -31,7 +31,7 @@ token 格式(自包含 claims,服务端签发、无需查库):
 
 语言维度:context 在 wire 上不随语言本地化(术语是 lunar_python 的中文值,
 外加少量 iOS 侧派生的英文 key,如 daily 的 day_master_element="metal";术语
-转换由后端 translate_context 做,见 interpret.py _prepare_prompt_and_key),
+转换由后端 translate_context 做,见 api/interpret/prompt_prep.py _prepare_prompt_and_key),
 绑定字段不含随语言本地化项,故 token 与语言无关、三语请求共用。
 """
 
@@ -48,6 +48,7 @@ from .config import JWT_SECRET_KEY
 from .engine.chart_builder import lookup_current_luck_start_age
 from .engine.pillars import EN2ZH, GAN_ELEMENT, ZHI_ELEMENT
 from .errors import ContextTokenInvalidError, ContextTokenRequiredError
+from .module_registry import MODULES
 
 logger = logging.getLogger(__name__)
 
@@ -105,13 +106,9 @@ def verify_token(
             "context_token 格式非法(期望 v1.<body>.<sig>)",
             content_hash=content_hash)
     _, body, sig = parts
-    # body/sig 必须是 ASCII(base64url body + hex sig)。非 ASCII(中文/emoji
-    # 等)直接判非法——`body.encode("ascii")` 会抛 UnicodeEncodeError、
-    # `hmac.compare_digest` 遇非 ASCII str 会抛 TypeError,二者都不该让
-    # 畸形 token 打出 500(2026-10-07 review 实测复现,须回 403)。
-    # 注:与 main 3f9e343 的 utf-8 方案合并时取本实现——main 版只把 body
-    # 改 utf-8,sig 仍走 str 比较,非 ASCII sig 会让 compare_digest 抛
-    # TypeError 仍回 500;本实现 body/sig 均显式 ascii 收口 403。
+    # body/sig 必须是 ASCII(base64url body + hex sig):非 ASCII 会让 body.encode("ascii")
+    # 抛 UnicodeEncodeError、compare_digest 遇非 ASCII str 抛 TypeError——畸形 token
+    # 不得打出 500,一律收口 403。
     try:
         body_bytes = body.encode("ascii")
         sig_bytes = sig.encode("ascii")
@@ -149,140 +146,14 @@ def verify_token(
 
 # m7_manual 无 chart 字段(基于 M1-M6 结论),退化为「签名 + hash + 族」校验
 # (仍要求攻击者取得该盘的合法签发;其 prompt 注入面由长度上限兜底)。
-_MODULE_FAMILY: dict[str, str] = {
-    "bazi_deep": "deep", "bazi_deep_free": "deep", "bazi_deep_paid": "deep",
-    "compatibility": "compat",
-    "compatibility_free": "compat", "compatibility_paid": "compat",
-    "daily_fortune": "daily",
-    # 问事(S4b 2026-10-25):上下文=命盘+今日,正是 daily 族绑的两维
-    # (MONETIZATION.md §问事窗拍板:复用,不新开族)
-    "daily_ask": "daily",
-    **{m: "v1" for m in (
-        "m0_structure", "m1_talent", "m2_high_low", "m3_system",
-        "m4_health", "m5_wealth", "m6_dynamics", "m7_manual")},
-}
-
-
-# ---------- deep 族:bazi_deep 家族 context 核心字段 ----------
-
-# = _BAZI_DEEP_REQUIRED_FIELDS 去掉 gender / city / true_solar_time
-# (设备/用户相关,签发时不可复现;镜像 PromptContextBuilder.build)
-_DEEP_BIND_FIELDS: tuple[str, ...] = (
-    "year_gan", "year_zhi", "year_gan_element", "year_zhi_element",
-    "year_shishen_gan", "year_hide_gan",
-    "month_gan", "month_zhi", "month_gan_element", "month_zhi_element",
-    "month_shishen_gan", "month_hide_gan",
-    "day_gan", "day_zhi", "day_gan_element", "day_shishen_zhi",
-    "day_hide_gan",
-    "hour_gan", "hour_zhi", "hour_gan_element", "hour_zhi_element",
-    "hour_shishen_gan", "hour_hide_gan",
-    "year_nayin", "month_nayin", "day_nayin", "hour_nayin",
-    "ming_gong", "ming_gong_nayin",
-    "shensha_list", "element_balance",
-    "day_master_strength", "favorable_elements", "unfavorable_elements",
-    "tiaoshou_applied", "current_luck_pillar", "current_year_pillar",
-)
+# 族归属取自注册表 family(daily_ask 复用 daily 族:上下文=命盘+今日,正是 daily
+# 族绑的两维,MONETIZATION.md §问事窗拍板);family 为空的模块(插画 / translate)不签发 token。
+_MODULE_FAMILY: dict[str, str] = {m.name: m.family for m in MODULES if m.family}
 
 
 def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
     p = pillars.get(pos)
     return p if isinstance(p, dict) else None
-
-
-def _deep_fields(result: dict) -> dict[str, Any]:
-    """从引擎 snapshot 镜像 iOS PromptContextBuilder.build 的绑定字段。
-
-    镜像规则(与 Swift 端逐条对应,漂移由 round-trip 测试锁定):
-    - 柱缺失(时辰未知/歧义)→ 占位「时辰未知」;day 无 zhi_element/shishen_gan
-      维度(与 REQUIRED_FIELDS 一致)
-    - hide_gan / day_shishen_zhi: ", ".join
-    - gan/zhi_element: EN2ZH 英文→中文
-    - shensha_list: 空 → 「无」;否则 「、」join「名(柱)」
-    - element_balance: 「木:x 火:x 土:x 金:x 水:x」
-    - day_master_strength: None → "special_pattern"(从格诚实降级口径)
-    - favorable/unfavorable: ", ".join(空列表 → 空串)
-    - current_luck_pillar: None → 「未排」;current_year_pilar 同
-    """
-    ph = _HOUR_UNKNOWN_PLACEHOLDER
-    pillars = result["pillars"]
-
-    def _gan(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["gan"] if p else ph
-
-    def _zhi(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["zhi"] if p else ph
-
-    def _element(pos: str, key: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return EN2ZH[p[key]] if p else ph
-
-    def _shishen_gan(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["shishen_gan"] if p else ph
-
-    def _hide_gan(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return ", ".join(p["hide_gan"]) if p else ph
-
-    def _day_shishen_zhi() -> str:
-        p = _pillar_or_none(pillars, "day")
-        return ", ".join(p["shishen_zhi"]) if p else ph
-
-    def _nayin(pos: str) -> str:
-        p = _pillar_or_none(pillars, pos)
-        return p["nayin"] if p else ph
-
-    shensha = result.get("shensha") or []
-    shensha_list = (
-        "无" if not shensha
-        else "、".join(f'{s["name"]}({s["position"]})' for s in shensha)
-    )
-    eb = result["element_balance"]
-    clp = result.get("current_luck_pillar")
-    strength = result.get("day_master_strength")
-
-    fields: dict[str, Any] = {
-        "year_gan": _gan("year"), "year_zhi": _zhi("year"),
-        "year_gan_element": _element("year", "gan_element"),
-        "year_zhi_element": _element("year", "zhi_element"),
-        "year_shishen_gan": _shishen_gan("year"),
-        "year_hide_gan": _hide_gan("year"),
-        "month_gan": _gan("month"), "month_zhi": _zhi("month"),
-        "month_gan_element": _element("month", "gan_element"),
-        "month_zhi_element": _element("month", "zhi_element"),
-        "month_shishen_gan": _shishen_gan("month"),
-        "month_hide_gan": _hide_gan("month"),
-        "day_gan": _gan("day"), "day_zhi": _zhi("day"),
-        "day_gan_element": _element("day", "gan_element"),
-        "day_shishen_zhi": _day_shishen_zhi(),
-        "day_hide_gan": _hide_gan("day"),
-        "hour_gan": _gan("hour"), "hour_zhi": _zhi("hour"),
-        "hour_gan_element": _element("hour", "gan_element"),
-        "hour_zhi_element": _element("hour", "zhi_element"),
-        "hour_shishen_gan": _shishen_gan("hour"),
-        "hour_hide_gan": _hide_gan("hour"),
-        "year_nayin": _nayin("year"), "month_nayin": _nayin("month"),
-        "day_nayin": _nayin("day"), "hour_nayin": _nayin("hour"),
-        "ming_gong": result["ming_gong"]["gan_zhi"],
-        "ming_gong_nayin": result["ming_gong"]["nayin"],
-        "shensha_list": shensha_list,
-        "element_balance": (
-            f"木:{eb['wood']} 火:{eb['fire']} 土:{eb['earth']}"
-            f" 金:{eb['metal']} 水:{eb['water']}"
-        ),
-        "day_master_strength": strength if strength else "special_pattern",
-        "favorable_elements": ", ".join(result.get("favorable_elements") or []),
-        "unfavorable_elements": ", ".join(
-            result.get("unfavorable_elements") or []),
-        "tiaoshou_applied": bool(result.get("tiaoshou_applied")),
-        "current_luck_pillar": clp["gan_zhi"] if clp else "未排",
-        "current_year_pillar": result.get("current_year_pillar") or "未排",
-    }
-    assert set(fields) == set(_DEEP_BIND_FIELDS), (
-        "_deep_fields 与 _DEEP_BIND_FIELDS 漂移(提取/签发不一致 = 验签必炸)")
-    return fields
 
 
 # ---------- v1 族:M0-M7 的 chart JSON ----------
@@ -612,13 +483,12 @@ def daily_fields(
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict:
     """json.loads 的 object_pairs_hook:对象内同名键重复即抛错。
 
-    2026-10-08 外评(第十四轮)关死的注入通道:json.loads 默认保留重复键
-    的**最后一个**值,而渲染层用原始字符串——「{"current_luck":"注入指令",
-    …真实命盘(含 current_luck)…}」解析值与 token 镜像完全相等 → 验签
-    通过,但注入文本原样进 zh prompt(落注入 prompt_hash 键);translate
-    目标侧 _translate_chart_json 的 loads+dumps 重序列化又把重复键折叠
-    → 毒译文落**干净共享键**(M0 精确核验/链走查同时被绕过:链根本身
-    可投毒)。拒绝重复键,让「验签解析到的」与「渲染的」内容恒一致。
+    json.loads 默认保留重复键的**最后一个**值,而渲染层用原始字符串——
+    「{"current_luck":"注入指令",…真实命盘(含 current_luck)…}」解析值与
+    token 镜像完全相等 → 验签通过,但注入文本原样进 zh prompt(落注入
+    prompt_hash 键);translate 目标侧 loads+dumps 重序列化又把重复键折叠
+    → 毒译文落**干净共享键**(M0 精确核验 / 链走查同时被绕过)。拒绝重复键,
+    让「验签解析到的」与「渲染的」内容恒一致。
     """
     out: dict = {}
     for key, value in pairs:
@@ -673,8 +543,7 @@ def verify_interpret_context(
         return
 
     bind = (
-        _DEEP_BIND_FIELDS if family == "deep"
-        else _COMPAT_BIND_FIELDS if family == "compat"
+        _COMPAT_BIND_FIELDS if family == "compat"
         else _DAILY_BIND_FIELDS
     )
     extracted = {name: context.get(name) for name in bind}
@@ -692,15 +561,13 @@ def verify_interpret_context(
 
 
 def build_chart_tokens(result: dict) -> dict[str, str]:
-    """/api/bazi/calculate 签发:deep + v1 + payload 三族 token。
+    """/api/bazi/calculate 签发:payload + v1 两族 token。
 
     v1 族对时辰未知/数据缺失盘不签发(iOS 端同场景显式抛错,v1 链不可达);
     客户端对老快照无 token 的迁移:重跑 calculate 即可(确定性,同 hash)。
     """
     h = result["content_hash"]
     tokens = {
-        "deep": issue_token(
-            content_hash=h, family="deep", fields=_deep_fields(result)),
         "payload": issue_token(
             content_hash=h, family="payload", fields=payload_fields(result)),
     }

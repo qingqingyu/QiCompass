@@ -19,7 +19,7 @@ from httpx import ASGITransport, AsyncClient
 from app.ai.cache_key import CacheKey
 from app.ai.prompts import PROMPT_VERSIONS, render_prompt
 from app.main import app
-from tests.fixtures.interpret_cases import BAZI_DEEP_CONTEXT, DAILY_FORTUNE_CONTEXT
+from tests.fixtures.interpret_cases import COMPATIBILITY_CONTEXT, DAILY_FORTUNE_CONTEXT
 
 
 async def _post_interpret(ac: AsyncClient, payload: dict) -> tuple[int, dict]:
@@ -37,8 +37,8 @@ async def test_cache_hit_zero_provider_calls(interpret_client, mock_ai_client):
     """
     payload = {
         "content_hash": "test-hash-bazi-deep-001",
-        "module": "bazi_deep",
-        "context": BAZI_DEEP_CONTEXT,
+        "module": "compatibility_free",
+        "context": COMPATIBILITY_CONTEXT,
         "target_date": None,
     }
 
@@ -69,8 +69,8 @@ async def test_provider_and_model_switch_do_not_reuse_cache(
 
     payload = {
         "content_hash": "test-hash-provider-switch",
-        "module": "bazi_deep",
-        "context": BAZI_DEEP_CONTEXT,
+        "module": "compatibility_free",
+        "context": COMPATIBILITY_CONTEXT,
         "target_date": None,
     }
     code1, first = await _post_interpret(interpret_client, payload)
@@ -99,13 +99,13 @@ async def test_same_content_hash_different_context_does_not_hit_cache(
     """同 content_hash 但 context 不同必须重新生成,避免污染跨用户缓存。"""
     payload = {
         "content_hash": "test-hash-context-poisoning",
-        "module": "bazi_deep",
-        "context": BAZI_DEEP_CONTEXT,
+        "module": "compatibility_free",
+        "context": COMPATIBILITY_CONTEXT,
         "target_date": None,
     }
     changed_context = {
-        **BAZI_DEEP_CONTEXT,
-        "favorable_elements": "木, 水",
+        **COMPATIBILITY_CONTEXT,
+        "gender_a": "女",  # 模板引用但不在 compat 绑定集,改它不破验签
     }
     changed_payload = {**payload, "context": changed_context}
 
@@ -132,8 +132,8 @@ async def test_interpret_logs_context_without_prompt_or_secrets(
     secret_marker = "PROMPT_SECRET_MARKER_DO_NOT_LOG"
     payload = {
         "content_hash": "test-hash-log-redaction",
-        "module": "bazi_deep",
-        "context": {**BAZI_DEEP_CONTEXT, "city": secret_marker},
+        "module": "compatibility_free",
+        "context": {**COMPATIBILITY_CONTEXT, "city": secret_marker},
         "target_date": None,
     }
 
@@ -142,7 +142,7 @@ async def test_interpret_logs_context_without_prompt_or_secrets(
     assert code == 200, body
     logs = caplog.text
     for expected in (
-        "request_id", "test-hash-log-redaction", "bazi_deep",
+        "request_id", "test-hash-log-redaction", "compatibility_free",
         "prompt_version", "prompt_hash", mock_ai_client.provider,
         mock_ai_client.model, "elapsed_ms",
     ):
@@ -212,8 +212,8 @@ async def test_provider_failure_propagates(tmp_cache):
                                event_hooks={"request": [_auto_context_token_hook]}) as ac:
             payload = {
                 "content_hash": "test-hash-provider-fail",
-                "module": "bazi_deep",
-                "context": BAZI_DEEP_CONTEXT,
+                "module": "compatibility_free",
+                "context": COMPATIBILITY_CONTEXT,
                 "target_date": None,
             }
             code, body = await _post_interpret(ac, payload)
@@ -222,11 +222,11 @@ async def test_provider_failure_propagates(tmp_cache):
         assert "mock AI provider failure" in body["error"]["message"]
         # 不写缓存
         prompt_hash = hashlib.sha256(
-            render_prompt("bazi_deep", BAZI_DEEP_CONTEXT).encode("utf-8")
+            render_prompt("compatibility_free", COMPATIBILITY_CONTEXT).encode("utf-8")
         ).hexdigest()
         row = tmp_cache.get(CacheKey(
             content_hash="test-hash-provider-fail",
-            module="bazi_deep", prompt_version=PROMPT_VERSIONS["bazi_deep"],
+            module="compatibility_free", prompt_version=PROMPT_VERSIONS["compatibility_free"],
             target_date=None, prompt_hash=prompt_hash,
             provider=failing.provider, model=failing.model,
         ))
@@ -259,8 +259,8 @@ async def test_cache_get_failure_propagates(tmp_cache, mock_ai_client):
                                event_hooks={"request": [_auto_context_token_hook]}) as ac:
             payload = {
                 "content_hash": "test-hash-cache-fail",
-                "module": "bazi_deep",
-                "context": BAZI_DEEP_CONTEXT,
+                "module": "compatibility_free",
+                "context": COMPATIBILITY_CONTEXT,
                 "target_date": None,
             }
             code, body = await _post_interpret(ac, payload)
@@ -297,8 +297,8 @@ async def test_cache_set_failure_propagates(tmp_cache):
                                event_hooks={"request": [_auto_context_token_hook]}) as ac:
             payload = {
                 "content_hash": "test-hash-cache-set-fail",
-                "module": "bazi_deep",
-                "context": BAZI_DEEP_CONTEXT,
+                "module": "compatibility_free",
+                "context": COMPATIBILITY_CONTEXT,
                 "target_date": None,
             }
             code, body = await _post_interpret(ac, payload)
@@ -330,8 +330,8 @@ async def test_provider_returns_forbidden_words_returns_422(tmp_cache):
                                event_hooks={"request": [_auto_context_token_hook]}) as ac:
             payload = {
                 "content_hash": "test-hash-forbidden-provider",
-                "module": "bazi_deep",
-                "context": BAZI_DEEP_CONTEXT,
+                "module": "compatibility_free",
+                "context": COMPATIBILITY_CONTEXT,
                 "target_date": None,
             }
             code, body = await _post_interpret(ac, payload)
@@ -342,11 +342,11 @@ async def test_provider_returns_forbidden_words_returns_422(tmp_cache):
         assert body["error"]["content_hash"] == "test-hash-forbidden-provider"
         # 不写缓存
         prompt_hash = hashlib.sha256(
-            render_prompt("bazi_deep", BAZI_DEEP_CONTEXT).encode("utf-8")
+            render_prompt("compatibility_free", COMPATIBILITY_CONTEXT).encode("utf-8")
         ).hexdigest()
         row = tmp_cache.get(CacheKey(
             content_hash="test-hash-forbidden-provider",
-            module="bazi_deep", prompt_version=PROMPT_VERSIONS["bazi_deep"],
+            module="compatibility_free", prompt_version=PROMPT_VERSIONS["compatibility_free"],
             target_date=None, prompt_hash=prompt_hash,
             provider=mock.provider, model=mock.model,
         ))
@@ -371,15 +371,15 @@ async def test_cache_hit_forbidden_words_returns_422_and_deletes(tmp_cache):
 
     content_hash = "test-hash-forbidden-cache"
     prompt_hash = hashlib.sha256(
-        render_prompt("bazi_deep", BAZI_DEEP_CONTEXT).encode("utf-8")
+        render_prompt("compatibility_free", COMPATIBILITY_CONTEXT).encode("utf-8")
     ).hexdigest()
 
     # 预置含禁词的坏缓存(用当前 baseline 版本号,读 PROMPT_VERSIONS 防 bump 漂移)
     tmp_cache.set(
         CacheKey(
             content_hash=content_hash,
-            module="bazi_deep",
-            prompt_version=PROMPT_VERSIONS["bazi_deep"],
+            module="compatibility_free",
+            prompt_version=PROMPT_VERSIONS["compatibility_free"],
             target_date=None,
             prompt_hash=prompt_hash,
             provider=mock.provider,
@@ -395,8 +395,8 @@ async def test_cache_hit_forbidden_words_returns_422_and_deletes(tmp_cache):
                                event_hooks={"request": [_auto_context_token_hook]}) as ac:
             payload = {
                 "content_hash": content_hash,
-                "module": "bazi_deep",
-                "context": BAZI_DEEP_CONTEXT,
+                "module": "compatibility_free",
+                "context": COMPATIBILITY_CONTEXT,
                 "target_date": None,
             }
             code, body = await _post_interpret(ac, payload)
@@ -407,7 +407,7 @@ async def test_cache_hit_forbidden_words_returns_422_and_deletes(tmp_cache):
         # 坏缓存应被删除
         row = tmp_cache.get(CacheKey(
             content_hash=content_hash,
-            module="bazi_deep", prompt_version=PROMPT_VERSIONS["bazi_deep"],
+            module="compatibility_free", prompt_version=PROMPT_VERSIONS["compatibility_free"],
             target_date=None, prompt_hash=prompt_hash,
             provider=mock.provider, model=mock.model,
         ))

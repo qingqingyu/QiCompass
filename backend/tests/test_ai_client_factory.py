@@ -228,11 +228,10 @@ def test_resolve_temperature_m3_to_m7_is_0_6():
 
 
 def test_resolve_temperature_old_modules_use_default():
-    """老模块(bazi_deep_*/compatibility_*/daily_fortune)统一 0.6,向后兼容。"""
+    """非 v1 模块(compatibility_*/daily_fortune)统一 0.6,向后兼容。"""
     for m in (
-        "bazi_deep", "bazi_deep_free", "bazi_deep_paid",
-        "compatibility", "compatibility_free", "compatibility_paid",
-        "daily_fortune",
+        "compatibility_free", "compatibility_paid",
+        "daily_fortune", "daily_ask",
     ):
         assert resolve_temperature(m) == AI_DEFAULT_TEMPERATURE
 

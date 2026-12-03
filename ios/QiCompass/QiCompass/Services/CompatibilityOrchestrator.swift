@@ -151,13 +151,13 @@ final class CompatibilityOrchestrator {
     /// 禁词扫描(D10):命中即拦截,**不展示原文**,抛 `CompatibilityError.forbiddenWordsHit`,
     /// 由 VM 转 interpretState = .failed。AI 失败不影响已成功的定性结果。
     ///
-    /// - Parameter module: `compatibility` / `compatibility_free` / `compatibility_paid`
-    ///   (M4 拆分 _free/_paid,VM 按 entitlement 状态传入)
+    /// - Parameter module: `compatibility_free` / `compatibility_paid`(必填,VM 按
+    ///   entitlement 状态传入;后端已不接受旧 alias `compatibility`)
     /// - Parameter nameA/nameB: 两人称呼(2026-09-27 A/B 代号修复,A 恒「你/you」,
     ///   B 为对方 alias/兜底名;进 prompt context 供后端 v4 模板称呼全文)
-    /// - Parameter quotaExempt: R3(2026-10-02 review):STALE_SOURCE 降级重生成
-    ///   豁免——语言切换引起,非用户过错(与深度解析 L4 同口径);豁免路径
-    ///   无消费故同样跳过 refund(退未消费的额度 = 白送配额)。
+    /// - Parameter quotaExempt: STALE_SOURCE 降级重生成豁免——语言切换引起,非用户
+    ///   过错(与深度解析同口径);豁免路径无消费故同样跳过 refund(退未消费的额度
+    ///   = 白送配额)。
     func runInterpretation(
         compatibilityHash: String,
         chartA: ChartPromptContext,
@@ -167,7 +167,7 @@ final class CompatibilityOrchestrator {
         context: String,
         nameA: String,
         nameB: String,
-        module: String = "compatibility",
+        module: String,
         quotaExempt: Bool = false,
         contextToken: String? = nil
     ) async throws -> InterpretResponse {
@@ -587,16 +587,14 @@ enum CompatibilityError: Error, LocalizedError {
 
 // MARK: - ForbiddenWords(D10 禁忌词守卫)
 
-/// 禁词集中管理(D6 风险 #6:抽到独立文件,演化时同步后端 prompt)。
+/// 禁词集中管理(与本文件同住,演化时同步后端 ai/forbidden_words.py)。
 ///
-/// 设计理由(D10):**不做文本替换**,替换会掩盖 AI 故障,违反"错误显式传播"。
+/// 设计理由:**不做文本替换**,替换会掩盖 AI 故障,违反"错误显式传播"。
 /// 命中即拦截 + 日志 + 错误态,定性卡片本身不含禁词风险。
 enum ForbiddenWords {
     /// 禁词清单:绝对结论类。LLM 必须用"倾向 / 较易 / 较难"等模糊叙事。
-    /// T9(2026-11-22 竞品差评对照):补繁体形(zh-Hant 输出的「一定會/絕對」等
-    /// 此前不拦截)。review 发现任务书「其余词简繁同形」前提对 必破财 不成立
-    /// (繁体作「必破財」),按任务意图一并补列(与后端 forbidden_words.py 同步;
-    /// 缓存全量扫描 0 命中,零翻转风险);拍板(2026-11-22)补「註定」台湾异写。
+    /// 简繁分别列(「必破财」繁体作「必破財」,简繁不同形),含「註定」台湾异写;
+    /// 与后端 forbidden_words.py 保持同步。
     static let absoluteConclusions: [String] = [
         "必成", "必分", "必破财", "必定", "一定会", "一定不会",
         "必然", "绝对", "百分之百", "铁定", "注定",

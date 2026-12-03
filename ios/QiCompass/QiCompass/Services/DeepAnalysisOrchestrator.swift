@@ -139,112 +139,6 @@ final class DeepAnalysisOrchestrator {
         try await apiClient.chapterFeedback(request: request)
     }
 
-    // MARK: - 阶段 2:AI 命书
-
-    /// AI 命书:次数检查 → /api/interpret → 存本地缓存。
-    /// - 达上限抛 `DeepAnalysisError.dailyLimitReached`
-    /// - 其他失败抛原 error(AI 失败退款,重试不消耗)
-    ///
-    /// M3c 新增:`module` 参数让 DeepAnalysisViewModel 切 `bazi_deep_free` / `_paid`。
-    /// 默认 `bazi_deep` alias(向后兼容老调用方)。
-    /// counter 共享配额用基础名 `bazi_deep`,与 module 参数解耦。
-    func runInterpretation(
-        response: BaziResponse,
-        request: BaziCalculateRequest,
-        module: String = "bazi_deep"
-    ) async throws -> InterpretResponse {
-        // 规则 2:函数入口日志
-        AppLogger.app.info("deep.runInterpretation.start contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public)")
-        // 次数检查(全局池口径,固定基础名;_free / _paid 共享每日 10 次)
-        let counterModule = "bazi_deep"
-        guard counter.tryConsume(module: counterModule) else {
-            // 规则 1:抛错前打 warning(用户预期行为,非系统错误,但需要监控)
-            // 注意:OSLogMessage 的字符串插值是 lazy capture,instance property
-            // (counter.nextResetDate())必须先提到 local 变量
-            let nextReset = counter.nextResetDate()
-            AppLogger.app.warning("deep.runInterpretation.daily_limit_reached contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) nextReset=\(nextReset.description, privacy: .public)")
-            throw DeepAnalysisError.dailyLimitReached(
-                nextReset: nextReset,
-                remaining: 0
-            )
-        }
-
-        var shouldRefundOnFailure = true
-
-        do {
-            let context = PromptContextBuilder.build(response: response, request: request)
-            let req = InterpretRequest(
-                contentHash: response.contentHash,
-                module: module,
-                context: context,
-                targetDate: nil,
-                question: nil,
-                userLocalId: UserIdentity.userLocalId,
-                contextToken: response.contextToken(forModule: module)
-            )
-            let resp = try await AppLogger.measure(
-                AppLogger.networking,
-                operation: "interpret",
-                context: [
-                    "content_hash": response.contentHash,
-                    "module": module,
-                ]
-            ) {
-                try await self.apiClient.interpret(request: req)
-            }
-
-            AppLogger.app.info("interpret.ok contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) pv=\(resp.promptVersion) cached=\(resp.cached)")
-
-            // 命中后端缓存 → 退款(命中缓存不消耗每日次数)。
-            // 后续本地写失败不能再次退款,避免多还一次全局额度。
-            if resp.cached {
-                counter.refund(module: counterModule)
-                shouldRefundOnFailure = false
-            }
-
-            // 存本地缓存。失败必须传导到 UI,不能返回"命书成功但缓存失败"的假成功。
-            try await AppLogger.measure(
-                AppLogger.persistence,
-                operation: "interpretationCache.upsert",
-                context: [
-                    "content_hash": response.contentHash,
-                    "module": module,
-                    "prompt_version": String(resp.promptVersion),
-                ]
-            ) {
-                try interpretStore.upsert(
-                    contentHash: response.contentHash,
-                    module: module,
-                    promptVersion: resp.promptVersion,
-                    targetDate: nil,
-                    // i18n(2026-09-23 review P0-2):改存 resp.language(后端
-                    // 实际渲染语言),读写键与 restore 侧配对。注意:本路径的
-                    // bazi_deep 系列 en 模板未落地(prompts/en/ 只有 M0-M7+
-                    // compat+daily,en 请求在后端渲染层即 500,到不了此写入),
-                    // 今天 resp.language 恒 "zh";存 resp.language 是为 en 模板
-                    // 落地后写入口径即自动正确(对齐 v1/compat/daily)。
-                    language: resp.language,
-                    provider: resp.provider,
-                    model: resp.model,
-                    interpretation: resp.interpretation,
-                    generatedAt: resp.generatedAt
-                )
-            }
-
-            return resp
-        } catch let error as DeepAnalysisError {
-            // dailyLimitReached 不退款(没消耗成功)
-            throw error
-        } catch {
-            // AI / 本地缓存失败 → 退款(重试不消耗)
-            if shouldRefundOnFailure {
-                counter.refund(module: counterModule)
-            }
-            AppLogger.app.error("interpret.pipeline_failed contentHash=\(response.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)")
-            throw error
-        }
-    }
-
     /// 批量恢复 v1 模块本地缓存(2026-09-08 断点续跑:冷启动回填已完成章)。
     ///
     /// maxAge=nil 不过期(命书章文本确定性,与 D2「瞬时显示」口径一致)。
@@ -341,7 +235,7 @@ final class DeepAnalysisOrchestrator {
         }
     }
 
-    // MARK: - 阶段 2 v1:v1 prompt 系统模块化调用(Stage 7b)
+    // MARK: - 阶段 2:AI 命书(v1 prompt 系统 M0-M7 链式调用)
 
     /// v1 prompt 系统单模块调用入口(M0-M7 链式调用每次调一个 module)。
     ///
@@ -424,12 +318,8 @@ final class DeepAnalysisOrchestrator {
             ) {
                 try await self.apiClient.interpret(request: req)
             }
-            // TASK-06(2026-11-03 复核修复,拍板 A):deep 免费内容事件挂 m0
-            // 根章——m0 必先于其余章生成,一张盘一个信号,与合盘侧每盘一次
-            // 的口径对齐。原判 "bazi_deep_free" 是 v1 链化前的死串,无调用方
-            // 再传 → 条件永假,事件恒不发(静默漏报)。TASK-08 分支的 B 案
-            // (m0/m1 各报一次)已被用户否决,以本拍板 A 为准(2026-11-06 合
-            // 入 TASK-08~12 批时裁决)。
+            // deep 免费内容事件挂 m0 根章(TASK-06 拍板 A):m0 必先于其余章生成,
+            // 一张盘一个信号,与合盘侧每盘一次的口径对齐;m0/m1 各报一次的 B 案已否决。
             if module == ModuleID.m0.rawValue {
                 Analytics.freeChaptersGenerated(module: .deep)
             }

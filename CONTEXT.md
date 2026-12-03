@@ -1,4 +1,4 @@
-# QiCompass — 玄机问道
+# QiCompass — KnowFate · 观命
 
 AI 八字命理 iOS App,三模块(深度解析 / 合盘 / 每日运势)。所有排盘走后端 `lunar_python` 做确定性计算,LLM 只负责把结构化结果润色成中文命书,不做判断。
 
@@ -148,10 +148,29 @@ _Avoid_: model_version
 AI prompt 模板版本号。改 prompt → version +1 → 老缓存自然失效(desired behavior,因为输出也变了)。
 _Avoid_: prompt_id
 
+### 命名多义词 (Naming)
+
+**M 编号 = 章序 − 1**:
+prompt 模块 m0_structure … m7_manual 对应 App 里的壹章…捌章。M0 是第一章。
+
+**「v1」**:
+指 v1 prompt 系统(M0–M7 链式章节),与 HTTP API 版本无关。`V1_MODULES`、context token 的 `v1` 族、`build_v1_chart` 都是这个意思。
+
+**「M」**:
+注释里的 `M4:`、`M5 slice` 多指里程碑(slice)编号,不是模块 m4_health / m5_wealth。
+
+**bazi_deep 一词两义**:
+一是权益名 / 计次池名(现役,指深度解析 SKU);二是旧 prompt 模块名(遗留接口,深度解读现走 M0–M7 链)。
+
+**决策编号**:
+D1、S3 这类编号是每份设计文档内部的局部编号,跨文档不通用,查决策先定位是哪份文档。
+
+详见 `docs/ONBOARDING.md`「名称对照」。
+
 ### 业务模块 (Product Modules)
 
 **深度解析 (Deep Analysis / bazi_deep)**:
-单人命盘完整解读模块。Tab 1。输入 = 出生日期 + 性别 + 城市 + 子时规则;输出 = 四柱 / 十神 / 纳音 / 神煞 / 喜忌 / 大运 / AI 命书。AI 拆 `bazi_deep_free`(2 章)+ `bazi_deep_paid`(5 章)。
+单人命盘完整解读模块。Tab 1。输入 = 出生日期 + 性别 + 城市;输出 = 四柱 / 十神 / 纳音 / 神煞 / 喜忌 / 大运 / AI 命书。AI 命书走 M0–M7 章节链(m0_structure … m7_manual;M0+M1 免费,M2–M7 付费,单 SKU 解锁)。`bazi_deep` 如今只作权益名 / 计次池名。
 _Avoid_: deep dive / chart reading
 
 **合盘 (Compatibility / compatibility)**:
@@ -162,9 +181,9 @@ _Avoid_: relationship reading / synastry
 基于已存档命盘 × 当日流日柱的每日运势模块。Tab 3。**按需生成 + 24h 缓存**(iOS Background Tasks 不可靠,不用)。包含流日柱(hero 全信息卡) / AI 解读(2026-09-07 起进入即自动生成;7 天历史回看同日拔除,今日 tab 纯免费)。
 _Avoid_: daily horoscope
 
-**每日一问 (Daily question / daily_question)**:
-基于命盘 + 当日运势回答用户具体提问的模块(规划中,M5 slice)。每天 1 次,跟 `DailyReadCounter` 共用全局每日 10 次池。
-_Avoid_: ask feature
+**问事 (Daily Ask / daily_ask)**:
+今日页问事窗,基于命盘 + 当日流日回答用户具体提问。已实现(`backend/app/api/daily_ask.py`:作答 / 余额 / 次数包兑换)。计费走独立次数钱包(首次自动铸造 3 次试用;15 问 $4.99 次数包),不与 `DailyReadCounter` 的每日 10 次池混用。
+_Avoid_: daily_question(旧代号,代码里已无此名)
 
 **ViewModel ready state**:
 三模块 ViewModel 的"数据就绪"状态统一命名 `.ready` — DeepAnalysis: `.ready(BaziResponse, InterpretState)` / Compatibility: `.ready(CompatibilityResponse, InterpretState)` / DailyFortune: `.ready(DailyFortuneResponse, InterpretState, businessDate)`。其他状态(`.loading` / `.calculating` / `.failed` / `.configuring` / `.chartMissing` 等)各模块独立,业务语义不同不强行统一。
@@ -190,7 +209,7 @@ _Avoid_: cache reader / interpretation service / cache manager
 _Avoid_: lunar library / bazi lib
 
 **AIClient**:
-后端 provider-neutral AI 客户端抽象。启动时按 `AI_PROVIDER=anthropic|openai` 单选,**不自动 fallback**。Anthropic 走 Messages API(默认 `claude-sonnet-4-6`),OpenAI 走 Responses API(默认 `gpt-5.5`),统一 15 秒超时 + 1024 输出 token 上限。
+后端 provider-neutral AI 客户端抽象(经 AIClientRouter 按模块路由)。启动时按 `AI_PROVIDER=anthropic|openai` 单选,**不自动 fallback**。Anthropic 走 Messages API(默认 `claude-sonnet-4-6`),OpenAI 走 Responses API(默认 `gpt-5.5`),统一 150 秒超时 + 16384 输出 token 上限(`backend/app/config.py`,另有 `AI_ROUTE_{N}_*` 把指定模块精确映射到另一路模型)。
 _Avoid_: AI gateway / llm client
 
 **StoreKit 2**:

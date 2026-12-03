@@ -2,7 +2,7 @@ import Foundation
 
 /// v1 prompt 系统单模块状态(Stage 7a 引入)。
 ///
-/// 与现有 `InterpretState`(单文本态,服务 bazi_deep_free/paid / compatibility /
+/// 与现有 `InterpretState`(单文本态,服务 compatibility /
 /// daily_fortune 老路径)**并存**:现有不动给合盘/每日运势继续用,本 enum 仅服务
 /// DeepAnalysisViewModel 的 `moduleStates: [ModuleID: ModuleState]`。
 ///

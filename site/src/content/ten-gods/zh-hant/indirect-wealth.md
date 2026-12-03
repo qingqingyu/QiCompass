@@ -88,7 +88,7 @@ faq:
 ## 伍|偏財與其他十神
 
 - **食傷生財——與[食神](/zh-hant/ten-gods/eating-god "future")或[傷官](/zh-hant/ten-gods/hurting-officer "future")同見。** 生意的引擎:手藝餵養買賣,做與賣一步到位。古書讀作輸出找到買家。
-- **財逢比劫——與[比肩](/zh-hant/ten-gods/companion "future")或[劫財](/zh-hant/ten-gods/rob-wealth "future")同見。** 古典對一切財星的提醒:錢袋邊的伙伴。合伙生意要趁大家還是朋友時把條件寫下來——傷不傷,取決於強弱與落柱。
+- **財逢比劫——與[比肩](/zh-hant/ten-gods/companion "future")或[劫財](/zh-hant/ten-gods/rob-wealth "future")同見。** 古典對一切財星的提醒:錢袋邊的夥伴。合夥生意要趁大家還是朋友時把條件寫下來——傷不傷,取決於強弱與落柱。
 - **財生官殺——與[正官](/zh-hant/ten-gods/direct-officer "future")或[七殺](/zh-hant/ten-gods/seven-killings "future")同見。** 生意換成身分:資源接下責任。古書讀作財有了去處。
 
 哪一種讀法成立,取決於強弱、落柱與命局其餘部分。搭配是起點,不是判決。
