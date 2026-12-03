@@ -587,7 +587,7 @@ class TestChargedFrom:
 # ===== 修复批 F2(2026-11-23):问事上下文本地化 + en 语言指令 =====
 
 _EN_WIRE_CONTEXT = {
-    # 真实 wire 形态(iOS buildDailyFortune / context_binding.daily_fields 同款)
+    # 真实 wire 形态(iOS buildDailyFortune / context_assembler.daily_bound_fields 同款)
     "day_master": "庚", "day_master_element": "metal",
     "day_master_strength": "weak",
     "favorable_elements": "金, 土", "unfavorable_elements": "水, 木, 火",

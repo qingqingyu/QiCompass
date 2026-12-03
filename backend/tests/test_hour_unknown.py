@@ -28,7 +28,7 @@ import pytest
 from lunar_python import Solar
 from pydantic import ValidationError
 
-import app.api.bazi as bazi_api
+import app.context_assembler as context_assembler
 from app.core.content_hash import compute_content_hash
 from app.engine.bazi_engine import BaziEngine, hour_unknown_placeholder
 from app.engine.pillars import build_pillars, compute_element_balance
@@ -92,7 +92,7 @@ async def test_legacy_client_response_matches_explicit_known_hour():
 
 async def test_unknown_hour_late_night_false_three_pillars(fixed_now, monkeypatch):
     """late_night=false → 日柱确定,时柱 null,喜忌 unknown_hour,神煞/大运降级不降量。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     known = await _post({**BASE, "hour_known": True})   # 同日正午已知盘(对盘基准)
     body = await _post({**BASE, "hour_known": False, "late_night": False})
@@ -158,7 +158,7 @@ async def test_unknown_hour_late_night_false_three_pillars(fixed_now, monkeypatc
 async def test_unknown_hour_day_pillar_unknown(late_night_payload, fixed_now,
                                                monkeypatch):
     """late_night != False → 日柱也置 null,日主系派生输出一并置空(不猜)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, "hour_known": False, **late_night_payload})
 
@@ -198,7 +198,7 @@ async def test_placeholder_noon_same_output_any_input_time(fixed_now, monkeypatc
     23:40 已过 23:00 墙钟换日边界,若占位未生效会把日柱/时辰桶推到次日;
     「否」中点 11:30 占位下两请求输出完全相同 → 占位生效且占位值未漏到响应。
     """
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     early = await _post({**BASE, "birth_datetime": "1990-03-15T06:13:00",
                          "hour_known": False, "late_night": False})
@@ -244,7 +244,7 @@ async def test_unknown_hour_dst_gap_input_normalized(fixed_now, monkeypatch):
     输出与同日正午请求完全一致,且不出时制告警(对比已知时辰路径会告警)。
     """
     from tests.fixtures.tz_dst import find_dst_fold_minute
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     gap = find_dst_fold_minute("Asia/Shanghai", datetime(1988, 4, 15, 0, 30), 96)
     payload_common = {
@@ -268,7 +268,7 @@ async def test_unknown_hour_dst_gap_input_normalized(fixed_now, monkeypatch):
 async def test_content_hash_forks_by_hour_known_and_late_night(fixed_now,
                                                                monkeypatch):
     """同出生信息:hour_known true≠false;false 下 late_night 三态三个 hash。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     h_known = (await _post(dict(BASE)))["content_hash"]
     h_known_explicit = (await _post({**BASE, "hour_known": True}))["content_hash"]
@@ -408,7 +408,7 @@ def test_hour_unknown_placeholder_midpoint():
 async def test_day_pillar_unknown_logged(fixed_now, monkeypatch, caplog):
     """日柱置 null 时审计日志留痕(D3 区间测试命中输入,错误显式传播)。"""
     import logging
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     with caplog.at_level(logging.INFO, logger="app.engine.bazi_engine"):
         await _post({**BASE, "hour_known": False, "late_night": True})

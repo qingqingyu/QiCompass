@@ -33,6 +33,9 @@ token 格式(自包含 claims,服务端签发、无需查库):
 外加少量 iOS 侧派生的英文 key,如 daily 的 day_master_element="metal";术语
 转换由后端 translate_context 做,见 api/interpret/prompt_prep.py _prepare_prompt_and_key),
 绑定字段不含随语言本地化项,故 token 与语言无关、三语请求共用。
+
+本文件只做签发 / 验签;claims 字段的格式化镜像(与 iOS 逐字节对齐)单一实现在
+context_assembler.py。D4 B1(2026-12-03 拍板)落地 S4 拆旧路径后本模块整体删除。
 """
 
 from __future__ import annotations
@@ -45,24 +48,13 @@ import logging
 from typing import Any
 
 from .config import JWT_SECRET_KEY
-from .engine.chart_builder import lookup_current_luck_start_age
-from .engine.pillars import EN2ZH, GAN_ELEMENT, ZHI_ELEMENT
 from .errors import ContextTokenInvalidError, ContextTokenRequiredError
+from .context_assembler import build_v1_chart, payload_fields
 from .module_registry import MODULES
 
 logger = logging.getLogger(__name__)
 
 _TOKEN_VERSION = "v1"
-# iOS 端占位字面量(PromptContextBuilder.hourUnknownPlaceholder,时辰未知/柱歧义)
-_HOUR_UNKNOWN_PLACEHOLDER = "时辰未知"
-# v1 strength_label(iOS buildV1ChartJSON 同款,含 unknown_hour/兜底)
-_STRENGTH_LABEL = {
-    "strong": "偏旺", "weak": "偏弱", "balanced": "中和",
-    "special_pattern": "从格特征", "unknown_hour": "时辰未知",
-}
-_COMPAT_CONTEXT_LABEL = {"general": "通用", "marriage": "婚姻", "business": "事业"}
-
-
 def _secret() -> bytes:
     """token 签名密钥:从 JWT_SECRET_KEY 做 HMAC 域分隔派生。"""
     return hmac.new(
@@ -151,152 +143,6 @@ def verify_token(
 _MODULE_FAMILY: dict[str, str] = {m.name: m.family for m in MODULES if m.family}
 
 
-def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
-    p = pillars.get(pos)
-    return p if isinstance(p, dict) else None
-
-
-# ---------- v1 族:M0-M7 的 chart JSON ----------
-
-def _build_v1_chart_mirror(result: dict) -> dict | None:
-    """镜像 iOS buildV1ChartJSON 的 chart 结构(canonical 比对用)。
-
-    与 engine/chart_builder.build_v1_chart 的差异:后者对时辰未知盘会
-    KeyError/TypeError(hour/day 为 None 时直接下标),而 iOS 端对缺失柱
-    输出 null、unknown_hour 有专属 label——绑定必须跟 iOS 口径(客户端
-    送什么、服务端就锁什么),故此处独立实现容忍版。日柱缺失(歧义盘,
-    D5 全拦截,不应进入 v1 链)或 meta/current_year 缺失 → 返回 None
-    (不签发 v1 token,对齐 iOS 端显式抛错 = 链路本就不可达)。
-    """
-    pillars = result["pillars"]
-    day = _pillar_or_none(pillars, "day")
-    meta = result.get("meta")
-    cyp = result.get("current_year_pillar")
-    if day is None or not meta or not cyp or len(cyp) != 2:
-        return None
-
-    def _pillar_dict(pos: str) -> dict | None:
-        return _pillar_or_none(pillars, pos)
-
-    strength = result.get("day_master_strength")
-    strength_label = (
-        _STRENGTH_LABEL.get(strength) if strength else "未判定"
-    )
-    if strength_label is None:
-        return None  # 未知枚举 = 代码 bug,iOS 端同样显式抛错不进链
-
-    def _split(gz: str) -> dict[str, str]:
-        return {"stem": gz[0], "branch": gz[1]}
-
-    luck_pillars = []
-    for lp in result.get("luck_pillars") or []:
-        if len(lp["gan_zhi"]) != 2:
-            return None
-        luck_pillars.append({
-            "start_age": lp["start_age"],
-            **_split(lp["gan_zhi"]),
-        })
-
-    clp = result.get("current_luck_pillar")
-    current_luck: dict | None = None
-    if clp is not None:
-        if len(clp["gan_zhi"]) != 2:
-            return None
-        current_luck = {
-            "start_age": lookup_current_luck_start_age(
-                result.get("luck_pillars") or [],
-                clp["start_year"], clp["end_year"]),
-            **_split(clp["gan_zhi"]),
-            "ten_god": None,
-        }
-
-    def _gz(p: dict | None) -> dict | None:
-        # ten_gods 的天干十神:柱缺失 → null(iOS ?? NSNull)
-        return p["shishen_gan"] if p else None
-
-    def _zhis(p: dict | None) -> Any:
-        return p["shishen_zhi"] if p else None
-
-    return {
-        "meta": meta,
-        "pillars": {
-            "year": _pillar_dict("year"),
-            "month": _pillar_dict("month"),
-            "day": day,
-            "hour": _pillar_dict("hour"),
-        },
-        "day_master": {
-            "stem": day["gan"],
-            "element": EN2ZH[day["gan_element"]],
-            "strength_score": None,
-            "strength_label": strength_label,
-        },
-        "ten_gods": {
-            "year_stem": _gz(_pillar_or_none(pillars, "year")),
-            "month_stem": _gz(_pillar_or_none(pillars, "month")),
-            "hour_stem": _gz(_pillar_or_none(pillars, "hour")),
-            "hidden": {
-                "year_branch": _zhis(_pillar_or_none(pillars, "year")),
-                "month_branch": _zhis(_pillar_or_none(pillars, "month")),
-                "day_branch": day["shishen_zhi"],
-                "hour_branch": _zhis(_pillar_or_none(pillars, "hour")),
-            },
-        },
-        # iOS 端透传 useful_god_candidates(不做从格清空;engine 对从格
-        # 本就产空表,镜像跟 iOS 口径透传)
-        "ten_god_weights": result.get("ten_god_weights") or {},
-        "five_elements": _five_elements(result),
-        "useful_god_candidates": result.get("useful_god_candidates") or [],
-        "luck_pillars": luck_pillars,
-        "current_luck": current_luck,
-        "current_year": {**_split(cyp), "ten_god": None},
-    }
-
-
-def _five_elements(result: dict) -> dict[str, int]:
-    eb = result["element_balance"]
-    return {"木": eb["wood"], "火": eb["fire"], "土": eb["earth"],
-            "金": eb["metal"], "水": eb["water"]}
-
-
-# ---------- payload 族:合盘/每日端点的 per-chart 对账 ----------
-
-def payload_fields(result: dict) -> dict[str, Any]:
-    """per-chart token claims:ChartPayload 可对账字段 + element_balance。
-
-    合盘/每日端点的 chart_payload 客户端自持,与 content_hash 单向不可逆,
-    无法服务端复算——token 在排盘时签发,合盘/每日端点用「claims ↔ payload」
-    对账关死伪造 payload。element_balance 不在 ChartPayload 里,但进 claims:
-    合盘 context 的 element_balance_a/b 展示串由它派生(签发链携带)。
-
-    luck_pillars 不进 claims/daily 端点按契约不填(models/daily_fortune.py
-    ChartPayload docstring),若对账会把合法请求误杀;合盘侧流年同步表在
-    context 绑定集之外(内嵌两人称呼,随语言本地化),无对账必要。
-    """
-    pillars = result["pillars"]
-
-    def _ref(pos: str) -> dict | None:
-        p = _pillar_or_none(pillars, pos)
-        return {"gan": p["gan"], "zhi": p["zhi"]} if p else None
-
-    four_pillars = {
-        pos: _ref(pos) for pos in ("year", "month", "day", "hour")
-        if _ref(pos) is not None
-    }
-    return {
-        "day_master": _pillar_or_none(pillars, "day")["gan"]
-        if _pillar_or_none(pillars, "day") else "",
-        "day_master_element": _pillar_or_none(pillars, "day")["gan_element"]
-        if _pillar_or_none(pillars, "day") else "",
-        "day_master_strength": result.get("day_master_strength"),
-        "favorable_elements": list(result.get("favorable_elements") or []),
-        "unfavorable_elements": list(
-            result.get("unfavorable_elements") or []),
-        "four_pillars": four_pillars,
-        "element_balance": result["element_balance"],
-    }
-
-
 def verify_payload_against_chart(
     token: str | None, *, chart_hash: str, chart_payload,
 ) -> dict:
@@ -349,60 +195,6 @@ _COMPAT_BIND_FIELDS: tuple[str, ...] = (
 )
 
 
-def _compat_person_fields(claims: dict, suffix: str) -> dict[str, Any]:
-    """从 payload 族 claims 镜像 iOS ChartPromptContext 的绑定字段。"""
-    ph = _HOUR_UNKNOWN_PLACEHOLDER
-    fp = claims["four_pillars"]
-
-    def _gz(pos: str) -> str:
-        ref = fp.get(pos)
-        return ref["gan"] + ref["zhi"] if ref else ph
-
-    favorable = claims["favorable_elements"]
-    eb = claims["element_balance"]
-    strength = claims["day_master_strength"]
-    return {
-        f"day_master{suffix}": claims["day_master"] or ph,
-        f"day_master_strength{suffix}":
-            strength if strength else "special_pattern",
-        # iOS:空喜忌(从格)→ 「—(从格未下喜忌)」
-        f"favorable{suffix}":
-            "—(从格未下喜忌)" if not favorable else ", ".join(favorable),
-        f"year{suffix}": _gz("year"), f"month{suffix}": _gz("month"),
-        f"day{suffix}": _gz("day"), f"hour{suffix}": _gz("hour"),
-        f"element_balance{suffix}": (
-            f"木:{eb['wood']} 火:{eb['fire']} 土:{eb['earth']}"
-            f" 金:{eb['metal']} 水:{eb['water']}"
-        ),
-    }
-
-
-def compat_fields(
-    *,
-    context: str,
-    claims_a: dict,
-    claims_b: dict,
-    assessment,
-) -> dict[str, Any]:
-    """签发合盘 token 的绑定字段(镜像 buildCompatibility 的绑定子集)。
-
-    未锁:name_a/name_b(用户输入+随语言本地化)、gender/city/birth 展示串、
-    synced_fortune_table(内嵌称呼)。
-    """
-    fields: dict[str, Any] = {
-        "context_label": _COMPAT_CONTEXT_LABEL.get(context, context),
-        **_compat_person_fields(claims_a, "_a"),
-        **_compat_person_fields(claims_b, "_b"),
-        "five_elements_assessment": assessment.five_elements,
-        "day_master_relation": assessment.day_master_relation,
-        "zodiac_match": assessment.zodiac_match,
-        "branch_harmony": assessment.branch_harmony,
-    }
-    assert set(fields) == set(_COMPAT_BIND_FIELDS), (
-        "compat_fields 与 _COMPAT_BIND_FIELDS 漂移")
-    return fields
-
-
 # ---------- daily 族:每日运势 context 核心字段 ----------
 
 _DAILY_BIND_FIELDS: tuple[str, ...] = (
@@ -415,67 +207,6 @@ _DAILY_BIND_FIELDS: tuple[str, ...] = (
 )
 # claims 内附加维度(不在 context 里,单独比对)
 _DAILY_CLAIM_EXTRA = ("target_date",)
-
-
-def daily_fields(
-    *, claims: dict, response, target_date_iso: str,
-) -> dict[str, Any]:
-    """签发每日 token 的绑定字段(镜像 buildDailyFortune 的绑定子集)。
-
-    未锁:date(设备日历格式化「2026年10月7日」)。
-    target_date 进 claims:同盘不同日的 token 不可互用(缓存键含日期)。
-    """
-    day_pillar = response.day_pillar
-    day_stem, day_branch = day_pillar[0], day_pillar[1]
-    # iOS:ElementColors.ofGan/ofZhi → elementToChinese;后端同源查表,
-    # 未知字原样返回(iOS ?? dayStem 兜底同款)
-    stem_el = GAN_ELEMENT.get(day_stem)
-    branch_el = ZHI_ELEMENT.get(day_branch)
-    day_stem_element = EN2ZH[stem_el] if stem_el else day_stem
-    day_branch_element = EN2ZH[branch_el] if branch_el else day_branch
-
-    if response.day_chong:
-        targets = response.day_chong_targets
-        day_chong = response.day_chong + (
-            f"(冲{'、'.join(targets)})" if targets else "")
-    else:
-        day_chong = "无"
-
-    hour_lines = []
-    for hp in response.hour_pillars:
-        line = f"- {hp.hour}时({hp.time_range}):{hp.pillar} {hp.relation}"
-        if hp.chong:
-            targets = hp.chong_targets
-            line += f" 冲{hp.chong}" + (
-                f"(冲{'、'.join(targets)})" if targets else "")
-        hour_lines.append(line)
-
-    favorable = claims["favorable_elements"]
-    unfavorable = claims["unfavorable_elements"]
-    strength = claims["day_master_strength"]
-    fields: dict[str, Any] = {
-        "day_master": claims["day_master"],
-        "day_master_element": claims["day_master_element"],
-        "day_master_strength":
-            strength if strength else "special_pattern",
-        "favorable_elements": ", ".join(favorable),
-        "unfavorable_elements": ", ".join(unfavorable),
-        "day_pillar": day_pillar,
-        "day_stem": day_stem,
-        "day_stem_element": day_stem_element,
-        "day_branch": day_branch,
-        "day_branch_element": day_branch_element,
-        "day_relation": response.day_relation_to_day_master,
-        "day_chong": day_chong,
-        "lunar_date": response.lunar_date,
-        "huangli_yi": "、".join(response.huangli_yi),
-        "huangli_ji": "、".join(response.huangli_ji),
-        "hour_pillars_with_relations": "\n".join(hour_lines),
-        "target_date": target_date_iso,
-    }
-    assert set(fields) == set(_DAILY_BIND_FIELDS) | set(_DAILY_CLAIM_EXTRA), (
-        "daily_fields 与 _DAILY_BIND_FIELDS 漂移")
-    return fields
 
 
 # ---------- interpret/translate 端点验签入口 ----------
@@ -571,7 +302,7 @@ def build_chart_tokens(result: dict) -> dict[str, str]:
         "payload": issue_token(
             content_hash=h, family="payload", fields=payload_fields(result)),
     }
-    chart = _build_v1_chart_mirror(result)
+    chart = build_v1_chart(result)
     if chart is not None:
         tokens["v1"] = issue_token(
             content_hash=h, family="v1", fields={"chart": chart})

@@ -779,7 +779,8 @@ class TestDailyRealWireShapes:
         """
         from datetime import date as _date
 
-        from app.context_binding import build_chart_tokens, daily_fields, verify_token
+        from app.context_assembler import daily_bound_fields
+        from app.context_binding import build_chart_tokens, verify_token
         from app.engine.bazi_engine import BaziEngine
         from app.engine.daily_fortune import compute_daily_fortune
         from app.models.daily_fortune import ChartPayload, PillarRef
@@ -810,7 +811,7 @@ class TestDailyRealWireShapes:
             fortune = compute_daily_fortune(
                 chart_hash=result["content_hash"],
                 target_date=target, chart_payload=payload)
-            fields = daily_fields(
+            fields = daily_bound_fields(
                 claims=claims, response=fortune,
                 target_date_iso=target.isoformat())
             # 断言 wire 形态假设仍然成立(镜像变了此测试要跟着重审)

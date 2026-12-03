@@ -13,7 +13,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `i18n-implementation-plan.md` — i18n 战略与执行决策(2026-08-12,v1 中英)
 - `i18n-zh-hant-plan.md` — 繁体 + App 内语言切换方案(2026-09-07,D1-D10 决策 + S1-S7 slice,修订 08-12 plan 两项;10-01 增补 D9 单一语言开关 + D10 切语言翻译原文)
 - `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
-- `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;已立项,按 S1-S5 切片推进,代码尚未落地)
+- `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;已立项,S1 组装器 `backend/app/context_assembler.py` 已落地,S2-S5 推进中)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 图标与品牌印「观」/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
 
@@ -110,7 +110,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### context_token 绑定守护栏（2026-10-07，P0 安全收口）
 
 - **背景**（已 PoC 实证）：interpret/translate 权限只认 `(content_hash, module, user_local_id)`，context 从不与 hash 对账 → 买一次盘即可给任意命盘生成付费内容；翻译端点同理可把伪造原文投进受害者目标语言共享缓存键。收口 = 排盘端点签发自包含签名 token（四族：`v1`/`payload`/`compat`/`daily`；`deep` 族已随遗留模块删除 TASK-30.6），interpret/translate 一刀切验签（免费+付费），合盘/每日端点先做 per-chart `payload` token 对账再签发
-- **强制**：动了以下任一，必须跑 `cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py` 全绿才算完成（`backend_python.py` 自动定位 backend venv 并透传执行，macOS 自动带架构前缀；也可直接 `python3 tools/check.py`，见 30.3）——backend `app/context_binding.py`（族字段集/镜像格式化/canonical）、`app/api/interpret/`（路由包；验签在 `routes.py`，配额闸位在 `quota.py`）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `compat_fields`/`daily_fields` 镜像逐条对应，改一侧必改另一侧**）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
+- **强制**：动了以下任一，必须跑 `cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py` 全绿才算完成（`backend_python.py` 自动定位 backend venv 并透传执行，macOS 自动带架构前缀；也可直接 `python3 tools/check.py`，见 30.3）——backend `app/context_binding.py`（签发/验签）、`app/context_assembler.py`（格式化镜像单一实现 + D4 B1 服务端组装器）、`app/api/interpret/`（路由包；验签在 `routes.py`，配额闸位在 `quota.py`）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `compat_fields`/`daily_fields` 镜像逐条对应，改一侧必改另一侧**）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
 - 镜像 parity 由 `test_v1_token_parity_with_ios_style_chart_json` 锁定（测试内**独立**第二实现，不 import 镜像函数；deep 族 parity 已随遗留模块删除 TASK-30.6）；iOS 真机走查含「老快照无 token → 403 → 重新排盘恢复」路径
 - token secret 从 `JWT_SECRET_KEY` HMAC 域分隔派生（轮换 JWT 密钥 = 同时轮换 token，老 token 全 403，重排盘即恢复，无孤儿化）；`QICOMPASS_ALLOW_MOCK_APPLE` / `QICOMPASS_FREE_DAILY_LIMIT` 见 `backend/.env.example`
 - 免费滥用护栏：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，付费豁免缓存命中不计）

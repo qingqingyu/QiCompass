@@ -175,7 +175,8 @@ async def test_e2e_routed_module_identity_and_cache_row(
     import json as _json
 
     from app.main import app
-    from app.context_binding import _build_v1_chart_mirror, build_chart_tokens
+    from app.context_assembler import build_v1_chart
+    from app.context_binding import build_chart_tokens
     from tests.test_context_binding import _calculate_result
 
     route_b = _mock("openai", "deepseek-chat")
@@ -189,7 +190,7 @@ async def test_e2e_routed_module_identity_and_cache_row(
         raising=False)
 
     result = _calculate_result()
-    canonical = _json.dumps(_build_v1_chart_mirror(result), ensure_ascii=False)
+    canonical = _json.dumps(build_v1_chart(result), ensure_ascii=False)
     resp = await raw_interpret_client.post("/api/interpret", json={
         "content_hash": result["content_hash"], "module": "m0_structure",
         "context": {"chart": canonical}, "target_date": None,

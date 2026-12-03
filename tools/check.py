@@ -475,7 +475,7 @@ CHECKS: tuple[Check, ...] = (
         "tools/check_sku_sync.py",  # 检查脚本本身
     ), source="SKU→module 映射"),
     Check("context-binding", (
-        "backend/app/context_binding.py", "backend/app/api/interpret/**",
+        "backend/app/context_binding.py", "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
         "backend/app/module_registry.py",  # _MODULE_FAMILY(族归属)从注册表派生
         "ios/**/PromptContextBuilder*.swift", "ios/**/BaziDTOs.swift",
