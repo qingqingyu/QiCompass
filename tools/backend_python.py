@@ -16,8 +16,12 @@
   不再回退其它候选(配错时不静默落到另一个 python)
 - QICOMPASS_REEXEC=1:ensure_backend_python 的防死循环标记(内部使用)
 
-命令行:python3 tools/backend_python.py 打印解析出的命令,可在 shell 里写
-  $(python3 tools/backend_python.py) -m pytest …
+命令行:
+- python3 tools/backend_python.py            打印解析出的命令(shlex 引号形态,给人看 / 复制用)
+- python3 tools/backend_python.py -- <参数…> 用 backend venv python 执行参数(透传,cwd 不变)
+  例:cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py
+  打印的命令在仓库路径含非 ASCII 时带引号,直接写 $(python3 tools/backend_python.py) 会让
+  arch / python 收到带引号的字面路径而失败——脚本里要消费请用透传形态或 import 本模块。
 
 其它脚本 import 本模块前先
   sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -107,13 +111,27 @@ def ensure_backend_python(probe: tuple[str, ...] = ("pydantic", "lunar_python"))
 
 
 def main() -> int:
+    args = sys.argv[1:]
     try:
         cmd = backend_python_cmd()
     except ValueError as e:
         print(f"FAIL(脚本自身错误):{e}", file=sys.stderr)
         return 2
-    print(shlex.join(cmd))
-    return 0
+    if not args:
+        print(shlex.join(cmd))
+        return 0
+    # 透传执行:python3 tools/backend_python.py [--] <venv python 的参数…>(cwd 不变)
+    if args[0] == "--":
+        args = args[1:]
+    if not args:
+        print("FAIL(脚本自身错误):-- 后没有要交给 venv python 的参数", file=sys.stderr)
+        return 2
+    try:
+        os.execvp(cmd[0], [*cmd, *args])  # execvp 查 PATH(execv 不查,arch 会 FileNotFoundError)
+    except OSError as e:
+        print(f"FAIL(脚本自身错误):无法执行 {shlex.join(cmd)}:{e}", file=sys.stderr)
+        return 2
+    return 2  # pragma: no cover(execvp 成功后不返回)
 
 
 if __name__ == "__main__":

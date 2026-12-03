@@ -56,8 +56,8 @@ async def test_prompt_version_invalidation(interpret_client, mock_ai_client,
     monkeypatch.setitem(PROMPT_VERSIONS, "compatibility_free", 7)
     monkeypatch.setattr(
         prompts_mod, "_load_template",
-        lambda m, l, v: _orig_load(
-            m, l, 6 if (m == "compatibility_free" and v == 7) else v))
+        lambda m, lang, v: _orig_load(
+            m, lang, 6 if (m == "compatibility_free" and v == 7) else v))
 
     # 同 content_hash 再请求:v7 miss(老 v6 缓存不命中)→ 重调 provider
     code2, b2 = await _post_interpret(interpret_client, payload)

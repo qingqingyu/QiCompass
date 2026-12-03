@@ -18,7 +18,7 @@ from __future__ import annotations
 import pytest
 
 from tests.fixtures.context_token_helper import token_for_context
-from tests.fixtures.interpret_cases import COMPATIBILITY_CONTEXT, COMPATIBILITY_CONTEXT
+from tests.fixtures.interpret_cases import COMPATIBILITY_CONTEXT
 
 
 PAID_PAYLOAD_TEMPLATE = {

@@ -55,6 +55,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+
 @router.post("/api/interpret", response_model=InterpretResponse)
 async def interpret(
     req: InterpretRequest,
@@ -305,6 +306,7 @@ _SOURCE_INTERPRETATION_CHAR_LIMITS: Final[dict[str, int]] = {
     "en": int(AI_MAX_OUTPUT_TOKENS * 4),
 }
 
+
 def _render_translate_prompt(
     source_language: str, target_language: str, source_interpretation: str,
 ) -> str:
@@ -322,6 +324,7 @@ def _render_translate_prompt(
         "translate", target_language, PROMPT_VERSIONS["translate"])
     prompt = template.format_map({"term_table": term_table})
     return f"{prompt}{source_interpretation}\n===== 原文结束 ====="
+
 
 @router.post("/api/interpret/translate", response_model=InterpretResponse)
 async def interpret_translate(
@@ -725,6 +728,7 @@ async def interpret_translate(
         language=language,
         translated_from=req.source_language,
     )
+
 
 @router.post(
     "/api/interpret/feedback", response_model=ChapterFeedbackResponse)

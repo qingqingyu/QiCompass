@@ -71,6 +71,7 @@ async def _require_entitlement(
         )
     return entitlement
 
+
 def _paid_bucket_owner(
     entitlement: dict[str, Any] | None,
     req: InterpretRequest, current_user_id: str | None,
@@ -91,6 +92,7 @@ def _paid_bucket_owner(
     if current_user_id:
         return f"user:{current_user_id}"
     return f"ulid:{req.user_local_id}"
+
 
 def _normalize_client_ip(host: str) -> str:
     """匿名 bucket 的 IP 归一化:IPv6 收敛到 /64 前缀。
@@ -120,6 +122,7 @@ def _normalize_client_ip(host: str) -> str:
     # 带冒号的 IPv4 不存在)——按解析结果原样返回,行为可预测
     return str(addr)
 
+
 def _free_quota_bucket(request: Request, current_user_id: str | None) -> str:
     """免费配额 bucket:登录按 user_id,匿名按客户端 IP(user_local_id 客户端
     可伪造,不作 bucket;IP 经 _normalize_client_ip 归一化)。"""
@@ -130,6 +133,7 @@ def _free_quota_bucket(request: Request, current_user_id: str | None) -> str:
     from ...core.ip_digest import FREE_QUOTA_IP_PURPOSE, ip_digest
     return f"ip:{ip_digest(_normalize_client_ip(host), FREE_QUOTA_IP_PURPOSE)}"
 
+
 def _quota_tier(req: InterpretRequest) -> tuple[str, int]:
     """配额分档:免费/付费**分档计数**互不挤兑(维度差异见 _quota_bucket:免费 =
     user_id | 归一化 IP,付费 = entitlement 主体);付费上限 PAID_DAILY_LIMIT 拦的是
@@ -138,6 +142,7 @@ def _quota_tier(req: InterpretRequest) -> tuple[str, int]:
     if req.module in PAID_MODULES:
         return "paid", PAID_DAILY_LIMIT
     return "free", FREE_DAILY_LIMIT
+
 
 def _quota_bucket(
     request: Request, req: InterpretRequest, current_user_id: str | None,
@@ -163,6 +168,7 @@ def _quota_bucket(
         return f"paid:ent:{owner}"
     return _free_quota_bucket(request, current_user_id)
 
+
 async def _quota_exhausted(
     request: Request, req: InterpretRequest,
     current_user_id: str | None, day: str, paid_owner: str | None = None,
@@ -186,6 +192,7 @@ async def _quota_exhausted(
         store.get_count, bucket=bucket, day=day)
     return count >= limit
 
+
 def _raise_quota_exceeded(content_hash: str, *, tier: str, limit: int) -> NoReturn:
     """达限 429(文案/错误面单一来源,免费/付费分档)。
 
@@ -197,6 +204,7 @@ def _raise_quota_exceeded(content_hash: str, *, tier: str, limit: int) -> NoRetu
     else:
         message = f"今日免费解读生成次数已达服务端上限({limit}/日),明日再来"
     raise QuotaExceededError(message, content_hash=content_hash)
+
 
 async def _enforce_daily_quota(
     request: Request,
@@ -228,6 +236,7 @@ async def _enforce_daily_quota(
             "module=%s content_hash=%s",
             tier, bucket, day, limit, req.module, req.content_hash)
         _raise_quota_exceeded(req.content_hash, tier=tier, limit=limit)
+
 
 async def _refund_daily_quota(
     request: Request,

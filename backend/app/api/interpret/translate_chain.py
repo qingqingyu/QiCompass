@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 # 取自 M0 产出,故 m0 也在依赖内。
 _V1_SOURCE_WALK_DEPS: Final[dict[str, tuple[str, ...]]] = {m.name: m.chain_upstream for m in MODULES if m.chain_upstream}
 
+
 def _canonical_chain_value(value: object) -> str | None:
     """上游输出值 → context 字符串形态(与 iOS 序列化口径对齐)。
 
@@ -67,6 +68,7 @@ def _canonical_chain_value(value: object) -> str | None:
 
 # ---------- v1 M1-M7 翻译防伪:源语言上游链重建 ----------
 
+
 def _extract_v1_output(text: str) -> dict | None:
     """缓存行原文 → 解析后的 JSON 对象(v1 输出契约;坏行/非对象 → None)。
 
@@ -80,6 +82,7 @@ def _extract_v1_output(text: str) -> dict | None:
         # 生成,现实风险低;不捕获会 500,防御与 _canonicalize 一致)。
         return None
     return parsed if isinstance(parsed, dict) else None
+
 
 def _render_v1_upstream_prompt_hash(
     module: str, chart: str, verified_fields: dict[str, str],
@@ -132,6 +135,7 @@ _V1_CHAIN_WALK_RENDER_BUDGET: Final[int] = 2048
 # (生成只按当前版本写行)。
 _V1_CHAIN_MAX_VERSION_PROBES: Final[int] = 8
 
+
 def _match_exact_v1_rows(
     rows: list[tuple[CacheKey, str, str]], version: int,
     expected_hash: str, parent_hash: str,
@@ -153,6 +157,7 @@ def _match_exact_v1_rows(
     ]
     matched.sort(key=lambda item: item[2], reverse=True)
     return matched
+
 
 async def _iter_v1_chain_branches(
     upstreams: tuple[str, ...],
@@ -269,6 +274,7 @@ async def _iter_v1_chain_branches(
 
     async for branch in collect(0, base_verified):
         yield branch
+
 
 async def _verify_v1_chain_translation_source(
     request: Request,

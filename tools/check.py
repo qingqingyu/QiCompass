@@ -148,7 +148,7 @@ def check_commit_bodies(commits: list[tuple[str, str]]) -> list[str]:
     for sha, body in commits:
         missing = [
             label for label in ("Why", "What", "Impact")
-            if not re.search(rf"^{label}[::]", body, flags=re.MULTILINE)
+            if not re.search(rf"^{label}[:：]", body, flags=re.MULTILINE)
         ]
         if missing:
             problems.append(f"{sha[:12]}: body 缺 {' / '.join(missing)}:")
@@ -167,6 +167,8 @@ def run_cmd(cmd: list[str], cwd: Path | None = None, env_extra: dict[str, str] |
                               timeout=timeout, env=env)
     except FileNotFoundError as e:
         return Result(NOT_RUN, f"命令不存在:{cmd[0]}({e})")
+    except OSError as e:  # 权限 / 目录不存在等:同样是环境缺东西,不是检查结论
+        return Result(NOT_RUN, f"命令无法执行:{cmd[0]}({e})")
     except subprocess.TimeoutExpired:
         return Result(FAIL, f"超时({timeout}s):{' '.join(cmd)}")
     out = (proc.stdout or "") + (proc.stderr or "")
@@ -177,7 +179,7 @@ def run_cmd(cmd: list[str], cwd: Path | None = None, env_extra: dict[str, str] |
 
 def venv_cmd_or_notrun() -> tuple[list[str] | None, str]:
     """backend venv 命令;缺失时返回 (None, 指引)。"""
-    from backend_python import resolve_venv_python, backend_python_cmd
+    from backend_python import backend_python_cmd
     try:
         return backend_python_cmd(), ""
     except ValueError as e:
@@ -409,6 +411,11 @@ def default_base() -> str:
     return merge.stdout.strip()
 
 
+def _git_lines(args: list[str]) -> set[str]:
+    proc = subprocess.run(args, capture_output=True, text=True, check=True)
+    return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+
+
 def collect_changed(base: str) -> list[str]:
     """base..HEAD 的改动 + 工作区(暂存/未暂存/未跟踪)。"""
     files: set[str] = set()
@@ -417,17 +424,29 @@ def collect_changed(base: str) -> list[str]:
         ["git", "diff", "--name-only", "HEAD"],            # 未暂存 + 已暂存(vs HEAD)
         ["git", "ls-files", "--others", "--exclude-standard"],  # 未跟踪
     ):
-        proc = subprocess.run(args, capture_output=True, text=True, check=True)
-        files.update(l.strip() for l in proc.stdout.splitlines() if l.strip())
+        files.update(_git_lines(args))
     return sorted(files)
 
 
-def new_swift_files(base: str, changed: list[str]) -> list[str]:
-    """相对 base 新增(而非修改)的 ios/**/*.swift。"""
-    proc = subprocess.run(["git", "diff", "--name-only", "--diff-filter=A", f"{base}..HEAD"],
-                          capture_output=True, text=True, check=True)
-    added = {l.strip() for l in proc.stdout.splitlines() if l.strip()}
+def filter_new_swift_files(changed: list[str], added: set[str]) -> list[str]:
+    """changed ∩ added 中 的 ios/**/*.swift(纯函数,供单测)。"""
     return [p for p in changed if p in added and fnmatch.fnmatch(p, "ios/**/*.swift")]
+
+
+def new_swift_files(base: str, changed: list[str]) -> list[str]:
+    """相对 base 新增(而非修改)的 ios/**/*.swift。
+
+    新增有三种形态,都要算:已提交(base..HEAD 的 A)、已暂存(--cached 的 A)、
+    未跟踪(ls-files --others)。只看已提交 = 提交前跑检查永远看不到刚新建的文件,
+    pbxproj 检查在最需要它的时刻恒 PASS。"""
+    added: set[str] = set()
+    for args in (
+        ["git", "diff", "--name-only", "--diff-filter=A", f"{base}..HEAD"],
+        ["git", "diff", "--name-only", "--diff-filter=A", "--cached"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
+    ):
+        added.update(_git_lines(args))
+    return filter_new_swift_files(changed, added)
 
 
 # ---------- 检查注册表(映射表;顺序即执行顺序) ----------
@@ -438,6 +457,7 @@ CHECKS: tuple[Check, ...] = (
         "backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/app/module_registry.py",
         "ios/**/PromptContextBuilder*.swift", "ios/**/ModuleDefinitions.swift",
         "tmp/promo-site/context_builder.py", "tmp/promo-site/v1_chain.py",
+        "tools/check_prompt_sync.py",  # 改检查脚本本身也要跑它(覆盖面回归在 tools/tests)
     ), source="prompt 三边一致性"),
     Check("template-parity", ("backend/app/ai/prompts.py", "backend/app/ai/prompts/**"),
           source="三语模板同步"),
@@ -447,10 +467,12 @@ CHECKS: tuple[Check, ...] = (
           source="Prompt 回归(真实 run)"),
     Check("term-sync", (
         "backend/app/engine/term_translations.py", "ios/**/BaziTerms.swift", "site/src/data/terms.json",
+        "tools/check_term_sync.py", "tools/export_site_terms.py",  # 检查 / 导出脚本本身
     ), source="三语术语同步 + 官网内容(术语条目)"),
     Check("sku-sync", (
         "backend/app/models/entitlement.py", "ios/**/PurchaseManager.swift",
         "ios/**/EntitlementDTOs.swift", "ios/**/PaywallViewModel.swift",
+        "tools/check_sku_sync.py",  # 检查脚本本身
     ), source="SKU→module 映射"),
     Check("context-binding", (
         "backend/app/context_binding.py", "backend/app/api/interpret/**",
@@ -476,7 +498,10 @@ CHECKS: tuple[Check, ...] = (
         "site/public/robots.txt", "site/public/llms.txt", "site/src/data/site.ts",
     ), source="官网 SEO"),
     Check("site-og-fonts", ("tools/build_site_og.py", "tools/build_site_fonts.py",
-                            "site/public/fonts/**", "site/public/og/**"),
+                            "site/public/fonts/**", "site/public/og/**",
+                            # 站点 TC 腿硬性集收录 term_translations.py 的**全部** CJK(含注释),
+                            # 多一个字 --verify 即 FAIL(TASK-30.10 实测)
+                            "backend/app/engine/term_translations.py"),
           source="官网 SEO(OG 与字体)"),
     Check("site-node-tests", ("site/src/**", "site/tests/*.test.mjs"), source="官网(node 测试)"),
     Check("songti", (
@@ -487,7 +512,8 @@ CHECKS: tuple[Check, ...] = (
     Check("pbxproj", ("ios/**/*.swift",), source="Design System 段末(4 处登记)"),
     Check("commit-format", always=True, source="全局约束(三段式)"),
     Check("ios-tests", ("ios/**",), source="iOS 测试"),
-    Check("check-self", ("tools/check.py", "tools/backend_python.py", "tools/tests/**"),
+    Check("check-self", ("tools/check.py", "tools/backend_python.py", "tools/check_prompt_sync.py",
+                         "tools/tests/**"),
           source="自检"),
 )
 
@@ -518,7 +544,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "term-sync": lambda: run_term_sync(ctx.changed),
         "sku-sync": lambda: run_sku_sync(),
         "context-binding": lambda: run_context_binding(),
-        "rule-version": lambda: run_rule_version(ctx.base)[0],
+        # rule-version 不在 dispatch:主流程单独调用以同时拿到「是否 bump」(提醒 evalkit 真实 run)
         "city-db": lambda: run_city_db(ctx.changed),
         "site-build": lambda: run_site_build(),
         "site-launch": lambda: run_site_launch(),

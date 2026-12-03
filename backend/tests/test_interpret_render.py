@@ -2,7 +2,8 @@
 
 验收用例(最终方案 §10):
 3. test_three_modules_render:三 module 各自 context → render_prompt 输出含预期占位符值
-4. test_special_pattern_honest_degradation:special_pattern → prompt 含诚实降级约束文本
+   (合盘 free/paid、每日运势、v1 M0-M7;从格与遗留 bazi_deep 的 render-time 后缀
+   已随模块删除,TASK-30.6,从格约束现以静态条款写在 v1 模板里)
 """
 
 from __future__ import annotations
@@ -214,32 +215,7 @@ def test_compatibility_local_guardrails_two_high_risk_chapters():
     assert free_prompt.count("不写同居/伴侣等具体生活场景预设") == 1, "free 基础相处模式护栏只应一处"
 
 
-# ===== 4. 从格诚实降级 =====
-
-
-# ===== 5. 时辰未知诚实降级(S06,免费 2 章换轴叙事)=====
-
-
-# ===== 5b. 时辰未知降级 en 路径(S06 修订 2026-09-01:zh/en 双 suffix)=====
-
-
-def _stub_en_template(monkeypatch):
-    """桩掉 _load_template,提供最小 en 模板(含一个占位符)。
-
-    prompts/en/ 目前只有 daily_fortune 系列文件;bazi_deep 系列的 en 模板
-    本体是 i18n Slice 2 既有债(缺失即 FileNotFoundError,test_i18n.py 已锁
-    该现状)。R4 修复目标是 **suffix 机制本身**对 en 不 raise,用模板桩把
-    机制层与模板文件债隔离验证。
-    """
-    import app.ai.prompts as prompts_module
-    monkeypatch.setattr(
-        prompts_module, "_load_template",
-        lambda module, language, version:
-            f"EN TEMPLATE ({module}/{language}) {{day_master_strength}}",
-    )
-
-
-# ===== 6. 每日运势时辰未知降级(S09,模板变体 + REQUIRED 按 context 分字段集)=====
+# ===== 4. 每日运势时辰未知降级(S09,模板变体 + REQUIRED 按 context 分字段集)=====
 
 
 def test_unknown_hour_daily_renders_degraded_variant():

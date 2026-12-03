@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import re
 from typing import Final
 
@@ -15,6 +14,7 @@ from ...errors import AIProviderError, InvalidInputError
 from ...models.interpret import V1_MODULES
 
 from .compat_postprocess import _TRANSLATE_COMPAT_MODULES
+
 
 def _strip_code_fences(text: str) -> str:
     """剥 LLM 违约附加的 ```json 围栏(prompt 已禁,防御性容忍)。
@@ -39,6 +39,7 @@ def _strip_code_fences(text: str) -> str:
         t = t[:fence_end]
     return t.strip()
 
+
 def _is_renderable_top_level(value: object) -> bool:
     """顶层值是否可被 iOS ChapterContent.node 渲染(镜像其 nil 规则)。
 
@@ -52,6 +53,7 @@ def _is_renderable_top_level(value: object) -> bool:
     if isinstance(value, list):
         return any(item is not None for item in value)
     return True
+
 
 def _validate_v1_module_json(module: str, interpretation: str) -> None:
     """v1 深度模块(M0-M7)输出契约 = 完整 JSON 对象。
@@ -95,6 +97,7 @@ def _validate_v1_module_json(module: str, interpretation: str) -> None:
 _DAILY_FORTUNE_INSIGHT_KEYS: tuple[str, ...] = (
     "headline", "work", "relationships", "energy", "reminder",
 )
+
 
 def _validate_daily_fortune_json(module: str, interpretation: str) -> None:
     """daily_fortune 输出契约 = JSON 五键非空字符串。
@@ -143,9 +146,11 @@ def _validate_daily_fortune_json(module: str, interpretation: str) -> None:
 _CHAPTER_TITLE_RE: Final[re.Pattern[str]] = re.compile(
     r"^(?:第[一二三四五六七八九十]+章|Chapter\s+\d+)", re.MULTILINE)
 
+
 def _count_chapter_titles(text: str) -> int:
     """合盘正文的章标题行数(zh「第X章」/ en "Chapter N" 合计)。"""
     return len(_CHAPTER_TITLE_RE.findall(text))
+
 
 def _assert_json_structural_identity(
     source: object, translated: object, path: str = "$",
@@ -196,6 +201,7 @@ def _assert_json_structural_identity(
         f"译文 JSON 与原文不同构({path}: 值类型漂移 "
         f"{type(source).__name__} → {type(translated).__name__})")
 
+
 def _parse_v1_source_interpretation(
     module: str, source_interpretation: str,
 ) -> dict:
@@ -215,6 +221,7 @@ def _parse_v1_source_interpretation(
             f"source_interpretation JSON 顶层非对象(module={module},"
             f"v1 契约要求对象)")
     return parsed
+
 
 def _parse_daily_source_interpretation(source_interpretation: str) -> dict:
     """daily_fortune 客户端原文的形状校验(翻译白名单含 daily_fortune)。
@@ -242,6 +249,7 @@ def _parse_daily_source_interpretation(source_interpretation: str) -> dict:
             f"source_interpretation 五键残缺或非字符串"
             f"(缺失/空值: {', '.join(bad)})")
     return parsed
+
 
 def _assert_translation_fidelity(
     module: str,

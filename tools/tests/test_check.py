@@ -112,6 +112,49 @@ class PbxprojTest(unittest.TestCase):
         pbx = "Foo.swift\n" * 4
         self.assertEqual(check_mod.check_pbxproj_registrations(["ios/QiCompass/QiCompass/Foo.swift"], pbx), [])
 
+    def test_untracked_or_staged_new_swift_counts_as_new(self):
+        """新增 .swift 不只是已提交的:未跟踪 / 已暂存的新建文件同样要进 pbxproj 检查
+        (只看 base..HEAD 的 A = 提交前跑检查恒 PASS,漏登记静默不编译)。"""
+        changed = ["ios/QiCompass/QiCompass/Foo.swift", "ios/QiCompass/QiCompass/Bar.swift",
+                   "backend/app/main.py"]
+        # Foo 未跟踪 / 已暂存:collect_changed 看得到它,added 集里也必须有它
+        self.assertEqual(
+            check_mod.filter_new_swift_files(changed, {"ios/QiCompass/QiCompass/Foo.swift"}),
+            ["ios/QiCompass/QiCompass/Foo.swift"])
+        # Bar 只是修改(不在 added 集):不算新增
+        self.assertEqual(check_mod.filter_new_swift_files(changed, set()), [])
+        # 非 ios 路径即便在 added 集里也不算
+        self.assertEqual(check_mod.filter_new_swift_files(changed, {"backend/app/main.py"}), [])
+
+
+class MappingTest(unittest.TestCase):
+    """映射表本身的事实锁定(防改守护栏规则时漏同步)。"""
+
+    def test_term_translations_triggers_both_font_checks(self):
+        """term_translations.py 的全部 CJK(含注释)同时进 iOS 宋体与站点 TC 字体的硬性集。"""
+        ids = check_mod.select_check_ids(["backend/app/engine/term_translations.py"], check_mod.CHECKS)
+        self.assertIn("songti", ids)
+        self.assertIn("site-og-fonts", ids)
+        self.assertIn("term-sync", ids)
+
+    def test_interpret_package_triggers_context_binding(self):
+        ids = check_mod.select_check_ids(
+            ["backend/app/api/interpret/routes.py", "backend/app/api/interpret/quota.py"],
+            check_mod.CHECKS)
+        self.assertIn("context-binding", ids)
+        self.assertIn("backend-tests", ids)
+
+    def test_editing_a_checker_script_runs_that_checker(self):
+        """改检查脚本本身也要跑它(否则改坏检查器无人发现)。"""
+        ids = check_mod.select_check_ids(["tools/check_prompt_sync.py"], check_mod.CHECKS)
+        self.assertIn("prompt-sync", ids)
+        self.assertIn("check-self", ids)  # tools/tests 有它的覆盖面回归
+        ids = check_mod.select_check_ids(["tools/check_term_sync.py", "tools/export_site_terms.py"],
+                                         check_mod.CHECKS)
+        self.assertIn("term-sync", ids)
+        ids = check_mod.select_check_ids(["tools/check_sku_sync.py"], check_mod.CHECKS)
+        self.assertIn("sku-sync", ids)
+
 
 class CommitFormatTest(unittest.TestCase):
     GOOD = "feat(x): y\n\nWhy: w\nWhat: t\nImpact: i\n"
@@ -120,7 +163,12 @@ class CommitFormatTest(unittest.TestCase):
         self.assertEqual(check_mod.check_commit_bodies([("abc123", self.GOOD)]), [])
 
     def test_fullwidth_colon_passes(self):
-        body = self.GOOD.replace("Why:", "Why:").replace("What:", "What:").replace("Impact:", "Impact:")
+        body = self.GOOD.replace("Why:", "Why：").replace("What:", "What：").replace("Impact:", "Impact：")
+        self.assertNotEqual(body, self.GOOD)  # 防再次写成同字 no-op
+        self.assertEqual(check_mod.check_commit_bodies([("abc123", body)]), [])
+
+    def test_mixed_colons_pass(self):
+        body = "feat(x): y\n\nWhy：w\nWhat: t\nImpact：i\n"
         self.assertEqual(check_mod.check_commit_bodies([("abc123", body)]), [])
 
     def test_missing_impact_fails_with_hash(self):

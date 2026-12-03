@@ -47,6 +47,7 @@ _ASCII_ALNUM = frozenset(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 )
 
+
 def _shield_for(name: str, other: str, core: str) -> str:
     """按名字边缘字符的 ASCII 字母数字性给占位符配边。
 
@@ -65,6 +66,7 @@ def _shield_for(name: str, other: str, core: str) -> str:
     head = sentinel if name[0] in _ASCII_ALNUM else ""
     tail = sentinel if name[-1] in _ASCII_ALNUM else ""
     return f"{head}{core}{tail}"
+
 
 def _replace_ab_labels(text: str, name_a: str, name_b: str) -> str:
     """合盘解读里残留的 A/B 代号 → 两人称呼(确定性替换,prompt 之外的兜底)。
@@ -134,6 +136,7 @@ def _replace_ab_labels(text: str, name_a: str, name_b: str) -> str:
 # 「小美 steady rhythm」并写进跨用户共享缓存;中文里独立 A/B 才是无歧义的代号违约信号。
 _AB_LABEL_REPLACE_LANGUAGES: Final[frozenset[str]] = frozenset({"zh", "zh-hant"})
 
+
 def _maybe_replace_ab_labels(
     text: str, name_a: str, name_b: str, language: str,
 ) -> str:
@@ -155,6 +158,7 @@ _COMPAT_GANZHI_SOURCE_FIELDS: tuple[str, ...] = (
     "year_b", "month_b", "day_b", "hour_b",
     "synced_fortune_table",
 )
+
 
 def _log_offchart_ganzhi(
     interpretation: str, context: dict, log_ctx: dict,

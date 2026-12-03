@@ -1,4 +1,5 @@
-"""v1 链式 spike 辅助函数单元测试(Stage 6)。
+"""evalkit LLM JSON 解析与 L1 确定性校验的单元测试(原自 v1 链式 spike 提炼,TASK-30.4 起
+spike 已冻结,这里直接测 evalkit 的现役实现)。
 
 跑这些测试不需要 AI key,只校验:
 - parse_llm_json:LLM 文本 → dict(去 markdown fence + json.loads)

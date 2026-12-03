@@ -32,6 +32,7 @@ def _hash_parent_fingerprint(fingerprint: str | None) -> str:
         return ""
     return hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
 
+
 def _hash_user_input(req: InterpretRequest) -> str:
     """M4/M5 用户输入 → sha256 hex(作 CacheKey.user_input_hash)。
 
@@ -71,6 +72,7 @@ def _hash_user_input(req: InterpretRequest) -> str:
 
 # ---------- 端点共享层(D10.1:两个端点共用,禁止复制粘贴) ----------
 
+
 class _PreparedPrompt(NamedTuple):
     """「校验 → context 翻译 → 渲染 → 算缓存键」的共享产物。
 
@@ -85,6 +87,7 @@ class _PreparedPrompt(NamedTuple):
     prompt: str
     cache_key: CacheKey
     log_ctx: dict
+
 
 def _prepare_prompt_and_key(
     req: InterpretRequest,

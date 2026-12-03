@@ -11,14 +11,15 @@ AI 八字命理 iOS App:深度解析 / 合盘 / 每日运势 三模块。Python 
 ```
 backend/                     # FastAPI + lunar_python 排盘 + 双 AI provider 代理
   app/                       # 应用代码(api/engine/models/auth/sync/ai)
-  tests/                     # pytest 测试(1640 用例)
+  tests/                     # pytest 测试(1621 用例)
   evalkit/                   # prompt 回归评测机(dry-run / 真实 run)
   spikes/                    # 冻结的历史实验脚本,现役代码不 import 它
 ios/QiCompass/               # SwiftUI App(iOS 17.2+)
   QiCompass.xcodeproj
   QiCompass/                 # 源码(App / Features / Services / Models / Persistence)
 site/                        # 官网 knowfate.app(Astro 内容站 + 构建链检查)
-tools/                       # 检查 / 构建 / 导出脚本(Python 标准库)
+tools/                       # 检查 / 构建 / 导出脚本(统一入口 check.py;字体 / 术语 / 日历类脚本
+                             #   依赖 backend venv,经 tools/backend_python.py 自动切换)
 docs/                        # 全部设计决策文档 + adr/ + tasks/ 任务书归档
 archive/                     # 旧"玄机问道"卷轴方案归档(参考,不复用)
 tmp/                         # gitignore 整体忽略;promo-site/ 等子目录文件已被跟踪

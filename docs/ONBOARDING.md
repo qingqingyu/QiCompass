@@ -24,7 +24,7 @@
 | `backend/` | FastAPI 后端:lunar_python 确定性排盘、AI 解读代理、SQLite 缓存、权益 / 配额 / 账号 / 云同步 | ✅ |
 | `ios/QiCompass/` | SwiftUI App(iOS 17.2+,SwiftData 持久化) | ✅ |
 | `site/` | 官网 knowfate.app(Astro 内容站 + 构建链检查) | ✅ |
-| `tools/` | 检查 / 构建 / 导出脚本(Python 标准库) | ✅ |
+| `tools/` | 检查 / 构建 / 导出脚本(统一入口 `tools/check.py`;字体 / 术语 / 日历类脚本依赖 backend venv,经 `tools/backend_python.py` 自动切换) | ✅ |
 | `docs/` | 全部设计决策文档、`docs/adr/`、`docs/tasks/`(任务书归档) | ✅(部分历史) |
 | `tmp/` | 被 .gitignore 整体忽略;`tmp/promo-site/` 等 3 个子目录的文件已被 git 跟踪,里面**新建**文件须 `git add -f` | 部分 |
 | `.github/` | CI:backend pytest(ubuntu)+ iOS 无签名编译检查(macos) | ✅ |
@@ -64,7 +64,7 @@
 |---|---|---|
 | prompt 正文(三语模板) | `backend/app/ai/prompts/` + `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS` | `tools/check_prompt_sync.py`、backend pytest(含三语 parity 测试)、evalkit(改模板正文时真实 run) |
 | prompt 上下文字段映射 | `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS`(镜像 `ios/QiCompass/QiCompass/Services/PromptContextBuilder*.swift`、`tmp/promo-site/context_builder.py`) | `tools/check_prompt_sync.py` |
-| 命理术语三语 | `backend/app/engine/term_translations.py` ↔ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` ↔ `site/src/data/terms.json` | `tools/check_term_sync.py`;动 terms.json 前先 `tools/export_site_terms.py` |
+| 命理术语三语 | `backend/app/engine/term_translations.py` ↔ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` ↔ `site/src/data/terms.json` | `tools/check_term_sync.py`;动 terms.json 前先 `tools/export_site_terms.py`。注意 `term_translations.py` 的**全部** CJK(含注释)都在 iOS 宋体与站点 TC 字体的硬性集里:改它后 `python3 tools/build_songti_fonts.py --verify` 与 `python3 tools/build_site_fonts.py --verify` 须 PASS,新字要按 CLAUDE.md 字体守护栏重建 |
 | SKU → module 映射 | `backend/app/models/entitlement.py` ↔ `ios/QiCompass/QiCompass/Services/PurchaseManager.swift`、`ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift`、`ios/QiCompass/QiCompass/Features/Paywall/PaywallViewModel.swift` | `tools/check_sku_sync.py` |
 | context token 绑定字段 | `backend/app/context_binding.py` ↔ iOS 两个 builder / `ios/QiCompass/QiCompass/Networking/DTOs/BaziDTOs.swift` | `backend/tests/test_context_binding.py` |
 | 城市搜索库 | `tools/city-data/` + `tools/build_city_db.py` → `ios/QiCompass/QiCompass/Resources/cities.sqlite`;排序逻辑 `ios/QiCompass/QiCompass/Features/Place/CitySearchEngine.swift` | `tools/build_city_db.py` + `tools/check_city_db.py` + `tools/check_golden_queries.py` + iOS `GoldenQueriesTests` |

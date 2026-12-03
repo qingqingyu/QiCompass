@@ -95,6 +95,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - **强制**:动了 `tools/check_site_seo.py`、`site/scripts/gen-sitemap.mjs`、`site/scripts/gen-pair-redirects.mjs`、`site/public/robots.txt`/`llms.txt`、`site/src/data/site.ts` 的 `OG_TYPES` 任一,必须 `cd site && npm run build` PASS(构建链末尾已自动挂 seo checker,见 `site/package.json`)+ `python3 -I site/tests/test_s06.py` 全绿(负向夹具:重复 title / hreflang 语言映射错位 / 幽灵重定向目标 / og:image 语言腿 / OG 枚举双源漂移 / 未知天干抛错 / 孤页)才算完成
 - **强制**:OG 图与站点字体是连体产物——动 `tools/build_site_og.py`(文案/版式/字体栈)或 OG 用字波及字集时,必须按序:`python3 tools/build_site_fonts.py`(TC 硬性集含 `og_image_chars()`)→ `python3 tools/build_site_og.py`(重渲染,含排版探针:标题折行/与副题间距 <12px 即抛)→ `python3 tools/build_site_og.py --check`(manifest 三向哈希 script/fonts/pngs + woff2 cmap 覆盖);跳步 = --check 按漂移源点名。**注释不入字集**(TASK-23,2026-11-30):字体两条腿都按构建产物取字(TC 腿同 SC 腿口径,HTML 注释两侧都剥、zh-hant 页引用的 `_astro/*.js` 并入 TC),中文注释(JS/CSS/frontmatter/模板)不再影响字体;`build_site_fonts.py` 重建时写出 `site/public/fonts/coverage.json`(每字体 sha256 + 码位清单),构建链末尾的 `tools/check_site_glyphs.py`(**纯标准库**,部署环境可跑)按清单核对 sha256 并拦截页面缺字(en ⊆ SC;zh-hant ⊆ TC ∪ SC;404 跳过);subsetter 码位按排序喂入(集合序随 PYTHONHASHSEED 漂移会破 byte-identical)
+- **强制**:`backend/app/engine/term_translations.py` 的**全部** CJK(含注释)同时在站点 TC 腿硬性集(`build_site_fonts.py::scan_hard_chars`)与 iOS 宋体硬性集(`build_songti_fonts.py`)里——改它之后 `python3 tools/build_site_fonts.py --verify` 与 `python3 tools/build_songti_fonts.py --verify` 须 PASS;新字须按上面的字体链重建(`tools/check.py` 的 site-og-fonts / songti 两项按改动文件自动跑;TASK-30.10 实测一条注释里的新字即 FAIL)
 - sitemap/pair 重定向以 dist 产物为单一事实源(构建后扫),页面 canonical/hreflang/noindex 变更靠重跑 build 链生效,不手改产物
 
 ### 引擎规则版本 × 合盘 prompt 版本联动守护栏(2026-10-07,第九轮外评)
@@ -109,7 +110,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### context_token 绑定守护栏（2026-10-07，P0 安全收口）
 
 - **背景**（已 PoC 实证）：interpret/translate 权限只认 `(content_hash, module, user_local_id)`，context 从不与 hash 对账 → 买一次盘即可给任意命盘生成付费内容；翻译端点同理可把伪造原文投进受害者目标语言共享缓存键。收口 = 排盘端点签发自包含签名 token（四族：`v1`/`payload`/`compat`/`daily`；`deep` 族已随遗留模块删除 TASK-30.6），interpret/translate 一刀切验签（免费+付费），合盘/每日端点先做 per-chart `payload` token 对账再签发
-- **强制**：动了以下任一，必须跑 `cd backend && $(python3 ../tools/backend_python.py) -m pytest tests/test_context_binding.py` 全绿才算完成（backend_python.py 打印本机可用的 venv 命令，macOS 自动带架构前缀；也可直接 `python3 tools/check.py`，见 30.3）——backend `app/context_binding.py`（族字段集/镜像格式化/canonical）、`app/api/interpret/`（路由包；验签在 `routes.py`，配额闸位在 `quota.py`）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `compat_fields`/`daily_fields` 镜像逐条对应，改一侧必改另一侧**）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
+- **强制**：动了以下任一，必须跑 `cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py` 全绿才算完成（`backend_python.py` 自动定位 backend venv 并透传执行，macOS 自动带架构前缀；也可直接 `python3 tools/check.py`，见 30.3）——backend `app/context_binding.py`（族字段集/镜像格式化/canonical）、`app/api/interpret/`（路由包；验签在 `routes.py`，配额闸位在 `quota.py`）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `compat_fields`/`daily_fields` 镜像逐条对应，改一侧必改另一侧**）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
 - 镜像 parity 由 `test_v1_token_parity_with_ios_style_chart_json` 锁定（测试内**独立**第二实现，不 import 镜像函数；deep 族 parity 已随遗留模块删除 TASK-30.6）；iOS 真机走查含「老快照无 token → 403 → 重新排盘恢复」路径
 - token secret 从 `JWT_SECRET_KEY` HMAC 域分隔派生（轮换 JWT 密钥 = 同时轮换 token，老 token 全 403，重排盘即恢复，无孤儿化）；`QICOMPASS_ALLOW_MOCK_APPLE` / `QICOMPASS_FREE_DAILY_LIMIT` 见 `backend/.env.example`
 - 免费滥用护栏：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，付费豁免缓存命中不计）
@@ -149,7 +150,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 当前阶段(2026-12)
 
-- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1640 用例、iOS QiCompassTests 876 用例。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1621 用例、iOS QiCompassTests 876 用例。
 - 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。

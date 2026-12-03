@@ -31,7 +31,7 @@ token 格式(自包含 claims,服务端签发、无需查库):
 
 语言维度:context 在 wire 上不随语言本地化(术语是 lunar_python 的中文值,
 外加少量 iOS 侧派生的英文 key,如 daily 的 day_master_element="metal";术语
-转换由后端 translate_context 做,见 interpret.py _prepare_prompt_and_key),
+转换由后端 translate_context 做,见 api/interpret/prompt_prep.py _prepare_prompt_and_key),
 绑定字段不含随语言本地化项,故 token 与语言无关、三语请求共用。
 """
 

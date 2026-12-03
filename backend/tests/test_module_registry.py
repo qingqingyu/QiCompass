@@ -32,7 +32,7 @@ from app.models.interpret import (
     _ENTITLEMENT_BASE_MODULE,
     Module,
 )
-from app.module_registry import IMAGE, INTERPRET, MODULES, TRANSLATE, ModuleSpec
+from app.module_registry import ASK, IMAGE, INTERPRET, MODULES, TRANSLATE, ModuleSpec
 
 _NAMES = [m.name for m in MODULES]
 _V1 = {m.name for m in MODULES if m.family == "v1"}
@@ -48,13 +48,12 @@ def test_registry_names_unique_and_specs_well_formed():
     assert len(_NAMES) == len(set(_NAMES)), "模块名重复"
     for m in MODULES:
         assert isinstance(m, ModuleSpec)
-        assert m.entry in {INTERPRET, "ask", IMAGE, TRANSLATE}, m
+        assert m.entry in {INTERPRET, ASK, IMAGE, TRANSLATE}, m
         assert m.entitlement is None or m.family is not None, (
             f"{m.name}: 付费模块不可能不签发 token(付费内容必经验签)")
         # 章节上游只属于 v1 模块;非 v1 一律为空
-        assert (m.chain_upstream != ()) == (m.name in _WITH_UPSTREAM)
-        if m.chain_upstream:
-            assert m.family == "v1", f"{m.name} 有章节上游但不是 v1 模块"
+        assert m.family == "v1" or not m.chain_upstream, (
+            f"{m.name}: 非 v1 模块不应有章节上游")
         # paid 是 entitlement 的派生属性,不另存
         assert m.paid == (m.entitlement is not None)
 

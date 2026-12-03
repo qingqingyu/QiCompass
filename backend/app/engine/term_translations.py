@@ -745,12 +745,12 @@ def translate_context(context: dict, language: str, module: str) -> dict:
         return _translate_deep_context(context, language)
     if module in _COMPAT_FREE_PAID_MODULES:
         return _translate_compat_context(context, language)
-    # 未知/未实现翻译规则的 module:context 保留中文原样返回,en 请求会在
-    # render_prompt 模板加载处显式 FileNotFoundError → 500(错误显式传播)。
+    # 未知/未实现翻译规则的 module:context 保留中文原样返回(防御分支——
+    # Module Literal 内的模块都已有翻译规则,正常请求到不了这里);目标语言
+    # 模板缺失时由 render_prompt 显式抛 FileNotFoundError → 500(错误显式传播)。
     logger.warning(
         "translate_context: module=%s 暂未实现 %s 翻译规则,context 保留中文 "
-        "(下游 render_prompt 将因模板缺失抛 FileNotFoundError → 500;"
-        "alias module 默认不补 en 模板,见 i18n-trilingual handoff T1)",
+        "(下游 render_prompt 缺模板时抛 FileNotFoundError → 500)",
         module, language,
     )
     return context

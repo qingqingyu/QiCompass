@@ -84,6 +84,7 @@ async def _load_validated_cache_row(
         return None
     return cached_row
 
+
 async def _invalidate_poisoned_cache(
     cache: InterpretationCache,
     cache_key: CacheKey,

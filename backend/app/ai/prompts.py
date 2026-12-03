@@ -104,7 +104,6 @@ M0_V9_EXAMPLE_PHRASES: tuple[str, ...] = (
 COMPATIBILITY_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "compat")
 
 
-
 # 注:compatibility_free / compatibility_paid 共用同一份字段清单(共享 header)
 _COMPATIBILITY_REQUIRED_FIELDS = [
     "context_label",
@@ -153,7 +152,8 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
     # v1 prompt 系统:链式注入字段都是 JSON 字符串(标量 str),由客户端从上一级 M 的 JSON
     # 输出里取出后塞进 context;chart = json.dumps(snapshot_dict, ensure_ascii=False, indent=2)。
     # 各模块注入集的演化见 prompts/CHANGELOG.md;iOS 镜像 = ModuleID.requiredChainFields
-    # (tools/check_prompt_sync.py ③ 锁相等),上游全集见 interpret.py _V1_SOURCE_WALK_DEPS。
+    # (tools/check_prompt_sync.py ③ 锁相等),上游全集见 api/interpret/translate_chain.py 的
+    # _V1_SOURCE_WALK_DEPS。
     "m0_structure": ["chart"],
     "m1_talent": ["chart", "structure_fingerprint", "main_axis", "core_loop"],
     # 走查按行自身版本重渲染上游旧版本行时,context 恒为超集(旧模板 format_map 忽略多余键),
@@ -367,7 +367,7 @@ def render_prompt(
     """渲染 prompt:先校验必填字段,按 language 加载模板,再 str.format_map 填充。
 
     prompt_version(可选):覆盖 PROMPT_VERSIONS[module] 的当前值,按**指定
-    版本**取模板。翻译防伪的 v1 上游链重建用(interpret.py)——上游缓存行
+    版本**取模板。翻译防伪的 v1 上游链重建用(api/interpret/translate_chain.py)——上游缓存行
     可能落在早于当前版本的键下,须按行自身存储的版本重渲染才能逐字复原其
     prompt_hash;默认 None = 当前版本(全部既有调用方行为不变)。
 

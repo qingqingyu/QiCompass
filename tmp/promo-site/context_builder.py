@@ -69,7 +69,8 @@ def build_bazi_context(
     longitude: float,
     city: str | None = None,
 ) -> dict[str, Any]:
-    """深度解析 context(对照 _BAZI_DEEP_REQUIRED_FIELDS,40 字段)。
+    """深度解析 context(对照 legacy_prompts.REQUIRED_FIELDS,40 字段;该常量已随 backend
+    bazi_deep 模块删除,冻结在 legacy_prompts.py)。
 
     Thin wrapper 转调 spike_helpers.build_bazi_deep_context(原 spikes 冻结副本),然后:
     - 若 city 提供,覆盖 spike builder 硬编码的 "经度 xxx" 为真实城市名

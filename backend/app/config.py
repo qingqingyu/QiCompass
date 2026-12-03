@@ -62,7 +62,7 @@ if not OPENAI_BASE_URL:
 # max_tokens=16384:v1 长章(m1/m2/m3/m5/m7)正文 3000-4000 token + JSON 开销,而 z.ai 中转下
 # glm-5.3 的 thinking 默认开启且推理 token 计入输出预算,8192 会大概率截断(截断由 client 层
 # stop_reason/finish_reason 显式报错,不静默)。cap≠目标:短模块输出由 prompt 篇幅约束。
-# interpret.py 的翻译档位(×1.5/×4)与本值联动,改这里须同步改那里。
+# api/interpret/routes.py 的 _SOURCE_INTERPRETATION_CHAR_LIMITS(×1.5/×4)与本值联动,改这里须同步改那里。
 AI_MAX_OUTPUT_TOKENS = 16384
 # 长模块实际生成 40-90s;glm-5.3 延迟是 5.2 的 3-4 倍(M3 实测 142.5s 贴线),再上调须与
 # iOS APIClient 的 timeoutIntervalForRequest=180s 联动(改值要发版),暂不动,金丝雀期盯超时 503。
