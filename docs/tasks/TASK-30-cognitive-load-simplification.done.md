@@ -951,7 +951,8 @@ for f in sys.argv[1:]:
 - **U4** 确认 30.6 / 30.7 用「dry-run 逐字节一致」代替 evalkit 真实 run(两步不改模板、不改渲染结果);有 AI key 的环境可补跑一轮。
 - **U5** 审阅待决策 D1–D6(30.13 的推荐与 D4a / D4b 子项见设计文档 §5)。
 - **city-db**:想让它在本机跑起来,执行一次 `python3 tools/build_city_db.py` 让它下载 GeoNames 缓存(之后 `check.py --all` 的 city-db 项不再 NOT-RUN)。
-- 合并与推送:本分支 13 个 commit 在 worktree `.worktrees/renwu`(`task/task30-simplify`),未合 main、未推送。
+- 合并与推送:双 review 3 轮收敛后(`01c2b46`,Three Check 发现 19 / 修 19,code-review-expert 发现 8 / 修 5,
+  3 项 P3 列 concerns),分支 15 个 commit 于 2026-12-03 以 `--no-ff` 合入 main(`8095002`);**未推送 origin**。
 
 ## 实施中发现的坑(供后来者)
 
