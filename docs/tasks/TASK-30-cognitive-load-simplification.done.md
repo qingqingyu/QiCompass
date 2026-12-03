@@ -609,6 +609,8 @@ git grep -nE '"(bazi_deep_free|bazi_deep_paid)"' -- backend tools tmp/promo-site
 
 ## 待决策(实现方不做,由用户拍板)
 
+> **2026-12-03 已全部拍板**:D1–D6 与用户动作 U2 / U4 / U5 的结论见文末「拍板记录(2026-12-03)」;下文保留拍板前的选项原文作对照,现状以文末记录为准。
+
 - **D1 合盘「瞬时显示」预查永远不命中**:iOS `CompatibilityOrchestrator.cachedInterpretationIfFresh` 只读旧 alias 键 `"compatibility"`,而当前 App 只写 `compatibility_free` / `compatibility_paid`,所以预查永远落空。之后靠自动起链里的缓存检查兜底:命中后退还次数,净消耗为零。测试 `testOpenDetail_24h缓存命中_自动链零消耗` 的注释也确认了这一点。选项:
   - (a) 删掉预查:行为不变,因为它从来不命中
   - (b) 改读真实 module:属于行为变化,进入详情时能瞬时显示 24 小时内的解读,也不再走「先扣次数再退还」这一圈
@@ -621,6 +623,8 @@ git grep -nE '"(bazi_deep_free|bazi_deep_paid)"' -- backend tools tmp/promo-site
 - **D6 是否采纳 30.12**:iOS 常量改由脚本生成,生成结果入库。不引入新依赖,但会改变 iOS 的开发流程
 
 ## 用户动作
+
+> 2026-12-03 更新:U2 / U4 / U5 已随拍板完成,U3 已完成;仅 U1 仍待用户。现状以文末「需要用户亲自做的事」为准。
 
 - **U1**:把 v1 prompt 系统的设计源 `bazi-prompt-system-v1.md` 提交到 `docs/`(目前只在作者本机),之后 `prompts.py` 注释和 ONBOARDING 改为引用仓库内路径
 - **U2**:30.6 开工前确认:没有已分发的 TestFlight / App Store 构建会请求 prompt 模块 `bazi_deep` / `bazi_deep_free` / `bazi_deep_paid` / `compatibility`
@@ -911,7 +915,7 @@ for f in sys.argv[1:]:
 | 30.9 注释瘦身 | `472dcac` | 附录 C(base `eedd9d5`)12 个文件 OK;行号引用 17 处改「文件 + 符号名」(Swift 内留 30.11);附录 F 前→后:config 43→38%、prompts 56→51%、interpret 37→34%、chart_builder 35→34%、models/interpret 31→30%、context_binding 25→24%,共删 205 行。**未到 25% 参考线**:剩余为契约 / 安全理由 / 配额与缓存键不变量,按任务书「不为凑数字删有用注释」止步 |
 | 30.10 拆 `interpret.py` | `eb725c8` | 包 `backend/app/api/interpret/`:`__init__` 48 / routes 785 / translate_chain 457 / output_contracts 311 / quota 282 / prompt_prep 219 / compat_postprocess 189 / cache_guard 108;依赖 routes → 其余,其余无环。附录 D 原版:差异 = 恰好 6 个带函数内相对 import 的函数 + `__init__` 的 `__all__`(任务书要求);归一化版(只允许 ImportFrom 相对层级差)排除 `__init__` → **OK:59 个顶层语句全部恰好搬移一次**。pytest 1621;附录 E 逐字节相同;`check.py --all` 除 MANUAL / city-db NOT-RUN 外 PASS;monkeypatch 三处负向验证(改无效位置 / 改坏值 → FAIL)。**实施偏差**:① 原版附录 D 把嵌套 ImportFrom 算进函数体,「只调整 import」必被报差异;② routes.py 785 行超「尽量 700」(translate 端点约 400 行编排不可拆;`chapter_feedback` 因 main.py 只挂 `interpret_api.router` 留在 routes)。`api/daily_ask.py` 生产代码也从 `.interpret` import 私有 helper,改到子模块 |
 | 30.11 iOS 死代码与过期注释 | `edcdf87` | 删 `DeepAnalysisOrchestrator.runInterpretation`、`PromptContextBuilder.build(response:request:)` 与独占的 `formatShensha`、`contextToken(forModule:)` 的 bazi_deep 分支;合盘 `runInterpretation` 的 `module` 改必填(唯一调用方本就显式传);12 处行号引用改符号名;3 个测试改为经现役入口 `chartContext` 测(占位逻辑在共享 helper)。Xcode 26.6 编译通过,`QiCompassTests` **876 passed / 0 failed**(改动前同 876);`check_prompt_sync` PASS;三条验收 grep 无结果;无新建 / 删除 .swift,pbxproj 零改动 |
-| 30.12 iOS 常量由后端生成 | — | **跳过**:待决策 D6 未拍板 |
+| 30.12 iOS 常量由后端生成 | — | **跳过**:当时待决策 D6 未拍板(2026-12-03 D6 已拍板采纳,另行立项,见下「拍板记录」) |
 | 30.13 服务端上下文设计文档 | `6d2b295` | `docs/服务端上下文与章节链设计决策.md`(164 行):§1 行数全部实测(生产 ~1740 / 测试 ~5950,逐文件);推荐 B1 + S1-S5 切片;只新增这一个文件;代码引用「文件 + 符号名」全部可找到 |
 
 ## 规则 → 检查 ID 对照表(`python3 tools/check.py --list`)
@@ -943,16 +947,38 @@ for f in sys.argv[1:]:
 - 最后一个 commit 上 `python3 tools/check.py --all`:除 MANUAL(`evalkit-real` / `ios-tests` / `songti-manual` 为 `--all` 无条件提示)与 **city-db NOT-RUN**(本 worktree 与主仓都没有 GeoNames 缓存,需 `alternateNamesV2.zip` 数百 MB 下载;本分支未动城市库任何文件)外全部 PASS。
 - `git grep -nE "/Users/[A-Za-z]+" -- ':!docs/model-eval' ':!docs/tasks'` 无结果。
 
+## 拍板记录(2026-12-03)
+
+「待决策」D1–D6 与用户动作 U2 / U4 / U5 于 2026-12-03 逐题拍板:
+
+| 项 | 拍板 | 要点 / 代价 |
+|---|---|---|
+| **D4 / D4a** 服务端组装上下文 | 立项实施,**B1 服务端重算 + 组装** | 生成请求带出生信息,后端重算命盘并核对 `content_hash` 相等(不等 → 422);不存盘、不落库,保住「后端对命盘无状态」;删约 1600 行生产代码与对应测试;按 `docs/服务端上下文与章节链设计决策.md` S1-S5 推进 |
+| **D4b** 链选择 | **(a) 409 让手机重生成** | 手机回传的 `parent_fingerprint` 只作选择提示;后端缓存里找不到对应 M0 行 → 409 `STALE_SOURCE`,走既有重新生成路径;手机看到的 M0 与后端用的保证同版 |
+| **D1** 合盘瞬显预查 | **(b) 改读真实键** | `CompatibilityOrchestrator.cachedInterpretationIfFresh` 从 legacy 键 `compatibility` 改读 `compatibility_free` / `compatibility_paid`;不再走「先扣次数再退还」;相关测试同步改 |
+| **D2** 旧版本模板文件 | **上线前全删,之后 `git mv`** | `backend/app/ai/prompts/` 三语目录拍板时有 244 个模板文件(任务书 D2 写的 250 个是 30.6 删遗留模板前的数),上线前删到只剩现役 42 个(`backend/app/ai/prompts/README.md` / `backend/app/ai/prompts/CHANGELOG.md` 不动);`tools/check.py` 加「目录里只允许现役版本」检查,防忘 `git mv` 直接新建又堆回来 |
+| **D6** iOS 常量由后端生成(30.12) | **采纳,立项** | 新建 `tools/gen_swift_contracts.py`,从后端单一来源生成 Swift 代码块(`// BEGIN GENERATED` 区);检查脚本改为「重跑生成无 diff」;不新建 Swift 文件、不改 pbxproj |
+| **D3** `tmp/` 忽略规则 | **改规则加白名单** | `.gitignore` 的 `tmp/` 改 `/tmp/*` + 白名单 `tmp/promo-site/` / `tmp/app-store-launch/` / `tmp/social-seeding/`;动手改规则前须复查 `tmp/` 下无 `.env` / `.p8` / `.pem`(2026-12-03 预查主仓与 worktree 均无) |
+| **D5** `v1_` 前缀 | **D4 落地时顺手改** | B1 的 S4 拆旧路径时把 `v1_` 改 `chapter_`(token 族名随 token 退役,无失效问题);窗口期靠 ONBOARDING 名称对照 |
+| **U2** 已分发旧构建 | **确认没有** | 30.6 删除遗留模块保持原样,不加兼容层 |
+| **U4** evalkit 真实 run | **接受 dry-run 替代** | 30.6 / 30.7 不改现役模板,160 份 prompt 与基线逐字节相同 |
+| city-db GeoNames 缓存 | **暂不下载** | 等真要改城市库时再下;`check.py --all` 的 city-db 保持 NOT-RUN(环境状态,非 FAIL) |
+| 推 main | **已推** | 2026-12-03 `origin/main` = 本地 main = `1be6d4b` |
+
+拍板 ≠ 授权实施:各项动手须用户明说;2026-12-03 用户已说「按 1-2-3-4 开始」——顺序:① 本记录入库 ② D4 按 S1 起步 ③ D2 / D3 / D6 独立小批次 ④ U1。顺序未含 D1(改读真实键),何时动手待用户明说;D5 绑在 D4 的 S4。
+
+U1(提交 `bazi-prompt-system-v1.md` 设计源)仍待用户。
+
 ## 需要用户亲自做的事
 
 - **U1** 提交 `bazi-prompt-system-v1.md` 设计源到 `docs/`(目前 `prompts.py` 与 ONBOARDING 仍写「尚未入库」)。
-- **U2** 确认没有已分发的 TestFlight / App Store 构建会请求 `bazi_deep` / `bazi_deep_free` / `bazi_deep_paid` / prompt 模块 `compatibility`(30.6 已按任务书默认「上线前、无外部调用方」处理)。
+- **U2** ~~确认没有已分发的构建在请求旧模块~~ → **2026-12-03 已确认没有**,30.6 保持原样。
 - **U3** 已完成:30.11 在 macOS + Xcode 26.6 上实施并跑过 `QiCompassTests`(876 全绿)。
-- **U4** 确认 30.6 / 30.7 用「dry-run 逐字节一致」代替 evalkit 真实 run(两步不改模板、不改渲染结果);有 AI key 的环境可补跑一轮。
-- **U5** 审阅待决策 D1–D6(30.13 的推荐与 D4a / D4b 子项见设计文档 §5)。
-- **city-db**:想让它在本机跑起来,执行一次 `python3 tools/build_city_db.py` 让它下载 GeoNames 缓存(之后 `check.py --all` 的 city-db 项不再 NOT-RUN)。
+- **U4** ~~确认用 dry-run 代替 evalkit 真实 run~~ → **2026-12-03 已接受**(两步不改模板、不改渲染结果)。
+- **U5** ~~审阅待决策 D1–D6~~ → **2026-12-03 已逐题拍板**(30.13 的推荐与 D4a / D4b 子项见设计文档 §5),结论见上「拍板记录(2026-12-03)」。
+- **city-db**:**2026-12-03 拍板暂不下载**;等真要改城市库时执行一次 `python3 tools/build_city_db.py` 下载 GeoNames 缓存。
 - 合并与推送:双 review 3 轮收敛后(`01c2b46`,Three Check 发现 19 / 修 19,code-review-expert 发现 8 / 修 5,
-  3 项 P3 列 concerns),分支 15 个 commit 于 2026-12-03 以 `--no-ff` 合入 main(`8095002`);**未推送 origin**。
+  3 项 P3 列 concerns),分支 15 个 commit 于 2026-12-03 以 `--no-ff` 合入 main(`8095002`);~~**未推送 origin**~~ → **2026-12-03 已推送**,`origin/main` = 本地 main = `1be6d4b`。
 
 ## 实施中发现的坑(供后来者)
 
