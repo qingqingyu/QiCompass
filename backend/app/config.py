@@ -2,6 +2,7 @@
 
 import os
 import re
+from dataclasses import dataclass
 
 from .module_registry import MODULES
 
@@ -90,8 +91,6 @@ def resolve_temperature(module: str) -> float:
 # 无 fallback(ADR-0010):路由是部署级静态决策,不是故障切换。
 # 模块名合法性校验放 main.py 启动期(此层 import prompts 会环);
 # provider 值与组完整性在此层 fail-fast。
-
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -383,11 +382,22 @@ DEVICECHECK_PRIVATE_KEY: str = (
 # both  :客户端组装(context + context_token)与服务端组装(birth)都接受(默认;S2-S3 迁移期)
 # client:只接受客户端组装(服务端组装灰度回退)
 # server:只接受服务端组装(S4 拆旧路径前的预演;老 App 请求 422)
-CONTEXT_ASSEMBLY_MODE = (os.environ.get("QICOMPASS_CONTEXT_ASSEMBLY") or "both").strip().lower()
-if CONTEXT_ASSEMBLY_MODE not in {"both", "client", "server"}:
-    raise ValueError(
-        "QICOMPASS_CONTEXT_ASSEMBLY must be one of: both, client, server "
-        f"(got {CONTEXT_ASSEMBLY_MODE!r})")
+CONTEXT_ASSEMBLY_MODES: tuple[str, ...] = ("both", "client", "server")
+
+
+def _parse_context_assembly_mode(raw: str | None) -> str:
+    """env 原值 → 归一化模式(去空白、小写;空 / 未设 = both);非法值显式 ValueError(启动即失败,
+    不静默回落 both——灰度开关写错却按默认跑是最难发现的一类配置事故)。"""
+    mode = (raw or "").strip().lower() or "both"
+    if mode not in CONTEXT_ASSEMBLY_MODES:
+        raise ValueError(
+            "QICOMPASS_CONTEXT_ASSEMBLY must be one of: both, client, server "
+            f"(got {mode!r})")
+    return mode
+
+
+CONTEXT_ASSEMBLY_MODE = _parse_context_assembly_mode(
+    os.environ.get("QICOMPASS_CONTEXT_ASSEMBLY"))
 
 # ---------- LLM 失败率告警阈值 ----------
 # 近 1h 窗口内 provider 调用总数 ≥ LLM_ALERT_MIN_CALLS 且失败率 ≥ LLM_ALERT_FAILURE_RATE 时,

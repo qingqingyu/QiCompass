@@ -48,9 +48,9 @@
    - 再按需翻 `命理引擎设计决策.md`(喜忌 / 神煞 / ChartSnapshot / 从格边界)
 5. 代码入口,按调用链读:
    - **后端排盘**:`backend/app/api/bazi.py` → `backend/app/engine/bazi_engine.py`(lunar_python 封装,`setSect(1)` 强制)
-   - **后端解读**:路由包 `backend/app/api/interpret/`——`backend/app/api/interpret/routes.py`(三端点与请求级编排)、`backend/app/api/interpret/prompt_prep.py`(两端点共享的校验 → 翻译 → 渲染 → 算缓存键)、`backend/app/api/interpret/quota.py`(配额)、`backend/app/api/interpret/cache_guard.py`(缓存命中行自愈)、`backend/app/api/interpret/output_contracts.py`(输出契约)、`backend/app/api/interpret/compat_postprocess.py`(合盘后置处理)、`backend/app/api/interpret/translate_chain.py`(翻译链回溯);职责边界见 `backend/app/api/interpret/__init__.py`
+   - **后端解读**:路由包 `backend/app/api/interpret/`——`backend/app/api/interpret/routes.py`(三端点与请求级编排)、`backend/app/api/interpret/prompt_prep.py`(两端点共享的校验 → 翻译 → 渲染 → 算缓存键)、`backend/app/api/interpret/quota.py`(配额)、`backend/app/api/interpret/cache_guard.py`(缓存命中行自愈)、`backend/app/api/interpret/output_contracts.py`(输出契约)、`backend/app/api/interpret/compat_postprocess.py`(合盘后置处理)、`backend/app/api/interpret/translate_chain.py`(翻译链回溯)、`backend/app/api/interpret/server_context.py`(D4 B1 birth 路径:服务端组装 + 链字段选行 + 翻译源键核验);职责边界见 `backend/app/api/interpret/__init__.py`
    - **prompt**:`backend/app/ai/prompts.py`(PROMPT_VERSIONS / REQUIRED_FIELDS / 渲染)与 `backend/app/ai/prompts/` 下三语模板
-   - **context token**:`backend/app/context_binding.py`(签发 / 验签 / 字段镜像,客户端组装上下文的配套防伪)
+   - **context token**:`backend/app/context_binding.py`(签发 / 验签,客户端组装上下文的配套防伪;与 iOS 逐字节对齐的字段镜像在 `backend/app/context_assembler.py`,它同时是 D4 B1 服务端组装器——birth 路径由 `backend/app/api/interpret/server_context.py` 接入两端点,双轨期开关 `QICOMPASS_CONTEXT_ASSEMBLY`)
    - **iOS 入口**:`ios/QiCompass/QiCompass/QiCompassApp.swift` → `ios/QiCompass/QiCompass/App/RootTabView.swift`(四 tab)
    - **iOS 三模块编排**:`ios/QiCompass/QiCompass/Services/DeepAnalysisOrchestrator.swift`、`ios/QiCompass/QiCompass/Services/CompatibilityOrchestrator.swift`、`ios/QiCompass/QiCompass/Services/DailyFortuneOrchestrator.swift`
    - **iOS 上下文组装**:`ios/QiCompass/QiCompass/Services/PromptContextBuilder.swift`(与后端 REQUIRED_FIELDS 三边一致的主角)
@@ -66,7 +66,7 @@
 | prompt 上下文字段映射 | `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS`(镜像 `ios/QiCompass/QiCompass/Services/PromptContextBuilder*.swift`、`tmp/promo-site/context_builder.py`) | `tools/check_prompt_sync.py` |
 | 命理术语三语 | `backend/app/engine/term_translations.py` ↔ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` ↔ `site/src/data/terms.json` | `tools/check_term_sync.py`;动 terms.json 前先 `tools/export_site_terms.py`。注意 `term_translations.py` 的**全部** CJK(含注释)都在 iOS 宋体与站点 TC 字体的硬性集里:改它后 `python3 tools/build_songti_fonts.py --verify` 与 `python3 tools/build_site_fonts.py --verify` 须 PASS,新字要按 CLAUDE.md 字体守护栏重建 |
 | SKU → module 映射 | `backend/app/models/entitlement.py` ↔ `ios/QiCompass/QiCompass/Services/PurchaseManager.swift`、`ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift`、`ios/QiCompass/QiCompass/Features/Paywall/PaywallViewModel.swift` | `tools/check_sku_sync.py` |
-| context token 绑定字段 | `backend/app/context_binding.py` ↔ iOS 两个 builder / `ios/QiCompass/QiCompass/Networking/DTOs/BaziDTOs.swift` | `backend/tests/test_context_binding.py` |
+| context token 绑定字段 + 服务端组装 parity | `backend/app/context_binding.py`(签发 / 验签)与 `backend/app/context_assembler.py`(字段镜像单一实现)↔ iOS 两个 builder / `CompatibilityViewModel.cityDisplay` / `ios/QiCompass/QiCompass/Networking/DTOs/BaziDTOs.swift` | `backend/tests/test_context_binding.py` + `test_context_assembler.py` + `test_interpret_server_context.py` |
 | 城市搜索库 | `tools/city-data/` + `tools/build_city_db.py` → `ios/QiCompass/QiCompass/Resources/cities.sqlite`;排序逻辑 `ios/QiCompass/QiCompass/Features/Place/CitySearchEngine.swift` | `tools/build_city_db.py` + `tools/check_city_db.py` + `tools/check_golden_queries.py` + iOS `GoldenQueriesTests` |
 | 官网内容 | `site/src/content/` + `site/CONTENT_GUIDE.md`(写作规范) | `tools/check_site_content.py` + `cd site && npm run build` |
 | 官网上线开关 | `site/src/data/launch.json` | `node --test site/tests/launch.test.mjs` + `python3 -I site/tests/test_launch.py` |

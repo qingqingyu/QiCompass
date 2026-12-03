@@ -49,12 +49,20 @@ from typing import Any
 
 from .config import JWT_SECRET_KEY
 from .errors import ContextTokenInvalidError, ContextTokenRequiredError
-from .context_assembler import build_v1_chart, payload_fields
+from .context_assembler import (  # 绑定字段集随格式化镜像搬到了 context_assembler;验签在此消费,
+    # 测试 / fixture 仍从本模块取这两个名字
+    _COMPAT_BIND_FIELDS,
+    _DAILY_BIND_FIELDS,
+    build_v1_chart_mirror,
+    payload_fields,
+)
 from .module_registry import MODULES
 
 logger = logging.getLogger(__name__)
 
 _TOKEN_VERSION = "v1"
+
+
 def _secret() -> bytes:
     """token 签名密钥:从 JWT_SECRET_KEY 做 HMAC 域分隔派生。"""
     return hmac.new(
@@ -182,33 +190,6 @@ def verify_payload_against_chart(
     return expected
 
 
-# ---------- compat 族:合盘 context 核心字段 ----------
-
-_COMPAT_BIND_FIELDS: tuple[str, ...] = (
-    "context_label",
-    "day_master_a", "day_master_strength_a", "favorable_a",
-    "year_a", "month_a", "day_a", "hour_a", "element_balance_a",
-    "day_master_b", "day_master_strength_b", "favorable_b",
-    "year_b", "month_b", "day_b", "hour_b", "element_balance_b",
-    "five_elements_assessment", "day_master_relation",
-    "zodiac_match", "branch_harmony",
-)
-
-
-# ---------- daily 族:每日运势 context 核心字段 ----------
-
-_DAILY_BIND_FIELDS: tuple[str, ...] = (
-    "day_master", "day_master_element", "day_master_strength",
-    "favorable_elements", "unfavorable_elements",
-    "day_pillar", "day_stem", "day_stem_element",
-    "day_branch", "day_branch_element", "day_relation", "day_chong",
-    "lunar_date", "huangli_yi", "huangli_ji",
-    "hour_pillars_with_relations",
-)
-# claims 内附加维度(不在 context 里,单独比对)
-_DAILY_CLAIM_EXTRA = ("target_date",)
-
-
 # ---------- interpret/translate 端点验签入口 ----------
 
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict:
@@ -302,7 +283,7 @@ def build_chart_tokens(result: dict) -> dict[str, str]:
         "payload": issue_token(
             content_hash=h, family="payload", fields=payload_fields(result)),
     }
-    chart = build_v1_chart(result)
+    chart = build_v1_chart_mirror(result)
     if chart is not None:
         tokens["v1"] = issue_token(
             content_hash=h, family="v1", fields={"chart": chart})

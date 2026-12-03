@@ -43,7 +43,9 @@ from .output_contracts import (
     _parse_v1_source_interpretation, _validate_daily_fortune_json, _validate_v1_module_json,
 )
 from .prompt_prep import _prepare_prompt_and_key
-from .server_context import gate_client_path, resolve_server_context
+from .server_context import (
+    gate_client_path, resolve_server_context, verify_server_translation_source,
+)
 from .quota import (
     _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES, _enforce_daily_quota,
     _normalize_client_ip, _paid_bucket_owner, _quota_exhausted, _quota_tier, _raise_quota_exceeded,
@@ -430,6 +432,8 @@ async def interpret_translate(
     # 之后与客户端组装路径同一段代码;不验 token。
     cache: InterpretationCache = request.app.state.cache
     server_path = req.birth is not None
+    # 5.5 的源语言精确核验要用 birth 路径的原始请求(带出生信息);client 路径不用
+    original_req = req
     if server_path:
         req = await resolve_server_context(req, language, cache)
     else:
@@ -455,11 +459,6 @@ async def interpret_translate(
             target_date_iso=(req.target_date.isoformat()
                              if req.target_date else None),
         )
-
-    # 5. entitlement(与 /api/interpret 完全同一道;不另收费、不消耗次数)
-    entitlement = await _require_entitlement(
-        request, req, current_user_id, request_id)
-    paid_owner = _paid_bucket_owner(entitlement, req, current_user_id)
 
     # 5. entitlement(与 /api/interpret 完全同一道;不另收费、不消耗次数)
     entitlement = await _require_entitlement(
@@ -530,27 +529,22 @@ async def interpret_translate(
     # 生成后逐字存档的那份,后端缓存行持久(无 TTL)。
     #
     # 分支口径:
-    # - 合盘:name_a/name_b 随语言本地化(Compatibility.selfReferenceYou 你/you),
-    #   服务端算不出源语言 name 值,保留宽松文本核验(单独记风险)。
-    # - v1 M1-M7:请求携带**目标语言**链式字段,源键不可由请求 context 重渲染
+    # - 合盘(两条路径同):name_a/name_b 随语言本地化(Compatibility.selfReferenceYou
+    #   你/you),服务端算不出源语言 name 值,保留宽松文本核验(单独记风险)。
+    # - birth 路径(合盘之外):服务端自己有盘与链——按**源语言**组装源上下文,走与生成
+    #   同一代码路径(_prepare_prompt_and_key)算出完整源键后精确比对
+    #   (verify_server_translation_source);链行先过「可由已核验上游字段 + 盘重渲染对键」
+    #   的筛(同 _select_contribution),注入行 / M4-M5 换输入生成的行都对不上源键。
+    # - client 路径 v1 M1-M7:请求携带**目标语言**链式字段,源键不可由请求 context 重渲染
     #   (按请求重渲染会让合法翻译恒 409);改为从缓存按上游链递归核验后精确重建源键
     #   (_verify_v1_chain_translation_source)——链字段注入生成的行落在注入键上,与
     #   真实链重建的键永不相等,投毒通道保持关死。
-    # - v1 M0 / daily:context 全部确定性(M0 仅 chart,daily 的 date 固定中文格式),
+    # - client 路径 v1 M0 / daily:context 全部确定性(M0 仅 chart,daily 的 date 固定中文格式),
     #   按源语言重渲染即原文生成键,精确比对。
     # target_date 一并进防伪:daily_fortune 不比对日期会让昨天的原文通过核验、译文写进
     # 今天的共享键;schema 层 target_date_matches_module 已保证 daily 请求必带(缺 → 422)。
     target_date_iso = req.target_date.isoformat() if req.target_date else None
-    if server_path:
-        # D4 B1:context 由服务端组装,客户端进不了 prompt——防伪退化为「原文逐字存在于
-        # 本后端为该盘 / 模块 / 当前版本 / 源语言生成过的缓存行」,不再重渲染源键。
-        source_verified = await run_in_threadpool(
-            cache.has_interpretation_text,
-            req.content_hash, req.module, current_version,
-            req.source_language, req.source_interpretation,
-            target_date_iso,
-        )
-    elif req.module in _TRANSLATE_COMPAT_MODULES:
+    if req.module in _TRANSLATE_COMPAT_MODULES:
         try:
             source_verified = await run_in_threadpool(
                 cache.has_interpretation_text,
@@ -566,6 +560,18 @@ async def interpret_translate(
             )
             raise InterpretationCacheError(
                 f"后端原文核验读失败({type(e).__name__}): {e}") from e
+    elif server_path:
+        # D4 B1:服务端有盘与链,按源语言组装源上下文 → 完整源键精确核验(prompt_hash /
+        # parent_hash / user_input_hash 三维全比,与旧路径 M0 / daily 分支同判据;链行经
+        # _select_contribution 的重渲染对键筛,注入行进不来)。纯文本级核验对本路径
+        # 不够:双轨期旧客户端路径仍能写入注入链字段的行,M4/M5 换输入生成的行也和
+        # 受害者输入不同——不比对键,译文就会落进真实链 / 受害者输入的目标语言共享键。
+        source_verified = await verify_server_translation_source(
+            original_req, cache,
+            source_language=req.source_language,
+            source_interpretation=req.source_interpretation,
+            target_date_iso=target_date_iso, prompt_version=current_version,
+            request_id=request_id, start=start, ai_client=ai_client)
     elif req.module in V1_CHILDREN_MODULES:
         source_verified = await _verify_v1_chain_translation_source(
             request, req, req.source_language, req.source_interpretation,

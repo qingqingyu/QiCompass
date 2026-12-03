@@ -764,8 +764,8 @@ def translate_context(context: dict, language: str, module: str) -> dict:
 # iOS 从不发送的中文形态,三语全绿假绿——见 docs/竞品差评对照-T8问事手测
 # 对话-2026-11-22.md §4-A)。本节让翻译层接受真实 wire 形态。
 
-# 五行英文 key → 中文归一复用 pillars.EN2ZH(单一事实源,context_binding
-# .daily_fields 同源查表;值域对齐 GAN_ELEMENT / ZHI_ELEMENT)
+# 五行英文 key → 中文归一复用 pillars.EN2ZH(单一事实源,context_assembler
+# .daily_bound_fields 同源查表;值域对齐 GAN_ELEMENT / ZHI_ELEMENT)
 
 # 归一作用的 daily 字段(zh 直通分支与 _translate_daily_fortune_context
 # 共用一份清单——两处各写一遍会漂移)

@@ -11,7 +11,8 @@
 - parent_fingerprint 与 module 交叉校验(M1-M7 必填,M0 自身不需要)
 - m4_age + m4_current_concern 与 m4_health 交叉校验(必填)
 - m5_assets_summary + m5_preference 与 m5_wealth 交叉校验(必填)
-- context 是 dict,渲染前由 ai/prompts.py 的 validate_context 显式校验必填字段
+- context 是 dict(客户端组装路径),渲染前由 ai/prompts.py 的 validate_context 显式校验必填字段;
+  D4 B1 起与 birth(服务端组装路径)二选一,见 context_source_exclusive
 - prompt_version 不在 Request 中(必须来自后端 config.PROMPT_VERSIONS,禁止客户端决定)
 """
 
@@ -202,6 +203,9 @@ class InterpretRequest(BaseModel):
         服务端组装路径:不使用 context_token(带了即 422,防误以为还要验签);
         合盘模块须带 birth_b + compat_context,非合盘模块不得带;
         两人称呼只有合盘模块可以带。
+        客户端组装路径:birth_b / compat_context / name_a / name_b 一律不得带
+        (它们只在服务端组装时有意义;称呼在客户端路径走 context["name_a"] /
+        ["name_b"]——顶层带了会被静默忽略、prompt 退化为 A/B,显式 422)。
         """
         has_context = self.context is not None
         has_birth = self.birth is not None
@@ -209,21 +213,24 @@ class InterpretRequest(BaseModel):
             raise ValueError(
                 "context(客户端组装)与 birth(服务端组装)必须二选一:"
                 + ("都未提供" if not has_context else "不得同时提供"))
-        if has_birth:
-            if self.context_token is not None:
-                raise ValueError("birth(服务端组装)路径不使用 context_token,请勿携带")
-            is_compat = self.module in _COMPAT_MODULES
-            if is_compat:
-                if self.birth_b is None or self.compat_context is None:
-                    raise ValueError(
-                        "合盘模块走服务端组装须同时提供 birth_b 与 compat_context")
-            else:
-                extra = [n for n, v in (
-                    ("birth_b", self.birth_b), ("compat_context", self.compat_context),
-                    ("name_a", self.name_a), ("name_b", self.name_b)) if v is not None]
-                if extra:
-                    raise ValueError(
-                        f"非合盘模块不得携带 {' / '.join(extra)}(仅 compatibility_* 模块使用)")
+        birth_only = [n for n, v in (
+            ("birth_b", self.birth_b), ("compat_context", self.compat_context),
+            ("name_a", self.name_a), ("name_b", self.name_b)) if v is not None]
+        if has_context:
+            if birth_only:
+                raise ValueError(
+                    f"context(客户端组装)路径不得携带 {' / '.join(birth_only)}"
+                    f"(这些字段仅 birth 服务端组装路径使用;合盘称呼请放 context)")
+            return self
+        if self.context_token is not None:
+            raise ValueError("birth(服务端组装)路径不使用 context_token,请勿携带")
+        if self.module in _COMPAT_MODULES:
+            if self.birth_b is None or self.compat_context is None:
+                raise ValueError(
+                    "合盘模块走服务端组装须同时提供 birth_b 与 compat_context")
+        elif birth_only:
+            raise ValueError(
+                f"非合盘模块不得携带 {' / '.join(birth_only)}(仅 compatibility_* 模块使用)")
         return self
 
     @model_validator(mode="after")

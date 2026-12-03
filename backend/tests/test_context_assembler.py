@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -17,7 +17,7 @@ from app.ai.prompts import REQUIRED_FIELDS, validate_context
 from app.context_assembler import (
     HOUR_UNKNOWN_PLACEHOLDER,
     assert_content_hash,
-    build_v1_chart,
+    build_v1_chart_mirror,
     chart_payload,
     compat_context,
     compute_chart,
@@ -70,7 +70,7 @@ def test_v1_context_canonical_json_and_required_fields(r):
     ctx = v1_context(r)
     assert set(ctx) == {"chart"}  # REQUIRED_FIELDS["m0_structure"] == ["chart"]
     chart = __import__("json").loads(ctx["chart"])
-    assert build_v1_chart(compute_chart(r)) == chart
+    assert build_v1_chart_mirror(compute_chart(r)) == chart
     assert chart["day_master"]["strength_label"] in {"偏弱", "从格特征"}
     validate_context("m0_structure", ctx)
 
@@ -88,7 +88,7 @@ def test_v1_context_unknown_hour_unavailable():
     """时辰未知盘引擎不给 meta → v1 链不可达(iOS 同场景显式抛错,付费墙已拦)。"""
     with pytest.raises(InvalidInputError):
         v1_context(UNKNOWN_HOUR)
-    assert build_v1_chart(compute_chart(UNKNOWN_HOUR)) is None
+    assert build_v1_chart_mirror(compute_chart(UNKNOWN_HOUR)) is None
 
 
 # ===== payload / ChartPayload =====
@@ -139,20 +139,26 @@ def test_daily_context_ambiguous_day_rejected():
 
 # ===== compat 族 =====
 
+B_KNOWN = _req("1988-05-15T08:00:00", gender="female", lon=121.47, place="上海")
+
 
 def test_compat_context_covers_required_fields_and_validates():
     ctx, compat_hash = compat_context(
-        req_a=NORMAL, req_b=UNKNOWN_HOUR, context="marriage", name_a="你", name_b="小丽")
+        req_a=NORMAL, req_b=B_KNOWN, context="marriage", name_a="你", name_b="小丽")
     required = set(REQUIRED_FIELDS["compatibility_paid"])
     assert set(ctx) == required | {"name_a", "name_b"}, "28 必填 + 两人称呼(可选扩展字段)"
     assert ctx["context_label"] == "婚姻"
     assert ctx["gender_a"] == "男" and ctx["gender_b"] == "女"
-    assert ctx["city_a"] == "北京" and ctx["city_b"] == "上海"
+    # city 恒为「半球词 + |经度| 两位小数」(iOS cityDisplay 同款;place_name 不进 prompt)
+    assert ctx["city_a"] == "东经116.41" and ctx["city_b"] == "东经121.47"
     assert ctx["birth_a"] == "1990-03-15 14:05"  # 真太阳时按出生地时区(iOS birthClockText 同款)
-    assert ctx["birth_b"] == HOUR_UNKNOWN_PLACEHOLDER
-    assert ctx["hour_b"] == HOUR_UNKNOWN_PLACEHOLDER
-    assert ctx["favorable_b"] == "—(从格未下喜忌)"
-    assert ctx["synced_fortune_table"].startswith("- 2027:你「") and "小丽「" in ctx["synced_fortune_table"]
+    assert len(ctx["hour_b"]) == 2  # 已知时辰盘给真干支,不是占位
+    assert ctx["birth_b"] != HOUR_UNKNOWN_PLACEHOLDER
+    assert ctx["favorable_b"] and ctx["favorable_b"] != "—(从格未下喜忌)"
+    # 流年同步表 = 当前年 +1..+3(引擎按 UTC now 取年);不写死年份,跨年不变成定时炸弹
+    next_year = datetime.now(timezone.utc).year + 1
+    assert ctx["synced_fortune_table"].startswith(f"- {next_year}:你「")
+    assert "小丽「" in ctx["synced_fortune_table"]
     assert len(compat_hash) == 64
     validate_context("compatibility_paid", ctx)
 
@@ -163,6 +169,34 @@ def test_compat_context_deterministic_hash():
     assert h1 == h2, "compatibility_hash 与 A/B 顺序无关(compute_compatibility_hash min/max 规范化)"
 
 
+@pytest.mark.parametrize("which", ["a", "b"])
+@pytest.mark.parametrize("bad", [UNKNOWN_HOUR, AMBIGUOUS], ids=["unknown_hour", "ambiguous_day"])
+def test_compat_context_rejects_hour_unknown_either_side(which, bad):
+    """时辰未知盘(含日柱歧义盘)任一侧都显式 422:合盘引擎只收四柱齐全的盘
+    (A 缺 hour 键 → KeyError 500;B 走 PersonBInput 表达不了 hour_known → 引擎按已知
+    时辰现排,hash 与展示字段来自两张不同的盘),iOS 名单层 S11 本就拦住——两条路径都
+    不可达,显式拒绝优于 500 / 误导性的「hash 不符请重新排盘」。"""
+    with pytest.raises(InvalidInputError) as ei:
+        if which == "a":
+            compat_context(req_a=bad, req_b=B_KNOWN, context="general", name_a="A", name_b="B")
+        else:
+            compat_context(req_a=NORMAL, req_b=bad, context="general", name_a="A", name_b="B")
+    assert "时辰未知盘不可用于合盘" in str(ei.value)
+    assert f"({which.upper()} 盘)" in str(ei.value)
+
+
+def _comp_assessment(result_a, req_b):
+    from app.engine.compatibility import compute_compatibility
+    from app.models.compatibility import CompatibilityRequest, PersonBInput
+
+    return compute_compatibility(req=CompatibilityRequest(
+        person_a_hash=result_a["content_hash"],
+        person_b=PersonBInput(**req_b.model_dump(include={
+            "birth_datetime", "timezone", "gender", "longitude", "latitude",
+            "place_name", "geoname_id", "zi_hour_rule"})),
+        chart_payload_a=chart_payload(result_a), context="business"))
+
+
 def test_compat_bound_fields_match_verification_bind_set():
     """组装器产出的绑定子集 == context_binding.verify_interpret_context 核对的字段集。
 
@@ -171,20 +205,12 @@ def test_compat_bound_fields_match_verification_bind_set():
     """
     from app.context_assembler import compat_bound_fields
     from app.context_binding import _COMPAT_BIND_FIELDS, _DAILY_BIND_FIELDS
-    from app.engine.compatibility import compute_compatibility
-    from app.models.compatibility import CompatibilityRequest, PersonBInput
 
     result_a = compute_chart(NORMAL)
-    req = CompatibilityRequest(
-        person_a_hash=result_a["content_hash"],
-        person_b=PersonBInput(**UNKNOWN_HOUR.model_dump(include={
-            "birth_datetime", "timezone", "gender", "longitude", "latitude",
-            "place_name", "geoname_id", "zi_hour_rule"})),
-        chart_payload_a=chart_payload(result_a), context="business")
-    result = compute_compatibility(req=req)
+    result = _comp_assessment(result_a, B_KNOWN)
     bound = compat_bound_fields(
         context="business", claims_a=payload_fields(result_a),
-        claims_b=payload_fields(compute_chart(UNKNOWN_HOUR)),
+        claims_b=payload_fields(compute_chart(B_KNOWN)),
         assessment=result.qualitative_assessment)
     assert set(bound) == set(_COMPAT_BIND_FIELDS)
     daily = daily_context(result=compute_chart(NORMAL), target_date=TARGET)
@@ -192,9 +218,124 @@ def test_compat_bound_fields_match_verification_bind_set():
     assert set(daily) == set(_DAILY_BIND_FIELDS) | {"date"}, "每日 context 的键 == 验签绑定集 + date"
 
 
-def test_compat_city_display_manual_longitude():
-    r = BaziCalculateRequest(birth_datetime=datetime.fromisoformat("1990-03-15T14:30:00"),
-                             timezone="Asia/Shanghai", gender="male", longitude=116.4,
-                             place_name=None, hour_known=True)
-    ctx, _ = compat_context(req_a=r, req_b=SPECIAL, context="general", name_a="A", name_b="B")
-    assert ctx["city_a"] == "自定义地点(经度 116.4)"
+def test_bound_field_assertions_fire_on_drift(monkeypatch):
+    """签发处断言未被搬移弄丢:绑定集与格式化产出漂移时 AssertionError 显式暴露。"""
+    import app.context_assembler as ca
+    from app.context_assembler import compat_bound_fields, daily_bound_fields
+    from app.engine.daily_fortune import compute_daily_fortune
+
+    result_a = compute_chart(NORMAL)
+    result = _comp_assessment(result_a, B_KNOWN)
+    monkeypatch.setattr(ca, "_COMPAT_BIND_FIELDS", ("context_label",))
+    with pytest.raises(AssertionError):
+        compat_bound_fields(context="business", claims_a=payload_fields(result_a),
+                            claims_b=payload_fields(compute_chart(B_KNOWN)),
+                            assessment=result.qualitative_assessment)
+    monkeypatch.setattr(ca, "_DAILY_BIND_FIELDS", ("day_master",))
+    monkeypatch.setattr(ca, "_DAILY_CLAIM_EXTRA", ())
+    resp = compute_daily_fortune(chart_hash=result_a["content_hash"], target_date=TARGET,
+                                 chart_payload=chart_payload(result_a))
+    with pytest.raises(AssertionError):
+        daily_bound_fields(claims=payload_fields(result_a), response=resp,
+                           target_date_iso=TARGET.isoformat())
+
+
+@pytest.mark.parametrize("lon, language, expected", [
+    (116.4, "zh", "东经116.40"),          # %.2f 补零;iOS String(format: "%.2f")
+    (-73.985, "zh", "西经73.98"),         # 二进制 73.985 实为 73.98499999…(printf 同款向下)
+    (116.41, "en", "E116.41"),            # xcstrings en: "E" / "W"
+    (-0.0, "en", "E0.00"),                # -0.0 >= 0 为真,与 Swift lon >= 0 同判
+    (121.47, "zh-hant", "東經121.47"),    # xcstrings zh-Hant: 東經 / 西經
+])
+def test_city_display_mirrors_ios(lon, language, expected):
+    from app.context_assembler import _city_display
+
+    assert _city_display(lon, language) == expected
+
+
+def test_city_display_unknown_language_fails_loud():
+    from app.context_assembler import _city_display
+
+    with pytest.raises(KeyError):
+        _city_display(116.4, "ja")
+
+
+# ===== 与 iOS 组装逐字节相等(三语 prompt + 缓存键)=====
+
+
+def _render(req, language):
+    from app.api.interpret.prompt_prep import _prepare_prompt_and_key
+
+    class _Client:
+        provider, model = "mock", "mock-model"
+
+    return _prepare_prompt_and_key(req, language, "rid", 0.0, _Client())
+
+
+def _ios_compat_pair(language, name_a="你", name_b="小丽"):
+    """返回 (iOS 组装 context, 服务端组装 context, compatibility_hash)。"""
+    from tests.fixtures.ios_context_mirror import ios_compat_context
+
+    ra, rb = compute_chart(NORMAL), compute_chart(B_KNOWN)
+    comp = _comp_assessment(ra, B_KNOWN)
+    ios_ctx = ios_compat_context(
+        ra, rb, gender_a=NORMAL.gender, gender_b=B_KNOWN.gender,
+        longitude_a=NORMAL.longitude, longitude_b=B_KNOWN.longitude,
+        context="business", assessment=comp.qualitative_assessment,
+        synced_fortune=comp.synced_fortune, name_a=name_a, name_b=name_b,
+        language=language)
+    server_ctx, compat_hash = compat_context(
+        req_a=NORMAL, req_b=B_KNOWN, context="business", name_a=name_a,
+        name_b=name_b, language=language)
+    return ios_ctx, server_ctx, compat_hash
+
+
+@pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
+@pytest.mark.parametrize("module", ["compatibility_free", "compatibility_paid"])
+def test_compat_prompt_bytes_equal_ios_assembly(language, module):
+    """同一对盘:iOS 组装(手写镜像)与服务端组装渲染出的 prompt 逐字节相同、缓存键相同。"""
+    from app.models.interpret import InterpretRequest
+
+    ios_ctx, server_ctx, compat_hash = _ios_compat_pair(language)
+    p_ios = _render(InterpretRequest(content_hash=compat_hash, module=module,
+                                     context=ios_ctx, user_local_id="u"), language)
+    p_srv = _render(InterpretRequest(content_hash=compat_hash, module=module,
+                                     context=server_ctx, user_local_id="u"), language)
+    assert p_srv.prompt == p_ios.prompt
+    assert p_srv.cache_key == p_ios.cache_key
+    # context 本身逐字段相等(language 只影响 city 半球词,其余同为 zh wire 形态)
+    assert server_ctx == ios_ctx
+
+
+@pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
+@pytest.mark.parametrize("chart", [NORMAL, SPECIAL, UNKNOWN_HOUR],
+                         ids=["normal", "special", "unknown_hour"])
+def test_daily_prompt_bytes_equal_ios_assembly(language, chart):
+    """同一盘同一天:iOS buildDailyFortune(手写镜像)与服务端组装渲染出同一 prompt / 同一键。"""
+    from app.engine.daily_fortune import compute_daily_fortune
+    from app.models.interpret import InterpretRequest
+    from tests.fixtures.ios_context_mirror import ios_daily_context
+
+    result = compute_chart(chart)
+    payload = chart_payload(result)
+    response = compute_daily_fortune(chart_hash=result["content_hash"],
+                                     target_date=TARGET, chart_payload=payload)
+    ios_ctx = ios_daily_context(response, payload, TARGET)
+    server_ctx = daily_context(result=result, target_date=TARGET)
+    assert server_ctx == ios_ctx
+    p_ios = _render(InterpretRequest(content_hash=result["content_hash"], module="daily_fortune",
+                                     context=ios_ctx, target_date=TARGET), language)
+    p_srv = _render(InterpretRequest(content_hash=result["content_hash"], module="daily_fortune",
+                                     context=server_ctx, target_date=TARGET), language)
+    assert p_srv.prompt == p_ios.prompt
+    assert p_srv.cache_key == p_ios.cache_key
+
+
+def test_place_name_never_enters_compat_prompt():
+    """place_name 是展示 / 存档字段(iOS 不把它放进 prompt);服务端组装也不得用它。"""
+    named = _req("1988-05-15T08:00:00", gender="female", lon=121.47, place="上海")
+    unnamed = _req("1988-05-15T08:00:00", gender="female", lon=121.47, place=None)
+    c1, _ = compat_context(req_a=NORMAL, req_b=named, context="general", name_a="A", name_b="B")
+    c2, _ = compat_context(req_a=NORMAL, req_b=unnamed, context="general", name_a="A", name_b="B")
+    assert c1 == c2
+    assert "上海" not in "".join(c1.values())

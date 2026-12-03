@@ -10,6 +10,13 @@ v1 的链字段取自缓存行,由调用方(api/interpret)完成;调用方负责
 
 格式化口径单一实现:v1 chart 镜像 / 合盘单盘字段 / 每日字段都在这里;context_binding
 的 token claims 取本模块同一份格式化(D4 S4 拆旧路径后 context_binding 整体删除)。
+**逐字节对齐的锚是 iOS**(PromptContextBuilder.swift / +Compatibility.swift /
+CompatibilityViewModel.cityDisplay):两路同一张盘必须渲染出同一个 prompt(同缓存键,
+只烧一次 LLM),改任何格式化都要对 iOS 同名逻辑逐行核对(tests/test_context_assembler.py
+用手写 iOS 镜像锁三语 prompt 逐字节相等)。语言维度三分:术语类值产 zh wire 形态,由
+engine/term_translations.translate_context 译成目标语言;合盘称呼(name_a / name_b)是
+用户输入由客户端传;合盘 city 的半球词在**产地**按语言选词(iOS 组装时就本地化,
+translate_context 对 city 不翻译)。
 """
 from __future__ import annotations
 
@@ -37,6 +44,16 @@ _STRENGTH_LABEL = {
     "special_pattern": "从格特征", "unknown_hour": "时辰未知",
 }
 _COMPAT_CONTEXT_LABEL = {"general": "通用", "marriage": "婚姻", "business": "事业"}
+
+# 合盘 city 展示的半球词,三语值与 iOS Localizable.xcstrings 同源
+# (CompatibilityViewModel.cityDisplay:String(localized: "东经"/"西经") + "%.2f" 经度)。
+# 产地本地化:iOS 在组装 context 时就已按语言选词,_translate_compat_context 对
+# city_a/b 不翻译(「用户/locale 数据」)——服务端组装照同一口径在产地选词。
+_CITY_HEMISPHERE: dict[str, tuple[str, str]] = {
+    "zh": ("东经", "西经"),
+    "zh-hant": ("東經", "西經"),
+    "en": ("E", "W"),
+}
 
 
 # ---------- 排盘:出生信息 → 命盘(与 /api/bazi/calculate 同一条路径) ----------
@@ -76,18 +93,25 @@ def assert_content_hash(recomputed: str, claimed: str, *, module: str) -> None:
 
 # ---------- v1 族:m0-m7 的 chart JSON ----------
 
-def v1_context(req: BaziCalculateRequest) -> dict[str, str]:
-    """v1 模块的 context(只含 chart 字段);链字段 / 用户输入由调用方按模块补齐。
+def v1_chart_context(result: dict[str, Any]) -> dict[str, str]:
+    """v1 模块的 context(只含 chart 字段,canonical JSON);链字段 / 用户输入由调用方按模块补齐。
 
-    数据缺失盘(日柱歧义 / meta 或流年缺失)不可组装 → 422(对齐 iOS 端显式抛错,
-    链路本就不可达)。
+    result = compute_chart(req)(调用方已排盘并核对 hash,这里不重复排盘)。
+    数据缺失盘(时辰未知 / 日柱歧义 / meta 或流年缺失)不可组装 → 422(对齐 iOS 端
+    显式抛错,链路本就不可达)。
     """
-    chart = build_v1_chart(compute_chart(req))
+    chart = build_v1_chart_mirror(result)
     if chart is None:
         raise InvalidInputError(
-            "命盘数据不完整,无法组装 v1 上下文(日柱缺失或 meta / 流年缺失)")
+            "命盘数据不完整,无法组装 v1 上下文(时辰未知盘 / 日柱缺失 / meta 或流年缺失)")
     return {"chart": json.dumps(chart, sort_keys=True, ensure_ascii=False,
                                 separators=(",", ":"))}
+
+
+def v1_context(req: BaziCalculateRequest) -> dict[str, str]:
+    """按出生信息排盘并组装 v1 chart context(脚本 / 测试的便捷入口;端点走
+    v1_chart_context 复用已排好的盘)。"""
+    return v1_chart_context(compute_chart(req))
 
 
 def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
@@ -95,7 +119,7 @@ def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
     return p if isinstance(p, dict) else None
 
 
-def build_v1_chart(result: dict[str, Any]) -> dict | None:
+def build_v1_chart_mirror(result: dict[str, Any]) -> dict | None:
     """镜像 iOS buildV1ChartJSON 的 chart 结构(canonical 比对 / 服务端组装共用)。
 
     与 engine/chart_builder.build_v1_chart 的差异:后者对时辰未知盘会
@@ -233,6 +257,10 @@ def payload_fields(result: dict[str, Any]) -> dict[str, Any]:
     无法服务端复算——token 在排盘时签发,合盘/每日端点用「claims ↔ payload」
     对账关死伪造 payload。element_balance 不在 ChartPayload 里,但进 claims:
     合盘 context 的 element_balance_a/b 展示串由它派生(签发链携带)。
+
+    luck_pillars 不进 claims/daily 端点按契约不填(models/daily_fortune.py
+    ChartPayload docstring),若对账会把合法请求误杀;合盘侧流年同步表在
+    context 绑定集之外(内嵌两人称呼,随语言本地化),无对账必要。
     """
     pillars = result["pillars"]
 
@@ -259,6 +287,19 @@ def payload_fields(result: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------- compat 族:合盘 context ----------
+
+# 合盘 token 的绑定字段集(签发 compat_bound_fields 产出的键 == verify_interpret_context
+# 比对的键;两处同用本元组,签发处断言锁死不漂移)
+_COMPAT_BIND_FIELDS: tuple[str, ...] = (
+    "context_label",
+    "day_master_a", "day_master_strength_a", "favorable_a",
+    "year_a", "month_a", "day_a", "hour_a", "element_balance_a",
+    "day_master_b", "day_master_strength_b", "favorable_b",
+    "year_b", "month_b", "day_b", "hour_b", "element_balance_b",
+    "five_elements_assessment", "day_master_relation",
+    "zodiac_match", "branch_harmony",
+)
+
 
 def _compat_person_fields(claims: dict, suffix: str) -> dict[str, Any]:
     """从 payload 族 claims 镜像 iOS ChartPromptContext 的绑定字段。"""
@@ -300,7 +341,7 @@ def compat_bound_fields(
     未锁:name_a/name_b(用户输入+随语言本地化)、gender/city/birth 展示串、
     synced_fortune_table(内嵌称呼)。
     """
-    return {
+    fields: dict[str, Any] = {
         "context_label": _COMPAT_CONTEXT_LABEL.get(context, context),
         **_compat_person_fields(claims_a, "_a"),
         **_compat_person_fields(claims_b, "_b"),
@@ -309,56 +350,9 @@ def compat_bound_fields(
         "zodiac_match": assessment.zodiac_match,
         "branch_harmony": assessment.branch_harmony,
     }
-
-
-def compat_context(
-    *,
-    req_a: BaziCalculateRequest,
-    req_b: BaziCalculateRequest,
-    context: Context,
-    name_a: str,
-    name_b: str,
-) -> tuple[dict[str, str], str]:
-    """服务端组装合盘 prompt context,返回 (context, compatibility_hash)。
-
-    两盘都由出生信息重算;定性评估 / 流年同步由引擎确定性算出;两人称呼是用户输入,
-    由客户端传。调用方用返回的 compatibility_hash 与请求 content_hash 对账。
-    同步 CPU-bound;引擎异常(ValueError / BaziError)原样上抛由端点包装。
-    """
-    result_a = compute_chart(req_a)
-    req = CompatibilityRequest(
-        person_a_hash=result_a["content_hash"],
-        person_b=PersonBInput(
-            birth_datetime=req_b.birth_datetime, timezone=req_b.timezone,
-            gender=req_b.gender, longitude=req_b.longitude,
-            latitude=req_b.latitude, place_name=req_b.place_name,
-            geoname_id=req_b.geoname_id, zi_hour_rule=req_b.zi_hour_rule),
-        chart_payload_a=chart_payload(result_a),
-        context=context,
-    )
-    result = compute_compatibility(req=req)
-    # B 盘字段取自同一条排盘路径(引擎的 person_b_chart 响应里 true_solar_time 已序列化
-    # 成字符串,展示字段要 datetime);确定性保证与引擎内部现排的 B 盘同一张盘
-    result_b = compute_chart(req_b)
-    fields = compat_bound_fields(
-        context=context,
-        claims_a=payload_fields(result_a),
-        claims_b=payload_fields(result_b),
-        assessment=result.qualitative_assessment,
-    )
-    fields.update({
-        "name_a": name_a,
-        "name_b": name_b,
-        "gender_a": _gender_zh(req_a.gender),
-        "gender_b": _gender_zh(req_b.gender),
-        "city_a": _city_display(req_a.place_name, req_a.longitude),
-        "city_b": _city_display(req_b.place_name, req_b.longitude),
-        "birth_a": _birth_clock_text(result_a, req_a.timezone),
-        "birth_b": _birth_clock_text(result_b, req_b.timezone),
-        "synced_fortune_table": _format_synced_fortune(
-            result.synced_fortune, name_a=name_a, name_b=name_b),
-    })
-    return {k: str(v) for k, v in fields.items()}, result.compatibility_hash
+    assert set(fields) == set(_COMPAT_BIND_FIELDS), (
+        "compat_bound_fields 与 _COMPAT_BIND_FIELDS 漂移")
+    return fields
 
 
 def _gender_zh(gender: str) -> str:
@@ -366,11 +360,17 @@ def _gender_zh(gender: str) -> str:
     return "男" if gender == "male" else "女"
 
 
-def _city_display(place_name: str | None, longitude: float) -> str:
-    """城市名;手动经度模式下 iOS 显示「自定义地点(经度 X)」(city key 保留)。"""
-    if place_name:
-        return place_name
-    return f"自定义地点(经度 {longitude!r})"
+def _city_display(longitude: float, language: str = "zh") -> str:
+    """合盘 city 展示串(iOS CompatibilityViewModel.cityDisplay 同款,含语言)。
+
+    iOS 不存城市名进 ChartSnapshot,prompt 里恒用「半球词 + |经度| 保留两位」:
+    `String(format: "%.2f", abs(lon))`(东经 116.41 → 「东经116.41」,无空格 /
+    冒号;en → 「E116.41」)。半球词按语言取 _CITY_HEMISPHERE,未知语言显式
+    KeyError(加语言时须在此登记,不让 en prompt 漏进中文)。
+    """
+    east, west = _CITY_HEMISPHERE[language]
+    hemisphere = east if longitude >= 0 else west
+    return f"{hemisphere}{abs(longitude):.2f}"
 
 
 def _birth_clock_text(result: dict[str, Any], timezone: str) -> str:
@@ -392,14 +392,92 @@ def _format_synced_fortune(items: list, *, name_a: str, name_b: str) -> str:
         for sf in items)
 
 
+def compat_context(
+    *,
+    req_a: BaziCalculateRequest,
+    req_b: BaziCalculateRequest,
+    context: Context,
+    name_a: str,
+    name_b: str,
+    language: str = "zh",
+) -> tuple[dict[str, str], str]:
+    """服务端组装合盘 prompt context,返回 (context, compatibility_hash)。
+
+    两盘都由出生信息重算;定性评估 / 流年同步由引擎确定性算出;两人称呼是用户输入,
+    由客户端传。调用方用返回的 compatibility_hash 与请求 content_hash 对账。
+    language 只决定 city 半球词(产地本地化,见 _city_display);其余字段产 zh wire
+    形态,由 translate_context 译成目标语言。
+    时辰未知盘(含日柱歧义盘)两盘都拒(422):合盘引擎只收四柱齐全的盘
+    (缺 hour 键即 KeyError 500;PersonBInput 也表达不了 hour_known),iOS 名单
+    层 S11「任一方无时辰即拦」——两条路径都不可达,显式拒绝优于 500 / 误导性 422。
+    同步 CPU-bound;引擎异常(ValueError / BaziError)原样上抛,由调用方按各自入口的
+    口径包装(排盘端点 ValueError → 422;interpret birth 路径见 server_context)。
+    """
+    for label, r in (("A", req_a), ("B", req_b)):
+        if not r.hour_known:
+            raise InvalidInputError(
+                f"时辰未知盘不可用于合盘({label} 盘);App 在名单已拦截此盘")
+    result_a = compute_chart(req_a)
+    result_b = compute_chart(req_b)
+    payload_a = chart_payload(result_a)
+    req = CompatibilityRequest(
+        person_a_hash=result_a["content_hash"],
+        person_b=PersonBInput(
+            birth_datetime=req_b.birth_datetime, timezone=req_b.timezone,
+            gender=req_b.gender, longitude=req_b.longitude,
+            latitude=req_b.latitude, place_name=req_b.place_name,
+            geoname_id=req_b.geoname_id, zi_hour_rule=req_b.zi_hour_rule),
+        chart_payload_a=payload_a,
+        context=context,
+    )
+    result = compute_compatibility(req=req)
+    # B 盘展示字段取自同一条排盘路径(引擎的 person_b_chart 响应里 true_solar_time 已序列化
+    # 成字符串,展示字段要 datetime);两盘都已知时辰,确定性保证与引擎内部现排的 B 盘
+    # 同一张盘(compatibility_hash 即由这两张盘的 content_hash 派生,调用方对账)
+    result_b = compute_chart(req_b)
+    fields = compat_bound_fields(
+        context=context,
+        claims_a=payload_fields(result_a),
+        claims_b=payload_fields(result_b),
+        assessment=result.qualitative_assessment,
+    )
+    fields.update({
+        "name_a": name_a,
+        "name_b": name_b,
+        "gender_a": _gender_zh(req_a.gender),
+        "gender_b": _gender_zh(req_b.gender),
+        "city_a": _city_display(req_a.longitude, language),
+        "city_b": _city_display(req_b.longitude, language),
+        "birth_a": _birth_clock_text(result_a, req_a.timezone),
+        "birth_b": _birth_clock_text(result_b, req_b.timezone),
+        "synced_fortune_table": _format_synced_fortune(
+            result.synced_fortune, name_a=name_a, name_b=name_b),
+    })
+    return {k: str(v) for k, v in fields.items()}, result.compatibility_hash
+
+
 # ---------- daily 族:每日运势 context ----------
+
+# 每日 token 的绑定字段集(签发 daily_bound_fields 产出的键 == verify_interpret_context
+# 比对的键);_DAILY_CLAIM_EXTRA 是 claims 内附加维度(不进 context,单独比对)
+_DAILY_BIND_FIELDS: tuple[str, ...] = (
+    "day_master", "day_master_element", "day_master_strength",
+    "favorable_elements", "unfavorable_elements",
+    "day_pillar", "day_stem", "day_stem_element",
+    "day_branch", "day_branch_element", "day_relation", "day_chong",
+    "lunar_date", "huangli_yi", "huangli_ji",
+    "hour_pillars_with_relations",
+)
+_DAILY_CLAIM_EXTRA: tuple[str, ...] = ("target_date",)
+
 
 def daily_context(*, result: dict[str, Any], target_date: date) -> dict[str, str]:
     """服务端组装 daily_fortune prompt context(覆盖 REQUIRED_FIELDS 的 17 字段)。
 
     result = compute_chart(req)(调用方已排盘并核对 hash,这里不重复排盘)。
     date 由 target_date 格式化(iOS 端按设备时区格式化业务日期,这里是同一日历日)。
-    同步 CPU-bound;引擎异常(ValueError / BaziError)原样上抛由端点包装。
+    同步 CPU-bound;引擎异常(ValueError / BaziError)原样上抛,由调用方按各自入口的
+    口径包装(排盘端点 ValueError → 422;interpret birth 路径见 server_context)。
     """
     response = compute_daily_fortune(
         chart_hash=result["content_hash"], target_date=target_date,
@@ -448,7 +526,7 @@ def daily_bound_fields(
     favorable = claims["favorable_elements"]
     unfavorable = claims["unfavorable_elements"]
     strength = claims["day_master_strength"]
-    return {
+    fields: dict[str, Any] = {
         "day_master": claims["day_master"],
         "day_master_element": claims["day_master_element"],
         "day_master_strength":
@@ -468,3 +546,6 @@ def daily_bound_fields(
         "hour_pillars_with_relations": "\n".join(hour_lines),
         "target_date": target_date_iso,
     }
+    assert set(fields) == set(_DAILY_BIND_FIELDS) | set(_DAILY_CLAIM_EXTRA), (
+        "daily_bound_fields 与 _DAILY_BIND_FIELDS 漂移")
+    return fields
