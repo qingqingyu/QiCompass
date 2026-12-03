@@ -23,6 +23,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
 from ..module_registry import MODULES
+from .bazi import BaziCalculateRequest
+from .compatibility import Context
 
 
 # 静态 Literal(pydantic / 类型检查需要,不能派生);须等于注册表里 entry == "interpret"
@@ -81,6 +83,10 @@ V1_CHILDREN_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.cha
 # 需要用户输入(M4/M5)的 module
 V1_NEEDS_USER_INPUT: frozenset[str] = frozenset({"m4_health", "m5_wealth"})
 
+# 合盘模块 = compat token 族的模块(与 prompts.COMPATIBILITY_MODULES 同一派生;这里不经
+# prompts import 以免 models → ai.prompts → models 的环)
+_COMPAT_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "compat")
+
 
 class InterpretRequest(BaseModel):
     """POST /api/interpret 请求。"""
@@ -90,9 +96,10 @@ class InterpretRequest(BaseModel):
         description="缓存键:深度/每日用命盘 hash,compatibility 用 compatibility_hash,"
                     "daily_fortune 用命盘 hash")
     module: Module
-    context: dict[str, Any] = Field(
-        ..., description="prompt 渲染负载(各 module 形状不同,由 ai/prompts.py 校验;"
-                         "字段长度上限见 validate_context,盘身核心字段须与 context_token 一致)")
+    context: dict[str, Any] | None = Field(
+        None, description="prompt 渲染负载(客户端组装路径,双轨期保留;与 birth 二选一)。"
+                          "各 module 形状不同,由 ai/prompts.py 校验;字段长度上限见 validate_context,"
+                          "盘身核心字段须与 context_token 一致")
     context_token: str | None = Field(
         None, max_length=32768,
         description="排盘/合盘/每日端点签发的 context 绑定 token(2026-10-07 P0 收口,"
@@ -124,6 +131,19 @@ class InterpretRequest(BaseModel):
     m5_preference: str | None = Field(
         None, max_length=100,
         description="M5(m5_wealth)必填:偏好(保守/平衡/进攻)")
+
+    # D4 B1(2026-12-03 拍板):服务端组装路径——客户端只发出生信息,后端重算命盘并
+    # 核对 content_hash 相等(hash 即绑定,不需要 context_token);链字段取自后端缓存行。
+    # 与 context(客户端组装)二选一,见 context_source_exclusive。
+    birth: BaziCalculateRequest | None = Field(
+        None, description="服务端组装:本命盘出生信息(v1 / daily_fortune;合盘 = A 盘),"
+                          "与 /api/bazi/calculate 同一 schema;重算 hash 须等于 content_hash")
+    birth_b: BaziCalculateRequest | None = Field(
+        None, description="服务端组装:合盘 B 盘出生信息(仅 compatibility_* 模块)")
+    compat_context: Context | None = Field(
+        None, description="服务端组装:合盘语境(仅 compatibility_* 模块)")
+    name_a: str | None = Field(None, max_length=40, description="合盘 A 盘称呼(用户输入)")
+    name_b: str | None = Field(None, max_length=40, description="合盘 B 盘称呼(用户输入)")
 
     @field_validator("content_hash")
     @classmethod
@@ -174,6 +194,37 @@ class InterpretRequest(BaseModel):
             return None
         normalized = v.strip()
         return normalized or None
+
+    @model_validator(mode="after")
+    def context_source_exclusive(self) -> "InterpretRequest":
+        """context(客户端组装)与 birth(服务端组装,D4 B1)二选一,不静默兜底。
+
+        服务端组装路径:不使用 context_token(带了即 422,防误以为还要验签);
+        合盘模块须带 birth_b + compat_context,非合盘模块不得带;
+        两人称呼只有合盘模块可以带。
+        """
+        has_context = self.context is not None
+        has_birth = self.birth is not None
+        if has_context == has_birth:
+            raise ValueError(
+                "context(客户端组装)与 birth(服务端组装)必须二选一:"
+                + ("都未提供" if not has_context else "不得同时提供"))
+        if has_birth:
+            if self.context_token is not None:
+                raise ValueError("birth(服务端组装)路径不使用 context_token,请勿携带")
+            is_compat = self.module in _COMPAT_MODULES
+            if is_compat:
+                if self.birth_b is None or self.compat_context is None:
+                    raise ValueError(
+                        "合盘模块走服务端组装须同时提供 birth_b 与 compat_context")
+            else:
+                extra = [n for n, v in (
+                    ("birth_b", self.birth_b), ("compat_context", self.compat_context),
+                    ("name_a", self.name_a), ("name_b", self.name_b)) if v is not None]
+                if extra:
+                    raise ValueError(
+                        f"非合盘模块不得携带 {' / '.join(extra)}(仅 compatibility_* 模块使用)")
+        return self
 
     @model_validator(mode="after")
     def target_date_matches_module(self) -> "InterpretRequest":

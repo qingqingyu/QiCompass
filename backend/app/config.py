@@ -379,6 +379,16 @@ DEVICECHECK_KEY_ID: str = os.environ.get("QICOMPASS_DEVICECHECK_KEY_ID") or ""
 DEVICECHECK_PRIVATE_KEY: str = (
     os.environ.get("QICOMPASS_DEVICECHECK_PRIVATE_KEY") or "")
 
+# ---------- 上下文组装模式(D4 B1 双轨期,2026-12-03) ----------
+# both  :客户端组装(context + context_token)与服务端组装(birth)都接受(默认;S2-S3 迁移期)
+# client:只接受客户端组装(服务端组装灰度回退)
+# server:只接受服务端组装(S4 拆旧路径前的预演;老 App 请求 422)
+CONTEXT_ASSEMBLY_MODE = (os.environ.get("QICOMPASS_CONTEXT_ASSEMBLY") or "both").strip().lower()
+if CONTEXT_ASSEMBLY_MODE not in {"both", "client", "server"}:
+    raise ValueError(
+        "QICOMPASS_CONTEXT_ASSEMBLY must be one of: both, client, server "
+        f"(got {CONTEXT_ASSEMBLY_MODE!r})")
+
 # ---------- LLM 失败率告警阈值 ----------
 # 近 1h 窗口内 provider 调用总数 ≥ LLM_ALERT_MIN_CALLS 且失败率 ≥ LLM_ALERT_FAILURE_RATE 时,
 # MeteredAIClient 打 ERROR 级「ALERT llm_failure_rate」标记日志(grep/外接 hook 可消费;不引入

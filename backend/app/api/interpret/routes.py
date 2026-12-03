@@ -43,6 +43,7 @@ from .output_contracts import (
     _parse_v1_source_interpretation, _validate_daily_fortune_json, _validate_v1_module_json,
 )
 from .prompt_prep import _prepare_prompt_and_key
+from .server_context import gate_client_path, resolve_server_context
 from .quota import (
     _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES, _enforce_daily_quota,
     _normalize_client_ip, _paid_bucket_owner, _quota_exhausted, _quota_tier, _raise_quota_exceeded,
@@ -75,21 +76,31 @@ async def interpret(
     # 1-2. 校验 context + 渲染 prompt + 算缓存键(与 /api/interpret/translate
     # 共享 _prepare_prompt_and_key——D10.1 缓存键对齐的关键:两个端点跑同一段
     # 代码,译文写入的键与目标语言正常生成的键逐字段相等)
+    #
+    # D4 B1 双轨:birth 路径先在这里解析成 context 已填好的等价请求(重算命盘 +
+    # 核对 content_hash + 从缓存取链字段),之后与客户端组装路径同一段代码;
+    # 该路径不验 token(客户端发什么都进不了 prompt)。
+    server_path = req.birth is not None
+    if server_path:
+        req = await resolve_server_context(req, language, request.app.state.cache)
+    else:
+        gate_client_path()
     prepared = _prepare_prompt_and_key(req, language, request_id, start, ai_client)
 
-    # 2.2 context_token 验签(一刀切:免费+付费)。
+    # 2.2 context_token 验签(一刀切:免费+付费;仅客户端组装路径)。
     # context 核心字段(四柱/喜忌/日主强度等盘身)必须与排盘端点签发的
     # token 一致——「买一次盘给任意命盘生成付费内容」的通道在此关闭;
     # 翻译端点同闸(见 interpret_translate),否则伪造原文投毒共享键关不死。
     # 置于 _prepare 之后:形状非法的 context 先吃 422(客户端契约错误优先
     # 暴露),验签用 raw context(绑定字段与语言无关);仍在 entitlement /
     # 缓存 / LLM 之前,安全序不变。
-    verify_interpret_context(
-        req.context_token, module=req.module, content_hash=req.content_hash,
-        context=req.context,
-        target_date_iso=(req.target_date.isoformat()
-                         if req.target_date else None),
-    )
+    if not server_path:
+        verify_interpret_context(
+            req.context_token, module=req.module, content_hash=req.content_hash,
+            context=req.context,
+            target_date_iso=(req.target_date.isoformat()
+                             if req.target_date else None),
+        )
     prompt_version = prepared.prompt_version
     translated_context = prepared.translated_context
     prompt = prepared.prompt
@@ -415,6 +426,14 @@ async def interpret_translate(
     ai_client = resolve_ai_client(request.app.state.ai_client, req.module)
 
     # 4. 共享「校验 → 翻译 → 渲染 → 算 key」(缓存键对齐的关键,见 docstring)
+    # D4 B1 双轨:birth 路径先解析成等价请求(目标语言的链字段取自目标语言缓存行),
+    # 之后与客户端组装路径同一段代码;不验 token。
+    cache: InterpretationCache = request.app.state.cache
+    server_path = req.birth is not None
+    if server_path:
+        req = await resolve_server_context(req, language, cache)
+    else:
+        gate_client_path()
     prepared = _prepare_prompt_and_key(req, language, request_id, start, ai_client)
     prompt_version = prepared.prompt_version
     translated_context = prepared.translated_context
@@ -425,23 +444,27 @@ async def interpret_translate(
         log_ctx, req.source_language,
     )
 
-    # 4.2 context_token 验签(与 /api/interpret 同一道):
+    # 4.2 context_token 验签(与 /api/interpret 同一道;仅客户端组装路径):
     # 翻译写跨用户共享键,context 盘身必须与 token 一致——「受害者 hash +
     # 自己生成的原文 + 受害者 context」投毒目标语言键的通道依赖此闸关闭。
     # 置于 _prepare 之后(同 /api/interpret:形状 422 优先),entitlement 之前。
-    verify_interpret_context(
-        req.context_token, module=req.module, content_hash=req.content_hash,
-        context=req.context,
-        target_date_iso=(req.target_date.isoformat()
-                         if req.target_date else None),
-    )
+    if not server_path:
+        verify_interpret_context(
+            req.context_token, module=req.module, content_hash=req.content_hash,
+            context=req.context,
+            target_date_iso=(req.target_date.isoformat()
+                             if req.target_date else None),
+        )
 
     # 5. entitlement(与 /api/interpret 完全同一道;不另收费、不消耗次数)
     entitlement = await _require_entitlement(
         request, req, current_user_id, request_id)
     paid_owner = _paid_bucket_owner(entitlement, req, current_user_id)
 
-    cache: InterpretationCache = request.app.state.cache
+    # 5. entitlement(与 /api/interpret 完全同一道;不另收费、不消耗次数)
+    entitlement = await _require_entitlement(
+        request, req, current_user_id, request_id)
+    paid_owner = _paid_bucket_owner(entitlement, req, current_user_id)
 
     async def _cached_hit_response() -> InterpretResponse | None:
         """目标键缓存命中 → cached=True 响应(D10.1 共享,5.4 与步骤 6 同一道)。
@@ -518,7 +541,16 @@ async def interpret_translate(
     # target_date 一并进防伪:daily_fortune 不比对日期会让昨天的原文通过核验、译文写进
     # 今天的共享键;schema 层 target_date_matches_module 已保证 daily 请求必带(缺 → 422)。
     target_date_iso = req.target_date.isoformat() if req.target_date else None
-    if req.module in _TRANSLATE_COMPAT_MODULES:
+    if server_path:
+        # D4 B1:context 由服务端组装,客户端进不了 prompt——防伪退化为「原文逐字存在于
+        # 本后端为该盘 / 模块 / 当前版本 / 源语言生成过的缓存行」,不再重渲染源键。
+        source_verified = await run_in_threadpool(
+            cache.has_interpretation_text,
+            req.content_hash, req.module, current_version,
+            req.source_language, req.source_interpretation,
+            target_date_iso,
+        )
+    elif req.module in _TRANSLATE_COMPAT_MODULES:
         try:
             source_verified = await run_in_threadpool(
                 cache.has_interpretation_text,

@@ -119,7 +119,7 @@ def test_chart_payload_ambiguous_day_rejected():
 
 @pytest.mark.parametrize("r", [NORMAL, SPECIAL, UNKNOWN_HOUR], ids=["normal", "special", "unknown_hour"])
 def test_daily_context_covers_required_fields_and_validates(r):
-    ctx = daily_context(req=r, target_date=TARGET)
+    ctx = daily_context(result=compute_chart(r), target_date=TARGET)
     assert set(ctx) == set(REQUIRED_FIELDS["daily_fortune"]), "恰好覆盖 17 字段,不多不少"
     assert ctx["date"] == "2026年12月3日"
     assert all(isinstance(v, str) for v in ctx.values())
@@ -127,14 +127,14 @@ def test_daily_context_covers_required_fields_and_validates(r):
 
 
 def test_daily_context_unknown_hour_placeholders():
-    ctx = daily_context(req=UNKNOWN_HOUR, target_date=TARGET)
+    ctx = daily_context(result=compute_chart(UNKNOWN_HOUR), target_date=TARGET)
     assert ctx["day_master_strength"] == "unknown_hour"
     assert ctx["favorable_elements"] == "" and ctx["unfavorable_elements"] == ""
 
 
 def test_daily_context_ambiguous_day_rejected():
     with pytest.raises(InvalidInputError):
-        daily_context(req=AMBIGUOUS, target_date=TARGET)
+        daily_context(result=compute_chart(AMBIGUOUS), target_date=TARGET)
 
 
 # ===== compat 族 =====
@@ -187,7 +187,7 @@ def test_compat_bound_fields_match_verification_bind_set():
         claims_b=payload_fields(compute_chart(UNKNOWN_HOUR)),
         assessment=result.qualitative_assessment)
     assert set(bound) == set(_COMPAT_BIND_FIELDS)
-    daily = daily_context(req=NORMAL, target_date=TARGET)
+    daily = daily_context(result=compute_chart(NORMAL), target_date=TARGET)
     # 每日 context = 验签绑定集 ∪ {date}(date 是设备日历展示字段,不进绑定集)
     assert set(daily) == set(_DAILY_BIND_FIELDS) | {"date"}, "每日 context 的键 == 验签绑定集 + date"
 

@@ -394,13 +394,13 @@ def _format_synced_fortune(items: list, *, name_a: str, name_b: str) -> str:
 
 # ---------- daily 族:每日运势 context ----------
 
-def daily_context(*, req: BaziCalculateRequest, target_date: date) -> dict[str, str]:
+def daily_context(*, result: dict[str, Any], target_date: date) -> dict[str, str]:
     """服务端组装 daily_fortune prompt context(覆盖 REQUIRED_FIELDS 的 17 字段)。
 
+    result = compute_chart(req)(调用方已排盘并核对 hash,这里不重复排盘)。
     date 由 target_date 格式化(iOS 端按设备时区格式化业务日期,这里是同一日历日)。
     同步 CPU-bound;引擎异常(ValueError / BaziError)原样上抛由端点包装。
     """
-    result = compute_chart(req)
     response = compute_daily_fortune(
         chart_hash=result["content_hash"], target_date=target_date,
         chart_payload=chart_payload(result))
