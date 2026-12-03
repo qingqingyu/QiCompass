@@ -43,6 +43,9 @@ from .output_contracts import (
     _parse_v1_source_interpretation, _validate_daily_fortune_json, _validate_v1_module_json,
 )
 from .prompt_prep import _prepare_prompt_and_key
+from .server_context import (
+    gate_client_path, resolve_server_context, verify_server_translation_source,
+)
 from .quota import (
     _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES, _enforce_daily_quota,
     _normalize_client_ip, _paid_bucket_owner, _quota_exhausted, _quota_tier, _raise_quota_exceeded,
@@ -75,21 +78,31 @@ async def interpret(
     # 1-2. 校验 context + 渲染 prompt + 算缓存键(与 /api/interpret/translate
     # 共享 _prepare_prompt_and_key——D10.1 缓存键对齐的关键:两个端点跑同一段
     # 代码,译文写入的键与目标语言正常生成的键逐字段相等)
+    #
+    # D4 B1 双轨:birth 路径先在这里解析成 context 已填好的等价请求(重算命盘 +
+    # 核对 content_hash + 从缓存取链字段),之后与客户端组装路径同一段代码;
+    # 该路径不验 token(客户端发什么都进不了 prompt)。
+    server_path = req.birth is not None
+    if server_path:
+        req = await resolve_server_context(req, language, request.app.state.cache)
+    else:
+        gate_client_path()
     prepared = _prepare_prompt_and_key(req, language, request_id, start, ai_client)
 
-    # 2.2 context_token 验签(一刀切:免费+付费)。
+    # 2.2 context_token 验签(一刀切:免费+付费;仅客户端组装路径)。
     # context 核心字段(四柱/喜忌/日主强度等盘身)必须与排盘端点签发的
     # token 一致——「买一次盘给任意命盘生成付费内容」的通道在此关闭;
     # 翻译端点同闸(见 interpret_translate),否则伪造原文投毒共享键关不死。
     # 置于 _prepare 之后:形状非法的 context 先吃 422(客户端契约错误优先
     # 暴露),验签用 raw context(绑定字段与语言无关);仍在 entitlement /
     # 缓存 / LLM 之前,安全序不变。
-    verify_interpret_context(
-        req.context_token, module=req.module, content_hash=req.content_hash,
-        context=req.context,
-        target_date_iso=(req.target_date.isoformat()
-                         if req.target_date else None),
-    )
+    if not server_path:
+        verify_interpret_context(
+            req.context_token, module=req.module, content_hash=req.content_hash,
+            context=req.context,
+            target_date_iso=(req.target_date.isoformat()
+                             if req.target_date else None),
+        )
     prompt_version = prepared.prompt_version
     translated_context = prepared.translated_context
     prompt = prepared.prompt
@@ -415,6 +428,16 @@ async def interpret_translate(
     ai_client = resolve_ai_client(request.app.state.ai_client, req.module)
 
     # 4. 共享「校验 → 翻译 → 渲染 → 算 key」(缓存键对齐的关键,见 docstring)
+    # D4 B1 双轨:birth 路径先解析成等价请求(目标语言的链字段取自目标语言缓存行),
+    # 之后与客户端组装路径同一段代码;不验 token。
+    cache: InterpretationCache = request.app.state.cache
+    server_path = req.birth is not None
+    # 5.5 的源语言精确核验要用 birth 路径的原始请求(带出生信息);client 路径不用
+    original_req = req
+    if server_path:
+        req = await resolve_server_context(req, language, cache)
+    else:
+        gate_client_path()
     prepared = _prepare_prompt_and_key(req, language, request_id, start, ai_client)
     prompt_version = prepared.prompt_version
     translated_context = prepared.translated_context
@@ -425,23 +448,22 @@ async def interpret_translate(
         log_ctx, req.source_language,
     )
 
-    # 4.2 context_token 验签(与 /api/interpret 同一道):
+    # 4.2 context_token 验签(与 /api/interpret 同一道;仅客户端组装路径):
     # 翻译写跨用户共享键,context 盘身必须与 token 一致——「受害者 hash +
     # 自己生成的原文 + 受害者 context」投毒目标语言键的通道依赖此闸关闭。
     # 置于 _prepare 之后(同 /api/interpret:形状 422 优先),entitlement 之前。
-    verify_interpret_context(
-        req.context_token, module=req.module, content_hash=req.content_hash,
-        context=req.context,
-        target_date_iso=(req.target_date.isoformat()
-                         if req.target_date else None),
-    )
+    if not server_path:
+        verify_interpret_context(
+            req.context_token, module=req.module, content_hash=req.content_hash,
+            context=req.context,
+            target_date_iso=(req.target_date.isoformat()
+                             if req.target_date else None),
+        )
 
     # 5. entitlement(与 /api/interpret 完全同一道;不另收费、不消耗次数)
     entitlement = await _require_entitlement(
         request, req, current_user_id, request_id)
     paid_owner = _paid_bucket_owner(entitlement, req, current_user_id)
-
-    cache: InterpretationCache = request.app.state.cache
 
     async def _cached_hit_response() -> InterpretResponse | None:
         """目标键缓存命中 → cached=True 响应(D10.1 共享,5.4 与步骤 6 同一道)。
@@ -507,13 +529,17 @@ async def interpret_translate(
     # 生成后逐字存档的那份,后端缓存行持久(无 TTL)。
     #
     # 分支口径:
-    # - 合盘:name_a/name_b 随语言本地化(Compatibility.selfReferenceYou 你/you),
-    #   服务端算不出源语言 name 值,保留宽松文本核验(单独记风险)。
-    # - v1 M1-M7:请求携带**目标语言**链式字段,源键不可由请求 context 重渲染
+    # - 合盘(两条路径同):name_a/name_b 随语言本地化(Compatibility.selfReferenceYou
+    #   你/you),服务端算不出源语言 name 值,保留宽松文本核验(单独记风险)。
+    # - birth 路径(合盘之外):服务端自己有盘与链——按**源语言**组装源上下文,走与生成
+    #   同一代码路径(_prepare_prompt_and_key)算出完整源键后精确比对
+    #   (verify_server_translation_source);链行先过「可由已核验上游字段 + 盘重渲染对键」
+    #   的筛(同 _select_contribution),注入行 / M4-M5 换输入生成的行都对不上源键。
+    # - client 路径 v1 M1-M7:请求携带**目标语言**链式字段,源键不可由请求 context 重渲染
     #   (按请求重渲染会让合法翻译恒 409);改为从缓存按上游链递归核验后精确重建源键
     #   (_verify_v1_chain_translation_source)——链字段注入生成的行落在注入键上,与
     #   真实链重建的键永不相等,投毒通道保持关死。
-    # - v1 M0 / daily:context 全部确定性(M0 仅 chart,daily 的 date 固定中文格式),
+    # - client 路径 v1 M0 / daily:context 全部确定性(M0 仅 chart,daily 的 date 固定中文格式),
     #   按源语言重渲染即原文生成键,精确比对。
     # target_date 一并进防伪:daily_fortune 不比对日期会让昨天的原文通过核验、译文写进
     # 今天的共享键;schema 层 target_date_matches_module 已保证 daily 请求必带(缺 → 422)。
@@ -534,6 +560,18 @@ async def interpret_translate(
             )
             raise InterpretationCacheError(
                 f"后端原文核验读失败({type(e).__name__}): {e}") from e
+    elif server_path:
+        # D4 B1:服务端有盘与链,按源语言组装源上下文 → 完整源键精确核验(prompt_hash /
+        # parent_hash / user_input_hash 三维全比,与旧路径 M0 / daily 分支同判据;链行经
+        # _select_contribution 的重渲染对键筛,注入行进不来)。纯文本级核验对本路径
+        # 不够:双轨期旧客户端路径仍能写入注入链字段的行,M4/M5 换输入生成的行也和
+        # 受害者输入不同——不比对键,译文就会落进真实链 / 受害者输入的目标语言共享键。
+        source_verified = await verify_server_translation_source(
+            original_req, cache,
+            source_language=req.source_language,
+            source_interpretation=req.source_interpretation,
+            target_date_iso=target_date_iso, prompt_version=current_version,
+            request_id=request_id, start=start, ai_client=ai_client)
     elif req.module in V1_CHILDREN_MODULES:
         source_verified = await _verify_v1_chain_translation_source(
             request, req, req.source_language, req.source_interpretation,

@@ -18,9 +18,8 @@ from typing import NoReturn
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
+from ..context_assembler import compute_chart
 from ..context_binding import build_chart_tokens
-from ..core.tz_resolution import resolve_wall_time
-from ..engine.bazi_engine import BaziEngine, hour_unknown_placeholder
 from ..errors import BaziError
 from ..models.bazi import BaziCalculateRequest, BaziCalculateResponse
 
@@ -48,45 +47,26 @@ async def calculate_bazi(req: BaziCalculateRequest, request: Request) -> BaziCal
     }
     logger.info("bazi.calculate.start %s", input_log)
 
-    # 1. 钟面 → 绝对时刻(timezone 合法性已由 Pydantic validator 保证;
-    #    此处再验是双保险,触发即 invariant 破坏 → 500 暴露 bug,不静默)
-    #    时辰未知:先归一到候选区间中点占位(否 11:30 / 是 23:30 /
-    #    不确定 12:00,D3)再解释时区 —— 未知时辰下 dst 边角
-    #    (歧义/跳过/切换附近)对任意的时辰噪声毫无意义,归一后
-    #    「同日期任意时辰输入 → 同一输出」自然成立
-    effective_wall = (
-        req.birth_datetime if req.hour_known
-        else hour_unknown_placeholder(req.birth_datetime, req.late_night)
-    )
-    resolved = resolve_wall_time(effective_wall, req.timezone)
-
-    # 2. 引擎排盘(同步 CPU-bound → 线程池)
-    engine = BaziEngine()
+    # 1-2. 钟面 → 绝对时刻 → 引擎排盘(同步 CPU-bound → 线程池)。与 context_assembler
+    #      的服务端重算同一条路径(compute_chart 单一实现):同一出生信息永远同一张盘,
+    #      D4 B1 的 content_hash 绑定以此为前提。时辰未知先归一到候选区间中点占位
+    #      (否 11:30 / 是 23:30 / 不确定 12:00,D3)再解释时区——未知时辰下 dst 边角
+    #      对任意的时辰噪声毫无意义,归一后「同日期任意时辰输入 → 同一输出」自然成立
     try:
-        result = await run_in_threadpool(
-            engine.calculate,
-            birth=resolved.aware,
-            gender=req.gender,
-            longitude=req.longitude,
-            zi_hour_rule=req.zi_hour_rule,
-            dst_flags=resolved.dst_flags,
-            birth_timezone=req.timezone,
-            hour_known=req.hour_known,
-            late_night=req.late_night,
-        )
+        result = await run_in_threadpool(compute_chart, req)
     except BaziError as e:
         e.request_id = request_id
         _log_and_reraise(e, {**input_log, "content_hash": e.content_hash}, start,
                          content_hash=e.content_hash)
 
-    # 3.9 签发 context_token(2026-10-07 P0 收口):deep / payload(/v1 可用时有)
-    # 三族,interpret/translate 验签用。纯 CPU(镜像字段 + HMAC),留 event loop。
+    # 3.9 签发 context_token(2026-10-07 P0 收口):payload(/v1 可用时有)两族,
+    # interpret/translate 验签用。纯 CPU(镜像字段 + HMAC),留 event loop。
     result["context_tokens"] = build_chart_tokens(result)
 
     elapsed_ms = (time.perf_counter() - start) * 1000
     logger.info(
         "bazi.calculate.ok request_id=%s content_hash=%s dst_flags=%s elapsed_ms=%.1f",
-        request_id, result["content_hash"], sorted(resolved.dst_flags), elapsed_ms,
+        request_id, result["content_hash"], sorted(result.get("dst_flags") or []), elapsed_ms,
     )
     return BaziCalculateResponse(**result)
 

@@ -17,8 +17,6 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-import tempfile
-import os
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -773,13 +771,14 @@ class TestDailyRealWireShapes:
     def test_mirror_output_translates_for_all_languages(self):
         """绑定镜像真实输出喂翻译层,三语全通过(防 wire 形态再次漂移)。
 
-        用真实引擎排盘 + 真实今日运势,取 context_binding.daily_fields
+        用真实引擎排盘 + 真实今日运势,取 context_assembler.daily_bound_fields
         (= iOS buildDailyFortune 的绑定镜像)的输出直接喂 translate_context。
         F1 修复前,en/zh-hant 在 day_master_element 处必抛 KeyError。
         """
         from datetime import date as _date
 
-        from app.context_binding import build_chart_tokens, daily_fields, verify_token
+        from app.context_assembler import daily_bound_fields
+        from app.context_binding import build_chart_tokens, verify_token
         from app.engine.bazi_engine import BaziEngine
         from app.engine.daily_fortune import compute_daily_fortune
         from app.models.daily_fortune import ChartPayload, PillarRef
@@ -810,7 +809,7 @@ class TestDailyRealWireShapes:
             fortune = compute_daily_fortune(
                 chart_hash=result["content_hash"],
                 target_date=target, chart_payload=payload)
-            fields = daily_fields(
+            fields = daily_bound_fields(
                 claims=claims, response=fortune,
                 target_date_iso=target.isoformat())
             # 断言 wire 形态假设仍然成立(镜像变了此测试要跟着重审)
@@ -1230,7 +1229,6 @@ class TestZhHantTemplateFileParity:
     """
 
     def test_current_version_templates_exist_for_zh_hant_and_en(self):
-        from pathlib import Path
 
         from app.ai.prompts import PROMPTS_DIR
         file_modules = [
@@ -1252,7 +1250,6 @@ class TestZhHantTemplateFileParity:
 
     def test_zh_hant_templates_have_traditional_output_instruction(self):
         """D5:每个 zh-hant 模板必须显式写明繁体输出指令(防转繁漏指令)。"""
-        from pathlib import Path
 
         from app.ai.prompts import PROMPTS_DIR
         file_modules = [

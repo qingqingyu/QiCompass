@@ -16,7 +16,8 @@ from typing import NoReturn
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
-from ..context_binding import daily_fields, issue_token, verify_payload_against_chart
+from ..context_assembler import daily_bound_fields
+from ..context_binding import issue_token, verify_payload_against_chart
 from ..engine.daily_fortune import compute_daily_fortune
 from ..errors import BaziError, ContextTokenRequiredError, InvalidInputError
 from ..models.daily_fortune import DailyFortuneRequest, DailyFortuneResponse
@@ -72,7 +73,7 @@ async def daily_fortune(
     # 签发 daily 族 token(claims 含 target_date,同盘不同日不可互用)
     result.context_token = issue_token(
         content_hash=req.chart_hash, family="daily",
-        fields=daily_fields(
+        fields=daily_bound_fields(
             claims=chart_claims, response=result,
             target_date_iso=req.target_date.isoformat()))
 

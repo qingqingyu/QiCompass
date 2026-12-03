@@ -252,7 +252,11 @@ def run_context_binding() -> Result:
     venv, hint = venv_cmd_or_notrun()
     if venv is None:
         return Result(NOT_RUN, hint)
-    return run_cmd([*venv, "-m", "pytest", "-q", "tests/test_context_binding.py"],
+    # 三件套:token 签发/验签 + 组装器与 iOS 的逐字节 parity + D4 B1 birth 路径安全面
+    return run_cmd([*venv, "-m", "pytest", "-q",
+                    "tests/test_context_binding.py",
+                    "tests/test_context_assembler.py",
+                    "tests/test_interpret_server_context.py"],
                    cwd=ROOT / "backend", timeout=900)
 
 
@@ -475,11 +479,14 @@ CHECKS: tuple[Check, ...] = (
         "tools/check_sku_sync.py",  # 检查脚本本身
     ), source="SKU→module 映射"),
     Check("context-binding", (
-        "backend/app/context_binding.py", "backend/app/api/interpret/**",
+        "backend/app/context_binding.py", "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
         "backend/app/module_registry.py",  # _MODULE_FAMILY(族归属)从注册表派生
+        "backend/app/models/interpret.py",  # context_source_exclusive(birth / context 二选一)
+        "backend/tests/fixtures/ios_context_mirror.py",  # parity 测试的 iOS 手写镜像
         "ios/**/PromptContextBuilder*.swift", "ios/**/BaziDTOs.swift",
-    ), source="context_token 绑定"),
+        "ios/**/CompatibilityViewModel.swift",  # cityDisplay(合盘 city 展示串的 iOS 侧事实源)
+    ), source="context_token 绑定 + D4 B1 服务端组装"),
     Check("rule-version", always=True, source="引擎规则版本联动"),
     Check("city-db", (
         "tools/build_city_db.py", "tools/city-data/**", "**/cities.sqlite", "ios/**/CitySearchEngine.swift",

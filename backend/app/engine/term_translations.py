@@ -757,15 +757,15 @@ def translate_context(context: dict, language: str, module: str) -> dict:
 
 
 # ---------- daily wire 形态辅助(修复批 F1,2026-11-23)----------
-# 背景:context_binding.daily_fields 镜像(= iOS buildDailyFortune 实际发送)里,
+# 背景:context_assembler.daily_bound_fields 镜像(= iOS buildDailyFortune 实际发送)里,
 # day_master_element 是 ChartPayload 透传的后端英文 key("metal"),day_chong 是
 # 拼接串("午(冲年支午)" / "巳(冲月支巳、时支巳)")或裸地支;此前翻译层只认
 # 中文单术语,en/zh-hant 的 daily_fortune interpret 恒 500(测试夹具填的是
 # iOS 从不发送的中文形态,三语全绿假绿——见 docs/竞品差评对照-T8问事手测
 # 对话-2026-11-22.md §4-A)。本节让翻译层接受真实 wire 形态。
 
-# 五行英文 key → 中文归一复用 pillars.EN2ZH(单一事实源,context_binding
-# .daily_fields 同源查表;值域对齐 GAN_ELEMENT / ZHI_ELEMENT)
+# 五行英文 key → 中文归一复用 pillars.EN2ZH(单一事实源,context_assembler
+# .daily_bound_fields 同源查表;值域对齐 GAN_ELEMENT / ZHI_ELEMENT)
 
 # 归一作用的 daily 字段(zh 直通分支与 _translate_daily_fortune_context
 # 共用一份清单——两处各写一遍会漂移)
@@ -814,7 +814,7 @@ def _translate_day_chong(
         value: str, language: str, table: dict[str, str]) -> str:
     """day_chong wire 形态翻译(修复批 F1)。
 
-    wire 三形态(context_binding.daily_fields 同款):
+    wire 三形态(context_assembler.daily_bound_fields 同款):
     - 裸地支 "未"(日冲未命中本命柱):走主表单术语,未注册**抛 KeyError**
       (对齐单术语严格策略)
     - 拼接串 "午(冲年支午)" / "巳(冲月支巳、时支巳)"(命中):解析为
@@ -994,7 +994,7 @@ _LUNAR_DAY_CHAR: Final[dict[str, int]] = {
     "六": 6, "七": 7, "八": 8, "九": 9,
 }
 
-# 12 时辰条 wire 行格式(context_binding.daily_fields 镜像):
+# 12 时辰条 wire 行格式(context_assembler.daily_bound_fields 镜像):
 # "- {地支}时({range}):{干支} {十神}" [+ " 冲{地支}" [+ "(冲{位置、位置})"]]
 _HOUR_LINE_RE = re.compile(
     r"^- (?P<hour>.)时\((?P<range>[^)]+)\):(?P<pillar>..) (?P<relation>..)"
@@ -1168,7 +1168,7 @@ def _translate_daily_fortune_context(context: dict, language: str) -> dict:
     joiner = _term_joiner(language)
     # shallow copy(不修改原 context)+ 五行英文 key 归一(修复批 F1,
     # 2026-11-23):wire 上 day_master_element 是 iOS ChartPayload 透传的后端
-    # 英文 key("metal" 等,context_binding.daily_fields 同款),day_stem/
+    # 英文 key("metal" 等,context_assembler.daily_bound_fields 同款),day_stem/
     # branch_element 是 iOS elementToChinese 的中文——先统一到中文再走单术语
     # 查表(中文值 no-op),两侧形态都能通过。归一字段清单与 zh 直通分支
     # 共用 _normalize_element_keys(单一事实源)

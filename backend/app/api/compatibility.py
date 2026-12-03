@@ -17,11 +17,10 @@ from typing import NoReturn
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
+from ..context_assembler import compat_bound_fields, payload_fields
 from ..context_binding import (
     build_chart_tokens,
-    compat_fields,
     issue_token,
-    payload_fields,
     verify_payload_against_chart,
 )
 from ..engine.compatibility import compute_compatibility
@@ -104,7 +103,7 @@ async def compatibility(
     # 签发 compat 族 token(绑定核心字段子集;interpret/translate 验签)
     result.context_token = issue_token(
         content_hash=result.compatibility_hash, family="compat",
-        fields=compat_fields(
+        fields=compat_bound_fields(
             context=req.context, claims_a=claims_a, claims_b=claims_b,
             assessment=result.qualitative_assessment))
 
