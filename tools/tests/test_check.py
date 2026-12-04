@@ -67,6 +67,26 @@ class SelectCheckTest(unittest.TestCase):
             ])
             self.assertEqual(check_mod.stale_template_files(root, current, languages=("en",)), [])
 
+    def test_template_current_parser_is_literal_exact_and_fails_loud(self):
+        """解析走 ast:注释里的花括号 / 末项无逗号都不影响;形状变了显式报错(不猜、不静默空集)。"""
+        text = (
+            "X = 1\n"
+            "PROMPT_VERSIONS: dict[str, int] = {  # 注释里有 } 花括号\n"
+            '    "m0_structure": 13,\n'
+            '    "daily_fortune": 7  # 末项无逗号\n'
+            "}\n"
+            "PROMPT_VERSIONS_LATER = {}\n")
+        self.assertEqual(check_mod.current_template_names(text), {
+            "m0_structure_v13.md", "daily_fortune_v7.md", "daily_fortune_unknown_hour_v7.md"})
+        with self.assertRaisesRegex(ValueError, "找不到模块级"):
+            check_mod.current_template_names("OTHER: dict[str, int] = {}\n")
+        with self.assertRaises(ValueError):
+            check_mod.current_template_names("PROMPT_VERSIONS = {'daily_fortune': 7}\n")  # 无注解
+        with self.assertRaises(ValueError):
+            check_mod.current_template_names("PROMPT_VERSIONS: dict[str, int] = {'daily_fortune': 'x'}\n")
+        with self.assertRaises(SyntaxError):
+            check_mod.current_template_names("def (:\n")
+
     def test_template_current_selected_by_template_change(self):
         ids = check_mod.select_check_ids(
             ["backend/app/ai/prompts/zh/m0_structure_v14.md"], check_mod.CHECKS)
@@ -90,6 +110,21 @@ class SelectCheckTest(unittest.TestCase):
         for rel in ("tmp/promo-site/new_module.py", "tmp/app-store-launch/listing.md",
                     "tmp/social-seeding/post.md"):
             self.assertFalse(ignored(rel), rel)
+
+    def test_swift_contract_sources_select_swift_contracts(self):
+        """D6:三个 Swift 文件的生成区 + 各自后端单一来源改动都触发 swift-contracts;
+        改生成区本身(手改)也触发(--check 会发现 diff)。"""
+        for path in ("ios/QiCompass/QiCompass/L10n/BaziTerms.swift",
+                     "ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift",
+                     "ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift",
+                     "backend/app/engine/term_translations.py",
+                     "backend/app/models/entitlement.py",
+                     "backend/app/module_registry.py",
+                     "backend/app/ai/prompts.py"):
+            ids = check_mod.select_check_ids([path], check_mod.CHECKS)
+            self.assertIn("swift-contracts", ids, path)
+        self.assertIn("check-self", check_mod.select_check_ids(
+            ["tools/gen_swift_contracts.py"], check_mod.CHECKS))
 
     def test_always_checks_always_selected(self):
         ids = check_mod.select_check_ids([], check_mod.CHECKS)

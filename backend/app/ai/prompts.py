@@ -157,8 +157,8 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
     # _CHAPTER_UPSTREAMS。
     "m0_structure": ["chart"],
     "m1_talent": ["chart", "structure_fingerprint", "main_axis", "core_loop"],
-    # 走查按行自身版本重渲染上游旧版本行时,context 恒为超集(旧模板 format_map 忽略多余键),
-    # 渲染字节不变 → 存量链不因字段集变化而 409。
+    # 走查按现役模板重渲染上游行时,context 恒为超集(模板 format_map 忽略多余键),
+    # 渲染字节不变 → 存量链不因字段集变化而 409(旧版本行不重渲染,直接排除,见 D2)。
     "m2_high_low": ["chart", "structure_fingerprint", "core_loop",
                      "innate", "defensive"],
     "m3_system": ["chart", "structure_fingerprint", "main_axis",

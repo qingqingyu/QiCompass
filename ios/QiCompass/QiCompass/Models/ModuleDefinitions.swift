@@ -13,6 +13,7 @@ import Foundation
 /// 现有 InterpretState(单文本态)保留给合盘 / 每日运势继续用,
 /// 本 enum 仅服务 v1 模块化路径(DeepAnalysisViewModel 的 moduleStates 字典)。
 enum ModuleID: String, CaseIterable, Codable, Sendable {
+    // BEGIN GENERATED (tools/gen_swift_contracts.py): ModuleID
     case m0 = "m0_structure"     // 免费:人生主线(rawValue 是 backend module ID,不随章名改)
     case m1 = "m1_talent"        // 免费:天赋本事
     case m2 = "m2_high_low"      // 付费:高配/低配
@@ -21,6 +22,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
     case m5 = "m5_wealth"        // 付费:生财之道(需 assets_summary + preference)
     case m6 = "m6_dynamics"      // 付费:升级路线
     case m7 = "m7_manual"        // 付费:落地手册
+    // END GENERATED
 
     /// 显示名称(中文,产品命名层——2026-11-08 目录批起与 v1 模块标题有意分离,
     /// 契约对齐只走 rawValue/backend module ID;en 走 xcstrings 同 key)。
@@ -87,7 +89,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
     }
 
     /// 链式调用契约:M1-M7 必填 parent_fingerprint,M0 自身不需要。
-    /// 对齐 backend `app/models/interpret.py:V1_CHILDREN_MODULES`。
+    /// 对齐 backend `app/models/interpret.py:CHAPTERS_WITH_UPSTREAM`。
     var requiresParentFingerprint: Bool {
         self != .m0
     }
@@ -152,14 +154,16 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
     /// 2026-09-25 修复:此前这些字段提取后从未随请求发送,m1/m2/m5/m6/m7
     /// 真机必 422"prompt 渲染缺字段"(免费预览 M1 卡永远死卡)。
     ///
-    /// 对齐 backend `app/ai/prompts.py` REQUIRED_FIELDS;tools/check_prompt_sync.py
-    /// ③ 对本清单做 backend↔iOS 一致性校验,改任一侧必须两边同步。
+    /// 生成区:由 `tools/gen_swift_contracts.py` 从 backend `app/ai/prompts.py` REQUIRED_FIELDS
+    /// 写回(改后端后跑脚本,`tools/check.py` 的 swift-contracts 项校验无 diff);case 行的
+    /// 行尾注释按 case 保留,可手改。
     var requiredChainFields: [String] {
         switch self {
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): requiredChainFields
         case .m0: return []
         case .m1: return ["main_axis", "core_loop"]
         // v3(2026-10-10 L1 加粗链条)起 m2/m3/m4 注入集加厚,与 backend
-        // REQUIRED_FIELDS + interpret._V1_SOURCE_WALK_DEPS 三处镜像,
+        // REQUIRED_FIELDS + server_context._CHAPTER_UPSTREAMS 三处镜像,
         // check_prompt_sync ③ 锁相等。M3 是链上最薄一章(此前只有 40 字
         // fingerprint,与 M0-M2 割裂最重);M4 恢复杠杆对齐 energy=gain 天赋。
         case .m2: return ["core_loop", "innate", "defensive"]
@@ -168,6 +172,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
         case .m5: return ["innate", "ideal_life_structure"]
         case .m6: return ["core_loop", "innate", "defensive", "threshold"]
         case .m7: return ["one_leverage", "switch_actions", "environment_checklist", "leverage"]
+        // END GENERATED
         }
     }
 }

@@ -5,17 +5,14 @@
 iOS 建展示层三语表(BaziTerms.swift)——两边各一份术语表,有漂移风险,本脚本拦截。
 对齐 check_prompt_sync.py 的既有模式(本地跑,不接 GitHub Actions)。
 
-比对规则:
-  ① 键集合 + en 值双相等(单一事实源 = backend 表,iOS 逐字复制):
-     五行 / 十神 / 纳音 / 十二长生 / 神煞
-  ② 仅键集合相等(en 值**有意**不同,不算漂移):
-     干支 22 —— backend en = 无调拼音(进 LLM prompt),iOS en = 汉字主标
-     (§3 术语显示矩阵;iOS 另有带调拼音 romanization 表,键集合须与干支并集相等)
-  ③ backend ⊆ iOS(iOS 为超集,多出的是 UI 专属词汇,不算漂移):
-     STRENGTH_LABEL_ZH_EN ⊆ strengthLabels(iOS 多 身强/身弱/从格/专旺 UI 词汇,
-     en 值仍须与 backend 相等)
-     MISC_TERMS_EN ⊆ misc;shensha.py _PILLAR_LABELS 标签 ⊆ pillarPositions
-  ④ iOS 自检:跨表键冲突 / 三语字段空值 / zh ≠ 键 / en 值与 backend ① 组相等
+比对规则(2026-12-04 D6 起术语表的生成区由 `tools/gen_swift_contracts.py` 从 backend 写回):
+  ① 生成区重跑无 diff(`gen_swift_contracts.py --check`):五行 / 十神 / 日主 / 纳音 /
+     十二长生 / 神煞 / 合盘枚举 键 + en + zh-hant 三相等;干支 键集合相等(en 值**有意**
+     不同:backend 拼音进 prompt / iOS 汉字主标);旺衰标签 后端 ⊆ 生成区(iOS 超集的
+     UI 词汇留在手写区)
+  ② romanization 表(iOS 独有,手写)键集合 = 干支并集
+  ③ 柱位标签(iOS 手写,后端只有键)键集合 = shensha.py _PILLAR_LABELS
+  ④ iOS 自检:跨表键冲突 / 三语字段空值(含手写区 xijiMethods / pillarPositions)
   ⑤ 官网 terms.json(S02,2026-11-25):七组术语 键集合 + en + zh-hant 值三相等
      (tools/export_site_terms.py 产物,进 git;站点任何译名只许来自它);
      branchRelations 与 backend compute_friends_and_clash 直算比对(防手改 JSON)
@@ -51,24 +48,21 @@ from backend_python import ensure_backend_python  # noqa: E402
 
 ensure_backend_python()
 
+# gen_swift_contracts 是纯 stdlib 模块,import 它不触发 venv 切换(backend 侧仍由上面的切换保证)
+from gen_swift_contracts import check_via_subprocess  # noqa: E402
+
 from app.engine.shensha import _PILLAR_LABELS  # noqa: E402
 from app.engine.term_translations import (  # noqa: E402
-    COMPAT_TERMS_EN,
-    COMPAT_TERMS_ZH_HANT,
     EARTHLY_BRANCHES_EN,
     EARTHLY_BRANCHES_ZH_HANT,
     FIVE_ELEMENTS_EN,
     FIVE_ELEMENTS_ZH_HANT,
     HEAVENLY_STEMS_EN,
     HEAVENLY_STEMS_ZH_HANT,
-    MISC_TERMS_EN,
-    MISC_TERMS_ZH_HANT,
     NAYIN_EN,
     NAYIN_ZH_HANT,
     SHENSHA_EN,
     SHENSHA_ZH_HANT,
-    STRENGTH_LABEL_ZH_EN,
-    STRENGTH_LABEL_ZH_ZH_HANT,
     TEN_GODS_EN,
     TEN_GODS_ZH_HANT,
     TWELVE_STAGES_EN,
@@ -126,58 +120,21 @@ def main() -> int:
     }
 
     print("=" * 64)
-    print("① 键集合 + en/zh-hant 值三相等(backend 为单一事实源)")
+    print("① 生成区与 backend 单一来源一致(tools/gen_swift_contracts.py --check)")
     print("=" * 64)
-    # 每组给 (en 表, zh-hant 表, iOS 表名);zh-hant 值也须与 iOS zhHant 列
-    # 逐字相等(S2,backend zh-hant 表从 iOS 定稿转写,此后双向锁定)
-    exact = {
-        "五行": (FIVE_ELEMENTS_EN, FIVE_ELEMENTS_ZH_HANT, "fiveElements"),
-        "十神": (TEN_GODS_EN, TEN_GODS_ZH_HANT, "tenGods"),
-        "纳音": (NAYIN_EN, NAYIN_ZH_HANT, "nayin"),
-        "十二长生": (TWELVE_STAGES_EN, TWELVE_STAGES_ZH_HANT, "twelveStages"),
-        "神煞": (SHENSHA_EN, SHENSHA_ZH_HANT, "shensha"),
-        "合盘枚举": (COMPAT_TERMS_EN, COMPAT_TERMS_ZH_HANT, "compatTerms"),
-    }
-    for label, (backend_table, backend_hant, ios_name) in exact.items():
-        ios = ios_tables[ios_name]
-        b_keys, i_keys = set(backend_table), set(ios)
-        label_out = f"  {label:<6} {ios_name:<14}"
-        if b_keys != i_keys:
-            failures.append(
-                f"表 {ios_name} 键集合漂移: 仅backend={sorted(b_keys - i_keys)} "
-                f"仅iOS={sorted(i_keys - b_keys)}"
-            )
-            print(f"{label_out} FAIL 键集合漂移")
-            continue
-        value_drift = [
-            k for k in backend_table
-            if ios[k][1] != backend_table[k] or ios[k][0] != backend_hant[k]
-        ]
-        if value_drift:
-            failures.append(
-                f"表 {ios_name} en/zh-hant 值漂移: "
-                + "; ".join(
-                    f"{k}: backend en={backend_table[k]!r} hant={backend_hant[k]!r}"
-                    f" iOS en={ios[k][1]!r} hant={ios[k][0]!r}"
-                    for k in value_drift[:5])
-            )
-            print(f"{label_out} FAIL en/zh-hant 值漂移 {len(value_drift)} 条")
-        else:
-            print(f"{label_out} OK   {len(b_keys)} 条键值全等")
+    gen_ok, gen_detail = check_via_subprocess()
+    if not gen_ok:
+        failures.append(
+            "Swift 生成区与 backend 不一致或无法校验(gen_swift_contracts --check):"
+            f"跑 python3 tools/gen_swift_contracts.py 写回;详情:\n{gen_detail}")
+        print("  术语    FAIL 生成区过期 / 无法校验(详情见末尾 FAIL 清单)")
+    else:
+        print("  术语    OK   生成区与 backend 一致(五行 / 十神 / 干支 / 纳音 / 长生 / 神煞 / 合盘 / 旺衰 / 日主)")
 
     print("=" * 64)
-    print("② 仅键集合相等(en 值有意不同:backend 拼音进 prompt / iOS 汉字主标)")
+    print("② 手写区键集合:romanization(iOS 独有表)")
     print("=" * 64)
     ganzi_backend = {**HEAVENLY_STEMS_EN, **EARTHLY_BRANCHES_EN}
-    ganzi_ios = {**ios_tables["heavenlyStems"], **ios_tables["earthlyBranches"]}
-    if set(ganzi_backend) != set(ganzi_ios):
-        failures.append(
-            f"干支键集合漂移: 仅backend={sorted(set(ganzi_backend) - set(ganzi_ios))} "
-            f"仅iOS={sorted(set(ganzi_ios) - set(ganzi_backend))}"
-        )
-        print("  干支    FAIL 键集合漂移")
-    else:
-        print(f"  干支    OK   {len(ganzi_backend)} 键全命中")
     roman_keys = swift_romanization_keys()
     if roman_keys != set(ganzi_backend):
         failures.append(
@@ -187,48 +144,21 @@ def main() -> int:
         print("  转写    FAIL romanization 键 ≠ 干支并集")
     else:
         print("  转写    OK   romanization 键集合 = 干支并集")
+    print("=" * 64)
+    print("③ 手写区键集合:pillarPositions(后端只有键,译名在 iOS)")
+    print("=" * 64)
+    pillar_backend = {label for _attr, label in _PILLAR_LABELS}
+    pillar_ios = set(ios_tables["pillarPositions"])
+    if pillar_backend != pillar_ios:
+        failures.append(
+            f"表 pillarPositions 键集合漂移: 仅backend={sorted(pillar_backend - pillar_ios)} "
+            f"仅iOS={sorted(pillar_ios - pillar_backend)}")
+        print("  柱位    FAIL 键集合漂移(后端只有键,译名在 iOS 手写)")
+    else:
+        print("  柱位    OK   键集合 = shensha.py _PILLAR_LABELS(译名 iOS 手写)")
 
     print("=" * 64)
-    print("③ backend ⊆ iOS(iOS 超集 = UI 专属词汇,en/zh-hant 值仍须相等)")
-    print("=" * 64)
-    subsets = [
-        ("旺衰", STRENGTH_LABEL_ZH_EN, STRENGTH_LABEL_ZH_ZH_HANT, "strengthLabels"),
-        ("杂项", MISC_TERMS_EN, MISC_TERMS_ZH_HANT, "misc"),
-        ("柱位", {label: None for _attr, label in _PILLAR_LABELS}, None, "pillarPositions"),
-    ]
-    for label, backend_table, backend_hant, ios_name in subsets:
-        ios = ios_tables[ios_name]
-        missing = set(backend_table) - set(ios)
-        out = f"  {label:<6} {ios_name:<14}"
-        if missing:
-            failures.append(f"表 {ios_name} 缺 backend 注册键: {sorted(missing)}")
-            print(f"{out} FAIL 缺 {sorted(missing)}")
-            continue
-        # 柱位的 backend 值是 attr 名(位置标记,非译名),只比键集合;
-        # 旺衰/杂项的 backend en/zh-hant 是译名,值也须相等
-        if backend_hant is None:
-            value_drift = []
-        else:
-            value_drift = [
-                k for k in backend_table
-                if backend_table[k] and (
-                    ios[k][1] != backend_table[k]
-                    or ios[k][0] != backend_hant[k])
-            ]
-        if value_drift:
-            failures.append(
-                f"表 {ios_name} en 值漂移: "
-                + "; ".join(f"{k}: backend={backend_table[k]!r} iOS={ios[k][1]!r}"
-                            for k in value_drift[:5])
-            )
-            print(f"{out} FAIL en 值漂移 {len(value_drift)} 条")
-        else:
-            extra = set(ios) - set(backend_table)
-            note = f"(iOS 超集 +{len(extra)} UI 词条)" if extra else ""
-            print(f"{out} OK   {len(backend_table)} 条全命中 {note}")
-
-    print("=" * 64)
-    print("④ iOS 自检(跨表冲突 / 空值 / zh≠键)")
+    print("④ iOS 自检(跨表冲突 / 空值;含手写区)")
     print("=" * 64)
     seen: dict[str, str] = {}
     collision = False

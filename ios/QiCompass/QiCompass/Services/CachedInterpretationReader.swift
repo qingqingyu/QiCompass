@@ -144,7 +144,7 @@ final class CachedInterpretationReader {
     /// (如 M0)单侧 bump 后,下游旧版本行照常命中 → 命书新旧混拼 + 这些章
     /// 翻译恒 409(服务端链走查按新上游重建键)。守卫只切断缺行模块的
     /// **传递依赖方**(`ModuleID.transitiveDependents`,镜像后端
-    /// `_V1_SOURCE_WALK_DEPS` 的血统含 m0——M1-M7 的 parent_fingerprint
+    /// `server_context._CHAPTER_UPSTREAMS` 的血统含 m0——M1-M7 的 parent_fingerprint
     /// 恒取自 M0,m7 声明依赖虽不含 m0 也在传递闭包内):旧「列表序前缀
     /// 一刀切」会误伤不依赖缺失章的下游(如 M4 缺行时 M5-M7 全被跳过
     /// ——M4 不在任何模块的依赖里,本不必断;离线可读/跨语言可译的行白丢)。

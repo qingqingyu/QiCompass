@@ -93,6 +93,7 @@ def _render_upstream_prompt_hash(
     内联完成(单一决定点),本函数不再显式规范化,避免走查热路径双重规范化。
     context = REQUIRED_FIELDS[module] 中可由链提供的字段 + chart(上游 m1/m2/m3/m6
     的模板只消费这两类;用户输入字段 m4/m5 不在链上)。
+    只按现役版本模板渲染(D2:目录里只有现役文件;调用方已先按版本排除旧版本行)。
     字段缺失(上游输出缺 key)/渲染失败 → None(该行不可核验,剪枝)。
     """
     required = REQUIRED_FIELDS[module]
@@ -115,7 +116,7 @@ def _render_upstream_prompt_hash(
         logger.warning(
             "interpret.server_context.upstream_render_failed upstream=%s "
             "prompt_version=%s language=%s error=%s: %s",
-            module, prompt_version, language, type(e).__name__, e)
+            module, PROMPT_VERSIONS[module], language, type(e).__name__, e)
         return None
     return hashlib.sha256(rendered.encode("utf-8")).hexdigest()
 
@@ -249,8 +250,9 @@ def _select_contribution(
     rows = cache.get_module_rows 的 (CacheKey, interpretation, generated_at)。
     - M0(链根):parent_hash 为空且输出的 structure_fingerprint == 请求提示;M0 的
       prompt 只含盘(服务端组装,hash 已对账),行本身可信,fingerprint 即选择键
-    - 其余上游:parent_hash 同链,且行键 prompt_hash == 「已核验上游字段 + 盘」按行
-      自身版本重渲染的 hash(注入行落在注入键、漂移行的旧盘,都对不上键 → 排除)
+    - 其余上游:行版本须是现役版本(旧版本行无从重渲染 → 直接排除,D2),parent_hash 同链,
+      且行键 prompt_hash == 「已核验上游字段 + 盘」按现役模板重渲染的 hash(注入行落在
+      注入键、漂移行的旧盘,都对不上键 → 排除)
     - 坏行剪枝(整行不用,取下一行):非 JSON 对象;或该上游负责、本次走查需要的链字段
       缺任一 / 超 validate_context 长度上限。生成侧不校验输出字段的存在与长度,
       残缺行若被选中会让下游模块恒 422(非 409,客户端不会自愈)——宁可 409 重生成。

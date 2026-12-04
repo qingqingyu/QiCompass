@@ -10,11 +10,12 @@ iOS 各写一遍——本脚本拦这两类漂移。iOS 自 D4 B1 S4(2026-12-04)
 比对规则:
   1. 合盘 / 每日 context 字段:REQUIRED_FIELDS[module] ⊆ 组装器输出键(缺失 = FAIL);
      同时比对 promo builder 的输出键。组装器多出的字段只 WARN(允许展示用扩展字段)
-  2. v1 module ID 集合:backend PROMPT_VERSIONS(m*) = iOS ModuleDefinitions = promo v1_chain(不相等 = FAIL)
-  3. v1 链式字段:REQUIRED_FIELDS(m*) 减固定集(chart/structure_fingerprint/
-     M4/M5 用户输入)= iOS ModuleID.requiredChainFields(不相等 = FAIL)。
-     背景(2026-09-25 真机 m1 必 422 事故):链式字段由 iOS 从上游模块输出
-     提取后注入 context,此前规则 1 显式跳过 v1 模块 → 清单漂移无人拦截。
+  2. 章节模块 ID 集合:backend PROMPT_VERSIONS(m*) = iOS ModuleDefinitions(生成区,
+     `tools/gen_swift_contracts.py --check` 重跑无 diff)= promo v1_chain(不相等 = FAIL)
+  3. 章节链式字段:REQUIRED_FIELDS(m*) 减固定集(chart/structure_fingerprint/
+     M4/M5 用户输入);iOS `ModuleID.requiredChainFields` 在生成区,由规则 2 的 --check
+     保证与 backend 相等(D6,2026-12-04;此前为静态解析 Swift 比对)。
+     背景(2026-09-25 真机 m1 必 422 事故):链式字段清单漂移曾无人拦截。
 
 用法:
     python3 tools/check_prompt_sync.py          # 在 repo 根执行
@@ -49,14 +50,8 @@ ensure_backend_python()
 from app.ai.prompts import PROMPT_VERSIONS, REQUIRED_FIELDS  # noqa: E402
 from app.context_assembler import compat_context, compute_chart, daily_context  # noqa: E402
 from app.models.bazi import BaziCalculateRequest  # noqa: E402
-
-# ---------- 提取器 ----------
-
-def _slice(text: str, start: str, end: str | None) -> str:
-    i = text.index(start)
-    j = text.index(end) if end else len(text)
-    return text[i:j]
-
+# gen_swift_contracts 是纯 stdlib 模块(tools/ 已在 sys.path),import 它不触发 venv 切换
+from gen_swift_contracts import CHAIN_FIXED, check_via_subprocess  # noqa: E402
 
 # 组装器自检用盘(与 promo_runtime_keys 同两张盘:确定性引擎,同盘同输出)
 _BIRTH_A = BaziCalculateRequest(
@@ -151,40 +146,6 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
     }
 
 
-def ios_v1_modules() -> set[str]:
-    text = (ROOT / "ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift").read_text()
-    return set(re.findall(r'=\s*"(m\d_[a-z_]+)"', text))
-
-
-def ios_chain_fields() -> dict[str, set[str]]:
-    """提取 iOS ModuleID.requiredChainFields(case .mN: return [...])。
-
-    与规则 ③ 配套:backend REQUIRED_FIELDS(m*) 减固定集必须与本清单相等,
-    防 v1 链式字段清单漂移(2026-09-25 m1 真机必 422 的根因类别)。
-    """
-    path = ROOT / "ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift"
-    text = path.read_text()
-    ids = dict(re.findall(r'case (m\d) = "(m\d_[a-z_]+)"', text))
-    # 注意:不能复用 _slice(它的 end 标记从全文找,会命中属性之前的闭括号);
-    # 这里从 start 起找本属性块的闭括号(4 空格缩进),切出 switch 体。
-    start = text.index("var requiredChainFields")
-    end = text.index("\n    }", start)
-    block = text[start:end]
-    fields: dict[str, set[str]] = {}
-    for short, literal in re.findall(r'case \.(m\d):\s*return \[([^\]]*)\]', block):
-        if short not in ids:
-            # 手误防线:switch 里出现 enum 未登记的 case → 显式报错而非
-            # 未捕获 KeyError traceback(top-level 捕 ValueError,exit 2 带清晰消息)
-            raise ValueError(
-                f"ModuleDefinitions.swift: requiredChainFields 出现 case .{short} "
-                f"但 enum 未登记该模块(检查 case 声明)"
-            )
-        fields[ids[short]] = {
-            s.strip().strip('"') for s in literal.split(",") if s.strip()
-        }
-    return fields
-
-
 def promo_v1_modules() -> set[str] | None:
     f = PROMO / "v1_chain.py"
     if not f.exists():
@@ -267,55 +228,34 @@ def main() -> int:
                 print(f"{label} OK   {len(req)} 字段全命中{note}")
 
     print("=" * 64)
-    print("② v1 module ID 集合(三边必须相等)")
+    print("② 章节模块 ID 集合(backend = iOS 生成区 = promo)")
     print("=" * 64)
     backend_v1 = {k for k in PROMPT_VERSIONS if re.match(r"^m\d_", k)}
-    ios_v1 = ios_v1_modules()
     promo_v1 = promo_v1_modules()
+    ios_ok, ios_detail = check_via_subprocess()
 
     print(f"  backend ({len(backend_v1)}): {sorted(backend_v1)}")
-    print(f"  ios     ({len(ios_v1)}): {sorted(ios_v1)}")
     if promo_v1 is not None:
         print(f"  promo   ({len(promo_v1)}): {sorted(promo_v1)}")
-
-    if backend_v1 != ios_v1:
-        failures.append(f"v1 module 不一致 backend↔ios: 仅backend={sorted(backend_v1 - ios_v1)} 仅ios={sorted(ios_v1 - backend_v1)}")
-    if promo_v1 is not None and backend_v1 != promo_v1:
+    if not ios_ok:
+        failures.append(
+            "iOS 生成区(ModuleID / requiredChainFields 等)与 backend 不一致或无法校验"
+            f"(gen_swift_contracts --check):跑 python3 tools/gen_swift_contracts.py 写回;详情:\n{ios_detail}")
+        print("  ios     FAIL 生成区过期 / 无法校验(详情见末尾 FAIL 清单)")
+    else:
+        print("  ios     OK   生成区与 backend 一致(tools/gen_swift_contracts.py --check)")
+    promo_ok = promo_v1 is not None and backend_v1 == promo_v1
+    if promo_v1 is not None and not promo_ok:
         failures.append(f"v1 module 不一致 backend↔promo: 仅backend={sorted(backend_v1 - promo_v1)} 仅promo={sorted(promo_v1 - backend_v1)}")
-    if not failures or all("v1 module" not in f for f in failures):
-        print("  三边一致 ✓" if promo_v1 is not None else "  backend↔ios 一致 ✓(promo SKIP)")
+    if ios_ok and (promo_v1 is None or promo_ok):
+        print("  三边一致 ✓" if promo_ok else "  backend↔ios 一致 ✓(promo SKIP)")
 
     print("=" * 64)
-    print("③ v1 链式字段(backend REQUIRED 减固定集 == iOS requiredChainFields)")
+    print("③ 章节链式字段(backend REQUIRED 减固定集;iOS 侧在生成区,由 ② 的 --check 保证相等)")
     print("=" * 64)
-    fixed = {
-        "chart", "structure_fingerprint",
-        "age", "current_concern", "assets_summary", "preference",
-    }
-    ios_chain = ios_chain_fields()
-    backend_chain = {
-        mod: set(fields) - fixed
-        for mod, fields in REQUIRED_FIELDS.items()
-        if re.match(r"^m\d_", mod)
-    }
-    for mod in sorted(backend_chain):
-        want, got = backend_chain[mod], ios_chain.get(mod)
-        label = f"  {mod:<14}"
-        if got is None:
-            failures.append(f"v1 链式字段 {mod}: iOS requiredChainFields 未登记该模块")
-            print(f"{label} FAIL iOS 缺登记(backend 要求 {sorted(want)})")
-            continue
-        if want != got:
-            failures.append(
-                f"v1 链式字段 {mod} 不一致 backend↔ios: "
-                f"仅backend={sorted(want - got)} 仅ios={sorted(got - want)}"
-            )
-            print(f"{label} FAIL 仅backend={sorted(want - got)} 仅ios={sorted(got - want)}")
-        else:
-            print(f"{label} OK   {sorted(want) if want else '(无链式字段)'}")
-    for mod in sorted(set(ios_chain) - set(backend_chain)):
-        failures.append(f"v1 链式字段 {mod}: iOS requiredChainFields 多出 backend 未要求的模块")
-        print(f"  {mod:<14} FAIL iOS 多出登记")
+    for mod in sorted(k for k in REQUIRED_FIELDS if re.match(r"^m\d_", k)):
+        want = sorted(set(REQUIRED_FIELDS[mod]) - CHAIN_FIXED)
+        print(f"  {mod:<14} {'OK  ' if ios_ok else 'FAIL'}  {want if want else '(无链式字段)'}")
 
     return _finish(failures, warnings)
 

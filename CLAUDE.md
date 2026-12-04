@@ -27,7 +27,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### 统一检查入口（2026-12-02，TASK-30.3）
 
-- **提交前跑 `python3 tools/check.py`**：按改动文件自动跑该跑的检查（默认对比 origin/main 的 merge-base + 工作区暂存/未暂存/未跟踪；`--all` 全量、`--list` 看映射、`--base <ref>` 指定基准；状态 PASS / FAIL / NOT-RUN / MANUAL，有 FAIL 或 NOT-RUN 退出码 1）。下面各条守护栏是它的执行依据，**改守护栏规则时要同步改 `tools/check.py` 的映射表**。两条纯流程规则不映射：构建只用 `npm run build`（已内嵌在 site-build 检查的执行方式里）；动 UI 前必读 `DESIGN.md`（无法自动判定）。MANUAL 项（evalkit 真实 run / Xcode 测试 / Swift 字面量字体重建）仍须人工做。
+- **提交前跑 `python3 tools/check.py`**：按改动文件自动跑该跑的检查（默认对比 origin/main 的 merge-base + 工作区暂存/未暂存/未跟踪；`--all` 全量、`--list` 看映射、`--base <ref>` 指定基准；状态 PASS / FAIL / NOT-RUN / MANUAL，有 FAIL 或 NOT-RUN 退出码 1）。下面各条守护栏是它的执行依据，**改守护栏规则时要同步改 `tools/check.py` 的映射表**。两条纯流程规则不映射：构建只用 `npm run build`（已内嵌在 site-build 检查的执行方式里）；动 UI 前必读 `DESIGN.md`（无法自动判定）。MANUAL 项（evalkit 真实 run / Xcode 测试 / Swift 字面量字体重建）仍须人工做。**iOS 常量生成区**（D6，2026-12-04）：`BaziTerms.swift` / `EntitlementDTOs.swift` / `ModuleDefinitions.swift` 的 `// BEGIN GENERATED` 区由 `python3 tools/gen_swift_contracts.py` 从后端单一来源写回——改了后端术语表 / SKU 表 / 模块清单或链式字段后跑它写回；`tools/check.py` 的 `swift-contracts` 项（`--check` 无 diff）拦截手改生成区与忘记写回，区外一个字节不动。
 
 ### 八字计算必须确定性
 
@@ -46,6 +46,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### prompt 一致性（2026-08-14 拍板；2026-12-04 D4 B1 S4 改单边）
 
 - prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`）都只是消费者。`tmp/` 整体 gitignore，只白名单放行 `tmp/promo-site/`、`tmp/app-store-launch/`、`tmp/social-seeding/` 三个目录（D3，2026-12-04；`tools/tests/test_check.py::test_tmp_gitignore_whitelist` 锁定），白名单内新建文件正常 `git add`，不必再 `-f`。**上下文字段只有一份实现**：backend `context_assembler.py`（iOS 自 S4 起不再组装 context，`PromptContextBuilder*.swift` 已删）；章节模块（M0–M7，注册表 `family="chapter"`）清单在 backend 与 iOS 各写一遍
+- **iOS `ModuleDefinitions.swift` 的 `ModuleID` case 列表与 `requiredChainFields` 在生成区**（D6，2026-12-04）：由 `tools/gen_swift_contracts.py` 从 `module_registry.MODULES`（family `chapter`）+ `REQUIRED_FIELDS` 写回——**加 / 改章节模块只改后端，再跑 `python3 tools/gen_swift_contracts.py` 写回**（`dependencies` / `displayName` 等仍是手写）；`check_prompt_sync.py` 规则 ②③ 的 iOS 侧 = `--check` 无 diff
 - **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处）、`app/context_assembler.py`（组装器输出键）、iOS `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：① 合盘 / 每日 REQUIRED ⊆ 组装器运行时输出键，并与 promo builder 输出键比对；② 章节模块 ID 集合 backend = iOS = promo；③ v1 链式字段 REQUIRED 减固定集 = iOS `requiredChainFields`；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
@@ -73,15 +74,17 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### 三语模板/术语同步守护栏（2026-10-01，yuyan S2-S7）
 
 - **强制**：动 `backend/app/ai/prompts.py` 或 bump 任何 `PROMPT_VERSIONS`（含 `translate`），新版本模板文件须 **zh / zh-hant / en 三语同步创建**——`backend/tests/test_i18n.py::TestZhHantTemplateFileParity` 锁定（漏一语 → zh-hant 用户版本切换后直接 FileNotFoundError → 500）
-- **强制**：动 `backend/app/engine/term_translations.py` 的 zh-hant 表或 iOS `BaziTerms.swift` 的 zhHant 列任一，必须 `python3 tools/check_term_sync.py` PASS（backend 表经 chart_builder 依赖 pydantic；脚本经 `tools/backend_python.py` 自动切 backend venv——非 venv / 架构不符的解释器会自动重新执行，venv 缺失则显式报错）——①③ 组已升级为 **en/zh-hant 值三相等**（双端任一侧改词即 FAIL）；zh-hant 术语用词以 iOS 人工校对稿为锚（信息不足→信息不足 是有意锁定，勿单侧改 資訊不足）
+- **iOS `BaziTerms.swift` 的术语表在生成区**（D6，2026-12-04）：五行 / 十神 / 日主 / 纳音 / 十二长生 / 神煞 / 合盘枚举 / 干支 / 旺衰 chart 词汇由 `tools/gen_swift_contracts.py` 从后端表写回——**改词只在后端 `term_translations.py` 改，然后跑 `python3 tools/gen_swift_contracts.py` 写回**（条目上下的注释按条目保留，可手改；手写区——旺衰 UI 词汇 / `pillarPositions` / `xijiMethods` / `romanization`——仍人工维护：后端无表或只有键）。同一条 `check_term_sync.py` 规则 ① = `gen_swift_contracts.py --check` 无 diff
+- **强制**：动 `backend/app/engine/term_translations.py` 的 zh-hant 表或 iOS `BaziTerms.swift` 的 zhHant 列任一，必须 `python3 tools/check_term_sync.py` PASS（backend 表经 chart_builder 依赖 pydantic；脚本经 `tools/backend_python.py` 自动切 backend venv——非 venv / 架构不符的解释器会自动重新执行，venv 缺失则显式报错）——① 组 = 生成区 `--check` 无 diff（**en/zh-hant 值三相等**由此保证：后端改词未写回、或手改了 iOS 生成区，都 FAIL），③ 组只比柱位键集合；zh-hant 术语用词以 iOS 人工校对稿为锚（信息不足→信息不足 是有意锁定，勿单侧改 資訊不足）
 - 翻译端点 `POST /api/interpret/translate`（D10）：译后内容落**目标语言正常生成的缓存键**（`_prepare_prompt_and_key` 共享函数，双端点共用，禁止复制粘贴）；动 iOS 翻译链时 `TranslationFlowTests` 的「译后 M0 fingerprint 驱动 M1 请求」用例是键对齐的回归锚点
 - 全仓语言来源唯一：iOS 只经 `AppLanguage.current` / `currentWire` 取语言（D9）；zh-hant 干支术语连写无空格（`_TERM_JOINERS`），en 拼音空格分隔——加语言时在 `_TERM_JOINERS` / `_UNKNOWN_HOUR_SUFFIXES` / `_match_language` 三处登记
 
 ### SKU→module 映射同步守护栏（2026-09-30，防漏单 review）
 
+- **iOS `EntitlementDTOs.swift` 的 `AppleProductID` / `EntitlementModule` 常量在生成区**（D6，2026-12-04）：由 `tools/gen_swift_contracts.py` 从 backend `PRODUCT_MODULE_MAP` 写回（常量名由值派生：`deep_analysis.single` → `deepAnalysisSingle`）——**加 SKU 只改后端表，再跑 `python3 tools/gen_swift_contracts.py` 写回**，然后补 `PurchaseManager.swift` 的 switch / restore 集合与 `PaywallViewModel.swift` 配对（这三处手写）；`check_sku_sync.py` 规则 ⓪ = `--check` 无 diff
 - **强制**：动了以下任一，必须 `python3 tools/check_sku_sync.py` 且 PASS 才算完成——backend `app/models/entitlement.py`（`PRODUCT_MODULE_MAP` / `ProductId` / `EntitlementModule`）、iOS `PurchaseManager.swift`（`module(forProductID:)` switch / restore `productIds` 集合）、`EntitlementDTOs.swift`（`AppleProductID` / `EntitlementModule` 常量）、`PaywallViewModel.swift`（`PaywallModule` 的 `productId` / `entitlementModule` 配对）
 - 为什么拦：同一 SKU 双端 module 值不同 → 客户端 guard 放行 → 后端 403 `ENTITLEMENT_ERROR` → 客户端当终态 `finish()` 销毁已付款消耗型交易（不可逆资损）。加新 SKU 只加一边不致命（502 非终态 / 返 nil 跳过）但同样算漂移
-- 脚本纯 stdlib 静态解析（不 import backend，无 venv 也能跑）；不接 GitHub Actions，拦截靠本规则
+- 规则 ①–⑤ 纯 stdlib 静态解析；规则 ⓪ 经 `gen_swift_contracts.py --check` 要 backend venv（缺失显式 FAIL，不静默 PASS）；不接 GitHub Actions，拦截靠本规则
 
 ### 官网内容守护栏(2026-11-25,官网 S02)
 
@@ -112,7 +115,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - **背景**：context_token 是「客户端组装 context」时代的防伪配套（买一次盘给任意命盘生成付费内容 / 伪造原文投毒共享缓存键）。D4 B1 起客户端只发出生信息，服务端重算命盘并核对 `content_hash`——**hash 即绑定**，签发 / 验签 / 重签 / 双轨开关整体删除（`context_binding.py`、`translate_chain.py`、`CONTEXT_ASSEMBLY_MODE`、iOS 重签机制与 token 字段）
 - **强制**：动了以下任一，必须 `python3 tools/check.py` 的 `context-assembly` 项全绿才算完成（= `tests/test_context_assembler.py` + `tests/test_interpret_server_context.py` + `tests/test_translate_birth_chain.py` 链翻译真实流程）——backend `app/context_assembler.py`、`app/api/interpret/`（路由包；birth 路径的链字段选行与翻译源链重建在 `server_context.py`）、`app/api/{bazi,compatibility,daily_fortune,daily_ask}.py`（排盘 / 合盘 / 每日端点只跑确定性引擎、不再对账 token——伪 chart_payload 只骗到自己的定性卡片，付费解读一律从出生信息重算）、`app/module_registry.py`、`app/models/interpret.py`（`birth_shape_check`）、`backend/tests/fixtures/ios_context_mirror.py`（parity 测试的手写 iOS 镜像，不 import 组装器；iOS 侧组装代码已删，合盘 `city_a/b` 半球词等展示串的 iOS 口径只保留在这份镜像里）
-- **硬约束，均有测试锁**：①客户端发什么都进不了 prompt——hash 不符 422；链字段只取**目标语言**同 content_hash 的缓存行，非 M0 上游行须能由「已核验上游字段 + 盘」按行自身版本重渲染对键（注入键上的行不被选中）；上游行**产出不全**（缺本次走查需要的链字段——v1 输出契约只保证「JSON 对象」，拦不住缺 key）或字段超 `validate_context` 长度上限的，**整行**剪枝 → 409 重生成（不放行成 422，422 不是「让手机重生成」的信号）；②同一张盘服务端组装与手写 iOS 镜像渲染出逐字节相同的 prompt / 同一缓存键（`test_compat_prompt_bytes_equal_ios_assembly` / `test_daily_prompt_bytes_equal_ios_assembly` 锁三语）；③翻译原文防伪 = 按**源语言**重建源链后做完整源键精确核验（prompt_hash / parent_hash / user_input_hash 三维全比）——M0 译文的结构指纹是译后文本，源链的根从源语言 M0 行枚举（`_source_chain_fingerprints`，新→旧、封顶 `_MAX_SOURCE_ROOTS=16` 并留痕——防「反复重生成 M0 攒根 → 每次翻译把全部根各重建一遍」的 CPU 放大），请求回传的目标语言指纹只用于目标侧组装；注入键上的行 / M4-M5 换输入生成的行都译不进真实链
+- **硬约束，均有测试锁**：①客户端发什么都进不了 prompt——hash 不符 422；链字段只取**目标语言**同 content_hash 的缓存行，非 M0 上游行须是**现役 prompt 版本**且能由「已核验上游字段 + 盘」按现役模板重渲染对键（旧版本行 / 注入键上的行不被选中）；上游行**产出不全**（缺本次走查需要的链字段——v1 输出契约只保证「JSON 对象」，拦不住缺 key）或字段超 `validate_context` 长度上限的，**整行**剪枝 → 409 重生成（不放行成 422，422 不是「让手机重生成」的信号）；②同一张盘服务端组装与手写 iOS 镜像渲染出逐字节相同的 prompt / 同一缓存键（`test_compat_prompt_bytes_equal_ios_assembly` / `test_daily_prompt_bytes_equal_ios_assembly` 锁三语）；③翻译原文防伪 = 按**源语言**重建源链后做完整源键精确核验（prompt_hash / parent_hash / user_input_hash 三维全比）——M0 译文的结构指纹是译后文本，源链的根从源语言 M0 行枚举（`_source_chain_fingerprints`，新→旧、封顶 `_MAX_SOURCE_ROOTS=16` 并留痕——防「反复重生成 M0 攒根 → 每次翻译把全部根各重建一遍」的 CPU 放大），请求回传的目标语言指纹只用于目标侧组装；注入键上的行 / M4-M5 换输入生成的行都译不进真实链
 - **409 STALE_SOURCE = 让手机重生成**（D4b）：目标语言上游行缺失、中段换模型重生的变体分叉（每级只取最新合规行，不回溯——旧客户端路径的链回溯与渲染预算已随路径退役）、chart 逐年漂移后旧链行对不上键，都 409；iOS 上游章从 M0 重起链（每条用户发起的链一次，回炉章本地不扣次）
 - 合盘 `city` 展示串 iOS 侧是「半球词 + `%.2f` 经度」且随语言本地化，服务端在产地选词（`_city_display`），`translate_context` 对 city 不翻译；时辰未知盘（含日柱歧义盘）不可用于合盘（422）；每日端点 `daily_fortune` 与问事 `daily_ask` 都从出生信息重算（`daily_context` 同一份）
 - 免费滥用护栏不变：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 / 付费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，缓存命中不计）；存量用合成 hash 的行为测试经 `tests/fixtures/legacy_birth.py` 垫片改写成 birth 形态过 schema（仅测试环境）
