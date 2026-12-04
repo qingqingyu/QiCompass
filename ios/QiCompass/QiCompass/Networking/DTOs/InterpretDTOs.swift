@@ -7,13 +7,17 @@ import Foundation
 /// 注意:promptVersion 不在 Request 中(必须来自后端 config.PROMPT_VERSIONS,
 /// 禁止客户端决定)。
 ///
-/// Stage 7b 扩展:加 v1 prompt 系统链式调用字段(parentFingerprint)+ 按需模块
-/// 用户输入(m4Age/m4CurrentConcern/m5AssetsSummary/m5Preference)。默认 nil;
-/// 非 v1 模块(compatibility_free/paid、daily_fortune)不传这些字段。
+/// D4 B1(2026-12-03 拍板):prompt 上下文改由**服务端**从出生信息重算命盘后组装——
+/// 客户端只发 `birth`(与 /api/bazi/calculate 同一 schema),后端核对重算 hash 与
+/// content_hash 相等即绑定,不再有 context / context_token;v1 章节链字段由后端从
+/// 自己的缓存行取,客户端只回传 `parentFingerprint` 作链选择提示(找不到 → 409,
+/// 客户端从 M0 重新生成)。
 struct InterpretRequest: Codable, Sendable {
     let contentHash: String
     let module: String
-    let context: [String: AnyCodableJSON]
+    /// 本命盘出生信息(v1 / daily_fortune;合盘 = A 盘)。从存档 ChartSnapshot 重建
+    /// (ChartSnapshotStore.birthRequest),原料缺失的老快照在调用方拦下要求重排盘。
+    let birth: BaziCalculateRequest
     let targetDate: Date?
     let question: AnyCodableJSON?
     /// M3 新增:付费 module(`*_paid`)必填,免费 module 可选。
@@ -21,8 +25,8 @@ struct InterpretRequest: Codable, Sendable {
     let userLocalId: String?
 
     // v1 prompt 系统链式调用字段(Stage 7b 引入)
-    /// M0 产出的 structure_fingerprint;M1-M7 必填(M0 自身不需要)。
-    /// 用于链式调用缓存隔离 parent_hash 维度。老 module 留 nil。
+    /// M0 产出的 structure_fingerprint;M1-M7 必填(M0 自身不需要)。后端按它在自己
+    /// 的缓存里挑同一条链的 M0 行(D4b:找不到 → 409 STALE_SOURCE)。
     let parentFingerprint: String?
     /// M4 健康模块必填:年龄。仅 m4_health module 用。
     let m4Age: Int?
@@ -32,14 +36,20 @@ struct InterpretRequest: Codable, Sendable {
     let m5AssetsSummary: String?
     /// M5 财富模块必填:偏好(保守/平衡/进攻)。
     let m5Preference: String?
-    /// context_token(2026-10-07 P0 收口):排盘/合盘/每日端点签发,一刀切
-    /// 强制(免费+付费);缺 token → 后端 403 CONTEXT_TOKEN_REQUIRED。
-    let contextToken: String?
+
+    // 合盘(compatibility_* 模块)
+    /// 合盘 B 盘出生信息。
+    let birthB: BaziCalculateRequest?
+    /// 合盘语境(general / marriage / business)。
+    let compatContext: String?
+    /// 两人称呼(用户输入,A 恒「你/you」,B 为对方 alias/兜底名)。
+    let nameA: String?
+    let nameB: String?
 
     enum CodingKeys: String, CodingKey {
         case contentHash = "content_hash"
         case module
-        case context
+        case birth
         case targetDate = "target_date"
         case question
         case userLocalId = "user_local_id"
@@ -48,27 +58,34 @@ struct InterpretRequest: Codable, Sendable {
         case m4CurrentConcern = "m4_current_concern"
         case m5AssetsSummary = "m5_assets_summary"
         case m5Preference = "m5_preference"
-        case contextToken = "context_token"
+        case birthB = "birth_b"
+        case compatContext = "compat_context"
+        case nameA = "name_a"
+        case nameB = "name_b"
     }
 
     init(
         contentHash: String,
         module: String,
-        context: [String: AnyCodableJSON],
+        birth: BaziCalculateRequest,
         targetDate: Date? = nil,
         question: AnyCodableJSON? = nil,
         userLocalId: String? = nil,
-        // v1 prompt 系统链式调用字段(默认 nil 向后兼容老 module 调用)
+        // v1 prompt 系统链式调用字段(默认 nil 向后兼容非 v1 模块调用)
         parentFingerprint: String? = nil,
         m4Age: Int? = nil,
         m4CurrentConcern: String? = nil,
         m5AssetsSummary: String? = nil,
         m5Preference: String? = nil,
-        contextToken: String? = nil
+        // 合盘专属
+        birthB: BaziCalculateRequest? = nil,
+        compatContext: String? = nil,
+        nameA: String? = nil,
+        nameB: String? = nil
     ) {
         self.contentHash = contentHash
         self.module = module
-        self.context = context
+        self.birth = birth
         self.targetDate = targetDate
         self.question = question
         self.userLocalId = userLocalId
@@ -77,14 +94,17 @@ struct InterpretRequest: Codable, Sendable {
         self.m4CurrentConcern = m4CurrentConcern
         self.m5AssetsSummary = m5AssetsSummary
         self.m5Preference = m5Preference
-        self.contextToken = contextToken
+        self.birthB = birthB
+        self.compatContext = compatContext
+        self.nameA = nameA
+        self.nameB = nameB
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         contentHash = try container.decode(String.self, forKey: .contentHash)
         module = try container.decode(String.self, forKey: .module)
-        context = try container.decode([String: AnyCodableJSON].self, forKey: .context)
+        birth = try container.decode(BaziCalculateRequest.self, forKey: .birth)
         if let targetDateString = try container.decodeIfPresent(String.self, forKey: .targetDate) {
             guard let parsed = Self.parseTargetDate(targetDateString) else {
                 throw DecodingError.dataCorruptedError(
@@ -99,20 +119,23 @@ struct InterpretRequest: Codable, Sendable {
         }
         question = try container.decodeIfPresent(AnyCodableJSON.self, forKey: .question)
         userLocalId = try container.decodeIfPresent(String.self, forKey: .userLocalId)
-        // v1 字段(向后兼容:老 response 不含这些 key,decodeIfPresent 返 nil)
+        // 可选字段(decodeIfPresent:缺 key 返 nil)
         parentFingerprint = try container.decodeIfPresent(String.self, forKey: .parentFingerprint)
         m4Age = try container.decodeIfPresent(Int.self, forKey: .m4Age)
         m4CurrentConcern = try container.decodeIfPresent(String.self, forKey: .m4CurrentConcern)
         m5AssetsSummary = try container.decodeIfPresent(String.self, forKey: .m5AssetsSummary)
         m5Preference = try container.decodeIfPresent(String.self, forKey: .m5Preference)
-        contextToken = try container.decodeIfPresent(String.self, forKey: .contextToken)
+        birthB = try container.decodeIfPresent(BaziCalculateRequest.self, forKey: .birthB)
+        compatContext = try container.decodeIfPresent(String.self, forKey: .compatContext)
+        nameA = try container.decodeIfPresent(String.self, forKey: .nameA)
+        nameB = try container.decodeIfPresent(String.self, forKey: .nameB)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(contentHash, forKey: .contentHash)
         try container.encode(module, forKey: .module)
-        try container.encode(context, forKey: .context)
+        try container.encode(birth, forKey: .birth)
         if let targetDate {
             try container.encode(Self.formatTargetDate(targetDate), forKey: .targetDate)
         } else {
@@ -120,13 +143,16 @@ struct InterpretRequest: Codable, Sendable {
         }
         try container.encodeIfPresent(question, forKey: .question)
         try container.encodeIfPresent(userLocalId, forKey: .userLocalId)
-        // v1 字段:nil 不编码(后端 model_validator 按 None 处理,默认空校验通过)
+        // 可选字段:nil 不编码(后端 model_validator 按 None 处理,默认空校验通过)
         try container.encodeIfPresent(parentFingerprint, forKey: .parentFingerprint)
         try container.encodeIfPresent(m4Age, forKey: .m4Age)
         try container.encodeIfPresent(m4CurrentConcern, forKey: .m4CurrentConcern)
         try container.encodeIfPresent(m5AssetsSummary, forKey: .m5AssetsSummary)
         try container.encodeIfPresent(m5Preference, forKey: .m5Preference)
-        try container.encodeIfPresent(contextToken, forKey: .contextToken)
+        try container.encodeIfPresent(birthB, forKey: .birthB)
+        try container.encodeIfPresent(compatContext, forKey: .compatContext)
+        try container.encodeIfPresent(nameA, forKey: .nameA)
+        try container.encodeIfPresent(nameB, forKey: .nameB)
     }
 
     private static func formatTargetDate(_ date: Date) -> String {
@@ -221,8 +247,9 @@ struct InterpretResponse: Codable, Sendable {
 /// 时会发的那份」由 DeepAnalysisOrchestrator/CompatibilityOrchestrator 的
 /// 共享请求构建器保证)。
 struct TranslateRequest: Sendable {
-    /// 目标语言请求 /api/interpret 时会发的那份完整请求(含 context /
-    /// parent_fingerprint / m4_* / m5_*——缓存键对齐的前提)。
+    /// 目标语言请求 /api/interpret 时会发的那份完整请求(含 birth /
+    /// parent_fingerprint / m4_* / m5_*——缓存键对齐的前提:服务端按同一份出生信息
+    /// 组装目标语言 context)。
     let base: InterpretRequest
     /// 原文语言(客户端 SwiftData 缓存行的 language)。
     let sourceLanguage: String

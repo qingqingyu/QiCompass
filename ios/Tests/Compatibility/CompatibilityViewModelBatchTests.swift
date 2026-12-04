@@ -2269,6 +2269,41 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         await drainDetailBackgroundTasks()
     }
 
+    /// D4 B1:任一盘存档缺出生信息原料(早于 3695b6a 的老快照,无
+    /// archived_birth_datetime)→ 自动生成链落「请重新排盘」态;它不是 token
+    /// 失效——零 interpret 请求、不清合盘快照 token(清了只会让下次打开白白
+    /// 重算一对)。鉴别:修复前 BirthRequestError 与 403 同走 clearContextToken。
+    func test出生信息缺料_落重新排盘态_不清快照token() async throws {
+        let summary = try makeAutoGenFixture(tag: "birthMissing")
+        // B 盘剥掉 archived_birth_datetime(upsert 注入存档 payload 的键)
+        let chartB = try XCTUnwrap(vm.archivedCharts.last)
+        let stored = try XCTUnwrap(chartStore.get(contentHash: chartB.snapshotHash))
+        var root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: stored.payload) as? [String: Any])
+        XCTAssertNotNil(
+            root.removeValue(forKey: "archived_birth_datetime"), "前置:新档确有该字段")
+        stored.payload = try JSONSerialization.data(withJSONObject: root)
+        // 合盘快照带 token:缺料时它必须原样保留
+        let compatSnapshot = try XCTUnwrap(
+            compatibilityStore.get(compatibilityHash: summary.compatibilityHash))
+        compatSnapshot.contextToken = "v1.seed-token"
+        try container.mainContext.save()
+
+        vm.openDetail(summary)
+        let expired = await waitForInterpretState { state in
+            if case .contextTokenExpired = state { return true }
+            return false
+        }
+        XCTAssertTrue(expired, "出生信息缺料必须落「重新排盘」态，实际:\(vm.state)")
+        XCTAssertTrue(
+            apiClient.recordedInterpretRequests.isEmpty,
+            "缺料请求不得发出(后端无法重算绑定)")
+        let tokenAfter = try compatibilityStore.get(
+            compatibilityHash: summary.compatibilityHash)?.contextToken
+        XCTAssertEqual(tokenAfter, "v1.seed-token", "缺料不是 token 失效:不得清合盘快照 token")
+        await drainDetailBackgroundTasks()
+    }
+
     /// 🟠#2:引擎规则门——重算失败(离线)时不得起自动生成(旧标签会随
     /// prompt 写进正文并落双层缓存,重算成功后正文滞后 24h 与评估卡矛盾);
     /// 门未过在 .idle 形态下显式失败给重试入口(不写失败 =「推演中」死转圈)。
@@ -2468,17 +2503,11 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertTrue(ok, "重算过门后购买回调必须落地生成，实际:\(vm.state)")
         XCTAssertEqual(apiClient.recordedInterpretRequests.count, 1, "恰好一次 interpret 请求")
         if let req = apiClient.recordedInterpretRequests.first {
-            let contextJSON = try String(
-                decoding: JSONEncoder().encode(req.context), as: UTF8.self
-            )
-            XCTAssertTrue(
-                contextJSON.contains("互补佳"),
-                "prompt 必须携带重算后的新标签，实际:\(contextJSON)"
-            )
-            XCTAssertFalse(
-                contextJSON.contains("旧版五行"),
-                "旧标签不得进已购生成 prompt，实际:\(contextJSON)"
-            )
+            // D4 B1:标签由服务端从两盘出生信息重算(引擎确定性),客户端不再组装 prompt——
+            // 这里锁「请求携带两盘出生信息 + 语境」,标签正确性由后端 test_context_assembler 锁定
+            XCTAssertNotNil(req.birthB, "合盘请求须携带 B 盘出生信息")
+            XCTAssertNotNil(req.compatContext, "合盘请求须携带语境")
+            XCTAssertFalse(req.contentHash.isEmpty, "content_hash = 重算后的 compatibility_hash")
         }
         XCTAssertEqual(vm.remainingReads, readsBefore - 1, "购买回调生成消耗 1 次全局池配额")
         await drainDetailBackgroundTasks()
@@ -2565,17 +2594,11 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         )
         // 放行链生成的 prompt 必须携带重算后的服务端标签(镜像 gateP2 断言)
         if let req = apiClient.recordedInterpretRequests.first {
-            let contextJSON = try String(
-                decoding: JSONEncoder().encode(req.context), as: UTF8.self
-            )
-            XCTAssertTrue(
-                contextJSON.contains("倒挂新版五行"),
-                "版本落后放行时 prompt 必须携带重算后的服务端当前标签(state 已原位刷新)，实际:\(contextJSON)"
-            )
-            XCTAssertFalse(
-                contextJSON.contains("旧版五行"),
-                "旧本地标签不得进放行链 prompt，实际:\(contextJSON)"
-            )
+            // D4 B1:标签由服务端从两盘出生信息重算(引擎确定性),客户端不再组装 prompt——
+            // 这里锁「请求携带两盘出生信息 + 语境」,标签正确性由后端 test_context_assembler 锁定
+            XCTAssertNotNil(req.birthB, "合盘请求须携带 B 盘出生信息")
+            XCTAssertNotNil(req.compatContext, "合盘请求须携带语境")
+            XCTAssertFalse(req.contentHash.isEmpty, "content_hash = 重算后的 compatibility_hash")
         }
         // 评估卡同样随重算原位刷新(卡与正文同源,不再 24h 错配)
         if case .detail(_, let response, _) = vm.state {
@@ -2736,17 +2759,11 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertTrue(ok, "网络恢复后重试必须自愈过门生成，实际:\(vm.state)")
         XCTAssertEqual(apiClient.recordedInterpretRequests.count, 1, "恰好一次 interpret 请求")
         if let req = apiClient.recordedInterpretRequests.first {
-            let contextJSON = try String(
-                decoding: JSONEncoder().encode(req.context), as: UTF8.self
-            )
-            XCTAssertTrue(
-                contextJSON.contains("互补佳"),
-                "重试生成必须携带重算后的新标签，实际:\(contextJSON)"
-            )
-            XCTAssertFalse(
-                contextJSON.contains("旧版五行"),
-                "旧标签不得进重试生成 prompt，实际:\(contextJSON)"
-            )
+            // D4 B1:标签由服务端从两盘出生信息重算(引擎确定性),客户端不再组装 prompt——
+            // 这里锁「请求携带两盘出生信息 + 语境」,标签正确性由后端 test_context_assembler 锁定
+            XCTAssertNotNil(req.birthB, "合盘请求须携带 B 盘出生信息")
+            XCTAssertNotNil(req.compatContext, "合盘请求须携带语境")
+            XCTAssertFalse(req.contentHash.isEmpty, "content_hash = 重算后的 compatibility_hash")
         }
         XCTAssertEqual(vm.remainingReads, readsBefore - 1, "重试生成消耗 1 次全局池配额(非豁免来源)")
         await drainDetailBackgroundTasks()

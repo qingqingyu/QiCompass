@@ -119,7 +119,8 @@ final class DailyFortuneViewModel {
     /// onAppear 全量管线,此值只服务「本会话内失败后挂起重发」)。
     private var lastInterpretHash: String?
 
-    /// 当前展示用的 chartPayload(在阶段 1 后缓存,阶段 2 复用)
+    /// 当前展示用的 chartPayload(阶段 1 后缓存;D4 B1 起阶段 2 解读不再用它组装
+    /// context——只作「阶段 1 已完成」前置判据,并供每日问事 daily_ask 复用)
     private var cachedChartPayload: ChartPayloadDTO?
 
     /// S4c 问事窗只读暴露:Live 作答组装(buildDailyFortune 同款入参)。
@@ -308,7 +309,7 @@ final class DailyFortuneViewModel {
             AppLogger.app.error("op=dailyFortune.generateInterpretation invalid_state state=\(String(describing: self.state), privacy: .public)")
             return
         }
-        guard let chartPayload = cachedChartPayload else {
+        guard cachedChartPayload != nil else {
             // chartPayload 缺失(runFullPipeline 离线兜底路径解档失败会留 nil)
             // → 显式报错,不静默返回(2026-09-28 S02:UI 小注不再露原文,补日志保可见性)
             AppLogger.app.error("op=dailyFortune.generateInterpretation chartPayload_missing hash=\(hash, privacy: .public)")
@@ -340,8 +341,6 @@ final class DailyFortuneViewModel {
             do {
                 let resp = try await orchestrator.runInterpretation(
                     chartHash: hash,
-                    chartPayload: chartPayload,
-                    dailyResponse: response,
                     businessDate: businessDate,
                 )
                 if !Task.isCancelled, pipelineGeneration == generation {
@@ -406,6 +405,18 @@ final class DailyFortuneViewModel {
                     // 同时清 daily 快照的失效 token(外评 #5):快照复用判据只看
                     // 「token 非空」,坏 token 不清会让重新排盘后的当天每次进入都
                     // 复用它再 403;清空落回「无 token 视同 miss」重签路径自愈。
+                    // 出生信息缺料(D4 B1,早于 3695b6a 的老快照)同走「重新排盘」
+                    // 出口,但它不是 token 失效——不清快照 token(清了只会触发
+                    // 无谓重签),也不排静默重试(重试必再缺料)。
+                    if error is ChartSnapshotStore.BirthRequestError {
+                        isSilentRetrying = false
+                        state = .ready(
+                            response,
+                            .contextTokenExpired,
+                            businessDate,
+                        )
+                        return
+                    }
                     if APIError.isContextTokenError(error) {
                         do {
                             try dailyStore.clearContextToken(

@@ -254,25 +254,21 @@ final class DeepAnalysisOrchestrator {
     /// 页内表单(ChapterReadingInputForm)收集后传入。
     ///
     /// - Parameters:
-    ///   - response:排盘响应(必须含 meta / tenGodWeights / usefulGodCandidates,
-    ///     即 Stage 1+ 后端完整 schema;gender 从 response.meta.gender 取,
-    ///     不再依赖 request 参数,与 backend chart_builder.build_v1_chart() 一致)
+    ///   - response:排盘响应(D4 B1 起只取 contentHash——命盘由后端从存档出生
+    ///     信息重算,客户端不再读 response 字段组装 chart JSON)
     ///   - module:v1 module 名(m0_structure ~ m7_manual)
     ///   - parentFingerprint:M0 输出的 structure_fingerprint;M1-M7 必填,M0 传 nil
     ///   - m4Input:M4 健康模块用户输入(age + concern);仅 m4_health 传非 nil
     ///   - m5Input:M5 财富模块用户输入(assets + preference);仅 m5_wealth 传非 nil
-    ///   - chainFields:本模块必带的链式字段(main_axis/core_loop/innate/…,
-    ///     值为上游模块 JSON 输出的序列化字符串)。VM 从 v1ChainFields 按
-    ///     `ModuleID.requiredChainFields` 取出传入;M0 传空。
-    ///     2026-09-25 接线:此前只发 structure_fingerprint,m1/m2/m5/m6/m7
-    ///     真机必 422"prompt 渲染缺字段"(backend REQUIRED_FIELDS 校验)。
+    ///   - chainFields 已删(D4 B1):链式字段由后端从自己的缓存行取,客户端只回传
+    ///     parentFingerprint 作链选择提示;VM 的 v1ChainFields 仍用于上游守卫与
+    ///     翻译链的 parentFingerprint(译后 M0 指纹),不再进请求体。
     func runV1Module(
         response: BaziResponse,
         module: String,
         parentFingerprint: String? = nil,
         m4Input: (age: Int, concern: String)? = nil,
         m5Input: (assets: String, preference: String)? = nil,
-        chainFields: [String: String] = [:],
         quotaExempt: Bool = false
     ) async throws -> InterpretResponse {
         // P1 #3 修复:入参契约前置校验(对齐 backend Pydantic model_validator)。
@@ -281,8 +277,7 @@ final class DeepAnalysisOrchestrator {
             module: module,
             parentFingerprint: parentFingerprint,
             m4Input: m4Input,
-            m5Input: m5Input,
-            chainFields: chainFields
+            m5Input: m5Input
         )
 
         AppLogger.app.info("deep.runV1Module.start contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) hasParent=\(parentFingerprint != nil, privacy: .public)")
@@ -299,13 +294,12 @@ final class DeepAnalysisOrchestrator {
         try ledger.consume(quotaExempt: quotaExempt, logLabel: "deep.runV1Module")
 
         do {
-            let req = try Self.buildV1Request(
+            let req = try buildV1Request(
                 response: response,
                 module: module,
                 parentFingerprint: parentFingerprint,
                 m4Input: m4Input,
-                m5Input: m5Input,
-                chainFields: chainFields
+                m5Input: m5Input
             )
 
             let resp = try await AppLogger.measure(
@@ -378,9 +372,9 @@ final class DeepAnalysisOrchestrator {
     /// 翻译单个 v1 模块(D10.4,S7):原文 → 目标语言,译文写入目标语言缓存键。
     ///
     /// 与 `runV1Module` 共享 `buildV1Request`(D10.1 缓存键对齐的关键:翻译
-    /// 请求的 context / parent_fingerprint / m4_* / m5_* 与目标语言下正常生成
-    /// 会发的**逐字段相等**——译文落键后任何设备以目标语言请求 /api/interpret
-    /// 都命中这份译文)。
+    /// 请求的 birth / parent_fingerprint / m4_* / m5_* 与目标语言下正常生成
+    /// 会发的**逐字段相等**——服务端按同一份出生信息组装目标语言 context,
+    /// 译文落键后任何设备以目标语言请求 /api/interpret 都命中这份译文)。
     ///
     /// 计费:翻译**不消耗每日次数、不 refund**(D10.1:翻译不另收费;本地
     /// counter 池语义是「生成」配额,翻译绕过)。付费 module 的 entitlement
@@ -394,7 +388,6 @@ final class DeepAnalysisOrchestrator {
         parentFingerprint: String? = nil,
         m4Input: (age: Int, concern: String)? = nil,
         m5Input: (assets: String, preference: String)? = nil,
-        chainFields: [String: String] = [:],
         sourceLanguage: String,
         sourcePromptVersion: Int,
         sourceInterpretation: String
@@ -403,16 +396,14 @@ final class DeepAnalysisOrchestrator {
             module: module,
             parentFingerprint: parentFingerprint,
             m4Input: m4Input,
-            m5Input: m5Input,
-            chainFields: chainFields
+            m5Input: m5Input
         )
-        let req = try Self.buildV1Request(
+        let req = try buildV1Request(
             response: response,
             module: module,
             parentFingerprint: parentFingerprint,
             m4Input: m4Input,
-            m5Input: m5Input,
-            chainFields: chainFields
+            m5Input: m5Input
         )
         let translateReq = TranslateRequest(
             base: req,
@@ -466,38 +457,25 @@ final class DeepAnalysisOrchestrator {
     ///
     /// D10.1「请求体 = 内容按目标语言请求 /api/interpret 时会发的那份」——
     /// 两个消费方跑同一构建器,禁止各自拼装(键漂移 = 译文缓存永不命中且不报错)。
-    /// chart JSON 按 v1 §1 schema(与 backend chart_builder.build_v1_chart 对齐);
-    /// 链式字段只合并不组装(VM 知道依赖图)。
-    private static func buildV1Request(
+    /// D4 B1:不再由客户端组装 context——出生信息从存档快照重建(ChartSnapshotStore
+    /// .birthRequest),后端重算命盘、核对 hash、从自己的缓存行取链式字段;本端只
+    /// 回传 parentFingerprint 作链选择提示。快照缺出生信息原料 → BirthRequestError
+    /// (映射「请重新排盘」态)。
+    private func buildV1Request(
         response: BaziResponse,
         module: String,
         parentFingerprint: String?,
         m4Input: (age: Int, concern: String)?,
-        m5Input: (assets: String, preference: String)?,
-        chainFields: [String: String]
+        m5Input: (assets: String, preference: String)?
     ) throws -> InterpretRequest {
-        let chartJSON = try PromptContextBuilder.buildV1ChartJSON(response: response)
-        var context: [String: AnyCodableJSON] = [
-            "chart": AnyCodableJSON(chartJSON),
-        ]
-        if let parentFingerprint {
-            context["structure_fingerprint"] = AnyCodableJSON(parentFingerprint)
-        }
-        if let m4Input {
-            context["age"] = AnyCodableJSON(m4Input.age)
-            context["current_concern"] = AnyCodableJSON(m4Input.concern)
-        }
-        if let m5Input {
-            context["assets_summary"] = AnyCodableJSON(m5Input.assets)
-            context["preference"] = AnyCodableJSON(m5Input.preference)
-        }
-        for (key, value) in chainFields {
-            context[key] = AnyCodableJSON(value)
+        guard let birth = try chartStore.birthRequest(contentHash: response.contentHash) else {
+            throw ChartSnapshotStore.BirthRequestError.unavailable(
+                contentHash: response.contentHash)
         }
         return InterpretRequest(
             contentHash: response.contentHash,
             module: module,
-            context: context,
+            birth: birth,
             targetDate: nil,
             question: nil,
             userLocalId: UserIdentity.userLocalId,
@@ -505,8 +483,7 @@ final class DeepAnalysisOrchestrator {
             m4Age: m4Input?.age,
             m4CurrentConcern: m4Input?.concern,
             m5AssetsSummary: m5Input?.assets,
-            m5Preference: m5Input?.preference,
-            contextToken: response.contextToken(forModule: module)
+            m5Preference: m5Input?.preference
         )
     }
 
@@ -521,8 +498,7 @@ final class DeepAnalysisOrchestrator {
         module: String,
         parentFingerprint: String?,
         m4Input: (age: Int, concern: String)?,
-        m5Input: (assets: String, preference: String)?,
-        chainFields: [String: String] = [:]
+        m5Input: (assets: String, preference: String)?
     ) throws {
         // parent_fingerprint 契约:M0 不需要,M1-M7 必填
         let isM0 = (module == "m0_structure")
@@ -532,17 +508,7 @@ final class DeepAnalysisOrchestrator {
             )
         }
 
-        // 链式字段契约(2026-09-25 对称补全):本模块必带字段(main_axis 等)
-        // 必须随 chainFields 传入。VM 守卫已拦 .pending,此处是纵深防御——
-        // 防未来非 VM 调用方/守卫回归时白发注定 422 的请求(对齐 P1 #3 前置校验)。
-        if let moduleID = ModuleID(rawValue: module) {
-            let missing = moduleID.requiredChainFields.filter { chainFields[$0] == nil }
-            if !missing.isEmpty {
-                throw DeepAnalysisError.invalidV1ModuleInput(
-                    "module=\(module) 缺链式字段 \(missing.joined(separator: ","))(应随 chainFields 传入，值来自上游模块输出)"
-                )
-            }
-        }
+        // 链式字段不再由客户端发送(D4 B1):后端从自己的缓存行取,此处无可校验。
 
         // M4 入参契约:必须传 m4Input,其他 module 不应传
         let isM4 = (module == "m4_health")

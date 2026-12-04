@@ -121,6 +121,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         guard case .ready(let ready, let interpret) = vm.state else {
@@ -181,6 +183,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             .init(assets: "存款", preference: "保守"), contentHash: response.contentHash
         )
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         // 等 hydrate 起手的读回落地(不能等 !isHydrating:hydrate Task 未启动时
         // 该值本就为 false,会秒过造成假红)
@@ -278,67 +282,9 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         )
     }
 
-    // MARK: - 老盘 token 失效静默重签(附八拍板②,失效期入口)
-
-    /// 章节凭证失效(403,token 本体被拒)→ **403 摄入点**就地静默重排换
-    /// 新 token(一次/盘/会话)并原位重试本章成功——「重新排盘」显错出口
-    /// 在该场景下消失。2026-10-10 入口重定位:原 hydrate 起手入口要求失效
-    /// 态先存在,冷启动密钥轮换(moduleStates 全空)永远够不到;现在首链
-    /// 第一个 403 就地恢复。重签 hash 断言在 store 层(单测见 AddHourFlowTests)。
-    func testChain403_就地静默重签原位重试() async throws {
-        let request = Self.beijingRequest()
-        let response = try await apiClient.calculateBazi(request: request)
-        // 落档排盘入参(拍板②原料;loadArchivedChart 不 upsert,这里模拟既有存档)
-        _ = try chartStore.upsert(response: response, request: request)
-
-        // 重签应答:同 hash 新 token(首链 403 触发时就位,重签才能成功)
-        var fresh = response
-        fresh.contextTokens = ["deep": "nd", "v1": "fresh-v1", "payload": "np"]
-        apiClient.calculateResponder = { _ in fresh }
-        let calculatesBefore = apiClient.recordedCalculateRequests.count
-
-        // interpret:第一次 m0 调用 403(token 被服务端拒),之后恢复成功
-        // (重签后的原位重试必须能走通;对齐 mock 默认 m0 应答,链字段可提取)
-        var interpretCallCount = 0
-        apiClient.interpretResponder = { _ in
-            interpretCallCount += 1
-            if interpretCallCount == 1 {
-                throw APIError.backendError(
-                    code: "CONTEXT_TOKEN_INVALID", message: "token 失效",
-                    requestId: nil)
-            }
-            return InterpretResponse(
-                interpretation: "{\"structure_fingerprint\":\"mock-fp\",\"main_axis\":{},\"core_loop\":{}}",
-                promptVersion: 1,
-                cached: false,
-                generatedAt: .now,
-                provider: "anthropic",
-                model: "mock",
-                language: "zh",
-                translatedFrom: nil)
-        }
-        vm.loadArchivedChart(response: response, request: request)
-
-        let recovered = await waitUntil(timeout: 10) {
-            self.vm.moduleStates[.m0]?.isOk == true
-        }
-        XCTAssertTrue(
-            recovered,
-            "403 → 就地重签 → 原位重试成功，实际:\(vm.moduleStates)"
-        )
-        // 注:上方 seed 的 calculateBazi 也进录制,断言用相对计数
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count, calculatesBefore + 1,
-            "重签恰好一次(一次/盘/会话)"
-        )
-        let m0Requests = apiClient.recordedInterpretRequests
-            .filter { $0.module == "m0_structure" }
-        XCTAssertEqual(m0Requests.count, 2, "403 一次 + 重签后原位重试一次")
-        XCTAssertEqual(
-            m0Requests.last?.contextToken, "fresh-v1",
-            "重试必须携带重签后的 v1 族 token"
-        )
-    }
+    // MARK: - 老盘 token 失效静默重签:已随 D4 B1 退役(深度解析请求不再携带 token,
+    // 服务端按出生信息重算绑定;老快照缺出生信息原料走「重新排盘」出口,见
+    // ChartSnapshotStore.birthRequest)
 
     // MARK: - 断点续跑(2026-09-08:冷启动回填 + 自动续跑守卫)
 
@@ -412,9 +358,12 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
     /// "prompt 渲染缺字段:['main_axis'，'core_loop']"(backend REQUIRED_FIELDS),
     /// 免费预览 M1 卡永远死卡。修复 = runV1Module(chainFields:) 接线。
     /// 修复前本测试必失败(main_axis/core_loop 为 nil)。
-    func testV1ChainSendsRequiredChainFieldsInRequest() async throws {
+    func testV1ChainSendsBirthAndParentFingerprintInRequest() async throws {
+        // D4 B1:链式字段由服务端从自己的缓存行取,客户端只发 birth + parent_fingerprint
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         // 自动起链:M0(mock JSON 含 main_axis/core_loop)→ M1 免费章自动跑
@@ -424,25 +373,251 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         }
         XCTAssertTrue(bothOk, "自动链 M0+M1 必须落定，实际:\(vm.moduleStates)")
 
-        guard let m1Request = apiClient.recordedInterpretRequests.last(where: { $0.module == "m1_talent" }) else {
+        let m0Request = apiClient.recordedInterpretRequests.last(where: { $0.module == "m0_structure" })
+        let m1Request = apiClient.recordedInterpretRequests.last(where: { $0.module == "m1_talent" })
+        XCTAssertNotNil(m0Request)
+        guard let m1Request else {
             return XCTFail("必须发出 m1_talent 请求，实际模块:\(apiClient.recordedInterpretRequests.map(\.module))")
         }
-        XCTAssertNotNil(m1Request.context["chart"], "chart 必带")
+        // birth 与排盘请求同一份输入(服务端据此重算并核对 content_hash)
+        XCTAssertEqual(m0Request?.birth, request, "M0 请求须携带与排盘同一份出生信息")
+        XCTAssertEqual(m1Request.birth, request, "M1 请求须携带与排盘同一份出生信息")
+        XCTAssertEqual(m0Request?.parentFingerprint, nil, "M0 不需要 parent_fingerprint")
         XCTAssertEqual(
-            m1Request.context["structure_fingerprint"]?.value as? String,
-            "mock-fp",
-            "structure_fingerprint 必须随请求发送(链式指纹)"
+            m1Request.parentFingerprint, "mock-fp",
+            "M1 必须回传 M0 的 structure_fingerprint 作链选择提示(D4b:找不到 → 409 从 M0 重生成)"
         )
+        XCTAssertEqual(m1Request.contentHash, response.contentHash)
+    }
+
+    // MARK: - D4 B1 / D4b(2026-12-04 S3 review 补):409 重生成 / 出生信息缺料 / birth 编码
+
+    private static func staleSource() -> APIError {
+        APIError.backendError(
+            code: "STALE_SOURCE",
+            message: "上游章节 m0_structure 的缓存行不存在或不属于当前链",
+            requestId: nil)
+    }
+
+    /// 与 MockAPIClient 默认应答同形(m0 = 可提取链字段的 JSON;其余章 = one_line
+    /// 占位)。注入 interpretResponder 后默认应答不可达,测试自带一份。
+    private static func mockResponse(for req: InterpretRequest) -> InterpretResponse {
+        let interpretation = req.module == ModuleID.m0.rawValue
+            ? "{\"structure_fingerprint\":\"mock-fp\",\"main_axis\":{},\"core_loop\":{}}"
+            : "{\"one_line\":\"mock 章节占位\"}"
+        return InterpretResponse(
+            interpretation: interpretation,
+            promptVersion: 1, cached: false, generatedAt: .now,
+            provider: "anthropic", model: "mock", language: "zh", translatedFrom: nil)
+    }
+
+    private func recordedModules() -> [String] {
+        apiClient.recordedInterpretRequests.map(\.module)
+    }
+
+    /// D4b:M1 收到 409 STALE_SOURCE(服务端缺本链上游缓存行)→ M0 置 .pending、
+    /// 链字段清空、取消当前链后从 M0 重新起链,重启链 M0 → M1 落定;重启恰好一次。
+    func test409StaleSource_上游置pending_重启一次后落定() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+
+        var m1Calls = 0
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m1.rawValue {
+                m1Calls += 1
+                if m1Calls == 1 { throw Self.staleSource() }
+                return Self.mockResponse(for: req)
+            }
+            // m0:默认应答同形(便于断言「重启后 M0 先于 M1 重发」)
+            return Self.mockResponse(for: req)
+        }
+        vm.loadArchivedChart(response: response, request: request)
+
+        let settled = await waitUntil(timeout: 12) {
+            self.vm.moduleStates[.m1]?.isOk == true && !self.vm.isChainRunning
+        }
+        XCTAssertTrue(settled, "重启链必须跑完 M0 → M1，实际:\(vm.moduleStates)")
         XCTAssertEqual(
-            m1Request.context["main_axis"]?.value as? String,
-            "{}",
-            "main_axis 必须从 v1ChainFields 注入 context(M0 dict 序列化字符串)"
-        )
+            recordedModules(), ["m0_structure", "m1_talent", "m0_structure", "m1_talent"],
+            "409 → 取消旧链 → 从 M0 重新起链,各章恰好重发一次")
+        let m1Requests = apiClient.recordedInterpretRequests.filter { $0.module == ModuleID.m1.rawValue }
+        XCTAssertEqual(m1Requests.count, 2)
         XCTAssertEqual(
-            m1Request.context["core_loop"]?.value as? String,
-            "{}",
-            "core_loop 必须从 v1ChainFields 注入 context(M0 dict 序列化字符串)"
-        )
+            m1Requests.last?.parentFingerprint, "mock-fp",
+            "重启链 M1 的 parent_fingerprint 须来自重启后重新生成的 M0")
+        XCTAssertEqual(m1Requests.last?.birth, request, "重启链仍走 birth 路径")
+    }
+
+    /// D4b:服务端持续 409 → 每次用户动作只自动重启一次;重启链再 409 落通用
+    /// .failed(不是「重新排盘」态,也不再第三次起链)。手动重试 = 新的用户动作,
+    /// 重启额度重新计一次。
+    func test409StaleSource_再次409落failed不再重启_手动重试重新计() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m1.rawValue { throw Self.staleSource() }
+            return Self.mockResponse(for: req)
+        }
+        vm.loadArchivedChart(response: response, request: request)
+
+        let failed = await waitUntil(timeout: 12) {
+            if case .failed? = self.vm.moduleStates[.m1] { return !self.vm.isChainRunning }
+            return false
+        }
+        XCTAssertTrue(failed, "重启链再 409 必须落 .failed，实际:\(vm.moduleStates)")
+        XCTAssertEqual(recordedModules(), ["m0_structure", "m1_talent", "m0_structure", "m1_talent"],
+            "自动重启只一次(第三次 409 不得再起链)")
+        XCTAssertEqual(vm.moduleStates[.m0]?.isOk, true, "重启后 M0 已成,保留")
+
+        // 手动重试:新的用户动作 → 重启额度重新计一次(M0 第三次、M1 第三/四次),再 409 仍落 .failed
+        vm.retryV1Module(.m1)
+        // 重试任务异步起跑:先等它真的发出请求,再等重启链落定(m1 此刻已是 .failed,
+        // 不先等请求会把「重试尚未执行」误判成终态)
+        let retried = await waitUntil(timeout: 12) {
+            self.apiClient.recordedInterpretRequests.count >= 5
+        }
+        XCTAssertTrue(retried, "手动重试必须发出 M1 请求")
+        let failedAgain = await waitUntil(timeout: 12) {
+            self.apiClient.recordedInterpretRequests.count >= 7
+                && !self.vm.isChainRunning && self.vm.moduleStates[.m1]?.isOk != true
+        }
+        XCTAssertTrue(failedAgain, "手动重试后再 409 落 .failed，实际:\(vm.moduleStates)")
+        guard case .failed? = vm.moduleStates[.m1] else {
+            return XCTFail("重启额度用尽后的 409 须落通用 .failed，实际:\(String(describing: vm.moduleStates[.m1]))")
+        }
+        XCTAssertEqual(
+            recordedModules(),
+            ["m0_structure", "m1_talent", "m0_structure", "m1_talent",
+             "m1_talent", "m0_structure", "m1_talent"],
+            "手动重试(第 5 次)409 → 重启一次(M0 第 6 / M1 第 7)→ 再 409 不再重启")
+    }
+
+    /// D4b:重启链回炉的章不扣本地次数(服务端清库 / 年漂移非用户过错,镜像
+    /// 版本迁移豁免);首次链照常扣。修复前 M0/M1 重跑会再各扣一次。
+    func test409StaleSource_重启链回炉章不扣本地次数() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+        let readsBefore = counter.remaining()
+
+        var m1Calls = 0
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m1.rawValue {
+                m1Calls += 1
+                if m1Calls == 1 { throw Self.staleSource() }
+            }
+            return Self.mockResponse(for: req)
+        }
+        vm.loadArchivedChart(response: response, request: request)
+
+        let settled = await waitUntil(timeout: 12) {
+            self.vm.moduleStates[.m1]?.isOk == true && !self.vm.isChainRunning
+        }
+        XCTAssertTrue(settled, "实际:\(vm.moduleStates)")
+        XCTAssertEqual(recordedModules().count, 4, "前置:首链 2 次 + 重启链 2 次请求")
+        // 首链:M0 扣 1;M1 首发即 409 失败,账本退款(失败不消耗)→ 净 -1。
+        // 重启链 M0/M1 回炉豁免:再扣即 -3(修复前行为)
+        XCTAssertEqual(
+            counter.remaining(), readsBefore - 1,
+            "仅首链 M0 净扣 1 次(M1 首发失败已退);重启链回炉章豁免(修复前为 -3)")
+    }
+
+    /// D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照,无 archived_birth_datetime)
+    /// → 请求发不出去(零 interpret 请求)、不扣次数、章落「重新排盘」态
+    /// (与 token 失效同一出口);错误映射 UserFacingError.contextTokenExpired。
+    func testBirthUnavailable_章落重新排盘态_零请求不扣次() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+
+        // 老快照形状:剥掉 archived_birth_datetime
+        let stored = try XCTUnwrap(chartStore.get(contentHash: response.contentHash))
+        // archived_birth_datetime 由 upsert 注入**存档 payload**(排盘应答不带)
+        var root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: stored.payload) as? [String: Any])
+        XCTAssertNotNil(root.removeValue(forKey: "archived_birth_datetime"), "前置:新档确有该字段")
+        stored.payload = try JSONSerialization.data(withJSONObject: root)
+        let readsBefore = counter.remaining()
+
+        XCTAssertEqual(
+            UserFacingError.from(
+                ChartSnapshotStore.BirthRequestError.unavailable(contentHash: "h"),
+                stage: .interpret),
+            .contextTokenExpired, "出生信息缺料与 token 失效同一出口")
+
+        vm.loadArchivedChart(response: response, request: request)
+        let expired = await waitUntil(timeout: 10) {
+            if case .contextTokenExpired? = self.vm.moduleStates[.m0] { return !self.vm.isChainRunning }
+            return false
+        }
+        XCTAssertTrue(expired, "M0 须落「重新排盘」态，实际:\(vm.moduleStates)")
+        XCTAssertTrue(apiClient.recordedInterpretRequests.isEmpty, "缺料请求不得发出")
+        XCTAssertEqual(counter.remaining(), readsBefore, "缺料不得扣次数")
+        XCTAssertEqual(
+            apiClient.recordedCalculateRequests.count, 1,
+            "缺料无自动恢复路径:不得触发重签排盘(仅夹具起手那一次)")
+    }
+
+    /// D4 B1:请求体编码——带 birth(与排盘同一 schema),不带 context /
+    /// context_token;非合盘不带 birth_b / compat_context / name_*;target_date
+    /// 为 nil 时编码为 null(后端 `date | None`);往返解码一致。
+    func testInterpretRequestEncoding_birthPath() throws {
+        let birth = Self.beijingRequest()
+        let req = InterpretRequest(
+            contentHash: "h-encode", module: ModuleID.m1.rawValue,
+            birth: birth, userLocalId: "u1", parentFingerprint: "fp")
+
+        let data = try JSONEncoder().encode(req)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let birthJSON = try XCTUnwrap(json["birth"] as? [String: Any])
+        XCTAssertEqual(birthJSON["birth_datetime"] as? String, birth.birthDatetime)
+        XCTAssertEqual(birthJSON["timezone"] as? String, "Asia/Shanghai")
+        XCTAssertEqual(birthJSON["zi_hour_rule"] as? String, birth.ziHourRule)
+        XCTAssertNil(json["context"], "birth 路径不得再带 context(后端二选一,带了 422)")
+        XCTAssertNil(json["context_token"], "birth 路径带 token 即 422")
+        for key in ["birth_b", "compat_context", "name_a", "name_b"] {
+            XCTAssertNil(json[key], "非合盘模块不得携带 \(key)(后端 context_source_exclusive)")
+        }
+        XCTAssertTrue(json["target_date"] is NSNull, "target_date 为 nil 编码为 null,不是缺键")
+        XCTAssertEqual(json["parent_fingerprint"] as? String, "fp")
+
+        let decoded = try JSONDecoder().decode(InterpretRequest.self, from: data)
+        XCTAssertEqual(decoded.birth, birth)
+        XCTAssertEqual(decoded.contentHash, req.contentHash)
+        XCTAssertEqual(decoded.parentFingerprint, "fp")
+        XCTAssertNil(decoded.targetDate)
+        XCTAssertNil(decoded.birthB)
+    }
+
+    /// D4 B1:合盘请求——birth(A)+ birth_b + compat_context + name_a / name_b;
+    /// 每日请求 target_date 编码为 yyyy-MM-dd 字符串并按同格式解码。
+    func testInterpretRequestEncoding_compatAndDailyFields() throws {
+        let birthA = Self.beijingRequest()
+        let compat = InterpretRequest(
+            contentHash: "c-encode", module: "compatibility_free", birth: birthA,
+            userLocalId: "u1", birthB: birthA, compatContext: "marriage",
+            nameA: "你", nameB: "对方")
+        let compatJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(compat)) as? [String: Any])
+        XCTAssertNotNil(compatJSON["birth_b"])
+        XCTAssertEqual(compatJSON["compat_context"] as? String, "marriage")
+        XCTAssertEqual(compatJSON["name_a"] as? String, "你")
+        XCTAssertEqual(compatJSON["name_b"] as? String, "对方")
+        XCTAssertNil(compatJSON["context_token"])
+
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 12))!
+        let daily = InterpretRequest(
+            contentHash: "d-encode", module: "daily_fortune", birth: birthA, targetDate: day)
+        let dailyJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(daily)) as? [String: Any])
+        XCTAssertEqual(dailyJSON["target_date"] as? String, "2026-12-04")
+        let decoded = try JSONDecoder().decode(InterpretRequest.self, from: JSONEncoder().encode(daily))
+        XCTAssertEqual(
+            Calendar.current.dateComponents([.year, .month, .day], from: try XCTUnwrap(decoded.targetDate)),
+            DateComponents(year: 2026, month: 12, day: 4))
     }
 
     /// 回归(2026-09-25):上游输出缺链式字段时,下游必须拦 .pending 不发请求。
@@ -454,6 +629,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
         try seedDeepEntitlement(hash: response.contentHash)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         // M0/M1 落定后,M2 因缺 innate/defensive 被 .pending(m3 无链式字段照跑)
@@ -489,6 +666,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             .init(assets: "存款", preference: "保守"), contentHash: response.contentHash
         )
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let settled = await waitUntil(timeout: 12) {
@@ -527,6 +706,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
                 requestId: nil
             )
         }
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let limited = await waitUntil(timeout: 10) {
@@ -570,6 +751,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         while counter.tryConsume(module: "bazi_deep") {}
         XCTAssertEqual(vm.remainingReads, 0, "前置:本地池必须已耗尽")
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         // 等 hydrate 落定(restore + 探测 + resume 判据都在其中),再断言守卫结果
         _ = await waitUntil(timeout: 8) {
@@ -596,6 +779,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         try seedDeepEntitlement(hash: response.contentHash)
         while counter.tryConsume(module: "bazi_deep") {}
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let settled = await waitUntil(timeout: 10) {
             self.vm.moduleStates[.m0]?.isOk == true
@@ -628,6 +813,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         try seedDeepEntitlement(hash: response.contentHash)
         while counter.tryConsume(module: "bazi_deep") {}
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let m3Ok = await waitUntil(timeout: 10) {
             self.vm.moduleStates[.m3]?.isOk == true
@@ -690,6 +877,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         let reads0 = vm.remainingReads
 
         // load#1:hydrate derive {m0,m1} → 续跑链 M0 attempt#1 失败 → 断链
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let firstFailed = await waitUntil(timeout: 10) {
             if case .failed? = self.vm.moduleStates[.m0] { return true }
@@ -708,6 +897,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         // load#2:同 hash 重入,hydrate 查询清单只含 m0(.failed)——修复前
         // 整集替换把 m1 逐出豁免集;修复后并集保留 → M0 attempt#3 成功后续跑
         // M1 迁移重算,全程零本地消耗
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let m1Ok = await waitUntil(timeout: 12) {
             self.vm.moduleStates[.m1]?.isOk == true
@@ -733,6 +924,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         try seedV1Cache(hash: response.contentHash, module: .m1, text: Self.m1CacheJSON)
         let readsBefore = vm.remainingReads
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let restored = await waitUntil {
@@ -753,6 +946,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         // 重建的 v1ChainFields 续跑
         try seedV1Cache(hash: response.contentHash, module: .m0, text: Self.m0CacheJSON)
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         // 已购盘:M0 回填跳过,M1 续跑生成,M4/M5 停在 needsInput;
@@ -811,6 +1006,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             entitlementStore: entitlementStore
         )
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         slowVM.loadArchivedChart(response: response, request: request)
         // 抓 hydrate 在飞窗口:isHydrating=true 覆盖 performRestore 全程(含写回),
         // 600ms 窗口内 30ms 轮询必然先于写回落定
@@ -863,6 +1060,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             entitlementStore: entitlementStore
         )
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         offlineVM.loadArchivedChart(response: response, request: request)
         // 等 hydrate 失败路径落定(health 超时/失败返回的时间余量)
         try await Task.sleep(nanoseconds: 800_000_000)
@@ -908,6 +1107,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         offlineVM.moduleStates[.m0] = .contextTokenExpired(failedToken: nil)
         offlineVM.moduleStates[.m3] = .contextTokenExpired(failedToken: "tok-old")
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         offlineVM.loadArchivedChart(response: response, request: request)
         try await Task.sleep(nanoseconds: 800_000_000)
 
@@ -928,6 +1129,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         let base = try await apiClient.calculateBazi(request: request)
         let response = Self.dayAmbiguousVariant(of: base)
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         try await Task.sleep(nanoseconds: 800_000_000)
 
@@ -943,6 +1146,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         while counter.tryConsume(module: "bazi_deep") && consumed < 50 { consumed += 1 }
         XCTAssertEqual(vm.remainingReads, 0, "前置:次数已耗尽(实际消耗 \(consumed) 次)")
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         try await Task.sleep(nanoseconds: 800_000_000)
 
@@ -956,6 +1161,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         try seedV1Cache(hash: response.contentHash, module: .m0, text: Self.m0CacheJSON)
         try seedV1Cache(hash: response.contentHash, module: .m1, text: Self.m1CacheJSON)
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let restored = await waitUntil {
             self.vm.moduleStates[.m1] == .ok(text: Self.m1CacheJSON, cached: true)
@@ -963,6 +1170,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         XCTAssertTrue(restored, "前置:首载已回填")
 
         // 同 hash 重入(取消补时辰 / Tab 重挂):既有章节态不清洗、不闪回 pending
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         XCTAssertEqual(vm.moduleStates[.m0], .ok(text: Self.m0CacheJSON, cached: true), "同 hash 重入不得清章节态")
         XCTAssertEqual(vm.moduleStates[.m1], .ok(text: Self.m1CacheJSON, cached: true))
@@ -985,11 +1194,15 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         )
         let responseB = try await apiClient.calculateBazi(request: requestB)
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let chainStarted = await waitUntil { self.vm.isChainRunning }
         XCTAssertTrue(chainStarted, "前置:M1 未完成 → 回填后自动续跑(链在跑)")
 
         // 换盘:链标志必须**同步**复位(不等取消协作落地),否则新盘 resume 被旧标志拦
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseB, request: requestB)
         vm.loadArchivedChart(response: responseB, request: requestB)
         XCTAssertFalse(vm.isChainRunning, "换盘必须同步清链标志，防新盘续跑被旧标志误拦")
         XCTAssertTrue(vm.moduleStates.isEmpty, "换盘清洗:旧盘章节态不得残留")
@@ -1019,17 +1232,23 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             _ = counter.tryConsume(module: "bazi_deep")
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         _ = await waitUntil { !self.vm.isHydrating }
         vm.submitM4Input(age: 42, concern: "睡眠")
         XCTAssertEqual(vm.m4UserInput?.age, 42, "前置:A 盘已提交 M4 输入")
 
         // 换 B:清洗后输入为 nil(不得沿用 A 的),B 无存档输入保持 nil
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseB, request: requestB)
         vm.loadArchivedChart(response: responseB, request: requestB)
         _ = await waitUntil { !self.vm.isHydrating }
         XCTAssertNil(vm.m4UserInput, "换盘后不得沿用 A 盘的 M4 输入(B 用会是别人的关注点)")
 
         // 切回 A:hydrate 起手按 hash 读回 A 的已存输入
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let restored = await waitUntil { self.vm.m4UserInput != nil && !self.vm.isHydrating }
         XCTAssertTrue(restored, "切回 A 必须按 hash 读回 A 的输入")
@@ -1101,11 +1320,15 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         )
 
         // A 盘:hydrate 起手读回 A 的输入
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         _ = await waitUntil(timeout: 10) { self.vm.m4UserInput != nil }
         XCTAssertEqual(vm.m4UserInput?.concern, "A的困惑", "前置:A 盘已读回自己的输入")
 
         // 换 B 盘:内存清空 → hydrate 按新 hash 读回 B 的输入(不是 A 的)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseB, request: requestB)
         vm.loadArchivedChart(response: responseB, request: requestB)
         XCTAssertNil(vm.m4UserInput, "换人切换必须同步清内存输入(再由 hydrate 读回)")
         _ = await waitUntil(timeout: 10) { self.vm.m4UserInput != nil }
@@ -1133,12 +1356,16 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         }
 
         // 无时辰盘:hydrate 读回 A 的输入
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseSameDayNoHour, request: requestKnown)
         vm.loadArchivedChart(response: responseSameDayNoHour, request: requestKnown)
         _ = await waitUntil(timeout: 10) { self.vm.m4UserInput != nil }
         XCTAssertEqual(vm.m4UserInput?.concern, "A的隐私", "前置:无时辰盘已读回输入")
 
         // 同年月日、时柱从无到有的换盘(修复前 isSamePersonHourAddition 兜底
         // 命中并 remap):不得把 A 的隐私输入迁移到 B 的 hash
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseKnown, request: requestKnown)
         vm.loadArchivedChart(response: responseKnown, request: requestKnown)
         XCTAssertNil(
             DeepUserInputPersistence.loadM4(contentHash: responseKnown.contentHash),
@@ -1229,11 +1456,6 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             language: "zh")
     }
 
-    private static func contextTokenRejected() -> APIError {
-        APIError.backendError(
-            code: "CONTEXT_TOKEN_INVALID", message: "token invalid", requestId: nil)
-    }
-
     /// 补购批跑夹具:m0/m1/m4-m7 缓存回填 .ok,m2/m3 置 .locked(付费墙态,
     /// 模拟用户已见锁章、即将补购);快照带旧 token + 重签原料(archived_*)。
     /// VM 到 .ready(旧 token response)且链静默后返回。
@@ -1249,6 +1471,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             try seedV1Cache(hash: response.contentHash, module: module, text: "{\"ok\":true}")
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let settled = await waitUntil(timeout: 10) {
             self.vm.moduleStates[.m0]?.isOk == true
@@ -1260,172 +1484,6 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         vm.moduleStates[.m2] = .locked
         vm.moduleStates[.m3] = .locked
         return (response, request)
-    }
-
-    /// 🔴#1(第二十轮外评):补购批跑 retryLockedV1Modules 的 response 轮换。
-    /// 轮换密钥后用户补购解锁:M2 首请求旧 token 403 → 就地重签换新 token
-    /// ——批跑循环必须改用新 response 给 M3 续跑。修复前循环持循环前那份
-    /// response,M3 带旧 token 必再 403,而重签额度(一次/盘/会话)已用 →
-    /// 剩余付费章全落「重新排盘」误报(快照里其实已有有效 token)。
-    /// 锁定:M3 单请求且带新 token。
-    func test补购批跑_重签后后续章用新token续跑() async throws {
-        let (response, _) = try await setUpLockedPaidModules()
-        let baseCalculates = apiClient.recordedCalculateRequests.count  // 含夹具起手排盘
-        try seedDeepEntitlement(hash: response.contentHash)
-
-        var fresh = response
-        fresh.contextTokens = ["v1": "new-v1", "deep": "new-deep", "payload": "new-p"]
-        apiClient.calculateResponder = { _ in fresh }
-        apiClient.interpretResponder = { req in
-            if req.contextToken == "old-v1" { throw Self.contextTokenRejected() }
-            return Self.stubInterpretResponse()
-        }
-
-        vm.retryLockedV1Modules()
-        let done = await waitUntil(timeout: 12) {
-            self.vm.moduleStates[.m2]?.isOk == true
-                && self.vm.moduleStates[.m3]?.isOk == true
-        }
-        XCTAssertTrue(done, "M2/M3 必须凭新 token 跑成，实际:\(vm.moduleStates)")
-
-        let m3Requests = apiClient.recordedInterpretRequests.filter {
-            $0.module == ModuleID.m3.rawValue
-        }
-        XCTAssertEqual(
-            m3Requests.count, 1,
-            "M3 必须一次直发成功——修复前持旧 response，先白发一次注定 403 的请求")
-        XCTAssertEqual(
-            m3Requests.first?.contextToken, "new-v1",
-            "M3 必须带重签后的新 token(修复前为 old-v1)")
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count - baseCalculates, 1,
-            "重签恰好一次(一次/盘/会话;基线含夹具起手排盘)")
-    }
-
-    /// 🟠#2(第二十轮外评):连点两章重试,第二个 403 摄入点搭车在飞重签。
-    /// 修复前 VM 层一次/盘/会话闸门对第二个摄入点直接 nil(够不到 store 层
-    /// inFlightReSigns 去重)——第一章重签成功,第二章却落「重新排盘」。
-    /// 锁定:两章都恢复 + 同盘重签只发一次 /calculate。
-    /// v3 加粗链条(2026-10-10)注:并发对从 M2+M3 改为 M2+M4——M3 起消费
-    /// M2 的 threshold,M2 未恢复时 M3 被上游守卫拦 .pending 发不出请求,
-    /// 无法充当独立摄入点;M4 依赖 m0/m1(种子已备)可并发直发。
-    func test并发重试_第二摄入点搭车在飞重签_两章都恢复() async throws {
-        let (response, _) = try await setUpLockedPaidModules()
-        let baseCalculates = apiClient.recordedCalculateRequests.count  // 含夹具起手排盘
-        try seedDeepEntitlement(hash: response.contentHash)
-        vm.submitM4Input(age: 30, concern: "睡眠差")
-
-        var fresh = response
-        fresh.contextTokens = ["v1": "new-v1", "deep": "new-deep", "payload": "new-p"]
-        apiClient.calculateResponder = { _ in fresh }
-        apiClient.interpretResponder = { req in
-            if req.contextToken == "old-v1" { throw Self.contextTokenRejected() }
-            return Self.stubInterpretResponse()
-        }
-
-        vm.retryV1Module(.m2)
-        vm.retryV1Module(.m4)
-        let done = await waitUntil(timeout: 12) {
-            self.vm.moduleStates[.m2]?.isOk == true
-                && self.vm.moduleStates[.m4]?.isOk == true
-        }
-        XCTAssertTrue(done, "两章都必须恢复(修复前第二章落「重新排盘」)，实际:\(vm.moduleStates)")
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count - baseCalculates, 1,
-            "在飞搭车:同盘两摄入点合并为一次重签排盘(基线含夹具起手排盘)")
-        for module in [ModuleID.m2, .m4] {
-            let requests = apiClient.recordedInterpretRequests.filter {
-                $0.module == module.rawValue
-            }
-            XCTAssertEqual(
-                requests.last?.contextToken, "new-v1",
-                "\(module.rawValue) 的成功请求必须带新 token")
-        }
-    }
-
-    /// 🟠#3(第二十轮外评):快照已被别处翻新(每日 Tab 失效期重签 / 手动
-    /// 重新排盘)时,403 摄入点先读存档比对——token 已换新就直接复用,不烧
-    /// 一次/盘/会话重签额度、不多发 /calculate。锁定:全程零排盘请求。
-    func test快照已被别处翻新_403直接复用新token_零重签排盘() async throws {
-        let (response, request) = try await setUpLockedPaidModules()
-        let baseCalculates = apiClient.recordedCalculateRequests.count  // 含夹具起手排盘
-        try seedDeepEntitlement(hash: response.contentHash)
-
-        // 别处(每日 Tab)已把同 hash 快照翻新:存档 token 已换新
-        var renewed = response
-        renewed.contextTokens = ["v1": "renewed-v1", "deep": "renewed-deep", "payload": "renewed-p"]
-        _ = try chartStore.upsert(response: renewed, request: request)
-
-        apiClient.calculateResponder = { _ in
-            XCTFail("快照已翻新，不得再发重签排盘")
-            throw APIError.httpError(statusCode: 500, body: nil)
-        }
-        apiClient.interpretResponder = { req in
-            if req.contextToken == "old-v1" { throw Self.contextTokenRejected() }
-            return Self.stubInterpretResponse()
-        }
-
-        vm.retryLockedV1Modules()
-        let done = await waitUntil(timeout: 12) {
-            self.vm.moduleStates[.m2]?.isOk == true
-                && self.vm.moduleStates[.m3]?.isOk == true
-        }
-        XCTAssertTrue(done, "M2/M3 必须凭翻新 token 跑成，实际:\(vm.moduleStates)")
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count, baseCalculates,
-            "快照已翻新时零新增 /calculate(复用别处翻新的 token，重签额度不动;基线含夹具起手排盘)")
-        let m2Requests = apiClient.recordedInterpretRequests.filter {
-            $0.module == ModuleID.m2.rawValue
-        }
-        XCTAssertEqual(
-            m2Requests.last?.contextToken, "renewed-v1",
-            "重试必须用存档里翻新后的 token")
-    }
-
-    /// 🟡#4(第二十轮外评):恢复期占位 .fetching,恢复失败才落失效态。
-    /// 修复前 403 一到就先标 .contextTokenExpired 再等重签——重签进行中
-    /// 「重新排盘」按钮闪现,用户点了它就把马上会成功的自动恢复丢掉。
-    /// 锁定:重签在飞窗口(calculate 已记录、未返回)内 m2 仍是 .fetching;
-    /// 重签失败(排盘 503)终态才是 .contextTokenExpired。
-    func test恢复期占位fetching_失败终态才落重新排盘() async throws {
-        let (response, _) = try await setUpLockedPaidModules()
-        let baseCalculates = apiClient.recordedCalculateRequests.count  // 含夹具起手排盘
-        try seedDeepEntitlement(hash: response.contentHash)
-
-        apiClient.calculateResponder = { _ in
-            throw APIError.httpError(statusCode: 503, body: nil)  // 重签排盘失败
-        }
-        apiClient.interpretResponder = { req in
-            if req.contextToken == "old-v1" { throw Self.contextTokenRejected() }
-            return Self.stubInterpretResponse()
-        }
-
-        vm.retryLockedV1Modules()
-        let midRecovery = await waitUntil(timeout: 8) {
-            self.apiClient.recordedCalculateRequests.count > baseCalculates
-                && self.vm.moduleStates[.m2] == .fetching
-        }
-        XCTAssertTrue(
-            midRecovery,
-            "重签在飞时不得闪现失效态(修复前此刻已是 .contextTokenExpired)，实际:\(String(describing: vm.moduleStates[.m2]))")
-
-        let expired = await waitUntil(timeout: 10) {
-            if case .contextTokenExpired? = self.vm.moduleStates[.m2] { return true }
-            return false
-        }
-        XCTAssertTrue(expired, "重签失败终态必须落失效态(既有「重新排盘」出口)，实际:\(String(describing: vm.moduleStates[.m2]))")
-        // v3 加粗链条(2026-10-10)注:M3 起依赖 M2 的 threshold,M2 失效后
-        // M3 被上游守卫拦 .pending(不发注定 422/403 的请求)——原「M3 403
-        // 维持失效态」语义已由 M2 自身覆盖,M3 侧锁定改为不发请求。
-        XCTAssertEqual(
-            vm.moduleStates[.m3], .pending,
-            "M2 失效后 M3 不得发请求(缺 threshold)，实际:\(String(describing: vm.moduleStates[.m3]))")
-        XCTAssertFalse(
-            apiClient.recordedInterpretRequests.contains { $0.module == ModuleID.m3.rawValue },
-            "M3 零请求 = 不产生第二个 403 摄入点(零二次重签的更强形态)")
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count - baseCalculates, 1,
-            "重签额度一次/盘/会话，失败后不再重发(基线含夹具起手排盘)")
     }
 
     /// 🟡#6(第二十轮外评):豁免集「非 .ok」过滤必须后置于本轮回填写回。
@@ -1474,6 +1532,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         }
 
         // load#1:derive 豁免 {m0,m1};M0 attempt#1 失败断链(m1 留在豁免集)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let firstFailed = await waitUntil(timeout: 10) {
             if case .failed? = self.vm.moduleStates[.m0] { return true }
@@ -1489,6 +1549,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         XCTAssertTrue(m0Ok, "前置:M0 重试成功，实际:\(vm.moduleStates)")
 
         // load#2:上游已成 → m1 血统恢复,本轮回填补上 .ok——修复前豁免残留
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let m1Backfilled = await waitUntil(timeout: 10) {
             self.vm.moduleStates[.m1] == .ok(text: Self.m1CacheJSON, cached: true)
@@ -1599,6 +1661,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
                 code: "CONTEXT_TOKEN_INVALID", message: "token expired", requestId: "t")
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let settled = await waitUntil(timeout: 12) {
             if case .contextTokenExpired = self.vm.moduleStates[.m3] { return true }
@@ -1631,6 +1695,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
     func testRunV1Chain_本地池达限_落达限态_链断() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let idle0 = await waitUntil(timeout: 10) {
             !self.vm.isChainRunning && !self.vm.isHydrating && self.vm.inflightHydrateCount == 0
@@ -1679,6 +1745,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             purchasedAt: .now,
             originalPurchaseDate: .now
         )
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let idle0 = await waitUntil(timeout: 10) {
             !self.vm.isChainRunning && !self.vm.isHydrating && self.vm.inflightHydrateCount == 0
@@ -1724,6 +1792,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
     func testResumeV1ChainIfNeeded_断链残留pending链停_续跑起链() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let idle0 = await waitUntil(timeout: 10) {
             !self.vm.isChainRunning && !self.vm.isHydrating && self.vm.inflightHydrateCount == 0
