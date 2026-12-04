@@ -431,6 +431,53 @@ final class TranslationFlowTests: XCTestCase {
         )
     }
 
+    /// D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照)时翻译链的出口与 403 同款:
+    /// 原文保留 + 提示条改「重新排盘」指引(translationTokenExpired)、不入
+    /// translationFailedModules、断链;请求发不出(零 translate 请求)。
+    /// 修复前走通用失败路径:提示条与小注都给缺料恒复现的「重试」(死循环入口)。
+    func test翻译链出生信息缺料_原文保留_提示条走重新排盘指引() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try seedZHCache(hash: response.contentHash, module: .m0, text: Self.m0ZH)
+        try seedZHCache(hash: response.contentHash, module: .m1, text: Self.m1ZH)
+
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;再剥成老快照形状(无
+        // archived_birth_datetime——upsert 注入存档 payload 的键)
+        try chartStore.upsert(response: response, request: request)
+        let stored = try XCTUnwrap(chartStore.get(contentHash: response.contentHash))
+        var root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: stored.payload) as? [String: Any])
+        XCTAssertNotNil(
+            root.removeValue(forKey: "archived_birth_datetime"), "前置:新档确有该字段")
+        stored.payload = try JSONSerialization.data(withJSONObject: root)
+
+        vm.loadArchivedChart(response: response, request: request)
+        let failed = await waitUntil(timeout: 10) {
+            self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
+        }
+        XCTAssertTrue(
+            failed,
+            "缺料必须落 .failed(提示条出指引)，实际:\(String(describing: vm.autoTranslationState))"
+        )
+        XCTAssertTrue(vm.translationTokenExpired, "指引旗标必须置位(提示条由它分叉文案)")
+        XCTAssertEqual(
+            vm.moduleStates[.m0], .ok(text: Self.m0ZH, cached: true),
+            "缺料章必须保留 .ok 原文显示"
+        )
+        XCTAssertEqual(
+            vm.moduleStates[.m1], .ok(text: Self.m1ZH, cached: true),
+            "断链后未处理的 M1 原文照常显示"
+        )
+        XCTAssertFalse(
+            vm.translationFailedModules.contains(.m0),
+            "缺料不得入 translationFailedModules(章首小注 = 死循环入口)"
+        )
+        XCTAssertTrue(
+            apiClient.recordedTranslateRequests.isEmpty,
+            "缺料请求不得发出(后端无法重算绑定);必须断链不白烧后续章"
+        )
+    }
+
     /// doc E(2026-10-08 维持不修决策评审,下轮项落地):翻译链 403
     /// CONTEXT_TOKEN_* → 原文保留 + 提示条改「重新排盘」指引
     /// (translationTokenExpired 置位);不入 translationFailedModules(章首
@@ -1432,6 +1479,27 @@ final class DailyFortuneTranslateTests: XCTestCase {
                 ziHourRule: "zi_next_day"))
     }
 
+
+    /// D4 B1:盘未存档(与老快照缺出生信息原料同一出口)→ runInterpretation 抛
+    /// BirthRequestError(VM 转「请重新排盘」态),不发 interpret 请求、次数照退。
+    func testBirthUnavailable_throwsBirthRequestError_noRequestNoCharge() async throws {
+        let date = Calendar.current.startOfDay(for: Date())
+        let readsBefore = counter.remaining()
+        let requestsBefore = apiClient.recordedInterpretRequests.count
+
+        do {
+            _ = try await orchestrator.runInterpretation(
+                chartHash: "l5-no-archive", businessDate: date)
+            XCTFail("缺出生信息必须抛错，不得假成功")
+        } catch let error as ChartSnapshotStore.BirthRequestError {
+            guard case .unavailable(let hash) = error else {
+                return XCTFail("BirthRequestError 形态不符:\(error)")
+            }
+            XCTAssertEqual(hash, "l5-no-archive", "错误须指向缺料的那张盘")
+        }
+        XCTAssertEqual(apiClient.recordedInterpretRequests.count, requestsBefore, "缺料不得发 interpret 请求")
+        XCTAssertEqual(counter.remaining(), readsBefore, "缺料退款，净消耗 0")
+    }
 
     private var container: ModelContainer!
     private var apiClient: MockAPIClient!

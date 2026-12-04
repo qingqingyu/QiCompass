@@ -155,24 +155,25 @@ final class ChartSnapshotStore {
         return date
     }
 
-    /// decode payload 回 BaziResponse(用于从快照重建 UI)。
-    /// payload 损坏时 throw(老快照 schema 不兼容,由调用方决定重算策略)。
-    /// D4 B1:从存档快照重建「与 /api/bazi/calculate 同一输入」的出生信息请求,供
-    /// /api/interpret、/translate、/api/bazi/daily-fortune 走服务端组装路径(后端重算
-    /// 命盘并核对 content_hash 相等)。快照缺失或原料缺失(早于 3695b6a 的老快照没有
-    /// archived_birth_datetime)→ nil,调用方走「请重新排盘」出口(显式暴露不静默)。
-    /// 出生信息不可用(快照不存在 / 老快照缺 archived_birth_datetime):只能重新排盘。
-    /// UserFacingError 映射到「请重新排盘后继续」态。
+    /// 出生信息不可用(快照不存在 / 老快照缺 archived_birth_datetime / 时区不可
+    /// 解析):只能重新排盘。UserFacingError 映射到「请重新排盘后继续」态。
     enum BirthRequestError: Error {
         case unavailable(contentHash: String)
     }
 
+    /// D4 B1:从存档快照重建「与 /api/bazi/calculate 同一输入」的出生信息请求,供
+    /// /api/interpret 与 /translate 走服务端组装路径(后端重算
+    /// 命盘并核对 content_hash 相等)。快照缺失或原料缺失(早于 3695b6a 的老快照没有
+    /// archived_birth_datetime)→ nil,调用方走「请重新排盘」出口(显式暴露不静默)。
+    /// payload 损坏照 decodeResponse 原样上抛。
     func birthRequest(contentHash: String) throws -> BaziCalculateRequest? {
         guard let snapshot = try get(contentHash: contentHash) else { return nil }
         let response = try decodeResponse(from: snapshot)
         return Self.reSignRequest(snapshot: snapshot, response: response)
     }
 
+    /// decode payload 回 BaziResponse(用于从快照重建 UI)。
+    /// payload 损坏时 throw(老快照 schema 不兼容,由调用方决定重算策略)。
     func decodeResponse(from snapshot: ChartSnapshot) throws -> BaziResponse {
         do {
             return try APICoder.decoder.decode(BaziResponse.self, from: snapshot.payload)

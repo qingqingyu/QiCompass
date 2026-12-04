@@ -53,7 +53,7 @@
    - **context token**:`backend/app/context_binding.py`(签发 / 验签,客户端组装上下文的配套防伪;与 iOS 逐字节对齐的字段镜像在 `backend/app/context_assembler.py`,它同时是 D4 B1 服务端组装器——birth 路径由 `backend/app/api/interpret/server_context.py` 接入两端点,双轨期开关 `QICOMPASS_CONTEXT_ASSEMBLY`)
    - **iOS 入口**:`ios/QiCompass/QiCompass/QiCompassApp.swift` → `ios/QiCompass/QiCompass/App/RootTabView.swift`(四 tab)
    - **iOS 三模块编排**:`ios/QiCompass/QiCompass/Services/DeepAnalysisOrchestrator.swift`、`ios/QiCompass/QiCompass/Services/CompatibilityOrchestrator.swift`、`ios/QiCompass/QiCompass/Services/DailyFortuneOrchestrator.swift`
-   - **iOS 上下文组装**:`ios/QiCompass/QiCompass/Services/PromptContextBuilder.swift`(与后端 REQUIRED_FIELDS 三边一致的主角)
+   - **iOS 解读请求的出生信息重建**:`ios/QiCompass/QiCompass/Services/ChartSnapshotStore.swift` 的 `birthRequest(contentHash:)`——深度 / 合盘 / 每日的 `/api/interpret` 与 `/translate` 自 D4 B1 S3(2026-12-04)起只发出生信息 + `parent_fingerprint`,prompt 上下文由**服务端**组装(`backend/app/api/interpret/server_context.py`);iOS 不再为这三族组装 context、不带 token。`ios/QiCompass/QiCompass/Services/PromptContextBuilder.swift` 仍被每日问事(`buildDailyFortune`)使用,其 `chartContext` / `buildCompatibility` 在生产路径已无调用方(随 S4 清理;其中 `buildCompatibility` 仍被 `tools/check_prompt_sync.py` ① 静态提取——先删函数会让检查 FAIL,须与该检查的改写同批)
 
 ## 事实源表
 

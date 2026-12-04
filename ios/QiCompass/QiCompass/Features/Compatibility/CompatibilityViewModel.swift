@@ -2352,7 +2352,8 @@ final class CompatibilityViewModel {
     }
 
     /// 组装双盘出生信息 + 两人称呼(D4 B1:prompt context 由服务端组装)。
-    /// decode 失败 / 快照缺出生信息原料显式上抛(调用方 catch 转 failed 态,不吞)。
+    /// decode 失败显式上抛(调用方 catch 转 failed 态);快照缺出生信息原料抛
+    /// BirthRequestError(调用方转「请重新排盘」态,均不吞)。
     private func buildCompatPromptInputs(
         chartASnapshot: ChartSnapshot,
         bSnapshot: ChartSnapshot,
@@ -2360,10 +2361,12 @@ final class CompatibilityViewModel {
     ) throws -> CompatPromptInputs {
         let baziA = try chartStore.decodeResponse(from: chartASnapshot)
         let baziB = try chartStore.decodeResponse(from: bSnapshot)
-        guard let birthA = try chartStore.birthRequest(contentHash: baziA.contentHash),
-              let birthB = try chartStore.birthRequest(contentHash: baziB.contentHash)
-        else {
+        // 出生信息缺料按盘各自上抛(contentHash 指向真正缺料的那盘,排障不误导)
+        guard let birthA = try chartStore.birthRequest(contentHash: baziA.contentHash) else {
             throw ChartSnapshotStore.BirthRequestError.unavailable(contentHash: baziA.contentHash)
+        }
+        guard let birthB = try chartStore.birthRequest(contentHash: baziB.contentHash) else {
+            throw ChartSnapshotStore.BirthRequestError.unavailable(contentHash: baziB.contentHash)
         }
         // 2026-09-28 prompt 称谓修复:nameB 不能用 displayName 的兜底串
         // (「对方 · 1985-07-12」会被 v4 模板当人名通篇复述);alias 缺失时
@@ -2584,7 +2587,14 @@ final class CompatibilityViewModel {
                     // 同时清快照失效 token(外评 #5):isReusable 只查「token 非空」,
                     // 坏 token 不清会让重新排盘后每次打开都复用它再 403;清空落
                     // computePair 重算重签自愈。
-                    if APIError.isContextTokenError(error) || error is ChartSnapshotStore.BirthRequestError {
+                    // 出生信息缺料(D4 B1,早于 3695b6a 的老快照)同走「重新排盘」
+                    // 出口,但它不是 token 失效——不清快照 token(清了只会让下次
+                    // 打开白白重算一对),也不排 65 分钟自动重试(重试必再缺料)。
+                    if error is ChartSnapshotStore.BirthRequestError {
+                        self.state = .detail(current, currentResponse, .contextTokenExpired)
+                        return
+                    }
+                    if APIError.isContextTokenError(error) {
                         do {
                             try compatibilityStore.clearContextToken(
                                 compatibilityHash: compatHash)
@@ -2933,14 +2943,19 @@ final class CompatibilityViewModel {
                 // 快照失效 token 一并清(外评 #5,与 interpret 403 落点同款):
                 // 翻译用的也是快照里的 compat token,不清则重排后每次打开都
                 // 复用坏 token 再 403。
-                if APIError.isContextTokenError(error) || error is ChartSnapshotStore.BirthRequestError {
-                    do {
-                        try compatibilityStore.clearContextToken(
-                            compatibilityHash: compatHash)
-                    } catch {
-                        AppLogger.persistence.error(
-                            "op=compatibility.translate.clearToken_failed hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-                        )
+                // 出生信息缺料(D4 B1)同走「重新排盘」指引;它不是 token 失效,
+                // 不清快照 token(与 interpret 落点同款取舍)
+                let birthUnavailable = error is ChartSnapshotStore.BirthRequestError
+                if APIError.isContextTokenError(error) || birthUnavailable {
+                    if APIError.isContextTokenError(error) {
+                        do {
+                            try compatibilityStore.clearContextToken(
+                                compatibilityHash: compatHash)
+                        } catch {
+                            AppLogger.persistence.error(
+                                "op=compatibility.translate.clearToken_failed hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+                            )
+                        }
                     }
                     guard let (current, currentResponse) = self.currentDetailIfMatches(summary) else { return }
                     let hasEntitlement = self.entitlementStore.getActive(

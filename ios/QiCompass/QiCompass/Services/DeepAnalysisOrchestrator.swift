@@ -254,15 +254,15 @@ final class DeepAnalysisOrchestrator {
     /// 页内表单(ChapterReadingInputForm)收集后传入。
     ///
     /// - Parameters:
-    ///   - response:排盘响应(必须含 meta / tenGodWeights / usefulGodCandidates,
-    ///     即 Stage 1+ 后端完整 schema;gender 从 response.meta.gender 取,
-    ///     不再依赖 request 参数,与 backend chart_builder.build_v1_chart() 一致)
+    ///   - response:排盘响应(D4 B1 起只取 contentHash——命盘由后端从存档出生
+    ///     信息重算,客户端不再读 response 字段组装 chart JSON)
     ///   - module:v1 module 名(m0_structure ~ m7_manual)
     ///   - parentFingerprint:M0 输出的 structure_fingerprint;M1-M7 必填,M0 传 nil
     ///   - m4Input:M4 健康模块用户输入(age + concern);仅 m4_health 传非 nil
     ///   - m5Input:M5 财富模块用户输入(assets + preference);仅 m5_wealth 传非 nil
     ///   - chainFields 已删(D4 B1):链式字段由后端从自己的缓存行取,客户端只回传
-    ///     parentFingerprint 作链选择提示;VM 的 v1ChainFields 仍用于上游守卫与本地展示。
+    ///     parentFingerprint 作链选择提示;VM 的 v1ChainFields 仍用于上游守卫与
+    ///     翻译链的 parentFingerprint(译后 M0 指纹),不再进请求体。
     func runV1Module(
         response: BaziResponse,
         module: String,
@@ -372,9 +372,9 @@ final class DeepAnalysisOrchestrator {
     /// 翻译单个 v1 模块(D10.4,S7):原文 → 目标语言,译文写入目标语言缓存键。
     ///
     /// 与 `runV1Module` 共享 `buildV1Request`(D10.1 缓存键对齐的关键:翻译
-    /// 请求的 context / parent_fingerprint / m4_* / m5_* 与目标语言下正常生成
-    /// 会发的**逐字段相等**——译文落键后任何设备以目标语言请求 /api/interpret
-    /// 都命中这份译文)。
+    /// 请求的 birth / parent_fingerprint / m4_* / m5_* 与目标语言下正常生成
+    /// 会发的**逐字段相等**——服务端按同一份出生信息组装目标语言 context,
+    /// 译文落键后任何设备以目标语言请求 /api/interpret 都命中这份译文)。
     ///
     /// 计费:翻译**不消耗每日次数、不 refund**(D10.1:翻译不另收费;本地
     /// counter 池语义是「生成」配额,翻译绕过)。付费 module 的 entitlement

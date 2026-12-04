@@ -204,7 +204,9 @@ final class DeepAnalysisViewModel {
     /// 达限,已购内容当天不可见。版本迁移豁免章同属免扣)。compat/daily
     /// 的付费内容维持现状,后续批次跟进。
     private func consumesLocalQuota(_ module: ModuleID) -> Bool {
-        !module.isPaid && !versionMigrationExempt.contains(module)
+        !module.isPaid
+            && !versionMigrationExempt.contains(module)
+            && !staleRestartExempt.contains(module)
     }
 
     /// 状态是否「可跑未完成」(十七轮 #1 抽出,resume 守卫与达限断链两处
@@ -331,9 +333,18 @@ final class DeepAnalysisViewModel {
     private var chainGeneration = 0
 
     /// D4b:服务端找不到本链上游缓存行(409 STALE_SOURCE)时,上游章从 M0 起重生成——
-    /// 每次**用户 / 恢复发起**的链只自动重启一次(409 重启本身不复位,防服务端持续
-    /// 409 时无限重跑;再 409 落通用 .failed,用户可手动重试)。
+    /// 每次**用户 / 恢复发起**的动作只自动重启一次:409 重启本身不复位(防服务端
+    /// 持续 409 时无限重跑;再 409 落通用 .failed,用户可手动重试)。复位点 =
+    /// 非重启的 startV1Chain(首链 / 断点续跑)+ 手动 retryV1Module /
+    /// retryLockedV1Modules + 换盘 / reset——标志属「当前盘的当前动作」,不随
+    /// 上一次重启残留到别的盘或别的动作。
     private var chainRestartedForStaleUpstream = false
+
+    /// D4b 重启重跑的章(与 versionMigrationExempt 同款一次性本地豁免):服务端
+    /// 清库 / chart 逐年漂移属非用户过错,重启链回炉的章不扣本地次数(服务端
+    /// 真烧 LLM 的日计数照常,那是滥用护栏;本地池只是「免费体验」口径)。章成功
+    /// 出集(下方 .ok 落态处),换盘 / reset 随状态整体清空。
+    private var staleRestartExempt: Set<ModuleID> = []
 
     /// hydrateAndResume 防重入(loadArchivedChart 同 hash 重入 / calculate 并发)。
     /// `private(set)`:测试 teardown 需等回填任务落定再撤 ModelContainer
@@ -910,6 +921,9 @@ final class DeepAnalysisViewModel {
             // 版本迁移豁免集属旧盘(第十六轮外评 #1):新盘的豁免集由它自己
             // 的 hydrate 重新 derive,旧盘残留会让新盘首链白拿豁免
             versionMigrationExempt.removeAll()
+            // D4b 重启豁免与重启标志同属旧盘动作:残留会让新盘首个 409 不重启
+            staleRestartExempt.removeAll()
+            chainRestartedForStaleUpstream = false
             // B4 溯源集同属旧盘状态,一并清洗
             localQuotaLimitedModules.removeAll()
             // 翻译提议属旧盘(D10.5):换盘一并清洗,防旧盘提示条挂新盘
@@ -1522,6 +1536,9 @@ final class DeepAnalysisViewModel {
         }
 
         AppLogger.app.info("deepVM.retryV1Module.start module=\(module.rawValue, privacy: .public)")
+        // D4b:手动重试是新的用户动作——本次动作的 409 自动重启额度重新计一次
+        // (重启链自身的再 409 仍不复位,落 .failed;循环上界 = 用户点击次数)
+        chainRestartedForStaleUpstream = false
 
         // 世代号快照(2026-10-07 review):重试任务此前不持引用、传 nil 走
         // isCurrentChart 语义——A→B→A 换回后 isCurrentChart 重新放行旧盘重试,
@@ -1554,6 +1571,8 @@ final class DeepAnalysisViewModel {
         }
 
         AppLogger.app.info("deepVM.retryLockedV1Modules.start count=\(lockedModules.count, privacy: .public) contentHash=\(response.contentHash, privacy: .public)")
+        // D4b:补购批跑同 retryV1Module——新的用户动作,409 自动重启额度重新计
+        chainRestartedForStaleUpstream = false
 
         // 世代号快照同 retryV1Module(2026-10-07 review):A→B→A 换回后旧批
         // 重试按世代失配丢弃,不与新链并发写状态
@@ -1809,6 +1828,7 @@ final class DeepAnalysisViewModel {
                 // 护栏由服务端 paid 桶承担——服务端照常计数,此处只免本地扣次。
                 quotaExempt: quotaExempt
                     || versionMigrationExempt.contains(module)
+                    || staleRestartExempt.contains(module)
                     || module.isPaid
             )
 
@@ -1838,6 +1858,8 @@ final class DeepAnalysisViewModel {
             // 版本迁移豁免一次性(第十六轮外评 #1):当前版本行已落库,
             // 后续任何重跑(用户主动重试/换语言)恢复计费
             versionMigrationExempt.remove(module)
+            // D4b 重启豁免同款一次性:回炉章已落新版本行,后续重跑恢复计费
+            staleRestartExempt.remove(module)
             // 跨语言原文行作废(2026-10-02 修复):本章已按当前语言重新生成,
             // 残留的原文行会让翻译重试把这一章按旧原文再翻一遍——版本已
             // bump 的原文触发 STALE_SOURCE 时,好的 .ok 会被覆盖成 .failed。
@@ -1920,9 +1942,15 @@ final class DeepAnalysisViewModel {
             }
             // D4b:服务端找不到本链的上游缓存行(409 STALE_SOURCE——服务端清库 /
             // chart 逐年漂移后旧链行对不上键)→ 上游章置 .pending、链字段清空,
-            // 取消当前链后从 M0 重新起链(quotaExempt 语义:非用户过错,由重跑章的
-            // 版本迁移豁免 / 付费免扣承担);其后本地已有的 ok 章不动。每条用户
-            // 发起的链只自动重启一次。
+            // 取消当前链后从 M0 重新起链;其后本地已有的 ok 章不动。重跑章进
+            // staleRestartExempt(非用户过错,本地不扣次;镜像版本迁移豁免)。
+            // 每次用户 / 恢复发起的动作只自动重启一次(复位点见标志注释)。
+            // 已知交互:由翻译链 STALE 降级(runSingleV1Module quotaExempt:)触发
+            // 时,翻译链随后按「降级重生成失败」收尾落失败提示条并让位——回炉
+            // 由重启链独占完成,剩余原文行保留,用户点「重试」续译即可(译不动
+            // 的章再降级为缓存命中)。
+            // M0 自身不走重启(birth 路径 M0 不查链行,后端不会对它 409;真
+            // 出现属未知故障,落通用 .failed 显式暴露)。
             if APIError.isStaleSource(error), module != .m0,
                !chainRestartedForStaleUpstream {
                 chainRestartedForStaleUpstream = true
@@ -1933,9 +1961,11 @@ final class DeepAnalysisViewModel {
                 if let idx = order.firstIndex(of: module) {
                     for upstream in order[..<idx] {
                         moduleStates[upstream] = .pending
+                        staleRestartExempt.insert(upstream)
                     }
                 }
                 moduleStates[module] = .pending
+                staleRestartExempt.insert(module)
                 v1ChainFields = [:]
                 v1ChainTask?.cancel()
                 startV1Chain(response: response, isStaleRestart: true)
@@ -2480,6 +2510,26 @@ final class DeepAnalysisViewModel {
                 // 续译剩余章(已译章已出 crossLanguageRows,自然跳过);重签不可用
                 // 才落失效指引 + 断链——否则重签只剩「换 Tab 重进触发 hydrate」
                 // 一条窄路,冷启动轮换场景死路。
+                // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):与 403 同一出口——
+                // 原文保留、提示条改「重新排盘」指引(不入 translationFailedModules,
+                // 章首小注「重试」是死循环入口)、断链。无自动恢复路径:原料缺失
+                // 重签也补不出,不触发 recoverFromContextTokenExpiry。
+                if error is ChartSnapshotStore.BirthRequestError {
+                    moduleStates[module] = .ok(text: source.interpretation, cached: true)
+                    guard translationGeneration == generation,
+                          isCurrentChart(response)
+                    else { return }
+                    AppLogger.app.warning(
+                        "deepVM.runTranslationChain.birth_unavailable module=\(module.rawValue, privacy: .public) — 原文保留，提示条改重新排盘指引，断链"
+                    )
+                    translationTokenExpired = true
+                    // 十六轮 #4 的失败指纹在此不适用(缺料无 token 可比):置 nil——
+                    // 用户重新排盘后 hydrate 重入按「快照 token 非空即已翻新」清旗标
+                    translationTokenFailedToken = nil
+                    autoTranslationOutcomes[staleKey] = .failed
+                    autoTranslationState = .failed
+                    return
+                }
                 if APIError.isContextTokenError(error) {
                     moduleStates[module] = .ok(text: source.interpretation, cached: true)
                     if let fresh = await recoverFromContextTokenExpiry(
@@ -2688,6 +2738,8 @@ final class DeepAnalysisViewModel {
         moduleStates.removeAll()
         v1ChainFields.removeAll()
         versionMigrationExempt.removeAll()
+        staleRestartExempt.removeAll()
+        chainRestartedForStaleUpstream = false
         // B4 溯源集随 reset 清(与 moduleStates 同生命周期)
         localQuotaLimitedModules.removeAll()
         // 整链完成通知登记一并清(2026-10-11 三查):reset = 重开卷,重排同盘

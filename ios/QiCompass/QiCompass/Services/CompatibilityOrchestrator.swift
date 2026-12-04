@@ -151,10 +151,14 @@ final class CompatibilityOrchestrator {
     /// 禁词扫描(D10):命中即拦截,**不展示原文**,抛 `CompatibilityError.forbiddenWordsHit`,
     /// 由 VM 转 interpretState = .failed。AI 失败不影响已成功的定性结果。
     ///
+    /// - Parameter birthA/birthB: 两盘出生信息(与 /api/bazi/calculate 同一输入,
+    ///   D4 B1:prompt context 由服务端重算组装——定性评估 / 流年同步由引擎确定性
+    ///   算出,客户端不再随请求发送;重算 compatibility_hash 不等 → 后端 422)
+    /// - Parameter context: 合盘语境(general / marriage / business)
     /// - Parameter module: `compatibility_free` / `compatibility_paid`(必填,VM 按
     ///   entitlement 状态传入;后端已不接受旧 alias `compatibility`)
     /// - Parameter nameA/nameB: 两人称呼(2026-09-27 A/B 代号修复,A 恒「你/you」,
-    ///   B 为对方 alias/兜底名;进 prompt context 供后端 v4 模板称呼全文)
+    ///   B 为对方 alias/兜底名;随请求发给服务端组装 prompt,供后端 v4 模板称呼全文)
     /// - Parameter quotaExempt: STALE_SOURCE 降级重生成豁免——语言切换引起,非用户
     ///   过错(与深度解析同口径);豁免路径无消费故同样跳过 refund(退未消费的额度
     ///   = 白送配额)。
@@ -411,8 +415,9 @@ final class CompatibilityOrchestrator {
 
     /// 翻译合盘解读(D10.4/D10.5):原文 → 目标语言,译文写入目标语言缓存键。
     ///
-    /// 与 `runInterpretation` 共享请求构建口径(`PromptContextBuilder
-    /// .buildCompatibility`,入参签名一致)——D10.1 缓存键对齐:译文落键后
+    /// 与 `runInterpretation` 共享请求构建口径(同一份 `InterpretRequest`
+    /// (birth + birth_b + compat_context + 称呼),入参签名一致;D4 B1 起不再经
+    /// `PromptContextBuilder.buildCompatibility`)——D10.1 缓存键对齐:译文落键后
     /// 任何设备以目标语言正常生成都会命中。**不消耗每日次数**(D10.1 翻译
     /// 不另收费;本地 counter 是生成配额,翻译绕过,无 refund 语义)。
     /// 失败显式抛错:409 STALE_SOURCE(原文版本过期,走正常重新生成)/

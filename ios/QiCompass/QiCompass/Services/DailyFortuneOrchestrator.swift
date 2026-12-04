@@ -179,7 +179,9 @@ final class DailyFortuneOrchestrator {
             "daily.deterministic.ok hash=\(chartHash, privacy: .public) dayPillar=\(response.dayPillar, privacy: .public) lunarDate=\(response.lunarDate, privacy: .public)"
         )
         // request.chartPayload 与发给后端的那份严格同一(正常路径=快照解码,
-        // 重签路径=重签后重建)——VM 阶段 2 用它派生 interpret context。
+        // 重签路径=重签后重建)。D4 B1 起解读(阶段 2)不再用它派生 interpret
+        // context(改发出生信息由服务端组装),VM 只留它当「阶段 1 已完成」的
+        // 前置判据与每日问事(daily_ask,仍走 chart_payload)的入参。
         return (response, false, request.chartPayload)
     }
 

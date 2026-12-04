@@ -390,6 +390,236 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         XCTAssertEqual(m1Request.contentHash, response.contentHash)
     }
 
+    // MARK: - D4 B1 / D4b(2026-12-04 S3 review 补):409 重生成 / 出生信息缺料 / birth 编码
+
+    private static func staleSource() -> APIError {
+        APIError.backendError(
+            code: "STALE_SOURCE",
+            message: "上游章节 m0_structure 的缓存行不存在或不属于当前链",
+            requestId: nil)
+    }
+
+    /// 与 MockAPIClient 默认应答同形(m0 = 可提取链字段的 JSON;其余章 = one_line
+    /// 占位)。注入 interpretResponder 后默认应答不可达,测试自带一份。
+    private static func mockResponse(for req: InterpretRequest) -> InterpretResponse {
+        let interpretation = req.module == ModuleID.m0.rawValue
+            ? "{\"structure_fingerprint\":\"mock-fp\",\"main_axis\":{},\"core_loop\":{}}"
+            : "{\"one_line\":\"mock 章节占位\"}"
+        return InterpretResponse(
+            interpretation: interpretation,
+            promptVersion: 1, cached: false, generatedAt: .now,
+            provider: "anthropic", model: "mock", language: "zh", translatedFrom: nil)
+    }
+
+    private func recordedModules() -> [String] {
+        apiClient.recordedInterpretRequests.map(\.module)
+    }
+
+    /// D4b:M1 收到 409 STALE_SOURCE(服务端缺本链上游缓存行)→ M0 置 .pending、
+    /// 链字段清空、取消当前链后从 M0 重新起链,重启链 M0 → M1 落定;重启恰好一次。
+    func test409StaleSource_上游置pending_重启一次后落定() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+
+        var m1Calls = 0
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m1.rawValue {
+                m1Calls += 1
+                if m1Calls == 1 { throw Self.staleSource() }
+                return Self.mockResponse(for: req)
+            }
+            // m0:默认应答同形(便于断言「重启后 M0 先于 M1 重发」)
+            return Self.mockResponse(for: req)
+        }
+        vm.loadArchivedChart(response: response, request: request)
+
+        let settled = await waitUntil(timeout: 12) {
+            self.vm.moduleStates[.m1]?.isOk == true && !self.vm.isChainRunning
+        }
+        XCTAssertTrue(settled, "重启链必须跑完 M0 → M1，实际:\(vm.moduleStates)")
+        XCTAssertEqual(
+            recordedModules(), ["m0_structure", "m1_talent", "m0_structure", "m1_talent"],
+            "409 → 取消旧链 → 从 M0 重新起链,各章恰好重发一次")
+        let m1Requests = apiClient.recordedInterpretRequests.filter { $0.module == ModuleID.m1.rawValue }
+        XCTAssertEqual(m1Requests.count, 2)
+        XCTAssertEqual(
+            m1Requests.last?.parentFingerprint, "mock-fp",
+            "重启链 M1 的 parent_fingerprint 须来自重启后重新生成的 M0")
+        XCTAssertEqual(m1Requests.last?.birth, request, "重启链仍走 birth 路径")
+    }
+
+    /// D4b:服务端持续 409 → 每次用户动作只自动重启一次;重启链再 409 落通用
+    /// .failed(不是「重新排盘」态,也不再第三次起链)。手动重试 = 新的用户动作,
+    /// 重启额度重新计一次。
+    func test409StaleSource_再次409落failed不再重启_手动重试重新计() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m1.rawValue { throw Self.staleSource() }
+            return Self.mockResponse(for: req)
+        }
+        vm.loadArchivedChart(response: response, request: request)
+
+        let failed = await waitUntil(timeout: 12) {
+            if case .failed? = self.vm.moduleStates[.m1] { return !self.vm.isChainRunning }
+            return false
+        }
+        XCTAssertTrue(failed, "重启链再 409 必须落 .failed，实际:\(vm.moduleStates)")
+        XCTAssertEqual(recordedModules(), ["m0_structure", "m1_talent", "m0_structure", "m1_talent"],
+            "自动重启只一次(第三次 409 不得再起链)")
+        XCTAssertEqual(vm.moduleStates[.m0]?.isOk, true, "重启后 M0 已成,保留")
+
+        // 手动重试:新的用户动作 → 重启额度重新计一次(M0 第三次、M1 第三/四次),再 409 仍落 .failed
+        vm.retryV1Module(.m1)
+        // 重试任务异步起跑:先等它真的发出请求,再等重启链落定(m1 此刻已是 .failed,
+        // 不先等请求会把「重试尚未执行」误判成终态)
+        let retried = await waitUntil(timeout: 12) {
+            self.apiClient.recordedInterpretRequests.count >= 5
+        }
+        XCTAssertTrue(retried, "手动重试必须发出 M1 请求")
+        let failedAgain = await waitUntil(timeout: 12) {
+            self.apiClient.recordedInterpretRequests.count >= 7
+                && !self.vm.isChainRunning && self.vm.moduleStates[.m1]?.isOk != true
+        }
+        XCTAssertTrue(failedAgain, "手动重试后再 409 落 .failed，实际:\(vm.moduleStates)")
+        guard case .failed? = vm.moduleStates[.m1] else {
+            return XCTFail("重启额度用尽后的 409 须落通用 .failed，实际:\(String(describing: vm.moduleStates[.m1]))")
+        }
+        XCTAssertEqual(
+            recordedModules(),
+            ["m0_structure", "m1_talent", "m0_structure", "m1_talent",
+             "m1_talent", "m0_structure", "m1_talent"],
+            "手动重试(第 5 次)409 → 重启一次(M0 第 6 / M1 第 7)→ 再 409 不再重启")
+    }
+
+    /// D4b:重启链回炉的章不扣本地次数(服务端清库 / 年漂移非用户过错,镜像
+    /// 版本迁移豁免);首次链照常扣。修复前 M0/M1 重跑会再各扣一次。
+    func test409StaleSource_重启链回炉章不扣本地次数() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+        let readsBefore = counter.remaining()
+
+        var m1Calls = 0
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m1.rawValue {
+                m1Calls += 1
+                if m1Calls == 1 { throw Self.staleSource() }
+            }
+            return Self.mockResponse(for: req)
+        }
+        vm.loadArchivedChart(response: response, request: request)
+
+        let settled = await waitUntil(timeout: 12) {
+            self.vm.moduleStates[.m1]?.isOk == true && !self.vm.isChainRunning
+        }
+        XCTAssertTrue(settled, "实际:\(vm.moduleStates)")
+        XCTAssertEqual(recordedModules().count, 4, "前置:首链 2 次 + 重启链 2 次请求")
+        // 首链:M0 扣 1;M1 首发即 409 失败,账本退款(失败不消耗)→ 净 -1。
+        // 重启链 M0/M1 回炉豁免:再扣即 -3(修复前行为)
+        XCTAssertEqual(
+            counter.remaining(), readsBefore - 1,
+            "仅首链 M0 净扣 1 次(M1 首发失败已退);重启链回炉章豁免(修复前为 -3)")
+    }
+
+    /// D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照,无 archived_birth_datetime)
+    /// → 请求发不出去(零 interpret 请求)、不扣次数、章落「重新排盘」态
+    /// (与 token 失效同一出口);错误映射 UserFacingError.contextTokenExpired。
+    func testBirthUnavailable_章落重新排盘态_零请求不扣次() async throws {
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        try chartStore.upsert(response: response, request: request)
+
+        // 老快照形状:剥掉 archived_birth_datetime
+        let stored = try XCTUnwrap(chartStore.get(contentHash: response.contentHash))
+        // archived_birth_datetime 由 upsert 注入**存档 payload**(排盘应答不带)
+        var root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: stored.payload) as? [String: Any])
+        XCTAssertNotNil(root.removeValue(forKey: "archived_birth_datetime"), "前置:新档确有该字段")
+        stored.payload = try JSONSerialization.data(withJSONObject: root)
+        let readsBefore = counter.remaining()
+
+        XCTAssertEqual(
+            UserFacingError.from(
+                ChartSnapshotStore.BirthRequestError.unavailable(contentHash: "h"),
+                stage: .interpret),
+            .contextTokenExpired, "出生信息缺料与 token 失效同一出口")
+
+        vm.loadArchivedChart(response: response, request: request)
+        let expired = await waitUntil(timeout: 10) {
+            if case .contextTokenExpired? = self.vm.moduleStates[.m0] { return !self.vm.isChainRunning }
+            return false
+        }
+        XCTAssertTrue(expired, "M0 须落「重新排盘」态，实际:\(vm.moduleStates)")
+        XCTAssertTrue(apiClient.recordedInterpretRequests.isEmpty, "缺料请求不得发出")
+        XCTAssertEqual(counter.remaining(), readsBefore, "缺料不得扣次数")
+        XCTAssertEqual(
+            apiClient.recordedCalculateRequests.count, 1,
+            "缺料无自动恢复路径:不得触发重签排盘(仅夹具起手那一次)")
+    }
+
+    /// D4 B1:请求体编码——带 birth(与排盘同一 schema),不带 context /
+    /// context_token;非合盘不带 birth_b / compat_context / name_*;target_date
+    /// 为 nil 时编码为 null(后端 `date | None`);往返解码一致。
+    func testInterpretRequestEncoding_birthPath() throws {
+        let birth = Self.beijingRequest()
+        let req = InterpretRequest(
+            contentHash: "h-encode", module: ModuleID.m1.rawValue,
+            birth: birth, userLocalId: "u1", parentFingerprint: "fp")
+
+        let data = try JSONEncoder().encode(req)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let birthJSON = try XCTUnwrap(json["birth"] as? [String: Any])
+        XCTAssertEqual(birthJSON["birth_datetime"] as? String, birth.birthDatetime)
+        XCTAssertEqual(birthJSON["timezone"] as? String, "Asia/Shanghai")
+        XCTAssertEqual(birthJSON["zi_hour_rule"] as? String, birth.ziHourRule)
+        XCTAssertNil(json["context"], "birth 路径不得再带 context(后端二选一,带了 422)")
+        XCTAssertNil(json["context_token"], "birth 路径带 token 即 422")
+        for key in ["birth_b", "compat_context", "name_a", "name_b"] {
+            XCTAssertNil(json[key], "非合盘模块不得携带 \(key)(后端 context_source_exclusive)")
+        }
+        XCTAssertTrue(json["target_date"] is NSNull, "target_date 为 nil 编码为 null,不是缺键")
+        XCTAssertEqual(json["parent_fingerprint"] as? String, "fp")
+
+        let decoded = try JSONDecoder().decode(InterpretRequest.self, from: data)
+        XCTAssertEqual(decoded.birth, birth)
+        XCTAssertEqual(decoded.contentHash, req.contentHash)
+        XCTAssertEqual(decoded.parentFingerprint, "fp")
+        XCTAssertNil(decoded.targetDate)
+        XCTAssertNil(decoded.birthB)
+    }
+
+    /// D4 B1:合盘请求——birth(A)+ birth_b + compat_context + name_a / name_b;
+    /// 每日请求 target_date 编码为 yyyy-MM-dd 字符串并按同格式解码。
+    func testInterpretRequestEncoding_compatAndDailyFields() throws {
+        let birthA = Self.beijingRequest()
+        let compat = InterpretRequest(
+            contentHash: "c-encode", module: "compatibility_free", birth: birthA,
+            userLocalId: "u1", birthB: birthA, compatContext: "marriage",
+            nameA: "你", nameB: "对方")
+        let compatJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(compat)) as? [String: Any])
+        XCTAssertNotNil(compatJSON["birth_b"])
+        XCTAssertEqual(compatJSON["compat_context"] as? String, "marriage")
+        XCTAssertEqual(compatJSON["name_a"] as? String, "你")
+        XCTAssertEqual(compatJSON["name_b"] as? String, "对方")
+        XCTAssertNil(compatJSON["context_token"])
+
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 12))!
+        let daily = InterpretRequest(
+            contentHash: "d-encode", module: "daily_fortune", birth: birthA, targetDate: day)
+        let dailyJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(daily)) as? [String: Any])
+        XCTAssertEqual(dailyJSON["target_date"] as? String, "2026-12-04")
+        let decoded = try JSONDecoder().decode(InterpretRequest.self, from: JSONEncoder().encode(daily))
+        XCTAssertEqual(
+            Calendar.current.dateComponents([.year, .month, .day], from: try XCTUnwrap(decoded.targetDate)),
+            DateComponents(year: 2026, month: 12, day: 4))
+    }
+
     /// 回归(2026-09-25):上游输出缺链式字段时,下游必须拦 .pending 不发请求。
     ///
     /// 场景:M1 mock 返回散文(无可解析 innate/defensive)→ M2(已购)必带
