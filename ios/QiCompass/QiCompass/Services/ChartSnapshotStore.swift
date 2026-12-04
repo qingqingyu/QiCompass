@@ -51,8 +51,8 @@ final class ChartSnapshotStore {
     ///   late_night 是用户输入、后端响应不回显 → 编码前从 request 注入(var lateNight,
     ///   nil 时 encodeIfPresent 省 key,老盘形状不变)
     ///   排盘入参存档(G 条 2026-10-08):archived_birth_datetime(钟面)/
-    ///   archived_geoname_id 同款从 request 注入——未来「自动重签」的原料,
-    ///   本期只存不改行为;老 payload 缺 key → nil(decodeIfPresent)
+    ///   archived_geoname_id 同款从 request 注入——重建出生信息请求的原料
+    ///   (D4 B1),老 payload 缺 key → nil(decodeIfPresent)
     func upsert(response: BaziResponse, request: BaziCalculateRequest) throws -> ChartSnapshotUpsertResult {
         let hash = response.contentHash
         let desc = FetchDescriptor<ChartSnapshot>(
@@ -63,7 +63,7 @@ final class ChartSnapshotStore {
         var archivableResponse = response
         archivableResponse.lateNight = request.lateNight
         // 排盘入参存档(G 条 2026-10-08 拍板「只补存字段,行为不变」):钟面
-        // birth_datetime + geoname_id 注入 payload——未来「自动重签」的原料
+        // birth_datetime + geoname_id 注入 payload——重建出生信息请求的原料
         // (真太阳时不可逆推钟面,见 BaziResponse.archived* 注释)
         archivableResponse.archivedBirthDatetime = request.birthDatetime
         archivableResponse.archivedGeonameId = request.geonameId
@@ -86,12 +86,6 @@ final class ChartSnapshotStore {
             snapshot.calcRuleSnapshot = calcRuleData
             snapshot.payload = payloadData
             try context.save()
-            // hopeless 判定作废(第二十轮外评 #5):任何路径为该 hash 落新档
-            //(手动重新排盘/购买后重算/重签自身)= 服务端已重新签发该盘,老
-            // 判定(no_materials/hash_mismatch)基于旧快照,不清除会让手动
-            // 重排盘后的本会话自动重签继续失效——入参这次已在档,重签本可
-            // 成功。新建分支同款。
-            reSignHopelessHashes.remove(hash)
             AppLogger.persistence.info(
                 "op=chartSnapshot.upsert hash=\(hash, privacy: .public) result=updated schemaVersion=\(snapshot.schemaVersion)"
             )
@@ -112,7 +106,6 @@ final class ChartSnapshotStore {
             )
             context.insert(snapshot)
             try context.save()
-            reSignHopelessHashes.remove(hash)
             AppLogger.persistence.info(
                 "op=chartSnapshot.upsert hash=\(hash, privacy: .public) result=created schemaVersion=\(snapshot.schemaVersion)"
             )
@@ -169,7 +162,7 @@ final class ChartSnapshotStore {
     func birthRequest(contentHash: String) throws -> BaziCalculateRequest? {
         guard let snapshot = try get(contentHash: contentHash) else { return nil }
         let response = try decodeResponse(from: snapshot)
-        return Self.reSignRequest(snapshot: snapshot, response: response)
+        return Self.rebuiltBirthRequest(snapshot: snapshot, response: response)
     }
 
     /// decode payload 回 BaziResponse(用于从快照重建 UI)。
@@ -209,163 +202,17 @@ final class ChartSnapshotStore {
         )
     }
 
-    // MARK: - 老盘自动重签(附八拍板②,2026-10-09;2026-10-10 入口重定位)
+    // MARK: - 出生信息请求重建(D4 B1)
 
-    /// 同 hash 在飞重签任务(2026-10-10 接线补强):深度 403 摄入点与每日
-    /// 403 重试对同一张盘并发触发 refresh 时,同 hash 只发一次 /calculate,
-    /// 后到者直接搭车等结果(任务为非结构化 Task,不随首个调用方取消)。
-    private var inFlightReSigns: [String: Task<BaziResponse?, Never>] = [:]
-
-    /// 本会话内**注定失败**的盘(2026-10-10 接线补强):hash 不一致 /
-    /// 后端不回 token / 无原料三类结局由后端状态决定,重试必然同结果——
-    /// 记住后本会话不再重发(每日 403 重试路径无 VM 层「一次/盘/会话」
-    /// 预算,hash 不一致的盘每次进今日页都会白发一次注定失败的排盘)。
-    /// 网络类失败(calculate_failed)**不记忆**:离线恢复后可再试。
-    private var reSignHopelessHashes: Set<String> = []
-
-    /// 失效期重签:token 在档但被服务端拒(403,如 JWT 密钥轮换)时由调用方
-    /// 在 **403 摄入点**显式触发——无条件重排换新 token。成功返回带新
-    /// token 的 response;无原料 / 排盘失败 / hash 不一致 / 新响应仍无
-    /// token → **nil**(调用方维持既有 403 出口语义,不新增错误面)。
-    ///
-    /// 加载期 ensure 入口已删(2026-10-10 外评核实为不可达死代码):
-    /// token 上线(10-07)早于补存排盘入参(10-08),「有重签原料但缺
-    /// token」的快照在时间线上不存在——有入参的快照必已有 token,无
-    /// token 的老快照必无入参。重签统一收敛到 403 之后的路径。
-    func refreshContextTokens(
-        snapshot: ChartSnapshot, apiClient: APIClient
-    ) async throws -> BaziResponse? {
-        let response = try decodeResponse(from: snapshot)
-        return try await reSign(
-            snapshot: snapshot, response: response, apiClient: apiClient,
-            reason: "refresh")
-    }
-
-    /// 重签入口(会话级注定失败短路 + 同 hash 在飞去重后进 `performReSign`)。
-    private func reSign(
-        snapshot: ChartSnapshot,
-        response: BaziResponse,
-        apiClient: APIClient,
-        reason: String,
-    ) async throws -> BaziResponse? {
-        let hash = snapshot.contentHash
-        if reSignHopelessHashes.contains(hash) {
-            AppLogger.persistence.info(
-                "op=chartSnapshot.re_sign skip reason=session_hopeless hash=\(hash, privacy: .public) trigger=\(reason, privacy: .public) — 本会话已判注定失败，不再重发(重新排盘即恢复)"
-            )
-            return nil
-        }
-        if let inFlight = inFlightReSigns[hash] {
-            AppLogger.persistence.info(
-                "op=chartSnapshot.re_sign dedup_join hash=\(hash, privacy: .public) trigger=\(reason, privacy: .public) — 搭乘同 hash 在飞重签"
-            )
-            return await inFlight.value
-        }
-        // 非结构化 Task:不继承调用方取消(搭车者仍需结果);本类 @MainActor,
-        // Task 同在主 actor,落档无跨线程问题
-        let task = Task { [weak self] () -> BaziResponse? in
-            await self?.performReSign(
-                snapshot: snapshot, response: response,
-                apiClient: apiClient, reason: reason) ?? nil
-        }
-        inFlightReSigns[hash] = task
-        defer { inFlightReSigns[hash] = nil }
-        return await task.value
-    }
-
-    /// 重签核心(refresh 入口专用;原 ensure 加载期入口已删,2026-10-10):
-    /// 重建排盘请求 → 静默 POST /api/bazi/calculate(确定性,不烧 LLM)→
-    /// **断言新旧 contentHash 一致才接受**(G 条断言保险:排盘确定性下同
-    /// 输入必同 hash;不一致 = 后端规则演化或原料损坏,重签结果属于
-    /// 「另一张盘」,静默换 token 会张冠李戴破坏内容寻址与缓存/购买绑定)。
-    /// 任一失败路径 → nil(refresh 的调用方据此维持既有 403 出口)。
-    /// decode 失败在入口上抛——那是快照本体损坏,不是重签能修的。
-    /// **落档是尽力而为**(2026-10-10):save/encode 失败不反噬重签——
-    /// 返回值仍带新 token 服务本次生成,存档保持旧貌下次再试,错误显式
-    /// 记日志(重签本就是 best-effort 恢复,落档失败把已到手的恢复抹成
-    /// 「整盘加载失败」才是放大事故)。
-    private func performReSign(
-        snapshot: ChartSnapshot,
-        response: BaziResponse,
-        apiClient: APIClient,
-        reason: String,
-    ) async -> BaziResponse? {
-        guard let request = Self.reSignRequest(
-            snapshot: snapshot, response: response)
-        else {
-            reSignHopelessHashes.insert(snapshot.contentHash)
-            AppLogger.persistence.info(
-                "op=chartSnapshot.re_sign skip reason=no_materials hash=\(snapshot.contentHash, privacy: .public) trigger=\(reason, privacy: .public) — 更早快照无排盘入参，维持既有「重新排盘」出口"
-            )
-            return nil
-        }
-        let fresh: BaziResponse
-        do {
-            fresh = try await apiClient.calculateBazi(request: request)
-        } catch {
-            // 网络类失败不进 hopeless 集:离线恢复后仍可重试
-            AppLogger.app.info(
-                "op=chartSnapshot.re_sign skip reason=calculate_failed hash=\(snapshot.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 老盘维持既有 403 出口"
-            )
-            return nil
-        }
-        guard fresh.contentHash == snapshot.contentHash else {
-            // G 条断言保险:不一致 = 换盘而非重签,绝不静默接受新 token;
-            // 结局确定性(后端规则演化)→ 本会话不再重试
-            reSignHopelessHashes.insert(snapshot.contentHash)
-            AppLogger.app.warning(
-                "op=chartSnapshot.re_sign hash_mismatch old=\(snapshot.contentHash, privacy: .public) new=\(fresh.contentHash, privacy: .public) trigger=\(reason, privacy: .public) — 不接受新 token，既有「重新排盘」出口接管"
-            )
-            return nil
-        }
-        guard let freshTokens = fresh.contextTokens, !freshTokens.isEmpty else {
-            reSignHopelessHashes.insert(snapshot.contentHash)
-            AppLogger.app.info(
-                "op=chartSnapshot.re_sign skip reason=fresh_without_tokens hash=\(snapshot.contentHash, privacy: .public) — 后端未回 token，不覆盖存档"
-            )
-            return nil
-        }
-        // 后端不回显的存档侧字段补齐后再落档/返回:lateNight/archived* 由
-        // upsert 从 request 注入 payload;hourUnknownAccepted(S10 静默偏好)
-        // 无注入路径,须显式带上防覆盖丢失——**落盘前重读当前 payload**
-        // (2026-10-10):重签网络等待期间用户可能刚切换「我确实不知道」
-        // (setHourUnknownAccepted 已落盘),用请求前的旧值覆盖会静默丢
-        // 用户设置;重读失败(等待期间 payload 被写坏,理论不可达)留痕
-        // 沿用入口值,不反噬重签。createdAt 由 upsert 保留。
-        var archivable = fresh
-        do {
-            archivable.hourUnknownAccepted = try decodeResponse(from: snapshot)
-                .hourUnknownAccepted
-        } catch {
-            AppLogger.persistence.error(
-                "op=chartSnapshot.re_sign reread_accepted_failed hash=\(snapshot.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 静默偏好沿用重签前值"
-            )
-            archivable.hourUnknownAccepted = response.hourUnknownAccepted
-        }
-        do {
-            _ = try upsert(response: archivable, request: request)
-        } catch {
-            AppLogger.persistence.error(
-                "op=chartSnapshot.re_sign persist_failed hash=\(snapshot.contentHash, privacy: .public) trigger=\(reason, privacy: .public) error=\(String(describing: error), privacy: .public) — 新 token 仅本次返回生效，存档未更新(下次加载再试)"
-            )
-        }
-        archivable.lateNight = response.lateNight
-        archivable.archivedBirthDatetime = request.birthDatetime
-        archivable.archivedGeonameId = request.geonameId
-        AppLogger.persistence.info(
-            "op=chartSnapshot.re_sign hash=\(snapshot.contentHash, privacy: .public) trigger=\(reason, privacy: .public) — 老盘 token 重签落档 families=\(freshTokens.keys.sorted().joined(separator: ","), privacy: .public)"
-        )
-        return archivable
-    }
-
-    /// 重签排盘请求重建(与 `archivedDisplayRequest` 的关键差异:本请求**会**
-    /// 回传 /api/bazi/calculate)。birthDatetime 用存档的原钟面
-    /// (archived_birth_datetime,3695b6a 起 upsert 注入;真太阳时派生的
-    /// 近似钟面在 DST 边界不可靠,不用),geonameId 用 archived_geoname_id;
-    /// hourKnown/lateNight 从 payload 回读(时辰未知盘的 12:00 占位钟面 +
-    /// hourKnown=false + lateNight 同输入必同 hash)。原料缺失 → nil
-    /// (更早快照,调用方走既有出口)。
-    private static func reSignRequest(
+    /// 出生信息请求重建(与 `archivedDisplayRequest` 的关键差异:本请求会
+    /// 回传后端 /api/interpret,服务端据此重算命盘并核对 content_hash)。
+    /// birthDatetime 用存档的原钟面(archived_birth_datetime,3695b6a 起 upsert
+    /// 注入;真太阳时派生的近似钟面在 DST 边界不可靠,不用),geonameId 用
+    /// archived_geoname_id;hourKnown/lateNight 从 payload 回读(时辰未知盘的
+    /// 12:00 占位钟面 + hourKnown=false + lateNight 同输入必同 hash)。
+    /// 原料缺失 → nil(更早快照,调用方走「请重新排盘」出口)。
+    /// 静态重建本体(与实例方法 `birthRequest(contentHash:)` 区分命名:那个负责查档 + decode)。
+    private static func rebuiltBirthRequest(
         snapshot: ChartSnapshot, response: BaziResponse
     ) -> BaziCalculateRequest? {
         guard let wall = response.archivedBirthDatetime,
@@ -405,9 +252,9 @@ extension ChartSnapshot {
     /// 从存档字段重建 BaziCalculateRequest(与 `decodeResponse(from:)` 配对,
     /// 共同支撑「深度解析 Tab 直读存档,不重复填表」)。
     ///
-    /// **用途边界(重要)**:此请求只喂给展示层与 prompt context 构建链路 ——
-    /// 下游实际只消费 gender / placeName / longitude 三个字段
-    /// (ChartHeaderView + PromptContextBuilder.build)。**绝不回传 /api/bazi/calculate**:
+    /// **用途边界(重要)**:此请求只喂给展示层——下游实际只消费 gender /
+    /// placeName / longitude 三个字段(ChartHeaderView);发往后端的重算请求另走
+    /// `birthRequest(contentHash:)`(D4 B1)。**绝不回传 /api/bazi/calculate**:
     /// birthDatetime 老快照由真太阳时(birthSolarTime)在出生城市时区下派生,
     /// 是近似钟面,不是用户当初输入的裸墙钟(S02 契约),用它重排会得到错误的
     /// contentHash。

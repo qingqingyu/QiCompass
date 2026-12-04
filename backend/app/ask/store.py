@@ -501,7 +501,7 @@ class AskCreditsStore:
 
         键含 variant(fresh/repeat):重复问走「重复语境重生成」分支,
         与首答(prompt 语境不同)天然分键,互不污染。interp_fingerprint
-        = 今日解读文本指纹(prompt 输入之一,客户端自由文本不进 token,
+        = 今日解读文本指纹(prompt 输入之一,客户端自由文本不进盘面,
         不进键则不同解读碰撞同键互取对方的答案)。
         """
         with self._connect() as conn:

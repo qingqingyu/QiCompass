@@ -1,9 +1,10 @@
-"""测试辅助:iOS `PromptContextBuilder*.swift` / `CompatibilityViewModel.cityDisplay` 的手写镜像。
+"""测试辅助:iOS 组装时代 `PromptContextBuilder*.swift` / `CompatibilityViewModel.cityDisplay` 的手写镜像。
 
 **独立于 backend/app/context_assembler.py**(不 import 组装器的任何格式化函数),用于锁定
-「服务端组装的 context 与 iOS 组装的 context 渲染出逐字节相同的 prompt / 相同的缓存键」
-(D4 B1 硬约束:同盘两路只烧一次 LLM)。改 iOS 侧格式化时须同步改这里—— parity 测试
-会同时暴露两侧的漂移。
+「服务端组装的 context 与 iOS 组装时代的 context 渲染出逐字节相同的 prompt / 相同的
+缓存键」(D4 B1 硬约束:存量缓存行 / 权益都按那套字节的键寻址)。iOS 组装代码已于
+2026-12-04(S4)删除,本镜像是那套格式化口径的唯一留档——改组装器格式化时 parity 测试
+(tests/test_context_assembler.py)会暴露漂移。
 """
 from __future__ import annotations
 

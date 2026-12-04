@@ -26,11 +26,12 @@ from app.api.interpret.prompt_prep import _hash_parent_fingerprint, _hash_user_i
 from app.config import resolve_temperature
 from app.models.interpret import (
     PAID_MODULES,
-    V1_CHILDREN_MODULES,
-    V1_MODULES,
+    CHAPTERS_WITH_UPSTREAM,
+    CHAPTER_MODULES,
     InterpretRequest,
 )
 from app.models.interpret import Module as ModuleType  # noqa: F401 (类型导出检查)
+from tests.fixtures.legacy_birth import legacy  # 旧 context 形态构造,只要对象过 schema
 from tests.fixtures.interpret_cases import (
     BAZI_DEEP_CONTEXT,
     COMPATIBILITY_CONTEXT,
@@ -54,25 +55,25 @@ def test_module_literal_accepts_v1_modules():
         target_date=None,
     )
     # M0 不需要 parent,免费
-    InterpretRequest(module="m0_structure", **base_kwargs)
+    legacy(InterpretRequest, module="m0_structure", **base_kwargs)
     # M1 免费
-    InterpretRequest(
+    legacy(InterpretRequest,
         module="m1_talent", parent_fingerprint="fp", **base_kwargs,
     )
     # M2/M3/M6/M7 付费,需 user_local_id + parent_fingerprint
     for m in ("m2_high_low", "m3_system", "m6_dynamics", "m7_manual"):
-        InterpretRequest(
+        legacy(InterpretRequest,
             module=m, parent_fingerprint="fp",
             user_local_id="user-1", **base_kwargs,
         )
     # M4 付费 + 用户输入
-    InterpretRequest(
+    legacy(InterpretRequest,
         module="m4_health", parent_fingerprint="fp",
         user_local_id="user-1", m4_age=30, m4_current_concern="睡眠",
         **base_kwargs,
     )
     # M5 付费 + 用户输入
-    InterpretRequest(
+    legacy(InterpretRequest,
         module="m5_wealth", parent_fingerprint="fp",
         user_local_id="user-1", m5_assets_summary="中等",
         m5_preference="平衡", **base_kwargs,
@@ -108,8 +109,8 @@ async def test_unregistered_module_returns_422(interpret_client):
 
 
 def test_v1_children_excludes_m0():
-    """V1_CHILDREN_MODULES = V1_MODULES - {m0_structure}。"""
-    assert V1_CHILDREN_MODULES == V1_MODULES - {"m0_structure"}
+    """CHAPTERS_WITH_UPSTREAM = CHAPTER_MODULES - {m0_structure}。"""
+    assert CHAPTERS_WITH_UPSTREAM == CHAPTER_MODULES - {"m0_structure"}
 
 
 # ===== 422:Schema 层交叉校验 =====
@@ -257,7 +258,7 @@ async def test_v1_module_with_legacy_context_returns_422_missing_fields(
         "context": BAZI_DEEP_CONTEXT,  # 不含 chart / structure_fingerprint 等
         "target_date": None,
     }
-    if module in V1_CHILDREN_MODULES:
+    if module in CHAPTERS_WITH_UPSTREAM:
         payload["parent_fingerprint"] = "fp"
     if module in PAID_MODULES:
         payload["user_local_id"] = "user-1"
@@ -365,7 +366,7 @@ def test_hash_parent_fingerprint_value_returns_sha256():
 
 def test_hash_user_input_old_module_returns_empty():
     """非 v1 模块(daily_fortune)无用户输入维度 → 空串。"""
-    req = InterpretRequest(
+    req = legacy(InterpretRequest,
         content_hash="h",
         module="daily_fortune",
         context=DAILY_FORTUNE_CONTEXT,
@@ -376,7 +377,7 @@ def test_hash_user_input_old_module_returns_empty():
 
 def test_hash_user_input_m0_returns_empty():
     """M0 自身无用户输入 → 空串。"""
-    req = InterpretRequest(
+    req = legacy(InterpretRequest,
         content_hash="h",
         module="m0_structure",
         context=BAZI_DEEP_CONTEXT,
@@ -387,7 +388,7 @@ def test_hash_user_input_m0_returns_empty():
 
 def test_hash_user_input_m4_returns_deterministic_hash():
     """M4 用户输入 → sha256,确定性。"""
-    req = InterpretRequest(
+    req = legacy(InterpretRequest,
         content_hash="h",
         module="m4_health",
         context=BAZI_DEEP_CONTEXT,
@@ -405,12 +406,12 @@ def test_hash_user_input_m4_returns_deterministic_hash():
 
 def test_hash_user_input_m4_different_age_different_hash():
     """M4 不同 age → 不同哈希(隔离维度有效)。"""
-    req_30 = InterpretRequest(
+    req_30 = legacy(InterpretRequest,
         content_hash="h", module="m4_health", context=BAZI_DEEP_CONTEXT,
         target_date=None, parent_fingerprint="fp", user_local_id="u1",
         m4_age=30, m4_current_concern="睡眠",
     )
-    req_35 = InterpretRequest(
+    req_35 = legacy(InterpretRequest,
         content_hash="h", module="m4_health", context=BAZI_DEEP_CONTEXT,
         target_date=None, parent_fingerprint="fp", user_local_id="u1",
         m4_age=35, m4_current_concern="睡眠",
@@ -420,7 +421,7 @@ def test_hash_user_input_m4_different_age_different_hash():
 
 def test_hash_user_input_m5_returns_deterministic_hash():
     """M5 用户输入 → sha256,确定性。"""
-    req = InterpretRequest(
+    req = legacy(InterpretRequest,
         content_hash="h",
         module="m5_wealth",
         context=BAZI_DEEP_CONTEXT,
@@ -438,12 +439,12 @@ def test_hash_user_input_m5_returns_deterministic_hash():
 
 def test_hash_user_input_m5_different_preference_different_hash():
     """M5 不同 preference → 不同哈希。"""
-    req_balanced = InterpretRequest(
+    req_balanced = legacy(InterpretRequest,
         content_hash="h", module="m5_wealth", context=BAZI_DEEP_CONTEXT,
         target_date=None, parent_fingerprint="fp", user_local_id="u1",
         m5_assets_summary="中等", m5_preference="平衡",
     )
-    req_aggressive = InterpretRequest(
+    req_aggressive = legacy(InterpretRequest,
         content_hash="h", module="m5_wealth", context=BAZI_DEEP_CONTEXT,
         target_date=None, parent_fingerprint="fp", user_local_id="u1",
         m5_assets_summary="中等", m5_preference="进攻",
@@ -509,8 +510,8 @@ def test_module_literal_accepts_compatibility_split_modules():
         context=BAZI_DEEP_CONTEXT,  # Literal 层测试,context 内容无关
         target_date=None,
     )
-    InterpretRequest(module="compatibility_free", **base_kwargs)
-    InterpretRequest(
+    legacy(InterpretRequest, module="compatibility_free", **base_kwargs)
+    legacy(InterpretRequest,
         module="compatibility_paid", user_local_id="user-1", **base_kwargs,
     )
 
@@ -543,7 +544,7 @@ async def test_v1_paid_module_with_bazi_deep_entitlement_passes_gate(
     修复前:路由按 m2_high_low 原名查 entitlement,已购用户同样 403;
     修复后:映射回 bazi_deep,与 iOS 写入形态对齐。
     2026-09-27:mock 应答换 JSON(v1 模块输出契约是 JSON,散文会被
-    新增的 _validate_v1_module_json 拦 503)。
+    新增的 _validate_chapter_json 拦 503)。
     """
     content_hash = "hash-m2-ent-pass"
     payload = {

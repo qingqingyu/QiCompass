@@ -1,16 +1,15 @@
 """D4 B1 服务端组装路径(/api/interpret 与 /translate 的 birth 请求)测试。
 
-锁定:
-1. birth 路径与客户端组装路径写同一个缓存键(同盘两次请求只烧一次 LLM)——「客户端组装」
-   的 context 一律取自 tests/fixtures/ios_context_mirror.py(手写 iOS 镜像,不 import 组装器),
-   不是同义反复
-2. content_hash 绑定:出生信息重算出的 hash ≠ content_hash → 422
-3. v1 链字段取自后端缓存:M0 行按 parent_fingerprint 匹配(D4b:找不到 → 409),行按语言
-   隔离,非 M0 上游行须能由真实链重渲染对键(旧客户端路径写入的注入行不被选中)
-4. schema 二选一与互斥字段;模式开关(client / server)
-5. 翻译 birth 路径:按源语言组装源上下文后做完整源键精确核验——注入链字段生成的行 /
-   M4 换输入生成的行都译不进真实链 / 受害者输入的目标键
-6. 旧客户端路径零改动:翻译端点 entitlement 只查一次;缓存读失败按 INTERPRETATION_CACHE_ERROR
+D4 B1 S4(2026-12-04)起 birth 是唯一路径(客户端组装路径与 context_token 已删),与 iOS
+手写镜像的逐字节相等由 test_context_assembler.py 锁;v1 章节链翻译的真实流程在
+test_translate_birth_chain.py。本文件锁:
+1. content_hash 绑定:出生信息重算出的 hash ≠ content_hash → 422;合盘两盘都对账
+2. v1 链字段取自后端缓存:M0 行按 parent_fingerprint 匹配(D4b:找不到 → 409),行按语言
+   隔离,非 M0 上游行须能由真实链重渲染对键(注入键上的行不被选中);缓存读失败显式 500
+3. 请求形状:birth 必填,合盘专属字段互斥
+4. 翻译:按源语言组装源上下文后做完整源键精确核验——注入键上的行 / M4 换输入生成的行
+   都译不进真实链 / 受害者输入的目标键;每日按「源语言 + 同一天」精确对键
+5. 翻译端点 entitlement 只查一次
 """
 from __future__ import annotations
 
@@ -25,6 +24,7 @@ from app.context_assembler import build_v1_chart_mirror, compute_chart
 from app.engine.compatibility import compute_compatibility_hash
 from app.engine.term_translations import TERM_TRANSLATIONS
 from app.models.bazi import BaziCalculateRequest
+from app.models.interpret import InterpretRequest
 
 M0_JSON = json.dumps({
     "structure_fingerprint": "fp-甲",
@@ -79,101 +79,7 @@ def _translate_body(module: str, birth: dict, source: str, *, fp: str | None = N
     return body
 
 
-# ===== 1. 与客户端组装路径同键(context 取自手写 iOS 镜像)=====
-
-
-async def test_m0_birth_path_and_legacy_path_share_cache_key(interpret_client, mock_ai_client):
-    mock_ai_client.set_response(M0_JSON)
-    r1 = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure", "birth": BIRTH_A,
-        "target_date": None,
-    })
-    assert r1.status_code == 200, r1.text
-    assert r1.json()["cached"] is False
-    # 客户端组装路径:iOS 式 pretty JSON + 自动签发 token(钩子)→ 同一个缓存键
-    from tests.fixtures.ios_context_mirror import ios_chart_json
-    ios_style = ios_chart_json(build_v1_chart_mirror(compute_chart(_req(BIRTH_A))))
-    r2 = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure",
-        "context": {"chart": ios_style}, "target_date": None,
-    })
-    assert r2.status_code == 200, r2.text
-    assert r2.json()["cached"] is True, "服务端组装与客户端组装必须写同一个缓存键"
-    assert mock_ai_client.call_count == 1
-
-
-async def test_daily_birth_path_and_legacy_path_share_cache_key(interpret_client, mock_ai_client):
-    from app.context_assembler import chart_payload
-    from app.engine.daily_fortune import compute_daily_fortune
-    from tests.fixtures.ios_context_mirror import ios_daily_context
-
-    mock_ai_client.set_response(json.dumps({
-        "headline": "h", "work": "w", "relationships": "r", "energy": "e", "reminder": "m"},
-        ensure_ascii=False))
-    target = date(2026, 12, 3)
-    r1 = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "daily_fortune", "birth": BIRTH_A,
-        "target_date": target.isoformat(),
-    })
-    assert r1.status_code == 200, r1.text
-    # 客户端组装路径:iOS buildDailyFortune 手写镜像(独立于组装器)
-    result = compute_chart(_req(BIRTH_A))
-    payload = chart_payload(result)
-    legacy_ctx = ios_daily_context(
-        compute_daily_fortune(chart_hash=result["content_hash"], target_date=target,
-                              chart_payload=payload), payload, target)
-    r2 = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "daily_fortune",
-        "context": legacy_ctx, "target_date": target.isoformat(),
-    })
-    assert r2.status_code == 200, r2.text
-    assert r2.json()["cached"] is True
-    assert mock_ai_client.call_count == 1
-
-
-@pytest.mark.parametrize("lang, name_a, name_b", [
-    ("zh", "你", "小丽"), ("zh-hant", "你", "小麗"), ("en", "you", "Lili")])
-async def test_compat_birth_path_and_legacy_path_share_cache_key(
-        interpret_client, mock_ai_client, lang, name_a, name_b):
-    from app.context_assembler import chart_payload
-    from app.engine.compatibility import compute_compatibility
-    from app.models.compatibility import CompatibilityRequest, PersonBInput
-    from tests.fixtures.ios_context_mirror import ios_compat_context
-
-    mock_ai_client.set_response("合盘解读")
-    req_a, req_b = _req(BIRTH_A), _req(BIRTH_B)
-    ra, rb = compute_chart(req_a), compute_chart(req_b)
-    compat_hash = compute_compatibility_hash(ra["content_hash"], rb["content_hash"], "marriage")
-    headers = {} if lang == "zh" else {"X-QiCompass-Lang": lang}
-    r1 = await interpret_client.post("/api/interpret", json={
-        "content_hash": compat_hash, "module": "compatibility_free",
-        "birth": BIRTH_A, "birth_b": BIRTH_B, "compat_context": "marriage",
-        "name_a": name_a, "name_b": name_b, "target_date": None,
-    }, headers=headers)
-    assert r1.status_code == 200, r1.text
-    # 客户端组装路径:iOS buildCompatibility + cityDisplay 手写镜像(含半球词本地化)
-    comp = compute_compatibility(req=CompatibilityRequest(
-        person_a_hash=ra["content_hash"],
-        person_b=PersonBInput(**req_b.model_dump(include={
-            "birth_datetime", "timezone", "gender", "longitude", "latitude",
-            "place_name", "geoname_id", "zi_hour_rule"})),
-        chart_payload_a=chart_payload(ra), context="marriage"))
-    legacy_ctx = ios_compat_context(
-        ra, rb, gender_a=req_a.gender, gender_b=req_b.gender,
-        longitude_a=req_a.longitude, longitude_b=req_b.longitude, context="marriage",
-        assessment=comp.qualitative_assessment, synced_fortune=comp.synced_fortune,
-        name_a=name_a, name_b=name_b, language=lang)
-    assert legacy_ctx["city_a"] == {"zh": "东经116.41", "zh-hant": "東經116.41", "en": "E116.41"}[lang]
-    r2 = await interpret_client.post("/api/interpret", json={
-        "content_hash": compat_hash, "module": "compatibility_free",
-        "context": legacy_ctx, "target_date": None,
-    }, headers=headers)
-    assert r2.status_code == 200, r2.text
-    assert r2.json()["cached"] is True, f"{lang}:合盘两路必须写同一个缓存键"
-    assert mock_ai_client.call_count == 1
-
-
-# ===== 2. hash 绑定 =====
+# ===== 1. hash 绑定 =====
 
 
 async def test_birth_hash_mismatch_returns_422(interpret_client, mock_ai_client):
@@ -255,7 +161,7 @@ async def test_engine_value_error_maps_to_422_like_dedicated_endpoints(
     assert mock_ai_client.call_count == 0
 
 
-# ===== 3. v1 链字段取自缓存 =====
+# ===== 2. v1 链字段取自缓存 =====
 
 
 async def test_m1_chain_fields_come_from_cached_m0_row(interpret_client, mock_ai_client):
@@ -276,6 +182,77 @@ async def test_m1_chain_fields_come_from_cached_m0_row(interpret_client, mock_ai
     assert "劫财" in mock_ai_client.last_prompt
     # 请求自己塞的链字段进不了 prompt(birth 路径 context 不是客户端给的)
     assert "注入" not in mock_ai_client.last_prompt
+
+
+async def test_overlong_chain_field_row_is_pruned_whole(
+        interpret_client, mock_ai_client, tmp_cache):
+    """链字段超 validate_context 上限的上游行**整行**剪枝,不只丢超长字段。
+
+    只丢字段会让 contribution 缺下游 REQUIRED 字段(M1 要 M0 的 main_axis)→ 请求
+    恒 422 而不是 409,iOS 不会自愈。更新的超长变体行须整行跳过,取下一行合规行。"""
+    import dataclasses
+
+    h = _hash(BIRTH_A)
+    mock_ai_client.set_response(M0_JSON)
+    r0 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m0_structure", "birth": BIRTH_A, "target_date": None,
+    })
+    assert r0.status_code == 200, r0.text
+    key = next(k for k, _, _ in tmp_cache.get_module_rows(h, "m0_structure", "zh"))
+    overlong = {**json.loads(M0_JSON), "main_axis": "长" * 5000}
+    tmp_cache.set(
+        dataclasses.replace(key, provider="openai", model="test-openai-model"),
+        json.dumps(overlong, ensure_ascii=False), "2099-01-01T00:00:00+00:00")
+
+    mock_ai_client.set_response(M1_LEGIT_JSON)
+    r1 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m1_talent", "birth": BIRTH_A,
+        "parent_fingerprint": "fp-甲", "target_date": None,
+    })
+    assert r1.status_code == 200, r1.text
+    assert "劫财" in mock_ai_client.last_prompt
+
+
+async def test_only_overlong_m0_row_returns_409(interpret_client, mock_ai_client):
+    """链根只剩超长行(重生成后又超长):组装不出完整链 → 409 让客户端重生成,
+    不把缺字段的 context 放到渲染层吃 422。"""
+    h = _hash(BIRTH_C)
+    mock_ai_client.set_response(json.dumps(
+        {"structure_fingerprint": "fp-长", "main_axis": "长" * 5000, "core_loop": {"from": "a"}},
+        ensure_ascii=False))
+    r0 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m0_structure", "birth": BIRTH_C, "target_date": None,
+    })
+    assert r0.status_code == 200, r0.text
+    mock_ai_client.set_response(M1_LEGIT_JSON)
+    r1 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m1_talent", "birth": BIRTH_C,
+        "parent_fingerprint": "fp-长", "target_date": None,
+    })
+    assert r1.status_code == 409, r1.text
+    assert r1.json()["error"]["code"] == "STALE_SOURCE"
+    assert mock_ai_client.call_count == 1
+
+
+async def test_partial_upstream_output_row_is_pruned_whole(interpret_client, mock_ai_client):
+    """上游行产出不全(M0 漏了 main_axis / core_loop;v1 输出契约只保证「JSON 对象」,
+    拦不住缺 key)→ 整行不可用 → 409 让客户端重生成;不把残缺链字段放进 context 吃 422
+    (422 不是「让手机重生成」的信号,客户端会卡死)。"""
+    h = _hash(BIRTH_C)
+    mock_ai_client.set_response(json.dumps(
+        {"structure_fingerprint": "fp-残缺"}, ensure_ascii=False))
+    r0 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m0_structure", "birth": BIRTH_C, "target_date": None,
+    })
+    assert r0.status_code == 200, r0.text
+    mock_ai_client.set_response(M1_LEGIT_JSON)
+    r1 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m1_talent", "birth": BIRTH_C,
+        "parent_fingerprint": "fp-残缺", "target_date": None,
+    })
+    assert r1.status_code == 409, r1.text
+    assert r1.json()["error"]["code"] == "STALE_SOURCE"
+    assert mock_ai_client.call_count == 1
 
 
 async def test_m1_unknown_fingerprint_returns_409(interpret_client, mock_ai_client):
@@ -424,62 +401,18 @@ async def test_chain_cache_read_failure_is_cache_error(interpret_client, mock_ai
     assert mock_ai_client.call_count == 0
 
 
-# ===== 4. schema 与模式开关 =====
+# ===== 3. 请求形状 =====
 
 
 @pytest.mark.parametrize("payload, keyword", [
-    ({"module": "m0_structure", "target_date": None}, "二选一"),  # 都没给
-    ({"module": "m0_structure", "birth": BIRTH_A, "context": {"chart": "{}"},
-      "target_date": None}, "不得同时提供"),
-    ({"module": "m0_structure", "birth": BIRTH_A, "context_token": "x",
-      "target_date": None}, "context_token"),
+    ({"module": "m0_structure", "target_date": None}, "birth"),  # 缺 birth
     ({"module": "compatibility_free", "birth": BIRTH_A, "target_date": None}, "birth_b"),
     ({"module": "m0_structure", "birth": BIRTH_A, "name_a": "你", "target_date": None}, "非合盘"),
-    # 客户端组装路径同样不得带 birth 路径专属字段(称呼在 context 里,顶层带了会被静默忽略)
-    ({"module": "m0_structure", "context": {"chart": "{}"}, "name_a": "你",
-      "target_date": None}, "客户端组装)路径不得携带"),
-    ({"module": "compatibility_free", "context": {"k": "v"}, "birth_b": BIRTH_B,
-      "target_date": None}, "客户端组装)路径不得携带"),
 ])
-async def test_birth_path_schema_rejections(interpret_client, payload, keyword):
+async def test_birth_shape_schema_rejections(interpret_client, mock_ai_client, payload, keyword):
     r = await interpret_client.post("/api/interpret", json={"content_hash": _hash(BIRTH_A), **payload})
     assert r.status_code == 422, r.text
     assert keyword in r.text
-
-
-async def test_birth_with_empty_context_is_still_exclusive(interpret_client):
-    """context = {} 算「给了 context」:与 birth 同给 → 422(不得同时提供),不静默取其一。"""
-    r = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure", "birth": BIRTH_A,
-        "context": {}, "target_date": None,
-    })
-    assert r.status_code == 422, r.text
-    assert "不得同时提供" in r.text
-
-
-async def test_mode_client_rejects_birth_path(interpret_client, mock_ai_client, monkeypatch):
-    import app.api.interpret.server_context as sc
-
-    monkeypatch.setattr(sc, "CONTEXT_ASSEMBLY_MODE", "client")
-    r = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure", "birth": BIRTH_A,
-        "target_date": None,
-    })
-    assert r.status_code == 422, r.text
-    assert "服务端组装路径已关闭" in r.text
-    assert mock_ai_client.call_count == 0
-
-
-async def test_mode_server_rejects_client_path(interpret_client, mock_ai_client, monkeypatch):
-    import app.api.interpret.server_context as sc
-
-    monkeypatch.setattr(sc, "CONTEXT_ASSEMBLY_MODE", "server")
-    r = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure",
-        "context": {"chart": _chart_json(BIRTH_A)}, "target_date": None,
-    })
-    assert r.status_code == 422, r.text
-    assert "请升级 App" in r.text
     assert mock_ai_client.call_count == 0
 
 
@@ -490,7 +423,7 @@ def test_compat_modules_constant_equals_prompts_registry():
     assert _COMPAT_MODULES == COMPATIBILITY_MODULES
 
 
-# ===== 5. 翻译 birth 路径 =====
+# ===== 4. 翻译 =====
 
 
 async def test_translate_birth_path_verifies_source_text_in_cache(interpret_client, mock_ai_client):
@@ -518,9 +451,13 @@ async def test_translate_birth_path_verifies_source_text_in_cache(interpret_clie
 
 
 async def test_translate_birth_path_rejects_same_text_on_injected_key(
-        interpret_client, mock_ai_client):
-    """同一段 JSON 文本若只存在于「注入键」行(旧客户端路径用注入链字段生成),birth 路径
-    不得据以翻译:精确源键 = 真实链重渲染,注入行 prompt_hash 对不上 → 409。"""
+        interpret_client, mock_ai_client, tmp_cache):
+    """同一段合法文本若只存在于「注入键」行(链字段不是真实链重渲染得出的那组),birth 路径
+    不得据以翻译:精确源键 = 真实链重渲染,注入行的 prompt_hash 对不上 → 409,不烧 LLM;
+    对照:真实链上的同名行(birth 路径生成)可译。"""
+    from app.ai.cache_key import CacheKey
+    from app.api.interpret.prompt_prep import _prepare_prompt_and_key
+
     h = _hash(BIRTH_A)
     mock_ai_client.set_response(M0_JSON)
     await interpret_client.post("/api/interpret", json={
@@ -529,29 +466,41 @@ async def test_translate_birth_path_rejects_same_text_on_injected_key(
     mock_ai_client.set_response(M0_JSON)
     await interpret_client.post("/api/interpret/translate", json=_translate_body(
         "m0_structure", BIRTH_A, M0_JSON), headers={"X-QiCompass-Lang": "zh-hant"})
+    m1_req = InterpretRequest(
+        content_hash=h, module="m1_talent", birth=_req(BIRTH_A),
+        parent_fingerprint="fp-甲", target_date=None)
     injected_ctx = {
         "chart": _chart_json(BIRTH_A), "structure_fingerprint": "fp-甲",
         "main_axis": "财→杀→印", "core_loop": "财→杀→印",
     }
-    mock_ai_client.set_response(M1_LEGIT_JSON)  # 文本本身完全合法,只是落在注入键上
-    r_inj = await interpret_client.post("/api/interpret", json={
-        "content_hash": h, "module": "m1_talent", "context": injected_ctx,
-        "parent_fingerprint": "fp-甲", "target_date": None,
-    })
-    assert r_inj.status_code == 200, r_inj.text
+
+    class _Client:
+        provider, model = "anthropic", "test-anthropic-model"
+
+    injected_key = _prepare_prompt_and_key(
+        m1_req.model_copy(update={"context": injected_ctx}), "zh", "seed", 0.0, _Client()).cache_key
+    tmp_cache.set(CacheKey(
+        content_hash=h, module="m1_talent", prompt_version=injected_key.prompt_version,
+        target_date="", prompt_hash=injected_key.prompt_hash,
+        provider="anthropic", model="test-anthropic-model",
+        parent_hash=injected_key.parent_hash, user_input_hash="", language="zh",
+    ), M1_LEGIT_JSON, "2026-12-01T00:00:00+00:00")
+
     calls_before = mock_ai_client.call_count
+    mock_ai_client.set_response("不应被调用(未核验不烧翻译 LLM)")
     rt = await interpret_client.post("/api/interpret/translate", json=_translate_body(
         "m1_talent", BIRTH_A, M1_LEGIT_JSON, fp="fp-甲"),
         headers={"X-QiCompass-Lang": "zh-hant"})
     assert rt.status_code == 409, rt.text
     assert rt.json()["error"]["code"] == "STALE_SOURCE"
-    assert mock_ai_client.call_count == calls_before, "未核验不烧翻译 LLM"
+    assert mock_ai_client.call_count == calls_before
     # 对照:真实链上的同名行(birth 路径生成)可译
     mock_ai_client.set_response(M1_LEGIT_JSON)
-    await interpret_client.post("/api/interpret", json={
+    r = await interpret_client.post("/api/interpret", json={
         "content_hash": h, "module": "m1_talent", "birth": BIRTH_A,
         "parent_fingerprint": "fp-甲", "target_date": None,
     })
+    assert r.status_code == 200, r.text
     mock_ai_client.set_response(M1_LEGIT_JSON)
     ok = await interpret_client.post("/api/interpret/translate", json=_translate_body(
         "m1_talent", BIRTH_A, M1_LEGIT_JSON, fp="fp-甲"),
@@ -639,11 +588,11 @@ async def test_translate_birth_path_daily_exact_key(interpret_client, mock_ai_cl
     assert bad.status_code == 409, bad.text
 
 
-# ===== 6. 旧客户端路径零改动 =====
+# ===== 5. 翻译端点 entitlement 只查一次 =====
 
 
 async def test_translate_calls_entitlement_once(interpret_client, mock_ai_client, monkeypatch):
-    """S2 曾把翻译端点的 entitlement 块误复制成两遍(旧路径每次翻译多一次 DB 查询)。"""
+    """翻译端点的 entitlement 块只走一遍(S2 曾误复制成两遍,每次翻译多一次 DB 查询)。"""
     import app.api.interpret.routes as routes
 
     calls = []
@@ -656,39 +605,13 @@ async def test_translate_calls_entitlement_once(interpret_client, mock_ai_client
     monkeypatch.setattr(routes, "_require_entitlement", counted)
     mock_ai_client.set_response(M0_JSON)
     r0 = await interpret_client.post("/api/interpret", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure",
-        "context": {"chart": _chart_json(BIRTH_A)}, "target_date": None,
+        "content_hash": _hash(BIRTH_A), "module": "m0_structure", "birth": BIRTH_A,
+        "target_date": None,
     })
     assert r0.status_code == 200, r0.text
     calls.clear()
     mock_ai_client.set_response(M0_JSON)
-    rt = await interpret_client.post("/api/interpret/translate", json={
-        "content_hash": _hash(BIRTH_A), "module": "m0_structure",
-        "context": {"chart": _chart_json(BIRTH_A)}, "target_date": None,
-        "source_language": "zh", "source_prompt_version": PROMPT_VERSIONS["m0_structure"],
-        "source_interpretation": M0_JSON,
-    }, headers={"X-QiCompass-Lang": "zh-hant"})
+    rt = await interpret_client.post("/api/interpret/translate", json=_translate_body(
+        "m0_structure", BIRTH_A, M0_JSON), headers={"X-QiCompass-Lang": "zh-hant"})
     assert rt.status_code == 200, rt.text
     assert len(calls) == 1
-
-
-# ===== 7. 模式开关解析 =====
-
-
-@pytest.mark.parametrize("raw, expected", [
-    (None, "both"), ("", "both"), ("   ", "both"),
-    ("both", "both"), (" Client ", "client"), ("SERVER", "server"),
-])
-def test_context_assembly_mode_parsing(raw, expected):
-    from app.config import _parse_context_assembly_mode
-
-    assert _parse_context_assembly_mode(raw) == expected
-
-
-@pytest.mark.parametrize("raw", ["yolo", "both,client", "serve"])
-def test_context_assembly_mode_invalid_fails_fast(raw):
-    """灰度开关写错 → 启动即 ValueError,不静默回落 both。"""
-    from app.config import _parse_context_assembly_mode
-
-    with pytest.raises(ValueError, match="QICOMPASS_CONTEXT_ASSEMBLY"):
-        _parse_context_assembly_mode(raw)

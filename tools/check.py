@@ -248,15 +248,15 @@ def run_sku_sync() -> Result:
     return run_cmd([sys.executable, "tools/check_sku_sync.py"])
 
 
-def run_context_binding() -> Result:
+def run_context_assembly() -> Result:
     venv, hint = venv_cmd_or_notrun()
     if venv is None:
         return Result(NOT_RUN, hint)
-    # 三件套:token 签发/验签 + 组装器与 iOS 的逐字节 parity + D4 B1 birth 路径安全面
+    # 三件套:组装器与 iOS 镜像的逐字节 parity + D4 B1 birth 路径安全面 + 链翻译真实流程
     return run_cmd([*venv, "-m", "pytest", "-q",
-                    "tests/test_context_binding.py",
                     "tests/test_context_assembler.py",
-                    "tests/test_interpret_server_context.py"],
+                    "tests/test_interpret_server_context.py",
+                    "tests/test_translate_birth_chain.py"],
                    cwd=ROOT / "backend", timeout=900)
 
 
@@ -459,10 +459,11 @@ CHECKS: tuple[Check, ...] = (
     Check("backend-tests", ("backend/**",), ("backend/evalkit/runs/**",), source="全局"),
     Check("prompt-sync", (
         "backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/app/module_registry.py",
-        "ios/**/PromptContextBuilder*.swift", "ios/**/ModuleDefinitions.swift",
+        "backend/app/context_assembler.py",  # 服务端组装器输出键须覆盖 REQUIRED_FIELDS(规则 1)
+        "ios/**/ModuleDefinitions.swift",
         "tmp/promo-site/context_builder.py", "tmp/promo-site/v1_chain.py",
         "tools/check_prompt_sync.py",  # 改检查脚本本身也要跑它(覆盖面回归在 tools/tests)
-    ), source="prompt 三边一致性"),
+    ), source="prompt 一致性(组装器 / promo / iOS 模块清单)"),
     Check("template-parity", ("backend/app/ai/prompts.py", "backend/app/ai/prompts/**"),
           source="三语模板同步"),
     Check("evalkit-dry", ("backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/evalkit/**"),
@@ -478,15 +479,14 @@ CHECKS: tuple[Check, ...] = (
         "ios/**/EntitlementDTOs.swift", "ios/**/PaywallViewModel.swift",
         "tools/check_sku_sync.py",  # 检查脚本本身
     ), source="SKU→module 映射"),
-    Check("context-binding", (
-        "backend/app/context_binding.py", "backend/app/context_assembler.py", "backend/app/api/interpret/**",
+    Check("context-assembly", (
+        "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
-        "backend/app/module_registry.py",  # _MODULE_FAMILY(族归属)从注册表派生
-        "backend/app/models/interpret.py",  # context_source_exclusive(birth / context 二选一)
+        "backend/app/api/daily_ask.py",  # 问事窗同走 birth 重算组装
+        "backend/app/module_registry.py",  # 模块族归属(family)从注册表派生
+        "backend/app/models/interpret.py",  # birth_shape_check
         "backend/tests/fixtures/ios_context_mirror.py",  # parity 测试的 iOS 手写镜像
-        "ios/**/PromptContextBuilder*.swift", "ios/**/BaziDTOs.swift",
-        "ios/**/CompatibilityViewModel.swift",  # cityDisplay(合盘 city 展示串的 iOS 侧事实源)
-    ), source="context_token 绑定 + D4 B1 服务端组装"),
+    ), source="D4 B1 服务端组装(hash 即绑定)"),
     Check("rule-version", always=True, source="引擎规则版本联动"),
     Check("city-db", (
         "tools/build_city_db.py", "tools/city-data/**", "**/cities.sqlite", "ios/**/CitySearchEngine.swift",
@@ -550,7 +550,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "evalkit-dry": lambda: run_evalkit_dry(),
         "term-sync": lambda: run_term_sync(ctx.changed),
         "sku-sync": lambda: run_sku_sync(),
-        "context-binding": lambda: run_context_binding(),
+        "context-assembly": lambda: run_context_assembly(),
         # rule-version 不在 dispatch:主流程单独调用以同时拿到「是否 bump」(提醒 evalkit 真实 run)
         "city-db": lambda: run_city_db(ctx.changed),
         "site-build": lambda: run_site_build(),

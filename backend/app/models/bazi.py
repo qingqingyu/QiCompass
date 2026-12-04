@@ -195,7 +195,7 @@ class LunarNewYearYear(BaseModel):
 
     大众生肖网站按农历新年换年,八字按立春换年——仅当两口径年柱不同时
     由引擎透出(相同 → None 无事可说;年柱歧义 → None 不猜)。仅展示
-    对照用:不参与 content_hash / calc_rule_snapshot / 任何判断与 token。
+    对照用:不参与 content_hash / calc_rule_snapshot / 任何判断。
     """
     gan_zhi: str
     zodiac: str  # 英文生肖名(pillars.ZODIAC_NAME 同值域)
@@ -318,7 +318,7 @@ class BaziCalculateResponse(BaseModel):
     # hash;老响应缺 key → None(客户端 decodeIfPresent 不猜)
     lunar_new_year_year: LunarNewYearYear | None = None
     # T17(2026-11-23 竞品差评对照):出生在其公历年的立春之前(年柱属上一
-    # 公历年)。年柱歧义 → None。仅展示用,不进 hash / token;老响应缺 key
+    # 公历年)。年柱歧义 → None。仅展示用,不进 hash;老响应缺 key
     # → None(客户端 decodeIfPresent 不猜)
     born_before_lichun: bool | None = None
     # 2026-10-20 生肖屏节点句:过去命局节点(四规则取最强 1 个,冷读排除窗后
@@ -347,10 +347,6 @@ class BaziCalculateResponse(BaseModel):
     # dst_transition),供客户端本地化;与 boundary_warning 中的中文描述
     # 一一对应。缺省空列表,老客户端无感
     dst_flags: list[str] = Field(default_factory=list)
-    # 2026-10-07 P0 收口:deep / payload(/v1 可用时有)三族 context_token,
-    # interpret/translate 验签用(老客户端 decodeIfPresent 缺省 None → 403,
-    # 重排盘即可重取,无孤儿化)
-    context_tokens: dict[str, str] | None = None
 
 
 # ---------- Error ----------

@@ -233,33 +233,6 @@ final class DailyFortuneHourUnknownGateTests: XCTestCase {
         XCTAssertEqual(request.birth.timezone, "Asia/Shanghai")
     }
 
-    func test无时辰日柱在_builder17键全量_缺柱不缺key() throws {
-        // S05「key 只增不删」:REQUIRED ⊆ builder keys 校验恒 PASS——
-        // 即使缺时柱,17 个 context key 一个不少(值可为占位/空)
-        let bazi = try seedChart(hash: "s09_ctx_keys", hourKnown: false, dayPresent: true)
-        let payload = ChartPayloadDTO.from(baziResponse: bazi)
-        let context = PromptContextBuilder.buildDailyFortune(
-            chartPayload: payload,
-            response: RecordingDailyAPIClient.fixtureResponse,
-            businessDate: Date(timeIntervalSince1970: 1_700_000_000)
-        )
-
-        let requiredKeys = [
-            "day_master", "day_master_element", "day_master_strength",
-            "favorable_elements", "unfavorable_elements",
-            "date", "lunar_date",
-            "day_pillar", "day_stem", "day_stem_element",
-            "day_branch", "day_branch_element",
-            "day_relation", "day_chong",
-            "hour_pillars_with_relations",
-            "huangli_yi", "huangli_ji",
-        ]
-        for key in requiredKeys {
-            XCTAssertNotNil(context[key], "daily_fortune REQUIRED key \(key) 缺柱盘也必须在")
-        }
-        XCTAssertEqual(context["day_master_strength"]?.value as? String, "unknown_hour")
-    }
-
     // MARK: - R3:ChartPayloadDTO.from 显式处理(S05 修订版 item 4,2026-09-01 review)
 
     func testR3_无时辰盘_strength透传unknown_hour_四柱缺hour键() {

@@ -13,11 +13,11 @@ from typing import NamedTuple
 
 from ...ai.cache_key import CacheKey
 from ...ai.prompts import (
-    PROMPT_VERSIONS, canonicalize_v1_chain_fields, render_prompt, validate_context,
+    PROMPT_VERSIONS, canonicalize_chain_fields, render_prompt, validate_context,
 )
 from ...engine.term_translations import ChartJSONDecodeError, translate_context
 from ...errors import BaziCalculationFailedError, InvalidInputError
-from ...models.interpret import InterpretRequest, V1_NEEDS_USER_INPUT
+from ...models.interpret import InterpretRequest, CHAPTERS_NEEDING_USER_INPUT
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ def _hash_user_input(req: InterpretRequest) -> str:
     各字段非空;此处显式 invariant 校验——schema 校验后字段仍为 None 即代码 bug,
     RuntimeError 显式暴露比 f-string 静默产出 "age=None|..." 污染 hash 更安全。
     """
-    if req.module not in V1_NEEDS_USER_INPUT:
+    if req.module not in CHAPTERS_NEEDING_USER_INPUT:
         return ""
     if req.module == "m4_health":
         if req.m4_age is None or req.m4_current_concern is None:
@@ -62,11 +62,11 @@ def _hash_user_input(req: InterpretRequest) -> str:
             f"|preference={req.m5_preference}"
         )
     else:
-        # V1_NEEDS_USER_INPUT 扩展时漏加 handler 会显式暴露,
+        # CHAPTERS_NEEDING_USER_INPUT 扩展时漏加 handler 会显式暴露,
         # 避免新 module 被静默当 m5_wealth 处理导致缓存隔离失效
         raise RuntimeError(
             f"_hash_user_input invariant violated: module={req.module!r} "
-            f"in V1_NEEDS_USER_INPUT but no hash handler "
+            f"in CHAPTERS_NEEDING_USER_INPUT but no hash handler "
             f"(需在 _hash_user_input 加 elif 分支)")
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -119,11 +119,17 @@ def _prepare_prompt_and_key(
 
     # 2. 校验 context + 渲染 prompt。缓存键必须覆盖 prompt 内容,否则同一
     # content_hash 携带不同 context 会污染跨用户缓存。
-    # v1 链式字段先规范化:dict/list 链字段的 prompt_hash 取 canonical 形态,与客户端
-    # 序列化字节形式解耦——翻译防伪的源键重建(interpret_translate)才能从上游缓存行
+    # v1 链式字段先规范化:dict/list 链字段的 prompt_hash 取 canonical 形态,与缓存行里
+    # 的序列化字节形式解耦——翻译防伪的源键重建(server_context)才能从上游缓存行
     # 精确复原生成键。
+    if req.context is None:
+        # context 是服务端内部承载字段,调用前须经 resolve_server_context 组装;
+        # None 即调用序代码 bug,显式暴露(不交给下游 NoneType AttributeError)
+        raise RuntimeError(
+            "_prepare_prompt_and_key invariant violated: req.context is None "
+            f"(module={req.module!r};须经 resolve_server_context 组装后再调用)")
     try:
-        translated_context = canonicalize_v1_chain_fields(
+        translated_context = canonicalize_chain_fields(
             req.module,
             translate_context(req.context, language, req.module),
         )
@@ -155,7 +161,7 @@ def _prepare_prompt_and_key(
             request_id=request_id, content_hash=req.content_hash,
         ) from e
     except ChartJSONDecodeError as e:
-        # 客户端提交的 chart 字段非 JSON → 结构化 500
+        # chart 字段非 JSON(D4 B1 起由服务端组装,到不了这里;直调旁路输入的结构化 500)
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.error(
             "interpret.translate_context_invalid_chart elapsed_ms=%.1f "

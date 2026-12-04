@@ -47,10 +47,8 @@ final class DailyFortuneOrchestrator {
     ///   - businessDate: VM 算好的业务日期(决策 §3.6,不传 now 以让 VM 控制)
     ///   - forceRefresh: true 时跳过本地缓存,强制重调后端
     /// - Returns: DailyFortuneResponse(新鲜或缓存)+ 是否来自缓存 +
-    ///   实际使用的 chartPayload(2026-10-10 review:重签路径按重签后的
-    ///   response 重建,与发给 /daily-fortune 的 payload 严格同源——
-    ///   VM 阶段 2 的 context 字段必须从同一份派生,旧快照解码的 payload
-    ///   配重签后的新 daily token,规则演化派生字段变化时必再 403)
+    ///   实际使用的 chartPayload(与发给 /daily-fortune 的 payload 严格同源;
+    ///   D4 B1 起阶段 2 解读与问事不再用它,VM 只当「阶段 1 已完成」判据)
     func runDeterministic(
         chartHash: String,
         ziHourRule: String,
@@ -68,101 +66,36 @@ final class DailyFortuneOrchestrator {
             AppLogger.app.warning("daily.runDeterministic.chart_missing chartHash=\(chartHash, privacy: .public)")
             throw DailyFortuneError.chartMissing
         }
-        // 老盘自动重签·加载期入口已删(2026-10-10:「有入参却缺 token」的
-        // 快照不存在,ensure 重签分支不可达):直接 decode;token 失效由
-        // 下方失效期重签兜底。decode 失败仍上抛。
         let baziResponse = try chartStore.decodeResponse(from: snapshot)
         let chartPayload = ChartPayloadDTO.from(baziResponse: baziResponse)
 
-        // 2. 查本地 daily 缓存(非强制刷新时)。
-        // 2026-10-07 P0 收口补丁:老快照(security 收口前)无 contextToken →
-        // 命中也不能用——interpret 阶段验签必 403,且重排盘不会刷新 daily
-        // 快照(当天 cachedUntil 前一直命中本分支),用户当天余下时间死锁。
-        // token nil 视同 miss 落穿后端:daily-fortune 端点凭 chart 快照的
-        // payload token 重签发新 daily token,upsert 覆盖自愈(chart 快照
-        // 也老 → 后端 403 显式暴露,走 contextTokenExpired「重新排盘」文案)。
+        // 2. 查本地 daily 缓存(非强制刷新时)
         if !forceRefresh,
             let cached = try dailyStore.getCachedIfFresh(
                 chartHash: chartHash, targetDate: businessDate
             ) {
-            if cached.contextToken == nil {
-                AppLogger.app.warning(
-                    "daily.deterministic.cache_hit_without_token hash=\(chartHash, privacy: .public) targetDate=\(businessDate, privacy: .public) — 视为 miss，落穿后端重签 token"
-                )
-            } else {
-                let response = try dailyStore.response(from: cached)
-                AppLogger.app.info(
-                    "daily.deterministic.cache_hit hash=\(chartHash, privacy: .public) targetDate=\(businessDate, privacy: .public)"
-                )
-                return (response, true, chartPayload)
-            }
+            let response = try dailyStore.response(from: cached)
+            AppLogger.app.info(
+                "daily.deterministic.cache_hit hash=\(chartHash, privacy: .public) targetDate=\(businessDate, privacy: .public)"
+            )
+            return (response, true, chartPayload)
         }
 
-        // 3. 未命中 → POST /api/bazi/daily-fortune
-        // 2026-10-07 P0 收口:per-chart token(端点对账 token↔hash↔payload;
-        // 老快照 nil → 首调直发,403 后由下方失效期重签兜底——加载期 ensure
-        // 入口已删,2026-10-10)
-        var request = DailyFortuneRequest(
+        // 3. 未命中 → POST /api/bazi/daily-fortune(确定性引擎,不烧 LLM)
+        let request = DailyFortuneRequest(
             chartHash: chartHash,
             targetDate: businessDate,
-            chartPayload: chartPayload,
-            contextToken: baziResponse.payloadContextToken
+            chartPayload: chartPayload
         )
-        var response: DailyFortuneResponse
-        do {
-            response = try await AppLogger.measure(
-                AppLogger.networking,
-                operation: "dailyFortune",
-                context: [
-                    "chart_hash": chartHash,
-                    "target_date": Self.dateFormatter.string(from: businessDate),
-                ]
-            ) {
-                try await self.apiClient.dailyFortune(request: request)
-            }
-        } catch {
-            // 老盘自动重签·失效期(附八拍板②):token 在档但被服务端拒
-            //(403,如密钥轮换)→ 静默重排换新 chart token 后重试一次;
-            // 重签失败(nil = 无原料/hash 不一致/离线)→ 原样上抛,
-            // 既有「重新排盘」出口接管,不新增错误面。refreshContextTokens
-            // 的 decode/排盘失败在 do/catch 显式留痕后按 nil 处理(错误
-            // 显式传播:吞没不留痕违反 CLAUDE.md,且排盘失败即重试必败的
-            // 根因会丢线索)。
-            guard APIError.isContextTokenError(error) else { throw error }
-            let fresh: BaziResponse?
-            do {
-                fresh = try await chartStore.refreshContextTokens(
-                    snapshot: snapshot, apiClient: apiClient)
-            } catch {
-                AppLogger.app.error(
-                    "daily.deterministic.resign_failed hash=\(chartHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 维持既有 403 出口"
-                )
-                fresh = nil
-            }
-            guard let fresh, let freshToken = fresh.payloadContextToken
-            else { throw error }
-            AppLogger.app.info(
-                "daily.deterministic.token_rejected_resigned hash=\(chartHash, privacy: .public) — 静默重签后重试一次"
-            )
-            // 重签响应是 hash 断言过的当前服务端视图:chartPayload 必须随之
-            // 重建(2026-10-10 外评 #6)——排盘规则演化可让同 hash 派生字段
-            // 变化,新 token 签的是新 payload;只换 token 不换 payload,唯一
-            // 一次重试会因 token↔payload 对不上再 403 白白浪费。
-            // 重建值同时是返回给 VM 的 chartPayload(同源透传,见签名注释):
-            // 阶段 2 的 interpret context 若仍取旧快照解码的 payload,
-            // 同样 token↔payload 对不上 → 唯一一次解读也 403。
-            request.contextToken = freshToken
-            request.chartPayload = ChartPayloadDTO.from(baziResponse: fresh)
-            response = try await AppLogger.measure(
-                AppLogger.networking,
-                operation: "dailyFortune",
-                context: [
-                    "chart_hash": chartHash,
-                    "target_date": Self.dateFormatter.string(from: businessDate),
-                ]
-            ) {
-                try await self.apiClient.dailyFortune(request: request)
-            }
+        let response: DailyFortuneResponse = try await AppLogger.measure(
+            AppLogger.networking,
+            operation: "dailyFortune",
+            context: [
+                "chart_hash": chartHash,
+                "target_date": Self.dateFormatter.string(from: businessDate),
+            ]
+        ) {
+            try await self.apiClient.dailyFortune(request: request)
         }
 
         // 4. upsert(缓存判据:businessDate 本地 23:59:59 + 1s)
@@ -178,11 +111,15 @@ final class DailyFortuneOrchestrator {
         AppLogger.app.info(
             "daily.deterministic.ok hash=\(chartHash, privacy: .public) dayPillar=\(response.dayPillar, privacy: .public) lunarDate=\(response.lunarDate, privacy: .public)"
         )
-        // request.chartPayload 与发给后端的那份严格同一(正常路径=快照解码,
-        // 重签路径=重签后重建)。D4 B1 起解读(阶段 2)不再用它派生 interpret
-        // context(改发出生信息由服务端组装),VM 只留它当「阶段 1 已完成」的
-        // 前置判据与每日问事(daily_ask,仍走 chart_payload)的入参。
+        // request.chartPayload 与发给后端的那份严格同一(快照解码)。D4 B1 起
+        // 解读(阶段 2)与每日问事都不再用它(改发出生信息由服务端组装),
+        // VM 只留它当「阶段 1 已完成」的前置判据。
         return (response, false, request.chartPayload)
+    }
+
+    /// 从存档快照重建出生信息(D4 B1;解读与问事请求共用)。nil = 无快照 / 老快照缺原料。
+    func birthRequest(chartHash: String) throws -> BaziCalculateRequest? {
+        try chartStore.birthRequest(contentHash: chartHash)
     }
 
     // MARK: - 阶段 2:AI 解读
@@ -628,8 +565,7 @@ extension DailyFortuneSnapshotStore {
                 library: "", sect: 1, ziHourRule: "",
                 trueSolarLongitude: 0, trueSolarOffsetMinutes: 0,
                 schemaVersion: 1
-            ),
-            contextToken: snapshot.contextToken
+            )
         )
     }
 }

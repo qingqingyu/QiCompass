@@ -665,9 +665,9 @@ enum L10n {
         /// zh: "这一条没能作答，稍后再试。";en: "That one couldn't be answered — try again in a moment."
         static let askReplyFailed = String(localized: "dailyfortune.ask.replyFailed")
 
-        /// 盘面凭证过期气泡(403 CONTEXT_TOKEN_*;自愈路径 = 回今日页下拉刷新)。
-        /// zh: "今天的盘面凭证已过期——请回今日页下拉刷新，再接着问。"
-        static let askReplyContextExpired = String(localized: "dailyfortune.ask.replyContextExpired")
+        /// 命盘信息不完整气泡(存档快照缺出生信息;恢复路径 = 重新排盘)。
+        /// zh: "命盘信息不完整——请重新排盘后再问。"
+        static let askReplyBirthUnavailable = String(localized: "dailyfortune.ask.replyBirthUnavailable")
 
         /// 余额签(问事窄条行内尾部 + 聊天页 header 副题;%ld = 试用+已购合计)。
         /// zh: "剩余 %ld 问";en 带复数变体(one "%ld question left" / other
@@ -1724,13 +1724,13 @@ enum L10n {
         /// 次数与时刻,对两池都成立;倒计时各自按真实重置时刻显示。
         static let limitSubtitle = String(localized: "error.userFacing.limit.subtitle")
 
-        /// context_token 失效标题。zh: "解读凭证已失效";en: "Reading credential expired"
-        static let contextTokenTitle = String(localized: "error.userFacing.contextToken.title")
-        /// context_token 失效副标。zh: "请重新排盘后继续";en: "Recalculate your chart to continue"
-        static let contextTokenSubtitle = String(localized: "error.userFacing.contextToken.subtitle")
-        /// 「重新排盘」按钮(contextTokenExpired 态恢复出口,2026-10-08)。
+        /// 存档快照缺出生信息标题。zh: "命盘信息不完整";en: "Chart information incomplete"
+        static let birthInfoTitle = String(localized: "error.userFacing.birthInfo.title")
+        /// 存档快照缺出生信息副标。zh: "请重新排盘后继续";en: "Recalculate your chart to continue"
+        static let birthInfoSubtitle = String(localized: "error.userFacing.birthInfo.subtitle")
+        /// 「重新排盘」按钮(birthInfoUnavailable 态恢复出口,2026-10-08)。
         /// zh: "重新排盘";zh-Hant: "重新排盤";en: "Recalculate Chart"
-        static let contextTokenRecalculate = String(localized: "error.userFacing.contextToken.recalculate")
+        static let birthInfoRecalculate = String(localized: "error.userFacing.birthInfo.recalculate")
     }
 
     // MARK: - 盘面术语行脚手架(2026-09-27 展示层语言 U3)

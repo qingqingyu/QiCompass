@@ -42,17 +42,6 @@ extension APIError {
         return code == "STALE_SOURCE"
     }
 
-    /// 后端 403 CONTEXT_TOKEN_* 判定(2026-10-07 P0 收口):老快照无 token
-    /// (CONTEXT_TOKEN_REQUIRED)或 secret 已轮换/伪造(CONTEXT_TOKEN_INVALID)。
-    /// 二者都需重新排盘取新 token 才能恢复,用户可见文案应给「重新排盘」
-    /// 而非通用「解读失败」(否则用户不知道要重新录入出生信息)。
-    static func isContextTokenError(_ error: Error) -> Bool {
-        guard case .backendError(let code, _, _)? = error as? APIError else {
-            return false
-        }
-        return code == "CONTEXT_TOKEN_REQUIRED" || code == "CONTEXT_TOKEN_INVALID"
-    }
-
     /// 后端 429 QUOTA_EXCEEDED 判定(2026-10-08):服务端免费生成配额
     /// (登录按 user_id / 匿名按 IP 的共享池,与本地 10 次/日池独立维度)。
     /// 达限时不得走通用「解读失败 + 重试」——重试必再 429,应显示达限态。
@@ -85,7 +74,7 @@ extension APIError {
     ///   (2026-10-08 的「达限不重试」口径由本判定演化为「达限挂 65 分钟
     ///   自动重试」——每日桶 UTC 重置,65 分钟轮询自然跨过重置窗恢复)
     ///
-    /// 其余错误不参与:409 STALE_SOURCE / 403 CONTEXT_TOKEN_* / 402 各有
+    /// 其余错误不参与:409 STALE_SOURCE / 422 出生信息对账不过 / 402 各有
     /// 专属语义与恢复路径(重新排盘 / 购买),自动重试只会掩盖真实动作。
     static func isRetryable503Or429(_ error: Error) -> Bool {
         if case .httpError(let status, _)? = error as? APIError {

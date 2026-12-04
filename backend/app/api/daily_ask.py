@@ -6,7 +6,7 @@
 - POST /api/ask/redeem      次数包入账(Apple 验证复用 entitlement 协议)
 
 流程(MONETIZATION.md §问事窗 技术口径;次序即代码次序):
-验签(daily 族 token,含 target_date)→ 试用铸造(钱包无行时;置于
+出生信息重算命盘 + hash 对账(D4 B1)→ 试用铸造(钱包无行时;置于
 缓存查之前——DC/限铸拦下的身份连免费缓存答案也不给,拍板)→
 重复问判定(variant fresh/repeat)→ 共享缓存查(命中免费秒回)→
 余额闸 try_consume(402)→ 渲染(此时已扣;422 回补次数)→
@@ -33,7 +33,6 @@ from starlette.concurrency import run_in_threadpool
 from ..ai.forbidden_words import scan as scan_forbidden_words
 from ..ai.forbidden_words import validate_interpretation
 from ..ai.prompts import PROMPT_VERSIONS, render_prompt
-from ..engine.term_translations import translate_context
 from ..ai.router import resolve_ai_client
 from ..ask.service import AskGrantService
 from ..ask.store import AskCreditsStore
@@ -46,7 +45,8 @@ from ..config import (
     ASK_TRIAL_CREDITS,
     REFUND_DAILY_LIMIT,
 )
-from ..context_binding import verify_interpret_context
+from ..context_assembler import assert_content_hash, compute_chart, daily_context
+from ..engine.term_translations import translate_context
 from ..errors import (
     AIProviderError,
     AppleVerificationError,
@@ -195,11 +195,16 @@ async def daily_ask(
             f"history 超上限({_MAX_HISTORY_TURNS} 轮;客户端应截断后只传最近几轮)",
             request_id=request_id, content_hash=req.content_hash)
 
-    # 1. 验签(daily 族:盘身字段 + target_date 都对账;伪/缺 → 403)
-    verify_interpret_context(
-        req.context_token, module="daily_ask",
-        content_hash=req.content_hash, context=req.context,
-        target_date_iso=req.target_date.isoformat())
+    # 1. 盘面上下文由服务端从出生信息重算组装(D4 B1,不再有客户端 context / token;
+    #    与 /api/interpret 的 daily_fortune 路径同一份组装器 → 与今日解读的 prompt
+    #    字节一致),重算 hash 须等于 content_hash。
+    # 纯 CPU,放线程池防阻塞事件循环;引擎 ValueError → 422(与 interpret 同口径)。
+    try:
+        daily_ctx = await run_in_threadpool(_assemble_daily_context, req)
+    except ValueError as e:
+        raise InvalidInputError(
+            f"出生信息重算的命盘字段非法: {e}",
+            request_id=request_id, content_hash=req.content_hash)
 
     ask_store: AskCreditsStore = request.app.state.ask_store
     grant_service: AskGrantService = request.app.state.ask_grant_service
@@ -215,12 +220,11 @@ async def daily_ask(
     conversation = _build_conversation(req.history)
     conv_fingerprint = hashlib.sha256(
         conversation.encode("utf-8")).hexdigest()
-    # 今日解读文本指纹(prompt 输入之一,客户端自由文本不进 token 锚定):
+    # 今日解读文本指纹(prompt 输入之一,客户端自由文本、不由盘身绑定覆盖):
     # 不进缓存键则不同解读文本碰撞同键,后到者免秒回按他人文本生成的
     # 答案——与「作答必须与今日解读一致」的模板前提静默断裂。合法同盘
     # 用户解读文本来自同一确定性 daily_fortune 缓存,天然同指纹不损命中。
-    # 唯一剩余未锚定输入 context.date 是设备日历显示串,语义日已由
-    # target_date 进键锚定,豁免。
+    # 盘面上下文由服务端从 birth 重算(D4 B1),不再是客户端自由文本。
     interp_fingerprint = hashlib.sha256(
         req.daily_interpretation.encode("utf-8")).hexdigest()
 
@@ -302,17 +306,18 @@ async def daily_ask(
             "问事次数已用完;购买次数包即可继续问事",
             request_id=request_id, content_hash=req.content_hash)
 
-    # 6. 渲染(422 先于 LLM;此时已扣 1 次——渲染失败属客户端 context
-    #    契约错误,与 interpret 同判 422,但须回补次数:扣费只对「真作答」负责)
-    context = dict(req.context)
+    # 6. 渲染(422 先于 LLM;此时已扣 1 次——渲染失败属请求字段契约错误
+    #    (问事专属字段由客户端提交),与 interpret 同判 422,但须回补次数:扣费只对
+    #    「真作答」负责)
+    context = dict(daily_ctx)
     context.update({
         "user_question": question,
         "daily_interpretation": req.daily_interpretation,
         "ask_conversation": conversation,
         "ask_mode_note": mode_note,
     })
-    # F2(2026-11-23):渲染前翻译盘面字段(与 interpret 端点同款收口;验签
-    # 与指纹均以 raw 值计算,不受影响)。此前 en/zh-hant 的问事 prompt 里
+    # F2(2026-11-23):渲染前翻译盘面字段(与 interpret 端点同款收口;缓存指纹
+    # 以 raw 值计算,不受影响)。此前 en/zh-hant 的问事 prompt 里
     # 黄历/日期/农历全是中文,是 en 回答整段漂成中文的主要拉力。
     # 放在渲染 try 内:翻译层单术语严格策略抛 KeyError(术语表漂移,后端
     # 代码 bug)时本请求已扣 1 次——与 422 同样回补次数(扣费只对「真作答」
@@ -539,3 +544,13 @@ async def ask_redeem(
         balance=balance,
         transaction_id=req.transaction_id,
         purchased_at=purchased_at)
+
+
+def _assemble_daily_context(req: DailyAskRequest) -> dict:
+    """出生信息 → 重算命盘(核对 content_hash)→ 当日盘面上下文(daily_fortune 同一份 17 字段)。
+
+    hash 不符显式 InvalidInputError(422)。
+    """
+    result = compute_chart(req.birth)
+    assert_content_hash(result["content_hash"], req.content_hash, module="daily_ask")
+    return daily_context(result=result, target_date=req.target_date)

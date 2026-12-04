@@ -107,7 +107,7 @@ TEN_GODS_EN: Final[dict[str, str]] = {
 }
 
 # ---------- 旺衰 label(对齐 bazi_engine.py _STRENGTH_LABEL 的 raw key) ----------
-# 注意:iOS 客户端 PromptContextBuilder 发送到 /api/interpret 的 context 里
+# 注意:服务端组装器(沿用原 iOS 组装口径)产出的 context 里
 # day_master_strength 字段值是 **raw key**(strong / weak / balanced / special_pattern /
 # unknown_hour),不是 bazi_engine._STRENGTH_LABEL 转换后的中文 label(偏旺 / 偏弱 /
 # 中和 / 呈现从格特征)。中文 label 只用于 _build_anchor_sentence(UI 显示),不进
@@ -139,7 +139,7 @@ STRENGTH_LABEL_ZH_EN: Final[dict[str, str]] = {
     "偏弱": "Slightly Weak",
     "中和": "Balanced",
     "从格特征": "Special Pattern",
-    # iOS PromptContextBuilder.buildV1ChartJSON 的两个额外 strength_label 值
+    # chart 镜像(原 iOS buildV1ChartJSON 口径)的两个额外 strength_label 值
     # (backend chart_builder 只产上面 4 个;时辰未知盘走 deep S06 降级叙事,
     # 这两个值会进 chart strength_label → 必须注册,否则 en prompt 留中文+warn)
     "时辰未知": "Hour Unknown",   # unknown_hour(S05/S06,对齐 STRENGTH_LABEL_EN)
@@ -183,8 +183,8 @@ GENDER_EN: Final[dict[str, str]] = {
 
 # ---------- 合盘定性枚举 + context 标签 ----------
 # 取值集事实源:app/models/compatibility.py QualitativeAssessment 的 Literal
-# + iOS PromptContextBuilder+Compatibility.contextLabel 的映射("通用"/"婚姻"/"事业")。
-# 枚举两端(后端产出 / iOS 产出)任一侧加值需同步此表,否则 en 渲染 KeyError → 500。
+# + context_assembler 合盘 context 标签的映射("通用"/"婚姻"/"事业")。
+# 枚举或标签映射任一侧加值需同步此表,否则 en 渲染 KeyError → 500。
 COMPAT_TERMS_EN: Final[dict[str, str]] = {
     # five_elements_assessment
     "互补佳": "Strongly complementary",
@@ -685,7 +685,7 @@ _DAILY_FORTUNE_ELEMENT_LIST_FIELDS: Final[tuple[str, ...]] = (
 def translate_context(context: dict, language: str, module: str) -> dict:
     """翻译 prompt context 里的术语到目标语言(i18n 决策 1:方案 3b)。
 
-    context 数据主要来自 lunar_python 输出(中文),另有 iOS 派生的少量英文
+    context 数据主要来自 lunar_python 输出(中文),另有 wire 形态里的少量英文
     key(如 daily 的 day_master_element="metal",翻译前先经
     _normalize_element_keys 归一到中文),此函数按 module 字段规则
     翻译到目标语言,让 LLM 拿到全目标语言的 prompt。
@@ -706,21 +706,21 @@ def translate_context(context: dict, language: str, module: str) -> dict:
         翻译后的 context(新 dict,不修改原)
     """
     # v1 chart 服务端注入(2026-11-07 借鉴项①②③,方案 B):运神十神 +
-    # 四柱地支关系 + 喜用口径分层都不进 token 绑定契约(客户端 chart 不带,
-    # 镜像不动),渲染前由后端确定性推导注入。两个不可移位的次序约束:
+    # 四柱地支关系 + 喜用口径分层都不进 chart 镜像(镜像字节不动),
+    # 渲染前由后端确定性推导注入。两个不可移位的次序约束:
     # 1. 必须在值翻译(zh-hant/en 分支的 _translate_chart_json)**之前**——
     #    注入的 zh 值随管道译成目标语言,放 render_prompt 里会泄漏简体
     # 2. 必须覆盖 zh 直通分支(放 _translate_deep_context 里会漏掉 zh 请求)
     # 本函数是生成(_prepare_prompt_and_key)与翻译防伪链重建
-    # (_render_v1_upstream_prompt_hash)共用的唯一渲染前入口——注入收口在
+    # (_render_upstream_prompt_hash)共用的唯一渲染前入口——注入收口在
     # 此,两条路径的 prompt_hash 由构造保证一致;幂等,build_v1_chart 直出
     # 的 chart 再过一次是 no-op。
-    # 坏/深嵌套 chart 在注入层**不收口**(defer-to-gate):zh 由验签 403、
-    # en 由 _translate_chart_json 的结构化 500 各自拒绝(既有契约,
-    # test_deeply_nested_chart_no_unhandled_500 锁定)——注入不是安全边界,
-    # verify/翻译才是,不在此抢跑改码。ten_god / branch_relations 漂移
-    # ValueError 不在此列,原样上抛(代码 bug 必须显式)。
-    if module in _V1_DEEP_MODULES and isinstance(context.get("chart"), str):
+    # 坏/深嵌套 chart 在注入层**不收口**(defer-to-gate):D4 B1 起 chart 由
+    # 服务端组装,API 路径到不了本分支;直调渲染的旁路输入照旧——en/zh-hant
+    # 由 _translate_chart_json 的结构化 500 拒绝,zh 不在注入层拦(注入不是
+    # 安全边界,hash 相等才是),不在此抢跑改码。ten_god / branch_relations
+    # 漂移 ValueError 不在此列,原样上抛(代码 bug 必须显式)。
+    if module in _CHAPTER_TEXT_MODULES and isinstance(context.get("chart"), str):
         try:
             enriched = enrich_v1_chart_ten_gods(context["chart"])
             enriched = enrich_v1_chart_branch_relations(enriched)
@@ -741,7 +741,7 @@ def translate_context(context: dict, language: str, module: str) -> dict:
         # 翻译器;ask 专属字段(user_question / daily_interpretation /
         # ask_conversation / ask_mode_note)不在翻译字段集,原样透传
         return _translate_daily_fortune_context(context, language)
-    if module in _V1_DEEP_MODULES:
+    if module in _CHAPTER_TEXT_MODULES:
         return _translate_deep_context(context, language)
     if module in _COMPAT_FREE_PAID_MODULES:
         return _translate_compat_context(context, language)
@@ -757,15 +757,15 @@ def translate_context(context: dict, language: str, module: str) -> dict:
 
 
 # ---------- daily wire 形态辅助(修复批 F1,2026-11-23)----------
-# 背景:context_assembler.daily_bound_fields 镜像(= iOS buildDailyFortune 实际发送)里,
+# 背景:context_assembler.daily_engine_fields 镜像(形态沿用原 iOS buildDailyFortune)里,
 # day_master_element 是 ChartPayload 透传的后端英文 key("metal"),day_chong 是
 # 拼接串("午(冲年支午)" / "巳(冲月支巳、时支巳)")或裸地支;此前翻译层只认
 # 中文单术语,en/zh-hant 的 daily_fortune interpret 恒 500(测试夹具填的是
-# iOS 从不发送的中文形态,三语全绿假绿——见 docs/竞品差评对照-T8问事手测
+# 真实 wire 从不出现的中文形态,三语全绿假绿——见 docs/竞品差评对照-T8问事手测
 # 对话-2026-11-22.md §4-A)。本节让翻译层接受真实 wire 形态。
 
 # 五行英文 key → 中文归一复用 pillars.EN2ZH(单一事实源,context_assembler
-# .daily_bound_fields 同源查表;值域对齐 GAN_ELEMENT / ZHI_ELEMENT)
+# .daily_engine_fields 同源查表;值域对齐 GAN_ELEMENT / ZHI_ELEMENT)
 
 # 归一作用的 daily 字段(zh 直通分支与 _translate_daily_fortune_context
 # 共用一份清单——两处各写一遍会漂移)
@@ -814,7 +814,7 @@ def _translate_day_chong(
         value: str, language: str, table: dict[str, str]) -> str:
     """day_chong wire 形态翻译(修复批 F1)。
 
-    wire 三形态(context_assembler.daily_bound_fields 同款):
+    wire 三形态(context_assembler.daily_engine_fields 同款):
     - 裸地支 "未"(日冲未命中本命柱):走主表单术语,未注册**抛 KeyError**
       (对齐单术语严格策略)
     - 拼接串 "午(冲年支午)" / "巳(冲月支巳、时支巳)"(命中):解析为
@@ -994,7 +994,7 @@ _LUNAR_DAY_CHAR: Final[dict[str, int]] = {
     "六": 6, "七": 7, "八": 8, "九": 9,
 }
 
-# 12 时辰条 wire 行格式(context_assembler.daily_bound_fields 镜像):
+# 12 时辰条 wire 行格式(context_assembler.daily_engine_fields 镜像):
 # "- {地支}时({range}):{干支} {十神}" [+ " 冲{地支}" [+ "(冲{位置、位置})"]]
 _HOUR_LINE_RE = re.compile(
     r"^- (?P<hour>.)时\((?P<range>[^)]+)\):(?P<pillar>..) (?P<relation>..)"
@@ -1168,7 +1168,7 @@ def _translate_daily_fortune_context(context: dict, language: str) -> dict:
     joiner = _term_joiner(language)
     # shallow copy(不修改原 context)+ 五行英文 key 归一(修复批 F1,
     # 2026-11-23):wire 上 day_master_element 是 iOS ChartPayload 透传的后端
-    # 英文 key("metal" 等,context_assembler.daily_bound_fields 同款),day_stem/
+    # 英文 key("metal" 等,context_assembler.daily_engine_fields 同款),day_stem/
     # branch_element 是 iOS elementToChinese 的中文——先统一到中文再走单术语
     # 查表(中文值 no-op),两侧形态都能通过。归一字段清单与 zh 直通分支
     # 共用 _normalize_element_keys(单一事实源)
@@ -1255,7 +1255,7 @@ def _translate_daily_fortune_context(context: dict, language: str) -> dict:
 #   en 链路本身即英文(zh 产出注入 en 请求属用户中途切语言的边缘情形,LLM 可理解)
 # - 用户输入字段(age / current_concern / assets_summary / preference):自由文本,
 #   不属于术语表职责(决策 1 翻译责任层只覆盖 engine 确定性术语)
-_V1_DEEP_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "v1")
+_CHAPTER_TEXT_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "chapter")
 
 
 def _translate_deep_context(context: dict, language: str) -> dict:
@@ -1292,10 +1292,9 @@ def _translate_chart_json(chart_json: str, table: dict[str, str],
         # 收窄进翻译层:包成专用类型,路由层按本类包装 500(见类注释)
         raise ChartJSONDecodeError(str(e)) from e
     except RecursionError as e:
-        # 深嵌套负载与非法 JSON 同款(2026-10-08 双 review 实证:en/zh-hant
-        # 下本函数先于 verify_interpret_context 的解析执行,不捕获会让
-        # 滥用负载打出未处理 500 刷 traceback;对齐 canonicalize_v1_chain_
-        # fields / _extract_v1_output 的 RecursionError 收口先例)
+        # 深嵌套负载与非法 JSON 同款(2026-10-08 双 review 实证:不捕获会让
+        # 滥用负载打出未处理 500 刷 traceback;对齐 canonicalize_chain_fields
+        # / _extract_chapter_output 的 RecursionError 收口先例)
         raise ChartJSONDecodeError(
             f"深嵌套 JSON 超解析递归上限:{e}") from e
     untranslatable: list[str] = []
@@ -1456,7 +1455,7 @@ def _translate_compat_context(context: dict, language: str) -> dict:
 
     if "synced_fortune_table" in translated:
         logger.warning(
-            "translate_context: synced_fortune_table 为 iOS 拼装的中文表格,"
+            "translate_context: synced_fortune_table 为服务端组装的中文表格,"
             "保留中文(Slice 1 黄历同先例,LLM 可理解;en 章节四据此叙事)"
         )
     return translated
@@ -1496,9 +1495,9 @@ def _translate_element_list(elements: str, table: dict[str, str],
 
     逐 token 尝试逐字符翻译,所有字符都在表里才翻译,否则返回
     _TRANSLATION_FAILED。
-    容忍 ", " / "、" 分隔的多 token:真实 wire 格式 iOS 客户端喜忌用
-    ", " join(`favorableElements.joined(separator: ", ")`,见 PromptContextBuilder.swift /
-    PromptContextBuilder+Compatibility.swift 的喜忌格式化),只认纯 CJK 连写串会对
+    容忍 ", " / "、" 分隔的多 token:真实 wire 格式喜忌用
+    ", " join(`favorableElements.joined(separator: ", ")`,见 context_assembler
+    的喜忌格式化,沿用原 iOS 组装口径),只认纯 CJK 连写串会对
     "木, 火" 整体判失败 → en prompt 静默留中文。
     分隔符输出归一为 ", ";token 内字符连接用 joiner(en 空格 /
     zh-hant 连写)。

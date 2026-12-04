@@ -148,32 +148,6 @@ class DailyImageLimitError(BaziError):
     http_status = 429
 
 
-# ---------- context_token 验签(2026-10-07 P0 安全收口)----------
-
-
-class ContextTokenRequiredError(BaziError):
-    """interpret/translate 请求未携带 context_token(403)。
-
-    一刀切强制(免费+付费,2026-10-07 用户拍板无存量外部 build):
-    token 由排盘端点签发,客户端从 ChartSnapshot 取;缺失即拒。
-    """
-
-    code = "CONTEXT_TOKEN_REQUIRED"
-    http_status = 403
-
-
-class ContextTokenInvalidError(BaziError):
-    """context_token 验签失败:伪造 / 篡改 / 属于其他命盘 / secret 已轮换。
-
-    P0 收口主闸:context 核心字段(四柱/喜忌/日主强度等盘身)必须与
-    排盘端点签发的 token 一致——买一次盘给任意命盘生成付费内容的通道
-    在此关闭。403 语义同 EntitlementNotFoundError:「知道你是谁,但内容对不上」。
-    """
-
-    code = "CONTEXT_TOKEN_INVALID"
-    http_status = 403
-
-
 class AskCreditsRequiredError(BaziError):
     """问事次数耗尽(试用 3 次 + 钱包余额皆空;铸造被 DC/限铸拦同理)。
 

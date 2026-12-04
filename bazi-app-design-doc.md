@@ -231,11 +231,24 @@ Response: {
 ```json
 Request: {
   "content_hash": "命盘 hash / compatibility_hash",
-  "module": "bazi_deep" | "compatibility" | "daily_fortune",
-  "context": { ... 排盘结构化数据（含喜忌、神煞等后端确定性输出） ... },
-  "target_date": "2026-07-16" | null,
+  "module": "m0_structure" … "m7_manual" | "compatibility_free" | "compatibility_paid" | "daily_fortune",
+  "birth": { ... 出生信息,与 /api/bazi/calculate 同一 schema ... },
+  "birth_b": { ... 仅合盘:B 盘出生信息 ... },
+  "compat_context": "general" | "marriage" | "business",
+  "name_a": "你", "name_b": "小丽",          // 仅合盘,≤40 字符
+  "parent_fingerprint": "M0 输出的 structure_fingerprint",  // M1-M7 必填
+  "m4_age": 30, "m4_current_concern": "睡眠",  // 仅 m4_health
+  "m5_assets_summary": "…", "m5_preference": "平衡",  // 仅 m5_wealth
+  "user_local_id": "付费 module 必填(entitlement 查询)",
+  "target_date": "2026-07-16" | null,        // 仅 daily_fortune
   "question": null
 }
+// D4 B1(2026-12-04):prompt 上下文由服务端从 birth 重算命盘后组装,重算 hash 须等于
+// content_hash(不等 → 422);链字段取自后端缓存行(找不到本链上游行 → 409 STALE_SOURCE,
+// 客户端从 M0 重起链)。客户端不再发 context / context_token。
+// 翻译 POST /api/interpret/translate 与每日问事 POST /api/bazi/daily-ask 同口径
+// (问事请求体 = content_hash + birth + target_date + question/history/daily_interpretation)。
+// 契约事实源:backend/app/models/interpret.py、backend/app/models/daily_ask.py。
 Response: {
   "interpretation": "... 中文命书 ...",
   "prompt_version": 1,

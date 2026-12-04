@@ -19,7 +19,6 @@ from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from ..context_assembler import compute_chart
-from ..context_binding import build_chart_tokens
 from ..errors import BaziError
 from ..models.bazi import BaziCalculateRequest, BaziCalculateResponse
 
@@ -58,10 +57,6 @@ async def calculate_bazi(req: BaziCalculateRequest, request: Request) -> BaziCal
         e.request_id = request_id
         _log_and_reraise(e, {**input_log, "content_hash": e.content_hash}, start,
                          content_hash=e.content_hash)
-
-    # 3.9 签发 context_token(2026-10-07 P0 收口):payload(/v1 可用时有)两族,
-    # interpret/translate 验签用。纯 CPU(镜像字段 + HMAC),留 event loop。
-    result["context_tokens"] = build_chart_tokens(result)
 
     elapsed_ms = (time.perf_counter() - start) * 1000
     logger.info(

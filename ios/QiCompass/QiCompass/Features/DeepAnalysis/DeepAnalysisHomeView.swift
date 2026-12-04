@@ -62,10 +62,10 @@ struct DeepAnalysisHomeView: View {
         case .inProgress:
             return nil
         case .failed:
-            // 凭证失效(doc E,2026-10-08):提示条改「重新排盘」指引,不渲染
-            // 重试(403 恒复现,重试即死循环入口)。
-            if vm.translationTokenExpired {
-                return .tokenExpired(sourceLanguage: offer.sourceLanguage)
+            // 出生信息缺料(D4 B1):提示条改「重新排盘」指引,不渲染
+            // 重试(重试必再缺料,重试即死循环入口)。
+            if vm.translationBirthInfoUnavailable {
+                return .birthInfoUnavailable(sourceLanguage: offer.sourceLanguage)
             }
             return .failure(
                 sourceLanguage: offer.sourceLanguage,
@@ -730,7 +730,7 @@ struct DeepAnalysisHomeView: View {
             .buttonStyle(.plain)
             // 「重新排盘」入口已拔(2026-10-17 用户拍板):生辰一经确定不可改——
             // 改生辰 = 另一张盘,排盘/解读/缓存全作废。改错的真实兜底是「我的」
-            // Tab 重置命盘;contextToken 失效/日柱歧义等**错误恢复**出口
+            // Tab 重置命盘;出生信息缺料/日柱歧义等**错误恢复**出口
             // (ErrorStateView 的 RecalculateChartButton、拦截页「返回表单」)
             // 不是编辑入口,保留不动。勿因「主页少了编辑入口」重新加回。
         }

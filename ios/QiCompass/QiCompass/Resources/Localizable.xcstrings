@@ -4089,25 +4089,25 @@
         }
       }
     },
-    "dailyfortune.ask.replyContextExpired" : {
+    "dailyfortune.ask.replyBirthUnavailable" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Today's chart pass has expired — pull to refresh on Today, then ask again."
+            "value" : "Chart information is incomplete — recalculate your chart, then ask again."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天的盘面凭证已过期——请回今日页下拉刷新，再接着问。"
+            "value" : "命盘信息不完整——请重新排盘后再问。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天的盤面憑證已過期——請回今日頁下拉刷新，再接著問。"
+            "value" : "命盤資訊不完整——請重新排盤後再問。"
           }
         }
       }
@@ -18992,25 +18992,25 @@
         }
       }
     },
-    "解读凭证已失效，请重新排盘" : {
+    "命盘信息不完整，请重新排盘" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reading credential expired — recalculate your chart"
+            "value" : "Chart information is incomplete — recalculate your chart"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解读凭证已失效，请重新排盘"
+            "value" : "命盘信息不完整，请重新排盘"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解讀憑證已失效，請重新排盤"
+            "value" : "命盤資訊不完整，請重新排盤"
           }
         }
       }
@@ -20406,30 +20406,30 @@
         }
       }
     },
-    "error.userFacing.contextToken.title" : {
+    "error.userFacing.birthInfo.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解读凭证已失效"
+            "value" : "命盘信息不完整"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解讀憑證已失效"
+            "value" : "命盤資訊不完整"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reading credential expired"
+            "value" : "Chart information incomplete"
           }
         }
       }
     },
-    "error.userFacing.contextToken.subtitle" : {
+    "error.userFacing.birthInfo.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -20452,7 +20452,7 @@
         }
       }
     },
-    "error.userFacing.contextToken.recalculate" : {
+    "error.userFacing.birthInfo.recalculate" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {

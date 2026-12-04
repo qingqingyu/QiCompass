@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0EA046839120A0D077C1BE52 /* PromptContextBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616A4E1F906685BBB03FABAA /* PromptContextBuilder.swift */; };
 		1BFE422382557948367ACDEF /* BirthFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 643A486D97B60329C7050463 /* BirthFormView.swift */; };
 		2CF14E7694F9DC7818B883FA /* ChartSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160B487DB2FB51858CB5F067 /* ChartSnapshotStore.swift */; };
 		4CBA413486050C87638346A8 /* PillarsTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9AB427085FC26BB41BE756E /* PillarsTable.swift */; };
@@ -63,7 +62,6 @@
 		9C0000000000000000000029 /* InterpretState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000029 /* InterpretState.swift */; };
 		9C000000000000000000002A /* CompatibilitySnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000002A /* CompatibilitySnapshotStore.swift */; };
 		9C000000000000000000002B /* CompatibilityOrchestrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000002B /* CompatibilityOrchestrator.swift */; };
-		9C000000000000000000002C /* PromptContextBuilder+Compatibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000002C /* PromptContextBuilder+Compatibility.swift */; };
 		9C000000000000000000002D /* CompatibilityViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000002D /* CompatibilityViewModel.swift */; };
 		9C000000000000000000002F /* CompatibilityMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000002F /* CompatibilityMainView.swift */; };
 		9C000000000000000000009B /* PartnerPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000009B /* PartnerPickerSheet.swift */; };
@@ -232,7 +230,6 @@
 		4255481FAAC0FE0B73318A8D /* XijiCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = XijiCard.swift; path = QiCompass/Features/DeepAnalysis/XijiCard.swift; sourceTree = SOURCE_ROOT; };
 		4E934C0BB8DC936F13BAC016 /* AuxiliaryCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AuxiliaryCards.swift; path = QiCompass/Features/DeepAnalysis/AuxiliaryCards.swift; sourceTree = SOURCE_ROOT; };
 		58F34390B983BDE0003B56E8 /* DeepAnalysisViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeepAnalysisViewModel.swift; path = QiCompass/Features/DeepAnalysis/DeepAnalysisViewModel.swift; sourceTree = SOURCE_ROOT; };
-		616A4E1F906685BBB03FABAA /* PromptContextBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PromptContextBuilder.swift; path = QiCompass/Services/PromptContextBuilder.swift; sourceTree = SOURCE_ROOT; };
 		619ABB04451C4F04AF97A80F /* ZodiacRevealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ZodiacRevealView.swift; path = QiCompass/Features/Onboarding/ZodiacRevealView.swift; sourceTree = SOURCE_ROOT; };
 		643A486D97B60329C7050463 /* BirthFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthFormView.swift; path = QiCompass/Features/DeepAnalysis/BirthFormView.swift; sourceTree = SOURCE_ROOT; };
 		64414BC9B04112663B97EE16 /* DeepAnalysisOrchestrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeepAnalysisOrchestrator.swift; path = QiCompass/Services/DeepAnalysisOrchestrator.swift; sourceTree = SOURCE_ROOT; };
@@ -283,7 +280,6 @@
 		9C1000000000000000000029 /* InterpretState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterpretState.swift; sourceTree = "<group>"; };
 		9C100000000000000000002A /* CompatibilitySnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompatibilitySnapshotStore.swift; path = QiCompass/Services/CompatibilitySnapshotStore.swift; sourceTree = SOURCE_ROOT; };
 		9C100000000000000000002B /* CompatibilityOrchestrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompatibilityOrchestrator.swift; path = QiCompass/Services/CompatibilityOrchestrator.swift; sourceTree = SOURCE_ROOT; };
-		9C100000000000000000002C /* PromptContextBuilder+Compatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PromptContextBuilder+Compatibility.swift"; path = "QiCompass/Services/PromptContextBuilder+Compatibility.swift"; sourceTree = SOURCE_ROOT; };
 		9C100000000000000000002D /* CompatibilityViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompatibilityViewModel.swift; path = QiCompass/Features/Compatibility/CompatibilityViewModel.swift; sourceTree = SOURCE_ROOT; };
 		9C100000000000000000002F /* CompatibilityMainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompatibilityMainView.swift; path = QiCompass/Features/Compatibility/CompatibilityMainView.swift; sourceTree = SOURCE_ROOT; };
 		9C100000000000000000009B /* PartnerPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PartnerPickerSheet.swift; path = QiCompass/Features/Compatibility/PartnerPickerSheet.swift; sourceTree = SOURCE_ROOT; };
@@ -485,7 +481,6 @@
 				9CA100000000000000000001 /* CachedInterpretationReader.swift */,
 				CC100000000000000000000A /* ChainCompletionNotifier.swift */,
 				23C84BD0B1E670AC7EF54B93 /* DailyReadCounter.swift */,
-				616A4E1F906685BBB03FABAA /* PromptContextBuilder.swift */,
 				9C10000000000000000000FA /* Analytics.swift */,
 				64414BC9B04112663B97EE16 /* DeepAnalysisOrchestrator.swift */,
 				18B14E9FA1316D589ABA9845 /* ElementColors.swift */,
@@ -522,7 +517,6 @@
 				9C100000000000000000001E /* DailyFortuneOrchestrator.swift */,
 				9C100000000000000000002A /* CompatibilitySnapshotStore.swift */,
 				9C100000000000000000002B /* CompatibilityOrchestrator.swift */,
-				9C100000000000000000002C /* PromptContextBuilder+Compatibility.swift */,
 				9C1000000000000000000048 /* Products.storekit */,
 			);
 			sourceTree = "<group>";
@@ -930,7 +924,6 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				D26047CCB90DDAA99C1B6D7D /* InterpretationCacheStore.swift in Sources */,
 				9C4F2C3D4E5F6A7B8C9D0E2F /* TranslateHintBar.swift in Sources */,
 				B36D4647A938BC37E999E702 /* DailyReadCounter.swift in Sources */,
-				0EA046839120A0D077C1BE52 /* PromptContextBuilder.swift in Sources */,
 				AFD648598ECEA58C6C8A8C8B /* DeepAnalysisOrchestrator.swift in Sources */,
 				AC13473A98FFEBD13695E504 /* ElementColors.swift in Sources */,
 				AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */,
@@ -979,7 +972,6 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				9C0000000000000000000029 /* InterpretState.swift in Sources */,
 				9C000000000000000000002A /* CompatibilitySnapshotStore.swift in Sources */,
 				9C000000000000000000002B /* CompatibilityOrchestrator.swift in Sources */,
-				9C000000000000000000002C /* PromptContextBuilder+Compatibility.swift in Sources */,
 				9C000000000000000000002D /* CompatibilityViewModel.swift in Sources */,
 				9C000000000000000000002F /* CompatibilityMainView.swift in Sources */,
 				F5DE2EFF3006596F0089996B /* OnboardingView.swift in Sources */,

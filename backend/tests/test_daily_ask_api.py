@@ -1,6 +1,6 @@
 """问事端点集成测试(POST /api/bazi/daily-ask + balance + redeem)。
 
-锁 MONETIZATION.md §问事窗 端点侧口径:验签 403 面 / 试用铸造与扣减 /
+锁 MONETIZATION.md §问事窗 端点侧口径:birth 重算 hash 对账 / 试用铸造与扣减 /
 402 ASK_CREDITS_REQUIRED 三触发 / 缓存命中免费 / 重复问照扣+点破指令 /
 失败退款(LLM 失败 + 契约失败 + 渲染 422)/ IP 硬闸 + 退款只退真消耗 /
 禁词扫描(新产出拦截不退 + 缓存行落穿自愈)/ redeem 幂等 + 已退款拒入账。
@@ -21,7 +21,6 @@ from app.api.daily_ask import _utc_day
 from app.ask.service import AskGrantService
 from app.ask.store import AskCreditsStore
 from app.entitlement.protocol import AppleTransactionInfo
-from tests.fixtures.context_token_helper import token_for_context
 from tests.fixtures.mock_ai import FailingAIClient, MockAIClient
 
 # ---------- 测试素材 ----------
@@ -54,7 +53,7 @@ def _body(
     *, question="今天适合去谈判吗？", user_local_id="ulid-test-1",
     context=None, target_date="2026-10-25", history=None,
     daily_interpretation=_INTERP_DEFAULT, device_token=None,
-    sign_token=True, content_hash="chash-ask-1", token_context=None,
+    content_hash="chash-ask-1",
 ):
     context = dict(context if context is not None else _DAILY_CONTEXT)
     body = {
@@ -68,11 +67,6 @@ def _body(
     }
     if device_token:
         body["device_token"] = device_token
-    if sign_token:
-        body["context_token"] = token_for_context(
-            content_hash=content_hash, module="daily_ask",
-            context=token_context if token_context is not None else context,
-            target_date_iso=target_date)
     return body
 
 
@@ -110,7 +104,12 @@ class _FakeDeviceCheck:
 
 @pytest.fixture
 async def ask_client(tmp_path):
-    """替换 ask 全家桶 state 的 ASGI client(隔离 + teardown 恢复)。"""
+    """替换 ask 全家桶 state 的 ASGI client(隔离 + teardown 恢复)。
+
+    请求体仍是旧 context 形态(合成 hash 配手写 _DAILY_CONTEXT),经 conftest 的
+    autouse legacy 垫片改写;见 tests/fixtures/legacy_birth.py。
+    """
+    from conftest import _legacy_birth_hook
     from httpx import ASGITransport, AsyncClient
 
     from app.main import app
@@ -131,7 +130,9 @@ async def ask_client(tmp_path):
     app.state.apple_server_api = apple
     try:
         async with AsyncClient(transport=ASGITransport(app=app),
-                               base_url="http://test") as ac:
+                               base_url="http://test",
+                               event_hooks={"request": [_legacy_birth_hook]},
+                               ) as ac:
             yield ac, ask_store, ai, apple, grant
     finally:
         for k, v in saved.items():
@@ -208,31 +209,23 @@ class TestAskFlow:
 
 
 class TestAskAuth:
-    async def test_missing_token_403(self, ask_client):
+    async def test_birth_hash_mismatch_422(self, ask_client):
+        """D4 B1:盘面由服务端从 birth 重算,content_hash 须等于重算结果(不等 → 422,
+        LLM 不被调用)。此处不带 context,走真实组装路径(legacy 垫片不登记)。"""
+        from app.context_assembler import compute_chart
+        from app.models.bazi import BaziCalculateRequest
+        from tests.fixtures.legacy_birth import synthetic_birth
+
         ac, _, ai, _, _ = ask_client
-        resp = await ac.post(
-            "/api/bazi/daily-ask", json=_body(sign_token=False))
-        assert resp.status_code == 403
-        assert resp.json()["error"]["code"] == "CONTEXT_TOKEN_REQUIRED"
+        birth = synthetic_birth("ask-mismatch")
+        real_hash = compute_chart(BaziCalculateRequest(**birth))["content_hash"]
+        body = _body(context=None)
+        body.pop("context")
+        body["birth"] = birth
+        body["content_hash"] = "not-" + real_hash
+        resp = await ac.post("/api/bazi/daily-ask", json=body)
+        assert resp.status_code == 422
         assert ai.call_count == 0
-
-    async def test_token_of_other_chart_403(self, ask_client):
-        ac, _, ai, _, _ = ask_client
-        # token 按另一张盘的 context 签 → 盘身对账失败
-        body = _body(token_context=dict(_DAILY_CONTEXT, day_pillar="甲子"))
-        resp = await ac.post("/api/bazi/daily-ask", json=body)
-        assert resp.status_code == 403
-        assert resp.json()["error"]["code"] == "CONTEXT_TOKEN_INVALID"
-
-    async def test_token_date_mismatch_403(self, ask_client):
-        ac, _, ai, _, _ = ask_client
-        # 请求 10-26,token 仍是 10-25 签的 → daily 族日期对账失败
-        body = _body(target_date="2026-10-26")
-        body["context_token"] = token_for_context(
-            content_hash="chash-ask-1", module="daily_ask",
-            context=_DAILY_CONTEXT, target_date_iso="2026-10-25")
-        resp = await ac.post("/api/bazi/daily-ask", json=body)
-        assert resp.status_code == 403
 
 
 class TestCreditsAndGates:
@@ -295,7 +288,7 @@ class TestRefunds:
         ctx = dict(_DAILY_CONTEXT)
         # date 渲染必需但不在 _DAILY_BIND_FIELDS → 验签过、渲染 422(退款路径)
         ctx.pop("date")
-        body = _body(context=ctx, token_context=_DAILY_CONTEXT)
+        body = _body(context=ctx)
         resp = await ac.post("/api/bazi/daily-ask", json=body)
         assert resp.status_code == 422
         assert store.get_balance(owner="ulid:ulid-test-1") == 3
@@ -321,8 +314,7 @@ class TestRefunds:
         assert _ip_ask_count() == 1
         ctx = dict(_DAILY_CONTEXT)
         ctx.pop("date")
-        body = _body(question="第二问？", context=ctx,
-                     token_context=_DAILY_CONTEXT)
+        body = _body(question="第二问？", context=ctx)
         assert (await ac.post("/api/bazi/daily-ask", json=body)
                 ).status_code == 422
         assert _ip_ask_count() == 1          # 不动:本路径从未消耗
@@ -587,7 +579,7 @@ class TestChargedFrom:
 # ===== 修复批 F2(2026-11-23):问事上下文本地化 + en 语言指令 =====
 
 _EN_WIRE_CONTEXT = {
-    # 真实 wire 形态(iOS buildDailyFortune / context_assembler.daily_bound_fields 同款)
+    # 真实 wire 形态(iOS buildDailyFortune / context_assembler.daily_engine_fields 同款)
     "day_master": "庚", "day_master_element": "metal",
     "day_master_strength": "weak",
     "favorable_elements": "金, 土", "unfavorable_elements": "水, 木, 火",

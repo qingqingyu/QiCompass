@@ -149,7 +149,7 @@ final class CachedInterpretationReader {
     /// 一刀切」会误伤不依赖缺失章的下游(如 M4 缺行时 M5-M7 全被跳过
     /// ——M4 不在任何模块的依赖里,本不必断;离线可读/跨语言可译的行白丢)。
     /// 缺行判定含**不在本次清单里的上游**(十七轮 #3):上游可能处于
-    /// .dailyLimitReached / .contextTokenExpired / .fetching / .pending 等
+    /// .dailyLimitReached / .birthInfoUnavailable / .fetching / .pending 等
     /// 不可回填态而不进清单,但「不在清单」≠「有当前版本行」——只看清单
     /// 内模块时,M0 升版重生成 429 达限后重进页面,M1-M7 旧行会被恢复成
     /// 旧链(混拼 + 翻译 409)。对「清单内模块的依赖 ∪ {m0} − 清单」逐一

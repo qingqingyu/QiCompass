@@ -70,7 +70,7 @@ struct ErrorStateView: View {
                         .font(.caption2)
                         .foregroundStyle(BaziTheme.inkMuted)
                 }
-            } else if case .contextTokenExpired = userFacingError {
+            } else if case .birthInfoUnavailable = userFacingError {
                 RecalculateChartButton()
             } else if showsRetryButton {
                 Button(action: { HapticEngine.light(); retry() }) {
@@ -115,12 +115,12 @@ struct ErrorStateView: View {
         .baziAnimation(value: userFacingError)
     }
 
-    /// 达上限(等重置)与凭证失效(须重新排盘换新 token)都不渲染「重试」——
-    /// 重试只会再次 403 死循环(2026-10-07 double review);凭证失效的出口
-    /// 是「重新排盘」按钮(2026-10-08,替代只有一句指引的死胡同)。
+    /// 达上限(等重置)与出生信息缺料(须重新排盘)都不渲染「重试」——重试
+    /// 只会再次失败死循环(2026-10-07 double review);缺料的出口是「重新排盘」
+    /// 按钮(2026-10-08,替代只有一句指引的死胡同)。
     private var showsRetryButton: Bool {
         switch userFacingError {
-        case .dailyLimitReached, .contextTokenExpired:
+        case .dailyLimitReached, .birthInfoUnavailable:
             return false
         default:
             return true
@@ -144,8 +144,8 @@ struct ErrorStateView: View {
             return String(localized: "网络异常")
         case .dailyLimitReached:
             return String(localized: "每日 10 次已用完")
-        case .contextTokenExpired:
-            return L10n.Errors.contextTokenSubtitle
+        case .birthInfoUnavailable:
+            return L10n.Errors.birthInfoSubtitle
         }
     }
 #endif
@@ -168,7 +168,7 @@ struct ErrorStateView: View {
             Image(systemName: "hourglass")
                 .font(.system(size: 40))
                 .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
-        case .contextTokenExpired:
+        case .birthInfoUnavailable:
             Image(systemName: "arrow.clockwise")
                 .font(.system(size: 40))
                 .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
@@ -176,16 +176,16 @@ struct ErrorStateView: View {
     }
 }
 
-// MARK: - 凭证失效出口(2026-10-08)
+// MARK: - 出生信息缺料出口(2026-10-08)
 
-/// 「重新排盘」按钮:contextTokenExpired 态的统一恢复出口。
+/// 「重新排盘」按钮:birthInfoUnavailable 态的统一恢复出口。
 ///
 /// 动作 = post `.switchTab("deepAnalysis")` 落到深度解析 tab(排盘表单所在,
-/// 与 Onboarding 完成后的落地同款路由):ChartSnapshot 不存 hourKnown/钟面
-/// 时间(真太阳时不可逆推),**无法自动重签**——用户重排后新 chart 快照带
-/// 新 token,每日(daily 快照 token 失效即清、视同 miss 重签)与深度解析链
-/// 自动自愈。用在:ErrorStateView / InterpretState.contextTokenExpired(每日/
-/// 合盘解读区)/ ModuleState.contextTokenExpired(深度章节页)。
+/// 与 Onboarding 完成后的落地同款路由):早于 3695b6a 的老快照没存排盘入参
+/// (真太阳时不可逆推钟面),**无法自动补料**——用户重排后新 chart 快照带
+/// 入参,每日与深度解析链自动恢复。用在:ErrorStateView /
+/// InterpretState.birthInfoUnavailable(每日/合盘解读区)/
+/// ModuleState.birthInfoUnavailable(深度章节页)。
 ///
 /// `action`(2026-10-08 外评 #7):深度 tab **内**使用时必须传——用户已在
 /// 目标 tab,默认的 switchTab 无任何可见效果(章节页点了没反应)。深度
@@ -205,7 +205,7 @@ struct RecalculateChartButton: View {
                     userInfo: ["tab": "deepAnalysis"])
             }
         } label: {
-            Text(L10n.Errors.contextTokenRecalculate)
+            Text(L10n.Errors.birthInfoRecalculate)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(BaziTheme.onInkDeep)
                 .padding(.horizontal, 28)
@@ -215,15 +215,15 @@ struct RecalculateChartButton: View {
     }
 }
 
-/// 凭证失效态共用视图(InterpretState/ModuleState 的 .contextTokenExpired
+/// 出生信息缺料态共用视图(InterpretState/ModuleState 的 .birthInfoUnavailable
 /// 分支渲染):标题 + 指引副标 + `RecalculateChartButton`。
-struct ContextTokenExpiredView: View {
+struct BirthInfoUnavailableView: View {
     var body: some View {
         VStack(spacing: 12) {
-            Text(L10n.Errors.contextTokenTitle)
+            Text(L10n.Errors.birthInfoTitle)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(BaziTheme.shenshaInauspicious)
-            Text(L10n.Errors.contextTokenSubtitle)
+            Text(L10n.Errors.birthInfoSubtitle)
                 .font(.caption)
                 .tracking(1)
                 .foregroundStyle(BaziTheme.inkMuted)

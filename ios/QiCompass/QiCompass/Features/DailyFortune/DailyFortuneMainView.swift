@@ -103,7 +103,7 @@ struct DailyFortuneMainView: View {
 
     /// 同步问事模型:首建 / 换盘换日重建 / 同盘且未开口时随解读态刷新。
     /// 只在事件上下文调用(task/onChange/按钮回调),不在 body 里改 @State。
-    /// S4c:上下文齐备(chartPayload + chartHash + context_token)→ 组装
+    /// S4c:上下文齐备(阶段 1 已完成 + chartHash + 出生信息原料)→ 组装
     /// LiveDailyAskAnswerer;缺 → ServicePending 降级(离线兜底路径)。
     @MainActor
     private func syncAskModel() {
@@ -153,24 +153,33 @@ struct DailyFortuneMainView: View {
     }
 
     /// 组装问事模型(上下文快照在此时点定版):
-    /// - context dict 与 daily_fortune interpret 同源(buildDailyFortune,
-    ///   与 token 绑定集一致)
+    /// - birth 与 daily_fortune interpret 同源(服务端据此重算盘面,D4 B1)
     /// - daily_interpretation = 屏上所渲染五段正文的确定性重建
     /// - 任一要素缺失 → ServicePending 降级,不伪造作答
     @MainActor
     private func makeAskModel() -> DailyAskModel {
         let answerer: DailyAskAnswering
-        if let chartHash,
-           let payload = vm.askChartPayload,
-           let contextToken = response.contextToken {
+        var birth: BaziCalculateRequest?
+        if let chartHash, vm.askChartPayload != nil {
+            do {
+                birth = try vm.askBirthRequest(chartHash: chartHash)
+            } catch is ChartSnapshotStore.BirthRequestError {
+                // 老快照缺出生信息原料(解读态此时已是「重新排盘」出口):预期态,
+                // info 留痕,问事降级占位
+                AppLogger.app.info(
+                    "op=syncAskModel.birth_unavailable hash=\(chartHash, privacy: .public) — 老快照缺排盘入参，问事降级占位"
+                )
+            } catch {
+                // payload 损坏等非预期失败:问事降级占位,错误留日志不吞
+                AppLogger.app.error(
+                    "op=syncAskModel.birth_unavailable hash=\(chartHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+                )
+            }
+        }
+        if let chartHash, let birth {
             let context = DailyAskContext(
                 contentHash: chartHash,
-                context: PromptContextBuilder.buildDailyFortune(
-                    chartPayload: payload,
-                    response: response,
-                    businessDate: businessDate
-                ),
-                contextToken: contextToken,
+                birth: birth,
                 targetDate: businessDate,
                 dailyInterpretation: DailyAskContext.interpretationText(
                     for: interpretState,
@@ -180,7 +189,7 @@ struct DailyFortuneMainView: View {
             answerer = LiveDailyAskAnswerer(apiClient: env.apiClient, context: context)
         } else {
             AppLogger.app.info(
-                "op=syncAskModel.pending_fallback chartHash=\(chartHash != nil, privacy: .public) payload=\(vm.askChartPayload != nil, privacy: .public) token=\(response.contextToken != nil, privacy: .public)"
+                "op=syncAskModel.pending_fallback chartHash=\(chartHash != nil, privacy: .public) stage1=\(vm.askChartPayload != nil, privacy: .public) birth=\(birth != nil, privacy: .public)"
             )
             answerer = ServicePendingAskAnswerer()
         }

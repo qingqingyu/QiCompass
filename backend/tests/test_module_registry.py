@@ -1,7 +1,7 @@
 """模块注册表(app/module_registry.py)与各处派生集合的一致性锁定。
 
 注册表是每个模块属性的单一声明处;prompts / config / models / interpret /
-context_binding / term_translations 里按模块划分的集合都从 MODULES 派生。
+server_context / term_translations 里按模块划分的集合都从 MODULES 派生。
 本文件锁三件事:
 1. 注册表自身的健全性(名字唯一、章节上游无环且拓扑序自洽)
 2. 三处手写例外(Module Literal / PROMPT_VERSIONS / REQUIRED_FIELDS)与注册表一致
@@ -12,30 +12,29 @@ from __future__ import annotations
 
 import typing
 
-from app.ai.prompts import COMPATIBILITY_MODULES, PROMPT_VERSIONS, REQUIRED_FIELDS, V1_CHAIN_PRODUCER
+from app.ai.prompts import COMPATIBILITY_MODULES, PROMPT_VERSIONS, REQUIRED_FIELDS, CHAPTER_CHAIN_PRODUCER
 from app.api.interpret.compat_postprocess import (
     _COMPAT_POSTPROCESS_MODULES, _TRANSLATE_COMPAT_MODULES,
 )
 from app.api.interpret.quota import (
     _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES,
 )
-from app.api.interpret.translate_chain import _V1_SOURCE_WALK_DEPS
+from app.api.interpret.server_context import _CHAPTER_UPSTREAMS
 from app.config import MODULE_TEMPERATURES
-from app.context_binding import _MODULE_FAMILY
-from app.engine.term_translations import _COMPAT_FREE_PAID_MODULES, _V1_DEEP_MODULES
+from app.engine.term_translations import _COMPAT_FREE_PAID_MODULES, _CHAPTER_TEXT_MODULES
 from app.models.entitlement import EntitlementModule
 from app.models.interpret import (
     PAID_MODULES,
     TRANSLATE_MODULES,
-    V1_CHILDREN_MODULES,
-    V1_MODULES,
+    CHAPTERS_WITH_UPSTREAM,
+    CHAPTER_MODULES,
     _ENTITLEMENT_BASE_MODULE,
     Module,
 )
 from app.module_registry import ASK, IMAGE, INTERPRET, MODULES, TRANSLATE, ModuleSpec
 
 _NAMES = [m.name for m in MODULES]
-_V1 = {m.name for m in MODULES if m.family == "v1"}
+_V1 = {m.name for m in MODULES if m.family == "chapter"}
 _COMPAT = {m.name for m in MODULES if m.family == "compat"}
 _WITH_UPSTREAM = {m.name for m in MODULES if m.chain_upstream}
 _BY_NAME = {m.name: m for m in MODULES}
@@ -52,7 +51,7 @@ def test_registry_names_unique_and_specs_well_formed():
         assert m.entitlement is None or m.family is not None, (
             f"{m.name}: 付费模块不可能不签发 token(付费内容必经验签)")
         # 章节上游只属于 v1 模块;非 v1 一律为空
-        assert m.family == "v1" or not m.chain_upstream, (
+        assert m.family == "chapter" or not m.chain_upstream, (
             f"{m.name}: 非 v1 模块不应有章节上游")
         # paid 是 entitlement 的派生属性,不另存
         assert m.paid == (m.entitlement is not None)
@@ -84,12 +83,12 @@ def test_chain_field_producers_covered_by_upstream():
         if not m.chain_upstream:
             continue
         for field in REQUIRED_FIELDS[m.name]:
-            producer = V1_CHAIN_PRODUCER.get(field)
+            producer = CHAPTER_CHAIN_PRODUCER.get(field)
             if producer is not None:
                 assert producer in m.chain_upstream, (
                     f"{m.name} 的链字段 {field} 由 {producer} 产出,但不在其上游 "
                     f"{m.chain_upstream} 里")
-    assert set(V1_CHAIN_PRODUCER.values()) <= _V1
+    assert set(CHAPTER_CHAIN_PRODUCER.values()) <= _V1
 
 
 # ===== 2. 三处手写例外与注册表一致 =====
@@ -136,12 +135,11 @@ def test_derived_sets_equal_registry_derivations():
     assert _REFUND_FIDELITY_EXEMPT_MODULES == _COMPAT
     assert _TRANSLATE_COMPAT_MODULES == _COMPAT
     assert _COMPAT_FREE_PAID_MODULES == _COMPAT
-    assert V1_MODULES == _V1
-    assert _V1_DEEP_MODULES == _V1
-    assert V1_CHILDREN_MODULES == _WITH_UPSTREAM
+    assert CHAPTER_MODULES == _V1
+    assert _CHAPTER_TEXT_MODULES == _V1
+    assert CHAPTERS_WITH_UPSTREAM == _WITH_UPSTREAM
     assert _REFUND_CONTRACT_EXEMPT_MODULES == _WITH_UPSTREAM
-    assert _V1_SOURCE_WALK_DEPS == {
+    assert _CHAPTER_UPSTREAMS == {
         m.name: m.chain_upstream for m in MODULES if m.chain_upstream}
     assert TRANSLATE_MODULES == {m.name for m in MODULES if m.translatable}
-    assert _MODULE_FAMILY == {m.name: m.family for m in MODULES if m.family}
     assert MODULE_TEMPERATURES == {m.name: m.temperature for m in MODULES}

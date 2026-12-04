@@ -38,11 +38,7 @@ final class CompatibilityOrchestrator {
         self.interpretationReader = interpretationReader
     }
 
-    /// 存档 decode 入口(合盘取 payloadContextToken 前统一经此)。原
-    /// 加载期 ensure 重签入口已删(2026-10-10 核实不可达:token 上线
-    /// 早于补存排盘入参,「有入参却缺 token」的快照不存在)——老快照
-    /// 缺 token 由后端 403 显式暴露,走既有「重新排盘」出口;合盘失效期
-    /// 重签仍为 follow-up(见老盘自动重签落地记录)。
+    /// 存档 decode 入口(合盘组 chart_payload 前统一经此);decode 失败上抛。
     func decodeChartResponse(snapshot: ChartSnapshot) throws -> BaziResponse {
         try chartStore.decodeResponse(from: snapshot)
     }
@@ -416,8 +412,8 @@ final class CompatibilityOrchestrator {
     /// 翻译合盘解读(D10.4/D10.5):原文 → 目标语言,译文写入目标语言缓存键。
     ///
     /// 与 `runInterpretation` 共享请求构建口径(同一份 `InterpretRequest`
-    /// (birth + birth_b + compat_context + 称呼),入参签名一致;D4 B1 起不再经
-    /// `PromptContextBuilder.buildCompatibility`)——D10.1 缓存键对齐:译文落键后
+    /// (birth + birth_b + compat_context + 称呼),入参签名一致;D4 B1 起 context
+    /// 由服务端组装)——D10.1 缓存键对齐:译文落键后
     /// 任何设备以目标语言正常生成都会命中。**不消耗每日次数**(D10.1 翻译
     /// 不另收费;本地 counter 是生成配额,翻译绕过,无 refund 语义)。
     /// 失败显式抛错:409 STALE_SOURCE(原文版本过期,走正常重新生成)/

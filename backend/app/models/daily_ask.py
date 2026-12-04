@@ -7,9 +7,11 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from .bazi import BaziCalculateRequest
 
 
 class DailyAskTurn(BaseModel):
@@ -24,16 +26,11 @@ class DailyAskRequest(BaseModel):
 
     content_hash: str = Field(
         ..., max_length=128,
-        description="命盘 hash(daily 族 context_token 对账维度)")
-    context: dict[str, Any] = Field(
-        ..., description="盘面上下文(daily_fortune 同契约,核心字段须与 token 一致;"
-                         "ask 专属 4 字段由此端点注入,客户端不传)")
-    context_token: str | None = Field(
-        None, max_length=32768,
-        description="daily 族 context_token(今日运势响应签发;缺/伪 → 403 "
-                    "CONTEXT_TOKEN_*——与 /api/interpret 同契约,模型层可空、"
-                    "端点验签统一拦,不落 422)")
-    target_date: date = Field(..., description="问事日(须与 token 的 target_date 一致)")
+        description="命盘 hash(D4 B1:须等于 birth 重算出的命盘 hash,不等 → 422)")
+    birth: BaziCalculateRequest = Field(
+        ..., description="本命盘出生信息(与 /api/bazi/calculate 同一 schema);盘面上下文由"
+                        "服务端重算组装(daily_fortune 同契约),ask 专属 4 字段由此端点注入")
+    target_date: date = Field(..., description="问事日")
     user_local_id: str | None = Field(
         None, max_length=128,
         description="钱包 owner(匿名必填;登录请求以 user_id 优先)")
@@ -47,7 +44,7 @@ class DailyAskRequest(BaseModel):
     daily_interpretation: str = Field(
         ..., min_length=1, max_length=4096,
         description="今日解读正文(客户端回传它在今日页已渲染的五段文本;"
-                    "作答须与它一致——回传自己的解读无伪造成收益,盘身由 token 锚)")
+                    "作答须与它一致——回传自己的解读无伪造成收益,盘身由服务端重算 hash 核对)")
     device_token: str | None = Field(
         None, max_length=4096,
         description="Apple DeviceCheck token(iOS DCDevice.generateToken;首次"

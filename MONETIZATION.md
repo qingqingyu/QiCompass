@@ -224,7 +224,7 @@ CREATE INDEX idx_entitlement_user ON entitlement(user_local_id, is_active);
 | 钱包模型 | **不复用 per-命盘 entitlement 行**(次数包不绑 content_hash)——新 `ask_credits` 台账:redeem +15、ask -1;Apple 验证/redeem 流程复用现有链路;退款 webhook 扣回(下限 0) |
 | 防刷 | **IP 限铸造,不限调用**:每 IP 每日最多 20-30 个**新试用身份**铸造;已存身份的调用不占 IP 名额(公共网络真实用户互不挤占,2026-10-25 拍板改此口径);另设每 IP 300 次/日纯防脚本硬上限(正常用户不可达) |
 | 设备指纹 | **DeviceCheck v1 集成**(苹果系统 API,跨重装 2 比特,卸载重装不重置)——重装不再重发试用,2026-10-25 拍板 v1 就加 |
-| 验签 | 复用 **daily 族 context_token**(绑命盘 + `target_date`,天然活一天;恒定时间比较;密钥从 `JWT_SECRET_KEY` 域分隔派生)——不新开族,零新增签发/验签代码;今日解读正文服务端按缓存键自取,不进 token |
+| 盘身核验 | 2026-12-04(D4 B1 S4)起:请求体带**出生信息**(`birth`,与 `/api/bazi/calculate` 同一 schema)+ `target_date`,服务端重算命盘并核对 `content_hash`(不等 → 422),盘面上下文由服务端用 `daily_fortune` 同一份组装器产出——不再有 context_token;今日解读正文仍是客户端回传(指纹进缓存键) |
 | 缓存 | 键 = 盘 + 日期 + 问题哈希 + 对话上下文指纹;命中即免费秒回(对齐全仓「缓存命中不计」);同用户重复问走「重复语境重生成」分支(真烧 LLM 故扣费),不走重放 |
 | 模板/护栏 | 新 prompt 模板 `daily_ask`(zh/zh-hant/en 三语同步创建);新 SKU 双端登记走 `tools/check_sku_sync.py`;模板变更走 `check_prompt_sync` + evalkit 全套护栏 |
 

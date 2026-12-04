@@ -589,9 +589,9 @@ def test_render_prompt_canonicalizes_v1_chain_fields():
     assert canonical in prompt, "渲染必须内嵌 canonical 形态(键排序+紧凑分隔)"
     assert spaced not in prompt, "非 canonical 序列化形态不得残留进 prompt"
     # 幂等:API 层先规范化再渲染,与直调渲染字节一致(同一 prompt_hash)
-    from app.ai.prompts import canonicalize_v1_chain_fields
+    from app.ai.prompts import canonicalize_chain_fields
     pre_canonical = render_prompt(
-        "m1_talent", canonicalize_v1_chain_fields("m1_talent", ctx),
+        "m1_talent", canonicalize_chain_fields("m1_talent", ctx),
         language="zh")
     assert hashlib.sha256(prompt.encode()).hexdigest() == hashlib.sha256(
         pre_canonical.encode()).hexdigest(), "双重规范化必须幂等(字节一致)"
@@ -618,7 +618,8 @@ def test_enrich_idempotent_on_build_v1_chart_output():
 
 def test_enrich_byte_variants_collapse_to_same_form():
     """渲染层归一:解析等价的字节变体注入后字节相同——变体刷行攻击面
-    结构性消失的单元锚(集成面见 test_context_binding 变体刷行测试)。"""
+    结构性消失的单元锚(集成面的链行对键在 test_interpret_server_context /
+    test_translate_birth_chain)。"""
     compact = json.dumps(_CHART_DICT, ensure_ascii=False)
     padded = json.dumps(_CHART_DICT, ensure_ascii=False, indent=4)
     assert compact != padded
@@ -698,9 +699,8 @@ def test_prepare_path_prompt_contains_ten_god():
 
 
 def test_enrich_noop_on_non_dict_top_level():
-    """顶层非对象(深嵌套数组构造)原样返回——defer-to-gate,
-    zh 验签 403 / en _translate_chart_json 结构化 500(契约见
-    test_context_binding.test_deeply_nested_chart_no_unhandled_500)。"""
+    """顶层非对象(深嵌套数组构造)原样返回——defer-to-gate:注入层不是
+    安全边界,坏 chart 交下游(en _translate_chart_json 结构化 500)。"""
     deep = "[" * 1200 + "]" * 1200
     assert enrich_v1_chart_ten_gods(deep) == deep
 

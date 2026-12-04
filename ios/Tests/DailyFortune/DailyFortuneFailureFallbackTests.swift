@@ -147,8 +147,8 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
         return false
     }
 
-    private static func isContextTokenExpired(_ state: DailyFortuneViewState) -> Bool {
-        if case .ready(_, .contextTokenExpired, _) = state { return true }
+    private static func isBirthInfoUnavailable(_ state: DailyFortuneViewState) -> Bool {
+        if case .ready(_, .birthInfoUnavailable, _) = state { return true }
         return false
     }
 
@@ -157,10 +157,10 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
         return false
     }
 
-    // MARK: - 2026-10-07 P0 收口补丁:老快照无 token 不得命中缓存
+    // MARK: - 每日快照缓存命中 / 出生信息缺料
 
-    /// 独立每日响应夹具(默认无 token = 模拟 security 收口前老后端产物)。
-    private static func makeDailyResponse(contextToken: String?) -> DailyFortuneResponse {
+    /// 独立每日响应夹具。
+    private static func makeDailyResponse() -> DailyFortuneResponse {
         DailyFortuneResponse(
             dayPillar: "丙子",
             dayRelationToDayMaster: "偏印",
@@ -183,155 +183,34 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
                 library: "lunar_python", sect: 1, ziHourRule: "zi_next_day",
                 trueSolarLongitude: 116.4, trueSolarOffsetMinutes: 0,
                 schemaVersion: 1
-            ),
-            contextToken: contextToken
+            )
         )
     }
 
-    func test老快照无token_视为miss_落穿后端重签并覆盖自愈() async throws {
-        try seedChart(hash: "daily_token_refresh")
-        let businessDate = Date.now
-        // 预置「security 收口前」的当日快照:新鲜(cachedUntil 未过)但无 token
-        try dailyStore.upsert(
-            chartHash: "daily_token_refresh",
-            targetDate: businessDate,
-            response: Self.makeDailyResponse(contextToken: nil),
-            interpretation: "",
-            cachedUntil: BusinessDateCalculator.cachedUntil(forBusinessDate: businessDate)
-        )
-        await api.setDailyFortuneToken("v1.newly-signed-token")
-
-        let (response, fromCache, _) = try await orchestrator.runDeterministic(
-            chartHash: "daily_token_refresh",
-            ziHourRule: "zi_next_day",
-            businessDate: businessDate
-        )
-        XCTAssertFalse(fromCache, "无 token 快照必须视为 miss 落穿后端(否则 interpret 阶段 403 全天死锁)")
-        XCTAssertEqual(response.contextToken, "v1.newly-signed-token")
-        let calls = await api.dailyFortuneAttempts()
-        XCTAssertEqual(calls, 1, "恰好一次后端调用(重签)")
-
-        // 覆盖自愈:快照已带上新 token,后续命中走正常路径
-        let refreshed = try dailyStore.getCachedIfFresh(
-            chartHash: "daily_token_refresh", targetDate: businessDate
-        )
-        XCTAssertEqual(refreshed?.contextToken, "v1.newly-signed-token")
-
-        let (_, cachedSecond, _) = try await orchestrator.runDeterministic(
-            chartHash: "daily_token_refresh",
-            ziHourRule: "zi_next_day",
-            businessDate: businessDate
-        )
-        XCTAssertTrue(cachedSecond, "token 就位后恢复正常缓存命中")
-        let callsAfterSecond = await api.dailyFortuneAttempts()
-        XCTAssertEqual(callsAfterSecond, 1, "命中后不得再打后端")
-    }
-
-    // MARK: - 老盘自动重签(附八拍板②;2026-10-10 起仅失效期 403 重签重试,
-    // 加载期 ensure 已删:「有入参却缺 token」的快照在生产不可达——token
-    // 上线 10-07 早于补存排盘入参 10-08)
-
-    /// 加载期不再重签(行为锁定):无 token 老盘(理论不可达防御面)→ 零
-    /// 排盘调用直发 daily 请求,token 缺席由后端 403 → 失效期重签兜底
-    /// (下一条用例);mock 后端不校验 token 时首调即成功。
-    func test老盘无chartToken_加载期不重签_直发请求() async throws {
-        try seedChart(hash: "daily_resign_a")
-        await api.setDailyFortuneToken("daily-t1")
-
-        let (response, fromCache, _) = try await orchestrator.runDeterministic(
-            chartHash: "daily_resign_a",
-            ziHourRule: "zi_next_day",
-            businessDate: Date.now
-        )
-        XCTAssertFalse(fromCache)
-        XCTAssertEqual(response.contextToken, "daily-t1")
-        let calcCalls = await api.calculateAttempts()
-        XCTAssertEqual(calcCalls, 0, "加载期重签已删，不得白发排盘请求")
-        let requests = await api.recordedDailyFortuneRequests()
-        XCTAssertNil(
-            requests.first?.contextToken,
-            "快照无 token → 首调直发(nil);403 兜底走失效期重签"
-        )
-    }
-
-    /// 失效期:chart token 在档但被服务端拒(403)→ 静默重签 chart token 后
-    /// 恰好重试一次成功;重试的 chartPayload 随新 token **一并重建**
-    /// (2026-10-10 外评 #6:规则演化下同 hash 派生字段可能已变,新 token
-    /// 签的是新 payload,只换 token 不换 payload 唯一一次重试必再 403)。
-    func test每日token被拒403_静默重签后重试一次且payload重建() async throws {
-        // chart 快照带「已死」token
-        var seeded = Self.makeResponse(hash: "daily_resign_b")
-        seeded.contextTokens = ["payload": "old-dead"]
-        let request = BaziCalculateRequest(
-            birthDatetime: "1990-03-15T12:00:00",
-            timezone: "Asia/Shanghai",
-            gender: "male",
-            longitude: 116.4074,
-            latitude: 39.9042,
-            placeName: "北京",
-            geonameId: 1816670,
-            ziHourRule: "zi_next_day",
-            hourKnown: true
-        )
-        _ = try chartStore.upsert(response: seeded, request: request)
-        // 重签应答:同 hash + 新 token + **喜忌结论翻转**(模拟规则演化:
-        // contentHash 只含出生信息,派生字段可变)
-        var fresh = Self.makeResponse(hash: "daily_resign_b", favorableElements: ["火", "土"])
-        fresh.contextTokens = ["payload": "np2"]
-        await api.setCannedCalculate(fresh)
-        await api.setDailyFortuneToken("daily-t2")
-        await api.setDailyFortuneError(
-            APIError.backendError(
-                code: "CONTEXT_TOKEN_INVALID", message: "token 失效",
-                requestId: nil),
-            times: 1)
-
-        let (response, _, renewedPayload) = try await orchestrator.runDeterministic(
-            chartHash: "daily_resign_b",
-            ziHourRule: "zi_next_day",
-            businessDate: Date.now
-        )
-        XCTAssertEqual(response.contextToken, "daily-t2")
-        let calls = await api.dailyFortuneAttempts()
-        XCTAssertEqual(calls, 2, "首调 403 → 静默重签 → 恰好重试一次")
-        let requests = await api.recordedDailyFortuneRequests()
-        XCTAssertEqual(requests[0].contextToken, "old-dead", "首调用快照里的旧 token")
-        XCTAssertEqual(requests[1].contextToken, "np2", "重试携带重签后的新 chart token")
-        XCTAssertEqual(
-            requests[1].chartPayload.favorableElements, ["火", "土"],
-            "重试的 chartPayload 必须随重签 response 重建(而非沿用旧快照派生字段)"
-        )
-        XCTAssertEqual(
-            renewedPayload.favorableElements, ["火", "土"],
-            "随返给 VM 的 chartPayload 必须同是重签后重建值(2026-10-10 review:阶段 2 interpret context 同源，旧快照派生配新 daily token 必再 403)"
-        )
-    }
-
-    func test有token快照_正常命中_不打后端() async throws {
+    func test新鲜快照_正常命中_不打后端() async throws {
         try seedChart(hash: "daily_token_hit")
         let businessDate = Date.now
         try dailyStore.upsert(
             chartHash: "daily_token_hit",
             targetDate: businessDate,
-            response: Self.makeDailyResponse(contextToken: "v1.existing-token"),
+            response: Self.makeDailyResponse(),
             interpretation: "",
             cachedUntil: BusinessDateCalculator.cachedUntil(forBusinessDate: businessDate)
         )
-        let (response, fromCache, _) = try await orchestrator.runDeterministic(
+        let (_, fromCache, _) = try await orchestrator.runDeterministic(
             chartHash: "daily_token_hit",
             ziHourRule: "zi_next_day",
             businessDate: businessDate
         )
-        XCTAssertTrue(fromCache, "带 token 的正常快照照常命中")
-        XCTAssertEqual(response.contextToken, "v1.existing-token")
+        XCTAssertTrue(fromCache, "新鲜快照照常命中")
         let calls = await api.dailyFortuneAttempts()
         XCTAssertEqual(calls, 0, "缓存命中不得打后端")
     }
 
     /// D4 B1:盘存档缺出生信息原料(早于 3695b6a 的老快照,无
-    /// archived_birth_datetime)→ 解读落「请重新排盘」态;它不是 token 失效——
-    /// 零 interpret 请求、不清每日快照 token、不排静默重试(重试必再缺料)。
-    func test解读出生信息缺料_落重新排盘态_不清快照token_零请求() async throws {
+    /// archived_birth_datetime)→ 解读落「请重新排盘」态:零 interpret 请求、
+    /// 不排静默重试(重试必再缺料)。
+    func test解读出生信息缺料_落重新排盘态_零请求() async throws {
         try seedChart(hash: "daily_birth_missing")
         let stored = try XCTUnwrap(chartStore.get(contentHash: "daily_birth_missing"))
         var root = try XCTUnwrap(
@@ -346,7 +225,7 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
         try dailyStore.upsert(
             chartHash: "daily_birth_missing",
             targetDate: businessDate,
-            response: Self.makeDailyResponse(contextToken: "v1.seed-token"),
+            response: Self.makeDailyResponse(),
             interpretation: "",
             cachedUntil: BusinessDateCalculator.cachedUntil(forBusinessDate: businessDate)
         )
@@ -354,76 +233,15 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
 
         vm.onAppear(currentChartHash: "daily_birth_missing", ziHourRule: "zi_next_day")
 
-        let expired = await waitFor { Self.isContextTokenExpired(self.vm.state) }
-        XCTAssertTrue(expired, "出生信息缺料必须落 .contextTokenExpired，实际:\(vm.state)")
+        let unavailable = await waitFor { Self.isBirthInfoUnavailable(self.vm.state) }
+        XCTAssertTrue(unavailable, "出生信息缺料必须落 .birthInfoUnavailable，实际:\(vm.state)")
         let calls = await api.interpretAttempts()
         XCTAssertEqual(calls, 0, "缺料请求不得发出(后端无法重算绑定)")
-        // 缺料不是 token 失效:快照 token 原样保留
-        let snapshot = try dailyStore.getCachedIfFresh(
-            chartHash: "daily_birth_missing", targetDate: businessDate
-        )
-        XCTAssertEqual(
-            snapshot?.contextToken, "v1.seed-token",
-            "不得清每日快照 token(清了只会触发无谓重签)")
         // 等过静默重试窗口:缺料不得排静默重试(仍在重新排盘态,零新增请求)
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertTrue(Self.isContextTokenExpired(vm.state), "不得被静默重试改写状态")
+        XCTAssertTrue(Self.isBirthInfoUnavailable(vm.state), "不得被静默重试改写状态")
         let callsAfterRetryWindow = await api.interpretAttempts()
         XCTAssertEqual(callsAfterRetryWindow, 0, "静默重试不得白发请求")
-    }
-
-    /// 2026-10-08 外评 #5 回归:「token 在但已失效」(如 JWT_SECRET_KEY 轮换)
-    /// 的快照照样复用 → interpret 403 → 死循环到当天结束。修复 = 403 时清快照
-    /// token,落回「无 token 视同 miss」重签路径自愈(b921223 nil 补丁的姊妹)。
-    func test解读403凭证失效_清快照失效token_下次进入重签自愈() async throws {
-        try seedChart(hash: "daily_token_stale")
-        // 播种用 VM 同款业务日(startOfDay 截断;直接用 Date.now 会因含时分秒
-        // 与 VM 的 selectedDate 不等,快照 miss 落穿,测不到「复用坏 token」路径)
-        let businessDate = BusinessDateCalculator.businessDate(
-            now: .now, ziHourRule: "zi_next_day"
-        )
-        try dailyStore.upsert(
-            chartHash: "daily_token_stale",
-            targetDate: businessDate,
-            response: Self.makeDailyResponse(contextToken: "v1.rotated-secret-token"),
-            interpretation: "",
-            cachedUntil: BusinessDateCalculator.cachedUntil(forBusinessDate: businessDate)
-        )
-        await api.setInterpretError(APIError.backendError(
-            code: "CONTEXT_TOKEN_INVALID",
-            message: "解读凭证已失效",
-            requestId: nil
-        ))
-        vm.silentRetryDelay = 0.05
-
-        vm.onAppear(currentChartHash: "daily_token_stale", ziHourRule: "zi_next_day")
-
-        // 403 → .contextTokenExpired 独立态(不走 failed 静默重试循环)
-        let expired = await waitFor { Self.isContextTokenExpired(self.vm.state) }
-        XCTAssertTrue(expired, "凭证失效必须落 .contextTokenExpired，实际:\(vm.state)")
-
-        // 失效 token 已清:快照本身仍新鲜(日粒度 cachedUntil 未过),但 token 归空
-        let snapshot = try dailyStore.getCachedIfFresh(
-            chartHash: "daily_token_stale", targetDate: businessDate
-        )
-        XCTAssertNotNil(snapshot, "快照日粒度新鲜度不受 token 清除影响")
-        XCTAssertNil(snapshot?.contextToken, "403 后必须清快照失效 token(否则当天每次进入都复用坏 token)")
-
-        // 自愈闭环:后端恢复正常(错误清空 + 可重签)→ 下次 runDeterministic
-        // 视同 miss 落穿重签(不再复用坏 token 再 403)
-        await api.setInterpretError(nil)
-        await api.setDailyFortuneToken("v1.fresh-token")
-        let (response, fromCache, _) = try await orchestrator.runDeterministic(
-            chartHash: "daily_token_stale",
-            ziHourRule: "zi_next_day",
-            businessDate: businessDate
-        )
-        XCTAssertFalse(fromCache, "token 清空后必须落穿后端重签(死锁出口)")
-        XCTAssertEqual(response.contextToken, "v1.fresh-token")
-        let refreshed = try dailyStore.getCachedIfFresh(
-            chartHash: "daily_token_stale", targetDate: businessDate
-        )
-        XCTAssertEqual(refreshed?.contextToken, "v1.fresh-token", "重签 token 覆盖自愈")
     }
 
     // MARK: - 自动失败 → 一次静默重试 → 成功
@@ -1113,7 +931,7 @@ private actor FailingInterpretAPIClient: APIClient {
     private var failFirst: Int = 0
     private var attempts = 0
     private var interpretText: String = "静默重试成功后的解读文本(mock)。"
-    /// 2026-10-08 外评 #5 回归:非 nil 时 interpret 抛此错(凭证失效 403 面)。
+    /// 非 nil 时 interpret 抛此错(按错误码分型的失败面)。
     private var interpretError: APIError?
     func setInterpretError(_ error: APIError?) { interpretError = error }
     /// R1 测试注入:非 nil 时 translate 抛此错(STALE_SOURCE 等翻译失败面)。
@@ -1141,28 +959,10 @@ private actor FailingInterpretAPIClient: APIClient {
         dailyFortuneGate = gate
     }
     func recordedInterpretHashes() -> [String] { interpretHashes }
-    /// 2026-10-07 无 token 快照回归:dailyFortune 调用计数 + 可注入 token。
+    /// dailyFortune 调用计数与请求录制。
     private var dailyFortuneCalls = 0
-    private var dailyFortuneToken: String?
-    func setDailyFortuneToken(_ token: String?) { dailyFortuneToken = token }
-    func dailyFortuneAttempts() -> Int { dailyFortuneCalls }
-    /// 拍板②老盘重签回归(2026-10-09):前 N 次 dailyFortune 抛此错
-    /// (403 CONTEXT_TOKEN_* 面);calculateBazi 可注入重签应答;两者均计数/录请求。
-    private var dailyFortuneError: APIError?
-    private var dailyFortuneErrorTimes = 0
-    private var dailyFortuneErrorsThrown = 0
     private var dailyFortuneRequests: [DailyFortuneRequest] = []
-    private var cannedCalculate: BaziResponse?
-    private var calculateCalls = 0
-    func setDailyFortuneError(_ error: APIError?, times: Int = 1) {
-        dailyFortuneError = error
-        dailyFortuneErrorTimes = times
-        dailyFortuneErrorsThrown = 0
-    }
-    func setCannedCalculate(_ response: BaziResponse?) {
-        cannedCalculate = response
-    }
-    func calculateAttempts() -> Int { calculateCalls }
+    func dailyFortuneAttempts() -> Int { dailyFortuneCalls }
     func recordedDailyFortuneRequests() -> [DailyFortuneRequest] {
         dailyFortuneRequests
     }
@@ -1205,10 +1005,6 @@ private actor FailingInterpretAPIClient: APIClient {
     func dailyFortune(request: DailyFortuneRequest) async throws -> DailyFortuneResponse {
         dailyFortuneCalls += 1
         dailyFortuneRequests.append(request)
-        if let dailyFortuneError, dailyFortuneErrorsThrown < dailyFortuneErrorTimes {
-            dailyFortuneErrorsThrown += 1
-            throw dailyFortuneError
-        }
         if let dailyFortuneGate {
             await dailyFortuneGate(request.chartHash)
         }
@@ -1232,8 +1028,7 @@ private actor FailingInterpretAPIClient: APIClient {
                 library: "lunar_python", sect: 1, ziHourRule: "zi_next_day",
                 trueSolarLongitude: 116.4, trueSolarOffsetMinutes: 0,
                 schemaVersion: 1
-            ),
-            contextToken: dailyFortuneToken
+            )
         )
     }
 
@@ -1261,10 +1056,7 @@ private actor FailingInterpretAPIClient: APIClient {
     }
 
     func calculateBazi(request: BaziCalculateRequest) async throws -> BaziResponse {
-        // 拍板②重签回归:未注入 canned 应答时维持「意外调用即抛」护栏
-        calculateCalls += 1
-        guard let cannedCalculate else { throw FlakyTestError.unexpectedCall }
-        return cannedCalculate
+        throw FlakyTestError.unexpectedCall  // 本文件不走排盘(存档由 seedChart 直落)
     }
     func compatibility(request: CompatibilityRequest) async throws -> CompatibilityResponse {
         throw FlakyTestError.unexpectedCall

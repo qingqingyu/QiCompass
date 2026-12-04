@@ -377,10 +377,8 @@ def compute_compatibility(
                 longitude=pb.longitude, zi_hour_rule=pb.zi_hour_rule,
                 dst_flags=resolved_b.dst_flags, birth_timezone=pb.timezone,
             )
-            # BaziEngine.calculate 返回 dict, 转为 BaziCalculateResponse。
-            # context_tokens 签发在 API 层(api/compatibility.py,与
-            # /api/bazi/calculate 同款)——引擎保持纯计算,不掺签名
-            # (2026-10-07 review 分层修复;此前 3f9e343 在此签发)。
+            # BaziEngine.calculate 返回 dict, 转为 BaziCalculateResponse
+            # (引擎保持纯计算)。
             b_full_response = BaziCalculateResponse(**b_result)
             # 把 B 排盘结果转为 ChartPayload(供后续评估用)
             b_payload = ChartPayload(

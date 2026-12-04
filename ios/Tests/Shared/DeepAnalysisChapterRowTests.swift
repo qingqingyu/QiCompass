@@ -304,7 +304,7 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
     // MARK: - A1(2026-11-06):真太阳时按出生地时区渲染
 
     /// 北京出生盘的钟面必须按 +08 渲染,与设备时区无关(美东设备此前
-    /// 会把钟面/日期错位)。两消费点共用同款出生地时区语义。
+    /// 会把钟面/日期错位)。
     func test_trueSolarTimeText_按出生地时区渲染() throws {
         var beijing = Calendar(identifier: .gregorian)
         beijing.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
@@ -317,14 +317,8 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
             "1993-05-21 02:30",
             "真太阳时钟面按出生地时区(+08)渲染，设备时区无关"
         )
-        // 合盘 prompt 出生串消费点(PromptContextBuilder.chartContext)
-        XCTAssertEqual(
-            PromptContextBuilder.birthClockText(instant, timezoneID: "Asia/Shanghai"),
-            "1993-05-21 02:30"
-        )
         // 老快照 tzID nil:兜底设备时区(与既有行为一致,只断言可渲染)
         XCTAssertFalse(ChartHeaderView.trueSolarTimeText(instant, timezoneID: nil).isEmpty)
-        XCTAssertFalse(PromptContextBuilder.birthClockText(instant, timezoneID: nil).isEmpty)
         // 非法标识符同兜底,不崩
         XCTAssertFalse(ChartHeaderView.trueSolarTimeText(instant, timezoneID: "Not/AZone").isEmpty)
     }

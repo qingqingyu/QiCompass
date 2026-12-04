@@ -3,7 +3,7 @@
 锁定三件事:
 1. 出生信息 → 命盘重算与 /api/bazi/calculate 同路径(同 hash),hash 不符显式 422
 2. 三族 context 覆盖各自 REQUIRED_FIELDS 且过后端 validate_context;
-   绑定字段与 context_binding 的 token claims 用同一份格式化(逐字节相等)
+   三族 context 与 iOS 手写镜像逐字节相等
 3. 时辰未知 / 日柱歧义盘的拒绝口径与 iOS 一致:v1 链不可达(meta 缺失),
    日柱歧义盘不可用于每日 / 合盘
 """
@@ -19,13 +19,11 @@ from app.context_assembler import (
     assert_content_hash,
     build_v1_chart_mirror,
     chart_payload,
+    chapter_context,
     compat_context,
     compute_chart,
     daily_context,
-    payload_fields,
-    v1_context,
 )
-from app.context_binding import build_chart_tokens, verify_token
 from app.errors import InvalidInputError
 from app.models.bazi import BaziCalculateRequest
 
@@ -66,8 +64,8 @@ def test_assert_content_hash_mismatch_raises_422():
 
 
 @pytest.mark.parametrize("r", [NORMAL, SPECIAL], ids=["normal", "special"])
-def test_v1_context_canonical_json_and_required_fields(r):
-    ctx = v1_context(r)
+def test_chapter_context_canonical_json_and_required_fields(r):
+    ctx = chapter_context(r)
     assert set(ctx) == {"chart"}  # REQUIRED_FIELDS["m0_structure"] == ["chart"]
     chart = __import__("json").loads(ctx["chart"])
     assert build_v1_chart_mirror(compute_chart(r)) == chart
@@ -75,32 +73,14 @@ def test_v1_context_canonical_json_and_required_fields(r):
     validate_context("m0_structure", ctx)
 
 
-def test_v1_context_matches_token_mirror():
-    """服务端组装的 chart 与 context_binding 签发 v1 token 用的镜像是同一份(绑定不漂移)。"""
-    r = NORMAL
-    chart = __import__("json").loads(v1_context(r)["chart"])
-    tokens = build_chart_tokens(compute_chart(r))
-    claims = verify_token(tokens["v1"], content_hash=compute_chart(r)["content_hash"], family="v1")
-    assert chart == claims["fields"]["chart"]
-
-
 def test_v1_context_unknown_hour_unavailable():
     """时辰未知盘引擎不给 meta → v1 链不可达(iOS 同场景显式抛错,付费墙已拦)。"""
     with pytest.raises(InvalidInputError):
-        v1_context(UNKNOWN_HOUR)
+        chapter_context(UNKNOWN_HOUR)
     assert build_v1_chart_mirror(compute_chart(UNKNOWN_HOUR)) is None
 
 
 # ===== payload / ChartPayload =====
-
-
-@pytest.mark.parametrize("r", [NORMAL, SPECIAL, UNKNOWN_HOUR], ids=["normal", "special", "unknown_hour"])
-def test_payload_fields_equal_token_claims(r):
-    """payload_fields 是 token claims 与服务端组装的同一份格式化。"""
-    result = compute_chart(r)
-    tokens = build_chart_tokens(result)
-    claims = verify_token(tokens["payload"], content_hash=result["content_hash"], family="payload")
-    assert claims["fields"] == payload_fields(result)
 
 
 def test_chart_payload_unknown_hour_omits_hour_pillar():
@@ -197,49 +177,6 @@ def _comp_assessment(result_a, req_b):
         chart_payload_a=chart_payload(result_a), context="business"))
 
 
-def test_compat_bound_fields_match_verification_bind_set():
-    """组装器产出的绑定子集 == context_binding.verify_interpret_context 核对的字段集。
-
-    单一实现在 context_assembler;context_binding 只拿同一份格式化去签发 / 验签,
-    这里锁住「组装产出的键」与「验签比对的键」一致,防两侧漂移。
-    """
-    from app.context_assembler import compat_bound_fields
-    from app.context_binding import _COMPAT_BIND_FIELDS, _DAILY_BIND_FIELDS
-
-    result_a = compute_chart(NORMAL)
-    result = _comp_assessment(result_a, B_KNOWN)
-    bound = compat_bound_fields(
-        context="business", claims_a=payload_fields(result_a),
-        claims_b=payload_fields(compute_chart(B_KNOWN)),
-        assessment=result.qualitative_assessment)
-    assert set(bound) == set(_COMPAT_BIND_FIELDS)
-    daily = daily_context(result=compute_chart(NORMAL), target_date=TARGET)
-    # 每日 context = 验签绑定集 ∪ {date}(date 是设备日历展示字段,不进绑定集)
-    assert set(daily) == set(_DAILY_BIND_FIELDS) | {"date"}, "每日 context 的键 == 验签绑定集 + date"
-
-
-def test_bound_field_assertions_fire_on_drift(monkeypatch):
-    """签发处断言未被搬移弄丢:绑定集与格式化产出漂移时 AssertionError 显式暴露。"""
-    import app.context_assembler as ca
-    from app.context_assembler import compat_bound_fields, daily_bound_fields
-    from app.engine.daily_fortune import compute_daily_fortune
-
-    result_a = compute_chart(NORMAL)
-    result = _comp_assessment(result_a, B_KNOWN)
-    monkeypatch.setattr(ca, "_COMPAT_BIND_FIELDS", ("context_label",))
-    with pytest.raises(AssertionError):
-        compat_bound_fields(context="business", claims_a=payload_fields(result_a),
-                            claims_b=payload_fields(compute_chart(B_KNOWN)),
-                            assessment=result.qualitative_assessment)
-    monkeypatch.setattr(ca, "_DAILY_BIND_FIELDS", ("day_master",))
-    monkeypatch.setattr(ca, "_DAILY_CLAIM_EXTRA", ())
-    resp = compute_daily_fortune(chart_hash=result_a["content_hash"], target_date=TARGET,
-                                 chart_payload=chart_payload(result_a))
-    with pytest.raises(AssertionError):
-        daily_bound_fields(claims=payload_fields(result_a), response=resp,
-                           target_date_iso=TARGET.isoformat())
-
-
 @pytest.mark.parametrize("lon, language, expected", [
     (116.4, "zh", "东经116.40"),          # %.2f 补零;iOS String(format: "%.2f")
     (-73.985, "zh", "西经73.98"),         # 二进制 73.985 实为 73.98499999…(printf 同款向下)
@@ -272,8 +209,16 @@ def _render(req, language):
     return _prepare_prompt_and_key(req, language, "rid", 0.0, _Client())
 
 
+async def _resolve(req, language):
+    """走真实组装路径(compat / daily 族不读缓存,cache 传 None)。"""
+    from app.api.interpret.server_context import resolve_server_context
+
+    return await resolve_server_context(req, language, None)
+
+
 def _ios_compat_pair(language, name_a="你", name_b="小丽"):
-    """返回 (iOS 组装 context, 服务端组装 context, compatibility_hash)。"""
+    """返回 (iOS 组装 context, 已组装的请求, compatibility_hash)。"""
+    from app.models.interpret import InterpretRequest
     from tests.fixtures.ios_context_mirror import ios_compat_context
 
     ra, rb = compute_chart(NORMAL), compute_chart(B_KNOWN)
@@ -284,33 +229,30 @@ def _ios_compat_pair(language, name_a="你", name_b="小丽"):
         context="business", assessment=comp.qualitative_assessment,
         synced_fortune=comp.synced_fortune, name_a=name_a, name_b=name_b,
         language=language)
-    server_ctx, compat_hash = compat_context(
-        req_a=NORMAL, req_b=B_KNOWN, context="business", name_a=name_a,
-        name_b=name_b, language=language)
-    return ios_ctx, server_ctx, compat_hash
+    return ios_ctx, InterpretRequest(
+        content_hash=comp.compatibility_hash, module="compatibility_free",
+        birth=NORMAL, birth_b=B_KNOWN, compat_context="business",
+        name_a=name_a, name_b=name_b, user_local_id="u"), comp.compatibility_hash
 
 
 @pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
 @pytest.mark.parametrize("module", ["compatibility_free", "compatibility_paid"])
-def test_compat_prompt_bytes_equal_ios_assembly(language, module):
+async def test_compat_prompt_bytes_equal_ios_assembly(language, module):
     """同一对盘:iOS 组装(手写镜像)与服务端组装渲染出的 prompt 逐字节相同、缓存键相同。"""
-    from app.models.interpret import InterpretRequest
-
-    ios_ctx, server_ctx, compat_hash = _ios_compat_pair(language)
-    p_ios = _render(InterpretRequest(content_hash=compat_hash, module=module,
-                                     context=ios_ctx, user_local_id="u"), language)
-    p_srv = _render(InterpretRequest(content_hash=compat_hash, module=module,
-                                     context=server_ctx, user_local_id="u"), language)
+    ios_ctx, req, compat_hash = _ios_compat_pair(language)
+    resolved = await _resolve(req.model_copy(update={"module": module}), language)
+    p_srv = _render(resolved, language)
+    p_ios = _render(resolved.model_copy(update={"context": ios_ctx}), language)
     assert p_srv.prompt == p_ios.prompt
     assert p_srv.cache_key == p_ios.cache_key
     # context 本身逐字段相等(language 只影响 city 半球词,其余同为 zh wire 形态)
-    assert server_ctx == ios_ctx
+    assert resolved.context == ios_ctx
 
 
 @pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
 @pytest.mark.parametrize("chart", [NORMAL, SPECIAL, UNKNOWN_HOUR],
                          ids=["normal", "special", "unknown_hour"])
-def test_daily_prompt_bytes_equal_ios_assembly(language, chart):
+async def test_daily_prompt_bytes_equal_ios_assembly(language, chart):
     """同一盘同一天:iOS buildDailyFortune(手写镜像)与服务端组装渲染出同一 prompt / 同一键。"""
     from app.engine.daily_fortune import compute_daily_fortune
     from app.models.interpret import InterpretRequest
@@ -321,12 +263,12 @@ def test_daily_prompt_bytes_equal_ios_assembly(language, chart):
     response = compute_daily_fortune(chart_hash=result["content_hash"],
                                      target_date=TARGET, chart_payload=payload)
     ios_ctx = ios_daily_context(response, payload, TARGET)
-    server_ctx = daily_context(result=result, target_date=TARGET)
-    assert server_ctx == ios_ctx
-    p_ios = _render(InterpretRequest(content_hash=result["content_hash"], module="daily_fortune",
-                                     context=ios_ctx, target_date=TARGET), language)
-    p_srv = _render(InterpretRequest(content_hash=result["content_hash"], module="daily_fortune",
-                                     context=server_ctx, target_date=TARGET), language)
+    resolved = await _resolve(InterpretRequest(
+        content_hash=result["content_hash"], module="daily_fortune",
+        birth=chart, target_date=TARGET), language)
+    assert resolved.context == ios_ctx
+    p_srv = _render(resolved, language)
+    p_ios = _render(resolved.model_copy(update={"context": ios_ctx}), language)
     assert p_srv.prompt == p_ios.prompt
     assert p_srv.cache_key == p_ios.cache_key
 

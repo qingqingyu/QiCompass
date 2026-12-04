@@ -148,9 +148,9 @@ struct DailyInterpretationSection: View {
             case .dailyLimitReached(let nextReset, let serverPool):
                 DailyLimitReachedView(nextReset: nextReset, suggestsLogin: serverPool)
                 // 达上限:**禁用生成按钮、不显示重试**(方案 step 4)
-            case .contextTokenExpired:
-                // 凭证失效(2026-10-08):403 重试无意义,「重新排盘」出口
-                ContextTokenExpiredView()
+            case .birthInfoUnavailable:
+                // 出生信息缺料(D4 B1):重试无意义,「重新排盘」出口
+                BirthInfoUnavailableView()
             }
         }
     }

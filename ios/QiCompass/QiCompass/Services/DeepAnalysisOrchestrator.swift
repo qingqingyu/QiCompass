@@ -1,6 +1,6 @@
 import Foundation
 
-/// 深度解析编排器:组合 apiClient + store + counter + PromptContextBuilder。
+/// 深度解析编排器:组合 apiClient + store + counter。
 ///
 /// 分两阶段(方案 §三数据流):
 /// - 阶段 1 `runCalculation`:排盘 → 存档 ChartSnapshot。失败 throw → `.chartFailed`
@@ -179,62 +179,6 @@ final class DeepAnalysisOrchestrator {
         )
     }
 
-    /// 读取当前存档 response(第二十轮外评 #3 预检口):403 摄入点先比对
-    /// 快照 token 是否已被别处翻新(每日 Tab 失效期重签 / 手动重新排盘),
-    /// 已翻新则直接复用,不烧一次/盘/会话重签额度、不多发 /calculate。
-    /// nil = 无快照 / 读失败 / decode 失败(均留痕;预检 best-effort,失败
-    /// 按未翻新处理,重签主路径自带的显式日志不受影响)。
-    func readArchivedResponse(contentHash: String) -> BaziResponse? {
-        do {
-            guard let snapshot = try chartStore.get(contentHash: contentHash) else {
-                AppLogger.persistence.warning(
-                    "op=deepOrchestrator.readArchivedResponse snapshot_missing hash=\(contentHash, privacy: .public) — 无存档可预检"
-                )
-                return nil
-            }
-            return try chartStore.decodeResponse(from: snapshot)
-        } catch {
-            AppLogger.persistence.error(
-                "op=deepOrchestrator.readArchivedResponse read_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 按未翻新处理"
-            )
-            return nil
-        }
-    }
-
-    /// 老盘 token 失效重签(附八拍板②,失效期入口):章节 403 落
-    /// `.contextTokenExpired` 时,VM 在 403 摄入点经此触发
-    /// `ChartSnapshotStore.refreshContextTokens`——静默重排换新 token,
-    /// hash 断言在 store 内。快照读失败 / decode 失败 / 排盘失败 →
-    /// **显式留痕后按 nil 返回**,不 throw(重签是 best-effort 恢复,
-    /// nil = 维持既有 403 出口;但 SwiftData/网络失败必须留日志——静默
-    /// 吞掉违反 CLAUDE.md 错误显式传播,快照写入坏了会无线索)。
-    func refreshChartContextTokens(contentHash: String) async -> BaziResponse? {
-        let snapshot: ChartSnapshot
-        do {
-            guard let found = try chartStore.get(contentHash: contentHash) else {
-                AppLogger.persistence.warning(
-                    "op=deepOrchestrator.refreshChartContextTokens snapshot_missing hash=\(contentHash, privacy: .public) — 理论不可达(response 在档必有快照)，维持既有 403 出口"
-                )
-                return nil
-            }
-            snapshot = found
-        } catch {
-            AppLogger.persistence.error(
-                "op=deepOrchestrator.refreshChartContextTokens snapshot_read_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-            )
-            return nil
-        }
-        do {
-            return try await chartStore.refreshContextTokens(
-                snapshot: snapshot, apiClient: apiClient)
-        } catch {
-            AppLogger.app.error(
-                "op=deepOrchestrator.refreshChartContextTokens resign_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 维持既有 403 出口"
-            )
-            return nil
-        }
-    }
-
     // MARK: - 阶段 2:AI 命书(v1 prompt 系统 M0-M7 链式调用)
 
     /// v1 prompt 系统单模块调用入口(M0-M7 链式调用每次调一个 module)。
@@ -356,11 +300,6 @@ final class DeepAnalysisOrchestrator {
             }
 
             return resp
-        } catch let error as PromptContextError {
-            // chart 构建失败(meta 缺失 / gan_zhi 异常 / JSON 序列化失败)→ 退款 + 显式抛错
-            ledger.refundOnFailure()
-            AppLogger.app.error("interpret.v1.prompt_context_failed contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) error=\(String(describing: error), privacy: .public)")
-            throw error
         } catch {
             // AI / 本地缓存失败 → 退款(重试不消耗)
             ledger.refundOnFailure()

@@ -12,7 +12,7 @@
 几个要靠口口相传的词:
 
 - **章节编号**:prompt 模块 m0_structure … m7_manual 对应 App 里的壹章…捌章,M 编号 = 章序 − 1(m0 = 壹章)。
-- **「v1」**:指 v1 prompt 系统(M0–M7 链式章节),与 HTTP API 版本无关。`V1_MODULES`、context token 的 `v1` 族、`build_v1_chart` 都是这个意思。
+- **「v1」**:指 v1 prompt 系统(M0–M7 链式章节),与 HTTP API 版本无关。后端注册表里这一族的 `family` 叫 `chapter`(D5,2026-12-04 起),iOS 侧标识仍多用 `V1` 前缀(`runV1Chain` / `v1ChainFields`),`build_v1_chart` 指这一族共用的盘面 JSON。
 - **「M」一词多义**:注释里的 `M4:`、`M5 slice` 多指里程碑(slice)编号,不是模块 m4_health / m5_wealth。
 - **bazi_deep 一词两义**:一是权益 / 计次池名(现役,指"深度解析"这一 SKU);二是旧 prompt 模块名(遗留接口,新人别被它误导,深度解读现行走 M0–M7 链)。
 - **决策编号**:D1、S3 这类编号是每份设计文档内部的局部编号,不同文档里的 D1 不是一回事。查决策先定位是哪份文档。
@@ -48,12 +48,12 @@
    - 再按需翻 `命理引擎设计决策.md`(喜忌 / 神煞 / ChartSnapshot / 从格边界)
 5. 代码入口,按调用链读:
    - **后端排盘**:`backend/app/api/bazi.py` → `backend/app/engine/bazi_engine.py`(lunar_python 封装,`setSect(1)` 强制)
-   - **后端解读**:路由包 `backend/app/api/interpret/`——`backend/app/api/interpret/routes.py`(三端点与请求级编排)、`backend/app/api/interpret/prompt_prep.py`(两端点共享的校验 → 翻译 → 渲染 → 算缓存键)、`backend/app/api/interpret/quota.py`(配额)、`backend/app/api/interpret/cache_guard.py`(缓存命中行自愈)、`backend/app/api/interpret/output_contracts.py`(输出契约)、`backend/app/api/interpret/compat_postprocess.py`(合盘后置处理)、`backend/app/api/interpret/translate_chain.py`(翻译链回溯)、`backend/app/api/interpret/server_context.py`(D4 B1 birth 路径:服务端组装 + 链字段选行 + 翻译源键核验);职责边界见 `backend/app/api/interpret/__init__.py`
+   - **后端解读**:路由包 `backend/app/api/interpret/`——`backend/app/api/interpret/routes.py`(三端点与请求级编排)、`backend/app/api/interpret/prompt_prep.py`(两端点共享的校验 → 翻译 → 渲染 → 算缓存键)、`backend/app/api/interpret/quota.py`(配额)、`backend/app/api/interpret/cache_guard.py`(缓存命中行自愈)、`backend/app/api/interpret/output_contracts.py`(输出契约)、`backend/app/api/interpret/compat_postprocess.py`(合盘后置处理)、`backend/app/api/interpret/server_context.py`(D4 B1:服务端组装 + 链字段选行 + 翻译源链重建与源键核验);职责边界见 `backend/app/api/interpret/__init__.py`
    - **prompt**:`backend/app/ai/prompts.py`(PROMPT_VERSIONS / REQUIRED_FIELDS / 渲染)与 `backend/app/ai/prompts/` 下三语模板
-   - **context token**:`backend/app/context_binding.py`(签发 / 验签,客户端组装上下文的配套防伪;与 iOS 逐字节对齐的字段镜像在 `backend/app/context_assembler.py`,它同时是 D4 B1 服务端组装器——birth 路径由 `backend/app/api/interpret/server_context.py` 接入两端点,双轨期开关 `QICOMPASS_CONTEXT_ASSEMBLY`)
+   - **prompt 上下文组装**:`backend/app/context_assembler.py`(出生信息 → 重算命盘 → 按模块族组装 context,单一实现)由 `backend/app/api/interpret/server_context.py` 接入 interpret / translate 两端点并核对 `content_hash`(D4 B1,2026-12-04 起是唯一路径:客户端只发出生信息,不再有 context_token / 客户端组装路径)
    - **iOS 入口**:`ios/QiCompass/QiCompass/QiCompassApp.swift` → `ios/QiCompass/QiCompass/App/RootTabView.swift`(四 tab)
    - **iOS 三模块编排**:`ios/QiCompass/QiCompass/Services/DeepAnalysisOrchestrator.swift`、`ios/QiCompass/QiCompass/Services/CompatibilityOrchestrator.swift`、`ios/QiCompass/QiCompass/Services/DailyFortuneOrchestrator.swift`
-   - **iOS 解读请求的出生信息重建**:`ios/QiCompass/QiCompass/Services/ChartSnapshotStore.swift` 的 `birthRequest(contentHash:)`——深度 / 合盘 / 每日的 `/api/interpret` 与 `/translate` 自 D4 B1 S3(2026-12-04)起只发出生信息 + `parent_fingerprint`,prompt 上下文由**服务端**组装(`backend/app/api/interpret/server_context.py`);iOS 不再为这三族组装 context、不带 token。`ios/QiCompass/QiCompass/Services/PromptContextBuilder.swift` 仍被每日问事(`buildDailyFortune`)使用,其 `chartContext` / `buildCompatibility` 在生产路径已无调用方(随 S4 清理;其中 `buildCompatibility` 仍被 `tools/check_prompt_sync.py` ① 静态提取——先删函数会让检查 FAIL,须与该检查的改写同批)
+   - **iOS 解读请求的出生信息重建**:`ios/QiCompass/QiCompass/Services/ChartSnapshotStore.swift` 的 `birthRequest(contentHash:)`——深度 / 合盘 / 每日的 `/api/interpret` 与 `/translate` 与每日问事 `/api/bazi/daily-ask` 自 D4 B1 S3/S4(2026-12-04)起只发出生信息(+ `parent_fingerprint`),prompt 上下文由**服务端**组装;iOS 不组装 context、不带 token,`PromptContextBuilder*.swift` 已删。老快照(早于 3695b6a)缺排盘入参 → `BirthRequestError` → 落 `birthInfoUnavailable` 态(「请重新排盘」出口,无自动恢复)
 
 ## 事实源表
 
@@ -63,10 +63,10 @@
 | 子系统 | 单一事实源 | 改动后要跑 |
 |---|---|---|
 | prompt 正文(三语模板) | `backend/app/ai/prompts/` + `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS` | `tools/check_prompt_sync.py`、backend pytest(含三语 parity 测试)、evalkit(改模板正文时真实 run) |
-| prompt 上下文字段映射 | `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS`(镜像 `ios/QiCompass/QiCompass/Services/PromptContextBuilder*.swift`、`tmp/promo-site/context_builder.py`) | `tools/check_prompt_sync.py` |
+| prompt 上下文字段映射 | `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS` ↔ `backend/app/context_assembler.py`(服务端组装器,运行时输出键须覆盖 REQUIRED)↔ `tmp/promo-site/context_builder.py` | `tools/check_prompt_sync.py` |
 | 命理术语三语 | `backend/app/engine/term_translations.py` ↔ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` ↔ `site/src/data/terms.json` | `tools/check_term_sync.py`;动 terms.json 前先 `tools/export_site_terms.py`。注意 `term_translations.py` 的**全部** CJK(含注释)都在 iOS 宋体与站点 TC 字体的硬性集里:改它后 `python3 tools/build_songti_fonts.py --verify` 与 `python3 tools/build_site_fonts.py --verify` 须 PASS,新字要按 CLAUDE.md 字体守护栏重建 |
 | SKU → module 映射 | `backend/app/models/entitlement.py` ↔ `ios/QiCompass/QiCompass/Services/PurchaseManager.swift`、`ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift`、`ios/QiCompass/QiCompass/Features/Paywall/PaywallViewModel.swift` | `tools/check_sku_sync.py` |
-| context token 绑定字段 + 服务端组装 parity | `backend/app/context_binding.py`(签发 / 验签)与 `backend/app/context_assembler.py`(字段镜像单一实现)↔ iOS 两个 builder / `CompatibilityViewModel.cityDisplay` / `ios/QiCompass/QiCompass/Networking/DTOs/BaziDTOs.swift` | `backend/tests/test_context_binding.py` + `test_context_assembler.py` + `test_interpret_server_context.py` |
+| 服务端组装(hash 即绑定) | `backend/app/context_assembler.py` + `backend/app/api/interpret/server_context.py`(链字段选行 / 翻译源链重建)↔ 手写 iOS 镜像 `backend/tests/fixtures/ios_context_mirror.py`(parity 锚) | `backend/tests/test_context_assembler.py` + `test_interpret_server_context.py` + `test_translate_birth_chain.py`(`tools/check.py` 的 context-assembly 项) |
 | 城市搜索库 | `tools/city-data/` + `tools/build_city_db.py` → `ios/QiCompass/QiCompass/Resources/cities.sqlite`;排序逻辑 `ios/QiCompass/QiCompass/Features/Place/CitySearchEngine.swift` | `tools/build_city_db.py` + `tools/check_city_db.py` + `tools/check_golden_queries.py` + iOS `GoldenQueriesTests` |
 | 官网内容 | `site/src/content/` + `site/CONTENT_GUIDE.md`(写作规范) | `tools/check_site_content.py` + `cd site && npm run build` |
 | 官网上线开关 | `site/src/data/launch.json` | `node --test site/tests/launch.test.mjs` + `python3 -I site/tests/test_launch.py` |
@@ -74,18 +74,18 @@
 | App 中文字体(思源宋体子集) | `tools/build_songti_fonts.py` + `ios/QiCompass/QiCompass/` 下两个 .otf | `tools/build_songti_fonts.py --verify` |
 | 视觉规范 | `DESIGN.md`(水墨孤本) | 无命令;动任何 UI 前必读,偏离须用户批准 |
 | 付费策略 | `MONETIZATION.md` | 无命令;改 SKU / 次数包口径先改这份再动代码 |
-| 模块属性(付不付费 / token 族 / 温度 / 可否翻译 / 章节上游) | `backend/app/module_registry.py`(其余按模块划分的集合都从它派生) | `backend/tests/test_module_registry.py`(含在 backend pytest 里) |
+| 模块属性(付不付费 / 请求形状族 / 温度 / 可否翻译 / 章节上游) | `backend/app/module_registry.py`(其余按模块划分的集合都从它派生) | `backend/tests/test_module_registry.py`(含在 backend pytest 里) |
 
 ## 加一个模块要改哪里
 
 模块 = 解读端点 POST /api/interpret 的一个 `module` 取值(或 ask / image / translate 这类独立入口)。属性只在一处声明,其余自动派生:
 
-1. `backend/app/module_registry.py`:在 `MODULES` 加一行 `ModuleSpec`(入口 / 权益名 / token 族 / 温度 / 可否翻译 / 章节上游)
+1. `backend/app/module_registry.py`:在 `MODULES` 加一行 `ModuleSpec`(入口 / 权益名 / 请求形状族 / 温度 / 可否翻译 / 章节上游)
 2. 三语模板:在 `backend/app/ai/prompts/` 的 zh / zh-hant / en 三个目录下各建一份 v1 版模板文件(module_v1.md 命名)(目录规则与改模板流程见 `backend/app/ai/prompts/README.md`)
-3. `backend/app/ai/prompts.py`:`REQUIRED_FIELDS` 加字段清单;`PROMPT_VERSIONS` 加版本号(走 v1 章节链的还要在 `V1_CHAIN_PRODUCER` 登记它产出的链字段)
+3. `backend/app/ai/prompts.py`:`REQUIRED_FIELDS` 加字段清单;`PROMPT_VERSIONS` 加版本号(走 v1 章节链的还要在 `CHAPTER_CHAIN_PRODUCER` 登记它产出的链字段)
 4. 走 POST /api/interpret 的模块还要加进 `backend/app/models/interpret.py` 的 `Module` Literal(静态 Literal 没法派生,漏了会被 `backend/tests/test_module_registry.py` 拦下)
 
-不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `V1_MODULES` / `V1_CHILDREN_MODULES` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / `_MODULE_FAMILY` / `_V1_SOURCE_WALK_DEPS` / 退款豁免集 / 术语翻译分组。iOS 侧的模块清单 `ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift` 仍要手动同步,`python3 tools/check_prompt_sync.py` 会比对。
+不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `CHAPTER_MODULES` / `CHAPTERS_WITH_UPSTREAM` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / 上游全集 `_CHAPTER_UPSTREAMS`(`api/interpret/server_context.py`)/ 退款豁免集 / 术语翻译分组。iOS 侧的模块清单 `ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift` 仍要手动同步,`python3 tools/check_prompt_sync.py` 会比对。
 
 ## 可以先跳过
 

@@ -208,10 +208,10 @@ class InterpretationCache:
     ) -> list[tuple[CacheKey, str, str]]:
         """按 (content_hash, module, language) 枚举该模块的全部缓存行。
 
-        翻译防伪的 v1 上游链重建用(interpret.py,2026-10-07 回归修复):
-        M1-M7 的源缓存键含 iOS 侧序列化的链式字段,服务端无法从请求直接
-        重算,须枚举行后按「已核验上游字段重渲染」逐行对键——本查询是链
-        定位的入口。行数有界:同 (盘, 模块, 语言) 通常 1-3 行(版本 bump /
+        v1 链字段选取与翻译防伪的源链重建用(api/interpret/server_context.py,
+        2026-10-07 引入,2026-12-04 D4 B1 起两端点共用):M1-M7 的链字段只取自
+        后端缓存行,须枚举行后按「已核验上游字段重渲染」逐行对键——本查询是
+        链定位的入口。行数有界:同 (盘, 模块, 语言) 通常 1-3 行(版本 bump /
         重生成残留),不做分页。
 
         不含 target_date 维度:v1 模块恒为空串(仅 daily_fortune 有日期),
@@ -263,8 +263,8 @@ class InterpretationCache:
         """按文本核验缓存行存在(/api/interpret/translate 服务端原文防伪)。
 
         不匹配 hash 维度(prompt_hash / provider / model / parent_hash /
-        user_input_hash):翻译请求重建的 context 是**目标语言**口径(iOS 侧
-        name_a 等字段随语言本地化),服务端算不出原文生成时的 source 键;
+        user_input_hash):翻译请求重建的 context 是**目标语言**口径(合盘
+        name_a / name_b 等字段随语言本地化),服务端算不出原文生成时的 source 键;
         文本级匹配已足以证明「这段原文出自本后端为该盘 / 该模块 / 该语言 /
         该版本生成的内容」,杜绝客户端伪造任意文本经翻译落入共享缓存键。
 

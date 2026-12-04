@@ -19,7 +19,7 @@
 命令行:
 - python3 tools/backend_python.py            打印解析出的命令(shlex 引号形态,给人看 / 复制用)
 - python3 tools/backend_python.py -- <参数…> 用 backend venv python 执行参数(透传,cwd 不变)
-  例:cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py
+  例:cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_assembler.py
   打印的命令在仓库路径含非 ASCII 时带引号,直接写 $(python3 tools/backend_python.py) 会让
   arch / python 收到带引号的字面路径而失败——脚本里要消费请用透传形态或 import 本模块。
 
