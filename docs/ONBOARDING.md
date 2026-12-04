@@ -26,7 +26,7 @@
 | `site/` | 官网 knowfate.app(Astro 内容站 + 构建链检查) | ✅ |
 | `tools/` | 检查 / 构建 / 导出脚本(统一入口 `tools/check.py`;字体 / 术语 / 日历类脚本依赖 backend venv,经 `tools/backend_python.py` 自动切换) | ✅ |
 | `docs/` | 全部设计决策文档、`docs/adr/`、`docs/tasks/`(任务书归档) | ✅(部分历史) |
-| `tmp/` | 被 .gitignore 整体忽略;`tmp/promo-site/` 等 3 个子目录的文件已被 git 跟踪,里面**新建**文件须 `git add -f` | 部分 |
+| `tmp/` | 整体忽略,只白名单放行 `tmp/promo-site/`、`tmp/app-store-launch/`、`tmp/social-seeding/` 三个目录(2026-12-04 D3);白名单内新建文件正常 `git add`,目录外照旧忽略 | 部分 |
 | `.github/` | CI:backend pytest(ubuntu)+ iOS 无签名编译检查(macos) | ✅ |
 | `archive/` | 旧「玄机问道」卷轴方案归档 | ❌ 历史 |
 | `backend/spikes/` | 历史实验脚本 | ❌ 历史 |

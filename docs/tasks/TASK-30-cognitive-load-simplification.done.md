@@ -969,6 +969,8 @@ for f in sys.argv[1:]:
 
 U1(提交 `bazi-prompt-system-v1.md` 设计源)仍待用户。
 
+**拍板落地记录(2026-12-04)**:D4 / D4b / D1→见 `docs/服务端上下文与章节链设计决策.md`(S1–S4 已合 main;**D1 改读真实键尚未动手**,待用户明说);D5 随 S4 落地(后端 snake 标识,见设计文档 §6.2);**D2 已落地**(三语目录 244 → 42,只留现役版本;`tools/check.py` 新增 `template-current` 项;`render_prompt` 去掉按指定版本取模板的参数,链字段选行遇旧版本上游行直接排除);**D3 已落地**(`.gitignore` 改 `/tmp/*` + 三目录白名单,`tools/tests/test_check.py::test_tmp_gitignore_whitelist` 锁定;改前复查 `tmp/` 下无 `.env` / `.p8` / `.pem`);**D6 已落地**(见 `tools/gen_swift_contracts.py`,细节记在 CLAUDE.md 对应守护栏)。
+
 ## 需要用户亲自做的事
 
 - **U1** 提交 `bazi-prompt-system-v1.md` 设计源到 `docs/`(目前 `prompts.py` 与 ONBOARDING 仍写「尚未入库」)。

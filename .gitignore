@@ -28,8 +28,14 @@ Package.resolved
 # Git worktrees(本地工作树,不进 git)
 .worktrees/
 
-# 临时文件 / 工具产物(logo 草稿、截图、API 响应缓存等,不进 git)
-tmp/
+# 临时文件 / 工具产物(logo 草稿、截图、API 响应缓存等,不进 git)。
+# tmp/ 下只有三个白名单目录进 git(见下方「宣传物料与工具」),其余整体忽略——
+# 2026-12-04(D3)由「整目录忽略 + git add -f 强塞」改为白名单:白名单内新建文件
+# 正常 git add,不用再 -f;目录外的新文件照旧忽略。
+/tmp/*
+!/tmp/promo-site/
+!/tmp/app-store-launch/
+!/tmp/social-seeding/
 
 # 城市数据库构建缓存(GeoNames 原始 dump ~200MB,不进 git;产物 manifest/别名表进 git)
 tools/city-data/cache/
@@ -75,7 +81,8 @@ backend/evalkit/runs/*
 .gstack/
 
 # 宣传物料与工具(2026-08-12 曾整体忽略 tmp/;2026-08-15 用户拍板改:代码与素材进 git,
-# 仅忽略可再生大文件与缓存)
+# 仅忽略可再生大文件与缓存)。进 git 的三个目录在上方 /tmp/* 规则里白名单放行;
+# 下面两行只挡其中的可再生大文件
 /tmp/promo-site/data/
 /tmp/promo-site/tools/cities500.*
 __pycache__/

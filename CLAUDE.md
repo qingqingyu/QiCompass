@@ -45,7 +45,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### prompt 一致性（2026-08-14 拍板；2026-12-04 D4 B1 S4 改单边）
 
-- prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`，该目录 36 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者。**上下文字段只有一份实现**：backend `context_assembler.py`（iOS 自 S4 起不再组装 context，`PromptContextBuilder*.swift` 已删）；章节模块（M0–M7，注册表 `family="chapter"`）清单在 backend 与 iOS 各写一遍
+- prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`）都只是消费者。`tmp/` 整体 gitignore，只白名单放行 `tmp/promo-site/`、`tmp/app-store-launch/`、`tmp/social-seeding/` 三个目录（D3，2026-12-04；`tools/tests/test_check.py::test_tmp_gitignore_whitelist` 锁定），白名单内新建文件正常 `git add`，不必再 `-f`。**上下文字段只有一份实现**：backend `context_assembler.py`（iOS 自 S4 起不再组装 context，`PromptContextBuilder*.swift` 已删）；章节模块（M0–M7，注册表 `family="chapter"`）清单在 backend 与 iOS 各写一遍
 - **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处）、`app/context_assembler.py`（组装器输出键）、iOS `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：① 合盘 / 每日 REQUIRED ⊆ 组装器运行时输出键，并与 promo builder 输出键比对；② 章节模块 ID 集合 backend = iOS = promo；③ v1 链式字段 REQUIRED 减固定集 = iOS `requiredChainFields`；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
@@ -63,6 +63,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 - **强制**：动了 `backend/app/ai/prompts/{zh,zh-hant,en}/m[0-7]_*.md`（M0-M7 模板文件）任一，或改变了 `render_prompt` 的渲染逻辑，必须 `cd backend && python -m evalkit.runner` 跑一轮且**无 regression**（退出码 0）才算完成
 - 改模板必须同时 bump 对应 `PROMPT_VERSIONS`（老缓存自然失效，同时让 run 身份可辨认；evalkit 响应缓存按渲染后 prompt hash 失效，只重跑改动模块及下游）
+- **模板目录只留现役版本**（D2，2026-12-04 拍板，`tools/check.py` 的 `template-current` 项拦截）：改模板一律 `git mv` 三语 `{module}_v{N}.md` → `_v{N+1}.md` 后改正文，不新建一份把旧的留在目录里；历史只在 `prompts/CHANGELOG.md` 与 git 历史里。旧版本的缓存行不会报错（解读按当前版本取键；链字段选行 / 翻译原文核验遇到旧版本上游行直接排除 → 409 重生成）
 - 有 regression 的正确处理：`cd backend && ./eval.sh` 起 UI（127.0.0.1:8899）看退化清单逐条判断——真退化就改模板，判据误报就修 `evalkit/checks/`；**禁止**直接改 BASELINE 掩盖退化
 - 首轮基线未定（真实跑 20 盘 × 8 模块 = 160 次调用 + L2 failure 全量人工复核 + S05 裁判校准，属真人步骤）；基线定了之后 `backend/evalkit/runs/BASELINE` 进 git
 - L3 裁判配置：`JUDGE_PROVIDER` / `JUDGE_MODEL` / `JUDGE_API_KEY`（默认回落 `AI_*`）；真实 run 默认开裁判，`--skip-judge` 跳过

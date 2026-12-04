@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...ai.cache import InterpretationCache
 from ...ai.prompts import (
-    CHAPTER_CHAIN_PRODUCER, REQUIRED_FIELDS, field_within_char_limit, render_prompt,
+    CHAPTER_CHAIN_PRODUCER, PROMPT_VERSIONS, REQUIRED_FIELDS, field_within_char_limit, render_prompt,
 )
 from ...context_assembler import (
     assert_content_hash,
@@ -83,8 +83,7 @@ def _extract_chapter_output(text: str) -> dict | None:
 
 
 def _render_upstream_prompt_hash(
-    module: str, chart: str, verified_fields: dict[str, str],
-    language: str, prompt_version: int,
+    module: str, chart: str, verified_fields: dict[str, str], language: str,
 ) -> str | None:
     """按已核验上游字段 + 请求 chart 重渲染上游模块 prompt,返回 prompt_hash。
 
@@ -107,9 +106,7 @@ def _render_upstream_prompt_hash(
             return None
     try:
         translated = translate_context(context, language, module)
-        rendered = render_prompt(
-            module, translated, language=language,
-            prompt_version=prompt_version)
+        rendered = render_prompt(module, translated, language=language)
     except (InvalidInputError, KeyError, FileNotFoundError, ValueError) as e:
         # ChartJSONDecodeError(ValueError 子类,chart 非法 JSON)/术语
         # KeyError(翻译表缺)等:按「该行不可核验」剪枝(→ 409),不伪装成
@@ -207,7 +204,8 @@ async def _resolve_chain_fields(
 
     「同链」= parent_hash 等于 sha256(请求回传的 M0 fingerprint)。M0 行按 fingerprint
     本身匹配(D4b:找不到 → 409,客户端走既有重新生成路径);其余上游取**能由已核验
-    上游字段 + 盘按行自身版本重渲染对上键**的最新一行——只信任可由真实链重建的行
+    上游字段 + 盘按现役模板重渲染对上键**的最新一行(旧版本行直接排除)——只信任可由
+    真实链重建的行
     (注入键上的行、chart 漂移后的旧盘行都对不上键 → 排除)。
     chart 逐年漂移(current_year / current_luck)后旧链行对不上键 → 409 重生成
     (与翻译侧既有取舍同款,宁可重生成不可放松)。
@@ -270,8 +268,11 @@ def _select_contribution(
             r for r in rows
             if r[0].parent_hash == parent_hash and r[0].user_input_hash == ""]
     candidates.sort(key=lambda r: str(r[2]), reverse=True)
-    # 期望 hash 只随 prompt_version 变(同版本多行只渲染一次,行集被刷大也不线性放大 CPU)
-    expected_by_version: dict[int, str | None] = {}
+    # 现役模板只有当前版本一份(D2):旧版本的上游行无从重渲染对键 → 直接排除(409 重生成)。
+    # 期望 hash 与行版本无关,同版本多行只渲染一次(行集被刷大也不线性放大 CPU)
+    expected: str | None = None
+    expected_ready = False
+    current_version = PROMPT_VERSIONS[upstream]
     for key, text, _ in candidates:
         out = _extract_chapter_output(text)
         if not out:
@@ -280,11 +281,11 @@ def _select_contribution(
             if out.get("structure_fingerprint") != fingerprint:
                 continue
         else:
-            if key.prompt_version not in expected_by_version:
-                expected_by_version[key.prompt_version] = (
-                    _render_upstream_prompt_hash(
-                        upstream, chart, verified, language, key.prompt_version))
-            expected = expected_by_version[key.prompt_version]
+            if key.prompt_version != current_version:
+                continue
+            if not expected_ready:
+                expected = _render_upstream_prompt_hash(upstream, chart, verified, language)
+                expected_ready = True
             if expected is None or key.prompt_hash != expected:
                 continue  # 注入行 / 旧盘行:对不上真实链重建的键
         contribution: dict[str, str] = {}

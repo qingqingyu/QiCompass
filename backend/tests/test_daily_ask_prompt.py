@@ -140,8 +140,3 @@ class TestDailyAskRender:
         ctx = _daily_ask_context(**{field: "长" * (limit + 1)})
         with pytest.raises(InvalidInputError, match=field):
             render_prompt("daily_ask", ctx)
-
-    def test_missing_template_version_raises(self):
-        with pytest.raises(FileNotFoundError):
-            render_prompt(
-                "daily_ask", _daily_ask_context(), prompt_version=99)
