@@ -226,12 +226,11 @@ final class DailyFortuneHourUnknownGateTests: XCTestCase {
         XCTAssertEqual(interpretCalls, 1)
         XCTAssertEqual(request.module, "daily_fortune")
         XCTAssertEqual(request.contentHash, "s09_hour_unknown")
-        XCTAssertEqual(request.context["day_master_strength"]?.value as? String, "unknown_hour",
-                       "后端 S09 切降级模板的分支信号必须原样进 context")
-        XCTAssertEqual(request.context["day_master"]?.value as? String, "甲",
-                       "日柱在 → 日主保留(降级叙事轴)")
-        XCTAssertEqual(request.context["favorable_elements"]?.value as? String, "",
-                       "S01 契约:无时辰盘喜忌留空(REQUIRED 对 unknown_hour 免检)")
+        // D4 B1:context 由服务端从出生信息重算组装,客户端只发 birth——分支信号
+        // (unknown_hour / 日主保留 / 喜忌留空)由后端 test_context_assembler 锁定,
+        // 这里只锁客户端把「时辰未知」的出生信息原样发出
+        XCTAssertEqual(request.birth.hourKnown, false, "hour_known=false 必须随 birth 发出")
+        XCTAssertEqual(request.birth.timezone, "Asia/Shanghai")
     }
 
     func test无时辰日柱在_builder17键全量_缺柱不缺key() throws {
@@ -511,9 +510,7 @@ final class DailyFortuneHourUnknownGateTests: XCTestCase {
 
         let lastRequest = await api.lastInterpretRequest()
         let request = try XCTUnwrap(lastRequest)
-        XCTAssertEqual(request.context["day_master_strength"]?.value as? String, "balanced",
-                       "正常 context 不带 unknown_hour(后端主模板)")
-        XCTAssertEqual(request.context["favorable_elements"]?.value as? String, "木, 水")
+        XCTAssertEqual(request.birth.hourKnown, true, "有时辰用户 birth.hourKnown=true(服务端走主模板)")
     }
 
     // MARK: - 历史/缓存(S09 item 6:S01 hash 分叉语义自动适配,验证)

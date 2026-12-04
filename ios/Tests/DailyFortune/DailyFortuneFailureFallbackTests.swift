@@ -816,8 +816,6 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
 
         let resp = try await orchestrator.runInterpretation(
             chartHash: hash,
-            chartPayload: ChartPayloadDTO.from(baziResponse: response),
-            dailyResponse: dailyResponse,
             businessDate: fixedDate
         )
         let attemptsAfterFirst = await api.interpretAttempts()
@@ -828,8 +826,6 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
         // 第二次:新生成的 v4 行命中本地缓存,零网络调用
         let resp2 = try await orchestrator.runInterpretation(
             chartHash: hash,
-            chartPayload: ChartPayloadDTO.from(baziResponse: response),
-            dailyResponse: dailyResponse,
             businessDate: fixedDate
         )
         let attemptsAfterSecond = await api.interpretAttempts()
@@ -966,8 +962,6 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
         let readsBefore = orchestrator.remainingReads()
         let resp = try await orchestrator.runInterpretation(
             chartHash: hash,
-            chartPayload: ChartPayloadDTO.from(baziResponse: response),
-            dailyResponse: dailyResponse,
             businessDate: fixedDate
         )
 

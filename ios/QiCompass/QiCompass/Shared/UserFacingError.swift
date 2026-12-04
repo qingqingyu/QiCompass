@@ -51,7 +51,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
 
         // context_token 缺失/失效(老快照无 token / secret 已轮换)→ 须重新
         // 排盘,任何 stage 都不可当通用失败(否则用户不知要重新录入出生信息)
-        if APIError.isContextTokenError(error) {
+        if APIError.isContextTokenError(error) || error is ChartSnapshotStore.BirthRequestError {
+            // 老快照缺出生信息(D4 B1 服务端组装的原料)与 token 失效同一出口:重新排盘
             return .contextTokenExpired
         }
 

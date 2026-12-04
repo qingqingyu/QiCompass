@@ -190,8 +190,6 @@ final class DailyFortuneOrchestrator {
     /// 同时更新 DailyFortuneSnapshot.interpretation,让 7 天历史回看能直接显示原解读。
     func runInterpretation(
         chartHash: String,
-        chartPayload: ChartPayloadDTO,
-        dailyResponse: DailyFortuneResponse,
         businessDate: Date
     ) async throws -> InterpretResponse {
         // 规则 2:函数入口日志
@@ -264,8 +262,6 @@ final class DailyFortuneOrchestrator {
             do {
                 return try await translateExisting(
                     chartHash: chartHash,
-                    chartPayload: chartPayload,
-                    dailyResponse: dailyResponse,
                     businessDate: businessDate,
                     source: crossLanguage
                 )
@@ -280,8 +276,6 @@ final class DailyFortuneOrchestrator {
 
         return try await generateInterpretation(
             chartHash: chartHash,
-            chartPayload: chartPayload,
-            dailyResponse: dailyResponse,
             businessDate: businessDate,
             quotaExempt: staleSourceDowngraded
         )
@@ -293,8 +287,6 @@ final class DailyFortuneOrchestrator {
     /// 同款「白送配额」)。
     private func generateInterpretation(
         chartHash: String,
-        chartPayload: ChartPayloadDTO,
-        dailyResponse: DailyFortuneResponse,
         businessDate: Date,
         quotaExempt: Bool
     ) async throws -> InterpretResponse {
@@ -310,19 +302,17 @@ final class DailyFortuneOrchestrator {
         try ledger.consume(quotaExempt: quotaExempt, logLabel: "daily.generateInterpretation")
 
         do {
-            let context = PromptContextBuilder.buildDailyFortune(
-                chartPayload: chartPayload,
-                response: dailyResponse,
-                businessDate: businessDate
-            )
+            // D4 B1:prompt context 由服务端从出生信息重算组装(每日引擎 + 17 字段),
+            // 后端核对重算 hash 与 content_hash;快照缺出生信息原料 → 重新排盘出口
+            guard let birth = try chartStore.birthRequest(contentHash: chartHash) else {
+                throw ChartSnapshotStore.BirthRequestError.unavailable(contentHash: chartHash)
+            }
             let req = InterpretRequest(
                 contentHash: chartHash,
                 module: module,
-                context: context,
+                birth: birth,
                 targetDate: targetDate,
-                question: nil,
-                // 2026-10-07 P0 收口:daily 族 token(claims 含 target_date)
-                contextToken: dailyResponse.contextToken
+                question: nil
             )
             let resp = try await AppLogger.measure(
                 AppLogger.networking,
@@ -464,26 +454,21 @@ final class DailyFortuneOrchestrator {
     /// 路径的落库逻辑;译文本身也过 v4 五段契约才落库(毒化不进缓存)。
     private func translateExisting(
         chartHash: String,
-        chartPayload: ChartPayloadDTO,
-        dailyResponse: DailyFortuneResponse,
         businessDate: Date,
         source: InterpretationCache
     ) async throws -> InterpretResponse {
         let module = "daily_fortune"
-        let context = PromptContextBuilder.buildDailyFortune(
-            chartPayload: chartPayload,
-            response: dailyResponse,
-            businessDate: businessDate
-        )
+        // 与生成同一份请求构造(缓存键对齐前提;D4 B1 服务端组装目标语言 context)
+        guard let birth = try chartStore.birthRequest(contentHash: chartHash) else {
+            throw ChartSnapshotStore.BirthRequestError.unavailable(contentHash: chartHash)
+        }
         let request = TranslateRequest(
             base: InterpretRequest(
                 contentHash: chartHash,
                 module: module,
-                context: context,
+                birth: birth,
                 targetDate: businessDate,
-                question: nil,
-                // 2026-10-07 P0 收口:翻译同闸(译文落共享键,盘身须与 token 一致)
-                contextToken: dailyResponse.contextToken
+                question: nil
             ),
             sourceLanguage: source.language ?? "zh",
             sourcePromptVersion: source.promptVersion,

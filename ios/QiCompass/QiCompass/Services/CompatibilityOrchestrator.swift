@@ -160,16 +160,13 @@ final class CompatibilityOrchestrator {
     ///   = 白送配额)。
     func runInterpretation(
         compatibilityHash: String,
-        chartA: ChartPromptContext,
-        chartB: ChartPromptContext,
-        assessment: QualitativeAssessmentDTO,
-        syncedFortune: [SyncedFortuneDTO],
+        birthA: BaziCalculateRequest,
+        birthB: BaziCalculateRequest,
         context: String,
         nameA: String,
         nameB: String,
         module: String,
-        quotaExempt: Bool = false,
-        contextToken: String? = nil
+        quotaExempt: Bool = false
     ) async throws -> InterpretResponse {
         // 规则 2:函数入口日志
         AppLogger.app.info("compat.runInterpretation.start compatibilityHash=\(compatibilityHash, privacy: .public) context=\(context, privacy: .public) module=\(module, privacy: .public)")
@@ -226,28 +223,22 @@ final class CompatibilityOrchestrator {
         try ledger.consume(quotaExempt: quotaExempt, logLabel: "compat.runInterpretation")
 
         do {
-            let contextLabel = PromptContextBuilder.contextLabel(context)
-            let promptContext = PromptContextBuilder.buildCompatibility(
-                contextLabel: contextLabel,
-                chartA: chartA,
-                chartB: chartB,
-                assessment: assessment,
-                syncedFortune: syncedFortune,
-                nameA: nameA,
-                nameB: nameB
-            )
+            // D4 B1:prompt context 由服务端从两盘出生信息重算组装(定性评估 / 流年同步
+            // 由引擎确定性算出);compatibility_hash 须与后端重算结果相等(不等 422)
             let req = InterpretRequest(
                 contentHash: compatibilityHash,
                 module: module,
-                context: promptContext,
+                birth: birthA,
                 targetDate: nil,
                 question: nil,
                 // 2026-08-23:compatibility_paid 进后端 PAID_MODULES 后 user_local_id
                 // 必填(entitlement 查询维度);免费 module 统一传无副作用,
                 // 对齐 DeepAnalysisOrchestrator 的做法
                 userLocalId: UserIdentity.userLocalId,
-                // 2026-10-07 P0 收口:合盘 context 盘身验签(CompatibilityResponse 签发)
-                contextToken: contextToken
+                birthB: birthB,
+                compatContext: context,
+                nameA: nameA,
+                nameB: nameB
             )
             let resp = try await AppLogger.measure(
                 AppLogger.networking,
@@ -428,18 +419,15 @@ final class CompatibilityOrchestrator {
     /// 503 保真校验失败(可重试),不回退原文、不静默改走生成。
     func translateInterpretation(
         compatibilityHash: String,
-        chartA: ChartPromptContext,
-        chartB: ChartPromptContext,
-        assessment: QualitativeAssessmentDTO,
-        syncedFortune: [SyncedFortuneDTO],
+        birthA: BaziCalculateRequest,
+        birthB: BaziCalculateRequest,
         context: String,
         nameA: String,
         nameB: String,
         module: String,
         sourceLanguage: String,
         sourcePromptVersion: Int,
-        sourceInterpretation: String,
-        contextToken: String? = nil
+        sourceInterpretation: String
     ) async throws -> InterpretResponse {
         // 先查后译(D10.1):目标语言已有缓存(他设备生成/先前翻译)直接返回
         if let cached = try await interpretationReader.read(
@@ -461,25 +449,19 @@ final class CompatibilityOrchestrator {
             )
         }
 
-        let contextLabel = PromptContextBuilder.contextLabel(context)
-        let promptContext = PromptContextBuilder.buildCompatibility(
-            contextLabel: contextLabel,
-            chartA: chartA,
-            chartB: chartB,
-            assessment: assessment,
-            syncedFortune: syncedFortune,
-            nameA: nameA,
-            nameB: nameB
-        )
+        // D4 B1:prompt context 由服务端从两盘出生信息重算组装(定性评估 / 流年同步
+        // 由引擎确定性算出);compatibility_hash 须与后端重算结果相等(不等 422)
         let req = InterpretRequest(
             contentHash: compatibilityHash,
             module: module,
-            context: promptContext,
+            birth: birthA,
             targetDate: nil,
             question: nil,
             userLocalId: UserIdentity.userLocalId,
-            // 2026-10-07 P0 收口:翻译同闸(译文落跨用户共享键,盘身须与 token 一致)
-            contextToken: contextToken
+            birthB: birthB,
+            compatContext: context,
+            nameA: nameA,
+            nameB: nameB
         )
         let translateReq = TranslateRequest(
             base: req,

@@ -340,8 +340,6 @@ final class DailyFortuneViewModel {
             do {
                 let resp = try await orchestrator.runInterpretation(
                     chartHash: hash,
-                    chartPayload: chartPayload,
-                    dailyResponse: response,
                     businessDate: businessDate,
                 )
                 if !Task.isCancelled, pipelineGeneration == generation {
@@ -406,7 +404,7 @@ final class DailyFortuneViewModel {
                     // 同时清 daily 快照的失效 token(外评 #5):快照复用判据只看
                     // 「token 非空」,坏 token 不清会让重新排盘后的当天每次进入都
                     // 复用它再 403;清空落回「无 token 视同 miss」重签路径自愈。
-                    if APIError.isContextTokenError(error) {
+                    if APIError.isContextTokenError(error) || error is ChartSnapshotStore.BirthRequestError {
                         do {
                             try dailyStore.clearContextToken(
                                 chartHash: hash, targetDate: businessDate)

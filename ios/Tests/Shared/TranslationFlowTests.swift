@@ -174,6 +174,8 @@ final class TranslationFlowTests: XCTestCase {
         let readsBefore = vm.remainingReads
         installDefaultTranslateResponder()
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         // 先等 hydrate 实际产出(offer 或译文任一)——防「三个条件初始即空真」
@@ -211,6 +213,8 @@ final class TranslationFlowTests: XCTestCase {
             throw APIError.backendError(code: "AI_PROVIDER_ERROR", message: "同构校验失败", requestId: nil)
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let firstFailed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -220,6 +224,8 @@ final class TranslationFlowTests: XCTestCase {
         XCTAssertGreaterThan(requestsAfterFirst, 0)
 
         // 同 hash 重进(loadArchivedChart 重入):不得再自动起翻
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         try await Task.sleep(nanoseconds: 600_000_000)
         XCTAssertEqual(
@@ -250,6 +256,8 @@ final class TranslationFlowTests: XCTestCase {
         let offline = APIError.networkError(URLError(.notConnectedToInternet))
         apiClient.translateResponder = { _ in throw offline }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let offlinePending = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .offlinePending && !self.vm.isTranslatingChain
@@ -308,6 +316,8 @@ final class TranslationFlowTests: XCTestCase {
         }
 
         // A:hydrate → 自动翻译起跑(旧世代),M0 请求挂在门上
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let oldChainInFlight = await waitUntil(timeout: 10) {
             !apiClient.recordedTranslateRequests.isEmpty
@@ -315,7 +325,11 @@ final class TranslationFlowTests: XCTestCase {
         XCTAssertTrue(oldChainInFlight, "前置:旧链的 M0 翻译请求必须已发出(挂起在门上)")
 
         // A→B→A:两次换盘各推进一次世代;回到 A 后 hydrate 重建提议、起新链
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseB, request: requestB)
         vm.loadArchivedChart(response: responseB, request: requestB)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
 
         let newChainDone = await waitUntil(timeout: 10) {
@@ -352,6 +366,8 @@ final class TranslationFlowTests: XCTestCase {
             throw APIError.networkError(URLError(.timedOut))
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let failed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -360,6 +376,8 @@ final class TranslationFlowTests: XCTestCase {
 
         // 重进同盘(hydrate 路径):不得自动重试
         let countAfterFirst = apiClient.recordedTranslateRequests.count
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         try? await Task.sleep(nanoseconds: 800_000_000)
         XCTAssertEqual(
@@ -390,6 +408,8 @@ final class TranslationFlowTests: XCTestCase {
             throw APIError.networkError(URLError(.networkConnectionLost))
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let failed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -401,6 +421,8 @@ final class TranslationFlowTests: XCTestCase {
 
         // 重进同盘(hydrate 路径):不得自动重试
         let countAfterFirst = apiClient.recordedTranslateRequests.count
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         try? await Task.sleep(nanoseconds: 800_000_000)
         XCTAssertEqual(
@@ -424,6 +446,8 @@ final class TranslationFlowTests: XCTestCase {
                 code: "CONTEXT_TOKEN_INVALID", message: "token invalid", requestId: nil)
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let failed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -454,6 +478,8 @@ final class TranslationFlowTests: XCTestCase {
 
         // 重进同盘(hydrate):结局 .failed → 不自动重试(403 恒复现,续译即白烧)
         let countAfterFirst = apiClient.recordedTranslateRequests.count
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         try? await Task.sleep(nanoseconds: 800_000_000)
         XCTAssertEqual(
@@ -533,6 +559,8 @@ final class TranslationFlowTests: XCTestCase {
         installDefaultTranslateResponder()
 
         // L3/F1:hydrate 收尾自动起翻(不再手动 acceptTranslation)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let produced = await waitUntil(timeout: 10) {
@@ -557,7 +585,7 @@ final class TranslationFlowTests: XCTestCase {
         let m1Request = apiClient.recordedTranslateRequests[m1Idx]
         XCTAssertEqual(m1Request.base.parentFingerprint, "fp-hant",
                        "M1 翻译请求的 parent_fingerprint 必须来自译后 M0(D10.4 #2)")
-        XCTAssertEqual(m1Request.base.context["structure_fingerprint"]?.value as? String, "fp-hant")
+        // 链字段本体由服务端从目标语言缓存行取(D4 B1),客户端不再随请求发送
         XCTAssertEqual(m1Request.sourceLanguage, "zh")
         XCTAssertEqual(m1Request.sourcePromptVersion, 1)
 
@@ -591,6 +619,8 @@ final class TranslationFlowTests: XCTestCase {
             }
             throw APIError.backendError(code: "AI_PROVIDER_ERROR", message: "同构校验失败", requestId: nil)
         }
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let firstRound = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -645,6 +675,8 @@ final class TranslationFlowTests: XCTestCase {
             throw APIError.backendError(code: "STALE_SOURCE", message: "原文 prompt_version 已过期", requestId: nil)
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let settled = await waitUntil(timeout: 10) {
@@ -689,6 +721,8 @@ final class TranslationFlowTests: XCTestCase {
         // 坏数据(单字节 0xFF 必解码失败)
         UserDefaults.standard.set(Data([0xFF]), forKey: DeepStaleM0MarkerPersistence.storageKey)
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let settled = await waitUntil(timeout: 10) {
@@ -740,6 +774,8 @@ final class TranslationFlowTests: XCTestCase {
             )
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
         let settled = await waitUntil(timeout: 10) {
@@ -788,6 +824,8 @@ final class TranslationFlowTests: XCTestCase {
             }
             throw APIError.networkError(URLError(.notConnectedToInternet))
         }
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let round1 = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -809,6 +847,8 @@ final class TranslationFlowTests: XCTestCase {
                 language: "zh-hant"
             )
         }
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm2.loadArchivedChart(response: response, request: request)
         let round2 = await waitUntil(timeout: 10) {
             vm2.translationOffer == nil && !vm2.isTranslatingChain && vm2.moduleStates[.m1]?.isOk == true
@@ -851,6 +891,8 @@ final class TranslationFlowTests: XCTestCase {
         apiClient.translateResponder = { _ in
             throw APIError.networkError(URLError(.notConnectedToInternet))
         }
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let offline = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .offlinePending && !self.vm.isTranslatingChain
@@ -859,8 +901,12 @@ final class TranslationFlowTests: XCTestCase {
 
         // 切 B → 等 hydrate 落定 → 切回 A:提议重建,自动翻译必须**再起**,
         // 不得恢复 .failed(修复前 attempted 命中一律恢复失败提示条)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseB, request: requestB)
         vm.loadArchivedChart(response: responseB, request: requestB)
         _ = await waitUntil(timeout: 10) { self.vm.inflightHydrateCount == 0 && !self.vm.isHydrating }
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let resumed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .offlinePending && !self.vm.isTranslatingChain
@@ -880,6 +926,8 @@ final class TranslationFlowTests: XCTestCase {
     func testQuotaExemptRegenerationNeverTouchesCounterEvenOnCacheHit() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
+        // D4 B1:birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         let readsBefore = counter.remaining()
         let chainFields = ["main_axis": "{}", "core_loop": "{}"]
         let module = "m1_talent"
@@ -897,7 +945,7 @@ final class TranslationFlowTests: XCTestCase {
         apiClient.interpretResponder = { _ in resp(cached: true) }
         _ = try await orchestrator.runV1Module(
             response: response, module: module, parentFingerprint: "fp",
-            chainFields: chainFields, quotaExempt: true
+            quotaExempt: true
         )
         XCTAssertEqual(counter.remaining(), readsBefore, "豁免路径 cached 命中不得 refund(没扣不退)")
 
@@ -905,23 +953,21 @@ final class TranslationFlowTests: XCTestCase {
         apiClient.interpretResponder = { _ in resp(cached: false) }
         _ = try await orchestrator.runV1Module(
             response: response, module: module, parentFingerprint: "fp",
-            chainFields: chainFields, quotaExempt: true
+            quotaExempt: true
         )
         XCTAssertEqual(counter.remaining(), readsBefore, "豁免路径不消耗配额")
 
         // 非豁免 × cached 命中:扣后即退,净 0(原行为不回归)
         apiClient.interpretResponder = { _ in resp(cached: true) }
         _ = try await orchestrator.runV1Module(
-            response: response, module: module, parentFingerprint: "fp",
-            chainFields: chainFields
+            response: response, module: module, parentFingerprint: "fp"
         )
         XCTAssertEqual(counter.remaining(), readsBefore, "非豁免 cached 命中:tryConsume 后 refund，净消耗 0")
 
         // 非豁免 × 未命中:净 -1(真生成消耗)
         apiClient.interpretResponder = { _ in resp(cached: false) }
         _ = try await orchestrator.runV1Module(
-            response: response, module: module, parentFingerprint: "fp",
-            chainFields: chainFields
+            response: response, module: module, parentFingerprint: "fp"
         )
         XCTAssertEqual(counter.remaining(), readsBefore - 1, "非豁免真实生成消耗 1 次")
     }
@@ -936,6 +982,8 @@ final class TranslationFlowTests: XCTestCase {
     func testFreeChaptersAnalyticsFiresOnM0RootOnly() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
+        // D4 B1:birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         let chainFields = ["main_axis": "{}", "core_loop": "{}"]
 
         func resp() -> InterpretResponse {
@@ -957,7 +1005,7 @@ final class TranslationFlowTests: XCTestCase {
         // M0(免费根章)→ 报 1 次 deep
         _ = try await orchestrator.runV1Module(
             response: response, module: "m0_structure",
-            chainFields: chainFields, quotaExempt: true)
+            quotaExempt: true)
         let firstReports = reported.filter { $0.name == "free_chapters_generated" }
         XCTAssertEqual(firstReports.count, 1, "m0 成功应上报一次 free_chapters_generated")
         XCTAssertEqual(firstReports.first?.params["module"], "deep", "参数保持已确认值域(module=deep)")
@@ -965,7 +1013,6 @@ final class TranslationFlowTests: XCTestCase {
         // M2(付费)→ 不报(requiredChainFields: core_loop/innate/defensive)
         _ = try await orchestrator.runV1Module(
             response: response, module: "m2_high_low", parentFingerprint: "fp",
-            chainFields: ["core_loop": "{}", "innate": "{}", "defensive": "{}"],
             quotaExempt: true)
         XCTAssertEqual(
             reported.filter { $0.name == "free_chapters_generated" }.count, 1,
@@ -974,7 +1021,7 @@ final class TranslationFlowTests: XCTestCase {
         // M1(免费但非根章)→ 不报(拍板 A:一张盘一个信号)
         _ = try await orchestrator.runV1Module(
             response: response, module: "m1_talent", parentFingerprint: "fp",
-            chainFields: chainFields, quotaExempt: true)
+            quotaExempt: true)
         XCTAssertEqual(
             reported.filter { $0.name == "free_chapters_generated" }.count, 1,
             "m1 成功不得再上报(拍板 A:仅 m0 根章，一张盘一个信号)")
@@ -1006,6 +1053,8 @@ final class TranslationFlowTests: XCTestCase {
         }
 
         // A:自动翻译失败 → .failed
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let firstFailed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -1014,11 +1063,15 @@ final class TranslationFlowTests: XCTestCase {
         let translateCountAfterFirst = apiClient.recordedTranslateRequests.count
 
         // 切 B:换盘清洗把 autoTranslationState 清 nil
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseB, request: requestB)
         vm.loadArchivedChart(response: responseB, request: requestB)
         _ = await waitUntil(timeout: 10) { !self.vm.isHydrating }
         XCTAssertNil(vm.autoTranslationState, "换盘清洗后展示态应归 nil")
 
         // 切回 A:提议重建 + 去重命中 → 恢复 .failed(死路修复的断言点)
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: responseA, request: requestA)
         vm.loadArchivedChart(response: responseA, request: requestA)
         let restored = await waitUntil(timeout: 10) {
             self.vm.translationOffer != nil
@@ -1118,6 +1171,8 @@ final class TranslationFlowTests: XCTestCase {
             }
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         // 第一轮:M0 降级重生成成功,M1 降级重生成失败 → 断链 → .failed
         let firstFailed = await waitUntil(timeout: 10) {
@@ -1192,6 +1247,8 @@ final class TranslationFlowTests: XCTestCase {
             )
         }
 
+        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
+        try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
         let failed = await waitUntil(timeout: 10) {
             self.vm.autoTranslationState == .failed && !self.vm.isTranslatingChain
@@ -1332,6 +1389,49 @@ final class CompatibilityCrossLanguageCacheTests: XCTestCase {
 
 @MainActor
 final class DailyFortuneTranslateTests: XCTestCase {
+    /// D4 B1:每日合成 hash 夹具(l5-daily 等)的盘存档——interpret 从存档重建出生信息
+    /// (ChartSnapshotStore.birthRequest),没有存档就走「重新排盘」出口。盘身取固定
+    /// 最小值(本类只测翻译 / 配额 / 降级流转,不测排盘)。
+    private func archiveFixtureChart(hash: String) throws {
+        let pillar = PillarDTO(
+            ganZhi: "甲子", gan: "甲", zhi: "子",
+            ganElement: "wood", zhiElement: "water",
+            hideGan: ["癸"], shishenGan: "比肩", shishenZhi: ["正印"],
+            nayin: "海中金", dishi: "沐浴", xunkong: "戌亥"
+        )
+        let ganzhi = GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金")
+        let response = BaziResponse(
+            contentHash: hash,
+            trueSolarTime: nil,
+            trueSolarOffsetMinutes: 0,
+            pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: pillar),
+            mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
+            elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),
+            favorableElements: ["木", "水"], unfavorableElements: ["土"],
+            dayMasterStrength: "balanced",
+            tiaoshouApplied: false,
+            xijiMethod: "扶抑+调候", patternHint: nil,
+            shensha: [], luckPillars: [],
+            currentLuckPillar: nil, currentYearPillar: nil,
+            currentDayPillar: nil, currentHourPillar: nil,
+            calcRuleSnapshot: CalcRuleSnapshotDTO(
+                library: "lunar_python", sect: 1, ziHourRule: "zi_next_day",
+                trueSolarLongitude: 116.4, trueSolarOffsetMinutes: 0,
+                schemaVersion: 1, birthTimezone: "Asia/Shanghai",
+                hourKnown: true, pillarAmbiguity: nil
+            ),
+            boundaryWarning: nil,
+            yearBranchZodiac: "Rat",
+            yearBranchFriends: ["Ox"], yearBranchClash: "Horse"
+        )
+        _ = try chartStore.upsert(
+            response: response,
+            request: BaziCalculateRequest(
+                birthDatetime: "2000-05-20T10:30:00", timezone: "Asia/Shanghai", gender: "male",
+                longitude: 116.4, latitude: 39.9, placeName: "北京", geonameId: nil,
+                ziHourRule: "zi_next_day"))
+    }
+
 
     private var container: ModelContainer!
     private var apiClient: MockAPIClient!
@@ -1340,6 +1440,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
     private var counter: DailyReadCounter!
     private var reader: CachedInterpretationReader!
     private var orchestrator: DailyFortuneOrchestrator!
+    private var chartStore: ChartSnapshotStore!
 
     private static let zhJSON =
         "{\"headline\":\"静心开局\",\"work\":\"先做要紧的事。\",\"relationships\":\"话留三分。\",\"energy\":\"按自己的节奏来。\",\"reminder\":\"量力而行。\"}"
@@ -1359,6 +1460,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
         apiClient = MockAPIClient()
         interpretStore = InterpretationCacheStore(context: context)
         dailyStore = DailyFortuneSnapshotStore(context: context)
+        chartStore = ChartSnapshotStore(context: context)
         counter = DailyReadCounter.makeIsolatedForTesting()
         reader = CachedInterpretationReader(
             identityResolver: AIIdentityResolver(apiClient: apiClient),
@@ -1368,7 +1470,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
             apiClient: apiClient,
             dailyStore: dailyStore,
             interpretStore: interpretStore,
-            chartStore: ChartSnapshotStore(context: context),
+            chartStore: chartStore,
             counter: counter,
             interpretationReader: reader
         )
@@ -1399,6 +1501,8 @@ final class DailyFortuneTranslateTests: XCTestCase {
             request: DailyFortuneRequest(chartHash: "l5-daily", targetDate: date, chartPayload: payload)
         )
         // 快照先行(生产链路 runDeterministic 落档;updateInterpretation 依赖行存在)
+        // D4 B1:interpret 走 birth 路径,要从存档重建出生信息——先落盘存档
+        try archiveFixtureChart(hash: "l5-daily")
         try dailyStore.upsert(
             chartHash: "l5-daily", targetDate: date, response: dailyResponse,
             interpretation: "",
@@ -1426,8 +1530,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
         }
 
         let resp = try await orchestrator.runInterpretation(
-            chartHash: "l5-daily", chartPayload: payload,
-            dailyResponse: dailyResponse, businessDate: date
+            chartHash: "l5-daily", businessDate: date
         )
 
         XCTAssertEqual(resp.interpretation, Self.hantJSON, "次数耗尽仍须拿到译文(翻译不受配额限制)")
@@ -1462,14 +1565,15 @@ final class DailyFortuneTranslateTests: XCTestCase {
             request: DailyFortuneRequest(chartHash: "l5-daily-2", targetDate: date, chartPayload: payload)
         )
 
+        // D4 B1:interpret 走 birth 路径,要从存档重建出生信息——先落盘存档
+        try archiveFixtureChart(hash: "l5-daily-2")
         try dailyStore.upsert(
             chartHash: "l5-daily-2", targetDate: date, response: dailyResponse,
             interpretation: "",
             cachedUntil: BusinessDateCalculator.cachedUntil(forBusinessDate: date)
         )
         let resp = try await orchestrator.runInterpretation(
-            chartHash: "l5-daily-2", chartPayload: payload,
-            dailyResponse: dailyResponse, businessDate: date
+            chartHash: "l5-daily-2", businessDate: date
         )
 
         XCTAssertEqual(counter.remaining(), DailyReadCounter.ReadLimit.globalDaily - 1, "无源生成照旧扣次数")
@@ -1491,6 +1595,8 @@ final class DailyFortuneTranslateTests: XCTestCase {
         let dailyResponse = try await apiClient.dailyFortune(
             request: DailyFortuneRequest(chartHash: "l6-snap", targetDate: date, chartPayload: payload)
         )
+        // D4 B1:interpret 走 birth 路径,要从存档重建出生信息——先落盘存档
+        try archiveFixtureChart(hash: "l6-snap")
         try dailyStore.upsert(
             chartHash: "l6-snap", targetDate: date, response: dailyResponse,
             interpretation: "",
@@ -1526,6 +1632,8 @@ final class DailyFortuneTranslateTests: XCTestCase {
             provider: "anthropic", model: "mock-anthropic-model",
             interpretation: Self.zhJSON, generatedAt: .now
         )
+        // D4 B1:interpret 走 birth 路径,要从存档重建出生信息——先落盘存档
+        try archiveFixtureChart(hash: "l5-daily-3")
         try dailyStore.upsert(
             chartHash: "l5-daily-3", targetDate: date, response: dailyResponse,
             interpretation: "",
@@ -1542,8 +1650,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
 
         do {
             _ = try await orchestrator.runInterpretation(
-                chartHash: "l5-daily-3", chartPayload: payload,
-                dailyResponse: dailyResponse, businessDate: date
+                chartHash: "l5-daily-3", businessDate: date
             )
             XCTFail("坏译文必须抛错，不得 200")
         } catch {
@@ -1580,6 +1687,8 @@ final class DailyFortuneTranslateTests: XCTestCase {
             provider: "anthropic", model: "mock-anthropic-model",
             interpretation: Self.zhJSON, generatedAt: .now
         )
+        // D4 B1:interpret 走 birth 路径,要从存档重建出生信息——先落盘存档
+        try archiveFixtureChart(hash: "f4-stale")
         try dailyStore.upsert(
             chartHash: "f4-stale", targetDate: date, response: dailyResponse,
             interpretation: "",
@@ -1591,8 +1700,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
         let readsBefore = counter.remaining()
 
         let resp = try await orchestrator.runInterpretation(
-            chartHash: "f4-stale", chartPayload: payload,
-            dailyResponse: dailyResponse, businessDate: date
+            chartHash: "f4-stale", businessDate: date
         )
 
         // 降级生成成功:目标语言 + 合法 v4 五段
@@ -1625,6 +1733,8 @@ final class DailyFortuneTranslateTests: XCTestCase {
             provider: "anthropic", model: "mock-anthropic-model",
             interpretation: Self.zhJSON, generatedAt: .now
         )
+        // D4 B1:interpret 走 birth 路径,要从存档重建出生信息——先落盘存档
+        try archiveFixtureChart(hash: "f4-offline")
         try dailyStore.upsert(
             chartHash: "f4-offline", targetDate: date, response: dailyResponse,
             interpretation: "",
@@ -1637,8 +1747,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
 
         do {
             _ = try await orchestrator.runInterpretation(
-                chartHash: "f4-offline", chartPayload: payload,
-                dailyResponse: dailyResponse, businessDate: date
+                chartHash: "f4-offline", businessDate: date
             )
             XCTFail("离线类翻译失败必须上抛，不得假成功")
         } catch {

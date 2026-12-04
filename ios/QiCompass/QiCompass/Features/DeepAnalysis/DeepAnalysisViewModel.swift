@@ -330,6 +330,11 @@ final class DeepAnalysisViewModel {
     /// 的 defer 不得把新链的 `isChainRunning` 掐灭——只有「当代链」能清标志。
     private var chainGeneration = 0
 
+    /// D4b:服务端找不到本链上游缓存行(409 STALE_SOURCE)时,上游章从 M0 起重生成——
+    /// 每次**用户 / 恢复发起**的链只自动重启一次(409 重启本身不复位,防服务端持续
+    /// 409 时无限重跑;再 409 落通用 .failed,用户可手动重试)。
+    private var chainRestartedForStaleUpstream = false
+
     /// hydrateAndResume 防重入(loadArchivedChart 同 hash 重入 / calculate 并发)。
     /// `private(set)`:测试 teardown 需等回填任务落定再撤 ModelContainer
     /// (在飞 getLatest 踩死容器会 SIGTRAP,2026-09-08 全量测试实踩)。
@@ -1427,10 +1432,13 @@ final class DeepAnalysisViewModel {
     /// 起链 Task 装配点(全链开始与断点续跑共用)。
     /// 世代号 +1:旧链(已被 cancel)在挂起点恢复后,其 defer 不得清当代链的
     /// `isChainRunning`(详见 runV1Chain 的 defer)。
-    private func startV1Chain(response: BaziResponse) {
+    private func startV1Chain(response: BaziResponse, isStaleRestart: Bool = false) {
         expireStaleServerQuotaStates()
         chainGeneration &+= 1
         let generation = chainGeneration
+        if !isStaleRestart {
+            chainRestartedForStaleUpstream = false
+        }
         isChainRunning = true
         v1ChainTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -1782,14 +1790,8 @@ final class DeepAnalysisViewModel {
             let parentFingerprint: String? = module.requiresParentFingerprint
                 ? v1ChainFields["structure_fingerprint"]
                 : nil
-            // 链式字段注入(2026-09-25 修复:此前提取后从未随请求发送,
-            // m1/m2/m5/m6/m7 真机必 422)。上游守卫已保证 required 全在。
-            let chainFields: [String: String] = module.requiredChainFields.reduce(into: [:]) { acc, field in
-                if let value = v1ChainFields[field] {
-                    acc[field] = value
-                }
-            }
-
+            // 链式字段不再随请求发送(D4 B1):后端从自己的缓存行取;上方上游守卫
+            // (v1ChainFields 齐全)仍保留,它保证本地已有上游输出、不白发票。
             let resp = try await orchestrator.runV1Module(
                 response: response,
                 module: module.rawValue,
@@ -1800,7 +1802,6 @@ final class DeepAnalysisViewModel {
                 // M5 后,M5 及一切单章重试/断点续跑全部被拒(2026-10-08 走查实锤)。
                 m4Input: module == .m4 ? m4UserInput : nil,
                 m5Input: module == .m5 ? m5UserInput : nil,
-                chainFields: chainFields,
                 // 版本迁移豁免(第十六轮外评 #1):集合内章的重算由服务端
                 // prompt bump 强制,非用户过错,与翻译 STALE 降级同款豁免;
                 // 章成功后出集(下方 .ok 落态处),一次性。付费章豁免
@@ -1893,6 +1894,12 @@ final class DeepAnalysisViewModel {
             // 出口。覆盖冷启动轮换场景(此前 hydrate 入口要求失效态先存在,
             // 永远够不到)。递归深度有界:重签一次/盘/会话,重试再 403 时
             // attempted 集合已含本盘,直接落失效态。
+            // D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照)——与 token 失效同一
+            // 出口「重新排盘」(无自动恢复路径:原料缺失无法重签)
+            if error is ChartSnapshotStore.BirthRequestError {
+                moduleStates[module] = .contextTokenExpired(failedToken: nil)
+                return
+            }
             if APIError.isContextTokenError(error) {
                 // 恢复期占位 .fetching(第二十轮外评 #4):先把章落失效态再等
                 // 重签,「重新排盘」按钮会在恢复进行中闪现——用户点了它,马上
@@ -1909,6 +1916,29 @@ final class DeepAnalysisViewModel {
                         failedToken: response.contextToken(
                             forModule: module.rawValue))
                 }
+                return
+            }
+            // D4b:服务端找不到本链的上游缓存行(409 STALE_SOURCE——服务端清库 /
+            // chart 逐年漂移后旧链行对不上键)→ 上游章置 .pending、链字段清空,
+            // 取消当前链后从 M0 重新起链(quotaExempt 语义:非用户过错,由重跑章的
+            // 版本迁移豁免 / 付费免扣承担);其后本地已有的 ok 章不动。每条用户
+            // 发起的链只自动重启一次。
+            if APIError.isStaleSource(error), module != .m0,
+               !chainRestartedForStaleUpstream {
+                chainRestartedForStaleUpstream = true
+                AppLogger.app.warning(
+                    "deepVM.runSingleV1Module.stale_chain_restart module=\(module.rawValue, privacy: .public) — 上游章从 M0 重生成"
+                )
+                let order = ModuleID.allCases
+                if let idx = order.firstIndex(of: module) {
+                    for upstream in order[..<idx] {
+                        moduleStates[upstream] = .pending
+                    }
+                }
+                moduleStates[module] = .pending
+                v1ChainFields = [:]
+                v1ChainTask?.cancel()
+                startV1Chain(response: response, isStaleRestart: true)
                 return
             }
             // 503/429(2026-11-26):登记 65 分钟自动重试。服务端 429 随后落
@@ -2361,18 +2391,13 @@ final class DeepAnalysisViewModel {
                 let parentFingerprint: String? = module.requiresParentFingerprint
                     ? v1ChainFields["structure_fingerprint"]
                     : nil
-                let chainFields: [String: String] = module.requiredChainFields.reduce(into: [:]) { acc, field in
-                    if let value = v1ChainFields[field] {
-                        acc[field] = value
-                    }
-                }
+                // 目标语言链字段由后端从目标语言缓存行取(D4 B1),本地不再组装
                 let resp = try await orchestrator.translateV1Module(
                     response: response,
                     module: module.rawValue,
                     parentFingerprint: parentFingerprint,
                     m4Input: module == .m4 ? m4UserInput : nil,
                     m5Input: module == .m5 ? m5UserInput : nil,
-                    chainFields: chainFields,
                     sourceLanguage: sourceLanguage,
                     sourcePromptVersion: source.promptVersion,
                     sourceInterpretation: source.interpretation
