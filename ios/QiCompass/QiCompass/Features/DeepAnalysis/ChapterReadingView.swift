@@ -167,8 +167,8 @@ struct ChapterReadingView: View {
                     }
                 case .failed(let message):
                     failedBody(message: message)
-                case .contextTokenExpired:
-                    contextTokenExpiredBody
+                case .birthInfoUnavailable:
+                    birthInfoUnavailableBody
                 case .dailyLimitReached(let nextReset):
                     dailyLimitReachedBody(nextReset: nextReset)
                 case .locked:
@@ -543,20 +543,20 @@ struct ChapterReadingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 凭证失效(2026-10-08):老快照盘的章节生成/翻译必 403——章题 +
-    /// 失效说明 + 「重新排盘」出口(无「重试本章」,点了必然再 403)。
+    /// 出生信息缺料(D4 B1):存档快照重建不出出生信息,章节生成/翻译必失败——
+    /// 章题 + 说明 + 「重新排盘」出口(无「重试本章」,点了必然再失败)。
     /// 出口动作 = onRecalculateChart(清导航 + reset 回表单,外评 #7:
-    /// 用户已在深度 tab,switchTab 无可见效果);重排后新 chart 快照带新
-    /// token,链自动自愈。
-    private var contextTokenExpiredBody: some View {
+    /// 用户已在深度 tab,switchTab 无可见效果);重排后新 chart 快照带原料,
+    /// 链自动恢复。
+    private var birthInfoUnavailableBody: some View {
         VStack(alignment: .leading, spacing: 14) {
             // 章名在顶 bar(2026-11-28),此处不再重复 30pt 章题
             Color.clear.frame(height: 28)
-            Text(L10n.Errors.contextTokenTitle)
+            Text(L10n.Errors.birthInfoTitle)
                 .font(BaziFont.caption(size: 13))
                 .foregroundStyle(BaziTheme.destructive)
                 .lineSpacing(5)
-            Text(L10n.Errors.contextTokenSubtitle)
+            Text(L10n.Errors.birthInfoSubtitle)
                 .font(BaziFont.caption(size: 10.5))
                 .tracking(1)
                 .foregroundStyle(BaziTheme.inkMutedSecondary)

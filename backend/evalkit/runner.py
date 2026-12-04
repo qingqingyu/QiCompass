@@ -85,7 +85,7 @@ from .store import (
 
 logger = logging.getLogger("evalkit.runner")
 
-V1_MODULES: tuple[str, ...] = (
+CHAPTER_MODULES: tuple[str, ...] = (
     "m0_structure", "m1_talent", "m2_high_low", "m3_system",
     "m4_health", "m5_wealth", "m6_dynamics", "m7_manual",
 )
@@ -93,7 +93,7 @@ V1_MODULES: tuple[str, ...] = (
 # 链式依赖(上游模块粒度)。--modules 子集漏了任一上游 → 显式报错,
 # 不静默注入空值(空 fingerprint 会让下游 prompt 渲染出无意义内容)。
 # v3(2026-10-10 L1 加粗链条)起 m3/m4 注入集加厚,本表是依赖图第四处
-# 镜像(REQUIRED_FIELDS / interpret._V1_SOURCE_WALK_DEPS / iOS
+# 镜像(REQUIRED_FIELDS / interpret._CHAPTER_UPSTREAMS / iOS
 # ModuleID.dependencies 之外),m3 消费 m1 的 innate + m2 的 threshold、
 # m4 消费 m1 的 innate——漏更新会让「m3/m4 缺上游的子集」过 CLI 校验后
 # 在渲染层才炸(InvalidInputError),违背上方 fail-fast 契约。
@@ -156,11 +156,11 @@ def resolve_selected_modules(spec: list[str] | None) -> list[str]:
         ValueError: 未知 module / 重复 / 缺上游(CLI 层转退出码 2)
     """
     if not spec:
-        return list(V1_MODULES)
-    unknown = [m for m in spec if m not in V1_MODULES]
+        return list(CHAPTER_MODULES)
+    unknown = [m for m in spec if m not in CHAPTER_MODULES]
     if unknown:
         raise ValueError(
-            f"未知 module: {unknown}(合法值: {list(V1_MODULES)})"
+            f"未知 module: {unknown}(合法值: {list(CHAPTER_MODULES)})"
         )
     if len(set(spec)) != len(spec):
         raise ValueError(f"--modules 有重复: {spec}")
@@ -171,7 +171,7 @@ def resolve_selected_modules(spec: list[str] | None) -> list[str]:
             f"(被选模块的上游必须一起跑,不静默注入空值)"
         )
     # 按链式顺序(M0 → M7)排列
-    return [m for m in V1_MODULES if m in set(spec)]
+    return [m for m in CHAPTER_MODULES if m in set(spec)]
 
 
 # ---------- 链式调用编排 ----------
@@ -403,7 +403,7 @@ async def run_chain_for_case(
     # 已完成模块的 parsed 输出(L2 链式一致性需要上游结论做 ground truth)
     chain_outputs: dict[str, dict[str, Any]] = {}
 
-    for module in V1_MODULES:
+    for module in CHAPTER_MODULES:
         if module not in selected_modules:
             continue
 

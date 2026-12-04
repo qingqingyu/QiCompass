@@ -527,7 +527,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
 
     /// D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照,无 archived_birth_datetime)
     /// → 请求发不出去(零 interpret 请求)、不扣次数、章落「重新排盘」态
-    /// (与 token 失效同一出口);错误映射 UserFacingError.contextTokenExpired。
+    /// → 落 UserFacingError.birthInfoUnavailable(「重新排盘」出口)。
     func testBirthUnavailable_章落重新排盘态_零请求不扣次() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
@@ -546,11 +546,11 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             UserFacingError.from(
                 ChartSnapshotStore.BirthRequestError.unavailable(contentHash: "h"),
                 stage: .interpret),
-            .contextTokenExpired, "出生信息缺料与 token 失效同一出口")
+            .birthInfoUnavailable, "出生信息缺料落「重新排盘」出口")
 
         vm.loadArchivedChart(response: response, request: request)
         let expired = await waitUntil(timeout: 10) {
-            if case .contextTokenExpired? = self.vm.moduleStates[.m0] { return !self.vm.isChainRunning }
+            if case .birthInfoUnavailable? = self.vm.moduleStates[.m0] { return !self.vm.isChainRunning }
             return false
         }
         XCTAssertTrue(expired, "M0 须落「重新排盘」态，实际:\(vm.moduleStates)")
@@ -1073,13 +1073,12 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         }
     }
 
-    func testHydrateTokenExpiredDemotionOnlyWhenTokenChanged() async throws {
-        // 十六轮 #4:凭证失效态降级条件化。token 与失败当时那枚相同(含
-        // 双 nil:老快照无 token + mock 响应亦无 contextTokens)→ 保持失效态,
-        // 不白发注定 403 的请求、不抹「重新排盘」指引;token 已翻新(≠ 失败
-        // 那枚)→ 降 .pending 等链用当前 token 重试。
-        // 观察点:health 恒失败客户端让 hydrate 走到降级后 performRestore 抛错
-        // → 不起链,状态停在降级结果上,断言确定(镜像上例离线路径)。
+    func testHydrateKeepsBirthInfoUnavailableState() async throws {
+        // 出生信息缺料态无自动恢复路径:hydrate 重入不得把它降级 .pending(那会
+        // 白发一次注定失败的请求,并抹掉「重新排盘」指引);用户重新排盘后走换盘
+        // 路径自然清态。
+        // 观察点:health 恒失败客户端让 hydrate 走到 performRestore 抛错
+        // → 不起链,状态停在 hydrate 的降级结果上,断言确定。
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
 
@@ -1101,26 +1100,20 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             orchestrator: orchestrator,
             entitlementStore: entitlementStore
         )
-        // mock 响应无 contextTokens → 当前 v1 token = nil。
-        // m0:失败当时也无 token(nil == nil,同枚)→ 不降级;
-        // m3:失败当时带旧 token("tok-old" ≠ nil = 已翻新)→ 降 .pending。
-        offlineVM.moduleStates[.m0] = .contextTokenExpired(failedToken: nil)
-        offlineVM.moduleStates[.m3] = .contextTokenExpired(failedToken: "tok-old")
+        offlineVM.moduleStates[.m0] = .birthInfoUnavailable
+        offlineVM.moduleStates[.m3] = .birthInfoUnavailable
 
         // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
         try chartStore.upsert(response: response, request: request)
         offlineVM.loadArchivedChart(response: response, request: request)
         try await Task.sleep(nanoseconds: 800_000_000)
 
-        guard case .contextTokenExpired? = offlineVM.moduleStates[.m0] else {
-            return XCTFail(
-                "token 未翻新(同 nil)不得降级——保持失效态等用户重排，实际:\(String(describing: offlineVM.moduleStates[.m0]))"
-            )
-        }
         XCTAssertEqual(
-            offlineVM.moduleStates[.m3], .pending,
-            "token 已翻新(nil ≠ 失败那枚)必须降级 .pending 走链重试"
-        )
+            offlineVM.moduleStates[.m0], .birthInfoUnavailable,
+            "缺料态不得被 hydrate 降级,实际:\(String(describing: offlineVM.moduleStates[.m0]))")
+        XCTAssertEqual(
+            offlineVM.moduleStates[.m3], .birthInfoUnavailable,
+            "缺料态不得被 hydrate 降级,实际:\(String(describing: offlineVM.moduleStates[.m3]))")
     }
 
     func testResumeSkippedWhenDayAmbiguous() async throws {
@@ -1437,7 +1430,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         )
     }
 
-    // MARK: - 403 摄入点就地重签(第二十轮外评 #1-#4)
+    // MARK: - 补购批跑夹具(第二十轮外评 #1-#4)
 
     /// m2 依赖的链字段齐备版 M1 缓存行(m0CacheJSON 已带 fingerprint/
     /// main_axis/core_loop,此处补 m2 必需的 innate/defensive)。
@@ -1457,13 +1450,11 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
     }
 
     /// 补购批跑夹具:m0/m1/m4-m7 缓存回填 .ok,m2/m3 置 .locked(付费墙态,
-    /// 模拟用户已见锁章、即将补购);快照带旧 token + 重签原料(archived_*)。
-    /// VM 到 .ready(旧 token response)且链静默后返回。
+    /// 模拟用户已见锁章、即将补购);快照带出生信息原料(archived_*)。
+    /// VM 到 .ready 且链静默后返回。
     private func setUpLockedPaidModules() async throws -> (BaziResponse, BaziCalculateRequest) {
         let request = Self.beijingRequest()
-        var response = try await apiClient.calculateBazi(request: request)
-        response.contextTokens = ["v1": "old-v1", "deep": "old-deep", "payload": "old-p"]
-        _ = try chartStore.upsert(response: response, request: request)
+        let response = try await apiClient.calculateBazi(request: request)
 
         try seedV1Cache(hash: response.contentHash, module: .m0, text: Self.m0CacheJSON)
         try seedV1Cache(hash: response.contentHash, module: .m1, text: Self.m1FullChainJSON)
@@ -1616,74 +1607,6 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         XCTAssertFalse(
             vm.hasDeepEntitlement(contentHash: response.contentHash),
             "未登录不查 userId 轨;userLocalId 兜底 miss 时须如实未购"
-        )
-    }
-
-    // MARK: - B2(2026-11-06):runV1Chain 中章 403 断链
-
-    /// 中章凭证失效落 .contextTokenExpired 后,链必须立刻断——不修的话
-    /// 下游(链字段齐备的章)会逐章白发注定 403 的请求。计数断言。
-    func testRunV1Chain_中章403_后续章不再发请求() async throws {
-        let request = Self.beijingRequest()
-        let response = try await apiClient.calculateBazi(request: request)
-        // 已购:m2-m7 过付费守卫(否则它们落 .locked 不发请求,测不出断链)
-        try entitlementStore.upsert(
-            transactionId: "tx-403chain-\(response.contentHash.prefix(6))",
-            productId: AppleProductID.deepAnalysisSingle,
-            contentHash: response.contentHash,
-            module: EntitlementModule.baziDeep,
-            userLocalId: UserIdentity.userLocalId,
-            purchasedAt: .now,
-            originalPurchaseDate: .now
-        )
-
-        // m0/m1/m2 正常(m1/m2 需带下游链字段产出);m3 起一律 403 token 失效
-        apiClient.interpretResponder = { req in
-            if req.module == ModuleID.m0.rawValue {
-                return InterpretResponse(
-                    interpretation: "{\"structure_fingerprint\":\"fp\",\"main_axis\":{},\"core_loop\":{}}",
-                    promptVersion: 1, cached: false, generatedAt: .now,
-                    provider: "anthropic", model: "mock", language: AppLanguage.currentWire)
-            }
-            if req.module == ModuleID.m1.rawValue {
-                return InterpretResponse(
-                    interpretation: "{\"innate\":[],\"defensive\":[],\"one_leverage\":\"x\"}",
-                    promptVersion: 1, cached: false, generatedAt: .now,
-                    provider: "anthropic", model: "mock", language: AppLanguage.currentWire)
-            }
-            if req.module == ModuleID.m2.rawValue {
-                return InterpretResponse(
-                    interpretation: "{\"threshold\":{},\"switch_actions\":[]}",
-                    promptVersion: 1, cached: false, generatedAt: .now,
-                    provider: "anthropic", model: "mock", language: AppLanguage.currentWire)
-            }
-            throw APIError.backendError(
-                code: "CONTEXT_TOKEN_INVALID", message: "token expired", requestId: "t")
-        }
-
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: response, request: request)
-        vm.loadArchivedChart(response: response, request: request)
-        let settled = await waitUntil(timeout: 12) {
-            if case .contextTokenExpired = self.vm.moduleStates[.m3] { return true }
-            return false
-        }
-        XCTAssertTrue(settled, "m3 必须落失效态，实际:\(vm.moduleStates)")
-        let idle = await waitUntil(timeout: 10) {
-            !self.vm.isChainRunning && !self.vm.isHydrating
-        }
-        XCTAssertTrue(idle)
-
-        let modules = Set(apiClient.recordedInterpretRequests.map(\.module))
-        // 链字段供给:m4 只需 innate(m1 已产)→ 不修断链它必白发 403;
-        // m6 需要 threshold(m2 已产)→ 同。两者是断链判定的行为证据。
-        XCTAssertFalse(
-            modules.contains(ModuleID.m4.rawValue),
-            "m3 失效后 m4(链字段齐备)不得再发请求，实际发了:\(modules.sorted())"
-        )
-        XCTAssertFalse(
-            modules.contains(ModuleID.m6.rawValue),
-            "m3 失效后 m6(链字段齐备)不得再发请求，实际发了:\(modules.sorted())"
         )
     }
 

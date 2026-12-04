@@ -119,13 +119,21 @@ final class DailyFortuneViewModel {
     /// onAppear 全量管线,此值只服务「本会话内失败后挂起重发」)。
     private var lastInterpretHash: String?
 
-    /// 当前展示用的 chartPayload(阶段 1 后缓存;D4 B1 起阶段 2 解读不再用它组装
-    /// context——只作「阶段 1 已完成」前置判据,并供每日问事 daily_ask 复用)
+    /// 当前展示用的 chartPayload(阶段 1 后缓存;D4 B1 起阶段 2 解读与每日问事都
+    /// 改发出生信息——它只作「阶段 1 已完成」前置判据)
     private var cachedChartPayload: ChartPayloadDTO?
 
-    /// S4c 问事窗只读暴露:Live 作答组装(buildDailyFortune 同款入参)。
-    /// 只加访问器,不改管线任何逻辑。
+    /// S4c 问事窗只读暴露:阶段 1 是否已完成(makeAskModel 的前置判据)。
     var askChartPayload: ChartPayloadDTO? { cachedChartPayload }
+
+    /// S4c 问事窗:本命盘出生信息(D4 B1,与解读请求同一份,服务端据此重算盘面)。
+    /// 老快照缺原料 → 抛 BirthRequestError(与解读同一出口);payload 损坏照 decode 上抛。
+    func askBirthRequest(chartHash: String) throws -> BaziCalculateRequest {
+        guard let birth = try orchestrator.birthRequest(chartHash: chartHash) else {
+            throw ChartSnapshotStore.BirthRequestError.unavailable(contentHash: chartHash)
+        }
+        return birth
+    }
 
     /// 管线世代号(2026-10-07 review 修复):每次 runFullPipeline 入口推进。
     /// L5 门控探针(`hasCrossLanguageDailySource`)在 `state = .ready` 之后引入
@@ -204,7 +212,7 @@ final class DailyFortuneViewModel {
             GenerationRetryScheduler.shared.schedule(.dailyFortune)
             // 对齐 6s 单发静默重试的呈现:在飞期间失败卡显示「重试中」小注
             // (全部结果路径——成功/迟到成功/DeepAnalysisError/失败落态/
-            // 凭证失效——都会复位 isSilentRetrying,无残留)。
+            // 出生信息缺料——都会复位 isSilentRetrying,无残留)。
             isSilentRetrying = true
             AppLogger.app.notice(
                 "op=dailyFortune.retry.due hash=\(hash, privacy: .public)"
@@ -400,38 +408,14 @@ final class DailyFortuneViewModel {
                     if APIError.isRetryable503Or429(error) {
                         GenerationRetryScheduler.shared.schedule(.dailyFortune)
                     }
-                    // 凭证失效(2026-10-08):403 重试无意义,不走 enterInterpretFailed
-                    // (那会再排一次静默重试白打 403)——独立态渲染「重新排盘」出口。
-                    // 同时清 daily 快照的失效 token(外评 #5):快照复用判据只看
-                    // 「token 非空」,坏 token 不清会让重新排盘后的当天每次进入都
-                    // 复用它再 403;清空落回「无 token 视同 miss」重签路径自愈。
-                    // 出生信息缺料(D4 B1,早于 3695b6a 的老快照)同走「重新排盘」
-                    // 出口,但它不是 token 失效——不清快照 token(清了只会触发
-                    // 无谓重签),也不排静默重试(重试必再缺料)。
+                    // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):重试无意义,不走
+                    // enterInterpretFailed(那会再排一次静默重试白打一次请求)——
+                    // 独立态渲染「重新排盘」出口(无自动恢复路径)。
                     if error is ChartSnapshotStore.BirthRequestError {
                         isSilentRetrying = false
                         state = .ready(
                             response,
-                            .contextTokenExpired,
-                            businessDate,
-                        )
-                        return
-                    }
-                    if APIError.isContextTokenError(error) {
-                        do {
-                            try dailyStore.clearContextToken(
-                                chartHash: hash, targetDate: businessDate)
-                        } catch {
-                            // 清除失败不吞(错误显式传播):记日志,主流程仍进
-                            // 失效态;快照到期(当日 24:00)自然兜底。
-                            AppLogger.persistence.error(
-                                "op=dailyFortune.interpret.clearToken_failed hash=\(hash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-                            )
-                        }
-                        isSilentRetrying = false
-                        state = .ready(
-                            response,
-                            .contextTokenExpired,
+                            .birthInfoUnavailable,
                             businessDate,
                         )
                         return
@@ -629,11 +613,8 @@ final class DailyFortuneViewModel {
             // 晚返回时会把 UI 写回 A 并给 A 自动扣一次解读。世代失配即自弃
             // (L5 探针世代言注释的姊妹守卫,本处覆盖 .ready 写点与自动触发)。
             guard !Task.isCancelled, pipelineGeneration == generation else { return }
-            // 重签后 payload 回写(2026-10-10 review):runDeterministic 失效期
-            // 重签成功时按重签 response 重建了 payload 并随返——阶段 2 的
-            // interpret context 必须从这份派生;管线开头那份旧快照解码
-            // 配重签后的新 daily token,规则演化派生字段变化时必再 403。
-            // 守卫内写:失配旧管线晚到不得用旧盘 payload 覆盖新管线的。
+            // 阶段 1 完成:回写 payload(「阶段 1 已完成」判据)。守卫内写:失配
+            // 旧管线晚到不得覆盖新管线的状态。
             cachedChartPayload = renewedPayload
             state = .ready(response, interpretState, businessDate)
 

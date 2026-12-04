@@ -2270,10 +2270,9 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
     }
 
     /// D4 B1:任一盘存档缺出生信息原料(早于 3695b6a 的老快照,无
-    /// archived_birth_datetime)→ 自动生成链落「请重新排盘」态;它不是 token
-    /// 失效——零 interpret 请求、不清合盘快照 token(清了只会让下次打开白白
-    /// 重算一对)。鉴别:修复前 BirthRequestError 与 403 同走 clearContextToken。
-    func test出生信息缺料_落重新排盘态_不清快照token() async throws {
+    /// archived_birth_datetime)→ 自动生成链落「请重新排盘」态:零 interpret 请求,
+    /// 不排 65 分钟自动重试(重试必再缺料)。
+    func test出生信息缺料_落重新排盘态_零请求() async throws {
         let summary = try makeAutoGenFixture(tag: "birthMissing")
         // B 盘剥掉 archived_birth_datetime(upsert 注入存档 payload 的键)
         let chartB = try XCTUnwrap(vm.archivedCharts.last)
@@ -2283,24 +2282,17 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertNotNil(
             root.removeValue(forKey: "archived_birth_datetime"), "前置:新档确有该字段")
         stored.payload = try JSONSerialization.data(withJSONObject: root)
-        // 合盘快照带 token:缺料时它必须原样保留
-        let compatSnapshot = try XCTUnwrap(
-            compatibilityStore.get(compatibilityHash: summary.compatibilityHash))
-        compatSnapshot.contextToken = "v1.seed-token"
         try container.mainContext.save()
 
         vm.openDetail(summary)
         let expired = await waitForInterpretState { state in
-            if case .contextTokenExpired = state { return true }
+            if case .birthInfoUnavailable = state { return true }
             return false
         }
         XCTAssertTrue(expired, "出生信息缺料必须落「重新排盘」态，实际:\(vm.state)")
         XCTAssertTrue(
             apiClient.recordedInterpretRequests.isEmpty,
             "缺料请求不得发出(后端无法重算绑定)")
-        let tokenAfter = try compatibilityStore.get(
-            compatibilityHash: summary.compatibilityHash)?.contextToken
-        XCTAssertEqual(tokenAfter, "v1.seed-token", "缺料不是 token 失效:不得清合盘快照 token")
         await drainDetailBackgroundTasks()
     }
 

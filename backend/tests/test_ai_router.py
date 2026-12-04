@@ -169,14 +169,12 @@ def test_build_router_empty_table_returns_default(monkeypatch):
 # ===== 端到端:双 Mock 路,身份与缓存行分路 =====
 
 async def test_e2e_routed_module_identity_and_cache_row(
-        raw_interpret_client, monkeypatch):
+        interpret_client, monkeypatch):
     """m0 走路由 B、默认路不被触碰;响应身份与缓存行 provider/model=B。"""
     import json as _json
 
     from app.main import app
-    from app.context_assembler import build_v1_chart_mirror
-    from app.context_binding import build_chart_tokens
-    from tests.test_context_binding import _calculate_result
+    from tests.test_interpret_server_context import BIRTH_A, _hash
 
     route_b = _mock("openai", "deepseek-chat")
     route_b.set_response(_json.dumps(
@@ -188,20 +186,16 @@ async def test_e2e_routed_module_identity_and_cache_row(
         AIClientRouter(default=default_a, routes={"m0_structure": route_b}),
         raising=False)
 
-    result = _calculate_result()
-    canonical = _json.dumps(build_v1_chart_mirror(result), ensure_ascii=False)
-    resp = await raw_interpret_client.post("/api/interpret", json={
-        "content_hash": result["content_hash"], "module": "m0_structure",
-        "context": {"chart": canonical}, "target_date": None,
-        "context_token": build_chart_tokens(result)["v1"],
-    })
+    resp = await interpret_client.post("/api/interpret", json={
+        "content_hash": _hash(BIRTH_A), "module": "m0_structure",
+        "birth": BIRTH_A, "target_date": None})
     assert resp.status_code == 200, resp.json()
     assert resp.json()["provider"] == "openai"
     assert resp.json()["model"] == "deepseek-chat"
     assert route_b.call_count == 1
     assert default_a.call_count == 0
     rows = app.state.cache.get_module_rows(
-        result["content_hash"], "m0_structure", "zh")
+        _hash(BIRTH_A), "m0_structure", "zh")
     assert rows and rows[0][0].provider == "openai"
     assert rows[0][0].model == "deepseek-chat"
 

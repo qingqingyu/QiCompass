@@ -1,7 +1,7 @@
 """章末反馈端点 + store 测试(POST /api/interpret/feedback,2026-11-15)。
 
 锁三拍控件上报侧口径:
-- schema:module 白名单(V1_MODULES 外 422)/ section snake_case / 语言枚举
+- schema:module 白名单(CHAPTER_MODULES 外 422)/ section snake_case / 语言枚举
 - 端点幂等:同 (hash, module, IP, 日) 重复 → 200 且表内仍一行
 - 版本/模型反查:interpretation_cache 同行命中 → 填充;miss → NULL(不拒)
 - store:IP 日限三态(RECORDED / DUPLICATE / RATE_LIMITED)

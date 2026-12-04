@@ -11,7 +11,7 @@ import re
 from typing import Final
 
 from ...errors import AIProviderError, InvalidInputError
-from ...models.interpret import V1_MODULES
+from ...models.interpret import CHAPTER_MODULES
 
 from .compat_postprocess import _TRANSLATE_COMPAT_MODULES
 
@@ -55,7 +55,7 @@ def _is_renderable_top_level(value: object) -> bool:
     return True
 
 
-def _validate_v1_module_json(module: str, interpretation: str) -> None:
+def _validate_chapter_json(module: str, interpretation: str) -> None:
     """v1 深度模块(M0-M7)输出契约 = 完整 JSON 对象。
 
     背景:LLM 输出在 max_tokens 截断 → 半截 JSON 通过禁词扫描入缓存 → iOS
@@ -71,7 +71,7 @@ def _validate_v1_module_json(module: str, interpretation: str) -> None:
         AIProviderError: 非 JSON / 顶层非对象 / 顶层无可渲染值
             (疑似截断或违约)
     """
-    if module not in V1_MODULES:
+    if module not in CHAPTER_MODULES:
         return
     text = _strip_code_fences(interpretation)
     try:
@@ -202,7 +202,7 @@ def _assert_json_structural_identity(
         f"{type(source).__name__} → {type(translated).__name__})")
 
 
-def _parse_v1_source_interpretation(
+def _parse_chapter_source_interpretation(
     module: str, source_interpretation: str,
 ) -> dict:
     """v1 模块客户端原文的形状校验(InvalidInputError = 422,客户端输入错误)。
@@ -226,7 +226,7 @@ def _parse_v1_source_interpretation(
 def _parse_daily_source_interpretation(source_interpretation: str) -> dict:
     """daily_fortune 客户端原文的形状校验(翻译白名单含 daily_fortune)。
 
-    与 `_parse_v1_source_interpretation` 同定位:端点在烧 LLM 之前调用,
+    与 `_parse_chapter_source_interpretation` 同定位:端点在烧 LLM 之前调用,
     非五键 JSON 对象 → 422(客户端输入错误);`_assert_translation_fidelity`
     的 daily 分支复用本解析(与译文同构比对)。
     """
@@ -269,8 +269,8 @@ def _assert_translation_fidelity(
             端点在 LLM 前已前置校验,此处兜底复检)
         AIProviderError: 译文与原文不同构 / 章节数漂移 / 名字丢失
     """
-    if module in V1_MODULES:
-        source_parsed = _parse_v1_source_interpretation(
+    if module in CHAPTER_MODULES:
+        source_parsed = _parse_chapter_source_interpretation(
             module, source_interpretation)
         try:
             translated_parsed = json.loads(_strip_code_fences(translated))

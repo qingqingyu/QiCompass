@@ -17,19 +17,28 @@ final class DailyAskServiceTests: XCTestCase {
 
     // MARK: - DTO:DailyAskRequest 编码
 
+    /// 测试用本命盘出生信息(D4 B1:问事请求只发出生信息,盘面由服务端重算)。
+    private static let birth = BaziCalculateRequest(
+        birthDatetime: "1990-03-15T14:30:00",
+        timezone: "Asia/Shanghai",
+        gender: "male",
+        longitude: 116.4,
+        latitude: 39.9,
+        placeName: "北京",
+        geonameId: nil,
+        ziHourRule: "zi_next_day",
+        hourKnown: true,
+        lateNight: nil
+    )
+
     private func makeRequest(
         question: String = "今天适合去谈判吗?",
         history: [DailyAskTurn] = [],
-        userLocalId: String? = "ulid-test-1",
-        contextToken: String? = "tok-daily-1"
+        userLocalId: String? = "ulid-test-1"
     ) -> DailyAskRequest {
         DailyAskRequest(
             contentHash: "chash-ask-1",
-            context: [
-                "day_master": AnyCodableJSON("辛金"),
-                "favorable_elements": AnyCodableJSON("土、金"),
-            ],
-            contextToken: contextToken,
+            birth: Self.birth,
             targetDate: Date(timeIntervalSince1970: 0),  // 编码断言用固定日期
             userLocalId: userLocalId,
             question: question,
@@ -46,8 +55,7 @@ final class DailyAskServiceTests: XCTestCase {
         let req = makeRequest()
         let encoded = try JSONEncoder().encode(
             DailyAskRequest(
-                contentHash: req.contentHash, context: req.context,
-                contextToken: req.contextToken, targetDate: noon,
+                contentHash: req.contentHash, birth: req.birth, targetDate: noon,
                 userLocalId: req.userLocalId, question: req.question,
                 history: req.history, dailyInterpretation: req.dailyInterpretation
             )
@@ -55,17 +63,19 @@ final class DailyAskServiceTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         XCTAssertEqual(json["target_date"] as? String, "2026-10-25", "后端 date 字段严格拒绝时间分量")
         XCTAssertEqual(json["content_hash"] as? String, "chash-ask-1")
-        XCTAssertEqual(json["context_token"] as? String, "tok-daily-1")
+        let birthJSON = try XCTUnwrap(json["birth"] as? [String: Any])
+        XCTAssertEqual(birthJSON["birth_datetime"] as? String, "1990-03-15T14:30:00", "出生信息按 /api/bazi/calculate 同一 schema 发送")
+        XCTAssertNil(json["context"], "不再发盘面上下文(服务端重算)")
+        XCTAssertNil(json["context_token"])
         XCTAssertEqual(json["user_local_id"] as? String, "ulid-test-1")
         XCTAssertEqual(json["daily_interpretation"] as? String, "比肩当值 同气相扶亦暗藏争夺。")
         XCTAssertNil(json["device_token"], "作答请求恒不带 device_token(铸造职责在 balance 首查)")
     }
 
     func test请求编码_Optional字段nil省略_无默认值键() throws {
-        let req = makeRequest(userLocalId: nil, contextToken: nil)
+        let req = makeRequest(userLocalId: nil)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(req)) as? [String: Any])
         XCTAssertNil(json["user_local_id"])
-        XCTAssertNil(json["context_token"])
     }
 
     func test请求编码_history嵌套snake无关_字段名原样() throws {
@@ -85,7 +95,8 @@ final class DailyAskServiceTests: XCTestCase {
         let data = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(DailyAskRequest.self, from: data)
         XCTAssertEqual(decoded.contentHash, original.contentHash)
-        XCTAssertEqual(decoded.context["day_master"], AnyCodableJSON("辛金"))
+        XCTAssertEqual(decoded.birth.birthDatetime, original.birth.birthDatetime)
+        XCTAssertEqual(decoded.birth.timezone, original.birth.timezone)
         XCTAssertEqual(decoded.history, original.history)
         // yyyy-MM-dd 只保「日」不保时刻:round-trip 断言同日(本地时区),
         // 时分秒被舍去是契约本身,不是丢数据
@@ -233,8 +244,7 @@ final class DailyAskServiceTests: XCTestCase {
         let noon = Calendar.current.date(byAdding: .hour, value: 12, to: Calendar.current.startOfDay(for: .now))!
         let context = DailyAskContext(
             contentHash: "chash-live-1",
-            context: ["day_master": AnyCodableJSON("辛金")],
-            contextToken: "tok-daily-9",
+            birth: Self.birth,
             targetDate: noon,
             dailyInterpretation: "五段正文"
         )
@@ -247,7 +257,7 @@ final class DailyAskServiceTests: XCTestCase {
         XCTAssertEqual(reply.text.isEmpty, false, "mock 默认应答非空")
         let recorded = try XCTUnwrap(mock.recordedDailyAskRequests.last)
         XCTAssertEqual(recorded.contentHash, "chash-live-1")
-        XCTAssertEqual(recorded.contextToken, "tok-daily-9", "token 取自上下文快照(daily-fortune 响应签发)")
+        XCTAssertEqual(recorded.birth.birthDatetime, "1990-03-15T14:30:00", "出生信息取自上下文快照")
         XCTAssertEqual(recorded.dailyInterpretation, "五段正文")
         XCTAssertEqual(recorded.history.count, 1)
         XCTAssertEqual(recorded.history[0].role, "user")
@@ -259,7 +269,7 @@ final class DailyAskServiceTests: XCTestCase {
     func testLive作答_问题200截断_history末20轮逐轮2000() async throws {
         let mock = MockAPIClient()
         let context = DailyAskContext(
-            contentHash: "c", context: [:], contextToken: "t",
+            contentHash: "c", birth: Self.birth,
             targetDate: .now, dailyInterpretation: "d"
         )
         let answerer = LiveDailyAskAnswerer(apiClient: mock, context: context)

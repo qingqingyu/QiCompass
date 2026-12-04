@@ -21,9 +21,9 @@ enum UserFacingError: Error, Equatable, LocalizedError {
     /// 与登录无关)——达限文案据此决定是否引导登录(仅服务端池 + 未登录
     /// 时提示「登录后可获得独立额度」,本地池引导属误导)。
     case dailyLimitReached(nextReset: Date, serverPool: Bool)
-    /// context_token 缺失/失效(2026-10-07 P0 收口):老快照无 token 或
-    /// secret 已轮换,须重新排盘取新 token。
-    case contextTokenExpired
+    /// 出生信息缺料(D4 B1):存档快照重建不出出生信息(早于 3695b6a 的老
+    /// 快照),须重新排盘。
+    case birthInfoUnavailable
     /// 兜底。
     case generic(message: String)
 
@@ -49,11 +49,10 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return .networkUnavailable
         }
 
-        // context_token 缺失/失效(老快照无 token / secret 已轮换)→ 须重新
-        // 排盘,任何 stage 都不可当通用失败(否则用户不知要重新录入出生信息)
-        if APIError.isContextTokenError(error) || error is ChartSnapshotStore.BirthRequestError {
-            // 老快照缺出生信息(D4 B1 服务端组装的原料)与 token 失效同一出口:重新排盘
-            return .contextTokenExpired
+        // 存档快照缺出生信息(D4 B1 服务端组装的原料;早于 3695b6a 的老快照)→
+        // 须重新排盘,任何 stage 都不可当通用失败(否则用户不知要重新录入出生信息)
+        if error is ChartSnapshotStore.BirthRequestError {
+            return .birthInfoUnavailable
         }
 
         // 服务端免费配额 429(QUOTA_EXCEEDED)→ 达限态(禁重试 + 倒计时,
@@ -147,8 +146,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.interpretTitle
         case .dailyLimitReached:
             return L10n.Errors.limitTitle
-        case .contextTokenExpired:
-            return L10n.Errors.contextTokenTitle
+        case .birthInfoUnavailable:
+            return L10n.Errors.birthInfoTitle
         case .generic(let m):
             return m
         }
@@ -165,8 +164,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.interpretSubtitle
         case .dailyLimitReached:
             return L10n.Errors.limitSubtitle
-        case .contextTokenExpired:
-            return L10n.Errors.contextTokenSubtitle
+        case .birthInfoUnavailable:
+            return L10n.Errors.birthInfoSubtitle
         case .generic(let m):
             return m
         }

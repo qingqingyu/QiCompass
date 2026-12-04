@@ -8,14 +8,14 @@
 v1 的链字段取自缓存行,由调用方(api/interpret)完成;调用方负责 run_in_threadpool。
 隐私:出生信息只在请求体里过一遍,不落库(后端对命盘无状态,daily_fortune 引擎同口径)。
 
-格式化口径单一实现:v1 chart 镜像 / 合盘单盘字段 / 每日字段都在这里;context_binding
-的 token claims 取本模块同一份格式化(D4 S4 拆旧路径后 context_binding 整体删除)。
-**逐字节对齐的锚是 iOS**(PromptContextBuilder.swift / +Compatibility.swift /
-CompatibilityViewModel.cityDisplay):两路同一张盘必须渲染出同一个 prompt(同缓存键,
-只烧一次 LLM),改任何格式化都要对 iOS 同名逻辑逐行核对(tests/test_context_assembler.py
-用手写 iOS 镜像锁三语 prompt 逐字节相等)。语言维度三分:术语类值产 zh wire 形态,由
+格式化口径单一实现:v1 chart 镜像 / 合盘单盘字段 / 每日字段都在这里(D4 B1 S4 起
+context_token 签发/验签路径整体删除:hash 即绑定,重算 hash 相等就是核验)。
+**逐字节对齐的锚是 iOS 组装时代的 prompt 字节**(客户端组装路径 2026-12-04 S4 已删,
+但存量缓存行 / 权益都按那套字节算的键寻址,组装结果一个字节都不能动):改任何格式化
+都要对 tests/fixtures/ios_context_mirror.py(原 iOS 组装逻辑的手写镜像)逐行核对,
+tests/test_context_assembler.py 用它锁三语 prompt 逐字节相等。语言维度三分:术语类值产 zh wire 形态,由
 engine/term_translations.translate_context 译成目标语言;合盘称呼(name_a / name_b)是
-用户输入由客户端传;合盘 city 的半球词在**产地**按语言选词(iOS 组装时就本地化,
+用户输入由客户端传;合盘 city 的半球词在**产地**按语言选词(原 iOS 组装时就本地化,
 translate_context 对 city 不翻译)。
 """
 from __future__ import annotations
@@ -45,9 +45,10 @@ _STRENGTH_LABEL = {
 }
 _COMPAT_CONTEXT_LABEL = {"general": "通用", "marriage": "婚姻", "business": "事业"}
 
-# 合盘 city 展示的半球词,三语值与 iOS Localizable.xcstrings 同源
-# (CompatibilityViewModel.cityDisplay:String(localized: "东经"/"西经") + "%.2f" 经度)。
-# 产地本地化:iOS 在组装 context 时就已按语言选词,_translate_compat_context 对
+# 合盘 city 展示的半球词,三语值沿用原 iOS 组装所用 Localizable.xcstrings 词条
+# (「东经」/「西经」+ "%.2f" 经度;原 CompatibilityViewModel.cityDisplay,镜像见
+# tests/fixtures/ios_context_mirror.py)。
+# 产地本地化:原 iOS 组装时就按语言选词,服务端照同一口径在产地选词,_translate_compat_context 对
 # city_a/b 不翻译(「用户/locale 数据」)——服务端组装照同一口径在产地选词。
 _CITY_HEMISPHERE: dict[str, tuple[str, str]] = {
     "zh": ("东经", "西经"),
@@ -93,7 +94,7 @@ def assert_content_hash(recomputed: str, claimed: str, *, module: str) -> None:
 
 # ---------- v1 族:m0-m7 的 chart JSON ----------
 
-def v1_chart_context(result: dict[str, Any]) -> dict[str, str]:
+def chapter_chart_context(result: dict[str, Any]) -> dict[str, str]:
     """v1 模块的 context(只含 chart 字段,canonical JSON);链字段 / 用户输入由调用方按模块补齐。
 
     result = compute_chart(req)(调用方已排盘并核对 hash,这里不重复排盘)。
@@ -108,10 +109,10 @@ def v1_chart_context(result: dict[str, Any]) -> dict[str, str]:
                                 separators=(",", ":"))}
 
 
-def v1_context(req: BaziCalculateRequest) -> dict[str, str]:
+def chapter_context(req: BaziCalculateRequest) -> dict[str, str]:
     """按出生信息排盘并组装 v1 chart context(脚本 / 测试的便捷入口;端点走
-    v1_chart_context 复用已排好的盘)。"""
-    return v1_chart_context(compute_chart(req))
+    chapter_chart_context 复用已排好的盘)。"""
+    return chapter_chart_context(compute_chart(req))
 
 
 def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
@@ -120,14 +121,14 @@ def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
 
 
 def build_v1_chart_mirror(result: dict[str, Any]) -> dict | None:
-    """镜像 iOS buildV1ChartJSON 的 chart 结构(canonical 比对 / 服务端组装共用)。
+    """镜像 iOS 组装时代 buildV1ChartJSON 的 chart 结构(canonical 比对 / 服务端组装共用)。
 
     与 engine/chart_builder.build_v1_chart 的差异:后者对时辰未知盘会
-    KeyError/TypeError(hour/day 为 None 时直接下标),而 iOS 端对缺失柱
-    输出 null、unknown_hour 有专属 label——绑定必须跟 iOS 口径(客户端
-    送什么、服务端就锁什么),故此处独立实现容忍版。日柱缺失(歧义盘,
-    D5 全拦截,不应进入 v1 链)或 meta/current_year 缺失 → 返回 None
-    (不签发 v1 token,对齐 iOS 端显式抛错 = 链路本就不可达)。
+    KeyError/TypeError(hour/day 为 None 时直接下标),而 iOS 当时的组装对缺失柱
+    输出 null、unknown_hour 有专属 label——prompt 字节必须跟那套口径(存量缓存行
+    按它算键),故此处独立实现容忍版。日柱缺失(歧义盘,D5 全拦截,不应进入
+    v1 链)或 meta/current_year 缺失 → 返回 None(调用方显式 422,iOS 当年同样
+    显式抛错 = 链路本就不可达)。
     """
     pillars = result["pillars"]
     day = _pillar_or_none(pillars, "day")
@@ -248,35 +249,32 @@ def chart_payload(result: dict[str, Any]) -> ChartPayload:
     )
 
 
-# ---------- payload 族:per-chart 对账字段 ----------
+# ---------- 单盘字段(ChartPayload 口径 + element_balance)----------
 
-def payload_fields(result: dict[str, Any]) -> dict[str, Any]:
-    """per-chart claims:ChartPayload 可对账字段 + element_balance。
+def chart_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """合盘 / 每日 context 共用的单盘字段:ChartPayload 口径 + element_balance。
 
-    合盘/每日端点的 chart_payload 客户端自持,与 content_hash 单向不可逆,
-    无法服务端复算——token 在排盘时签发,合盘/每日端点用「claims ↔ payload」
-    对账关死伪造 payload。element_balance 不在 ChartPayload 里,但进 claims:
-    合盘 context 的 element_balance_a/b 展示串由它派生(签发链携带)。
-
-    luck_pillars 不进 claims/daily 端点按契约不填(models/daily_fortune.py
-    ChartPayload docstring),若对账会把合法请求误杀;合盘侧流年同步表在
-    context 绑定集之外(内嵌两人称呼,随语言本地化),无对账必要。
+    element_balance 不在 ChartPayload 里,但合盘 context 的 element_balance_a/b
+    展示串由它派生。luck_pillars 不取(每日端点契约不填,合盘流年同步表内嵌称呼、
+    随语言本地化,都不从这里出)。
     """
     pillars = result["pillars"]
 
+    def _pillar(pos: str) -> dict | None:
+        return _pillar_or_none(pillars, pos)
+
     def _ref(pos: str) -> dict | None:
-        p = _pillar_or_none(pillars, pos)
+        p = _pillar(pos)
         return {"gan": p["gan"], "zhi": p["zhi"]} if p else None
 
+    day = _pillar("day")
     four_pillars = {
         pos: _ref(pos) for pos in ("year", "month", "day", "hour")
         if _ref(pos) is not None
     }
     return {
-        "day_master": _pillar_or_none(pillars, "day")["gan"]
-        if _pillar_or_none(pillars, "day") else "",
-        "day_master_element": _pillar_or_none(pillars, "day")["gan_element"]
-        if _pillar_or_none(pillars, "day") else "",
+        "day_master": day["gan"] if day else "",
+        "day_master_element": day["gan_element"] if day else "",
         "day_master_strength": result.get("day_master_strength"),
         "favorable_elements": list(result.get("favorable_elements") or []),
         "unfavorable_elements": list(
@@ -288,33 +286,20 @@ def payload_fields(result: dict[str, Any]) -> dict[str, Any]:
 
 # ---------- compat 族:合盘 context ----------
 
-# 合盘 token 的绑定字段集(签发 compat_bound_fields 产出的键 == verify_interpret_context
-# 比对的键;两处同用本元组,签发处断言锁死不漂移)
-_COMPAT_BIND_FIELDS: tuple[str, ...] = (
-    "context_label",
-    "day_master_a", "day_master_strength_a", "favorable_a",
-    "year_a", "month_a", "day_a", "hour_a", "element_balance_a",
-    "day_master_b", "day_master_strength_b", "favorable_b",
-    "year_b", "month_b", "day_b", "hour_b", "element_balance_b",
-    "five_elements_assessment", "day_master_relation",
-    "zodiac_match", "branch_harmony",
-)
-
-
-def _compat_person_fields(claims: dict, suffix: str) -> dict[str, Any]:
-    """从 payload 族 claims 镜像 iOS ChartPromptContext 的绑定字段。"""
+def _compat_person_fields(chart: dict, suffix: str) -> dict[str, Any]:
+    """单盘在合盘 prompt 里的字段(沿用原 iOS ChartPromptContext 的格式化口径)。"""
     ph = HOUR_UNKNOWN_PLACEHOLDER
-    fp = claims["four_pillars"]
+    fp = chart["four_pillars"]
 
     def _gz(pos: str) -> str:
         ref = fp.get(pos)
         return ref["gan"] + ref["zhi"] if ref else ph
 
-    favorable = claims["favorable_elements"]
-    eb = claims["element_balance"]
-    strength = claims["day_master_strength"]
+    favorable = chart["favorable_elements"]
+    eb = chart["element_balance"]
+    strength = chart["day_master_strength"]
     return {
-        f"day_master{suffix}": claims["day_master"] or ph,
+        f"day_master{suffix}": chart["day_master"] or ph,
         f"day_master_strength{suffix}":
             strength if strength else "special_pattern",
         # iOS:空喜忌(从格)→ 「—(从格未下喜忌)」
@@ -329,30 +314,27 @@ def _compat_person_fields(claims: dict, suffix: str) -> dict[str, Any]:
     }
 
 
-def compat_bound_fields(
+def compat_engine_fields(
     *,
     context: str,
-    claims_a: dict,
-    claims_b: dict,
+    chart_a: dict,
+    chart_b: dict,
     assessment,
 ) -> dict[str, Any]:
-    """合盘 token 的绑定字段(镜像 buildCompatibility 的绑定子集)。
+    """合盘 context 里由引擎结果决定的字段(镜像 buildCompatibility 的这一子集)。
 
-    未锁:name_a/name_b(用户输入+随语言本地化)、gender/city/birth 展示串、
+    不含:name_a/name_b(用户输入 + 随语言本地化)、gender/city/birth 展示串、
     synced_fortune_table(内嵌称呼)。
     """
-    fields: dict[str, Any] = {
+    return {
         "context_label": _COMPAT_CONTEXT_LABEL.get(context, context),
-        **_compat_person_fields(claims_a, "_a"),
-        **_compat_person_fields(claims_b, "_b"),
+        **_compat_person_fields(chart_a, "_a"),
+        **_compat_person_fields(chart_b, "_b"),
         "five_elements_assessment": assessment.five_elements,
         "day_master_relation": assessment.day_master_relation,
         "zodiac_match": assessment.zodiac_match,
         "branch_harmony": assessment.branch_harmony,
     }
-    assert set(fields) == set(_COMPAT_BIND_FIELDS), (
-        "compat_bound_fields 与 _COMPAT_BIND_FIELDS 漂移")
-    return fields
 
 
 def _gender_zh(gender: str) -> str:
@@ -435,10 +417,10 @@ def compat_context(
     # 成字符串,展示字段要 datetime);两盘都已知时辰,确定性保证与引擎内部现排的 B 盘
     # 同一张盘(compatibility_hash 即由这两张盘的 content_hash 派生,调用方对账)
     result_b = compute_chart(req_b)
-    fields = compat_bound_fields(
+    fields = compat_engine_fields(
         context=context,
-        claims_a=payload_fields(result_a),
-        claims_b=payload_fields(result_b),
+        chart_a=chart_fields(result_a),
+        chart_b=chart_fields(result_b),
         assessment=result.qualitative_assessment,
     )
     fields.update({
@@ -458,19 +440,6 @@ def compat_context(
 
 # ---------- daily 族:每日运势 context ----------
 
-# 每日 token 的绑定字段集(签发 daily_bound_fields 产出的键 == verify_interpret_context
-# 比对的键);_DAILY_CLAIM_EXTRA 是 claims 内附加维度(不进 context,单独比对)
-_DAILY_BIND_FIELDS: tuple[str, ...] = (
-    "day_master", "day_master_element", "day_master_strength",
-    "favorable_elements", "unfavorable_elements",
-    "day_pillar", "day_stem", "day_stem_element",
-    "day_branch", "day_branch_element", "day_relation", "day_chong",
-    "lunar_date", "huangli_yi", "huangli_ji",
-    "hour_pillars_with_relations",
-)
-_DAILY_CLAIM_EXTRA: tuple[str, ...] = ("target_date",)
-
-
 def daily_context(*, result: dict[str, Any], target_date: date) -> dict[str, str]:
     """服务端组装 daily_fortune prompt context(覆盖 REQUIRED_FIELDS 的 17 字段)。
 
@@ -482,21 +451,15 @@ def daily_context(*, result: dict[str, Any], target_date: date) -> dict[str, str
     response = compute_daily_fortune(
         chart_hash=result["content_hash"], target_date=target_date,
         chart_payload=chart_payload(result))
-    fields = daily_bound_fields(
-        claims=payload_fields(result), response=response,
-        target_date_iso=target_date.isoformat())
-    fields.pop("target_date", None)  # claims 附加维度,不进 context
+    fields = daily_engine_fields(chart=chart_fields(result), response=response)
     fields["date"] = f"{target_date.year}年{target_date.month}月{target_date.day}日"
     return {k: str(v) for k, v in fields.items()}
 
 
-def daily_bound_fields(
-    *, claims: dict, response, target_date_iso: str,
-) -> dict[str, Any]:
-    """签发每日 token 的绑定字段(镜像 buildDailyFortune 的绑定子集)。
+def daily_engine_fields(*, chart: dict, response) -> dict[str, Any]:
+    """每日 context 里由「盘 + 当日引擎结果」决定的字段(镜像 buildDailyFortune)。
 
-    未锁:date(设备日历格式化「2026年10月7日」)。
-    target_date 进 claims:同盘不同日的 token 不可互用(缓存键含日期)。
+    不含 date(日历日格式化串,由 daily_context 按 target_date 补)。
     """
     day_pillar = response.day_pillar
     day_stem, day_branch = day_pillar[0], day_pillar[1]
@@ -523,12 +486,12 @@ def daily_bound_fields(
                 f"(冲{'、'.join(targets)})" if targets else "")
         hour_lines.append(line)
 
-    favorable = claims["favorable_elements"]
-    unfavorable = claims["unfavorable_elements"]
-    strength = claims["day_master_strength"]
+    favorable = chart["favorable_elements"]
+    unfavorable = chart["unfavorable_elements"]
+    strength = chart["day_master_strength"]
     fields: dict[str, Any] = {
-        "day_master": claims["day_master"],
-        "day_master_element": claims["day_master_element"],
+        "day_master": chart["day_master"],
+        "day_master_element": chart["day_master_element"],
         "day_master_strength":
             strength if strength else "special_pattern",
         "favorable_elements": ", ".join(favorable),
@@ -544,8 +507,5 @@ def daily_bound_fields(
         "huangli_yi": "、".join(response.huangli_yi),
         "huangli_ji": "、".join(response.huangli_ji),
         "hour_pillars_with_relations": "\n".join(hour_lines),
-        "target_date": target_date_iso,
     }
-    assert set(fields) == set(_DAILY_BIND_FIELDS) | set(_DAILY_CLAIM_EXTRA), (
-        "daily_bound_fields 与 _DAILY_BIND_FIELDS 漂移")
     return fields

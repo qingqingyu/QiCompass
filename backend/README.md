@@ -69,15 +69,8 @@
   (URL 已脱敏),只限运维本人查:
   `curl -H "Authorization: Bearer $QICOMPASS_LLM_HEALTH_TOKEN" .../api/health/llm`
 
-### 轮换 `JWT_SECRET_KEY` 的影响(单一开关,两类凭证同时失效)
+### 轮换 `JWT_SECRET_KEY` 的影响
 
-登录 JWT 与 context_token 签名密钥(HMAC 域分隔派生,
-`app/context_binding.py`)同源——轮换密钥时:
-
-1. **登录会话**:所有已发 JWT 立即失效,用户需重新登录;
-2. **context_token**:老 token 全部 403。客户端自愈路径分模块——深度解析
-   在 403 摄入点**就地静默重签**(有补存排盘入参的盘,一次/盘/会话);每日
-   运势 403 时清失效 token,当次显示失效态、**下次进入**重签自愈;更老的盘
-   与合盘走既有「重新排盘」出口;
-3. 服务端**无需清理任何存储**(无孤儿化);但轮换后短时间内 iOS 端会有一波
-   403 + 重排盘流量,**选低峰执行**。
+所有已发登录 JWT 立即失效,用户需重新登录;服务端无需清理任何存储(解读
+缓存按 content_hash 寻址,与 JWT 无关;context_token 机制已于 2026-12-04
+D4 B1 S4 删除)。

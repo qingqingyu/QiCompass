@@ -279,10 +279,10 @@ final class CompatibilityViewModel {
     /// L3/F1(2026-10-01 拍板,修订 D10.5):跨语言命中 → 打开即自动翻译。
     /// 翻译中提示条隐藏,只在失败时出现(重试入口);nil = 不显示。
     private(set) var translationFailed = false
-    /// 翻译链凭证失效标记(镜像深度解析 doc E,2026-10-08):翻译 403
-    /// CONTEXT_TOKEN_* 时置位,提示条改「重新排盘」指引、不渲染重试
-    /// (重试必再 403 的死循环入口)。不引入新结局态——仍记 .failed。
-    private(set) var translationTokenExpired = false
+    /// 翻译链出生信息缺料标记(镜像深度解析):存档快照重建不出出生信息时置位,
+    /// 提示条改「重新排盘」指引、不渲染重试(重试必再失败的死循环入口)。
+    /// 不引入新结局态——仍记 .failed。
+    private(set) var translationBirthInfoUnavailable = false
     /// 自动翻译会话去重 + 结局分诊(2026-10-06 修订,镜像深度解析):同
     /// (compatibilityHash, target) 自动只起一次(防反复 openDetail 循环烧
     /// LLM);但记录上次尝试的**结局**——被换对/退出 detail 打断(translateTask
@@ -1055,17 +1055,12 @@ final class CompatibilityViewModel {
             // 预解 A payload(每对复用,避免循环内重复 decode)
             let payloadA: ChartPayloadDTO
             let aHourGate: HourUnknownGate
-            // 2026-10-07 P0 收口:A 盘 per-chart token(老快照 nil → 后端 403 显式暴露)
-            let aToken: String?
             do {
-                // 存档 decode 后取 payloadContextToken(2026-10-10 起
-                // 加载期 ensure 重签已删,老快照缺 token 由后端 403 暴露)
                 let baziA = try self.orchestrator.decodeChartResponse(snapshot: chartA.snapshot)
                 // 合盘路径必须带 luckPillars(「无运」修复,见 compatibilityPayload 注释)
                 payloadA = ChartPayloadDTO.compatibilityPayload(from: baziA)
                 // S07 拦截判据(单一事实源 = A 盘存档 payload,不重复推断)
                 aHourGate = baziA.hourUnknownGate
-                aToken = baziA.payloadContextToken
             } catch {
                 if !Task.isCancelled {
                     self.state = .failed(UserFacingError.from(error, stage: .compatibilityDeterministic))
@@ -1084,8 +1079,7 @@ final class CompatibilityViewModel {
                         chartA: chartA,
                         payloadA: payloadA,
                         aHourGate: aHourGate,
-                        contextValue: contextValue,
-                        tokenA: aToken
+                        contextValue: contextValue
                     )
                     newSummaries.append(summary)
                 } catch is CancellationError {
@@ -1436,8 +1430,7 @@ final class CompatibilityViewModel {
                 self.retryPairTasks[summaryId] = nil
             }
             do {
-                // 单对重试同款:存档 decode(ensure 入口已删,老快照缺 token
-                // 由后端 403 暴露走既有出口)
+                // 单对重试同款:存档 decode
                 let baziA = try self.orchestrator.decodeChartResponse(snapshot: chartA.snapshot)
                 let payloadA = ChartPayloadDTO.compatibilityPayload(from: baziA)
                 let newSummary = try await self.computePair(
@@ -1445,8 +1438,7 @@ final class CompatibilityViewModel {
                     chartA: chartA,
                     payloadA: payloadA,
                     aHourGate: baziA.hourUnknownGate,
-                    contextValue: contextValue,
-                    tokenA: baziA.payloadContextToken
+                    contextValue: contextValue
                 )
                 if !Task.isCancelled {
                     AppLogger.app.info("op=compatibility.retryPair.ok summary_id=\(summaryId, privacy: .public)")
@@ -1659,8 +1651,7 @@ final class CompatibilityViewModel {
         chartA: ArchivedChart,
         payloadA: ChartPayloadDTO,
         aHourGate: HourUnknownGate,
-        contextValue: String,
-        tokenA: String? = nil
+        contextValue: String
     ) async throws -> PairSummary {
         let aHash = chartA.snapshotHash
 
@@ -1733,10 +1724,7 @@ final class CompatibilityViewModel {
                 personBHash: bChart.snapshotHash,
                 chartPayloadA: payloadA,
                 chartPayloadB: payloadB,
-                context: contextValue,
-                // 2026-10-07 P0 收口:per-chart token,后端 token↔hash↔payload 对账
-                contextTokenA: tokenA ?? "",
-                contextTokenB: baziB.payloadContextToken ?? ""
+                context: contextValue
             )
             bSnapshotForUI = bChart.snapshot
 
@@ -1745,8 +1733,7 @@ final class CompatibilityViewModel {
                 personAHash: aHash,
                 personB: input,
                 chartPayloadA: payloadA,
-                context: contextValue,
-                contextTokenA: tokenA ?? ""
+                context: contextValue
             )
             bSnapshotForUI = nil
         }
@@ -1890,9 +1877,7 @@ final class CompatibilityViewModel {
                 qualitativeAssessment: qualitative,
                 syncedFortune: synced,
                 calcRuleSnapshot: nil,
-                ruleVersion: snapshot.engineRuleVersion,
-                // 2026-10-07 P0 收口:interpret/translate 验签 token(老快照 nil)
-                contextToken: snapshot.contextToken
+                ruleVersion: snapshot.engineRuleVersion
             )
             // 在飞重进显示生成中(2026-10-07 review):本对解读仍在飞(豁免
             // 重生成被换出后再进)→ 初始 .fetching 而非 .idle——否则生成期间
@@ -1922,7 +1907,7 @@ final class CompatibilityViewModel {
         isTranslating = false
         translationOffer = nil
         translationFailed = false
-        translationTokenExpired = false
+        translationBirthInfoUnavailable = false
         // 规则版本失配(2026-10-07):快照按旧引擎规则算出 → 上面已照常渲染
         // (离线也有内容),此处后台重算;落定且仍在本对时原位刷新。
         // 常规入口是 computePair 预查(每轮 compute 全量过),此处只兜
@@ -2124,17 +2109,14 @@ final class CompatibilityViewModel {
                         personBHash: bHash,
                         chartPayloadA: payloadA,
                         chartPayloadB: ChartPayloadDTO.compatibilityPayload(from: baziB),
-                        context: contextValue,
-                        contextTokenA: baziA.payloadContextToken ?? "",
-                        contextTokenB: baziB.payloadContextToken ?? ""
+                        context: contextValue
                     )
                 case .temp(let input, _, _, _):
                     request = CompatibilityRequest(
                         personAHash: chartA.snapshotHash,
                         personB: input,
                         chartPayloadA: payloadA,
-                        context: contextValue,
-                        contextTokenA: baziA.payloadContextToken ?? ""
+                        context: contextValue
                     )
                 }
                 _ = try await self.orchestrator.runDeterministic(
@@ -2168,11 +2150,7 @@ final class CompatibilityViewModel {
                     qualitativeAssessment: qualitative,
                     syncedFortune: synced,
                     calcRuleSnapshot: nil,
-                    ruleVersion: refreshed.engineRuleVersion,
-                    // 重算后须带上新快照的 contextToken,否则门放行(快照已有
-                    // token)但 generateInterpretation 读到 response.contextToken
-                    // = nil → 首战 403(与 openDetail 对称;main 3f9e343 同款修复)。
-                    contextToken: refreshed.contextToken
+                    ruleVersion: refreshed.engineRuleVersion
                 ), interpretState)
                 AppLogger.app.info(
                     "op=compatibility.refreshStaleEngineAssessment.ok hash=\(summary.compatibilityHash, privacy: .public)"
@@ -2448,7 +2426,7 @@ final class CompatibilityViewModel {
         translationOffer = nil
         isTranslating = false
         translationFailed = false
-        translationTokenExpired = false
+        translationBirthInfoUnavailable = false
         state = .detail(summary, response, .fetching)
 
         interpretTask = Task { [weak self] in
@@ -2582,30 +2560,10 @@ final class CompatibilityViewModel {
                 }
                 self.settleExemptRegenOutcomeIfCurrent(compatHash: compatHash, attemptKey: attemptKey)
                 if let (current, currentResponse) = self.currentDetailIfMatches(summary) {
-                    // 凭证失效(2026-10-08):403 重试无意义,独立态渲染「重新排盘」
-                    // 出口(老 A/B 快照盘的恢复 = 重新排盘拿新 token 后重算落新快照)。
-                    // 同时清快照失效 token(外评 #5):isReusable 只查「token 非空」,
-                    // 坏 token 不清会让重新排盘后每次打开都复用它再 403;清空落
-                    // computePair 重算重签自愈。
-                    // 出生信息缺料(D4 B1,早于 3695b6a 的老快照)同走「重新排盘」
-                    // 出口,但它不是 token 失效——不清快照 token(清了只会让下次
-                    // 打开白白重算一对),也不排 65 分钟自动重试(重试必再缺料)。
+                    // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):重试无意义,独立态
+                    // 渲染「重新排盘」出口(无自动恢复路径;不排 65 分钟自动重试)。
                     if error is ChartSnapshotStore.BirthRequestError {
-                        self.state = .detail(current, currentResponse, .contextTokenExpired)
-                        return
-                    }
-                    if APIError.isContextTokenError(error) {
-                        do {
-                            try compatibilityStore.clearContextToken(
-                                compatibilityHash: compatHash)
-                        } catch {
-                            // 清除失败不吞(错误显式传播):记日志,主流程仍进
-                            // 失效态;重算路径在下次打开时重试清除效果。
-                            AppLogger.persistence.error(
-                                "op=compatibility.interpret.clearToken_failed hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-                            )
-                        }
-                        self.state = .detail(current, currentResponse, .contextTokenExpired)
+                        self.state = .detail(current, currentResponse, .birthInfoUnavailable)
                         return
                     }
                     // 503/429(2026-11-26):登记 65 分钟自动重试(服务端 429
@@ -2802,8 +2760,7 @@ final class CompatibilityViewModel {
 
     /// 翻译执行入口(L3/F1 起双来源:openDetail 自动触发 + 失败提示条手动重试;
     /// 原 D10.5「点按钮才翻」已修订为打开即自动)。原文 → 目标语言,不消耗
-    /// 次数。入参组装镜像 generateInterpretation(同一 PromptContextBuilder
-    /// 口径,缓存键对齐的前提)。
+    /// 次数。入参组装镜像 generateInterpretation(同一请求口径,缓存键对齐的前提)。
     func acceptTranslation() {
         guard let offer = translationOffer, !isTranslating else { return }
         guard case .detail(let summary, let response, _) = state else { return }
@@ -2821,7 +2778,7 @@ final class CompatibilityViewModel {
         )
         isTranslating = true
         translationFailed = false
-        translationTokenExpired = false
+        translationBirthInfoUnavailable = false
         cacheReadTask?.cancel()
         cancelInterpretChain()
         translateTask = Task { [weak self] in
@@ -2938,25 +2895,9 @@ final class CompatibilityViewModel {
                     self.generateInterpretation(quotaExempt: true)
                     return
                 }
-                // 凭证失效(镜像深度解析 doc E,2026-10-08):重试必再 403——
-                // 恢复原文展示态,提示条改「重新排盘」指引(不渲染重试按钮)。
-                // 快照失效 token 一并清(外评 #5,与 interpret 403 落点同款):
-                // 翻译用的也是快照里的 compat token,不清则重排后每次打开都
-                // 复用坏 token 再 403。
-                // 出生信息缺料(D4 B1)同走「重新排盘」指引;它不是 token 失效,
-                // 不清快照 token(与 interpret 落点同款取舍)
-                let birthUnavailable = error is ChartSnapshotStore.BirthRequestError
-                if APIError.isContextTokenError(error) || birthUnavailable {
-                    if APIError.isContextTokenError(error) {
-                        do {
-                            try compatibilityStore.clearContextToken(
-                                compatibilityHash: compatHash)
-                        } catch {
-                            AppLogger.persistence.error(
-                                "op=compatibility.translate.clearToken_failed hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-                            )
-                        }
-                    }
+                // 出生信息缺料(D4 B1,镜像深度解析):重试必再失败——恢复原文展示态,
+                // 提示条改「重新排盘」指引(不渲染重试按钮)
+                if error is ChartSnapshotStore.BirthRequestError {
                     guard let (current, currentResponse) = self.currentDetailIfMatches(summary) else { return }
                     let hasEntitlement = self.entitlementStore.getActive(
                         contentHash: compatHash,
@@ -2970,9 +2911,9 @@ final class CompatibilityViewModel {
                         ? .okPaid(text: offer.text, cached: true)
                         : .okFree(text: offer.text, cached: true)
                     AppLogger.app.warning(
-                        "compatVM.acceptTranslation.context_token_expired compatibilityHash=\(compatHash, privacy: .public) — 原文保留，提示条改重新排盘指引"
+                        "compatVM.acceptTranslation.birth_unavailable compatibilityHash=\(compatHash, privacy: .public) — 原文保留，提示条改重新排盘指引"
                     )
-                    self.translationTokenExpired = true
+                    self.translationBirthInfoUnavailable = true
                     self.translationFailed = true
                     self.autoTranslationOutcomes[attemptKey] = .failed
                     self.state = .detail(current, currentResponse, restored)
@@ -3080,7 +3021,7 @@ final class CompatibilityViewModel {
         isTranslating = false
         translationOffer = nil
         translationFailed = false
-        translationTokenExpired = false
+        translationBirthInfoUnavailable = false
         state = .configuring
     }
 
@@ -3172,13 +3113,6 @@ final class CompatibilityViewModel {
         )
     }
 
-    /// ChartSnapshot 城市可读展示(用经度或 cityLongitude 兜底)。
-    private func cityDisplay(for snapshot: ChartSnapshot) -> String {
-        // ChartSnapshot 不存城市名,只有 cityLongitude。展示经度足够 prompt 使用。
-        let lon = snapshot.cityLongitude
-        let hemisphere = lon >= 0 ? String(localized: "东经") : String(localized: "西经")
-        return "\(hemisphere)\(String(format: "%.2f", abs(lon)))"
-    }
 }
 
 // MARK: - 辅助类型

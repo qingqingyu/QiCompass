@@ -9,12 +9,13 @@
 
 from __future__ import annotations
 
-from conftest import _auto_context_token_hook
+from conftest import _legacy_birth_hook
 from httpx import ASGITransport, AsyncClient
 
 from app.ai.prompts import PROMPT_VERSIONS
 from app.main import app
 from app.models.interpret import InterpretRequest
+from tests.fixtures.legacy_birth import legacy
 from tests.fixtures.interpret_cases import COMPATIBILITY_CONTEXT
 
 
@@ -140,7 +141,7 @@ async def test_blank_content_hash_returns_422(interpret_client):
 
 def test_content_hash_is_stripped_before_cache_key():
     """content_hash 首尾空白应规范化,避免无意义缓存键差异。"""
-    req = InterpretRequest(
+    req = legacy(InterpretRequest,
         content_hash="  test-hash-strip  ",
         module="compatibility_free",
         context=COMPATIBILITY_CONTEXT,
@@ -165,7 +166,7 @@ async def test_api_key_not_configured(tmp_cache):
     try:
         async with AsyncClient(transport=ASGITransport(app=app),
                                base_url="http://test",
-                               event_hooks={"request": [_auto_context_token_hook]}) as ac:
+                               event_hooks={"request": [_legacy_birth_hook]}) as ac:
             payload = {
                 "content_hash": "test-hash-no-key",
                 "module": "compatibility_free",

@@ -21,7 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..errors import InvalidInputError
-from ..models.interpret import V1_MODULES
+from ..models.interpret import CHAPTER_MODULES
 from ..module_registry import MODULES
 
 logger = logging.getLogger(__name__)
@@ -99,8 +99,8 @@ M0_V9_EXAMPLE_PHRASES: tuple[str, ...] = (
 # ---------- 模板注册表 ----------
 
 # 合盘 module 全集:render_prompt 的 name_* setdefault 兜底与 api/interpret/compat_postprocess.py 的
-# 合盘后置处理(A/B 替换 + 干支观测)共用此单一事实源。= compat token 族的模块
-# (两者是同一件事:合盘 context 就是两盘合参、按 compat 族签发 token)。
+# 合盘后置处理(A/B 替换 + 干支观测)共用此单一事实源。= 注册表 family="compat" 的模块
+# (合盘 context 是两盘合参,请求须带 birth_b / compat_context)。
 COMPATIBILITY_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "compat")
 
 
@@ -149,11 +149,12 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
     # **服务端注入**的渲染负载,不进本清单——iOS builder 不产这些键,进清单会让
     # check_prompt_sync 误报 FAIL。端点对 ask 专属字段另行显式校验。
     "daily_ask": _DAILY_FORTUNE_REQUIRED_FIELDS,
-    # v1 prompt 系统:链式注入字段都是 JSON 字符串(标量 str),由客户端从上一级 M 的 JSON
-    # 输出里取出后塞进 context;chart = json.dumps(snapshot_dict, ensure_ascii=False, indent=2)。
+    # v1 prompt 系统:链式注入字段都是 JSON 字符串(标量 str),由服务端从上一级 M 的
+    # 缓存行 JSON 输出里取出后塞进 context(D4 B1;客户端只回传 parent_fingerprint 提示);
+    # chart = json.dumps(snapshot_dict, ensure_ascii=False, indent=2)。
     # 各模块注入集的演化见 prompts/CHANGELOG.md;iOS 镜像 = ModuleID.requiredChainFields
-    # (tools/check_prompt_sync.py ③ 锁相等),上游全集见 api/interpret/translate_chain.py 的
-    # _V1_SOURCE_WALK_DEPS。
+    # (tools/check_prompt_sync.py ③ 锁相等),上游全集见 api/interpret/server_context.py 的
+    # _CHAPTER_UPSTREAMS。
     "m0_structure": ["chart"],
     "m1_talent": ["chart", "structure_fingerprint", "main_axis", "core_loop"],
     # 走查按行自身版本重渲染上游旧版本行时,context 恒为超集(旧模板 format_map 忽略多余键),
@@ -185,7 +186,7 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
 # 链式字段 → 产出模块(镜像 iOS DeepAnalysisViewModel.extractChainFields 的
 # switch 分支与各模板「产 X 供 Y 链式注入」注释)。只登记被下游
 # REQUIRED_FIELDS 消费的字段(M1 的 trained 无人消费,不进表)。
-V1_CHAIN_PRODUCER: dict[str, str] = {
+CHAPTER_CHAIN_PRODUCER: dict[str, str] = {
     "structure_fingerprint": "m0_structure",
     "main_axis": "m0_structure",
     "core_loop": "m0_structure",
@@ -200,7 +201,7 @@ V1_CHAIN_PRODUCER: dict[str, str] = {
 }
 
 
-def canonicalize_v1_chain_fields(module: str, context: dict) -> dict:
+def canonicalize_chain_fields(module: str, context: dict) -> dict:
     """v1 模块 context 的链式字段规范化(dict/list → canonical JSON)。
 
     非合法 JSON 的链式字段值原样保留(渲染层照常嵌入;其源键将无法重建,
@@ -212,10 +213,10 @@ def canonicalize_v1_chain_fields(module: str, context: dict) -> dict:
     不一致(链字段以各自的序列化形态直入模板),prompt 回归守护栏覆盖不到线上
     真实形态。
     """
-    if module not in V1_MODULES:
+    if module not in CHAPTER_MODULES:
         return context
     canonical = dict(context)
-    for name in V1_CHAIN_PRODUCER:
+    for name in CHAPTER_CHAIN_PRODUCER:
         value = canonical.get(name)
         if not isinstance(value, str):
             continue
@@ -239,8 +240,10 @@ class _StrictFormatDict(dict):
         raise KeyError(f"prompt 模板占位符 {{{key}}} 在 context 中缺失")
 
 
-# context 字段长度上限:context 完全客户端提交,无上限 = 10KB 注入文本照单全收
-# (PoC 实证)+ prompt 膨胀 DoS 面。分档:默认 4096;结构化大字段单独放宽(合法值量级 + 余量)。
+# context 字段长度上限。context 的盘面部分自 D4 B1 起由服务端组装,但链字段(LLM 输出
+# 缓存行)、M4/M5 用户输入、合盘称呼仍是外部文本进 prompt——无上限 = 10KB 注入文本
+# 照单全收(客户端组装时代 PoC 实证)+ prompt 膨胀 DoS 面,上限表照旧把关。
+# 分档:默认 4096;结构化大字段单独放宽(合法值量级 + 余量)。
 _FIELD_CHAR_LIMITS: dict[str, int] = {
     "chart": 65536,                    # v1 完整命盘 JSON(嵌套结构,~10-20 倍余量)
     "synced_fortune_table": 16384,     # 3 行流年同步
@@ -259,6 +262,11 @@ _FIELD_CHAR_LIMITS: dict[str, int] = {
 _DEFAULT_FIELD_CHAR_LIMIT = 4096
 # context 总量上限(含未注册的额外 key:防垃圾键绕过单字段档)
 _CONTEXT_TOTAL_CHAR_LIMIT = 131072
+
+
+def field_within_char_limit(field: str, value: str) -> bool:
+    """单字段长度预检,与 validate_context 同一张上限表(链行选行时的坏行剪枝用)。"""
+    return len(value) <= _FIELD_CHAR_LIMITS.get(field, _DEFAULT_FIELD_CHAR_LIMIT)
 
 
 def validate_context(module: str, context: dict) -> None:
@@ -367,7 +375,7 @@ def render_prompt(
     """渲染 prompt:先校验必填字段,按 language 加载模板,再 str.format_map 填充。
 
     prompt_version(可选):覆盖 PROMPT_VERSIONS[module] 的当前值,按**指定
-    版本**取模板。翻译防伪的 v1 上游链重建用(api/interpret/translate_chain.py)——上游缓存行
+    版本**取模板。翻译防伪的 v1 上游链重建用(api/interpret/server_context.py)——上游缓存行
     可能落在早于当前版本的键下,须按行自身存储的版本重渲染才能逐字复原其
     prompt_hash;默认 None = 当前版本(全部既有调用方行为不变)。
 
@@ -398,8 +406,8 @@ def render_prompt(
     # API 层,直调本函数的调用方(evalkit / 翻译防伪链重建)渲染出的 prompt 会与线上字节
     # 不一致。幂等;API 层(_prepare_prompt_and_key)先规范化后校验的既有次序不变(长度校验看
     # canonical 形态),此处二次应用是无害 no-op;浅拷贝防污染调用方 dict。
-    if module in V1_MODULES:
-        context = canonicalize_v1_chain_fields(module, context)
+    if module in CHAPTER_MODULES:
+        context = canonicalize_chain_fields(module, context)
     validate_context(module, context)
     # 合盘名字注入:name_a/name_b 是**可选扩展字段**,不进 REQUIRED_FIELDS;缺失时 setdefault
     # 兜底 "A"/"B",保证模板的 {name_a}/{name_b} 占位符总能渲染(不兜底 → _StrictFormatDict

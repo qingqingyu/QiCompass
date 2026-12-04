@@ -232,10 +232,8 @@ struct DeepAnalysisView: View {
                 vm.state = .chartFailed(.generic(message: String(localized: "命盘存档读取失败，请重新排盘")))
                 return
             }
-            // 老盘自动重签·加载期入口已删(2026-10-10:「有入参却缺 token」
-            // 的快照不存在,ensure 重签分支不可达):直接 decode 进页;token
-            // 失效由生成链 403 摄入点静默重签(DeepAnalysisViewModel
-            // .recoverFromContextTokenExpiry),重签不可用走既有「重新排盘」出口
+            // 直接 decode 进页;存档缺出生信息原料(D4 B1,老快照)由生成链 /
+            // 翻译链落「重新排盘」出口
             let response = try env.chartSnapshotStore.decodeResponse(from: snapshot)
             vm.loadArchivedChart(response: response, request: snapshot.archivedDisplayRequest)
         } catch {

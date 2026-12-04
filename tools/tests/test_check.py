@@ -33,11 +33,11 @@ class SelectCheckTest(unittest.TestCase):
         self.assertNotIn("backend-tests", ids)
         self.assertIn("evalkit-dry", ids)  # backend/evalkit/** 仍触发评测机冒烟
 
-    def test_prompt_builder_swift_selects_prompt_sync_and_binding(self):
+    def test_context_assembler_selects_prompt_sync(self):
         ids = check_mod.select_check_ids(
-            ["ios/QiCompass/QiCompass/Services/PromptContextBuilder.swift"], check_mod.CHECKS)
+            ["backend/app/context_assembler.py"], check_mod.CHECKS)
         self.assertIn("prompt-sync", ids)
-        self.assertIn("context-binding", ids)
+        self.assertIn("context-assembly", ids)
 
     def test_always_checks_always_selected(self):
         ids = check_mod.select_check_ids([], check_mod.CHECKS)
@@ -137,11 +137,11 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site-og-fonts", ids)
         self.assertIn("term-sync", ids)
 
-    def test_interpret_package_triggers_context_binding(self):
+    def test_interpret_package_triggers_context_assembly(self):
         ids = check_mod.select_check_ids(
             ["backend/app/api/interpret/routes.py", "backend/app/api/interpret/quota.py"],
             check_mod.CHECKS)
-        self.assertIn("context-binding", ids)
+        self.assertIn("context-assembly", ids)
         self.assertIn("backend-tests", ids)
 
     def test_editing_a_checker_script_runs_that_checker(self):

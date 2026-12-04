@@ -6,8 +6,6 @@ import XCTest
 /// 覆盖:
 /// - `ChartPayloadDTO.compatibilityPayload`:luck_pillars + calc_rule_snapshot
 ///   必须随 payload 下发(「无运」根因:此前复用 daily 构造器两字段恒 nil)
-/// - `PromptContextBuilder.buildCompatibility`:name_a/name_b 进 context,
-///   synced 表用名字而非 A/B 代号
 /// - `CompatibilityChapterText.parse`:第X章/Chapter N 标题行解析 +
 ///   老散文本容错(nil 退整段)
 final class CompatibilityNamesAndChaptersTests: XCTestCase {
@@ -85,35 +83,6 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
     }
 
     // MARK: - buildCompatibility 名字注入
-
-    func test_buildCompatibility_名字进context_流年表去AB代号() throws {
-        let chartA = PromptContextBuilder.chartContext(
-            from: makeBaziResponse(), gender: "male", cityDisplay: "北京")
-        let chartB = PromptContextBuilder.chartContext(
-            from: makeBaziResponse(), gender: "female", cityDisplay: "上海")
-        let synced = [
-            SyncedFortuneDTO(year: 2027, personA: "乙亥运 丁未年", personB: "丁卯运 丁未年", sync: "同步走强"),
-        ]
-
-        let context = PromptContextBuilder.buildCompatibility(
-            contextLabel: "通用",
-            chartA: chartA, chartB: chartB,
-            assessment: QualitativeAssessmentDTO(
-                fiveElements: "互补佳", dayMasterRelation: "相生",
-                zodiacMatch: "六合", branchHarmony: "多合少冲"),
-            syncedFortune: synced,
-            nameA: "你", nameB: "小林"
-        )
-
-        XCTAssertEqual(context["name_a"]?.value as? String, "你")
-        XCTAssertEqual(context["name_b"]?.value as? String, "小林")
-
-        let table = try XCTUnwrap(context["synced_fortune_table"]?.value as? String)
-        XCTAssertTrue(table.contains("你「乙亥运 丁未年」"), "流年表 A 侧用称呼，实际:\(table)")
-        XCTAssertTrue(table.contains("小林「丁卯运 丁未年」"), "流年表 B 侧用称呼")
-        XCTAssertFalse(table.contains("A「"), "不得残留 A 代号")
-        XCTAssertFalse(table.contains("B「"), "不得残留 B 代号")
-    }
 
     // MARK: - 章节标题行解析
 

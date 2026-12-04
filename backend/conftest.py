@@ -11,64 +11,34 @@ from datetime import datetime, timedelta, timezone
 # app.config 模块加载时校验缺失会启动失败)
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-fixed-for-pytest-do-not-use-in-prod")
 # 2026-10-07:Mock Apple 默认放行(测试环境;生产缺 env = 锁定 503,
-# 见 entitlement/protocol.py);context_token 密钥从 JWT_SECRET_KEY 派生
+# 见 entitlement/protocol.py)
 os.environ.setdefault("QICOMPASS_ALLOW_MOCK_APPLE", "1")
 
 import pytest  # noqa: E402
 
 
-async def _auto_context_token_hook(request) -> None:
-    """测试自动签发钩子(2026-10-07 P0 收口配套,**仅测试环境**)。
+async def _legacy_birth_hook(request) -> None:
+    """旧 context 形态请求垫片(仅测试环境,见 tests/fixtures/legacy_birth.py)。
 
-    对 POST /api/interpret(+/translate、/api/bazi/compatibility、
-    /api/bazi/daily-fortune)缺 context_token 的请求体自动补一枚按其
-    context/payload 签发的合法 token——等价「合法客户端存档回传」,
-    存量行为测试无需逐处改造。已显式携带 token 的请求不动(安全测试
-    传伪造/篡改 token 不受影响);**缺 token 的 403 行为测试须用
-    raw_interpret_client**(无本钩子)。AsyncClient 的 request 钩子须为
-    async callable。
+    D4 B1 S4 起生产代码只有 birth 路径;存量用合成 content_hash + 手写 context 的
+    行为测试经本钩子改写成 birth 形态过 schema,组装结果取登记的 context。
+    已是 birth 形态的请求不动。AsyncClient 的 request 钩子须为 async callable。
     """
     try:
         body = json.loads(request.content.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return
-    if not isinstance(body, dict) or "context_token" in body:
+    if not isinstance(body, dict):
         return
-    from tests.fixtures.context_token_helper import (
-        payload_token_for, token_for_context,
-    )
+    from tests.fixtures import legacy_birth
+
     path = request.url.path
-    try:
-        if path in ("/api/interpret", "/api/interpret/translate"):
-            if "module" not in body or "context" not in body:
-                return
-            td = body.get("target_date")
-            body["context_token"] = token_for_context(
-                content_hash=body["content_hash"], module=body["module"],
-                context=body["context"],
-                target_date_iso=(
-                    td if isinstance(td, str) else td.isoformat()
-                ) if td else None)
-        elif path == "/api/bazi/compatibility":
-            if "chart_payload_a" not in body or "context_token_a" in body:
-                return
-            body["context_token_a"] = payload_token_for(
-                content_hash=body["person_a_hash"],
-                chart_payload=body["chart_payload_a"])
-            if body.get("person_b_hash") and body.get("chart_payload_b"):
-                body["context_token_b"] = payload_token_for(
-                    content_hash=body["person_b_hash"],
-                    chart_payload=body["chart_payload_b"])
-        elif path == "/api/bazi/daily-fortune":
-            if "chart_payload" not in body:
-                return
-            body["context_token"] = payload_token_for(
-                content_hash=body["chart_hash"],
-                chart_payload=body["chart_payload"])
-        else:
-            return
-    except (KeyError, ValueError, json.JSONDecodeError):
-        return  # 缺关键要素的请求留给端点按原语义报错(422 等)
+    if path in ("/api/interpret", "/api/interpret/translate"):
+        legacy_birth.rewrite_interpret_body(body)
+    elif path == "/api/bazi/daily-ask":
+        legacy_birth.rewrite_daily_ask_body(body)
+    else:
+        return
     from httpx._content import ByteStream
     request._content = json.dumps(body).encode("utf-8")
     request.stream = ByteStream(request._content)
@@ -146,7 +116,8 @@ def _isolated_free_quota_store(tmp_free_quota_store):
     """autouse:免费配额 store 全测试隔离(2026-10-07 review 轮发现)。
 
     裸 AsyncClient 测试(test_interpret_cache / test_interpret_prompt_version
-    等自建 client)不经 interpret_client / raw_interpret_client fixture——
+    等自建 client)不经 interpret_client fixture(请求体改写须自带 `_legacy_birth_hook`
+    请求钩子;autouse 的垫片本体已装)——
     若不在此兜底替换,免费 module 请求会打到模块级默认 store
     (data/qicompass.db):计数跨运行累积,当天满 30 后这些测试全量假红
     429,且污染 dev DB。autouse 保证无论测试用哪种 client 都不落真实库;
@@ -158,6 +129,17 @@ def _isolated_free_quota_store(tmp_free_quota_store):
     app.state.free_quota_store = tmp_free_quota_store
     yield
     app.state.free_quota_store = saved
+
+
+@pytest.fixture(autouse=True)
+def _legacy_birth_shim(monkeypatch):
+    """autouse:装旧 context 形态垫片(tests/fixtures/legacy_birth.py)。
+
+    只对「登记过的 (content_hash, module)」生效,birth 路径测试零感知;
+    自建 client 的测试(不经 interpret_client)也能用 legacy 形态。
+    """
+    from tests.fixtures import legacy_birth
+    legacy_birth.install(monkeypatch)
 
 
 @pytest.fixture
@@ -193,45 +175,8 @@ async def interpret_client(mock_ai_client, tmp_cache, tmp_entitlement_store,
     try:
         async with AsyncClient(transport=ASGITransport(app=app),
                                base_url="http://test",
-                               event_hooks={"request": [_auto_context_token_hook]}
+                               event_hooks={"request": [_legacy_birth_hook]}
                                ) as ac:
-            yield ac
-    finally:
-        app.state.cache = saved_cache
-        app.state.ai_client = saved_ai
-        app.state.entitlement_store = saved_entitlement
-        app.state.llm_singleflight = saved_sf
-        app.state.free_quota_store = saved_quota
-
-
-@pytest.fixture
-async def raw_interpret_client(mock_ai_client, tmp_cache,
-                               tmp_entitlement_store, tmp_free_quota_store):
-    """无自动签发钩子的 interpret client(安全测试专用:缺 token / 伪 token 行为)。
-
-    与 interpret_client 同构(app.state 全替换),唯一差别:请求体缺
-    context_token 不自动补——用于断言 403 CONTEXT_TOKEN_REQUIRED /
-    CONTEXT_TOKEN_INVALID 的真实攻击面。
-    """
-    from httpx import ASGITransport, AsyncClient
-    from app.main import app
-
-    saved_cache = getattr(app.state, "cache", None)
-    saved_ai = getattr(app.state, "ai_client", None)
-    saved_entitlement = getattr(app.state, "entitlement_store", None)
-    saved_sf = getattr(app.state, "llm_singleflight", None)
-    saved_quota = getattr(app.state, "free_quota_store", None)
-
-    from app.ai.singleflight import SingleflightCoalescer
-    app.state.cache = tmp_cache
-    app.state.ai_client = mock_ai_client
-    app.state.entitlement_store = tmp_entitlement_store
-    app.state.llm_singleflight = SingleflightCoalescer()
-    app.state.free_quota_store = tmp_free_quota_store
-
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app),
-                               base_url="http://test") as ac:
             yield ac
     finally:
         app.state.cache = saved_cache

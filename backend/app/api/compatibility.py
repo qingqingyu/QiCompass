@@ -17,18 +17,8 @@ from typing import NoReturn
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
-from ..context_assembler import compat_bound_fields, payload_fields
-from ..context_binding import (
-    build_chart_tokens,
-    issue_token,
-    verify_payload_against_chart,
-)
 from ..engine.compatibility import compute_compatibility
-from ..errors import (
-    BaziError,
-    ContextTokenRequiredError,
-    InvalidInputError,
-)
+from ..errors import BaziError, InvalidInputError
 from ..models.compatibility import CompatibilityRequest, CompatibilityResponse
 
 router = APIRouter()
@@ -52,29 +42,9 @@ async def compatibility(
     }
     logger.info("compatibility.start %s", input_log)
 
-    # 2026-10-07 P0 收口:per-chart token 对账先行(伪造 payload 不进引擎)。
-    # chart_payload 与 hash 单向不可逆,服务端无法复算——token 是唯一锚;
-    # schema 层可选(单测直接构造模型),端点显式强制。
-    # ContextToken*Error 由全局 handler 接管(403)。
-    if not req.context_token_a:
-        raise ContextTokenRequiredError(
-            "合盘请求须携带 context_token_a"
-            "(A 盘排盘响应的 context_tokens.payload)",
-            content_hash=req.person_a_hash)
-    claims_a = verify_payload_against_chart(
-        req.context_token_a,
-        chart_hash=req.person_a_hash, chart_payload=req.chart_payload_a)
-    claims_b: dict | None = None
-    if req.person_b_hash is not None:
-        if not req.context_token_b:
-            raise ContextTokenRequiredError(
-                "模式 A 合盘请求须携带 context_token_b"
-                "(B 盘排盘响应的 context_tokens.payload)",
-                content_hash=req.person_b_hash)
-        claims_b = verify_payload_against_chart(
-            req.context_token_b,
-            chart_hash=req.person_b_hash, chart_payload=req.chart_payload_b)
-
+    # D4 B1(S4 起):本端点不再对账 payload token——它只跑确定性引擎、不烧 LLM、
+    # 不涉及权益,伪造 chart_payload 只会骗到自己的定性卡片;付费解读由 /api/interpret
+    # 从两盘出生信息重算绑定,伪盘进不了 prompt。
     try:
         result = await run_in_threadpool(compute_compatibility, req=req)
     except BaziError as e:
@@ -88,24 +58,6 @@ async def compatibility(
         )
         wrapped.request_id = request_id
         _log_and_reraise(wrapped, input_log, start)
-
-    # 模式 B:B 盘服务端现排(受信源),从结果构建 claims
-    if claims_b is None:
-        b_dump = result.person_b_chart.model_dump()
-        claims_b = payload_fields(b_dump)
-        # 同源签发 B 盘 context_tokens(2026-10-07 P0 收口;分层修复后签名
-        # 收口 API 层,与 /api/bazi/calculate 同款,引擎保持纯计算)。
-        # iOS 把 person_b_chart 隐式落地为 ChartSnapshot 时存档 token——
-        # 否则该盘的深度解析/每日/合盘-as-A 全部 403 且无补签入口。
-        # 纯 CPU(镜像字段 + HMAC),留 event loop。
-        result.person_b_chart.context_tokens = build_chart_tokens(b_dump)
-
-    # 签发 compat 族 token(绑定核心字段子集;interpret/translate 验签)
-    result.context_token = issue_token(
-        content_hash=result.compatibility_hash, family="compat",
-        fields=compat_bound_fields(
-            context=req.context, claims_a=claims_a, claims_b=claims_b,
-            assessment=result.qualitative_assessment))
 
     elapsed_ms = (time.perf_counter() - start) * 1000
     logger.info(

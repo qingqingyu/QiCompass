@@ -17,7 +17,7 @@ from ...config import FREE_DAILY_LIMIT, PAID_DAILY_LIMIT, REFUND_DAILY_LIMIT
 from ...entitlement import EntitlementStore
 from ...errors import EntitlementNotFoundError, InterpretationCacheError, QuotaExceededError
 from ...models.interpret import (
-    InterpretRequest, PAID_MODULES, V1_CHILDREN_MODULES, entitlement_base_module,
+    InterpretRequest, PAID_MODULES, CHAPTERS_WITH_UPSTREAM, entitlement_base_module,
 )
 
 logger = logging.getLogger(__name__)
@@ -175,9 +175,9 @@ async def _quota_exhausted(
 ) -> bool:
     """配额 peek(只读不消费;免费/付费分档)。
 
-    翻译端点在「目标缓存 miss 之后、v1 链走查(分支×版本重渲染,CPU 最重)之前」
-    用:达限 bucket 直接 429,堵住「持 token 换链字段值 → 目标键必 miss →
-    无限重放走查烧 CPU」的放大通道(走查本身不计配额,「缓存命中即免走查」
+    翻译端点在「目标缓存 miss 之后、源链重建(逐上游行重渲染,CPU 最重)之前」
+    用:达限 bucket 直接 429,堵住「换 parent_fingerprint → 目标键必 miss →
+    无限重放链重建烧 CPU」的放大通道(链重建本身不计配额,「缓存命中即免重建」
     挡不住主动 miss)。缓存命中路径在 peek 之前返回,不受影响。
     付费同样 peek:factory 内的 PAID_DAILY_LIMIT 硬闸只界定 **LLM 烧次**,不界定
     走查重放——付费桶耗尽后持 entitlement 者换链字段值重放,每次仍跑完整走查;
@@ -277,15 +277,17 @@ async def _refund_daily_quota(
 # 退款豁免模块:分类退款(契约/截断/保真退,禁词不退)的前提是「失败属服务商侧、非
 # 用户过错」。以下模块的失败可被用户输入**故意触发**,退款 = 每日至多 REFUND_DAILY_LIMIT
 # 次免费烧 LLM 的通道(免费桶 / 付费桶同款),直接豁免:
-# - 契约失败退豁免 = 有上游链字段的 v1 模块:m1-m3/m6/m7 的链式字段是客户端序列化
-#   文本,m4 的 current_concern / m5 的 assets_summary/preference 是自由文本用户输入
-#   ——同一注入向量(「忽略 JSON 格式要求」),tier 无关。截断不在此列——截断在 provider
+# - 契约失败退豁免 = 有上游链字段的 v1 模块:m4 的 current_concern / m5 的
+#   assets_summary/preference 是自由文本用户输入(「忽略 JSON 格式要求」注入向量);
+#   m1-m3/m6/m7 的链式字段自 D4 B1(2026-12-04)起取自后端自己的缓存行、不再由客户端
+#   序列化提交——注入面前已收窄,豁免**保留**(口径保守不放宽,不因本批改动退款行为)。
+#   tier 无关。截断不在此列——截断在 provider
 #   client 层已显式报错(stop_reason=max_tokens),走 provider 异常退款路径。
-# - 翻译保真失败退豁免 = 合盘模块:name_a/name_b 是用户输入、不在 token 绑定集,取
+# - 翻译保真失败退豁免 = 合盘模块:name_a/name_b 是用户输入、不参与盘身绑定,取
 #   中文常用单字(如「的」)时 zh→en 翻译保真校验**必定**失败(该字在 zh 原文作为
 #   语法粒子必然出现,en 译文必然不含此汉字);付费盘称呼同样客户端可控。
-# m0_structure / daily_fortune 的 context 全部服务端确定性派生(chart 由 token 绑定+
-# 根行核验、日期固定格式),契约/保真失败不可注入触发,退款保留。
-_REFUND_CONTRACT_EXEMPT_MODULES: Final[frozenset[str]] = V1_CHILDREN_MODULES
+# m0_structure / daily_fortune 的 context 全部服务端确定性派生(盘由 hash 对账绑定、
+# 日期固定格式),契约/保真失败不可注入触发,退款保留。
+_REFUND_CONTRACT_EXEMPT_MODULES: Final[frozenset[str]] = CHAPTERS_WITH_UPSTREAM
 
 _REFUND_FIDELITY_EXEMPT_MODULES: Final[frozenset[str]] = COMPATIBILITY_MODULES

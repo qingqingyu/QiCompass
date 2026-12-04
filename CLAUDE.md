@@ -13,7 +13,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `i18n-implementation-plan.md` — i18n 战略与执行决策(2026-08-12,v1 中英)
 - `i18n-zh-hant-plan.md` — 繁体 + App 内语言切换方案(2026-09-07,D1-D10 决策 + S1-S7 slice,修订 08-12 plan 两项;10-01 增补 D9 单一语言开关 + D10 切语言翻译原文)
 - `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
-- `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;S1 组装器 `backend/app/context_assembler.py` + S2 端点双轨 `backend/app/api/interpret/server_context.py` + S3 iOS 切 birth 路径已落地(开关 `QICOMPASS_CONTEXT_ASSEMBLY`,默认 both),S4 拆旧路径(含 D5 改名)/ S5 文档待做;实施记录见该文档 §6)
+- `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;S1 组装器 `backend/app/context_assembler.py`、S2 `backend/app/api/interpret/server_context.py`、S3 iOS 切 birth、S4 拆旧路径(含 D5 `v1_` → `chapter_` 改名,2026-12-04)已落地——**birth 是唯一路径,context_token 机制整体删除**;S5 文档收口;实施记录见该文档 §6)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 图标与品牌印「观」/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
 
@@ -43,11 +43,11 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **神煞**：20 个固定清单（11 吉 + 9 凶），《三命通会》单一来源，自写查表（库不给）
 - **从格检测**：3-4 条 if 检测特征（专旺：日主同气 ≥6/8；从格：日主孤立 + 某行 ≥5/8），命中输出 `day_master_strength="special_pattern"`，喜忌留空，LLM 诚实告知
 
-### prompt 三边一致性（2026-08-14 拍板）
+### prompt 一致性（2026-08-14 拍板；2026-12-04 D4 B1 S4 改单边）
 
-- prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`，该目录 36 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者；但**上下文字段映射**有三份实现（backend `REQUIRED_FIELDS` / iOS `PromptContextBuilder*.swift` / promo `context_builder.py`），v1 module 清单也是三处各写
-- **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处，v1 module 清单从它派生）、iOS `PromptContextBuilder*.swift` / `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
-- 校验内容：三模块 REQUIRED ⊆ builder keys（iOS 静态提取，promo 运行时调 builder）+ v1 module ID 三边相等；promo 缺失（CI 场景）自动 SKIP
+- prompt 文本单一事实源在 backend 的三语模板文件 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{version}.md`（`app/ai/prompts.py` 只存 `PROMPT_VERSIONS` / `REQUIRED_FIELDS` 与渲染逻辑，无内联副本；目录规则见 `backend/app/ai/prompts/README.md`，版本历史见同目录 `CHANGELOG.md`），iOS 与 promo-site（`tmp/promo-site/`，该目录 36 个文件已被 git 跟踪，`tmp/` 其余仍被 gitignore；里面新建文件须 `git add -f`）都只是消费者。**上下文字段只有一份实现**：backend `context_assembler.py`（iOS 自 S4 起不再组装 context，`PromptContextBuilder*.swift` 已删）；章节模块（M0–M7，注册表 `family="chapter"`）清单在 backend 与 iOS 各写一遍
+- **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处）、`app/context_assembler.py`（组装器输出键）、iOS `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
+- 校验内容：① 合盘 / 每日 REQUIRED ⊆ 组装器运行时输出键，并与 promo builder 输出键比对；② 章节模块 ID 集合 backend = iOS = promo；③ v1 链式字段 REQUIRED 减固定集 = iOS `requiredChainFields`；promo 缺失（CI 场景）自动 SKIP
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
 
 ### 城市数据库守护栏（2026-08-15，城市搜索 S06）
@@ -107,14 +107,15 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 门(生成侧)与 prompt 版本(展示侧)互补不可互替:prompt bump 盖不住「重算在飞窗口」的生成侧毒化(旧标签照样能写进新版本键的缓存),`engineRuleBecameFresh` 门保留
 - 「hash 掺规则版本」方案已两轮驳回(entitlement/缓存键孤儿化,见 `backend/app/engine/compatibility.py::compute_compatibility_hash` 注释)
 
-### context_token 绑定守护栏（2026-10-07，P0 安全收口）
+### 服务端组装 · hash 即绑定守护栏（2026-12-04，D4 B1 S4 收口；取代 2026-10-07 的 context_token 守护栏）
 
-- **背景**（已 PoC 实证）：interpret/translate 权限只认 `(content_hash, module, user_local_id)`，context 从不与 hash 对账 → 买一次盘即可给任意命盘生成付费内容；翻译端点同理可把伪造原文投进受害者目标语言共享缓存键。收口 = 排盘端点签发自包含签名 token（四族：`v1`/`payload`/`compat`/`daily`；`deep` 族已随遗留模块删除 TASK-30.6），interpret/translate 一刀切验签（免费+付费），合盘/每日端点先做 per-chart `payload` token 对账再签发
-- **强制**：动了以下任一，必须跑 `cd backend && python3 ../tools/backend_python.py -- -m pytest tests/test_context_binding.py tests/test_context_assembler.py tests/test_interpret_server_context.py` 全绿才算完成（`backend_python.py` 自动定位 backend venv 并透传执行，macOS 自动带架构前缀；也可直接 `python3 tools/check.py`，见 30.3）——backend `app/context_binding.py`（签发/验签）、`app/context_assembler.py`（格式化镜像单一实现 + D4 B1 服务端组装器）、`app/api/interpret/`（路由包；验签在 `routes.py`，配额闸位在 `quota.py`，birth 路径的链字段选行与翻译源键核验在 `server_context.py`）、`app/api/{bazi,compatibility,daily_fortune}.py`（签发点）、`app/models/interpret.py` 的 `context_source_exclusive`、iOS `PromptContextBuilder*.swift`（**绑定字段的格式化口径——join/占位/查表规则与 `compat_bound_fields`/`daily_bound_fields` 镜像逐条对应，改一侧必改另一侧**）、iOS `CompatibilityViewModel.cityDisplay`（合盘 `city_a/b` 的 iOS 侧事实源）、`BaziDTOs.swift` 的 `contextToken(forModule:)` 族映射
-- **D4 B1 双轨期（2026-12-03，S2 + S3 已落地）**：`/api/interpret` 与 `/translate` 在客户端组装（`context` + `context_token`）之外接受 `birth` 服务端组装路径（模式开关 `QICOMPASS_CONTEXT_ASSEMBLY=both|client|server`，默认 both）。**iOS 自 S3 起深度 / 合盘 / 每日的 interpret 与 translate 只发 `birth`（+ `parent_fingerprint` 链提示），不再组装 context、不再带 token**——部署耦合：后端开关须为 both 或 server（client 会让新客户端三族解读 / 翻译 422）；409 STALE_SOURCE = 服务端找不到本链上游缓存行，iOS 上游章从 M0 重起链（每条用户发起的链一次，回炉章本地不扣次）。`PromptContextBuilder.chartContext / buildCompatibility` 与 `BaziDTOs.contextToken(forModule:)`、重签机制在生产路径已无调用方，但 `buildCompatibility` 仍被 `tools/check_prompt_sync.py` ① 静态提取——须随 S4 删 token 机制与改写该检查同批删除。硬约束三条，均有测试锁：①默认模式下旧客户端路径行为逐字节不变（`test_translate_calls_entitlement_once` 等旧路径锚）；②同一盘两路必须渲染出**逐字节相同的 prompt / 同一缓存键**——`tests/fixtures/ios_context_mirror.py` 是手写 iOS 镜像（不 import 组装器），`test_compat_prompt_bytes_equal_ios_assembly` / `test_daily_prompt_bytes_equal_ios_assembly` 锁三语；③birth 路径客户端发什么都进不了 prompt：hash 不符 422、链字段只取**目标语言**同 content_hash 的缓存行且非 M0 上游行须能由「已核验上游字段 + 盘」重渲染对键（旧路径写入的注入行不被选中）、翻译按源语言组装源上下文做完整源键精确核验（`test_injected_chain_row_from_legacy_path_is_not_selected` / `test_translate_birth_path_rejects_same_text_on_injected_key` / `..._m4_cross_input_blocked`）。合盘 `city` 展示串 iOS 侧是「半球词 + `%.2f` 经度」且随语言本地化，服务端在产地选词（`_city_display`），`translate_context` 对 city 不翻译
-- 镜像 parity 由 `test_v1_token_parity_with_ios_style_chart_json` 锁定（测试内**独立**第二实现，不 import 镜像函数；deep 族 parity 已随遗留模块删除 TASK-30.6）；iOS 真机走查含「老快照无 token → 403 → 重新排盘恢复」路径
-- token secret 从 `JWT_SECRET_KEY` HMAC 域分隔派生（轮换 JWT 密钥 = 同时轮换 token，老 token 全 403，重排盘即恢复，无孤儿化）；`QICOMPASS_ALLOW_MOCK_APPLE` / `QICOMPASS_FREE_DAILY_LIMIT` 见 `backend/.env.example`
-- 免费滥用护栏：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，付费豁免缓存命中不计）
+- **背景**：context_token 是「客户端组装 context」时代的防伪配套（买一次盘给任意命盘生成付费内容 / 伪造原文投毒共享缓存键）。D4 B1 起客户端只发出生信息，服务端重算命盘并核对 `content_hash`——**hash 即绑定**，签发 / 验签 / 重签 / 双轨开关整体删除（`context_binding.py`、`translate_chain.py`、`CONTEXT_ASSEMBLY_MODE`、iOS 重签机制与 token 字段）
+- **强制**：动了以下任一，必须 `python3 tools/check.py` 的 `context-assembly` 项全绿才算完成（= `tests/test_context_assembler.py` + `tests/test_interpret_server_context.py` + `tests/test_translate_birth_chain.py` 链翻译真实流程）——backend `app/context_assembler.py`、`app/api/interpret/`（路由包；birth 路径的链字段选行与翻译源链重建在 `server_context.py`）、`app/api/{bazi,compatibility,daily_fortune,daily_ask}.py`（排盘 / 合盘 / 每日端点只跑确定性引擎、不再对账 token——伪 chart_payload 只骗到自己的定性卡片，付费解读一律从出生信息重算）、`app/module_registry.py`、`app/models/interpret.py`（`birth_shape_check`）、`backend/tests/fixtures/ios_context_mirror.py`（parity 测试的手写 iOS 镜像，不 import 组装器；iOS 侧组装代码已删，合盘 `city_a/b` 半球词等展示串的 iOS 口径只保留在这份镜像里）
+- **硬约束，均有测试锁**：①客户端发什么都进不了 prompt——hash 不符 422；链字段只取**目标语言**同 content_hash 的缓存行，非 M0 上游行须能由「已核验上游字段 + 盘」按行自身版本重渲染对键（注入键上的行不被选中）；上游行**产出不全**（缺本次走查需要的链字段——v1 输出契约只保证「JSON 对象」，拦不住缺 key）或字段超 `validate_context` 长度上限的，**整行**剪枝 → 409 重生成（不放行成 422，422 不是「让手机重生成」的信号）；②同一张盘服务端组装与手写 iOS 镜像渲染出逐字节相同的 prompt / 同一缓存键（`test_compat_prompt_bytes_equal_ios_assembly` / `test_daily_prompt_bytes_equal_ios_assembly` 锁三语）；③翻译原文防伪 = 按**源语言**重建源链后做完整源键精确核验（prompt_hash / parent_hash / user_input_hash 三维全比）——M0 译文的结构指纹是译后文本，源链的根从源语言 M0 行枚举（`_source_chain_fingerprints`，新→旧、封顶 `_MAX_SOURCE_ROOTS=16` 并留痕——防「反复重生成 M0 攒根 → 每次翻译把全部根各重建一遍」的 CPU 放大），请求回传的目标语言指纹只用于目标侧组装；注入键上的行 / M4-M5 换输入生成的行都译不进真实链
+- **409 STALE_SOURCE = 让手机重生成**（D4b）：目标语言上游行缺失、中段换模型重生的变体分叉（每级只取最新合规行，不回溯——旧客户端路径的链回溯与渲染预算已随路径退役）、chart 逐年漂移后旧链行对不上键，都 409；iOS 上游章从 M0 重起链（每条用户发起的链一次，回炉章本地不扣次）
+- 合盘 `city` 展示串 iOS 侧是「半球词 + `%.2f` 经度」且随语言本地化，服务端在产地选词（`_city_display`），`translate_context` 对 city 不翻译；时辰未知盘（含日柱歧义盘）不可用于合盘（422）；每日端点 `daily_fortune` 与问事 `daily_ask` 都从出生信息重算（`daily_context` 同一份）
+- 免费滥用护栏不变：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 / 付费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，缓存命中不计）；存量用合成 hash 的行为测试经 `tests/fixtures/legacy_birth.py` 垫片改写成 birth 形态过 schema（仅测试环境）
+- 合盘 `name_a` / `name_b` 后端 schema `max_length=40`，iOS 别名无上限——超长别名会 422（待拍板：后端放宽 / iOS 限输入 / 发送前截断）
 
 ### SwiftData
 
@@ -151,7 +152,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 当前阶段(2026-12)
 
-- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1621 用例、iOS QiCompassTests 876 用例。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1639 用例、iOS QiCompassTests 862 用例(2026-12-04 S4 后)。
 - 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。

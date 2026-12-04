@@ -19,7 +19,6 @@ import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import Request
@@ -622,11 +621,11 @@ class TestTranslateContext:
         assert result["unfavorable_elements"] == "Metal Water"
 
     def test_en_element_list_wire_format_with_separator(self):
-        """en 翻译真实 wire 格式喜忌列表(iOS 用 ", " join,非连写)。
+        """en 翻译真实 wire 格式喜忌列表(", " join,非连写)。
 
         回归锚点:旧实现对 "木, 水" 整体判 _TRANSLATION_FAILED → en prompt
-        静默留中文;夹具必须覆盖带分隔符格式(PromptContextBuilder.swift:79
-        `favorableElements.joined(separator: ", ")`)。
+        静默留中文;夹具必须覆盖带分隔符格式(context_assembler 的喜忌格式化,
+        沿用原 iOS `favorableElements.joined(separator: ", ")` 口径)。
         """
         ctx = {"favorable_elements": "木, 水", "unfavorable_elements": "土、金"}
         result = translate_context(ctx, "en", "daily_fortune")
@@ -771,48 +770,27 @@ class TestDailyRealWireShapes:
     def test_mirror_output_translates_for_all_languages(self):
         """绑定镜像真实输出喂翻译层,三语全通过(防 wire 形态再次漂移)。
 
-        用真实引擎排盘 + 真实今日运势,取 context_assembler.daily_bound_fields
+        用真实引擎排盘 + 真实今日运势,取 context_assembler.daily_engine_fields
         (= iOS buildDailyFortune 的绑定镜像)的输出直接喂 translate_context。
         F1 修复前,en/zh-hant 在 day_master_element 处必抛 KeyError。
         """
         from datetime import date as _date
 
-        from app.context_assembler import daily_bound_fields
-        from app.context_binding import build_chart_tokens, verify_token
-        from app.engine.bazi_engine import BaziEngine
-        from app.engine.daily_fortune import compute_daily_fortune
-        from app.models.daily_fortune import ChartPayload, PillarRef
+        from app.context_assembler import compute_chart, daily_context
+        from app.models.bazi import BaziCalculateRequest
 
-        birth = datetime(1990, 5, 15, 10, 30,
-                          tzinfo=ZoneInfo("Asia/Shanghai"))
-        result = BaziEngine().calculate(
-            birth=birth, gender="male", longitude=121.47,
-            zi_hour_rule="zi_next_day", birth_timezone="Asia/Shanghai")
-        payload = ChartPayload(
-            day_master=result["pillars"]["day"]["gan"],
-            day_master_element=result["pillars"]["day"]["gan_element"],
-            day_master_strength=result["day_master_strength"],
-            favorable_elements=result["favorable_elements"],
-            unfavorable_elements=result["unfavorable_elements"],
-            four_pillars={
-                pos: PillarRef(gan=p["gan"], zhi=p["zhi"])
-                for pos, p in result["pillars"].items()})
-        claims = verify_token(
-            build_chart_tokens(result)["payload"],
-            content_hash=result["content_hash"], family="payload")["fields"]
+        result = compute_chart(BaziCalculateRequest(
+            birth_datetime=datetime(1990, 5, 15, 10, 30), timezone="Asia/Shanghai",
+            gender="male", longitude=121.47, latitude=31.23,
+            zi_hour_rule="zi_next_day", hour_known=True))
 
-        # 多取几天覆盖 day_chong 的裸地支与拼接串两种命中形态
-        # (确定性引擎:两选日实测 11-23 裸「未」/ 12-04 拼接「午(冲年支午)」;
-        # 断言钉住覆盖不丢——历法/选日漂移让某形态消失时,此测试要重审选日)
+        # 取两天覆盖 day_chong 的裸地支与拼接串两种命中形态(确定性引擎:实测
+        # 11-23 裸「未」/ 12-04 拼接「午(冲年支午)」;历法/选日漂移让某形态消失时,
+        # 此测试要重审选日)
         chong_forms = set()
         for target in (_date(2026, 11, 23), _date(2026, 12, 4)):
-            fortune = compute_daily_fortune(
-                chart_hash=result["content_hash"],
-                target_date=target, chart_payload=payload)
-            fields = daily_bound_fields(
-                claims=claims, response=fortune,
-                target_date_iso=target.isoformat())
-            # 断言 wire 形态假设仍然成立(镜像变了此测试要跟着重审)
+            fields = daily_context(result=result, target_date=target)
+        # 断言 wire 形态假设仍然成立(镜像变了此测试要跟着重审)
             assert fields["day_master_element"] in (
                 "wood", "fire", "earth", "metal", "water")
             raw_chong = fields["day_chong"]

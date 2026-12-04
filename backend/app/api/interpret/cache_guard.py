@@ -16,7 +16,7 @@ from ...ai.cache_key import CacheKey
 from ...ai.forbidden_words import scan as scan_forbidden_words
 from ...errors import AIProviderError, InterpretationCacheError, InterpretationForbiddenError
 
-from .output_contracts import _validate_daily_fortune_json, _validate_v1_module_json
+from .output_contracts import _validate_daily_fortune_json, _validate_chapter_json
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ async def _load_validated_cache_row(
     # v1 JSON 契约自愈 + daily 五键自愈:坏行删除后落穿重新生成
     # (纵深防御,详见 /api/interpret 步骤 3 注释)
     try:
-        _validate_v1_module_json(module, cached_row["interpretation"])
+        _validate_chapter_json(module, cached_row["interpretation"])
         _validate_daily_fortune_json(module, cached_row["interpretation"])
     except AIProviderError as e:
         elapsed_ms = (time.perf_counter() - start) * 1000

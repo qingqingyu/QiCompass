@@ -35,8 +35,7 @@ struct LiveDailyAskAnswerer: DailyAskAnswering {
         }
         let request = DailyAskRequest(
             contentHash: context.contentHash,
-            context: context.context,
-            contextToken: context.contextToken,
+            birth: context.birth,
             targetDate: context.targetDate,
             userLocalId: UserIdentity.userLocalId,
             question: clampedQuestion,
@@ -59,17 +58,15 @@ struct LiveDailyAskAnswerer: DailyAskAnswering {
 
 // MARK: - 请求上下文快照(make 时点组装,随 askModel 重建)
 
-/// 一次问事对话所需的全部请求上下文(命盘 + 今日 + token + 解读正文)。
+/// 一次问事对话所需的全部请求上下文(出生信息 + 今日 + 解读正文)。
 /// 值快照而非 provider 闭包:pristine 重建语义(syncAskModel)下,解读态
 /// 变化即换新快照;开口后对话保留 = 旧快照随行——作答须与用户开口时所见
 /// 一致,追新反而错位。
 struct DailyAskContext: Sendable {
     let contentHash: String
-    /// daily_fortune 同契约 17 字段(PromptContextBuilder.buildDailyFortune 产出,
-    /// 核心字段须与 context_token 绑定集一致)
-    let context: [String: AnyCodableJSON]
-    /// daily 族 token(daily-fortune 响应签发,当日有效)
-    let contextToken: String
+    /// 本命盘出生信息(D4 B1:盘面上下文由服务端重算组装,与 daily_fortune
+    /// 解读请求同一份;重算 hash 须等于 content_hash)
+    let birth: BaziCalculateRequest
     let targetDate: Date
     /// 回传客户端已渲染的五段解读正文(≤4096,构造时已 clamp)
     let dailyInterpretation: String
@@ -81,7 +78,7 @@ struct DailyAskContext: Sendable {
     ///   同款重连(= 降级态屏上正文)
     /// - offlineLegacy(v3 散文):parse nil → 原文透传(散文没有五段可拆)
     /// - 其余未就绪态(idle/fetching/failed/lockedPaid/dailyLimitReached/
-    ///   contextTokenExpired):引擎模板同款重连(降级态屏上渲染的就是它)
+    ///   birthInfoUnavailable):引擎模板同款重连(降级态屏上渲染的就是它)
     /// - 统一 prefix(4096) clamp + 日志(服务端 max_length=4096)
     static func interpretationText(for state: InterpretState, relation: String) -> String {
         let joined: String
@@ -98,7 +95,7 @@ struct DailyAskContext: Sendable {
             } else {
                 joined = text  // v3 散文快照:原文即屏上正文
             }
-        case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .contextTokenExpired:
+        case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable:
             joined = Self.joined(EngineReadingTemplates.insight(for: relation))
         }
         guard joined.count > 4096 else { return joined }

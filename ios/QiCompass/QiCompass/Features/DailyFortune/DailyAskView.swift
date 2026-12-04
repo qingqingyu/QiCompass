@@ -18,9 +18,9 @@ import SwiftUI
 /// 确定性三表(与本页宜忌词条/解读降级同哲学:AI 缺的由引擎产物补,不跳形态)。
 ///
 /// **作答链路**(S4c 已接):`LiveDailyAskAnswerer` 真调 `POST /api/bazi/daily-ask`
-/// (上下文快照 DailyAskContext 由宿主 syncAskModel 组装,含 daily 族
-/// context_token);`ServicePendingAskAnswerer` 保留为降级实现——上下文不可
-/// 组装(离线兜底缺 chartPayload/token)时诚实告知,不伪造 AI 回答。
+/// (上下文快照 DailyAskContext 由宿主 syncAskModel 组装,含本命盘出生信息,
+/// 盘面由服务端重算);`ServicePendingAskAnswerer` 保留为降级实现——上下文不可
+/// 组装(离线兜底缺阶段 1 / 出生信息原料)时诚实告知,不伪造 AI 回答。
 /// 作答返回的 `follow_up_suggestions` 复用 offers chip 通道点选直发;
 /// 402 ASK_CREDITS_REQUIRED → 聊天流内嵌购买卡片(拍板:不自动弹墙)。
 
@@ -41,8 +41,8 @@ enum DailyAskPresentation {
 
 // MARK: 作答服务(接缝)
 
-/// 问事作答服务。真实现 = `LiveDailyAskAnswerer`(后端问答端点 +
-/// context_token);UI/模型这侧不感知网络细节。
+/// 问事作答服务。真实现 = `LiveDailyAskAnswerer`(后端问答端点,请求带
+/// 出生信息由服务端重算盘面);UI/模型这侧不感知网络细节。
 protocol DailyAskAnswering: Sendable {
     /// - Parameter history: 对话上文(模型层已截 ≤20 轮;answerer 纵深再截)
     /// - Returns: DailyAskReply(正文 + 追问候选 + cached + 服务端余额)
@@ -240,7 +240,7 @@ final class DailyAskModel {
             clearAskRetry()
         } catch {
             // 错误显式传播 + 分型(2026-10-26 拍板:402 = 内嵌购买卡片,
-            // 不自动弹墙;context_token 过期 = 引导回今日页刷新;其余 =
+            // 不自动弹墙;出生信息缺料 = 引导重新排盘;其余 =
             // 通用失败气泡)。question 是用户私事自由文本,不标 .public
             // ——os_log 默认 .private 脱敏,对齐全仓口径。
             AppLogger.app.error(
@@ -251,9 +251,9 @@ final class DailyAskModel {
                 creditsExhausted = true
                 wallet?.apply(0)
                 clearAskRetry()
-            } else if APIError.isContextTokenError(error) {
-                messages.append(.init(role: .ai, text: L10n.DailyFortune.askReplyContextExpired))
-                persistAITurn(L10n.DailyFortune.askReplyContextExpired)
+            } else if error is ChartSnapshotStore.BirthRequestError {
+                messages.append(.init(role: .ai, text: L10n.DailyFortune.askReplyBirthUnavailable))
+                persistAITurn(L10n.DailyFortune.askReplyBirthUnavailable)
                 clearAskRetry()
             } else {
                 // 到期重发再失败:不叠气泡(见 isAutoRetry 参数注释)——
@@ -383,7 +383,7 @@ final class DailyAskModel {
         }
     }
 
-    /// AI 侧落盘(作答 / 失败 / 凭证过期气泡;402 无消息不入库——与消息流
+    /// AI 侧落盘(作答 / 失败 / 命盘信息不完整气泡;402 无消息不入库——与消息流
     /// 同口径,history 语义会话内外一致:重开回看的线就是当时的那条线)。
     private func persistAITurn(_ text: String) {
         guard let p = persistence, let record else { return }
@@ -432,7 +432,7 @@ extension DailyAskModel {
             case .offlineLegacy(let text, _):
                 // v3 散文快照 parse nil → nil 同样走确定性表
                 return DailyInsight.parse(text)?.askSuggestions
-            case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .contextTokenExpired:
+            case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable:
                 // 解读未成/不可用:确定性表兜底。穷举显式列出(对齐
                 // DailyInterpretationSection 的 switch 纪律)——未来新增带
                 // 正文的 case 在这里编译期暴露,而不是静默漏进兜底。

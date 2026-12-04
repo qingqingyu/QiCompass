@@ -182,22 +182,6 @@ final class DeepAnalysisViewModel {
     /// (expireStaleServerQuotaStates → .failed)时同步出集。内存瞬态,≤8 元素。
     private var localQuotaLimitedModules: Set<ModuleID> = []
 
-    /// 老盘 token 失效重签已尝试的盘(附八拍板②,一次/盘/会话;2026-10-10
-    /// 入口从 hydrate 起手重定位到 **403 摄入点**):生成链/翻译链任何一章
-    /// 403 → `recoverFromContextTokenExpiry` 静默重排一次;失败(离线/hash
-    /// 不一致/无原料)不再重试(防每次回前台白发排盘请求),既有「重新排盘」
-    /// 出口接管。原 hydrate 入口要求失效态先存在——冷启动密钥轮换场景
-    /// (moduleStates 全空)永远够不到,已删。
-    private var contextTokenReSignAttempted: Set<String> = []
-
-    /// 同盘在飞重签任务表(第二十轮外评 #2):第二个 403 摄入点(用户连点
-    /// 两章重试 / 生成链与翻译链并发)不得直接 nil——搭车等在飞那次的结果
-    /// 走同一收尾。VM 层闸门先于 store 层 `inFlightReSigns` 短路,store 的
-    /// 去重此处够不到,须自建。Task 非结构化,不随首个调用方取消(镜像
-    /// store 层手法,搭车者仍需结果);完成即出表(后到者由快照翻新预检
-    /// 兜住,预检读到已翻新的存档等价于搭上了结果)。
-    private var contextTokenReSignTasks: [String: Task<BaziResponse?, Never>] = [:]
-
     /// 该章重跑是否消耗本地池(2026-10-09 十七轮拍板①:付费章 m2-m7 **不扣
     /// 本地池**——本地池语义回归「免费体验配额」,付费滥用护栏由服务端
     /// paid 桶(按购买主体 500/日)承担;此前 2 盘首日购买 = 16 次 > 10 次
@@ -211,12 +195,12 @@ final class DeepAnalysisViewModel {
 
     /// 状态是否「可跑未完成」(十七轮 #1 抽出,resume 守卫与达限断链两处
     /// 共用,防两份 switch 漂移):nil/.pending/.failed 且已解锁可跑;
-    /// .ok/.locked/.needsInput/.fetching/.contextTokenExpired/.dailyLimitReached
-    /// 均不可跑(凭证失效恢复走「重新排盘」,服务端达限走 UTC 零点重置)。
+    /// .ok/.locked/.needsInput/.fetching/.birthInfoUnavailable/.dailyLimitReached
+    /// 均不可跑(出生信息缺料走「重新排盘」,服务端达限走 UTC 零点重置)。
     private static func isRunnableState(_ state: ModuleState?, entitled: Bool) -> Bool {
         switch state {
         case .ok, .locked, .needsInput, .fetching,
-             .contextTokenExpired, .dailyLimitReached:
+             .birthInfoUnavailable, .dailyLimitReached:
             return false
         case nil, .pending, .failed:
             return entitled
@@ -226,7 +210,7 @@ final class DeepAnalysisViewModel {
     /// 本地池耗尽时链是否仍有**真实进展**(十八轮外评 #3):按 runV1Chain
     /// 的串行语义走一遍 m0→m7。链只会对「第一个未被跳过的章」发请求:
     /// .locked/.needsInput/.缺链字段/.缺用户输入的章链内 no-op 跳过;
-    /// .dailyLimitReached/.contextTokenExpired 直接断链;M0 在飞重试整链
+    /// .dailyLimitReached/.birthInfoUnavailable 直接断链;M0 在飞重试整链
     /// 让位;扣次章在空池下 attempt 必本地抛达限(DeepAnalysisError 落
     /// .failed,无网络成本)——M0 失败断整链,非 M0 按链内 quotaFreeAhead
     /// 判定是否继续。旧 resume 判据(contains 任意免扣可跑章)不看链序:
@@ -245,9 +229,9 @@ final class DeepAnalysisViewModel {
                 // M1-M7 在飞 → 链跳过,由该重试自担成败
                 if module == .m0 { return false }
                 continue
-            case .dailyLimitReached, .contextTokenExpired:
+            case .dailyLimitReached, .birthInfoUnavailable:
                 // B4 溯源:本地池达限(在溯源集内)与 .failed 同分析(拍板①
-                // 镜像——免扣可跑章仍是真实进展);服务端 429/凭证失效维持
+                // 镜像——免扣可跑章仍是真实进展);服务端 429/出生信息缺料维持
                 // 原判「重跑必再拒」。
                 var localPoolLimited = false
                 if case .dailyLimitReached = moduleStates[module],
@@ -423,16 +407,11 @@ final class DeepAnalysisViewModel {
     /// (不再标 .failed——那会把原文从屏幕上抹掉,只剩错误文案),用本集合
     /// 驱动章首「翻译失败 · 重试」小注;译成/重生成/换盘/reset 时清除。
     private(set) var translationFailedModules: Set<ModuleID> = []
-    /// 翻译链凭证失效标记(doc E,2026-10-08 维持不修决策评审):翻译 403
-    /// CONTEXT_TOKEN_* 时置位,提示条由「翻译失败 · 重试」(重试必再 403 的
-    /// 死循环入口)改渲染「重新排盘」指引。不新增 autoTranslationState 态——
-    /// 仍落 .failed,由本标记分叉文案。
-    private(set) var translationTokenExpired = false
-    /// 翻译链 403 当时所用的 v1 族 token(十六轮 #4):hydrate 重入时只有
-    /// 当前 token ≠ 失败那枚(已被重排翻新)才清 `translationTokenExpired`
-    /// 提示条——镜像章节级 `.contextTokenExpired(failedToken:)` 的条件降级,
-    /// token 真失效时不反复白发 403、指引条不消失。
-    private var translationTokenFailedToken: String?
+    /// 翻译链出生信息缺料标记:存档快照重建不出出生信息(D4 B1,早于 3695b6a 的
+    /// 老快照)时置位,提示条由「翻译失败 · 重试」(重试必再失败的死循环入口)改
+    /// 渲染「重新排盘」指引。不新增 autoTranslationState 态——仍落 .failed,由本
+    /// 标记分叉文案。
+    private(set) var translationBirthInfoUnavailable = false
 
     /// F5(2026-10-02;2026-10-06 持久化;2026-10-07 去内存镜像):M0 原文已
     /// STALE 降级重生成的 (contentHash|targetLang) 集合,事实源 = UserDefaults
@@ -526,7 +505,7 @@ final class DeepAnalysisViewModel {
         AppLogger.app.notice(
             "op=deepAnalysis.retry.due modules=\(retryModules.map(\.rawValue), privacy: .public)"
         )
-        // 世代号快照 + 403 重签同步点(镜像 retryLockedV1Modules,第二十轮 #1)
+        // 世代号快照(镜像 retryLockedV1Modules,2026-10-07 review)
         let generation = translationGeneration
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -894,7 +873,8 @@ final class DeepAnalysisViewModel {
     /// 与 calculate() 的区别:不发网络请求、不重复存档(盘 + link 已在),只把 VM
     /// 拉到 .ready —— 对齐 2026-08-01 决策 #4「chart 立即可见」;AI 命书仍走
     /// β 点击触发(InterpretState 从 .idle 起步)。
-    /// request 由 `ChartSnapshot.archivedDisplayRequest` 重建(仅展示/prompt context 用)。
+    /// request 由 `ChartSnapshot.archivedDisplayRequest` 重建(仅展示用;发后端的请求
+    /// 另由 `ChartSnapshotStore.birthRequest(contentHash:)` 从存档入参重建)。
     /// 不触发 onChartArchived:非新建存档;pendingReturnTab 消费场景只在无盘走表单
     /// 路径时发生(合盘空态 / 今日运势 chartMissing CTA 引流)。
     func loadArchivedChart(response: BaziResponse, request: BaziCalculateRequest) {
@@ -930,7 +910,7 @@ final class DeepAnalysisViewModel {
             translationOffer = nil
             crossLanguageRows.removeAll()
             translationFailedModules.removeAll()
-            translationTokenExpired = false
+            translationBirthInfoUnavailable = false
             // 同步清标志 + 推进世代(2026-10-02 双 review 补):旧翻译链在网络
             // await 中,只清标志不推进世代的话,旧链尾部 defer 会把新链刚置位的
             // 标志再清掉(见 translationGeneration 注释)。
@@ -1002,42 +982,12 @@ final class DeepAnalysisViewModel {
         }
         // 置位上提(原「守卫→置位」间全同步无 await 的不变量保持):先占
         // isHydrating 再挂起,重入守卫无窗口。
-        // 老盘自动重签的 hydrate 期入口已删(2026-10-10 外评 #4:该入口
-        // 要求失效态**先**存在,冷启动密钥轮换——最需要它的场景——永远
-        // 够不到,且重签网络请求横在 isHydrating 期间,慢网络时卡住续跑/
-        // 翻译/离线重试):重签统一收敛到 403 摄入点(runSingleV1Module /
-        // runTranslationChain 的 isContextTokenError 分支 →
-        // recoverFromContextTokenExpiry),任何地方的 403 都能就地恢复。
         inflightHydrateCount += 1
         defer { inflightHydrateCount -= 1 }  // 覆盖所有出口(含世代失配自弃)
         isHydrating = true
-        // 凭证失效态降级(2026-10-08 第十五轮 #6;十六轮 #4 改条件化):
-        // 同 hash 重入(Tab 重挂/补时辰取消回退)时,快照 token 可能已被
-        // 任何重算路径 upsert 翻新(排盘确定性 → 同 hash 新 token 内容
-        // 等价;今日运势 Tab 的失效期重签也会翻新同一快照)——token 确已
-        // 翻新(≠ 失败当时那枚,见 failedToken)的章节降级 .pending,让链
-        // 用当前 token 重试;若 token 仍失效,链首章再 403 回落失效态并
-        // 断链(403 摄入点会再试一次重签,一次/盘/会话),有界不多烧。
-        // **仍同枚则不降级**:token 真失效且重签不可用时,每次进深度页都
-        // 白发一次注定 403 的请求,且「重新排盘」指引会被抹掉——保持失效
-        // 态等用户重排。翻译链提示条同口径条件清除(失败 token 已记录;
-        // 换盘/reset 路径仍无条件清,属旧盘/整页重来语义)。
-        for (module, state) in moduleStates {
-            if case .contextTokenExpired(let failedToken) = state {
-                let currentToken = response.contextToken(
-                    forModule: module.rawValue)
-                guard currentToken != failedToken else { continue }
-                AppLogger.app.info(
-                    "deepVM.hydrateAndResume token_expired_demoted module=\(module.rawValue, privacy: .public)"
-                )
-                moduleStates[module] = .pending
-            }
-        }
-        if translationTokenExpired,
-           response.contextToken(forModule: ModuleID.m0.rawValue)
-               != translationTokenFailedToken {
-            translationTokenExpired = false
-        }
+        // 出生信息缺料态不自动降级(无自动恢复路径:原料缺失只能重新排盘)——
+        // 保持失效态等用户重排,不白发注定 422 的请求、不抹掉「重新排盘」指引;
+        // 用户重新排盘会换一个 VM 实例 / 走 loadArchivedChart 换盘路径,届时清态。
         // L2/F4 起手读回持久化的 M4/M5 输入(重启后 m4UserInput/m5UserInput 为
         // nil——翻译链缺输入会把已生成章标 .needsInput,原文从屏幕消失)。
         // 内存已有值不覆盖(同会话重入 hydrate 不吞掉刚提交的新输入)。
@@ -1149,7 +1099,7 @@ final class DeepAnalysisViewModel {
     private static func isRestorableModuleState(_ state: ModuleState?) -> Bool {
         switch state {
         case nil, .failed: return true
-        case .ok, .fetching, .pending, .locked, .needsInput, .contextTokenExpired,
+        case .ok, .fetching, .pending, .locked, .needsInput, .birthInfoUnavailable,
              .dailyLimitReached:
             return false
         }
@@ -1579,19 +1529,9 @@ final class DeepAnalysisViewModel {
         let generation = translationGeneration
         Task { @MainActor [weak self] in
             guard let self else { return }
-            // 403 就地重签同步点(镜像 runV1Chain,第二十轮外评 #1):重签
-            // 成功会把 .ready 换成同 hash 新 token 的 response,循环持循环前
-            // 那份旧 response 会让后续付费章带旧 token 逐章 403——而重签
-            // 额度(一次/盘/会话)已用掉,全部落「重新排盘」,快照里其实已有
-            // 有效 token。每章结束后同步 .ready 最新值(同 hash才换)。
-            var current = response
             for module in lockedModules {
                 await self.runSingleV1Module(
-                    module, response: current, chainGeneration: generation)
-                if case .ready(let latest, _) = self.state,
-                   latest.contentHash == current.contentHash {
-                    current = latest
-                }
+                    module, response: response, chainGeneration: generation)
             }
         }
     }
@@ -1609,9 +1549,6 @@ final class DeepAnalysisViewModel {
     /// 下隔离语义不变,纯文档失而复得)
     @MainActor
     private func runV1Chain(response: BaziResponse, generation: Int) async {
-        // 循环内可变副本:403 就地重签(见下方同步点)会把 .ready 换成
-        // 同 hash 新 token 的 response,下游章须用新 token 续链
-        var response = response
         defer {
             // 只有当代链能清标志:旧链(cancel 后在挂起点恢复)不得掐灭新链横幅
             if chainGeneration == generation {
@@ -1634,12 +1571,12 @@ final class DeepAnalysisViewModel {
                 }
                 continue
             }
-            // 断链前置检查(2026-10-08 外评 #6 续修):链因达限/凭证失效断过后
+            // 断链前置检查(2026-10-08 外评 #6 续修):链因达限/出生信息缺料断过后
             // 状态残留,resume/回前台重启链时**不得重跑**这些章——下方 runV1Chain
             // 尾部的断链只在「本次刚跑完」时生效,重启场景由这里拦(resume 守卫
             // 的 nil-下游判据拦不住:M1-M7 为 nil 时 hasRunnableUnfinished 恒真)。
             // 达限断链对齐本地池断链先验(重跑必再 429;付费章等 UTC 重置);
-            // 凭证失效同一 token 全链必 403,同断。
+            // 出生信息缺料同盘全链必败,同断。
             // B4 溯源:本地池达限(.dailyLimitReached 且在溯源集内)不在此拦——
             // 与 .failed 同走 runSingleV1Module 本地抛达限 → 尾部 quotaFreeAhead
             // 判定(拍板①:免扣章仍可继续),服务端 429(溯源集外)维持原断。
@@ -1649,22 +1586,15 @@ final class DeepAnalysisViewModel {
                     "deepVM.runV1Chain server_quota_break_precheck module=\(module.rawValue, privacy: .public)"
                 )
                 return
-            case .contextTokenExpired:
+            case .birthInfoUnavailable:
                 AppLogger.app.warning(
-                    "deepVM.runV1Chain token_expired_break_precheck module=\(module.rawValue, privacy: .public)"
+                    "deepVM.runV1Chain birth_unavailable_break_precheck module=\(module.rawValue, privacy: .public)"
                 )
                 return
             default:
                 break
             }
             await runSingleV1Module(module, response: response)
-            // 403 就地重签成功时 .ready 已换成新 token 的同 hash response:
-            // 下游章必须改用新 response(旧 token 再请求必 403,而重签额度
-            // 一次/盘/会话已用掉——不同步会让整链从下一章起逐章报废)。
-            if case .ready(let latest, _) = state,
-               latest.contentHash == response.contentHash {
-                response = latest
-            }
             // M0 失败 → 中断链(下游缺 structure_fingerprint 无法跑)
             if module == .m0 && moduleStates[.m0]?.isOk != true {
                 AppLogger.app.warning("deepVM.runV1Chain m0_failed_breaking_chain contentHash=\(response.contentHash, privacy: .public)")
@@ -1712,12 +1642,11 @@ final class DeepAnalysisViewModel {
                 )
                 return
             }
-            // 凭证失效(B2,与 .dailyLimitReached 同款):token 失效且就地重签
-            // 不可用后,同 token 的后续章必再 403——不断链会把剩余章逐章白发
-            // 请求、逐章落本态(重签额度一次/盘/会话已用掉时白烧)
-            if case .contextTokenExpired = moduleStates[module] {
+            // 出生信息缺料(与 .dailyLimitReached 同款断链):同盘后续章必再缺料——
+            // 不断链会把剩余章逐章白发请求、逐章落本态
+            if case .birthInfoUnavailable = moduleStates[module] {
                 AppLogger.app.warning(
-                    "deepVM.runV1Chain token_expired_break module=\(module.rawValue, privacy: .public)"
+                    "deepVM.runV1Chain birth_unavailable_break module=\(module.rawValue, privacy: .public)"
                 )
                 return
             }
@@ -1906,38 +1835,11 @@ final class DeepAnalysisViewModel {
                 return
             }
             AppLogger.app.error("deepVM.runSingleV1Module.failed module=\(module.rawValue, privacy: .public) error=\(String(describing: error), privacy: .public)")
-            // 凭证失效(2026-10-08):老快照盘生成/翻译必 403,「重试本章」按钮
-            // 点了必然再 403——独立态渲染「重新排盘」出口。failedToken 记录
-            // 失败当时那枚(十六轮 #4):hydrate 重入据此判「token 是否已翻新」
-            // 才降级重试,同枚不再白发注定 403 的请求。
-            // 403 摄入点就地重签(2026-10-10 入口重定位,附八拍板②):token
-            // 本体被服务端拒(密钥轮换)时静默重排换新 token **原位重试本章**;
-            // 重签不可用(nil = 无原料/hash 不一致/离线)维持既有「重新排盘」
-            // 出口。覆盖冷启动轮换场景(此前 hydrate 入口要求失效态先存在,
-            // 永远够不到)。递归深度有界:重签一次/盘/会话,重试再 403 时
-            // attempted 集合已含本盘,直接落失效态。
-            // D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照)——与 token 失效同一
-            // 出口「重新排盘」(无自动恢复路径:原料缺失无法重签)
+            // 出生信息缺料(D4 B1):存档快照重建不出出生信息(早于 3695b6a 的老
+            // 快照),「重试本章」点了必然再失败——独立态渲染「重新排盘」出口
+            // (无自动恢复路径:原料缺失补不出)。
             if error is ChartSnapshotStore.BirthRequestError {
-                moduleStates[module] = .contextTokenExpired(failedToken: nil)
-                return
-            }
-            if APIError.isContextTokenError(error) {
-                // 恢复期占位 .fetching(第二十轮外评 #4):先把章落失效态再等
-                // 重签,「重新排盘」按钮会在恢复进行中闪现——用户点了它,马上
-                // 会成功的自动恢复就被丢掉。占位 .fetching(与请求在飞同观感,
-                // 链侧已有在飞让位语义),恢复失败才落失效态。
-                moduleStates[module] = .fetching
-                if let fresh = await recoverFromContextTokenExpiry(
-                    response: response) {
-                    await runSingleV1Module(
-                        module, response: fresh, quotaExempt: quotaExempt,
-                        chainGeneration: chainGeneration)
-                } else {
-                    moduleStates[module] = .contextTokenExpired(
-                        failedToken: response.contextToken(
-                            forModule: module.rawValue))
-                }
+                moduleStates[module] = .birthInfoUnavailable
                 return
             }
             // D4b:服务端找不到本链的上游缓存行(409 STALE_SOURCE——服务端清库 /
@@ -2062,100 +1964,6 @@ final class DeepAnalysisViewModel {
         return false
     }
 
-    /// 凭证失效一次性恢复(403 摄入点调用,附八拍板②入口重定位 2026-10-10):
-    /// 用补存排盘入参静默重排换新 token(hash 断言在 store 内)。成功 →
-    /// 原位换 response(同 hash,.ready 落态)+ 降级全部失效 token 已翻新的
-    /// `.contextTokenExpired` 章 + 条件清翻译提示条,返回新 response 供
-    /// 调用方原位重试;失败(一次/盘/会话已用 / 无原料 / hash 不一致 /
-    /// 排盘失败 / await 期间换盘)→ nil,维持既有「重新排盘」出口。
-    ///
-    /// 2026-10-10 第二十轮外评 #2/#3 补强:
-    /// - **在飞搭车**:同 hash 重签在飞时,后来的 403 摄入点等它出结果走
-    ///   同一收尾,不再直接 nil(用户连点两章重试,第二不该看到「重新排盘」
-    ///   ——重签马上会成功);
-    /// - **快照翻新预检**:重签前先读存档比对 token——每日 Tab 失效期重签 /
-    ///   手动重新排盘已把快照翻新时直接复用翻新后的 response,不烧一次/
-    ///   盘/会话额度、不多发一次 /calculate(预检读档失败按未翻新处理,
-    ///   不反噬重签主路径)。
-    @MainActor
-    private func recoverFromContextTokenExpiry(
-        response: BaziResponse
-    ) async -> BaziResponse? {
-        let hash = response.contentHash
-        if let inFlight = contextTokenReSignTasks[hash] {
-            AppLogger.app.info(
-                "deepVM.recoverFromContextTokenExpiry dedup_join hash=\(hash, privacy: .public) — 搭乘同盘在飞重签"
-            )
-            return finalizeContextTokenRecovery(
-                await inFlight.value, for: response)
-        }
-        if let archived = orchestrator.readArchivedResponse(contentHash: hash),
-           archived.contentHash == hash,
-           Self.hasNewerContextTokens(archived, than: response) {
-            AppLogger.app.info(
-                "deepVM.recoverFromContextTokenExpiry snapshot_already_renewed hash=\(hash, privacy: .public) — 复用别处翻新的 token，不烧重签额度"
-            )
-            return finalizeContextTokenRecovery(archived, for: response)
-        }
-        guard !contextTokenReSignAttempted.contains(hash) else { return nil }
-        contextTokenReSignAttempted.insert(hash)
-        // 非结构化 Task:不随首个调用方取消(搭车者仍需结果);VM @MainActor,
-        // 任务同主 actor,收尾无跨线程问题(镜像 store 层 reSign 手法)
-        let task = Task { [weak self] () -> BaziResponse? in
-            await self?.orchestrator.refreshChartContextTokens(contentHash: hash) ?? nil
-        }
-        contextTokenReSignTasks[hash] = task
-        defer { contextTokenReSignTasks[hash] = nil }
-        let fresh = await task.value
-        if fresh != nil {
-            AppLogger.app.info(
-                "deepVM.recoverFromContextTokenExpiry token_resigned hash=\(hash, privacy: .public) — 失效章凭新 token 降级，调用方原位重试"
-            )
-        }
-        return finalizeContextTokenRecovery(fresh, for: response)
-    }
-
-    /// 重签/翻新结果的共用收尾(nil 直通):原位换 .ready(同 hash)+ 降级
-    /// token 已翻新的 `.contextTokenExpired` 章 + 条件清翻译提示条。幂等
-    /// ——在飞搭车的多个调用方各自过一遍,结果一致。
-    @MainActor
-    private func finalizeContextTokenRecovery(
-        _ fresh: BaziResponse?, for response: BaziResponse
-    ) -> BaziResponse? {
-        guard let fresh,
-              fresh.contentHash == response.contentHash,
-              isCurrentChart(response)
-        else { return nil }
-        if case .ready(_, let sub) = state {
-            state = .ready(fresh, sub)
-        }
-        for (module, moduleState) in moduleStates {
-            if case .contextTokenExpired(let failedToken) = moduleState,
-               fresh.contextToken(forModule: module.rawValue) != failedToken {
-                moduleStates[module] = .pending
-            }
-        }
-        if translationTokenExpired,
-           fresh.contextToken(forModule: ModuleID.m0.rawValue)
-               != translationTokenFailedToken {
-            translationTokenExpired = false
-        }
-        return fresh
-    }
-
-    /// 快照 token 是否比失败时那套新(任一 module 族 token 非空且不同)。
-    /// 全 nil(老快照无 token)不算翻新——那类盘重签也无原料,预检放行
-    /// 走重签主路径后自然维持既有「重新排盘」出口。
-    private static func hasNewerContextTokens(
-        _ candidate: BaziResponse, than failed: BaziResponse
-    ) -> Bool {
-        ModuleID.allCases.contains { module in
-            guard let renewed = candidate.contextToken(forModule: module.rawValue)
-            else { return false }
-            return renewed != failed.contextToken(forModule: module.rawValue)
-        }
-    }
-
     // MARK: - 跨语言翻译执行(D10.4,S7)
 
     /// 翻译执行入口(L3/F1 起双来源:hydrate 自动触发 + 失败提示条手动重试;
@@ -2173,7 +1981,7 @@ final class DeepAnalysisViewModel {
         let generation = translationGeneration
         isTranslatingChain = true
         autoTranslationState = .inProgress
-        translationTokenExpired = false
+        translationBirthInfoUnavailable = false
         AppLogger.app.info(
             "deepVM.acceptTranslation source=\(offer.sourceLanguage, privacy: .public) modules=\(self.crossLanguageRows.keys.map(\.rawValue).sorted().joined(separator: ","), privacy: .public)"
         )
@@ -2228,9 +2036,6 @@ final class DeepAnalysisViewModel {
         sourceLanguage: String,
         generation: Int
     ) async {
-        // 循环内可变副本:降级重生成的 403 就地重签会把 .ready 换成同 hash
-        // 新 token 的 response,后续翻译请求须用新 token 续链(见循环内同步点)
-        var response = response
         // staleKey 提前到 defer 之前:defer 要在**所有**出口(含入口自弃)记录
         // 结局,必须先于 defer 可用。
         let staleKey = response.contentHash + "|" + AppLanguage.currentWire
@@ -2323,13 +2128,6 @@ final class DeepAnalysisViewModel {
                     continue
                 }
                 await runSingleV1Module(module, response: response, quotaExempt: true, chainGeneration: generation)
-                // 重生成链内 403 → 就地重签可能已把 .ready 换成同 hash 新
-                // token 的 response:循环内后续请求(翻译/重生成)必须用新
-                // token 续链(与 do/catch 内降级路径的同款同步点)
-                if case .ready(let latest, _) = state,
-                   latest.contentHash == response.contentHash {
-                    response = latest
-                }
                 // 世代复检(2026-10-02 双 review):上方 await 是秒级 interpret
                 // 网络窗,期间换盘/reset 的话 runSingleV1Module 自身同盘守卫
                 // 会静默丢弃(不写 moduleStates)——若继续按 moduleStates 判
@@ -2404,7 +2202,7 @@ final class DeepAnalysisViewModel {
                     }
                     crossLanguageRows.removeAll()
                     translationFailedModules.removeAll()
-                    translationTokenExpired = false
+                    translationBirthInfoUnavailable = false
                     translationOffer = nil
                     autoTranslationState = nil
                     // 提议已弃,F5 标记一并清(残留会让未来同键提议的下游
@@ -2473,13 +2271,6 @@ final class DeepAnalysisViewModel {
                         DeepStaleM0MarkerPersistence.mark(staleKey)
                     }
                     await runSingleV1Module(module, response: response, quotaExempt: true, chainGeneration: generation)
-                    // 降级重生成链内 403 → 就地重签可能已把 .ready 换成同
-                    // hash 新 token 的 response:后续翻译请求必须用新 token
-                    //(旧 token 再请求必 403,而重签额度一次/盘/会话已用掉)
-                    if case .ready(let latest, _) = state,
-                       latest.contentHash == response.contentHash {
-                        response = latest
-                    }
                     // 世代复检(2026-10-02 双 review,同上方 staleM0Downgraded
                     // 分支):此 await 期间换盘/reset 的话,成败判定与行清除
                     // 都属旧盘收尾,不得落在新盘状态上。
@@ -2501,19 +2292,9 @@ final class DeepAnalysisViewModel {
                     }
                     continue
                 }
-                // 凭证失效(doc E,2026-10-08 维持不修决策评审):老快照盘翻译
-                // 必 403,提示条与章首小注的「重试」都是死循环入口——原文保留
-                // 显示 + 提示条改「重新排盘」指引(不入 translationFailedModules,
-                // 章首小注即不渲染);断链:同 token 后续章必再 403,不白烧。
-                // 2026-10-10 入口重定位补链:403 先就地一次性重签(与生成链同款
-                // recoverFromContextTokenExpiry),成功则凭新 response **重入本链**
-                // 续译剩余章(已译章已出 crossLanguageRows,自然跳过);重签不可用
-                // 才落失效指引 + 断链——否则重签只剩「换 Tab 重进触发 hydrate」
-                // 一条窄路,冷启动轮换场景死路。
-                // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):与 403 同一出口——
-                // 原文保留、提示条改「重新排盘」指引(不入 translationFailedModules,
-                // 章首小注「重试」是死循环入口)、断链。无自动恢复路径:原料缺失
-                // 重签也补不出,不触发 recoverFromContextTokenExpiry。
+                // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):原文保留、提示条改
+                // 「重新排盘」指引(不入 translationFailedModules,章首小注「重试」是
+                // 死循环入口)、断链(同盘后续章必再缺料,不白烧)。无自动恢复路径。
                 if error is ChartSnapshotStore.BirthRequestError {
                     moduleStates[module] = .ok(text: source.interpretation, cached: true)
                     guard translationGeneration == generation,
@@ -2522,44 +2303,7 @@ final class DeepAnalysisViewModel {
                     AppLogger.app.warning(
                         "deepVM.runTranslationChain.birth_unavailable module=\(module.rawValue, privacy: .public) — 原文保留，提示条改重新排盘指引，断链"
                     )
-                    translationTokenExpired = true
-                    // 十六轮 #4 的失败指纹在此不适用(缺料无 token 可比):置 nil——
-                    // 用户重新排盘后 hydrate 重入按「快照 token 非空即已翻新」清旗标
-                    translationTokenFailedToken = nil
-                    autoTranslationOutcomes[staleKey] = .failed
-                    autoTranslationState = .failed
-                    return
-                }
-                if APIError.isContextTokenError(error) {
-                    moduleStates[module] = .ok(text: source.interpretation, cached: true)
-                    if let fresh = await recoverFromContextTokenExpiry(
-                        response: response) {
-                        guard translationGeneration == generation,
-                              isCurrentChart(fresh)
-                        else { return }
-                        translationTokenExpired = false
-                        AppLogger.app.info(
-                            "deepVM.runTranslationChain token_resigned_resuming module=\(module.rawValue, privacy: .public) — 凭新 token 续译剩余章"
-                        )
-                        await runTranslationChain(
-                            response: fresh,
-                            sourceLanguage: sourceLanguage,
-                            generation: generation
-                        )
-                        return
-                    }
-                    // 重签不可用 / await 期间换盘世代失配:重检后才落失效态
-                    //(失败标记写进新盘 = 跨盘污染)
-                    guard translationGeneration == generation,
-                          isCurrentChart(response)
-                    else { return }
-                    AppLogger.app.warning(
-                        "deepVM.runTranslationChain.context_token_expired module=\(module.rawValue, privacy: .public) — 原文保留，提示条改重新排盘指引，断链"
-                    )
-                    translationTokenExpired = true
-                    // 十六轮 #4:记录失败当时那枚,hydrate 重入据此条件清提示条
-                    translationTokenFailedToken = response.contextToken(
-                        forModule: module.rawValue)
+                    translationBirthInfoUnavailable = true
                     autoTranslationOutcomes[staleKey] = .failed
                     autoTranslationState = .failed
                     return
@@ -2599,7 +2343,7 @@ final class DeepAnalysisViewModel {
         if crossLanguageRows.isEmpty {
             translationOffer = nil
             autoTranslationState = nil
-            translationTokenExpired = false
+            translationBirthInfoUnavailable = false
             DeepStaleM0MarkerPersistence.clear(staleKey)
             autoTranslationOutcomes.removeValue(forKey: staleKey)
             AppLogger.app.info("deepVM.runTranslationChain.all_translated")
@@ -2756,7 +2500,7 @@ final class DeepAnalysisViewModel {
         translationOffer = nil
         crossLanguageRows.removeAll()
         translationFailedModules.removeAll()
-        translationTokenExpired = false
+        translationBirthInfoUnavailable = false
         // 同步清标志 + 推进世代(同 loadArchivedChart 换盘守卫;旧链 defer 按世代
         // 失配自弃,不再覆写新链标志)。
         translationGeneration &+= 1

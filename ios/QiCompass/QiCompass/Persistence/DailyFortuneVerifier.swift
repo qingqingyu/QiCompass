@@ -7,7 +7,6 @@ import SwiftData
 /// - BusinessDateCalculator 边界(zi_next_day / zero_oclock 三边界)
 /// - BusinessDateCalculator.currentHourIndex 取值
 /// - BusinessDateCalculator.cachedUntil 日粒度
-/// - PromptContextBuilder.buildDailyFortune 17 字段齐
 /// - DailyFortuneSnapshotStore upsert/get/getCachedIfFresh/history/deleteExpired
 ///
 /// 失败即 throw(错误显式传播,不静默)。
@@ -25,10 +24,9 @@ final class DailyFortuneVerifier {
         try testBusinessDateBoundaries()
         try testCurrentHourIndex()
         try testCachedUntil()
-        try testPromptContext17Fields()
         try await testSnapshotStoreCRUD()
 
-        let summary = "Daily Fortune 验证通过(businessDate + currentHourIndex + cachedUntil + 17 字段 + CRUD)"
+        let summary = "Daily Fortune 验证通过(businessDate + currentHourIndex + cachedUntil + CRUD)"
         return CRUDVerifyResult(summary: summary, details: log)
     }
 
@@ -102,55 +100,6 @@ final class DailyFortuneVerifier {
         let expected = cal.date(byAdding: .day, value: 1, to: baseDay)!
         try XCTAssertTrue(cachedUntil == expected, "cachedUntil = 次日 00:00")
         log.append("✓ cachedUntil = target_date 本地 23:59:59 + 1s")
-    }
-
-    // MARK: - PromptContextBuilder 17 字段
-
-    private func testPromptContext17Fields() throws {
-        let chartPayload = ChartPayloadDTO.placeholder
-        let tomorrow = TomorrowPreviewDTO(
-            dayPillar: "乙丑", dayRelation: "劫财", dayChong: nil)
-        let calcRule = CalcRuleSnapshotDTO(
-            library: "test", sect: 1, ziHourRule: "client_decided",
-            trueSolarLongitude: 0, trueSolarOffsetMinutes: 0,
-            schemaVersion: 1)
-        let hours = (0..<12).map { i in
-            HourPillarDTO(
-                hour: "子", timeRange: "23:00-01:00",
-                pillar: "甲子", relation: "比肩",
-                chong: "午", chongTargets: ["日支午"],
-            )
-        }
-        let response = DailyFortuneResponse(
-            dayPillar: "甲子", dayRelationToDayMaster: "比肩",
-            dayChong: "午", dayChongTargets: ["日支午"],
-            hourPillars: hours, currentHourIndex: nil,
-            lunarDate: "六月廿八", huangliYi: ["祭祀"], huangliJi: ["嫁娶"],
-            tomorrowPreview: tomorrow, calcRuleSnapshot: calcRule,
-        )
-        let context = PromptContextBuilder.buildDailyFortune(
-            chartPayload: chartPayload, response: response,
-            businessDate: Date()
-        )
-        // 后端 REQUIRED_FIELDS["daily_fortune"] 17 字段
-        let required = [
-            "day_master", "day_master_element", "day_master_strength",
-            "favorable_elements", "unfavorable_elements",
-            "date", "lunar_date",
-            "day_pillar", "day_stem", "day_stem_element",
-            "day_branch", "day_branch_element",
-            "day_relation", "day_chong",
-            "hour_pillars_with_relations",
-            "huangli_yi", "huangli_ji",
-        ]
-        for field in required {
-            guard context[field] != nil else {
-                throw CRUDVerifyError.assertFailed(
-                    "buildDailyFortune 缺字段:\(field)")
-            }
-        }
-        try XCTAssertTrue(context.count >= 17, "至少 17 字段，实际=\(context.count)")
-        log.append("✓ PromptContextBuilder.buildDailyFortune 17 字段齐")
     }
 
     // MARK: - DailyFortuneSnapshotStore CRUD

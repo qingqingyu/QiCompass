@@ -340,14 +340,10 @@ struct BaziResponse: Codable, Sendable {
     /// 由 `ChartSnapshotStore.setHourUnknownAccepted` 写入存档 payload(后端响应
     /// 不回显此字段,与 lateNight 同款注入路径);老 payload 缺 key → nil(decodeIfPresent)。
     var hourUnknownAccepted: Bool? = nil
-    /// context_token 三族(2026-10-07 P0 收口):deep / payload(/v1 可用时有)。
-    /// interpret/translate 验签用——context 盘身必须与 token 一致。
-    /// 老快照缺 key → nil(消费方触发重排盘补取,无孤儿化)。存档进 payload。
-    var contextTokens: [String: String]? = nil
     /// 排盘入参存档(G 条 2026-10-08 拍板「只补存字段,行为不变」):
     /// 钟面 birth_datetime 原生请求字符串 + geoname_id。后端响应不回显,由
-    /// `ChartSnapshotStore.upsert` 从 request 注入 payload——为未来「自动重签」
-    /// 囤原料(钟面时间不可从真太阳时逆推:DST 边界/时辰未知盘不可靠,doc G)。
+    /// `ChartSnapshotStore.upsert` 从 request 注入 payload——为重建出生信息请求
+    /// (D4 B1)的原料(钟面时间不可从真太阳时逆推:DST 边界/时辰未知盘不可靠,doc G)。
     /// 老 payload 缺 key → nil(decodeIfPresent,2026-08-15 keyNotFound 教训);
     /// key 带 archived_ 前缀,与未来可能的后端回显字段隔离。
     var archivedBirthDatetime: String? = nil
@@ -410,7 +406,6 @@ struct BaziResponse: Codable, Sendable {
         case shenshaIncomplete = "shensha_incomplete"
         case pillarAmbiguity = "pillar_ambiguity"
         case hourUnknownAccepted = "hour_unknown_accepted"
-        case contextTokens = "context_tokens"
         case archivedBirthDatetime = "archived_birth_datetime"
         case archivedGeonameId = "archived_geoname_id"
         case clockTimePillars = "clock_time_pillars"
@@ -516,9 +511,6 @@ struct BaziResponse: Codable, Sendable {
         // S10 静默态 flag(后端不回显,仅 ChartSnapshotStore.setHourUnknownAccepted 注入;
         // 老 payload 缺 key → nil 不 crash,2026-08-15 keyNotFound 教训)
         hourUnknownAccepted = try c.decodeIfPresent(Bool.self, forKey: .hourUnknownAccepted)
-        // 2026-10-07 P0 收口:context_token 三族(老响应/老快照缺 key → nil)
-        contextTokens = try c.decodeIfPresent(
-            [String: String].self, forKey: .contextTokens)
         // 排盘入参存档(G 条 2026-10-08;后端不回显,仅 upsert 注入;老 payload 缺 key → nil)
         archivedBirthDatetime = try c.decodeIfPresent(
             String.self, forKey: .archivedBirthDatetime)
@@ -567,7 +559,6 @@ struct BaziResponse: Codable, Sendable {
         shenshaIncomplete: Bool = false,
         pillarAmbiguity: PillarAmbiguityDTO? = nil,
         hourUnknownAccepted: Bool? = nil,
-        contextTokens: [String: String]? = nil,
         archivedBirthDatetime: String? = nil,
         archivedGeonameId: Int? = nil,
         pastNode: PastNodeDTO? = nil,
@@ -609,7 +600,6 @@ struct BaziResponse: Codable, Sendable {
         self.shenshaIncomplete = shenshaIncomplete
         self.pillarAmbiguity = pillarAmbiguity
         self.hourUnknownAccepted = hourUnknownAccepted
-        self.contextTokens = contextTokens
         self.archivedBirthDatetime = archivedBirthDatetime
         self.archivedGeonameId = archivedGeonameId
         self.pastNode = pastNode
@@ -651,22 +641,6 @@ extension BaziResponse {
         if !isHourKnown { return .hourUnknownDayDetermined }
         return .hourKnown
     }
-
-    /// interpret module → context_token(2026-10-07 P0 收口,单一事实源)。
-    ///
-    /// m0-m7 都取 "v1" 族 token(module 参数只保留给调用方表意;deep 族已随后端
-    /// bazi_deep 模块删除,取件不再按 module 分支);其它 module 不走本函数
-    /// (合盘 / 每日由各自 orchestrator 另取;m7_manual 无 chart 字段,后端做
-    /// 签名级校验,同 v1 族取件)。合盘/每日模块不经此取(各自从
-    /// CompatibilityResponse.contextToken / DailyFortuneResponse.contextToken 取,
-    /// 内容 hash 维度不同)。
-    /// 老快照无 token → nil(后端 403 CONTEXT_TOKEN_REQUIRED 显式暴露,重新排盘即恢复)。
-    func contextToken(forModule module: String) -> String? {
-        contextTokens?["v1"]
-    }
-
-    /// 合盘/每日端点对账用 per-chart token(payload 族)。
-    var payloadContextToken: String? { contextTokens?["payload"] }
 }
 
 // MARK: - Error

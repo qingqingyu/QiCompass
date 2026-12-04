@@ -278,7 +278,7 @@ final class SyncManager {
 
     /// 同步边界剔除「本地存档专属」字段(十四轮外评 #8):G 条拍板(2026-10-08)
     /// 补存的排盘入参(archived_birth_datetime 钟面 / archived_geoname_id)是
-    /// 未来「自动重签」的**本地**原料,拍板范围不含服务端消费——但 payload
+    /// 出生信息请求重建的**本地**原料(D4 B1),拍板范围不含服务端消费——但 payload
     /// 整包随 syncPush 上传,新增个人信息会未评估地进服务端库。在推送边界
     /// 剔除(快照本地保留不动;pull 侧老行无这两 key,decodeIfPresent 兼容)。
     /// 失败 throws(解析/序列化异常 + 顶层非对象;调用方跳过该盘并把错误

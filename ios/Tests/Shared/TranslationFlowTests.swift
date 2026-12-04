@@ -432,7 +432,7 @@ final class TranslationFlowTests: XCTestCase {
     }
 
     /// D4 B1:存档缺出生信息原料(早于 3695b6a 的老快照)时翻译链的出口与 403 同款:
-    /// 原文保留 + 提示条改「重新排盘」指引(translationTokenExpired)、不入
+    /// 原文保留 + 提示条改「重新排盘」指引(translationBirthInfoUnavailable)、不入
     /// translationFailedModules、断链;请求发不出(零 translate 请求)。
     /// 修复前走通用失败路径:提示条与小注都给缺料恒复现的「重试」(死循环入口)。
     func test翻译链出生信息缺料_原文保留_提示条走重新排盘指引() async throws {
@@ -459,7 +459,7 @@ final class TranslationFlowTests: XCTestCase {
             failed,
             "缺料必须落 .failed(提示条出指引)，实际:\(String(describing: vm.autoTranslationState))"
         )
-        XCTAssertTrue(vm.translationTokenExpired, "指引旗标必须置位(提示条由它分叉文案)")
+        XCTAssertTrue(vm.translationBirthInfoUnavailable, "指引旗标必须置位(提示条由它分叉文案)")
         XCTAssertEqual(
             vm.moduleStates[.m0], .ok(text: Self.m0ZH, cached: true),
             "缺料章必须保留 .ok 原文显示"
@@ -478,19 +478,17 @@ final class TranslationFlowTests: XCTestCase {
         )
     }
 
-    /// doc E(2026-10-08 维持不修决策评审,下轮项落地):翻译链 403
-    /// CONTEXT_TOKEN_* → 原文保留 + 提示条改「重新排盘」指引
-    /// (translationTokenExpired 置位);不入 translationFailedModules(章首
-    /// 小注「翻译失败 · 重试」对本态是死循环入口);断链防后续章白烧。
-    /// 修复前走通用失败路径:提示条与小注都给恒 403 的重试。
-    func test翻译链凭证失效_原文保留_提示条走重新排盘指引() async throws {
+    /// D4 B1:翻译链遇到非「出生信息缺料」的服务端错误(如 422 出生信息对账不过 /
+    /// 409 之外的一般拒绝)→ 走通用失败路径(提示条给重试、章入 translationFailedModules),
+    /// 不误置「重新排盘」指引旗标(该旗标只对 BirthRequestError 置位)。
+    func test翻译链服务端拒绝_走通用失败路径_不置重新排盘指引() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
         try seedZHCache(hash: response.contentHash, module: .m0, text: Self.m0ZH)
         try seedZHCache(hash: response.contentHash, module: .m1, text: Self.m1ZH)
         apiClient.translateResponder = { _ in
             throw APIError.backendError(
-                code: "CONTEXT_TOKEN_INVALID", message: "token invalid", requestId: nil)
+                code: "INVALID_INPUT", message: "birth mismatch", requestId: nil)
         }
 
         // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
@@ -501,37 +499,16 @@ final class TranslationFlowTests: XCTestCase {
         }
         XCTAssertTrue(
             failed,
-            "凭证失效必须落 .failed(提示条出指引)，实际:\(String(describing: vm.autoTranslationState))"
+            "服务端拒绝必须落 .failed，实际:\(String(describing: vm.autoTranslationState))"
         )
-        XCTAssertTrue(vm.translationTokenExpired, "指引旗标必须置位(提示条由它分叉文案)")
-        // 原文保留显示(不落 .failed 错误文案把原文从屏幕抹掉)
+        XCTAssertFalse(vm.translationBirthInfoUnavailable, "非缺料错误不得置「重新排盘」指引旗标")
         XCTAssertEqual(
             vm.moduleStates[.m0], .ok(text: Self.m0ZH, cached: true),
-            "403 章必须保留 .ok 原文显示"
+            "失败章必须保留 .ok 原文显示"
         )
-        XCTAssertEqual(
-            vm.moduleStates[.m1], .ok(text: Self.m1ZH, cached: true),
-            "断链后未处理的 M1 原文照常显示"
-        )
-        XCTAssertFalse(
+        XCTAssertTrue(
             vm.translationFailedModules.contains(.m0),
-            "凭证失效不得入 translationFailedModules(章首小注 = 死循环入口)"
-        )
-        // 断链:M0 一次 403 即停,不得再对 M1 发翻译请求(同 token 必再 403)
-        XCTAssertEqual(
-            apiClient.recordedTranslateRequests.count, 1,
-            "凭证失效必须断链，不白烧后续章"
-        )
-
-        // 重进同盘(hydrate):结局 .failed → 不自动重试(403 恒复现,续译即白烧)
-        let countAfterFirst = apiClient.recordedTranslateRequests.count
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: response, request: request)
-        vm.loadArchivedChart(response: response, request: request)
-        try? await Task.sleep(nanoseconds: 800_000_000)
-        XCTAssertEqual(
-            apiClient.recordedTranslateRequests.count, countAfterFirst,
-            "重进不得自动重试(修复前按通用失败可被反复点重试)"
+            "通用失败入 translationFailedModules(章首小注「翻译失败 · 重试」)"
         )
     }
 

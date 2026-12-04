@@ -54,7 +54,6 @@ final class CompatibilitySnapshotStore {
             snapshot.qualitativeAssessment = assessmentData
             snapshot.syncedFortune = syncedData
             snapshot.engineRuleVersion = response.ruleVersion
-            snapshot.contextToken = response.contextToken
             try self.context.save()
             AppLogger.persistence.info(
                 "op=compatibilitySnapshot.upsert hash=\(hash, privacy: .public) result=updated"
@@ -69,8 +68,7 @@ final class CompatibilitySnapshotStore {
                 qualitativeAssessment: assessmentData,
                 syncedFortune: syncedData,
                 interpretation: nil,
-                engineRuleVersion: response.ruleVersion,
-                contextToken: response.contextToken
+                engineRuleVersion: response.ruleVersion
             )
             self.context.insert(snapshot)
             try self.context.save()
@@ -88,23 +86,6 @@ final class CompatibilitySnapshotStore {
             predicate: #Predicate { $0.compatibilityHash == hash }
         )
         return try context.fetch(desc).first
-    }
-
-    /// 凭证失效自愈(2026-10-08 外评 #5,镜像 DailyFortuneSnapshotStore 同名
-    /// 方法):interpret/translate 403 时清本快照 contextToken——`isReusable`
-    /// 只查「token 非空」,**token 在但已失效**(如 JWT_SECRET_KEY 轮换)的
-    /// 快照照样被判可复用,重新排盘后每次打开该对都拿坏 token 再 403。清空
-    /// 即落穿 computePair 重算:凭(重排后的)chart payload token 重签 compat
-    /// token,upsertQualitative 覆盖自愈。
-    func clearContextToken(compatibilityHash: String) throws {
-        guard let snapshot = try get(compatibilityHash: compatibilityHash)
-        else { return }
-        guard snapshot.contextToken != nil else { return }
-        snapshot.contextToken = nil
-        try context.save()
-        AppLogger.persistence.warning(
-            "op=compatibilitySnapshot.clearContextToken hash=\(compatibilityHash, privacy: .public) — token 失效，清空落回重算重签路径"
-        )
     }
 
     /// S05 新增:按 A hash + context 查询全部 CompatibilitySnapshot(createdAt DESC)。
@@ -196,15 +177,10 @@ final class CompatibilitySnapshotStore {
         return version >= expectedEngineRuleVersion
     }
 
-    /// 快照是否可直接复用(2026-10-07 review 修复 #5):引擎规则新鲜 **且**
-    /// 持有 `contextToken`。P0 收口后 interpret/translate 一刀切验签,老快照
-    /// (security 收口前)无 token → 验签必 403;若规则版本新鲜(version >= 2),
-    /// 三个复用点(computePair 预查 / openDetail 后台重算 / 引擎规则门 store
-    /// 复验)都只查 `isFreshEngineRule` → 判「新鲜」不触发重算 → 这对永远
-    /// 403 死锁(重算自愈进不来)。token 缺失视同不可复用 → 落穿 compute 重算
-    /// 重签,`upsertQualitative` 覆盖自愈。
+    /// 快照是否可直接复用:引擎规则新鲜即可(解读请求的盘身由服务端从两盘出生
+    /// 信息重算对账,快照不再承载 token)。
     static func isReusable(_ snapshot: CompatibilitySnapshot) -> Bool {
-        return isFreshEngineRule(snapshot) && snapshot.contextToken != nil
+        isFreshEngineRule(snapshot)
     }
 
     /// 客户端 SHA-256 复刻后端 `compute_compatibility_hash`。
