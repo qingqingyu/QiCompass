@@ -26,7 +26,7 @@
 | `site/` | 官网 knowfate.app(Astro 内容站 + 构建链检查) | ✅ |
 | `tools/` | 检查 / 构建 / 导出脚本(统一入口 `tools/check.py`;字体 / 术语 / 日历类脚本依赖 backend venv,经 `tools/backend_python.py` 自动切换) | ✅ |
 | `docs/` | 全部设计决策文档、`docs/adr/`、`docs/tasks/`(任务书归档) | ✅(部分历史) |
-| `tmp/` | 被 .gitignore 整体忽略;`tmp/promo-site/` 等 3 个子目录的文件已被 git 跟踪,里面**新建**文件须 `git add -f` | 部分 |
+| `tmp/` | 整体忽略,只白名单放行 `tmp/promo-site/`、`tmp/app-store-launch/`、`tmp/social-seeding/` 三个目录(2026-12-04 D3);白名单内新建文件正常 `git add`,目录外照旧忽略 | 部分 |
 | `.github/` | CI:backend pytest(ubuntu)+ iOS 无签名编译检查(macos) | ✅ |
 | `archive/` | 旧「玄机问道」卷轴方案归档 | ❌ 历史 |
 | `backend/spikes/` | 历史实验脚本 | ❌ 历史 |
@@ -60,12 +60,14 @@
 改动下面任何一列的文件,必须跑对应检查(出处与细节见 `CLAUDE.md` 各守护栏)。
 统一入口:`python3 tools/check.py` 按改动文件自动选择该跑的检查;下表是它背后的映射:
 
+**iOS 常量生成区(D6,2026-12-04)**:`BaziTerms.swift` / `EntitlementDTOs.swift` / `ModuleDefinitions.swift` 里 `// BEGIN GENERATED` 区由 `python3 tools/gen_swift_contracts.py` 从后端写回,区外不动;`tools/check.py` 的 `swift-contracts` 项 = `--check` 无 diff(手改生成区 / 忘记写回都拦)。
+
 | 子系统 | 单一事实源 | 改动后要跑 |
 |---|---|---|
 | prompt 正文(三语模板) | `backend/app/ai/prompts/` + `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS` | `tools/check_prompt_sync.py`、backend pytest(含三语 parity 测试)、evalkit(改模板正文时真实 run) |
 | prompt 上下文字段映射 | `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS` ↔ `backend/app/context_assembler.py`(服务端组装器,运行时输出键须覆盖 REQUIRED)↔ `tmp/promo-site/context_builder.py` | `tools/check_prompt_sync.py` |
-| 命理术语三语 | `backend/app/engine/term_translations.py` ↔ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` ↔ `site/src/data/terms.json` | `tools/check_term_sync.py`;动 terms.json 前先 `tools/export_site_terms.py`。注意 `term_translations.py` 的**全部** CJK(含注释)都在 iOS 宋体与站点 TC 字体的硬性集里:改它后 `python3 tools/build_songti_fonts.py --verify` 与 `python3 tools/build_site_fonts.py --verify` 须 PASS,新字要按 CLAUDE.md 字体守护栏重建 |
-| SKU → module 映射 | `backend/app/models/entitlement.py` ↔ `ios/QiCompass/QiCompass/Services/PurchaseManager.swift`、`ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift`、`ios/QiCompass/QiCompass/Features/Paywall/PaywallViewModel.swift` | `tools/check_sku_sync.py` |
+| 命理术语三语 | `backend/app/engine/term_translations.py`(单一来源)→ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` 生成区(改后跑 `python3 tools/gen_swift_contracts.py` 写回;手写区另维护)↔ `site/src/data/terms.json` | `tools/check_term_sync.py`(① = `gen_swift_contracts.py --check` 无 diff);动 terms.json 前先 `tools/export_site_terms.py`。注意 `term_translations.py` 的**全部** CJK(含注释)都在 iOS 宋体与站点 TC 字体的硬性集里:改它后 `python3 tools/build_songti_fonts.py --verify` 与 `python3 tools/build_site_fonts.py --verify` 须 PASS,新字要按 CLAUDE.md 字体守护栏重建 |
+| SKU → module 映射 | `backend/app/models/entitlement.py` 的 `PRODUCT_MODULE_MAP`(单一来源)→ `ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift` 常量生成区(改后跑 `python3 tools/gen_swift_contracts.py` 写回);`Services/PurchaseManager.swift` 的 switch / restore 集合、`Features/Paywall/PaywallViewModel.swift` 配对手写 | `tools/check_sku_sync.py`(⓪ = `gen_swift_contracts.py --check` 无 diff) |
 | 服务端组装(hash 即绑定) | `backend/app/context_assembler.py` + `backend/app/api/interpret/server_context.py`(链字段选行 / 翻译源链重建)↔ 手写 iOS 镜像 `backend/tests/fixtures/ios_context_mirror.py`(parity 锚) | `backend/tests/test_context_assembler.py` + `test_interpret_server_context.py` + `test_translate_birth_chain.py`(`tools/check.py` 的 context-assembly 项) |
 | 城市搜索库 | `tools/city-data/` + `tools/build_city_db.py` → `ios/QiCompass/QiCompass/Resources/cities.sqlite`;排序逻辑 `ios/QiCompass/QiCompass/Features/Place/CitySearchEngine.swift` | `tools/build_city_db.py` + `tools/check_city_db.py` + `tools/check_golden_queries.py` + iOS `GoldenQueriesTests` |
 | 官网内容 | `site/src/content/` + `site/CONTENT_GUIDE.md`(写作规范) | `tools/check_site_content.py` + `cd site && npm run build` |
@@ -74,7 +76,7 @@
 | App 中文字体(思源宋体子集) | `tools/build_songti_fonts.py` + `ios/QiCompass/QiCompass/` 下两个 .otf | `tools/build_songti_fonts.py --verify` |
 | 视觉规范 | `DESIGN.md`(水墨孤本) | 无命令;动任何 UI 前必读,偏离须用户批准 |
 | 付费策略 | `MONETIZATION.md` | 无命令;改 SKU / 次数包口径先改这份再动代码 |
-| 模块属性(付不付费 / 请求形状族 / 温度 / 可否翻译 / 章节上游) | `backend/app/module_registry.py`(其余按模块划分的集合都从它派生) | `backend/tests/test_module_registry.py`(含在 backend pytest 里) |
+| 模块属性(付不付费 / 请求形状族 / 温度 / 可否翻译 / 章节上游) | `backend/app/module_registry.py`(其余按模块划分的集合都从它派生) | `backend/tests/test_module_registry.py`(含在 backend pytest 里);章节模块清单与链式字段 → `ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift` 生成区(`ModuleID` case 列表 / `requiredChainFields`,改后跑 `python3 tools/gen_swift_contracts.py` 写回) |
 
 ## 加一个模块要改哪里
 
@@ -85,7 +87,9 @@
 3. `backend/app/ai/prompts.py`:`REQUIRED_FIELDS` 加字段清单;`PROMPT_VERSIONS` 加版本号(走 v1 章节链的还要在 `CHAPTER_CHAIN_PRODUCER` 登记它产出的链字段)
 4. 走 POST /api/interpret 的模块还要加进 `backend/app/models/interpret.py` 的 `Module` Literal(静态 Literal 没法派生,漏了会被 `backend/tests/test_module_registry.py` 拦下)
 
-不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `CHAPTER_MODULES` / `CHAPTERS_WITH_UPSTREAM` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / 上游全集 `_CHAPTER_UPSTREAMS`(`api/interpret/server_context.py`)/ 退款豁免集 / 术语翻译分组。iOS 侧的模块清单 `ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift` 仍要手动同步,`python3 tools/check_prompt_sync.py` 会比对。
+然后跑 `python3 tools/gen_swift_contracts.py` 把新模块写进 `ModuleDefinitions.swift` 的生成区(`ModuleID` case / `requiredChainFields`;`displayName` / `dependencies` 等手写部分自己补)。
+
+不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `CHAPTER_MODULES` / `CHAPTERS_WITH_UPSTREAM` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / 上游全集 `_CHAPTER_UPSTREAMS`(`api/interpret/server_context.py`)/ 退款豁免集 / 术语翻译分组。iOS 侧的模块清单(`ModuleDefinitions.swift` 生成区)不用手改——上面「加一个模块」末尾的生成器写回,`python3 tools/check_prompt_sync.py` 校验。
 
 ## 可以先跳过
 

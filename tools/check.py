@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import fnmatch
 import os
 import re
@@ -214,6 +215,58 @@ def run_template_parity() -> Result:
     )
 
 
+def current_template_names(prompts_py_text: str) -> set[str]:
+    """从 prompts.py 的 PROMPT_VERSIONS 字面量解出「现役模板文件名」全集(三语共用)。
+
+    用 ast 取模块级的 `PROMPT_VERSIONS: dict[str, int] = {...}` 注解赋值并 literal_eval
+    (纯 stdlib;不 import backend——无 venv 也能跑,注释里的花括号 / 行尾逗号也不怕)。
+    daily_fortune_image 无 .md(插画 prompt 由 image_prompt.py 拼装);
+    daily_fortune_unknown_hour 是 daily_fortune 的降级变体,共用其版本号。
+    解析不出来显式抛 ValueError(字面量形状变了须同步本函数),不猜。
+    """
+    for node in ast.parse(prompts_py_text).body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) \
+                and node.target.id == "PROMPT_VERSIONS":
+            versions = ast.literal_eval(node.value)
+            break
+    else:
+        raise ValueError("prompts.py 里找不到模块级 `PROMPT_VERSIONS: dict[str, int] = {...}`(字面量形状变了?须同步 current_template_names)")
+    if (not isinstance(versions, dict) or not versions or "daily_fortune" not in versions
+            or not all(isinstance(v, int) for v in versions.values())):
+        raise ValueError(f"PROMPT_VERSIONS 形状异常(须是非空 {{模块名: int}} 且含 daily_fortune):{versions!r}")
+    names = {f"{m}_v{v}.md" for m, v in versions.items() if m != "daily_fortune_image"}
+    names.add(f"daily_fortune_unknown_hour_v{versions['daily_fortune']}.md")
+    return names
+
+
+def stale_template_files(prompts_root: Path, current: set[str], languages=("zh", "zh-hant", "en")) -> list[str]:
+    """返回目录里「不是现役版本」的模板文件(相对 prompts_root);现役文件三语缺一也算进去。"""
+    stale: list[str] = []
+    for lang in languages:
+        for f in sorted((prompts_root / lang).glob("*.md")):
+            if f.name not in current:
+                stale.append(f"{lang}/{f.name}")
+        for name in sorted(current):
+            if not (prompts_root / lang / name).exists():
+                stale.append(f"{lang}/{name} (现役文件缺失)")
+    return stale
+
+
+def run_template_current() -> Result:
+    """D2(2026-12-04 拍板):模板目录只允许现役版本。"""
+    prompts_root = ROOT / "backend" / "app" / "ai" / "prompts"
+    try:
+        current = current_template_names(
+            (ROOT / "backend" / "app" / "ai" / "prompts.py").read_text(encoding="utf-8"))
+        stale = stale_template_files(prompts_root, current)
+    except (OSError, ValueError, SyntaxError) as e:  # SyntaxError:prompts.py 语法坏(ast.parse)
+        return Result(FAIL, f"模板目录检查自身失败:{e}")
+    if stale:
+        return Result(FAIL, "非现役 / 缺失的模板文件(改模板请 git mv 到新版本号,旧文件不留目录):\n  "
+                      + "\n  ".join(stale))
+    return Result(PASS, f"模板目录只含现役版本({len(current)} × 3 语)")
+
+
 def run_prompt_sync() -> Result:
     return run_cmd([sys.executable, "tools/check_prompt_sync.py"])
 
@@ -246,6 +299,12 @@ def run_term_sync(changed: list[str]) -> Result:
 
 def run_sku_sync() -> Result:
     return run_cmd([sys.executable, "tools/check_sku_sync.py"])
+
+
+def run_swift_contracts() -> Result:
+    # iOS 生成区(BaziTerms / EntitlementDTOs / ModuleDefinitions)与后端单一来源一致:
+    # 重跑生成无 diff;无 venv 时脚本自身退出 2(显式,不静默 PASS)
+    return run_cmd([sys.executable, "tools/gen_swift_contracts.py", "--check"])
 
 
 def run_context_assembly() -> Result:
@@ -466,6 +525,8 @@ CHECKS: tuple[Check, ...] = (
     ), source="prompt 一致性(组装器 / promo / iOS 模块清单)"),
     Check("template-parity", ("backend/app/ai/prompts.py", "backend/app/ai/prompts/**"),
           source="三语模板同步"),
+    Check("template-current", ("backend/app/ai/prompts.py", "backend/app/ai/prompts/**"),
+          source="模板目录只留现役版本(D2)"),
     Check("evalkit-dry", ("backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/evalkit/**"),
           source="Prompt 回归(冒烟)"),
     Check("evalkit-real", ("backend/app/ai/prompts/*/m[0-7]_*.md", "backend/app/ai/prompts.py"),
@@ -479,6 +540,13 @@ CHECKS: tuple[Check, ...] = (
         "ios/**/EntitlementDTOs.swift", "ios/**/PaywallViewModel.swift",
         "tools/check_sku_sync.py",  # 检查脚本本身
     ), source="SKU→module 映射"),
+    Check("swift-contracts", (
+        "tools/gen_swift_contracts.py",
+        "ios/**/BaziTerms.swift", "ios/**/EntitlementDTOs.swift", "ios/**/ModuleDefinitions.swift",
+        # 后端单一来源:术语表 / SKU→module / 章节模块清单与链式字段
+        "backend/app/engine/term_translations.py", "backend/app/models/entitlement.py",
+        "backend/app/module_registry.py", "backend/app/ai/prompts.py",
+    ), source="iOS 常量生成区与后端一致(D6)"),
     Check("context-assembly", (
         "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
@@ -520,7 +588,7 @@ CHECKS: tuple[Check, ...] = (
     Check("commit-format", always=True, source="全局约束(三段式)"),
     Check("ios-tests", ("ios/**",), source="iOS 测试"),
     Check("check-self", ("tools/check.py", "tools/backend_python.py", "tools/check_prompt_sync.py",
-                         "tools/tests/**"),
+                         "tools/gen_swift_contracts.py", "tools/tests/**", ".gitignore"),  # .gitignore:tmp 白名单规则有回归测试
           source="自检"),
 )
 
@@ -547,9 +615,11 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "backend-tests": lambda: run_backend_tests(),
         "prompt-sync": lambda: run_prompt_sync(),
         "template-parity": lambda: run_template_parity(),
+        "template-current": lambda: run_template_current(),
         "evalkit-dry": lambda: run_evalkit_dry(),
         "term-sync": lambda: run_term_sync(ctx.changed),
         "sku-sync": lambda: run_sku_sync(),
+        "swift-contracts": lambda: run_swift_contracts(),
         "context-assembly": lambda: run_context_assembly(),
         # rule-version 不在 dispatch:主流程单独调用以同时拿到「是否 bump」(提醒 evalkit 真实 run)
         "city-db": lambda: run_city_db(ctx.changed),

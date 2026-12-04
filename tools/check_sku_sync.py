@@ -12,7 +12,10 @@
   → 客户端把 403 当终态 finish() → 消耗型交易 finish 不可逆,**已付款交易被销毁**。
 加新 SKU 只加一边不致命(后端未知 SKU → 502 非终态 / iOS 返 nil 跳过),但同样算漂移。
 
-比对规则(全部静态解析,**纯 stdlib 不 import backend**——无 venv 也能跑):
+比对规则(②–⑤ 静态解析,纯 stdlib;⓪ 要 import backend,经 backend_python 自动切 venv):
+  ⓪ 生成常量:`EntitlementDTOs.swift` 的 AppleProductID / EntitlementModule 常量自 2026-12-04(D6)
+     由 `tools/gen_swift_contracts.py` 从 backend PRODUCT_MODULE_MAP 写进生成区——本规则 =
+     `gen_swift_contracts.py --check` 重跑无 diff(无 venv → 显式 FAIL,不静默 PASS)
   ① 核心:backend PRODUCT_MODULE_MAP ↔ iOS module(forProductID:) switch
      (常量解析后)的 SKU 键集合 + 每键 module 值双相等
   ② backend 契约闭包:ProductId Literal == map 键集合;
@@ -46,6 +49,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from gen_swift_contracts import check_via_subprocess  # noqa: E402  (纯 stdlib 模块,不触发 venv 切换)
 BACKEND_MODELS = ROOT / "backend/app/models/entitlement.py"
 BACKEND_CONFIG = ROOT / "backend/app/config.py"
 PURCHASE_MANAGER = ROOT / "ios/QiCompass/QiCompass/Services/PurchaseManager.swift"
@@ -221,6 +226,18 @@ def main() -> int:
     module_consts: dict[str, str] = ios["module_consts"]
     cases: list[tuple[str, str]] = ios["cases"]
     restore_consts: set[str] = ios["restore_consts"]
+
+    print("=" * 64)
+    print("⓪ 生成常量与 backend 单一来源一致(tools/gen_swift_contracts.py --check)")
+    print("=" * 64)
+    gen_ok, gen_detail = check_via_subprocess()
+    if not gen_ok:
+        failures.append(
+            "Swift 生成区与 backend 不一致或无法校验(gen_swift_contracts --check):"
+            f"跑 python3 tools/gen_swift_contracts.py 写回;详情:\n{gen_detail}")
+        print("  常量    FAIL 生成区过期 / 无法校验(详情见末尾 FAIL 清单)")
+    else:
+        print("  常量    OK   AppleProductID / EntitlementModule 生成区与 backend 一致")
 
     print("=" * 64)
     print("① backend PRODUCT_MODULE_MAP ↔ iOS module(forProductID:)")

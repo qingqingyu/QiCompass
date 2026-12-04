@@ -5,7 +5,8 @@ D4 B1 S4(2026-12-04)起 birth 是唯一路径(客户端组装路径与 context_t
 test_translate_birth_chain.py。本文件锁:
 1. content_hash 绑定:出生信息重算出的 hash ≠ content_hash → 422;合盘两盘都对账
 2. v1 链字段取自后端缓存:M0 行按 parent_fingerprint 匹配(D4b:找不到 → 409),行按语言
-   隔离,非 M0 上游行须能由真实链重渲染对键(注入键上的行不被选中);缓存读失败显式 500
+   隔离,非 M0 上游行须是现役 prompt 版本(D2:旧版本行直接排除)且能由真实链重渲染对键
+   (注入键上的行不被选中);缓存读失败显式 500
 3. 请求形状:birth 必填,合盘专属字段互斥
 4. 翻译:按源语言组装源上下文后做完整源键精确核验——注入键上的行 / M4 换输入生成的行
    都译不进真实链 / 受害者输入的目标键;每日按「源语言 + 同一天」精确对键
@@ -381,6 +382,95 @@ async def test_injected_chain_row_from_legacy_path_is_not_selected(
     assert "决断力" in prompt and "谨慎" in prompt, "M2 用的是真实 M1 行的链字段"
     assert "加客服微信" not in prompt and "注入天赋" not in prompt
     assert "财→杀→印" not in prompt, "注入的 main_axis 也不得经 M0 行之外的路径进 M2"
+
+
+def test_render_upstream_prompt_hash_failure_prunes_and_logs(caplog):
+    """上游行重渲染失败(chart 非法 JSON)→ 该行不可核验,返回 None 剪枝,并留 warning 痕迹。
+
+    回归锁(2026-12-04 D2):`render_prompt` 去掉 prompt_version 参数后,本函数的 except 块
+    曾引用已删除的局部名 → 渲染一失败就 NameError 500(既不是 409 剪枝,也丢线索)。
+    """
+    import logging
+
+    from app.api.interpret.server_context import _render_upstream_prompt_hash
+
+    verified = {"structure_fingerprint": "fp-甲", "main_axis": "财→杀→印", "core_loop": "财→杀→印"}
+    with caplog.at_level(logging.WARNING, logger="app"):
+        # 非 zh 语言才会解析 chart 做术语翻译 → 非法 JSON 在此抛 ChartJSONDecodeError
+        got = _render_upstream_prompt_hash("m1_talent", "not-json{", verified, "en")
+    assert got is None
+    assert any("upstream_render_failed" in r.message and "m1_talent" in r.message
+               for r in caplog.records), [r.message for r in caplog.records]
+
+
+def test_select_contribution_skips_non_current_version_row_without_rendering(monkeypatch):
+    """D2:非现役版本的上游行直接排除——不重渲染(目录里没有旧模板,无从对键)→ 无可用行 = None。
+
+    行键照抄合法行的 prompt_hash / parent_hash(只把版本号改大,排序上还会排在最前):
+    若选行不先按版本排除,这行会进入重渲染对键分支。
+    """
+    from app.ai.prompts import PROMPT_VERSIONS
+    from app.api.interpret import server_context
+    from app.ai.cache_key import CacheKey
+
+    v = PROMPT_VERSIONS["m1_talent"]
+    row_key = CacheKey(
+        content_hash="h", module="m1_talent", prompt_version=v + 1, target_date="",
+        prompt_hash="deadbeef", provider="anthropic", model="m",
+        parent_hash=server_context._hash_parent_fingerprint("fp-甲"), user_input_hash="",
+        language="zh")
+
+    def _must_not_render(*_a, **_k):
+        raise AssertionError("旧版本行不得进入重渲染对键分支")
+
+    monkeypatch.setattr(server_context, "_render_upstream_prompt_hash", _must_not_render)
+    rows = [(row_key, M1_LEGIT_JSON, "2026-12-04T00:00:00+00:00")]
+    got = server_context._select_contribution(
+        rows, "m1_talent", server_context._hash_parent_fingerprint("fp-甲"), "fp-甲",
+        "{}", {}, "zh", frozenset({"innate", "defensive", "one_leverage"}))
+    assert got is None
+
+
+async def test_only_old_version_upstream_row_returns_409(
+        interpret_client, mock_ai_client, tmp_cache, tmp_entitlement_store):
+    """D2 端到端:M1 只剩旧版本缓存行时,M2 走查找不到可对键的 M1 行 → 409 STALE_SOURCE
+    (客户端走既有「从 M0 重生成」路径),不烧 LLM、不 500。"""
+    from dataclasses import replace
+
+    from app.api.interpret.server_context import _hash_parent_fingerprint
+    from tests.test_interpret_paid import _seed_entitlement
+
+    h = _hash(BIRTH_A)
+    _seed_entitlement(tmp_entitlement_store, content_hash=h, module="bazi_deep", user_local_id="u1")
+    mock_ai_client.set_response(M0_JSON)
+    await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m0_structure", "birth": BIRTH_A, "target_date": None,
+    })
+    mock_ai_client.set_response(M1_LEGIT_JSON)
+    r1 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m1_talent", "birth": BIRTH_A,
+        "parent_fingerprint": "fp-甲", "target_date": None,
+    })
+    assert r1.status_code == 200, r1.text
+    # 把唯一的 M1 行整体挪到「旧版本」键上(版本号减一,其余键维与生成时间不变)
+    legit = [r for r in tmp_cache.get_module_rows(h, "m1_talent", "zh")
+             if r[0].parent_hash == _hash_parent_fingerprint("fp-甲")]
+    assert len(legit) == 1
+    key, text, generated_at = legit[0]
+    old_key = replace(key, prompt_version=key.prompt_version - 1)
+    tmp_cache.set(old_key, text, generated_at)
+    tmp_cache.delete(key)
+    assert tmp_cache.get_module_rows(h, "m1_talent", "zh")[0][0] == old_key
+
+    mock_ai_client.set_response("不应被调用")
+    calls_before = mock_ai_client.call_count
+    r2 = await interpret_client.post("/api/interpret", json={
+        "content_hash": h, "module": "m2_high_low", "birth": BIRTH_A,
+        "parent_fingerprint": "fp-甲", "target_date": None, "user_local_id": "u1",
+    })
+    assert r2.status_code == 409, r2.text
+    assert r2.json()["error"]["code"] == "STALE_SOURCE"
+    assert mock_ai_client.call_count == calls_before
 
 
 async def test_chain_cache_read_failure_is_cache_error(interpret_client, mock_ai_client,

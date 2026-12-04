@@ -419,8 +419,9 @@ class TestRenderPromptI18n:
 
     def test_lru_cache_works(self, daily_fortune_context):
         """lru_cache 缓存生效(同 key 返回同对象)。"""
-        t1 = _load_template("daily_fortune", "en", 2)
-        t2 = _load_template("daily_fortune", "en", 2)
+        v = PROMPT_VERSIONS["daily_fortune"]
+        t1 = _load_template("daily_fortune", "en", v)
+        t2 = _load_template("daily_fortune", "en", v)
         # lru_cache 应返回同一对象(基于 id)
         assert id(t1) == id(t2)
 

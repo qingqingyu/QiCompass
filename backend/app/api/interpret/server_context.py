@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...ai.cache import InterpretationCache
 from ...ai.prompts import (
-    CHAPTER_CHAIN_PRODUCER, REQUIRED_FIELDS, field_within_char_limit, render_prompt,
+    CHAPTER_CHAIN_PRODUCER, PROMPT_VERSIONS, REQUIRED_FIELDS, field_within_char_limit, render_prompt,
 )
 from ...context_assembler import (
     assert_content_hash,
@@ -83,8 +83,7 @@ def _extract_chapter_output(text: str) -> dict | None:
 
 
 def _render_upstream_prompt_hash(
-    module: str, chart: str, verified_fields: dict[str, str],
-    language: str, prompt_version: int,
+    module: str, chart: str, verified_fields: dict[str, str], language: str,
 ) -> str | None:
     """按已核验上游字段 + 请求 chart 重渲染上游模块 prompt,返回 prompt_hash。
 
@@ -94,6 +93,7 @@ def _render_upstream_prompt_hash(
     内联完成(单一决定点),本函数不再显式规范化,避免走查热路径双重规范化。
     context = REQUIRED_FIELDS[module] 中可由链提供的字段 + chart(上游 m1/m2/m3/m6
     的模板只消费这两类;用户输入字段 m4/m5 不在链上)。
+    只按现役版本模板渲染(D2:目录里只有现役文件;调用方已先按版本排除旧版本行)。
     字段缺失(上游输出缺 key)/渲染失败 → None(该行不可核验,剪枝)。
     """
     required = REQUIRED_FIELDS[module]
@@ -107,9 +107,7 @@ def _render_upstream_prompt_hash(
             return None
     try:
         translated = translate_context(context, language, module)
-        rendered = render_prompt(
-            module, translated, language=language,
-            prompt_version=prompt_version)
+        rendered = render_prompt(module, translated, language=language)
     except (InvalidInputError, KeyError, FileNotFoundError, ValueError) as e:
         # ChartJSONDecodeError(ValueError 子类,chart 非法 JSON)/术语
         # KeyError(翻译表缺)等:按「该行不可核验」剪枝(→ 409),不伪装成
@@ -118,7 +116,7 @@ def _render_upstream_prompt_hash(
         logger.warning(
             "interpret.server_context.upstream_render_failed upstream=%s "
             "prompt_version=%s language=%s error=%s: %s",
-            module, prompt_version, language, type(e).__name__, e)
+            module, PROMPT_VERSIONS[module], language, type(e).__name__, e)
         return None
     return hashlib.sha256(rendered.encode("utf-8")).hexdigest()
 
@@ -207,7 +205,8 @@ async def _resolve_chain_fields(
 
     「同链」= parent_hash 等于 sha256(请求回传的 M0 fingerprint)。M0 行按 fingerprint
     本身匹配(D4b:找不到 → 409,客户端走既有重新生成路径);其余上游取**能由已核验
-    上游字段 + 盘按行自身版本重渲染对上键**的最新一行——只信任可由真实链重建的行
+    上游字段 + 盘按现役模板重渲染对上键**的最新一行(旧版本行直接排除)——只信任可由
+    真实链重建的行
     (注入键上的行、chart 漂移后的旧盘行都对不上键 → 排除)。
     chart 逐年漂移(current_year / current_luck)后旧链行对不上键 → 409 重生成
     (与翻译侧既有取舍同款,宁可重生成不可放松)。
@@ -251,8 +250,9 @@ def _select_contribution(
     rows = cache.get_module_rows 的 (CacheKey, interpretation, generated_at)。
     - M0(链根):parent_hash 为空且输出的 structure_fingerprint == 请求提示;M0 的
       prompt 只含盘(服务端组装,hash 已对账),行本身可信,fingerprint 即选择键
-    - 其余上游:parent_hash 同链,且行键 prompt_hash == 「已核验上游字段 + 盘」按行
-      自身版本重渲染的 hash(注入行落在注入键、漂移行的旧盘,都对不上键 → 排除)
+    - 其余上游:行版本须是现役版本(旧版本行无从重渲染 → 直接排除,D2),parent_hash 同链,
+      且行键 prompt_hash == 「已核验上游字段 + 盘」按现役模板重渲染的 hash(注入行落在
+      注入键、漂移行的旧盘,都对不上键 → 排除)
     - 坏行剪枝(整行不用,取下一行):非 JSON 对象;或该上游负责、本次走查需要的链字段
       缺任一 / 超 validate_context 长度上限。生成侧不校验输出字段的存在与长度,
       残缺行若被选中会让下游模块恒 422(非 409,客户端不会自愈)——宁可 409 重生成。
@@ -270,8 +270,11 @@ def _select_contribution(
             r for r in rows
             if r[0].parent_hash == parent_hash and r[0].user_input_hash == ""]
     candidates.sort(key=lambda r: str(r[2]), reverse=True)
-    # 期望 hash 只随 prompt_version 变(同版本多行只渲染一次,行集被刷大也不线性放大 CPU)
-    expected_by_version: dict[int, str | None] = {}
+    # 现役模板只有当前版本一份(D2):旧版本的上游行无从重渲染对键 → 直接排除(409 重生成)。
+    # 期望 hash 与行版本无关,同版本多行只渲染一次(行集被刷大也不线性放大 CPU)
+    expected: str | None = None
+    expected_ready = False
+    current_version = PROMPT_VERSIONS[upstream]
     for key, text, _ in candidates:
         out = _extract_chapter_output(text)
         if not out:
@@ -280,11 +283,11 @@ def _select_contribution(
             if out.get("structure_fingerprint") != fingerprint:
                 continue
         else:
-            if key.prompt_version not in expected_by_version:
-                expected_by_version[key.prompt_version] = (
-                    _render_upstream_prompt_hash(
-                        upstream, chart, verified, language, key.prompt_version))
-            expected = expected_by_version[key.prompt_version]
+            if key.prompt_version != current_version:
+                continue
+            if not expected_ready:
+                expected = _render_upstream_prompt_hash(upstream, chart, verified, language)
+                expected_ready = True
             if expected is None or key.prompt_hash != expected:
                 continue  # 注入行 / 旧盘行:对不上真实链重建的键
         contribution: dict[str, str] = {}

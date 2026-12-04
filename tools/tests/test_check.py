@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 import check as check_mod
 
@@ -38,6 +39,92 @@ class SelectCheckTest(unittest.TestCase):
             ["backend/app/context_assembler.py"], check_mod.CHECKS)
         self.assertIn("prompt-sync", ids)
         self.assertIn("context-assembly", ids)
+
+    def test_template_current_flags_stale_and_missing(self):
+        """D2:目录只允许现役版本;旧版本文件与现役文件缺失都要点名。"""
+        import tempfile
+
+        text = 'PROMPT_VERSIONS: dict[str, int] = {\n    "compatibility_free": 6,\n    "daily_fortune": 7,\n    "daily_fortune_image": 3,\n    "m0_structure": 13,\n}\n'
+        current = check_mod.current_template_names(text)
+        self.assertEqual(current, {
+            "compatibility_free_v6.md", "daily_fortune_v7.md",
+            "daily_fortune_unknown_hour_v7.md", "m0_structure_v13.md"})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for lang in ("zh", "zh-hant", "en"):
+                (root / lang).mkdir()
+            for name in current:
+                for lang in ("zh-hant", "en"):
+                    (root / lang / name).write_text("x", encoding="utf-8")
+            (root / "zh" / "compatibility_free_v6.md").write_text("x", encoding="utf-8")
+            (root / "zh" / "compatibility_free_v5.md").write_text("x", encoding="utf-8")
+            stale = check_mod.stale_template_files(root, current)
+            self.assertEqual(stale, [
+                "zh/compatibility_free_v5.md",
+                "zh/daily_fortune_unknown_hour_v7.md (现役文件缺失)",
+                "zh/daily_fortune_v7.md (现役文件缺失)",
+                "zh/m0_structure_v13.md (现役文件缺失)",
+            ])
+            self.assertEqual(check_mod.stale_template_files(root, current, languages=("en",)), [])
+
+    def test_template_current_parser_is_literal_exact_and_fails_loud(self):
+        """解析走 ast:注释里的花括号 / 末项无逗号都不影响;形状变了显式报错(不猜、不静默空集)。"""
+        text = (
+            "X = 1\n"
+            "PROMPT_VERSIONS: dict[str, int] = {  # 注释里有 } 花括号\n"
+            '    "m0_structure": 13,\n'
+            '    "daily_fortune": 7  # 末项无逗号\n'
+            "}\n"
+            "PROMPT_VERSIONS_LATER = {}\n")
+        self.assertEqual(check_mod.current_template_names(text), {
+            "m0_structure_v13.md", "daily_fortune_v7.md", "daily_fortune_unknown_hour_v7.md"})
+        with self.assertRaisesRegex(ValueError, "找不到模块级"):
+            check_mod.current_template_names("OTHER: dict[str, int] = {}\n")
+        with self.assertRaises(ValueError):
+            check_mod.current_template_names("PROMPT_VERSIONS = {'daily_fortune': 7}\n")  # 无注解
+        with self.assertRaises(ValueError):
+            check_mod.current_template_names("PROMPT_VERSIONS: dict[str, int] = {'daily_fortune': 'x'}\n")
+        with self.assertRaises(SyntaxError):
+            check_mod.current_template_names("def (:\n")
+
+    def test_template_current_selected_by_template_change(self):
+        ids = check_mod.select_check_ids(
+            ["backend/app/ai/prompts/zh/m0_structure_v14.md"], check_mod.CHECKS)
+        self.assertIn("template-current", ids)
+        self.assertIn("template-parity", ids)
+
+    def test_tmp_gitignore_whitelist(self):
+        """D3:tmp/ 整体忽略,只有 promo-site / app-store-launch / social-seeding 三个白名单放行;
+        白名单里的可再生大文件照旧忽略。"""
+        import subprocess
+
+        root = Path(check_mod.__file__).resolve().parent.parent
+
+        def ignored(rel: str) -> bool:
+            return subprocess.run(
+                ["git", "-C", str(root), "check-ignore", "-q", rel]).returncode == 0
+
+        for rel in ("tmp/scratch/notes.md", "tmp/x.png", "tmp/promo-site/data/big.json",
+                    "tmp/promo-site/tools/cities500.txt"):
+            self.assertTrue(ignored(rel), rel)
+        for rel in ("tmp/promo-site/new_module.py", "tmp/app-store-launch/listing.md",
+                    "tmp/social-seeding/post.md"):
+            self.assertFalse(ignored(rel), rel)
+
+    def test_swift_contract_sources_select_swift_contracts(self):
+        """D6:三个 Swift 文件的生成区 + 各自后端单一来源改动都触发 swift-contracts;
+        改生成区本身(手改)也触发(--check 会发现 diff)。"""
+        for path in ("ios/QiCompass/QiCompass/L10n/BaziTerms.swift",
+                     "ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift",
+                     "ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift",
+                     "backend/app/engine/term_translations.py",
+                     "backend/app/models/entitlement.py",
+                     "backend/app/module_registry.py",
+                     "backend/app/ai/prompts.py"):
+            ids = check_mod.select_check_ids([path], check_mod.CHECKS)
+            self.assertIn("swift-contracts", ids, path)
+        self.assertIn("check-self", check_mod.select_check_ids(
+            ["tools/gen_swift_contracts.py"], check_mod.CHECKS))
 
     def test_always_checks_always_selected(self):
         ids = check_mod.select_check_ids([], check_mod.CHECKS)

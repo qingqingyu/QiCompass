@@ -743,7 +743,7 @@ final class CachedInterpretationReaderTests: XCTestCase {
 
         // M0 bump(版本迁移旗舰场景,附七 #1):M7 的声明依赖不含 M0
         //    (m7 模板不读 chart),但其 parent_fingerprint 恒取自 M0(后端
-        //    `_V1_SOURCE_WALK_DEPS["m7_manual"]` 含 m0)——守卫按**血统依赖**
+        //    `_CHAPTER_UPSTREAMS["m7_manual"]` 含 m0)——守卫按**血统依赖**
         //    判定时 M7 必须一并切断,否则旧血统 m7 行回填 = 命书混拼在 m7
         //    单点复活(且 m7 不进迁移集,重算不豁免)
         var healthM0Bumped = Self.health(provider: "anthropic", model: "claude-test")

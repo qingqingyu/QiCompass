@@ -44,17 +44,23 @@ struct EntitlementRedeemResponse: Codable, Sendable {
 
 /// Apple 商品 SKU(对齐 MONETIZATION.md §商品 SKU 列表)。
 /// 客户端用这个跟 iOS StoreKit2 Product.products() 拿到的 product.id 对齐。
+/// 常量在生成区:由 `tools/gen_swift_contracts.py` 从 backend PRODUCT_MODULE_MAP 写回
+/// (加 SKU 改后端,再跑脚本;`tools/check.py` 的 swift-contracts 项校验无 diff)。
 enum AppleProductID {
+    // BEGIN GENERATED (tools/gen_swift_contracts.py): AppleProductID
     /// 深度解析单次解锁(M3 启用)
     static let deepAnalysisSingle = "com.qicompass.deep_analysis.single"
     /// 合盘单次解锁(M4 启用)
     static let compatibilitySingle = "com.qicompass.compatibility.single"
+    // END GENERATED
 }
 
 /// Entitlement 表的 module 字段值(基础名,不含 _free/_paid)。
 enum EntitlementModule {
+    // BEGIN GENERATED (tools/gen_swift_contracts.py): EntitlementModule
     static let baziDeep = "bazi_deep"
     static let compatibility = "compatibility"
+    // END GENERATED
 }
 
 // MARK: - List(Slice 1 新增,登录后批量同步用)

@@ -34,7 +34,7 @@
    - `PROMPT_VERSIONS` 的数值、`COMPATIBILITY_RULE_VERSION`、`XIJI_RULE_VERSION`、iOS `expectedEngineRuleVersion`
    - iOS 版本号(`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`)、站点内容(`site/src/content/**`)
    - 权益 / SKU 名(`EntitlementModule` 的取值、`PRODUCT_MODULE_MAP`)
-7. `tmp/` 被 `.gitignore` 整体忽略,但 `tmp/promo-site/` 已被 git 跟踪。在里面**新建**文件必须 `git add -f`,提交后用 `git ls-files tmp/promo-site` 确认已入库。
+7. `tmp/` 被 `.gitignore` 整体忽略,但 `tmp/promo-site/` 已被 git 跟踪。在里面**新建**文件必须 `git add -f`,提交后用 `git ls-files tmp/promo-site` 确认已入库。(2026-12-04 D3 落地后已过时:`tmp/promo-site/` / `tmp/app-store-launch/` / `tmp/social-seeding/` 是白名单,新建文件正常 `git add`;下文各处「记得 `git add -f`」同理,已是历史步骤。)
 8. 本任务书里的行号以 `96091cf` 为准,只作定位参考;动手前按符号名搜索。
 9. 附录里的脚本是临时工具:放在仓库外(例如 `/tmp/task30/`),**不要提交**。它们都已在 `96091cf` 上实测可用。
 
@@ -968,6 +968,8 @@ for f in sys.argv[1:]:
 拍板 ≠ 授权实施:各项动手须用户明说;2026-12-03 用户已说「按 1-2-3-4 开始」——顺序:① 本记录入库 ② D4 按 S1 起步 ③ D2 / D3 / D6 独立小批次 ④ U1。顺序未含 D1(改读真实键),何时动手待用户明说;D5 绑在 D4 的 S4。
 
 U1(提交 `bazi-prompt-system-v1.md` 设计源)仍待用户。
+
+**拍板落地记录(2026-12-04)**:D4 / D4b / D1→见 `docs/服务端上下文与章节链设计决策.md`(S1–S4 已合 main;**D1 改读真实键尚未动手**,待用户明说);D5 随 S4 落地(后端 snake 标识,见设计文档 §6.2);**D2 已落地**(三语目录 244 → 42,只留现役版本;`tools/check.py` 新增 `template-current` 项;`render_prompt` 去掉按指定版本取模板的参数,链字段选行遇旧版本上游行直接排除);**D3 已落地**(`.gitignore` 改 `/tmp/*` + 三目录白名单,`tools/tests/test_check.py::test_tmp_gitignore_whitelist` 锁定;改前复查 `tmp/` 下无 `.env` / `.p8` / `.pem`);**D6 已落地**:`tools/gen_swift_contracts.py` 把后端单一来源写进 `BaziTerms.swift`(术语表 10 张)/ `EntitlementDTOs.swift`(SKU / module 常量)/ `ModuleDefinitions.swift`(`ModuleID` case 列表 + `requiredChainFields`)的 `// BEGIN GENERATED` 区——改后端后跑 `python3 tools/gen_swift_contracts.py` 写回,`--check` 无 diff 由 `tools/check.py` 的 `swift-contracts` 项与 `check_term_sync` / `check_sku_sync` / `check_prompt_sync` 的 iOS 侧规则共用;条目锚定的注释保留,手写区(旺衰 UI 词汇 / 柱位 / xijiMethods / romanization / `dependencies`)仍人工维护;细节见 CLAUDE.md 三条守护栏。
 
 ## 需要用户亲自做的事
 

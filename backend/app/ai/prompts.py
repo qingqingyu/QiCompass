@@ -157,8 +157,8 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
     # _CHAPTER_UPSTREAMS。
     "m0_structure": ["chart"],
     "m1_talent": ["chart", "structure_fingerprint", "main_axis", "core_loop"],
-    # 走查按行自身版本重渲染上游旧版本行时,context 恒为超集(旧模板 format_map 忽略多余键),
-    # 渲染字节不变 → 存量链不因字段集变化而 409。
+    # 走查按现役模板重渲染上游行时,context 恒为超集(模板 format_map 忽略多余键),
+    # 渲染字节不变 → 存量链不因字段集变化而 409(旧版本行不重渲染,直接排除,见 D2)。
     "m2_high_low": ["chart", "structure_fingerprint", "core_loop",
                      "innate", "defensive"],
     "m3_system": ["chart", "structure_fingerprint", "main_axis",
@@ -368,16 +368,11 @@ def _load_template(module: str, language: str, version: int) -> str:
     )
 
 
-def render_prompt(
-    module: str, context: dict, language: str = "zh",
-    prompt_version: int | None = None,
-) -> str:
+def render_prompt(module: str, context: dict, language: str = "zh") -> str:
     """渲染 prompt:先校验必填字段,按 language 加载模板,再 str.format_map 填充。
 
-    prompt_version(可选):覆盖 PROMPT_VERSIONS[module] 的当前值,按**指定
-    版本**取模板。翻译防伪的 v1 上游链重建用(api/interpret/server_context.py)——上游缓存行
-    可能落在早于当前版本的键下,须按行自身存储的版本重渲染才能逐字复原其
-    prompt_hash;默认 None = 当前版本(全部既有调用方行为不变)。
+    模板只取 PROMPT_VERSIONS[module] 的现役版本(目录里也只保留现役文件,D2,
+    2026-12-04):旧版本缓存行无从重渲染,链字段选行时直接排除。
 
     daily_fortune 命中 "unknown_hour" 时**整体切换**到降级模板变体
     daily_fortune_unknown_hour_v{version}.md(S09:日柱×流日为轴,数据块
@@ -417,7 +412,7 @@ def render_prompt(
         context = dict(context)
         context.setdefault("name_a", "A")
         context.setdefault("name_b", "B")
-    version = PROMPT_VERSIONS[module] if prompt_version is None else prompt_version
+    version = PROMPT_VERSIONS[module]
     # 时辰未知降级:daily_fortune 的 unknown_hour context 整体切降级模板变体
     # (日柱×流日十神关系为轴;喜忌栏/12 时辰段数据块不进 prompt)。
     # 变体不在 REQUIRED_FIELDS 注册——它只是主 module 的另一个渲染面,共用主 module 的
