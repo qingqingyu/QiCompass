@@ -244,6 +244,34 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
         XCTAssertEqual(callsAfterRetryWindow, 0, "静默重试不得白发请求")
     }
 
+    /// 2026-12-05 拍板:其余 422(INVALID_INPUT)→ 终态 .rejected:不排静默重试、
+    /// 不排 65 分钟自动重试,同请求只发一次(重试必再 422)。
+    func test解读请求被拒_落终态rejected_不静默重试不排65分钟() async throws {
+        defer { GenerationRetryScheduler.shared.clear(.dailyFortune) }
+        GenerationRetryScheduler.shared.clear(.dailyFortune)
+        try seedChart(hash: "fallback_rejected")
+        await api.setInterpretError(.backendError(
+            code: "INVALID_INPUT", message: "body: rejected", requestId: "t"))
+        vm.silentRetryDelay = 0.05
+
+        vm.onAppear(currentChartHash: "fallback_rejected", ziHourRule: "zi_next_day")
+
+        let settled = await waitFor {
+            if case .ready(_, .rejected, _) = self.vm.state { return true }
+            return false
+        }
+        XCTAssertTrue(settled, "422 必须落终态 .rejected，实际:\(vm.state)")
+        XCTAssertFalse(vm.isSilentRetrying, "终态被拒不得排静默重试")
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.dailyFortune),
+                     "终态被拒不得排 65 分钟自动重试")
+        // 等过静默重试窗口(延迟 ≫ 0.05s):不得有第二次请求
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        let calls = await api.interpretAttempts()
+        XCTAssertEqual(calls, 1, "同请求只发一次,实际发了 \(calls) 次")
+        guard case .ready(_, .rejected, _) = vm.state else { return XCTFail("须保持 .rejected:\(vm.state)") }
+        await api.setInterpretError(nil)
+    }
+
     // MARK: - 自动失败 → 一次静默重试 → 成功
 
     func test自动解读失败_保持failed置重试标记_静默重试成功转okFree() async throws {

@@ -146,8 +146,7 @@ def _validate_chapter_json(module: str, interpretation: str) -> None:
             f"v1 模块 {module} 输出 JSON 顶层无可渲染值"
             f"(空对象或全 null,iOS 渲染层会退回散文导致 JSON 裸奔)"
         )
-    if isinstance(parsed, dict):
-        _validate_chain_fields(module, parsed)
+    _validate_chain_fields(module, parsed)
 
 # daily_fortune 五段契约键。镜像 iOS DailyInsight.parse:
 # 五键全为非空字符串;多余键宽容(前向演进);缺失/null/空串 → 拒绝。

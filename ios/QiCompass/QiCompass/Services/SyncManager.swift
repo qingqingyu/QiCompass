@@ -255,22 +255,10 @@ final class SyncManager {
     /// 钟面时间的边际隐私增量很小,已写入隐私政策「云同步」条。编码异常返 nil(调用方
     /// 跳过该盘,失败详情进日志)。
     private func toSyncData(link: UserSnapshotLink, snapshot: ChartSnapshot) -> ChartSyncData? {
-        let payloadJson = String(data: snapshot.payload, encoding: .utf8)
-        guard let payloadJson else {
-            AppLogger.persistence.error(
-                "op=sync.toSyncData.encode_failed hash=\(snapshot.contentHash, privacy: .public) — payload 非合法 UTF-8,该盘跳过同步")
-            return nil
-        }
-        do {
-            guard try JSONSerialization.jsonObject(with: snapshot.payload) is [String: Any] else {
-                AppLogger.persistence.error(
-                    "op=sync.toSyncData.encode_failed hash=\(snapshot.contentHash, privacy: .public) — payload 顶层不是 JSON 对象,该盘跳过同步")
-                return nil
-            }
-        } catch {
-            AppLogger.persistence.error(
-                "op=sync.toSyncData.encode_failed hash=\(snapshot.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — payload 不是合法 JSON,该盘跳过同步")
-            return nil
+        guard let payloadJson = Self.syncPayloadJson(
+            from: snapshot.payload, contentHash: snapshot.contentHash
+        ) else {
+            return nil  // 失败详情已由 syncPayloadJson 记日志
         }
         return ChartSyncData(
             contentHash: snapshot.contentHash,
@@ -285,5 +273,31 @@ final class SyncManager {
             payloadJson: payloadJson,
             createdAt: SyncDateFormatter.format(link.createdAt)
         )
+    }
+
+    /// ChartSnapshot.payload → 同步包 `payloadJson`(纯函数,可测)。payload **整包**
+    /// 原样上行(含 archived_birth_datetime / archived_geoname_id,2026-12-05 拍板),
+    /// 逐键不改写——改写会让新设备拉下来的盘与发送端存档漂移。
+    ///
+    /// - Returns: 合法 UTF-8 且顶层为 JSON 对象 → 原始字节对应的字符串;否则 nil
+    ///   (调用方跳过该盘,失败原因记日志——不静默推坏数据,也不吞错误类别)
+    static func syncPayloadJson(from payload: Data, contentHash: String) -> String? {
+        guard let payloadJson = String(data: payload, encoding: .utf8) else {
+            AppLogger.persistence.error(
+                "op=sync.toSyncData.encode_failed hash=\(contentHash, privacy: .public) — payload 非合法 UTF-8,该盘跳过同步")
+            return nil
+        }
+        do {
+            guard try JSONSerialization.jsonObject(with: payload) is [String: Any] else {
+                AppLogger.persistence.error(
+                    "op=sync.toSyncData.encode_failed hash=\(contentHash, privacy: .public) — payload 顶层不是 JSON 对象,该盘跳过同步")
+                return nil
+            }
+        } catch {
+            AppLogger.persistence.error(
+                "op=sync.toSyncData.encode_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — payload 不是合法 JSON,该盘跳过同步")
+            return nil
+        }
+        return payloadJson
     }
 }

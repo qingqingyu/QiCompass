@@ -2604,7 +2604,7 @@ final class CompatibilityViewModel {
                         // 422(如称呼超长):同一请求重试必再失败——终态,不排 65 分钟重试
                         AppLogger.app.error(
                             "op=compatibility.interpret.rejected hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)")
-                        self.state = .detail(current, currentResponse, .rejected(message: L10n.Errors.rejectedSubtitle))
+                        self.state = .detail(current, currentResponse, .rejected)
                         return
                     }
                     // 503/429(2026-11-26):登记 65 分钟自动重试(服务端 429

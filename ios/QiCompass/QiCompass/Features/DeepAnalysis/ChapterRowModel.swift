@@ -143,9 +143,11 @@ enum HomeCTAModel: Equatable {
             return .reread
         }
 
-        // 首个未读章(付费未解锁跳过——那是 unlockAll 的事)
+        // 首个未读章(付费未解锁跳过——那是 unlockAll 的事;终态被拒章也跳过——
+        // 它没有可续读的内容,CTA 指过去只会落到一页说明并卡住后续章的入口)
         let next = ModuleID.allCases.first { module in
-            moduleStates[module]?.isOk != true && !(module.isPaid && !hasEntitlement)
+            if case .rejected? = moduleStates[module] { return false }
+            return moduleStates[module]?.isOk != true && !(module.isPaid && !hasEntitlement)
         }
 
         if let next {

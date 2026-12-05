@@ -1698,6 +1698,36 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         let afterSettled = apiClient.recordedInterpretRequests.dropFirst(requestsBefore).map(\.module)
         XCTAssertTrue(afterSettled.isEmpty, "后台任务落定后同样零请求,实际:\(afterSettled)")
     }
+
+    /// 2026-12-05 拍板:其余 422(INVALID_INPUT,如称呼超长)→ 终态 .rejected:同一请求重试
+    /// 必再失败——不排 65 分钟自动重试、失败退次数、后台任务落定后同请求只发过一次。
+    func testOpenDetail_自动链422_落终态rejected_不排65分钟_同请求只发一次() async throws {
+        defer { GenerationRetryScheduler.shared.clear(.compatibility) }
+        GenerationRetryScheduler.shared.clear(.compatibility)
+        let summary = try makeAutoGenFixture(tag: "rejected422")
+        apiClient.interpretResponder = { _ in
+            throw APIError.backendError(
+                code: "INVALID_INPUT", message: "body.name_b: too long", requestId: nil)
+        }
+        let readsBefore = vm.remainingReads
+
+        vm.openDetail(summary)
+        let rejected = await waitForInterpretState { state in
+            if case .rejected = state { return true }
+            return false
+        }
+        XCTAssertTrue(rejected, "422 必须落终态 .rejected，实际:\(vm.state)")
+        XCTAssertEqual(vm.remainingReads, readsBefore, "失败退次数(422 未到 LLM,不得净扣)")
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.compatibility),
+                     "终态被拒不得排 65 分钟自动重试")
+        await drainDetailBackgroundTasks()
+        let modules = apiClient.recordedInterpretRequests.map(\.module)
+        XCTAssertEqual(modules.count, 1, "同请求只发一次,实际:\(modules)")
+        if case .detail(_, _, let interpret) = vm.state {
+            guard case .rejected = interpret else { return XCTFail("落定后须保持 .rejected:\(interpret)") }
+        }
+        apiClient.interpretResponder = nil
+    }
     // MARK: - 503/429 长周期自动重试(2026-11-26 Compat 接入)
 
     /// 构造带期望引擎规则版本的 detail 态 response(镜像 makeAutoGenFixture

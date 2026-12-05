@@ -561,6 +561,31 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             "缺料无自动恢复路径:不得触发重签排盘(仅夹具起手那一次)")
     }
 
+    /// 2026-12-05 拍板:云同步 payload 整包上行——出生信息重建原料
+    /// (archived_birth_datetime / archived_geoname_id)不再在推送边界剔除(剔除后新设备
+    /// 拉下来的盘落「命盘信息不完整」);payload 非法(非 UTF-8 / 非 JSON / 顶层非对象)
+    /// → nil,该盘跳过同步(不上传坏数据)。
+    func testSyncPayload_整包上行保留出生信息键_非法payload拒() throws {
+        let raw = """
+        {"hour_known": true, "archived_birth_datetime": "1990-01-15T08:30:00",\
+        "archived_geoname_id": 1816670, "nested": {"a": [1, 2]}}
+        """
+        let out = SyncManager.syncPayloadJson(
+            from: Data(raw.utf8), contentHash: "hash-sync-payload")
+        XCTAssertEqual(out, raw, "payload 须逐字节原样上行(不重排 / 不剔键 / 不改写)")
+        let decoded = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(try XCTUnwrap(out).utf8)) as? [String: Any])
+        XCTAssertEqual(decoded["archived_birth_datetime"] as? String, "1990-01-15T08:30:00")
+        XCTAssertEqual(decoded["archived_geoname_id"] as? Int, 1816670)
+
+        XCTAssertNil(SyncManager.syncPayloadJson(from: Data("[1, 2]".utf8), contentHash: "h-array"),
+                     "顶层非 JSON 对象须拒(数组装不进 payload 字典)")
+        XCTAssertNil(SyncManager.syncPayloadJson(from: Data("{broken".utf8), contentHash: "h-broken"),
+                     "非合法 JSON 须拒")
+        XCTAssertNil(SyncManager.syncPayloadJson(from: Data([0xFF, 0xFE, 0xFD]), contentHash: "h-utf8"),
+                     "非 UTF-8 须拒")
+    }
+
     /// 2026-12-05 拍板:服务端重算 hash 与存档不符(BIRTH_HASH_MISMATCH)→ 与缺出生信息
     /// 同走「重新排盘」出口;其它 422(INVALID_INPUT)→ 终态 `.rejected`(同请求重试必
     /// 再失败,章节页不渲染「重试本章」),链跳过该章、不反复重发。

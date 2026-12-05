@@ -251,7 +251,10 @@ final class DailyAskModel {
                 creditsExhausted = true
                 wallet?.apply(0)
                 clearAskRetry()
-            } else if error is ChartSnapshotStore.BirthRequestError {
+            } else if error is ChartSnapshotStore.BirthRequestError
+                        || APIError.isBirthHashMismatch(error) {
+                // 后者(2026-12-05 拍板,对齐三个 VM 的 interpret catch):服务端重算 hash
+                // 与存档不符,同样只能重新排盘——不得落通用失败气泡
                 messages.append(.init(role: .ai, text: L10n.DailyFortune.askReplyBirthUnavailable))
                 persistAITurn(L10n.DailyFortune.askReplyBirthUnavailable)
                 clearAskRetry()

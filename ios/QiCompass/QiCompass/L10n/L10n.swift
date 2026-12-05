@@ -1731,9 +1731,10 @@ enum L10n {
         /// 「重新排盘」按钮(birthInfoUnavailable 态恢复出口,2026-10-08)。
         /// zh: "重新排盘";zh-Hant: "重新排盤";en: "Recalculate Chart"
         static let birthInfoRecalculate = String(localized: "error.userFacing.birthInfo.recalculate")
-        /// 请求被拒绝标题。zh: "请求未被接受";en: "Request not accepted"
+        /// 请求被拒绝标题。zh: "请求未被接受";zh-Hant: "請求未被接受";en: "Request not accepted"
         static let rejectedTitle = String(localized: "error.userFacing.rejected.title")
-        /// 请求被拒绝副标。zh: "请检查填写的内容是否合乎要求";en: "Please review what you entered"
+        /// 请求被拒绝副标。zh: "请检查填写的内容是否合乎要求";zh-Hant: "請檢查填寫的內容是否合乎要求";
+        /// en: "Please review what you entered"
         static let rejectedSubtitle = String(localized: "error.userFacing.rejected.subtitle")
     }
 

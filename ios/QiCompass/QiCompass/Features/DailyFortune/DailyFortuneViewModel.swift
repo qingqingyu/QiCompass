@@ -430,7 +430,7 @@ final class DailyFortuneViewModel {
                             "op=dailyFortune.interpret.rejected hash=\(hash, privacy: .public) error=\(String(describing: error), privacy: .public)")
                         state = .ready(
                             response,
-                            .rejected(message: L10n.Errors.rejectedSubtitle),
+                            .rejected,
                             businessDate,
                         )
                         return

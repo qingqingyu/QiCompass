@@ -522,22 +522,28 @@ struct ChapterReadingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 失败:人话错误 + 原地重试(失败 refund,重试不耗次数)。
     /// 请求被拒绝(422,2026-12-05 拍板):同一请求重试必再失败——只显示说明,
-    /// 不渲染「重试本章」;技术细节在后端 message,已进日志。
+    /// 不渲染「重试本章」;技术细节在后端 message,已进日志。无出口动作(同
+    /// 请求重试必再拒);版式同 birthInfoUnavailableBody(终态说明,非失败卡)。
     private var requestRejectedBody: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // 章名在顶 bar(2026-11-28),此处不再重复 30pt 章题
             Color.clear.frame(height: 28)
             Text(L10n.Errors.rejectedTitle)
-                .font(BaziFont.body(size: 17))
-                .foregroundStyle(BaziTheme.destructive)
-            Text(L10n.Errors.rejectedSubtitle)
                 .font(BaziFont.caption(size: 13))
-                .foregroundStyle(BaziTheme.inkMuted)
+                .foregroundStyle(BaziTheme.destructive)
                 .lineSpacing(5)
+            Text(L10n.Errors.rejectedSubtitle)
+                .font(BaziFont.caption(size: 10.5))
+                .tracking(1)
+                .foregroundStyle(BaziTheme.inkMutedSecondary)
+            Spacer()
         }
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// 失败:人话错误 + 原地重试(失败 refund,重试不耗次数)。
     private func failedBody(message: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             // 章名在顶 bar(2026-11-28),此处不再重复 30pt 章题

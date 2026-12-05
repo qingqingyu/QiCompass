@@ -31,8 +31,9 @@ enum ModuleState: Equatable {
     case birthInfoUnavailable
     /// 请求被拒绝(422,2026-12-05 拍板):同一请求重试必再失败——终态,章节页只显示
     /// 说明、不渲染「重试本章」(落态入口:DeepAnalysisViewModel 通用 catch 的
-    /// APIError.isRequestRejected)。
-    case rejected(message: String)
+    /// APIError.isRequestRejected)。不带 message:后端 message 属技术细节只进
+    /// 日志,章节文案由视图取 L10n(同 .birthInfoUnavailable 无载荷)。
+    case rejected
     /// 服务端免费配额 429 QUOTA_EXCEEDED(2026-10-08 外评 #6):与本地 10 次/日
     /// 池不同源(共享 IP/多设备会把服务端池先耗尽),重试本章/回前台自动续跑
     /// 只会反复 429——达限态禁重试,章节页渲染倒计时(UTC 零点换日,与

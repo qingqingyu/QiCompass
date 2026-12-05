@@ -195,8 +195,8 @@ final class DeepAnalysisViewModel {
 
     /// 状态是否「可跑未完成」(十七轮 #1 抽出,resume 守卫与达限断链两处
     /// 共用,防两份 switch 漂移):nil/.pending/.failed 且已解锁可跑;
-    /// .ok/.locked/.needsInput/.fetching/.birthInfoUnavailable/.dailyLimitReached
-    /// 均不可跑(出生信息缺料走「重新排盘」,服务端达限走 UTC 零点重置)。
+    /// .ok/.locked/.needsInput/.fetching/.birthInfoUnavailable/.rejected/.dailyLimitReached
+    /// 均不可跑(出生信息缺料走「重新排盘」,请求被拒为终态,服务端达限走 UTC 零点重置)。
     private static func isRunnableState(_ state: ModuleState?, entitled: Bool) -> Bool {
         switch state {
         case .ok, .locked, .needsInput, .fetching,
@@ -229,7 +229,10 @@ final class DeepAnalysisViewModel {
                 // M1-M7 在飞 → 链跳过,由该重试自担成败
                 if module == .m0 { return false }
                 continue
-            case .dailyLimitReached, .birthInfoUnavailable, .rejected:
+            case .rejected:
+                // 终态(同请求必再拒):链内跳过不断链(镜像 runV1Chain 的前置检查),无进展
+                continue
+            case .dailyLimitReached, .birthInfoUnavailable:
                 // B4 溯源:本地池达限(在溯源集内)与 .failed 同分析(拍板①
                 // 镜像——免扣可跑章仍是真实进展);服务端 429/出生信息缺料维持
                 // 原判「重跑必再拒」。
@@ -1653,13 +1656,6 @@ final class DeepAnalysisViewModel {
                 )
                 return
             }
-            // 请求被拒(422,如用户输入超长):同请求后续重试必再拒——断链,逐章落终态无意义
-            if case .rejected = moduleStates[module] {
-                AppLogger.app.warning(
-                    "deepVM.runV1Chain request_rejected_break module=\(module.rawValue, privacy: .public)"
-                )
-                return
-            }
         }
     }
 
@@ -1856,8 +1852,14 @@ final class DeepAnalysisViewModel {
                 return
             }
             if APIError.isRequestRejected(error) {
-                // 422:同一请求重试必再失败——终态,章节页只给说明、不渲染「重试本章」
-                moduleStates[module] = .rejected(message: L10n.Errors.rejectedSubtitle)
+                // 422:同一请求重试必再失败。M4 / M5 的 422 来自用户输入(如字素簇与码点
+                // 不等导致超长)→ 回到输入表单让用户改了重交;其余章落终态,章节页只给
+                // 说明、不渲染「重试本章」(链遇终态章跳过不断链,后续章照常)
+                if module.needsUserInput {
+                    moduleStates[module] = .needsInput
+                } else {
+                    moduleStates[module] = .rejected
+                }
                 return
             }
             // D4b:服务端找不到本链的上游缓存行(409 STALE_SOURCE——服务端清库 /
