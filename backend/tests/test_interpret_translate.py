@@ -308,8 +308,9 @@ async def test_translate_paid_consume_peek_refund_same_entitlement_bucket(
     await _generate(interpret_client, mock_ai_client, content_hash=ch,
                     module="m1_talent", context=_m1_context(m0_zh),
                     parent_fingerprint=fp, mock_response=M1_ZH_JSON)
-    m2_zh = json.dumps({"high_config": {"portrait": "输出稳定"}},
-                       ensure_ascii=False)
+    m2_zh = json.dumps({"threshold": {"environment": {"enables": "自主"}},
+                       "switch_actions": ["复盘"],
+                       "high_config": {"portrait": "输出稳定"}}, ensure_ascii=False)
     await _generate(interpret_client, mock_ai_client, content_hash=ch,
                     module="m2_high_low", context={
                         "chart": M0_CHART, "structure_fingerprint": fp,
@@ -693,10 +694,12 @@ async def test_paid_module_translate_with_entitlement_200(
         "source_interpretation": m1_out,
     }, m1_out)
 
-    src = json.dumps({"high_config": {"portrait": "输出稳定"}},
-                     ensure_ascii=False)
-    tgt = json.dumps({"high_config": {"portrait": "輸出穩定"}},
-                     ensure_ascii=False)
+    src = json.dumps({"threshold": {"environment": {"enables": "自主"}},
+                      "switch_actions": ["复盘"],
+                      "high_config": {"portrait": "输出稳定"}}, ensure_ascii=False)
+    tgt = json.dumps({"threshold": {"environment": {"enables": "自主"}},
+                      "switch_actions": ["復盤"],
+                      "high_config": {"portrait": "輸出穩定"}}, ensure_ascii=False)
     # 源生成镜像:叶子行的 context fp 恒等于源 M0 行 fp(iOS 从其提取)
     _seed_source_row(tmp_cache, {
         "content_hash": "hash-tr-m0", "module": "m2_high_low",
@@ -783,10 +786,12 @@ async def test_paid_translate_consume_lands_on_entitlement_owner_bucket(
         "source_interpretation": m1_out,
     }, m1_out)
 
-    src = json.dumps({"high_config": {"portrait": "输出稳定"}},
-                     ensure_ascii=False)
-    tgt = json.dumps({"high_config": {"portrait": "輸出穩定"}},
-                     ensure_ascii=False)
+    src = json.dumps({"threshold": {"environment": {"enables": "自主"}},
+                      "switch_actions": ["复盘"],
+                      "high_config": {"portrait": "输出稳定"}}, ensure_ascii=False)
+    tgt = json.dumps({"threshold": {"environment": {"enables": "自主"}},
+                      "switch_actions": ["復盤"],
+                      "high_config": {"portrait": "輸出穩定"}}, ensure_ascii=False)
     _seed_source_row(tmp_cache, {
         "content_hash": ch, "module": "m2_high_low",
         "context": {
@@ -1388,8 +1393,9 @@ async def test_paid_translate_quota_peek_429_when_exhausted(
         "innate": _ios_serialize([{"name": "抗压", "evidence": "年柱"}]),
         "defensive": _ios_serialize([{"name": "过自律"}]),
     }
-    m2_zh = json.dumps({"high_config": {"portrait": "输出稳定"}},
-                       ensure_ascii=False)
+    m2_zh = json.dumps({"threshold": {"environment": {"enables": "自主"}},
+                       "switch_actions": ["复盘"],
+                       "high_config": {"portrait": "输出稳定"}}, ensure_ascii=False)
     mock_ai_client.set_response(m2_zh)
     resp = await interpret_client.post("/api/interpret", json={
         "content_hash": ch, "module": "m2_high_low",
