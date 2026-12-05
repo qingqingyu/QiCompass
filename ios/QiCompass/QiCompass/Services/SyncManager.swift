@@ -249,16 +249,27 @@ final class SyncManager {
     }
 
     /// ChartSnapshot + UserSnapshotLink → ChartSyncData。
-    /// 失败返 nil(编码异常 / 隐私字段剔除失败——后者跳过该盘不推,不静默
-    /// 上传未评估的个人信息;失败详情进日志,十六轮 #9:不吞错误类别)。
+    /// 2026-12-05 拍板:payload 整包上传,**不再剔除** `archived_birth_datetime` /
+    /// `archived_geoname_id`——它们是解读请求重建出生信息的原料(D4 B1),剔除后新设备
+    /// 拉下来的盘落「命盘信息不完整」;同步包本就含出生真太阳时与出生地经纬度,精确
+    /// 钟面时间的边际隐私增量很小,已写入隐私政策「云同步」条。编码异常返 nil(调用方
+    /// 跳过该盘,失败详情进日志)。
     private func toSyncData(link: UserSnapshotLink, snapshot: ChartSnapshot) -> ChartSyncData? {
-        let strippedPayload: Data
+        let payloadJson = String(data: snapshot.payload, encoding: .utf8)
+        guard let payloadJson else {
+            AppLogger.persistence.error(
+                "op=sync.toSyncData.encode_failed hash=\(snapshot.contentHash, privacy: .public) — payload 非合法 UTF-8,该盘跳过同步")
+            return nil
+        }
         do {
-            strippedPayload = try Self.stripLocalOnlyFields(from: snapshot.payload)
+            guard try JSONSerialization.jsonObject(with: snapshot.payload) is [String: Any] else {
+                AppLogger.persistence.error(
+                    "op=sync.toSyncData.encode_failed hash=\(snapshot.contentHash, privacy: .public) — payload 顶层不是 JSON 对象,该盘跳过同步")
+                return nil
+            }
         } catch {
             AppLogger.persistence.error(
-                "op=sync.toSyncData.strip_failed hash=\(snapshot.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — payload 剔除本地专属字段失败，该盘跳过同步(不上传未评估字段)"
-            )
+                "op=sync.toSyncData.encode_failed hash=\(snapshot.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — payload 不是合法 JSON,该盘跳过同步")
             return nil
         }
         return ChartSyncData(
@@ -271,35 +282,8 @@ final class SyncManager {
             cityTimezone: snapshot.cityTimezone,
             ziHourRule: snapshot.ziHourRule,
             calcRuleSnapshotBase64: snapshot.calcRuleSnapshot.base64EncodedString(),
-            payloadJson: String(data: strippedPayload, encoding: .utf8) ?? "{}",
+            payloadJson: payloadJson,
             createdAt: SyncDateFormatter.format(link.createdAt)
         )
-    }
-
-    /// 同步边界剔除「本地存档专属」字段(十四轮外评 #8):G 条拍板(2026-10-08)
-    /// 补存的排盘入参(archived_birth_datetime 钟面 / archived_geoname_id)是
-    /// 出生信息请求重建的**本地**原料(D4 B1),拍板范围不含服务端消费——但 payload
-    /// 整包随 syncPush 上传,新增个人信息会未评估地进服务端库。在推送边界
-    /// 剔除(快照本地保留不动;pull 侧老行无这两 key,decodeIfPresent 兼容)。
-    /// 失败 throws(解析/序列化异常 + 顶层非对象;调用方跳过该盘并把错误
-    /// 详情留痕,不静默推——十六轮 #9:此前 try? 吞掉错误类别,strip_failed
-    /// 日志查不出根因)。
-    private enum SyncStripError: Error {
-        /// payload 顶层不是 JSON 对象(数组/标量/损坏数据)。
-        /// 只记类型名不存解析值——错误经 strip_failed 以 .public 级别进日志,
-        /// 存整包解析值会把命盘内容带进公开日志(十六轮后 review 收口)。
-        case notAnObject(type: String)
-    }
-
-    private static func stripLocalOnlyFields(from payload: Data) throws -> Data {
-        let parsed = try JSONSerialization.jsonObject(with: payload)
-        guard let obj = parsed as? [String: Any] else {
-            throw SyncStripError.notAnObject(
-                type: String(describing: type(of: parsed)))
-        }
-        var mutable = obj
-        mutable.removeValue(forKey: "archived_birth_datetime")
-        mutable.removeValue(forKey: "archived_geoname_id")
-        return try JSONSerialization.data(withJSONObject: mutable)
     }
 }
