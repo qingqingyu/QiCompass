@@ -811,8 +811,9 @@ final class CompatibilityViewModel {
             placeName: resolved.placeName,
             geonameId: resolved.geonameId
         )
-        // alias 空字符串视为 nil(统一兜底名判定)
-        let alias = tempAlias.trimmingCharacters(in: .whitespaces)
+        // alias 空字符串视为 nil(统一兜底名判定);超长截到上限(2026-12-05 拍板:输入框
+        // 已限 20 字,这里是落库前的防线——后端 name_b 上限 40,超长即 422)
+        let alias = Self.clampedPartnerAlias(tempAlias.trimmingCharacters(in: .whitespaces))
         return (input, alias.isEmpty ? nil : alias, place)
     }
 
@@ -2361,10 +2362,25 @@ final class CompatibilityViewModel {
                 nameB = String(localized: "对方")
             }
         }
+        // 发送前防线:存量超长别名(上限上线前存的)截断并留日志,不静默吃 422
+        let nameBClamped = Self.clampedPartnerAlias(nameB)
+        if nameBClamped != nameB {
+            AppLogger.app.warning(
+                "op=compatibility.nameB_clamped hash=\(summary.compatibilityHash, privacy: .public) from=\(nameB.count) to=\(nameBClamped.count)")
+        }
         return CompatPromptInputs(
             baziA: baziA, baziB: baziB, birthA: birthA, birthB: birthB,
-            nameA: L10n.Compatibility.selfReferenceYou, nameB: nameB
+            nameA: L10n.Compatibility.selfReferenceYou, nameB: nameBClamped
         )
+    }
+
+    /// 对方称呼上限(2026-12-05 拍板):人名 / 昵称性质,20 字足够;后端 schema 上限 40
+    /// 留作防线。它是用户自由文本直接进 prompt 的通道,给合理上限也是安全需要。
+    static let partnerAliasMaxLength = 20
+
+    /// 把称呼截到 `partnerAliasMaxLength`(按字符簇计);空串原样返回。
+    nonisolated static func clampedPartnerAlias(_ alias: String) -> String {
+        alias.count <= partnerAliasMaxLength ? alias : String(alias.prefix(partnerAliasMaxLength))
     }
 
     /// 触发该对 AI 解读(只对 detail 态当前对生效)。

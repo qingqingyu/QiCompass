@@ -72,6 +72,17 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
         XCTAssertNotNil(obj["calc_rule_snapshot"])
     }
 
+    /// 2026-12-05 拍板:对方称呼上限 20 字(后端 40 留作防线);截断按字符簇,不切坏 emoji。
+    func test_对方称呼_超20字截断_短的原样() {
+        XCTAssertEqual(CompatibilityViewModel.partnerAliasMaxLength, 20)
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias("小丽"), "小丽")
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(""), "")
+        let long = String(repeating: "名", count: 45)
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(long).count, 20)
+        let emoji = String(repeating: "👨‍👩‍👧", count: 25)  // 每个家族 emoji 是 1 个字符簇
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(emoji), String(repeating: "👨‍👩‍👧", count: 20))
+    }
+
     func test_daily路径from_不带扩展字段_行为不变() throws {
         // daily-fortune 主构造器语义不变(luck/calc 恒 nil,字段不编码)
         let payload = ChartPayloadDTO.from(baziResponse: makeBaziResponse())
