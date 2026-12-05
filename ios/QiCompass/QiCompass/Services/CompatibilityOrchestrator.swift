@@ -337,20 +337,26 @@ final class CompatibilityOrchestrator {
         counter.nextResetDate()
     }
 
-    /// 查询本地 24h AI 缓存,命中时同步长期 CompatibilitySnapshot 后返回。
+    /// 查询本地 24h AI 缓存(现役写键 compatibility_paid / compatibility_free,先 paid 后
+    /// free;2026-12-05 D1 拍板——此前读已退役的 alias 键 "compatibility",永远不命中,
+    /// 瞬显等于没有,每次都靠自动起链「先扣次数再退还」兜底)。命中时同步长期
+    /// CompatibilitySnapshot 后返回,并带上命中的 module 供 VM 按 entitlement 定层级。
     /// 用于阶段 1 完成后立即显示已缓存解读。
     ///
     /// 同步失败必须上抛给 VM 转成解读错误态,避免 UI 显示“缓存成功”但长期命书
     /// 没有实际落地。缓存读取本身(`interpretStore.getLatest`)失败也上抛。
     func cachedInterpretationIfFresh(
         compatibilityHash: String
-    ) async throws -> (text: String, promptVersion: Int)? {
-        let module = "compatibility"
-        guard let cached = try await interpretationReader.read(
+    ) async throws -> (module: String, text: String, promptVersion: Int)? {
+        // readAll 单次批量(identity 只 resolve 一次);模块顺序即偏好序(paid 先)
+        let hits = try await interpretationReader.readAll(
             contentHash: compatibilityHash,
-            module: module,
+            modules: ["compatibility_paid", "compatibility_free"],
+            language: AppLanguage.currentWire,
             maxAge: 24 * 3600
-        ) else {
+        )
+        let module = hits["compatibility_paid"] != nil ? "compatibility_paid" : "compatibility_free"
+        guard let cached = hits[module] else {
             return nil
         }
         // reader 契约:provider/model 非 legacy nil(同上 cache_hit 分支)。降级空串仅为防崩溃。
@@ -361,7 +367,7 @@ final class CompatibilityOrchestrator {
             provider: cached.provider ?? "",
             model: cached.model ?? ""
         )
-        return (cached.interpretation, cached.promptVersion)
+        return (module, cached.interpretation, cached.promptVersion)
     }
 
     // MARK: - 跨语言翻译(D10.4/D10.5,S7)
@@ -369,15 +375,13 @@ final class CompatibilityOrchestrator {
     /// 跨语言查 24h AI 缓存:当前语言 miss 时探测其它语言的既有解读。
     ///
     /// 探测 `compatibility_paid` / `compatibility_free` 两键(现役生成写键;
-    /// alias `compatibility` 是老 App 兼容路径不投入,与 cachedInterpretationIfFresh
-    /// 的 legacy 读键不同源是有意的),先 paid 后 free——与 VM 按 entitlement
-    /// 选 module 的顺序一致,命中的 module 即翻译请求该用的 module。
+    /// alias `compatibility` 是老 App 兼容路径不投入),先 paid 后 free——与 VM 按
+    /// entitlement 选 module 的顺序一致,命中的 module 即翻译请求该用的 module。
     ///
     /// 前置守卫:目标语言 free/paid 任一键已有行时**不跨语言**(返回 nil)——
-    /// VM 的当前语言检查走 `cachedInterpretationIfFresh`(只读 legacy alias 键,
-    /// 看不到现役写键),若不在此拦,用户以目标语言生成过之后重开 detail,
-    /// 会命中**旧语言的行**并展示过期原文 + 多余的翻译提议(译文其实已在
-    /// 缓存;点翻译经「先查后译」秒回,但展示事实是错的)。
+    /// 历史背景:`cachedInterpretationIfFresh` 曾只读 legacy alias 键、看不到现役写键
+    /// (D1,2026-12-05 起同读现役键),本守卫保留作纵深:跨语言探测不得越过当前
+    /// 语言已有行。
     func cachedCrossLanguageInterpretationIfFresh(
         compatibilityHash: String
     ) async throws -> (module: String, language: String, text: String, promptVersion: Int)? {

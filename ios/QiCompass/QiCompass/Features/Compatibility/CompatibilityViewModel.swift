@@ -1928,9 +1928,11 @@ final class CompatibilityViewModel {
                 if let cached = try await self.orchestrator.cachedInterpretationIfFresh(
                     compatibilityHash: summaryHash
                 ) {
-                    cacheHit = true
-                    guard case .detail(let currentSummary, let response, _) = self.state,
-                          currentSummary.id == summary.id else { return }
+                    // D1(2026-12-05 拍板):预查读现役键,命中即瞬显;层级按「命中行 ×
+                    // entitlement」裁决,镜像下方跨语言分支的两条越权 / 降级口径:
+                    // - paid 行 × 无 entitlement:不显示付费级原文,落到自动起链按免费层生成
+                    // - free 行 × 已付费:免费 2 章不固化成终态,落到自动起链按付费层生成
+                    //   (付费行已在后端缓存时命中免费,净消耗仍为零)
                     let hasEntitlement = self.entitlementStore.getActive(
                         contentHash: summaryHash,
                         module: EntitlementModule.compatibility,
@@ -1939,11 +1941,25 @@ final class CompatibilityViewModel {
                         // 换设备/重装登录用户的已购合盘误判未购
                         userId: UserIdentity.entitlementUserId
                     ) != nil
-                    let newState: InterpretState = hasEntitlement
-                        ? .okPaid(text: cached.text, cached: true)
-                        : .okFree(text: cached.text, cached: true)
-                    if !Task.isCancelled {
-                        self.state = .detail(currentSummary, response, newState)
+                    let payable = (cached.module == "compatibility_paid" && hasEntitlement)
+                        || (cached.module == "compatibility_free" && !hasEntitlement)
+                    if payable {
+                        cacheHit = true
+                        guard case .detail(let currentSummary, let response, _) = self.state,
+                              currentSummary.id == summary.id else { return }
+                        let newState: InterpretState = hasEntitlement
+                            ? .okPaid(text: cached.text, cached: true)
+                            : .okFree(text: cached.text, cached: true)
+                        if !Task.isCancelled {
+                            self.state = .detail(currentSummary, response, newState)
+                            AppLogger.app.info(
+                                "op=compatibility.openDetail.prefetch_hit hash=\(summaryHash, privacy: .public) module=\(cached.module, privacy: .public) — 瞬显,不起链"
+                            )
+                        }
+                    } else {
+                        AppLogger.app.info(
+                            "op=compatibility.openDetail.prefetch_layer_mismatch hash=\(summaryHash, privacy: .public) module=\(cached.module, privacy: .public) entitled=\(hasEntitlement) — 不固化,落到自动起链"
+                        )
                     }
                 } else if let cross = try await self.orchestrator
                     .cachedCrossLanguageInterpretationIfFresh(
