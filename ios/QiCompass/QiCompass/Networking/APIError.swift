@@ -42,6 +42,26 @@ extension APIError {
         return code == "STALE_SOURCE"
     }
 
+    /// 后端 422 BIRTH_HASH_MISMATCH 判定(2026-12-05 拍板):出生信息重算出的 hash 与
+    /// 请求的 content_hash 不符(服务端时区库 / 引擎规则演化后的老存档)。同一请求重试
+    /// 必再失败——须走「重新排盘」出口,不得当通用失败给重试。
+    static func isBirthHashMismatch(_ error: Error) -> Bool {
+        guard case .backendError(let code, _, _)? = error as? APIError else {
+            return false
+        }
+        return code == "BIRTH_HASH_MISMATCH"
+    }
+
+    /// 后端 422 INVALID_INPUT 判定(2026-12-05 拍板,不含 BIRTH_HASH_MISMATCH):
+    /// 请求本身不合契约(schema / 语义校验),同一请求重试必再 422——客户端当终态
+    /// 失败,不显示重试按钮。
+    static func isRequestRejected(_ error: Error) -> Bool {
+        guard case .backendError(let code, _, _)? = error as? APIError else {
+            return false
+        }
+        return code == "INVALID_INPUT"
+    }
+
     /// 后端 429 QUOTA_EXCEEDED 判定(2026-10-08):服务端免费生成配额
     /// (登录按 user_id / 匿名按 IP 的共享池,与本地 10 次/日池独立维度)。
     /// 达限时不得走通用「解读失败 + 重试」——重试必再 429,应显示达限态。

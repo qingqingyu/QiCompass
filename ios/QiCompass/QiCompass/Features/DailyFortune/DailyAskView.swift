@@ -432,7 +432,8 @@ extension DailyAskModel {
             case .offlineLegacy(let text, _):
                 // v3 散文快照 parse nil → nil 同样走确定性表
                 return DailyInsight.parse(text)?.askSuggestions
-            case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable:
+            case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable,
+                 .rejected:
                 // 解读未成/不可用:确定性表兜底。穷举显式列出(对齐
                 // DailyInterpretationSection 的 switch 纪律)——未来新增带
                 // 正文的 case 在这里编译期暴露,而不是静默漏进兜底。

@@ -24,6 +24,10 @@ enum UserFacingError: Error, Equatable, LocalizedError {
     /// 出生信息缺料(D4 B1):存档快照重建不出出生信息(早于 3695b6a 的老
     /// 快照),须重新排盘。
     case birthInfoUnavailable
+    /// 请求被服务端拒绝(422 INVALID_INPUT,2026-12-05 拍板):请求本身不合契约,同一
+    /// 请求重试必再失败——终态失败,不显示重试按钮(技术细节在后端 message,
+    /// 进日志不进正文)。
+    case requestRejected
     /// 兜底。
     case generic(message: String)
 
@@ -53,6 +57,14 @@ enum UserFacingError: Error, Equatable, LocalizedError {
         // 须重新排盘,任何 stage 都不可当通用失败(否则用户不知要重新录入出生信息)
         if error is ChartSnapshotStore.BirthRequestError {
             return .birthInfoUnavailable
+        }
+        // 出生信息重算 hash 与 content_hash 不符(BIRTH_HASH_MISMATCH):同上走重新排盘
+        if APIError.isBirthHashMismatch(error) {
+            return .birthInfoUnavailable
+        }
+        // 其余 422:请求不合契约,重试必再失败 → 终态(任何 stage)
+        if APIError.isRequestRejected(error) {
+            return .requestRejected
         }
 
         // 服务端免费配额 429(QUOTA_EXCEEDED)→ 达限态(禁重试 + 倒计时,
@@ -148,6 +160,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.limitTitle
         case .birthInfoUnavailable:
             return L10n.Errors.birthInfoTitle
+        case .requestRejected:
+            return L10n.Errors.rejectedTitle
         case .generic(let m):
             return m
         }
@@ -166,6 +180,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.limitSubtitle
         case .birthInfoUnavailable:
             return L10n.Errors.birthInfoSubtitle
+        case .requestRejected:
+            return L10n.Errors.rejectedSubtitle
         case .generic(let m):
             return m
         }

@@ -35,4 +35,7 @@ enum InterpretState: Equatable {
     /// (塞 .failed 会显示重试按钮,点了必然再失败;每日还会白跑一次静默
     /// 重试)。落态入口:各 VM catch 处 ChartSnapshotStore.BirthRequestError。
     case birthInfoUnavailable
+    /// 请求被拒绝(422,2026-12-05 拍板):同一请求重试必再失败——终态,不显示
+    /// 重试(落态入口:各 VM catch 处 UserFacingError.requestRejected)。
+    case rejected(message: String)
 }

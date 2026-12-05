@@ -35,8 +35,8 @@ enum ChapterRowModel: Equatable {
                 return .read
             case .fetching:
                 return .generating
-            case .failed, .birthInfoUnavailable, .dailyLimitReached:
-                // 出生信息缺料/服务端达限同走 retryable(可进章):章内渲染的是
+            case .failed, .birthInfoUnavailable, .rejected, .dailyLimitReached:
+                // 出生信息缺料/请求被拒/服务端达限同走 retryable(可进章):章内渲染的是
                 // 「重新排盘」出口/达限倒计时而非重试按钮,
                 // 这里只管圆徽/行视觉
                 return .retryable

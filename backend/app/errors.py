@@ -26,6 +26,18 @@ class InvalidInputError(BaziError):
     http_status = 422
 
 
+class BirthHashMismatchError(InvalidInputError):
+    """出生信息重算出的 hash 与请求声明的 content_hash 不符(D4 B1「hash 即绑定」)。
+
+    独立错误码(2026-12-05 拍板):同一请求重试必再失败,客户端须走「重新排盘」出口,
+    不能当通用失败给重试按钮。常见成因:服务端时区库 / 引擎规则演化后,老存档的出生
+    信息重算出不同的 hash。
+    """
+
+    code = "BIRTH_HASH_MISMATCH"
+    http_status = 422
+
+
 class BaziCalculationFailedError(BaziError):
     """lunar_python 内部异常。不吞,向上抛,带原始 traceback。"""
 

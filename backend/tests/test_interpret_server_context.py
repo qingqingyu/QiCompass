@@ -91,6 +91,8 @@ async def test_birth_hash_mismatch_returns_422(interpret_client, mock_ai_client)
         "target_date": None,
     })
     assert r.status_code == 422, r.text
+    # 独立错误码(2026-12-05 拍板):客户端据此走「重新排盘」出口,而非通用失败 + 重试
+    assert r.json()["error"]["code"] == "BIRTH_HASH_MISMATCH"
     assert mock_ai_client.call_count == 0
 
 

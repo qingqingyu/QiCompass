@@ -167,6 +167,9 @@ struct ChapterReadingView: View {
                     }
                 case .failed(let message):
                     failedBody(message: message)
+                case .rejected:
+                    // 请求被拒绝(422):重试必再失败,只给说明、无「重试本章」
+                    requestRejectedBody
                 case .birthInfoUnavailable:
                     birthInfoUnavailableBody
                 case .dailyLimitReached(let nextReset):
@@ -520,6 +523,21 @@ struct ChapterReadingView: View {
     }
 
     /// 失败:人话错误 + 原地重试(失败 refund,重试不耗次数)。
+    /// 请求被拒绝(422,2026-12-05 拍板):同一请求重试必再失败——只显示说明,
+    /// 不渲染「重试本章」;技术细节在后端 message,已进日志。
+    private var requestRejectedBody: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Color.clear.frame(height: 28)
+            Text(L10n.Errors.rejectedTitle)
+                .font(BaziFont.body(size: 17))
+                .foregroundStyle(BaziTheme.destructive)
+            Text(L10n.Errors.rejectedSubtitle)
+                .font(BaziFont.caption(size: 13))
+                .foregroundStyle(BaziTheme.inkMuted)
+                .lineSpacing(5)
+        }
+    }
+
     private func failedBody(message: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             // 章名在顶 bar(2026-11-28),此处不再重复 30pt 章题

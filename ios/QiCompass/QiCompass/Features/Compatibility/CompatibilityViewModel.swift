@@ -2562,8 +2562,17 @@ final class CompatibilityViewModel {
                 if let (current, currentResponse) = self.currentDetailIfMatches(summary) {
                     // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):重试无意义,独立态
                     // 渲染「重新排盘」出口(无自动恢复路径;不排 65 分钟自动重试)。
-                    if error is ChartSnapshotStore.BirthRequestError {
+                    if error is ChartSnapshotStore.BirthRequestError
+                        || APIError.isBirthHashMismatch(error) {
+                        // 后者(2026-12-05 拍板):服务端重算 hash 与存档不符,同样只能重新排盘
                         self.state = .detail(current, currentResponse, .birthInfoUnavailable)
+                        return
+                    }
+                    if APIError.isRequestRejected(error) {
+                        // 422(如称呼超长):同一请求重试必再失败——终态,不排 65 分钟重试
+                        AppLogger.app.error(
+                            "op=compatibility.interpret.rejected hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)")
+                        self.state = .detail(current, currentResponse, .rejected(message: L10n.Errors.rejectedSubtitle))
                         return
                     }
                     // 503/429(2026-11-26):登记 65 分钟自动重试(服务端 429
@@ -2897,7 +2906,8 @@ final class CompatibilityViewModel {
                 }
                 // 出生信息缺料(D4 B1,镜像深度解析):重试必再失败——恢复原文展示态,
                 // 提示条改「重新排盘」指引(不渲染重试按钮)
-                if error is ChartSnapshotStore.BirthRequestError {
+                if error is ChartSnapshotStore.BirthRequestError
+                    || APIError.isBirthHashMismatch(error) {
                     guard let (current, currentResponse) = self.currentDetailIfMatches(summary) else { return }
                     let hasEntitlement = self.entitlementStore.getActive(
                         contentHash: compatHash,

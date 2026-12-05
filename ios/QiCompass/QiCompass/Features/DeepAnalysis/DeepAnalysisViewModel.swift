@@ -200,7 +200,7 @@ final class DeepAnalysisViewModel {
     private static func isRunnableState(_ state: ModuleState?, entitled: Bool) -> Bool {
         switch state {
         case .ok, .locked, .needsInput, .fetching,
-             .birthInfoUnavailable, .dailyLimitReached:
+             .birthInfoUnavailable, .rejected, .dailyLimitReached:
             return false
         case nil, .pending, .failed:
             return entitled
@@ -229,7 +229,7 @@ final class DeepAnalysisViewModel {
                 // M1-M7 在飞 → 链跳过,由该重试自担成败
                 if module == .m0 { return false }
                 continue
-            case .dailyLimitReached, .birthInfoUnavailable:
+            case .dailyLimitReached, .birthInfoUnavailable, .rejected:
                 // B4 溯源:本地池达限(在溯源集内)与 .failed 同分析(拍板①
                 // 镜像——免扣可跑章仍是真实进展);服务端 429/出生信息缺料维持
                 // 原判「重跑必再拒」。
@@ -1099,7 +1099,7 @@ final class DeepAnalysisViewModel {
     private static func isRestorableModuleState(_ state: ModuleState?) -> Bool {
         switch state {
         case nil, .failed: return true
-        case .ok, .fetching, .pending, .locked, .needsInput, .birthInfoUnavailable,
+        case .ok, .fetching, .pending, .locked, .needsInput, .birthInfoUnavailable, .rejected,
              .dailyLimitReached:
             return false
         }
@@ -1591,6 +1591,9 @@ final class DeepAnalysisViewModel {
                     "deepVM.runV1Chain birth_unavailable_break_precheck module=\(module.rawValue, privacy: .public)"
                 )
                 return
+            case .rejected:
+                // 终态(同请求必再拒):跳过本章不断链,后续章照常
+                continue
             default:
                 break
             }
@@ -1647,6 +1650,13 @@ final class DeepAnalysisViewModel {
             if case .birthInfoUnavailable = moduleStates[module] {
                 AppLogger.app.warning(
                     "deepVM.runV1Chain birth_unavailable_break module=\(module.rawValue, privacy: .public)"
+                )
+                return
+            }
+            // 请求被拒(422,如用户输入超长):同请求后续重试必再拒——断链,逐章落终态无意义
+            if case .rejected = moduleStates[module] {
+                AppLogger.app.warning(
+                    "deepVM.runV1Chain request_rejected_break module=\(module.rawValue, privacy: .public)"
                 )
                 return
             }
@@ -1838,8 +1848,16 @@ final class DeepAnalysisViewModel {
             // 出生信息缺料(D4 B1):存档快照重建不出出生信息(早于 3695b6a 的老
             // 快照),「重试本章」点了必然再失败——独立态渲染「重新排盘」出口
             // (无自动恢复路径:原料缺失补不出)。
-            if error is ChartSnapshotStore.BirthRequestError {
+            if error is ChartSnapshotStore.BirthRequestError
+                || APIError.isBirthHashMismatch(error) {
+                // 后者(2026-12-05 拍板):服务端重算 hash 与存档不符(时区库 / 引擎演化
+                // 后的老盘),同样只能重新排盘
                 moduleStates[module] = .birthInfoUnavailable
+                return
+            }
+            if APIError.isRequestRejected(error) {
+                // 422:同一请求重试必再失败——终态,章节页只给说明、不渲染「重试本章」
+                moduleStates[module] = .rejected(message: L10n.Errors.rejectedSubtitle)
                 return
             }
             // D4b:服务端找不到本链的上游缓存行(409 STALE_SOURCE——服务端清库 /
@@ -2295,7 +2313,8 @@ final class DeepAnalysisViewModel {
                 // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):原文保留、提示条改
                 // 「重新排盘」指引(不入 translationFailedModules,章首小注「重试」是
                 // 死循环入口)、断链(同盘后续章必再缺料,不白烧)。无自动恢复路径。
-                if error is ChartSnapshotStore.BirthRequestError {
+                if error is ChartSnapshotStore.BirthRequestError
+                    || APIError.isBirthHashMismatch(error) {
                     moduleStates[module] = .ok(text: source.interpretation, cached: true)
                     guard translationGeneration == generation,
                           isCurrentChart(response)

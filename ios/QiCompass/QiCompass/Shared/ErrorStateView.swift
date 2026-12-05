@@ -120,7 +120,7 @@ struct ErrorStateView: View {
     /// 按钮(2026-10-08,替代只有一句指引的死胡同)。
     private var showsRetryButton: Bool {
         switch userFacingError {
-        case .dailyLimitReached, .birthInfoUnavailable:
+        case .dailyLimitReached, .birthInfoUnavailable, .requestRejected:
             return false
         default:
             return true
@@ -146,6 +146,8 @@ struct ErrorStateView: View {
             return String(localized: "每日 10 次已用完")
         case .birthInfoUnavailable:
             return L10n.Errors.birthInfoSubtitle
+        case .requestRejected:
+            return L10n.Errors.rejectedSubtitle
         }
     }
 #endif
@@ -170,6 +172,10 @@ struct ErrorStateView: View {
                 .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
         case .birthInfoUnavailable:
             Image(systemName: "arrow.clockwise")
+                .font(.system(size: 40))
+                .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
+        case .requestRejected:
+            Image(systemName: "exclamationmark.bubble")
                 .font(.system(size: 40))
                 .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
         }
@@ -217,6 +223,25 @@ struct RecalculateChartButton: View {
 
 /// 出生信息缺料态共用视图(InterpretState/ModuleState 的 .birthInfoUnavailable
 /// 分支渲染):标题 + 指引副标 + `RecalculateChartButton`。
+/// 请求被拒绝态共用视图(InterpretState.rejected 分支渲染):标题 + 说明,无按钮
+/// (同一请求重试必再失败,2026-12-05 拍板)。
+struct RequestRejectedView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(L10n.Errors.rejectedTitle)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(BaziTheme.shenshaInauspicious)
+            Text(L10n.Errors.rejectedSubtitle)
+                .font(.caption)
+                .tracking(1)
+                .foregroundStyle(BaziTheme.inkMuted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+}
+
 struct BirthInfoUnavailableView: View {
     var body: some View {
         VStack(spacing: 12) {

@@ -31,7 +31,7 @@ from .engine.chart_builder import lookup_current_luck_start_age
 from .engine.compatibility import compute_compatibility
 from .engine.daily_fortune import compute_daily_fortune
 from .engine.pillars import EN2ZH, GAN_ELEMENT, ZHI_ELEMENT
-from .errors import InvalidInputError
+from .errors import BirthHashMismatchError, InvalidInputError
 from .models.bazi import BaziCalculateRequest
 from .models.compatibility import CompatibilityRequest, Context, PersonBInput
 from .models.daily_fortune import ChartPayload
@@ -88,7 +88,7 @@ def assert_content_hash(recomputed: str, claimed: str, *, module: str) -> None:
     不等 = 出生信息与 hash 不符(客户端 bug 或篡改)→ 422,不静默改用重算结果。
     """
     if recomputed != claimed:
-        raise InvalidInputError(
+        raise BirthHashMismatchError(
             f"出生信息重算出的 hash 与 content_hash 不符(module={module});请重新排盘")
 
 
