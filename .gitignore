@@ -14,6 +14,10 @@ env/
 .env
 .env.*
 !.env.example
+# 证书 / 私钥(Apple .p8、通用 .pem):任何目录都不进 git(2026-12-05 拍板;tmp/ 改白名单后
+# 落在白名单目录里的证书不再被目录级忽略挡住,须有全局规则)
+*.p8
+*.pem
 
 # Xcode (前瞻)
 build/

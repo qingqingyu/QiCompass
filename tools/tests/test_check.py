@@ -105,7 +105,8 @@ class SelectCheckTest(unittest.TestCase):
                 ["git", "-C", str(root), "check-ignore", "-q", rel]).returncode == 0
 
         for rel in ("tmp/scratch/notes.md", "tmp/x.png", "tmp/promo-site/data/big.json",
-                    "tmp/promo-site/tools/cities500.txt"):
+                    "tmp/promo-site/tools/cities500.txt", "tmp/app-store-launch/AuthKey_ABC.p8",
+                    "backend/certs/key.pem"):
             self.assertTrue(ignored(rel), rel)
         for rel in ("tmp/promo-site/new_module.py", "tmp/app-store-launch/listing.md",
                     "tmp/social-seeding/post.md"):
