@@ -33,7 +33,7 @@ from ...models.interpret import (
     InterpretRequest,
 )
 from ...module_registry import MODULES
-from .output_contracts import _strip_code_fences
+from .output_contracts import _strip_code_fences, canonical_chain_value
 from .prompt_prep import _hash_parent_fingerprint, _prepare_prompt_and_key
 
 logger = logging.getLogger(__name__)
@@ -47,24 +47,6 @@ _CHAPTER_UPSTREAMS: Final[dict[str, tuple[str, ...]]] = {
 # 正常用户的根 = 同盘同语言 M0 重生成残留,通常 1-2 个;上限挡「反复重生成 M0 攒根 →
 # 每次翻译请求把全部根重建一遍」的 CPU 放大(每个根 = 一次排盘 + 逐上游行集查询 + 渲染)。
 _MAX_SOURCE_ROOTS: Final[int] = 16
-
-
-def _canonical_chain_value(value: object) -> str | None:
-    """上游输出值 → context 字符串形态。
-
-    - str(标量链字段,如 structure_fingerprint / one_leverage):原样
-    - dict / list:canonical JSON(sort_keys + 紧凑分隔符 + ensure_ascii=False),
-      使 prompt_hash 只取决于字段的**语义内容**,与序列化字节形式解耦(这是源键
-      重建的前提;形态沿用 iOS 组装时代的 wire 口径,存量缓存行按它算键)
-    - 其他标量(数字/布尔):返回 None 跳过(沿用 iOS 组装时代的口径:顶层非容器
-      不进 context)
-    """
-    if isinstance(value, str):
-        return value
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, sort_keys=True, ensure_ascii=False,
-                          separators=(",", ":"))
-    return None
 
 
 def _extract_chapter_output(text: str) -> dict | None:
@@ -293,7 +275,7 @@ def _select_contribution(
         contribution: dict[str, str] = {}
         usable = True
         for name in expected_fields:
-            value = _canonical_chain_value(out.get(name))
+            value = canonical_chain_value(out.get(name))
             if value is None or not field_within_char_limit(name, value):
                 usable = False  # 缺字段 / 超长:整行不可用,见 docstring
                 break

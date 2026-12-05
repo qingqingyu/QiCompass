@@ -12,6 +12,7 @@ from typing import Final
 
 from ...errors import AIProviderError, InvalidInputError
 from ...models.interpret import CHAPTER_MODULES
+from ...ai.prompts import CHAPTER_CHAIN_PRODUCER, field_within_char_limit
 
 from .compat_postprocess import _TRANSLATE_COMPAT_MODULES
 
@@ -55,8 +56,58 @@ def _is_renderable_top_level(value: object) -> bool:
     return True
 
 
+def canonical_chain_value(value: object) -> str | None:
+    """章节输出里的链字段值 → context 字符串形态(生成侧契约校验与链字段选行共用)。
+
+    - str(标量链字段,如 structure_fingerprint / one_leverage):原样
+    - dict / list:canonical JSON(sort_keys + 紧凑分隔号 + ensure_ascii=False),
+      使 prompt_hash 只取决于字段的**语义内容**
+    - 其他标量(数字 / 布尔 / None):None(不进 context)
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False,
+                          separators=(",", ":"))
+    return None
+
+
+def _chain_fields_produced_by(module: str) -> tuple[str, ...]:
+    return tuple(n for n, producer in CHAPTER_CHAIN_PRODUCER.items() if producer == module)
+
+
+def _validate_chain_fields(module: str, parsed: dict) -> None:
+    """下游要消费的链字段必须齐、非空、不超长度上限(2026-12-05 拍板)。
+
+    M0 产 structure_fingerprint / main_axis / core_loop,M1 产 innate / defensive /
+    one_leverage,M2 / M3 / m6 各产下游 REQUIRED 字段(表 = CHAPTER_CHAIN_PRODUCER)。
+    生成侧不查的话,缺字段的行会「成功」入缓存,下游章节全部 409 反复重起链,失败归因
+    模糊;在源头按契约失败处理(503 + 退次数),坏输出不入缓存。
+
+    Raises:
+        AIProviderError: 缺字段 / 空值 / 类型非法 / 超长
+    """
+    for name in _chain_fields_produced_by(module):
+        if name not in parsed:
+            raise AIProviderError(
+                f"{module} 输出缺下游消费的链字段 {name}(契约要求该字段)")
+        value = parsed[name]
+        if isinstance(value, (dict, list)) and not value:
+            raise AIProviderError(
+                f"{module} 输出的链字段 {name} 为空容器(下游章节无法消费)")
+        text = canonical_chain_value(value)
+        if text is None or not text.strip():
+            raise AIProviderError(
+                f"{module} 输出的链字段 {name} 为空或类型非法"
+                f"(type={type(value).__name__};须为非空字符串 / 对象 / 数组)")
+        if not field_within_char_limit(name, text):
+            raise AIProviderError(
+                f"{module} 输出的链字段 {name} 超长度上限(下游 validate_context "
+                f"会 422)")
+
+
 def _validate_chapter_json(module: str, interpretation: str) -> None:
-    """v1 深度模块(M0-M7)输出契约 = 完整 JSON 对象。
+    """v1 深度模块(M0-M7)输出契约 = 完整 JSON 对象 + 下游消费的链字段齐备。
 
     背景:LLM 输出在 max_tokens 截断 → 半截 JSON 通过禁词扫描入缓存 → iOS
     ChapterContent.parse 失败退回散文,正文 JSON 裸奔(真机 m1_talent 实证)。
@@ -67,9 +118,13 @@ def _validate_chapter_json(module: str, interpretation: str) -> None:
     (iOS `guard case .object` 同款),且至少一个顶层值可渲染
     (iOS `nodes.isEmpty → nil` 退散文的同款规则,空对象/全 null 同样拒绝)。
 
+    下游要消费的链字段(M0/M1/M2/M3/m6 的产出,表 = CHAPTER_CHAIN_PRODUCER)另须
+    齐备、非空、不超长度上限(2026-12-05 拍板,见 _validate_chain_fields):缺了
+    下游章节必 409,源头拦下归因清楚。
+
     Raises:
         AIProviderError: 非 JSON / 顶层非对象 / 顶层无可渲染值
-            (疑似截断或违约)
+            (疑似截断或违约)/ 链字段缺失、为空或超长
     """
     if module not in CHAPTER_MODULES:
         return
@@ -91,6 +146,7 @@ def _validate_chapter_json(module: str, interpretation: str) -> None:
             f"v1 模块 {module} 输出 JSON 顶层无可渲染值"
             f"(空对象或全 null,iOS 渲染层会退回散文导致 JSON 裸奔)"
         )
+    _validate_chain_fields(module, parsed)
 
 # daily_fortune 五段契约键。镜像 iOS DailyInsight.parse:
 # 五键全为非空字符串;多余键宽容(前向演进);缺失/null/空串 → 拒绝。

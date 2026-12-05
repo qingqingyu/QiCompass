@@ -478,9 +478,10 @@ final class TranslationFlowTests: XCTestCase {
         )
     }
 
-    /// D4 B1:翻译链遇到非「出生信息缺料」的服务端错误(如 422 出生信息对账不过 /
-    /// 409 之外的一般拒绝)→ 走通用失败路径(提示条给重试、章入 translationFailedModules),
-    /// 不误置「重新排盘」指引旗标(该旗标只对 BirthRequestError 置位)。
+    /// D4 B1:翻译链遇到非「出生信息缺料」的服务端错误(如 422 INVALID_INPUT 其它
+    /// 契约拒绝 / 409 之外的一般拒绝)→ 走通用失败路径(提示条给重试、章入
+    /// translationFailedModules),不误置「重新排盘」指引旗标(该旗标只对缺出生信息 /
+    /// BIRTH_HASH_MISMATCH 置位,后两者另有用例)。
     func test翻译链服务端拒绝_走通用失败路径_不置重新排盘指引() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
@@ -488,7 +489,7 @@ final class TranslationFlowTests: XCTestCase {
         try seedZHCache(hash: response.contentHash, module: .m1, text: Self.m1ZH)
         apiClient.translateResponder = { _ in
             throw APIError.backendError(
-                code: "INVALID_INPUT", message: "birth mismatch", requestId: nil)
+                code: "INVALID_INPUT", message: "schema rejected", requestId: nil)
         }
 
         // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档

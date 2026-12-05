@@ -151,6 +151,9 @@ struct DailyInterpretationSection: View {
             case .birthInfoUnavailable:
                 // 出生信息缺料(D4 B1):重试无意义,「重新排盘」出口
                 BirthInfoUnavailableView()
+            case .rejected:
+                // 请求被拒绝(422):引擎模板兜底 + 被拒绝小注(无重试,同 failed 的降级口径)
+                degradedBody(message: L10n.Errors.rejectedSubtitle, rawText: nil)
             }
         }
     }

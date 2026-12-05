@@ -251,7 +251,10 @@ final class DailyAskModel {
                 creditsExhausted = true
                 wallet?.apply(0)
                 clearAskRetry()
-            } else if error is ChartSnapshotStore.BirthRequestError {
+            } else if error is ChartSnapshotStore.BirthRequestError
+                        || APIError.isBirthHashMismatch(error) {
+                // 后者(2026-12-05 拍板,对齐三个 VM 的 interpret catch):服务端重算 hash
+                // 与存档不符,同样只能重新排盘——不得落通用失败气泡
                 messages.append(.init(role: .ai, text: L10n.DailyFortune.askReplyBirthUnavailable))
                 persistAITurn(L10n.DailyFortune.askReplyBirthUnavailable)
                 clearAskRetry()
@@ -432,7 +435,8 @@ extension DailyAskModel {
             case .offlineLegacy(let text, _):
                 // v3 散文快照 parse nil → nil 同样走确定性表
                 return DailyInsight.parse(text)?.askSuggestions
-            case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable:
+            case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable,
+                 .rejected:
                 // 解读未成/不可用:确定性表兜底。穷举显式列出(对齐
                 // DailyInterpretationSection 的 switch 纪律)——未来新增带
                 // 正文的 case 在这里编译期暴露,而不是静默漏进兜底。

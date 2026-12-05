@@ -29,6 +29,15 @@ enum APIError: Error, LocalizedError {
 }
 
 extension APIError {
+    /// `APIError.backendError` 的错误码(非该形态 / 被别的 Error 包装 → nil):
+    /// 下方各 `isXxx` 判定的单一取码点(2026-12-05 收口——同款 guard-case 已抄到五份)。
+    private static func backendCode(_ error: Error) -> String? {
+        guard case .backendError(let code, _, _)? = error as? APIError else {
+            return nil
+        }
+        return code
+    }
+
     /// 后端 409 STALE_SOURCE 判定(翻译链 L4/F5/F4 降级入口)。
     ///
     /// 2026-10-07 review 收口:此前 DeepAnalysisViewModel /
@@ -36,20 +45,28 @@ extension APIError {
     /// 判定(其中 compat 是内联 if-case)——同一错误语义三种表述,漂移只是
     /// 时间问题。收口到错误类型的单一事实源,三处消费方全部改走这里。
     static func isStaleSource(_ error: Error) -> Bool {
-        guard case .backendError(let code, _, _)? = error as? APIError else {
-            return false
-        }
-        return code == "STALE_SOURCE"
+        backendCode(error) == "STALE_SOURCE"
+    }
+
+    /// 后端 422 BIRTH_HASH_MISMATCH 判定(2026-12-05 拍板):出生信息重算出的 hash 与
+    /// 请求的 content_hash 不符(服务端时区库 / 引擎规则演化后的老存档)。同一请求重试
+    /// 必再失败——须走「重新排盘」出口,不得当通用失败给重试。
+    static func isBirthHashMismatch(_ error: Error) -> Bool {
+        backendCode(error) == "BIRTH_HASH_MISMATCH"
+    }
+
+    /// 后端 422 INVALID_INPUT 判定(2026-12-05 拍板,不含 BIRTH_HASH_MISMATCH):
+    /// 请求本身不合契约(schema / 语义校验),同一请求重试必再 422——客户端当终态
+    /// 失败,不显示重试按钮。
+    static func isRequestRejected(_ error: Error) -> Bool {
+        backendCode(error) == "INVALID_INPUT"
     }
 
     /// 后端 429 QUOTA_EXCEEDED 判定(2026-10-08):服务端免费生成配额
     /// (登录按 user_id / 匿名按 IP 的共享池,与本地 10 次/日池独立维度)。
     /// 达限时不得走通用「解读失败 + 重试」——重试必再 429,应显示达限态。
     static func isQuotaExceeded(_ error: Error) -> Bool {
-        guard case .backendError(let code, _, _)? = error as? APIError else {
-            return false
-        }
-        return code == "QUOTA_EXCEEDED"
+        backendCode(error) == "QUOTA_EXCEEDED"
     }
 
     /// 后端 402 ASK_CREDITS_REQUIRED 判定(S4c,2026-10-26):问事次数尽
@@ -58,10 +75,7 @@ extension APIError {
     /// 用完」购买卡片,**不得**走通用失败气泡(重试必再 402,无意义)。
     /// 购买次数包不铸造新身份,买后即解锁——402 仍是对的出口。
     static func isAskCreditsRequired(_ error: Error) -> Bool {
-        guard case .backendError(let code, _, _)? = error as? APIError else {
-            return false
-        }
-        return code == "ASK_CREDITS_REQUIRED"
+        backendCode(error) == "ASK_CREDITS_REQUIRED"
     }
 
     /// 503/429 自动重试判定(2026-11-26 拍板:生成类请求 65 分钟前台自动重试,

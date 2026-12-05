@@ -561,6 +561,70 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             "缺料无自动恢复路径:不得触发重签排盘(仅夹具起手那一次)")
     }
 
+    /// 2026-12-05 拍板:云同步 payload 整包上行——出生信息重建原料
+    /// (archived_birth_datetime / archived_geoname_id)不再在推送边界剔除(剔除后新设备
+    /// 拉下来的盘落「命盘信息不完整」);payload 非法(非 UTF-8 / 非 JSON / 顶层非对象)
+    /// → nil,该盘跳过同步(不上传坏数据)。
+    func testSyncPayload_整包上行保留出生信息键_非法payload拒() throws {
+        let raw = """
+        {"hour_known": true, "archived_birth_datetime": "1990-01-15T08:30:00",\
+        "archived_geoname_id": 1816670, "nested": {"a": [1, 2]}}
+        """
+        let out = SyncManager.syncPayloadJson(
+            from: Data(raw.utf8), contentHash: "hash-sync-payload")
+        XCTAssertEqual(out, raw, "payload 须逐字节原样上行(不重排 / 不剔键 / 不改写)")
+        let decoded = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(try XCTUnwrap(out).utf8)) as? [String: Any])
+        XCTAssertEqual(decoded["archived_birth_datetime"] as? String, "1990-01-15T08:30:00")
+        XCTAssertEqual(decoded["archived_geoname_id"] as? Int, 1816670)
+
+        XCTAssertNil(SyncManager.syncPayloadJson(from: Data("[1, 2]".utf8), contentHash: "h-array"),
+                     "顶层非 JSON 对象须拒(数组装不进 payload 字典)")
+        XCTAssertNil(SyncManager.syncPayloadJson(from: Data("{broken".utf8), contentHash: "h-broken"),
+                     "非合法 JSON 须拒")
+        XCTAssertNil(SyncManager.syncPayloadJson(from: Data([0xFF, 0xFE, 0xFD]), contentHash: "h-utf8"),
+                     "非 UTF-8 须拒")
+    }
+
+    /// 2026-12-05 拍板:服务端重算 hash 与存档不符(BIRTH_HASH_MISMATCH)→ 与缺出生信息
+    /// 同走「重新排盘」出口;其它 422(INVALID_INPUT)→ 终态 `.rejected`(同请求重试必
+    /// 再失败,章节页不渲染「重试本章」),链跳过该章、不反复重发。
+    func testInterpret422_两档处理_hash不符走重新排盘_其它422落终态() async throws {
+        XCTAssertEqual(
+            UserFacingError.from(
+                APIError.backendError(code: "BIRTH_HASH_MISMATCH", message: "m", requestId: nil),
+                stage: .interpret),
+            .birthInfoUnavailable, "指纹不符 → 重新排盘出口")
+        XCTAssertEqual(
+            UserFacingError.from(
+                APIError.backendError(code: "INVALID_INPUT", message: "body.x: too long", requestId: nil),
+                stage: .interpret),
+            .requestRejected, "其它 422 → 终态被拒(无重试)")
+
+        let request = Self.beijingRequest()
+        let response = try await apiClient.calculateBazi(request: request)
+        apiClient.interpretResponder = { req in
+            if req.module == ModuleID.m0.rawValue {
+                return InterpretResponse(
+                    interpretation: "{\"structure_fingerprint\":\"fp\",\"main_axis\":{},\"core_loop\":{}}",
+                    promptVersion: 1, cached: false, generatedAt: .now,
+                    provider: "anthropic", model: "mock", language: AppLanguage.currentWire)
+            }
+            throw APIError.backendError(code: "INVALID_INPUT", message: "body.m4_age: bad", requestId: "t")
+        }
+        try chartStore.upsert(response: response, request: request)
+        vm.loadArchivedChart(response: response, request: request)
+        let settled = await waitUntil(timeout: 12) {
+            if case .rejected? = self.vm.moduleStates[.m1] { return !self.vm.isChainRunning }
+            return false
+        }
+        XCTAssertTrue(settled, "M1 须落终态 .rejected，实际:\(vm.moduleStates)")
+        guard case .rejected? = vm.moduleStates[.m1] else { return XCTFail("M1 态不对:\(vm.moduleStates)") }
+        // 同请求只发一次:被拒后不得自动重发 M1
+        let m1Requests = apiClient.recordedInterpretRequests.filter { $0.module == ModuleID.m1.rawValue }
+        XCTAssertEqual(m1Requests.count, 1, "终态被拒不得反复重发,实际发了 \(m1Requests.count) 次")
+    }
+
     /// D4 B1:请求体编码——带 birth(与排盘同一 schema),不带 context /
     /// context_token;非合盘不带 birth_b / compat_context / name_*;target_date
     /// 为 nil 时编码为 null(后端 `date | None`);往返解码一致。

@@ -78,7 +78,7 @@ struct DailyAskContext: Sendable {
     ///   同款重连(= 降级态屏上正文)
     /// - offlineLegacy(v3 散文):parse nil → 原文透传(散文没有五段可拆)
     /// - 其余未就绪态(idle/fetching/failed/lockedPaid/dailyLimitReached/
-    ///   birthInfoUnavailable):引擎模板同款重连(降级态屏上渲染的就是它)
+    ///   birthInfoUnavailable/rejected):引擎模板同款重连(降级态屏上渲染的就是它)
     /// - 统一 prefix(4096) clamp + 日志(服务端 max_length=4096)
     static func interpretationText(for state: InterpretState, relation: String) -> String {
         let joined: String
@@ -95,7 +95,8 @@ struct DailyAskContext: Sendable {
             } else {
                 joined = text  // v3 散文快照:原文即屏上正文
             }
-        case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable:
+        case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable,
+             .rejected:
             joined = Self.joined(EngineReadingTemplates.insight(for: relation))
         }
         guard joined.count > 4096 else { return joined }

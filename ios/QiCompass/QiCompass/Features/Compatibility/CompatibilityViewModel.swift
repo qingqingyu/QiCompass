@@ -811,8 +811,9 @@ final class CompatibilityViewModel {
             placeName: resolved.placeName,
             geonameId: resolved.geonameId
         )
-        // alias 空字符串视为 nil(统一兜底名判定)
-        let alias = tempAlias.trimmingCharacters(in: .whitespaces)
+        // alias 空字符串视为 nil(统一兜底名判定);超长截到上限(2026-12-05 拍板:输入框
+        // 已限 20 字,这里是落库前的防线——后端 name_b 上限 40,超长即 422)
+        let alias = Self.clampedPartnerAlias(tempAlias.trimmingCharacters(in: .whitespaces))
         return (input, alias.isEmpty ? nil : alias, place)
     }
 
@@ -1927,9 +1928,11 @@ final class CompatibilityViewModel {
                 if let cached = try await self.orchestrator.cachedInterpretationIfFresh(
                     compatibilityHash: summaryHash
                 ) {
-                    cacheHit = true
-                    guard case .detail(let currentSummary, let response, _) = self.state,
-                          currentSummary.id == summary.id else { return }
+                    // D1(2026-12-05 拍板):预查读现役键,命中即瞬显;层级按「命中行 ×
+                    // entitlement」裁决,镜像下方跨语言分支的两条越权 / 降级口径:
+                    // - paid 行 × 无 entitlement:不显示付费级原文,落到自动起链按免费层生成
+                    // - free 行 × 已付费:免费 2 章不固化成终态,落到自动起链按付费层生成
+                    //   (付费行已在后端缓存时命中免费,净消耗仍为零)
                     let hasEntitlement = self.entitlementStore.getActive(
                         contentHash: summaryHash,
                         module: EntitlementModule.compatibility,
@@ -1938,11 +1941,25 @@ final class CompatibilityViewModel {
                         // 换设备/重装登录用户的已购合盘误判未购
                         userId: UserIdentity.entitlementUserId
                     ) != nil
-                    let newState: InterpretState = hasEntitlement
-                        ? .okPaid(text: cached.text, cached: true)
-                        : .okFree(text: cached.text, cached: true)
-                    if !Task.isCancelled {
-                        self.state = .detail(currentSummary, response, newState)
+                    let payable = (cached.module == "compatibility_paid" && hasEntitlement)
+                        || (cached.module == "compatibility_free" && !hasEntitlement)
+                    if payable {
+                        cacheHit = true
+                        guard case .detail(let currentSummary, let response, _) = self.state,
+                              currentSummary.id == summary.id else { return }
+                        let newState: InterpretState = hasEntitlement
+                            ? .okPaid(text: cached.text, cached: true)
+                            : .okFree(text: cached.text, cached: true)
+                        if !Task.isCancelled {
+                            self.state = .detail(currentSummary, response, newState)
+                            AppLogger.app.info(
+                                "op=compatibility.openDetail.prefetch_hit hash=\(summaryHash, privacy: .public) module=\(cached.module, privacy: .public) — 瞬显,不起链"
+                            )
+                        }
+                    } else {
+                        AppLogger.app.info(
+                            "op=compatibility.openDetail.prefetch_layer_mismatch hash=\(summaryHash, privacy: .public) module=\(cached.module, privacy: .public) entitled=\(hasEntitlement) — 不固化,落到自动起链"
+                        )
                     }
                 } else if let cross = try await self.orchestrator
                     .cachedCrossLanguageInterpretationIfFresh(
@@ -2361,10 +2378,25 @@ final class CompatibilityViewModel {
                 nameB = String(localized: "对方")
             }
         }
+        // 发送前防线:存量超长别名(上限上线前存的)截断并留日志,不静默吃 422
+        let nameBClamped = Self.clampedPartnerAlias(nameB)
+        if nameBClamped != nameB {
+            AppLogger.app.warning(
+                "op=compatibility.nameB_clamped hash=\(summary.compatibilityHash, privacy: .public) from=\(nameB.count) to=\(nameBClamped.count)")
+        }
         return CompatPromptInputs(
             baziA: baziA, baziB: baziB, birthA: birthA, birthB: birthB,
-            nameA: L10n.Compatibility.selfReferenceYou, nameB: nameB
+            nameA: L10n.Compatibility.selfReferenceYou, nameB: nameBClamped
         )
+    }
+
+    /// 对方称呼上限(2026-12-05 拍板):人名 / 昵称性质,20 字足够;后端 schema 上限 40
+    /// 留作防线。它是用户自由文本直接进 prompt 的通道,给合理上限也是安全需要。
+    static let partnerAliasMaxLength = 20
+
+    /// 把称呼截到 `partnerAliasMaxLength`(按字符簇计);空串原样返回。
+    nonisolated static func clampedPartnerAlias(_ alias: String) -> String {
+        alias.count <= partnerAliasMaxLength ? alias : String(alias.prefix(partnerAliasMaxLength))
     }
 
     /// 触发该对 AI 解读(只对 detail 态当前对生效)。
@@ -2562,8 +2594,17 @@ final class CompatibilityViewModel {
                 if let (current, currentResponse) = self.currentDetailIfMatches(summary) {
                     // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):重试无意义,独立态
                     // 渲染「重新排盘」出口(无自动恢复路径;不排 65 分钟自动重试)。
-                    if error is ChartSnapshotStore.BirthRequestError {
+                    if error is ChartSnapshotStore.BirthRequestError
+                        || APIError.isBirthHashMismatch(error) {
+                        // 后者(2026-12-05 拍板):服务端重算 hash 与存档不符,同样只能重新排盘
                         self.state = .detail(current, currentResponse, .birthInfoUnavailable)
+                        return
+                    }
+                    if APIError.isRequestRejected(error) {
+                        // 422(如称呼超长):同一请求重试必再失败——终态,不排 65 分钟重试
+                        AppLogger.app.error(
+                            "op=compatibility.interpret.rejected hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)")
+                        self.state = .detail(current, currentResponse, .rejected)
                         return
                     }
                     // 503/429(2026-11-26):登记 65 分钟自动重试(服务端 429
@@ -2897,7 +2938,8 @@ final class CompatibilityViewModel {
                 }
                 // 出生信息缺料(D4 B1,镜像深度解析):重试必再失败——恢复原文展示态,
                 // 提示条改「重新排盘」指引(不渲染重试按钮)
-                if error is ChartSnapshotStore.BirthRequestError {
+                if error is ChartSnapshotStore.BirthRequestError
+                    || APIError.isBirthHashMismatch(error) {
                     guard let (current, currentResponse) = self.currentDetailIfMatches(summary) else { return }
                     let hasEntitlement = self.entitlementStore.getActive(
                         contentHash: compatHash,

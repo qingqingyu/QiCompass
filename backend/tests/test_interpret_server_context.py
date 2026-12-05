@@ -91,6 +91,8 @@ async def test_birth_hash_mismatch_returns_422(interpret_client, mock_ai_client)
         "target_date": None,
     })
     assert r.status_code == 422, r.text
+    # 独立错误码(2026-12-05 拍板):客户端据此走「重新排盘」出口,而非通用失败 + 重试
+    assert r.json()["error"]["code"] == "BIRTH_HASH_MISMATCH"
     assert mock_ai_client.call_count == 0
 
 
@@ -214,9 +216,21 @@ async def test_overlong_chain_field_row_is_pruned_whole(
     assert "劫财" in mock_ai_client.last_prompt
 
 
-async def test_only_overlong_m0_row_returns_409(interpret_client, mock_ai_client):
-    """链根只剩超长行(重生成后又超长):组装不出完整链 → 409 让客户端重生成,
-    不把缺字段的 context 放到渲染层吃 422。"""
+def _seed_root_row(tmp_cache, content_hash: str, text: str) -> None:
+    """直接落一条 M0 根行(生成侧契约现已拦住坏输出,坏行只能这样造出来)。"""
+    from app.ai.cache_key import CacheKey
+
+    tmp_cache.set(CacheKey(
+        content_hash=content_hash, module="m0_structure",
+        prompt_version=PROMPT_VERSIONS["m0_structure"], target_date="",
+        prompt_hash="seed-" + "0" * 59, provider="anthropic", model="seed",
+        parent_hash="", user_input_hash="", language="zh",
+    ), text, "2026-12-01T00:00:00+00:00")
+
+
+async def test_overlong_chain_field_rejected_at_generation(interpret_client, mock_ai_client):
+    """2026-12-05 拍板:下游消费的链字段超长 → 生成侧契约失败(503),不入缓存——
+    不让「M0 显示成功、下游全部 409」发生。"""
     h = _hash(BIRTH_C)
     mock_ai_client.set_response(json.dumps(
         {"structure_fingerprint": "fp-长", "main_axis": "长" * 5000, "core_loop": {"from": "a"}},
@@ -224,36 +238,53 @@ async def test_only_overlong_m0_row_returns_409(interpret_client, mock_ai_client
     r0 = await interpret_client.post("/api/interpret", json={
         "content_hash": h, "module": "m0_structure", "birth": BIRTH_C, "target_date": None,
     })
-    assert r0.status_code == 200, r0.text
-    mock_ai_client.set_response(M1_LEGIT_JSON)
-    r1 = await interpret_client.post("/api/interpret", json={
-        "content_hash": h, "module": "m1_talent", "birth": BIRTH_C,
-        "parent_fingerprint": "fp-长", "target_date": None,
-    })
-    assert r1.status_code == 409, r1.text
-    assert r1.json()["error"]["code"] == "STALE_SOURCE"
-    assert mock_ai_client.call_count == 1
+    assert r0.status_code == 503, r0.text
+    assert "超长度上限" in r0.json()["error"]["message"]
 
 
-async def test_partial_upstream_output_row_is_pruned_whole(interpret_client, mock_ai_client):
-    """上游行产出不全(M0 漏了 main_axis / core_loop;v1 输出契约只保证「JSON 对象」,
-    拦不住缺 key)→ 整行不可用 → 409 让客户端重生成;不把残缺链字段放进 context 吃 422
-    (422 不是「让手机重生成」的信号,客户端会卡死)。"""
+async def test_partial_chain_output_rejected_at_generation(interpret_client, mock_ai_client):
+    """下游消费的链字段缺失 → 生成侧契约失败(503),不入缓存。"""
     h = _hash(BIRTH_C)
     mock_ai_client.set_response(json.dumps(
         {"structure_fingerprint": "fp-残缺"}, ensure_ascii=False))
     r0 = await interpret_client.post("/api/interpret", json={
         "content_hash": h, "module": "m0_structure", "birth": BIRTH_C, "target_date": None,
     })
-    assert r0.status_code == 200, r0.text
+    assert r0.status_code == 503, r0.text
+    assert "缺下游消费的链字段" in r0.json()["error"]["message"]
+
+
+async def test_empty_chain_field_rejected_at_generation(interpret_client, mock_ai_client):
+    """链字段为空容器 / 空串 / 非法类型 → 生成侧契约失败(503)。"""
+    h = _hash(BIRTH_C)
+    for bad in ({"main_axis": {}}, {"main_axis": "  "}, {"main_axis": 7}):
+        mock_ai_client.set_response(json.dumps(
+            {"structure_fingerprint": "fp", "core_loop": {"from": "a"}, **bad}, ensure_ascii=False))
+        r0 = await interpret_client.post("/api/interpret", json={
+            "content_hash": h, "module": "m0_structure", "birth": BIRTH_C, "target_date": None,
+        })
+        assert r0.status_code == 503, (bad, r0.text)
+
+
+@pytest.mark.parametrize("text, label", [
+    (json.dumps({"structure_fingerprint": "fp-坏", "main_axis": "长" * 5000,
+                 "core_loop": {"from": "a"}}, ensure_ascii=False), "超长"),
+    (json.dumps({"structure_fingerprint": "fp-坏"}, ensure_ascii=False), "缺字段"),
+])
+async def test_bad_root_row_in_cache_returns_409(interpret_client, mock_ai_client,
+                                                 tmp_cache, text, label):
+    """存量坏行(契约加严前入缓存的):链字段选行整行剪枝 → 409 让客户端重生成,
+    不把残缺链字段放进 context 吃 422(422 不是「让手机重生成」的信号)。"""
+    h = _hash(BIRTH_C)
+    _seed_root_row(tmp_cache, h, text)
     mock_ai_client.set_response(M1_LEGIT_JSON)
     r1 = await interpret_client.post("/api/interpret", json={
         "content_hash": h, "module": "m1_talent", "birth": BIRTH_C,
-        "parent_fingerprint": "fp-残缺", "target_date": None,
+        "parent_fingerprint": "fp-坏", "target_date": None,
     })
-    assert r1.status_code == 409, r1.text
+    assert r1.status_code == 409, (label, r1.text)
     assert r1.json()["error"]["code"] == "STALE_SOURCE"
-    assert mock_ai_client.call_count == 1
+    assert mock_ai_client.call_count == 0
 
 
 async def test_m1_unknown_fingerprint_returns_409(interpret_client, mock_ai_client):

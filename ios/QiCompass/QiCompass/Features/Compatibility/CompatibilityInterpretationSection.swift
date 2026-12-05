@@ -54,6 +54,9 @@ struct CompatibilityInterpretationSection: View {
             case .birthInfoUnavailable:
                 // 出生信息缺料(D4 B1):重试无意义,「重新排盘」出口
                 BirthInfoUnavailableView()
+            case .rejected:
+                // 请求被拒绝(422):重试必再失败,只给说明
+                RequestRejectedView()
             }
         }
     }

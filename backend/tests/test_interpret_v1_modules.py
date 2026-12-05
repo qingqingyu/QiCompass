@@ -561,10 +561,13 @@ async def test_v1_paid_module_with_bazi_deep_entitlement_passes_gate(
         module="m2_high_low",
         user_local_id="user-1",
     )
-    mock_ai_client.set_response('{"high_config": "mock"}')
+    # 下游消费的链字段(threshold / switch_actions)须齐:生成侧契约(2026-12-05)
+    mock_ai_client.set_response(
+        '{"threshold": {"environment": {"enables": "自主"}}, "switch_actions": ["复盘"],'
+        ' "high_config": "mock"}')
     resp = await interpret_client.post("/api/interpret", json=payload)
     assert resp.status_code == 200, resp.json()
-    assert resp.json()["interpretation"] == '{"high_config": "mock"}'
+    assert "mock" in resp.json()["interpretation"]
 
 
 # ===== T1(i18n-trilingual)review 修复:en 深度链路 chart 非法 JSON 的错误口径 =====
@@ -676,7 +679,8 @@ async def test_v1_module_fenced_json_passes_and_caches(
 ):
     """LLM 违约加 ```json 围栏但 JSON 完整 → 放行(iOS stripCodeFences 同口径),
     原文入缓存;第二次命中缓存(命中侧同样围栏容忍,不误删自愈)。"""
-    fenced = '```json\n{"structure_fingerprint": "mock"}\n```'
+    fenced = ('```json\n{"structure_fingerprint": "mock", "main_axis": {"dominant": "a"},'
+              '\n "core_loop": {"from": "a"}}\n```')
     mock_ai_client.set_response(fenced)
     payload = {
         "content_hash": "hash-m0-fenced",
@@ -739,8 +743,10 @@ async def test_v1_module_unrenderable_object_returns_503(
 async def test_v1_module_object_with_mixed_null_renderable_passes(
     interpret_client, mock_ai_client,
 ):
-    """null 与可渲染值混存 → 放行(iOS compactMap 丢掉 null 仍有节点)。"""
-    mock_ai_client.set_response('{"a": null, "b": "有效内容"}')
+    """null 与可渲染值混存 → 放行(iOS compactMap 丢掉 null 仍有节点;链字段齐)。"""
+    mock_ai_client.set_response(
+        '{"a": null, "b": "有效内容", "structure_fingerprint": "fp",'
+        ' "main_axis": {"dominant": "a"}, "core_loop": {"from": "a"}}')
     payload = {
         "content_hash": "hash-m0-mixed-null",
         "module": "m0_structure",
@@ -749,7 +755,8 @@ async def test_v1_module_object_with_mixed_null_renderable_passes(
     }
     resp = await interpret_client.post("/api/interpret", json=payload)
     assert resp.status_code == 200, resp.json()
-    assert resp.json()["interpretation"] == '{"a": null, "b": "有效内容"}'
+    assert '"a": null' in resp.json()["interpretation"]
+    assert '"b": "有效内容"' in resp.json()["interpretation"]
 
 
 async def test_old_module_prose_response_still_passes(
@@ -799,7 +806,8 @@ async def test_v1_poisoned_cache_hit_deletes_and_regenerates(
     )
     tmp_cache.set(key, '{"innate": [{"name": "半截', "2026-09-26T00:00:00+00:00")
 
-    fresh = '{"structure_fingerprint": "fresh-valid"}'
+    fresh = ('{"structure_fingerprint": "fresh-valid", "main_axis": {"dominant": "a"},'
+             ' "core_loop": {"from": "a"}}')
     mock_ai_client.set_response(fresh)
     payload = {
         "content_hash": content_hash,

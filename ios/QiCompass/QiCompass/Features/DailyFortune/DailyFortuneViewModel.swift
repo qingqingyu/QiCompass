@@ -411,11 +411,26 @@ final class DailyFortuneViewModel {
                     // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):重试无意义,不走
                     // enterInterpretFailed(那会再排一次静默重试白打一次请求)——
                     // 独立态渲染「重新排盘」出口(无自动恢复路径)。
-                    if error is ChartSnapshotStore.BirthRequestError {
+                    if error is ChartSnapshotStore.BirthRequestError
+                        || APIError.isBirthHashMismatch(error) {
+                        // 后者(2026-12-05 拍板):服务端重算 hash 与存档不符(时区库 / 引擎
+                        // 演化后的老盘),同样只能重新排盘
                         isSilentRetrying = false
                         state = .ready(
                             response,
                             .birthInfoUnavailable,
+                            businessDate,
+                        )
+                        return
+                    }
+                    if APIError.isRequestRejected(error) {
+                        // 422:同一请求重试必再失败——终态,不排静默 / 65 分钟重试
+                        isSilentRetrying = false
+                        AppLogger.app.error(
+                            "op=dailyFortune.interpret.rejected hash=\(hash, privacy: .public) error=\(String(describing: error), privacy: .public)")
+                        state = .ready(
+                            response,
+                            .rejected,
                             businessDate,
                         )
                         return

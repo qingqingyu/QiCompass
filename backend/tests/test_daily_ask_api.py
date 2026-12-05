@@ -225,6 +225,7 @@ class TestAskAuth:
         body["content_hash"] = "not-" + real_hash
         resp = await ac.post("/api/bazi/daily-ask", json=body)
         assert resp.status_code == 422
+        assert resp.json()["error"]["code"] == "BIRTH_HASH_MISMATCH"
         assert ai.call_count == 0
 
 

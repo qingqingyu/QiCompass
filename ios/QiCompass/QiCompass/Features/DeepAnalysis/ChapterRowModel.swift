@@ -35,8 +35,8 @@ enum ChapterRowModel: Equatable {
                 return .read
             case .fetching:
                 return .generating
-            case .failed, .birthInfoUnavailable, .dailyLimitReached:
-                // 出生信息缺料/服务端达限同走 retryable(可进章):章内渲染的是
+            case .failed, .birthInfoUnavailable, .rejected, .dailyLimitReached:
+                // 出生信息缺料/请求被拒/服务端达限同走 retryable(可进章):章内渲染的是
                 // 「重新排盘」出口/达限倒计时而非重试按钮,
                 // 这里只管圆徽/行视觉
                 return .retryable
@@ -143,9 +143,11 @@ enum HomeCTAModel: Equatable {
             return .reread
         }
 
-        // 首个未读章(付费未解锁跳过——那是 unlockAll 的事)
+        // 首个未读章(付费未解锁跳过——那是 unlockAll 的事;终态被拒章也跳过——
+        // 它没有可续读的内容,CTA 指过去只会落到一页说明并卡住后续章的入口)
         let next = ModuleID.allCases.first { module in
-            moduleStates[module]?.isOk != true && !(module.isPaid && !hasEntitlement)
+            if case .rejected? = moduleStates[module] { return false }
+            return moduleStates[module]?.isOk != true && !(module.isPaid && !hasEntitlement)
         }
 
         if let next {

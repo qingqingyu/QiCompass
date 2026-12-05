@@ -125,6 +125,24 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
         )
     }
 
+    /// 2026-12-05 拍板:终态被拒章(422)没有可续读内容,CTA 跳过它指向下一个未读章。
+    func test_cta_skipsRejectedChapter() {
+        let states: [ModuleID: ModuleState] = [
+            .m0: .ok(text: "a", cached: true),
+            .m1: .rejected,
+        ]
+        // 未付费:m2 起是锁章 → 解印全本(不是「续读 · m1」)
+        XCTAssertEqual(
+            HomeCTAModel.resolve(moduleStates: states, remainingReads: 2, hasEntitlement: false),
+            .unlockAll
+        )
+        // 已付费:续读指向 m2,不卡在被拒的 m1
+        XCTAssertEqual(
+            HomeCTAModel.resolve(moduleStates: states, remainingReads: 0, hasEntitlement: true),
+            .resume(.m2)
+        )
+    }
+
     func test_cta_freeExhausted_noEntitlement_isUnlockAll() {
         // 免费两章已读,无 entitlement:下一可读章不存在(付费全锁)→ 解印
         let states: [ModuleID: ModuleState] = [
