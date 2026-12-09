@@ -19,7 +19,7 @@ D4 B1 之后,手机只发出生信息,服务端每次重新排盘、核对 `cont
    - 不保证可复现:hash 里有一项是系统 tzdata 给出的历史 UTC 偏移,而部署镜像的 tzdata 不固定版本。
    - 没有护栏:仓库里没有任何测试锁定具体的 hash 值;设计文档把 hash 变化描述成「换了一张盘」。
 2. **服务端重算带来的 CPU 开销里,有一部分可以直接去掉**:合盘有一次排盘结果没人用;翻译原文核验对每个候选根都重新排一次盘,最多 16 次。
-3. **双端口径、文档与代码不一致**:iOS 按字符截断,后端按码位限长;「链字段违约 → 503 + 退次数」只对 M0 成立,而锁定「M0 会退」的那条测试已在 D4 S4 随文件删除;`check.py` 在新检出的仓库里把环境缺失报成 FAIL 或 PASS;pytest 9.2 下全量有 3 个失败。
+3. **双端口径、文档与代码不一致**:iOS 按字符截断,后端按码位限长;「链字段违约 → 503 + 退次数」只对 M0 成立,而锁定「M0 会退」的那条测试已在 D4 S4 随文件删除;`check.py` 在新检出的仓库里把环境缺失报成 FAIL 或 PASS,提交格式检查则永远报 PASS(从未真正执行);pytest 9.2 下全量有 3 个失败。
 
 遇到任务书没写到的情况,按这条判断:**只消除不一致、重复计算和缺失的护栏,不改变对外行为**。凡是要改行为的,写进实施记录,交给用户拍板。
 
@@ -89,7 +89,7 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
 | 31.2 | content_hash 金样本 + 部署前自检命令 + 写明 hash 的已知边界 | B 后端 | Linux | 低(只加测试、命令和文档) | 31.1 |
 | 31.3 | 删掉合盘的重复排盘;翻译原文核验每个请求只排一次盘 | B | Linux | 低 | 31.1 |
 | 31.4 | 退次数:按 D5 把豁免收窄到 M4 / M5,补回 HTTP 层测试,三处文字与代码一致 | B | Linux | 低(多退的次数受每日退款上限约束) | 31.1 |
-| 31.5 | `tools/check.py`:环境缺失一律报 NOT-RUN | A | Linux | 低 | — |
+| 31.5 | `tools/check.py`:环境缺失一律报 NOT-RUN;修掉 seo 与 commit-format 两个假通过 | A | Linux | 低 | — |
 | 31.6 | iOS 输入截断同时满足后端的码位上限 | C iOS | macOS + Xcode | 低 | — |
 | 31.7 | 文档收尾:测试基线、D5 改名遗漏 | D 收尾 | 任意 | 无 | 31.1–31.6 |
 
@@ -268,7 +268,7 @@ git grep -n "_REFUND_CONTRACT_EXEMPT_MODULES.*=" -- backend/app          # 取�
 
 ---
 
-## 31.5 `tools/check.py`:环境缺失一律报 NOT-RUN
+## 31.5 `tools/check.py`:环境缺失一律报 NOT-RUN,修掉两个假通过
 
 **现状**:`check.py` 约定「环境缺东西 → NOT-RUN,并注明怎么补」(`tools/check.py` 文件头),但在新检出、还没跑 `npm ci` 的仓库里:
 
@@ -279,12 +279,20 @@ git grep -n "_REFUND_CONTRACT_EXEMPT_MODULES.*=" -- backend/app          # 取�
 
 新人第一次跑 `check.py`,会看到几个其实只是环境没装好的红项,外加一个假绿项。
 
+另一个假绿项(2026-12-09 记录拍板结果时发现,与环境无关):**`commit-format` 永远报 PASS「无新 commit」,三段式规则从未被 `check.py` 执行过**。
+- 原因:`run_commit_format`(`tools/check.py:435`)从 `run_cmd` 返回值的 `output` 字段解析 `git log`;但 `run_cmd` 成功时只把输出的最后一行放进 `detail`,`output` 留空(`:175-177`,`output` 只在失败时保留)。于是一个 commit 也解析不出来。
+- 测试只覆盖了解析之后的 `check_commit_bodies`,没覆盖 `run_commit_format`。
+- 复现:HEAD 是非 merge 提交时,`(cd tools && python3 -c "import check; print(check.run_commit_format('HEAD~1'))")` 仍输出「无新 commit」。
+- 用同一规则直接检查 `e760ec6..00acd2b6` 的 33 个非 merge 提交,没有问题;修好后不会把既有提交报红(默认基准是与 origin/main 的 merge-base,本来也只查分支上的新提交)。
+
 **改法**:
 
 1. 把「需要 `site/node_modules`」的前置检查提成一个函数,`run_site_build` / `run_site_launch` / `run_site_node_tests` 共用;缺失时返回 `NOT_RUN`,补法同为 `cd site && npm ci`
 2. `run_site_seo_tests`:`site/dist` 不存在时直接返回 `NOT_RUN`(补法:`cd site && npm run build`,或与 site-build 同批跑),不再调用 `test_s06.py`。`test_s06.py` 自身的 SKIP 行为不改(它也会被单独调用)
 3. 在 `tools/tests/test_check.py` 加测试:把判定用的根目录指向一个没有 `site/node_modules`、也没有 `site/dist` 的临时目录(或 monkeypatch 判定函数),断言这四项都是 NOT-RUN,不是 FAIL 也不是 PASS
 4. 顺手检查其余检查项有没有同类问题(依赖缺失时报 FAIL 或 PASS);有的照同样方式改,写进 commit 的 `What:`
+5. `run_commit_format` 改为拿到 `git log` 的完整 stdout:直接用 `subprocess.run`,或给 `run_cmd` 加一个保留完整输出的参数。不要改 `run_cmd` 对其他检查的默认行为;`git log` 失败仍报 FAIL。`check.py` 里目前只有这一处在成功路径上读 `output`,改完再 grep 确认一遍
+6. 在 `tools/tests/test_check.py` 加 `run_commit_format` 的测试:在临时 git 仓库里造一个缺 `Impact:` 的提交,断言返回 FAIL;造一个三段齐全的提交,断言返回 PASS,且 detail 是「1 个 commit 三段式齐全」
 
 **验收**:
 
@@ -296,6 +304,7 @@ python3 tools/check.py --all; mv /tmp/task31/node_modules.bak site/node_modules
 ```
 
 - 没有 `site/dist` 时 `run_site_seo_tests()` 返回 NOT-RUN、不是 PASS:由第 3 步的单元测试覆盖(`check.py` 没有只跑单项的参数)
+- HEAD 是非 merge 提交时,`(cd tools && python3 -c "import check; print(check.run_commit_format('HEAD~1'))")` 输出「1 个 commit 三段式齐全」,不再是「无新 commit」
 
 ---
 
