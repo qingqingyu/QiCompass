@@ -89,7 +89,7 @@
 
 然后跑 `python3 tools/gen_swift_contracts.py` 把新模块写进 `ModuleDefinitions.swift` 的生成区(`ModuleID` case / `requiredChainFields`;`displayName` / `dependencies` 等手写部分自己补)。
 
-不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `CHAPTER_MODULES` / `CHAPTERS_WITH_UPSTREAM` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / 上游全集 `_CHAPTER_UPSTREAMS`(`api/interpret/server_context.py`)/ 退款豁免集 / 术语翻译分组。iOS 侧的模块清单(`ModuleDefinitions.swift` 生成区)不用手改——上面「加一个模块」末尾的生成器写回,`python3 tools/check_prompt_sync.py` 校验。
+不用手改的(都从注册表派生):`PAID_MODULES` / `_ENTITLEMENT_BASE_MODULE` / `TRANSLATE_MODULES` / `CHAPTER_MODULES` / `CHAPTERS_WITH_UPSTREAM` / `COMPATIBILITY_MODULES` / `MODULE_TEMPERATURES` / 上游全集 `_CHAPTER_UPSTREAMS`(`api/interpret/server_context.py`)/ 术语翻译分组。例外:契约退款豁免集 `_REFUND_CONTRACT_EXEMPT_MODULES` 自 2026-12-09(TASK-31 D5)起 = `CHAPTERS_NEEDING_USER_INPUT`(`models/interpret.py` 里的手写字面量 `{m4_health, m5_wealth}`),不再从注册表派生——新增带用户输入的章节时要手改它(同时要在 `prompt_prep._hash_user_input` 补分支,漏了会抛 `RuntimeError`)。iOS 侧的模块清单(`ModuleDefinitions.swift` 生成区)不用手改——上面「加一个模块」末尾的生成器写回,`python3 tools/check_prompt_sync.py` 校验。
 
 ## 可以先跳过
 
