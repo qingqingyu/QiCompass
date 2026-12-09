@@ -8,7 +8,7 @@
 >
 > **目标**:
 > - 一个 `content_hash` 只对应一张盘(D1);已有用户的 hash 不再随服务端 tzdata 变化(D2)
-> - 付费后修改出生信息,每笔购买可以改绑到新盘一次(D1 补充)
+> - 付费后修改出生信息,每笔购买可以改绑到新盘一次;转错了可以改回最初那张盘一次,改回后不能再转(D1 补充)
 > - 纯计算的请求有限流(D4)
 > - 线上章节 prompt 与评测机用同一份命盘 JSON(D6)
 >
@@ -53,10 +53,11 @@ D1–D6 拍板于 2026-12-09(细节和当时核实的事实见 TASK-31「拍板�
 |---|---|---|
 | D1 | `content_hash` 按精确到分钟的出生时刻计算,一个 hash 只对应一张盘 | 32.3 |
 | D1 补充 | 付费后修改出生信息导致 hash 变化:权益可改绑到新 hash,每笔购买限 1 次,服务端记录 | 32.4、32.8 |
+| 改绑 · 改回原盘 | 转错了可以改回这笔购买最初绑定的盘,限 1 次;改回后这笔购买不能再转到任何盘(包括刚才那张)。一笔购买最多看过两张盘(2026-12-09 拍板) | 32.4、32.8 |
 | 改绑 · 身份 | 登录用户按账号核对;匿名用户凭「本机安装 ID(`user_local_id`)+ 交易号」核对,与现有兑换接口的本人核对同口径。删 App 重装后安装 ID 变了,匿名购买就改绑不了(与现在匿名重装后恢复不了购买一样) | 32.4 |
 | 改绑 · 同步 | 以服务端为准:改绑时服务端直接把这笔购买绑定的命盘改成新盘,并记一条改绑记录(用来限次)。恢复购买、换设备拉取,拿到的都是新盘 | 32.4、32.5 |
 | 改绑 · 旧解读 | 改绑后,旧盘在手机上已生成的付费解读删除。改绑视为「更正出生信息」,同时堵住「买一次,先看自己的,再改成别人的」 | 32.7、32.8 |
-| 改绑 · 入口 | 「我的」页新增「修改出生信息」。改自己的信息时,深度解析和涉及自己的合盘购买一起改绑(每笔各算一次);在合盘里修改对方信息时,这一对的合盘购买改绑。改绑前弹确认框,写明每笔只能转一次、旧盘解读会删除 | 32.8 |
+| 改绑 · 入口 | 「我的」页新增「修改出生信息」。改自己的信息时,深度解析和涉及自己的合盘购买一起改绑(每笔各算一次);在合盘里修改对方信息时,这一对的合盘购买改绑。改绑前弹确认框,写明每笔只能转一次(转错可改回原盘一次)、旧盘解读会删除 | 32.8 |
 | D2 | 首次排盘时服务端返回算出的 UTC 偏移,手机存下;之后所有带出生信息的请求都带上它,服务端直接用,不再查 tzdata | 32.2、32.7、32.9 |
 | D3 | hash 自检只在发版步骤里跑 | TASK-31.2 实现;本任务 32.2、32.3 更新样本 |
 | D4 | 应用内令牌桶限流,按用户 / IP,只用标准库 | 32.6、32.7 |
@@ -74,18 +75,12 @@ D1–D6 拍板于 2026-12-09(细节和当时核实的事实见 TASK-31「拍板�
    - 批量、全有或全无,带 `dry_run` 预检
    - 目标盘已有同类权益、目标与现绑定是同一张盘时,都不转
    - 已退款 / 吊销的购买不能转
-   - 改回原来那张盘也算一次,会被拒(严格按「每笔限 1 次」;是否放开见「待用户确认」)(32.4)
+   - 改回最初那张盘不占「1 次」,但也只能改回一次;改回后整笔冻结,不能再转(32.4)
 6. 云同步加「替换记录」:换盘后旧盘不会被别的设备再推回云端,也不会被新设备拉下来。补时辰今天就有这个问题,一并修(32.5、32.7)。
 7. 修改出生信息时,旧盘的本机解读一律删除,不论有没有购买、购买有没有转成功:旧盘修改后在 App 里已没有入口,留着也看不到(32.7)。
 8. 限流的默认阈值与覆盖的端点见 32.6;改绑请求按项数扣令牌。
 9. D6 不 bump `PROMPT_VERSIONS`;评测机里的链字段违约按线上 503 处理,不再用默认值兜底(32.1)。
 10. 偏移到 32.9 才改为必填:这样 32.1–32.6 每个都能单独合入,不会让还没改的 iOS 立刻报错。
-
-### 待用户确认(不阻塞实施)
-
-- **改回原盘**:一笔购买从盘 X 改绑到 Y 之后,用户发现改错了,想改回 X。按「每笔限 1 次」,改回也算一次,会被拒,只能重新购买 X。
-  - 可以开一个例外:允许改回这笔交易最初绑定的盘,但改回后不能再改到第三张盘。这样一笔购买最多只看过 X、Y 两张盘,不增加滥用空间。
-  - 建议允许。本任务按严格口径实现;用户同意后另开小任务放开。改动点:改绑接口判定 `already_rebound` 时,如果目标等于记录里的 `from_hash`,就放行并更新记录。
 
 ### 不做
 
@@ -327,7 +322,8 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
        transaction_id TEXT PRIMARY KEY,   -- 一笔购买只能有一行,即只能改绑一次
        from_hash      TEXT NOT NULL,
        to_hash        TEXT NOT NULL,
-       rebound_at     TEXT NOT NULL
+       rebound_at     TEXT NOT NULL,
+       reverted_at    TEXT               -- 改回原盘的时间;非空 = 已改回,整笔冻结
    );
    ```
 2. 新接口 `POST /api/entitlement/rebind`,放在 `api/entitlement.py`。请求:
@@ -349,16 +345,20 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
    | 状态 | 条件 |
    |---|---|
    | `not_available` | 交易不存在;或不属于请求方(与 redeem 同口径的本人核对);或已退款 / 吊销;或 `module` 与交易不符 |
-   | `rebound` | 已有改绑记录,`to_hash` 等于本次目标,且权益行当前就绑在目标上(重试,幂等成功) |
-   | `already_rebound` | 已有改绑记录,但目标不同 |
+   | `rebound` | 已有改绑记录,且权益行当前就绑在本次目标上:未改回时目标 = `to_hash`,已改回时目标 = `from_hash`(重试,幂等成功) |
+   | `revertible` | 已有改绑记录、尚未改回,目标 = `from_hash`(改回最初那张盘) |
+   | `already_rebound` | 已有改绑记录,目标不是上面两种:未改回时转到第三张盘;已改回后再转到任何盘(包括 `to_hash`) |
    | `same_chart` | 没有改绑记录,目标等于当前绑定的 hash |
-   | `target_entitled` | 请求方在目标 hash、同一 module 上已有有效权益 |
-   | `movable` | 以上都不是 |
+   | `target_entitled` | 请求方在目标 hash、同一 module 上已有有效权益(改回时也查:用户可能已经给原盘重新买过) |
+   | `movable` | 以上都不是(没有改绑记录的首次转移) |
+
+   判定顺序:`not_available` → `rebound` → `same_chart` → `target_entitled`(查的是本交易以外的权益)→ `revertible` / `already_rebound` → `movable`。
 
 4. `dry_run=false`:
-   - 在一个 SQLite 事务里(`BEGIN IMMEDIATE`)重新判定所有项。只要有一项不是 `movable` 或 `rebound`,整批不写,返回 409 `REBIND_CONFLICT`(新错误码)。`not_available` 也返回 409 而不是 403:不比 dry_run 多暴露「交易存不存在」,也避免 iOS 把它当成兑换失败的 403 处理。
+   - 在一个 SQLite 事务里(`BEGIN IMMEDIATE`)重新判定所有项。只要有一项不是 `movable`、`revertible` 或 `rebound`,整批不写,返回 409 `REBIND_CONFLICT`(新错误码)。`not_available` 也返回 409 而不是 403:不比 dry_run 多暴露「交易存不存在」,也避免 iOS 把它当成兑换失败的 403 处理。
    - 全部可行时,对每个 `movable` 项先执行 `UPDATE entitlement SET content_hash=:to WHERE transaction_id=? AND content_hash=:from AND is_active=1`,影响行数必须为 1,否则回滚并返回 409;再插入 `entitlement_rebind`。
-   - 响应:`{"dry_run": bool, "items": [{"transaction_id", "module", "status", "to_hash", "rebound_at"}]}`。提交成功时每项都是 `rebound`。
+   - 对每个 `revertible` 项:`UPDATE entitlement SET content_hash=:from_hash WHERE transaction_id=? AND content_hash=:to_hash AND is_active=1`,再 `UPDATE entitlement_rebind SET reverted_at=? WHERE transaction_id=? AND reverted_at IS NULL`,两条影响行数都必须为 1,否则回滚并返回 409。
+   - 响应:`{"dry_run": bool, "items": [{"transaction_id", "module", "status", "to_hash", "rebound_at", "reverted_at"}]}`(`to_hash` 是本次目标)。提交成功时每项都是 `rebound`。
    - 日志与 redeem 同口径(`user_local_id` 只记前 8 位):记 transaction_id、module、状态,以及 from / to hash 的前 12 位。
 5. 新错误类 `RebindConflictError`(409,code `REBIND_CONFLICT`),加在 `app/errors.py`。
 6. 删号:`app/auth/account_deletion.py` 在同一个事务里匿名化该用户交易的 `entitlement_rebind` 行,`from_hash` / `to_hash` 改为哨兵 `deleted`,与 entitlement 行的处理同口径(hash 可以穷举还原出生信息)。模块 docstring 的表清单、`tests/test_account_deletion.py`、`docs/账号删除端点设计决策-2026-11-24.md` 的数据清单都补上。
@@ -370,7 +370,10 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
    - 一批两项、其中一项冲突 → 整批不写。
    - 改绑后 `get_active(新 hash)` 命中,`get_active(旧 hash)` 不命中;`GET /api/entitlement/list` 返回新 hash。
    - 重试幂等。
-   - 改绑后再改到第三张盘 → `already_rebound`;改回原盘也是 `already_rebound`(见「待用户确认」)。
+   - 改绑后再改到第三张盘 → `already_rebound`。
+   - 改回原盘:dry_run → `revertible`;提交后 `get_active(原盘)` 命中、`get_active(Y)` 不命中,`reverted_at` 非空;重试 → `rebound`。
+   - 改回后再转到 Y 或第三张盘 → `already_rebound`。
+   - 用户已给原盘重新买过,再改回 → `target_entitled`。
    - 合盘项:目标 = 按新 A、B 盘和语境算出的 `compatibility_hash`。
 
 **验收**:`python3 tools/check.py` 全部 PASS。如果改了 `models/entitlement.py`,sku-sync、swift-contracts 两项也会跑,应照常通过,因为 `PRODUCT_MODULE_MAP` 没动。
@@ -543,10 +546,10 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
       - 合盘:本机合盘快照里 A 盘是旧 hash 的,取其 `compatibilityHash` 上的有效合盘权益。
       - B 盘快照不在本机的合盘项,标为「无法转移(缺少对方出生信息)」,不发给服务端。
    3. 有受影响的购买时,调改绑接口 `dry_run=true` 拿到每项状态,再弹确认框。
-      - 逐项写明:可以转到新盘;或已经转过一次、不能再转(新盘需要重新购买);或无法转移。
-      - 写明「每笔购买只能转移一次」和「确认后,旧出生信息下已生成的解读会删除」。
+      - 逐项写明:可以转到新盘(`movable`);可以改回原来的出生信息(`revertible`);或已经转过、不能再转(`already_rebound`,新盘需要重新购买);或无法转移。
+      - 写明「每笔购买只能转移一次;转错了可以改回原来的出生信息一次,改回后不能再转」和「确认后,旧出生信息下已生成的解读会删除」。
       - 没有受影响的购买时,确认框只写后一句。
-   4. 用户确认后,对 `movable` 项调改绑(`dry_run=false`)。
+   4. 用户确认后,对 `movable` 和 `revertible` 项调改绑(`dry_run=false`)。
       - 409 `REBIND_CONFLICT` → 重新 dry_run,刷新确认框。
       - 网络失败 → 提示重试,本机不做任何改动。
    5. 改绑成功,或者没有可转的项:存档新盘,调用 32.7 的替换例程(关联、remap、删旧解读、同步);按响应把本机权益记录的 `contentHash` 改成 `to_hash`;回到新盘。
@@ -604,10 +607,10 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
   - 用沙盒账号购买深度解析和一对合盘。
   - 修改出生信息 → 确认框 → 改绑 → 新盘解锁,旧解读消失。
   - 第二台设备登录同一账号 → 只看到新盘。
+  - 再改回原来的出生信息 → 确认框提示「可以改回」→ 原盘解锁。
   - 再改一次 → 确认框提示不能再转。
   - 匿名(不登录)购买走一遍同样的流程。
 - **U4 限流阈值**:上线后看 `rate_limit.exceeded` 日志,调 32.6 的五个配置。
-- **U5**:回答「待用户确认」里改回原盘的问题。
 
 ---
 
