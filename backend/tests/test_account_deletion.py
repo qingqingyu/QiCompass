@@ -31,6 +31,7 @@ from app.auth.apple_revocation import (
 )
 from app.auth.jwt_service import create_access_token
 from app.main import app
+from tests.fixtures.app_state import patched_app_state
 
 
 # ---------- 夹具:一个共享 tmp 库,全部 store schema 就位 ----------
@@ -619,7 +620,7 @@ async def test_lifespan_no_warning_when_apple_auth_configured(
 
 
 async def test_require_authenticated_user_rejects_missing_user_store(
-    auth_client, monkeypatch,
+    auth_client,
 ):
     """TASK-16:user_store 缺失 = 配置错误 → 500 且不放行(fail-closed)。
 
@@ -630,10 +631,10 @@ async def test_require_authenticated_user_rejects_missing_user_store(
     ac, store = auth_client
     user = _make_user(store)
     token = create_access_token(user.id)
-    monkeypatch.setattr(app.state, "user_store", None)
-    resp = await ac.request(
-        "DELETE", "/api/auth/account",
-        headers={"Authorization": f"Bearer {token}"}, json={},
-    )
-    assert resp.status_code == 500
-    assert "user_store" in resp.json()["error"]["message"]
+    with patched_app_state(user_store=None):
+        resp = await ac.request(
+            "DELETE", "/api/auth/account",
+            headers={"Authorization": f"Bearer {token}"}, json={},
+        )
+        assert resp.status_code == 500
+        assert "user_store" in resp.json()["error"]["message"]
