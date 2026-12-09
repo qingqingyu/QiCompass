@@ -1,14 +1,14 @@
 # TASK-31 审查跟进:测试隔离 / content_hash 护栏 / 翻译核验降耗 / 退次数口径 / 检查口径 / iOS 截断 / 文档收尾
 
-> 来源:2026-12-08 对 `e760ec6..4e8d28a` 的代码审查(TASK-30 落地、D4 B1 服务端组装 S1–S5、2026-12-05 拍板批),加上 2026-12-09 写本任务书时补充核实的一个 hash 设计问题(见「背景」第 1 条)。本任务书所在提交只加文档,代码基线仍是 `4e8d28a`。优先级 P2:建议在后端部署(S4)前做完 31.1–31.5,并在部署前拍板 D1、D2。
+> 来源:2026-12-08 对 `e760ec6..4e8d28a` 的代码审查(TASK-30 落地、D4 B1 服务端组装 S1–S5、2026-12-05 拍板批),加上 2026-12-09 写本任务书时补充核实的一个 hash 设计问题(见「背景」第 1 条)。本任务书所在提交只加文档,代码基线仍是 `4e8d28a`。优先级 P2:建议在后端部署(S4)前做完 31.1–31.5。D1–D6 已于 2026-12-09 逐题拍板,见「拍板记录」:D3、D5 并入本任务(31.2、31.4),其余由后续任务实施。
 >
-> **目标**:修掉审查发现的不一致和重复计算,补上缺失的护栏。**不改对外行为**:prompt 渲染结果、`content_hash` 公式、退次数规则、后端字段上限都不变。唯一的用户可见变化在 31.6:iOS 的输入截断改为同时满足后端的码位上限,含较多 emoji 的称呼不会再被后端拒绝。
+> **目标**:修掉审查发现的不一致和重复计算,补上缺失的护栏。**除 31.4 按 D5 收窄退次数豁免外,不改对外行为**:prompt 渲染结果、`content_hash` 公式、后端字段上限都不变。用户可见的变化有两处:31.4,M1–M3 / M6 / M7 输出不合格时也退当天次数;31.6,iOS 的输入截断改为同时满足后端的码位上限,含较多 emoji 的称呼不会再被后端拒绝。
 >
 > **结构**:7 个子任务,按编号顺序做,每个子任务单独 commit。31.1 先把测试修绿,之后每个 commit 都要让全部检查保持通过:做到一半停下,已完成的部分也能直接合入。
 >
 > **环境**:31.6 需要 macOS + Xcode,没有就跳过,并在实施记录里写明;其余子任务在 Linux 容器里就能完成。
 >
-> **完成协议**:文末追加「# 实施记录」,文件改名为 `TASK-31-review-followups.done.md`;需要用户亲自做的事单独列在实施记录末尾。「待决策」一节里的事实现方不做。
+> **完成协议**:文末追加「# 实施记录」,文件改名为 `TASK-31-review-followups.done.md`;需要用户亲自做的事单独列在实施记录末尾。「拍板记录」里标为「后续任务」的决定(D1、D1 补充、D2、D4、D6),本任务不做。
 
 ## 背景:审查发现了什么
 
@@ -19,9 +19,9 @@ D4 B1 之后,手机只发出生信息,服务端每次重新排盘、核对 `cont
    - 不保证可复现:hash 里有一项是系统 tzdata 给出的历史 UTC 偏移,而部署镜像的 tzdata 不固定版本。
    - 没有护栏:仓库里没有任何测试锁定具体的 hash 值;设计文档把 hash 变化描述成「换了一张盘」。
 2. **服务端重算带来的 CPU 开销里,有一部分可以直接去掉**:合盘有一次排盘结果没人用;翻译原文核验对每个候选根都重新排一次盘,最多 16 次。
-3. **双端口径、文档与代码不一致**:iOS 按字符截断,后端按码位限长;「链字段违约 → 503 + 退次数」只对 M0 成立,而锁定「M0 会退」的那条测试已在 D4 S4 随文件删除;`check.py` 在新检出的仓库里把环境缺失报成 FAIL 或 PASS;pytest 9.2 下全量有 3 个失败。
+3. **双端口径、文档与代码不一致**:iOS 按字符截断,后端按码位限长;「链字段违约 → 503 + 退次数」只对 M0 成立,而锁定「M0 会退」的那条测试已在 D4 S4 随文件删除;`check.py` 在新检出的仓库里把环境缺失报成 FAIL 或 PASS,提交格式检查则永远报 PASS(从未真正执行);pytest 9.2 下全量有 3 个失败。
 
-遇到任务书没写到的情况,按这条判断:**只消除不一致、重复计算和缺失的护栏,不改变对外行为**。凡是要改行为的,写进实施记录,交给「待决策」。
+遇到任务书没写到的情况,按这条判断:**只消除不一致、重复计算和缺失的护栏,不改变对外行为**。凡是要改行为的,写进实施记录,交给用户拍板。
 
 ---
 
@@ -32,12 +32,12 @@ D4 B1 之后,手机只发出生信息,服务端每次重新排盘、核对 `cont
 1. 先读 `CLAUDE.md` 全文。本任务书与 `CLAUDE.md` 冲突时,以 `CLAUDE.md` 为准:停下来,把冲突写进实施记录,不要自行取舍。(31.2、31.4、31.7 会改 `CLAUDE.md` 里与代码不符的句子,这不算冲突。)
 2. 在独立分支上开发:分支名按你所在环境的要求,没有要求就用 `task-31-review-followups`;基于包含本任务书的提交。不直接提交 `main`,不改写历史,不 force push。
 3. commit 标题用 `<type>(<scope>): TASK-31.N <标题>`,例如 `test(backend): TASK-31.1 改 app.state 一律显式保存与写回`。body 必须有 `Why:` / `What:` / `Impact:` 三段(`CLAUDE.md` 全局约束)。
-4. 不新增任何依赖,包括 PyPI 的 `tzdata` 包和 Caddy 插件(它们分别是待决策 D2、D4 的选项)。新写的代码和测试只用标准库与仓库已有的依赖。
+4. 不新增任何依赖。新写的代码和测试只用标准库与仓库已有的依赖。
 5. 错误显式传播:不写空 `except`,不用默认值掩盖失败。环境缺失要报「未执行」,不能伪装成通过。
 6. **禁止改动**。任何子任务都不许碰下面这些;如果某一步看起来非改不可,停下来报告:
    - prompt 模板正文和任何 prompt 的渲染结果;`PROMPT_VERSIONS`、`COMPATIBILITY_RULE_VERSION`、`XIJI_RULE_VERSION`、iOS `expectedEngineRuleVersion`
    - `content_hash` 的计算公式(`backend/app/core/content_hash.py` 里的 payload)和时区解析规则(`backend/app/core/tz_resolution.py`)。31.2 只改该文件的 docstring
-   - 退次数规则:`_REFUND_CONTRACT_EXEMPT_MODULES` / `_REFUND_FIDELITY_EXEMPT_MODULES` 的取值,以及各项每日上限
+   - 退次数规则:`_REFUND_FIDELITY_EXEMPT_MODULES` 的取值,以及各项每日上限。`_REFUND_CONTRACT_EXEMPT_MODULES` 只在 31.4 按 D5 改,其他子任务不碰
    - 后端请求字段的 `max_length`(31.6 只改客户端);`_MAX_SOURCE_ROOTS` 的值
    - iOS 版本号、站点内容(`site/src/content/**`)、权益 / SKU 名
 7. 本任务书里的行号以 `4e8d28a` 为准,只作定位参考;动手前按符号名搜索。
@@ -88,8 +88,8 @@ python3 -m pip install --user fonttools brotli         # site-og-fonts / songti 
 | 31.1 | 测试改 `app.state` 一律显式保存与写回(pytest 9.2 下全绿) | A 测试与工具 | Linux | 低 | — |
 | 31.2 | content_hash 金样本 + 部署前自检命令 + 写明 hash 的已知边界 | B 后端 | Linux | 低(只加测试、命令和文档) | 31.1 |
 | 31.3 | 删掉合盘的重复排盘;翻译原文核验每个请求只排一次盘 | B | Linux | 低 | 31.1 |
-| 31.4 | 退次数:补回 HTTP 层测试,三处文字改成与代码一致 | B | Linux | 无(不改行为) | 31.1 |
-| 31.5 | `tools/check.py`:环境缺失一律报 NOT-RUN | A | Linux | 低 | — |
+| 31.4 | 退次数:按 D5 把豁免收窄到 M4 / M5,补回 HTTP 层测试,三处文字与代码一致 | B | Linux | 低(多退的次数受每日退款上限约束) | 31.1 |
+| 31.5 | `tools/check.py`:环境缺失一律报 NOT-RUN;修掉 seo 与 commit-format 两个假通过 | A | Linux | 低 | — |
 | 31.6 | iOS 输入截断同时满足后端的码位上限 | C iOS | macOS + Xcode | 低 | — |
 | 31.7 | 文档收尾:测试基线、D5 改名遗漏 | D 收尾 | 任意 | 无 | 31.1–31.6 |
 
@@ -150,7 +150,9 @@ EOF
 - 部署镜像不固定 tzdata 版本:`backend/Dockerfile:22-25` 是 `FROM python:3.12-slim` 加 `apt-get install tzdata`,每次重建都可能换版本。而且 `tests/` 不进镜像(`backend/.dockerignore`),在 Mac 上跑测试验证的是 Mac 的 tzdata,验证不到生产镜像。
 - 仓库里没有任何测试断言具体的 hash 值。
 - hash 一旦变化:老用户的付费请求全部 422,手机引导「重新排盘」,重排后拿到新 hash,挂在旧 hash 上的权益和缓存都对不上。没有任何测试或告警会提示。
-- 另一个已知边界(本任务不修,见待决策 D1):同一个 hash 可能对应时柱不同的两张盘(附录 A2)。现有文档没有写这一点,而且有两句不准确:`content_hash.py` 模块 docstring 说「同区同时辰仍共享」,`docs/服务端上下文与章节链设计决策.md` §6.4 第 3 条说「指纹变化 = 换了一张盘」。
+- 另一个已知边界(本任务不修,D1 已拍板由后续任务修):同一个 hash 可能对应时柱不同的两张盘(附录 A2)。现有文档没有写这一点,而且有两句不准确:`content_hash.py` 模块 docstring 说「同区同时辰仍共享」,`docs/服务端上下文与章节链设计决策.md` §6.4 第 3 条说「指纹变化 = 换了一张盘」。
+
+**与拍板的关系**:D1(hash 精确到分钟)和 D2(手机存 UTC 偏移)会改 hash 公式,由后续任务实施。本子任务仍按现行公式做:后续任务改公式时有意重算金样本,自检让这次变化显式可见。D3 拍板为「只在发版步骤里跑」,与下面第 3 步一致。
 
 **改法**:
 
@@ -165,7 +167,7 @@ EOF
    ```
    docker compose run --rm --no-deps api python -m app.hash_selfcheck    # 退出码非 0 就停,不要上线
    ```
-   要不要在服务启动时也跑、失败了怎么处理,是待决策 D3。本任务不把它接进启动流程。
+   D3 已拍板:不接进服务启动流程,只在发版步骤里跑。
 4. 文档写明已知边界:
    - `backend/app/core/content_hash.py` 模块 docstring:在「同区同时辰仍共享」后补一句:墙钟桶内的真太阳时可能跨时辰,同一个 hash 可能对应时柱不同的盘,见 TASK-31 D1。只改 docstring,公式不动
    - `docs/服务端上下文与章节链设计决策.md` §6.4 第 3 条:把「指纹变化 = 换了一张盘」改为列出 hash 变化的三种来源(用户改了出生信息 / 服务端 tzdata 变化 / hash 公式变化),再写上「同 hash 不同盘」的边界,指向 TASK-31 的 D1、D2 和 `app/hash_selfcheck.py`
@@ -191,7 +193,7 @@ EOF
 1. `backend/app/context_assembler.py:403` 的 `result_b = compute_chart(req_b)` 是死代码:到 `:419` 之前没有被用到,`:419` 又算一次并覆盖。合盘每次请求,B 盘实际排了 3 次(`:403`、`compute_compatibility` 内部一次、`:419`)。
 2. 翻译原文核验 `verify_server_translation_source`(`backend/app/api/interpret/server_context.py:332`)对每个源语言 M0 根各调用一次 `resolve_server_context`(`:354`),每次都从出生信息重新排盘(`_assemble_context` → `compute_chart`,`:144`)。同一个请求里出生信息不变,每次排出的结果完全相同。根数上限是 16(`_MAX_SOURCE_ROOTS`,`:49`)。
 3. 实测(附录 B,M1 翻译、伪造原文、注定 409):1 个根约 70–160 ms;16 个根约 0.9–1.4 s,绝大部分花在排盘上(每次约 55 ms);同一请求只排一次盘时,16 个根约 100 ms。
-4. 根数可以被刻意堆高:同一个 hash 桶里每换一分钟出生时刻,M0 的 prompt 就不同(见 31.2 的已知边界),各自落一行缓存,成为一个新根。免费额度(每天 150 次)以内就能堆到上限。之后每个注定失败的翻译请求都要花约 1 s CPU,而核验失败(409)不计入每日额度;生产机只有 2 核。请求限流本身是待决策 D4,本子任务只去掉与根数成正比的重复排盘。
+4. 根数可以被刻意堆高:同一个 hash 桶里每换一分钟出生时刻,M0 的 prompt 就不同(见 31.2 的已知边界),各自落一行缓存,成为一个新根。免费额度(每天 150 次)以内就能堆到上限。之后每个注定失败的翻译请求都要花约 1 s CPU,而核验失败(409)不计入每日额度;生产机只有 2 核。D1(hash 精确到分钟)落地后,每个 hash 只对应一张盘,这种堆法随之消失;请求限流已拍板为应用内令牌桶(D4),也由后续任务做。本子任务只去掉与根数成正比的重复排盘。
 
 **改法**:
 
@@ -218,7 +220,11 @@ python3 tools/check.py      # context-assembly 项 PASS
 
 ---
 
-## 31.4 退次数:补回 HTTP 层测试,三处文字改成与代码一致
+## 31.4 退次数:按 D5 把豁免收窄到 M4 / M5,补回 HTTP 层测试,三处文字与代码一致
+
+**D5(2026-12-09 拍板)**:章节输出不合格(返回 503)时,只有 M4 / M5 不退当天次数,M0–M3 / M6 / M7 和 daily_fortune 都退,仍受每日退款上限(`REFUND_DAILY_LIMIT`,默认每天 5 次)约束。理由:D4 B1 之后,M1–M3 / M6 / M7 的 prompt 只含服务端数据(盘面,加服务端缓存里由 M0–M3 / M6 产出的上游字段),用户没法故意让它们输出不合格;只有 M4 / M5 带用户自由文本(M4 的 `current_concern`,M5 的 `assets_summary` / `preference`)。M4 / M5 的输出没有下游消费,不会把用户文本带进别的章节。
+
+这条推翻了 `docs/维持不修决策评审-2026-10-08.md` 附表第 5 条的「驳回」:当时驳回的前提是「m1-m3/m6/m7 的链式字段同为客户端注入的 context」,D4 B1 之后已不成立。
 
 **现状**:
 
@@ -236,14 +242,17 @@ python3 tools/check.py      # context-assembly 项 PASS
 
 **改法**:
 
-1. 补测试(走 birth 路径,参数化;读当日计数的写法照抄 `tests/test_interpret_translate.py:1320-1331`):
-   - M0 输出缺链字段 → 503,当日计数回到 0(退了)
-   - M0 输出半截 JSON → 503,退了(补回被删的那条)
-   - M1 输出缺链字段(例如缺 `one_leverage`)→ 503,当日计数为 1(没退)
-   - 可选:M6 缺 `leverage` → 503,没退
-2. 三处文字统一改成:「503;M0 / daily_fortune 退次数,M1–M7 不退(`_REFUND_CONTRACT_EXEMPT_MODULES`,理由见 `quota.py` 注释)」。
-3. `tests/test_interpret_translate.py:1299`、`:1438` 两条测试的 docstring 改成现行理由(豁免沿用保守口径,见 `quota.py` 约 280–290 行的注释),删掉对已删测试的引用。只改 docstring,断言不变。
-4. 不改集合的取值。要不要收窄成只豁免 M4 / M5,是待决策 D5。
+1. 先写测试,确认它们在改集合之前按预期失败(走 birth 路径,参数化;读当日计数的写法照抄 `tests/test_interpret_translate.py:1320-1331`):
+   - M0 输出缺链字段 → 503,当日计数回到 0(退了)。改集合前后都应通过
+   - M0 输出半截 JSON → 503,退了(补回被删的那条)。改集合前后都应通过
+   - M1 输出缺链字段(例如缺 `one_leverage`)→ 503,退了。改集合前失败
+   - M4(带 `current_concern`)输出半截 JSON → 503,当日计数为 1(没退)。改集合前后都应通过
+   - 可选:M6 缺 `leverage` → 503,退了;M5 半截 JSON → 503,没退
+2. 改集合:`backend/app/api/interpret/quota.py` 的 `_REFUND_CONTRACT_EXEMPT_MODULES` 从 `CHAPTERS_WITH_UPSTREAM` 改为 `CHAPTERS_NEEDING_USER_INPUT`(定义在 `backend/app/models/interpret.py:85`,即 `{"m4_health", "m5_wealth"}`)。同步改两处注释,写明现行理由(见上面的 D5):集合上方的注释(约 277–290 行),以及 `backend/app/api/interpret/routes.py` 约 199–203 行的注释。`_REFUND_FIDELITY_EXEMPT_MODULES` 和各项上限不变。
+3. `tests/test_module_registry.py:141` 改为断言 `_REFUND_CONTRACT_EXEMPT_MODULES == CHAPTERS_NEEDING_USER_INPUT`。
+4. `tests/test_interpret_translate.py:1299`、`:1438` 两条测试的结论随 D5 反转:改名为 `test_m1_contract_failure_refunded` / `test_m2_contract_failure_refunded`,断言改成退了(M1 免费桶净计数 0;M2 付费桶净计数 0),docstring 写现行理由,删掉对已删测试的引用。
+5. 三处文字统一改成:「503;退当天次数,M4 / M5 除外(`_REFUND_CONTRACT_EXEMPT_MODULES`,理由见 `quota.py` 注释;受每日退款上限约束)」。
+6. `docs/维持不修决策评审-2026-10-08.md` 附表第 5 条:按该文档已有的写法,在原文后追加「〔2026-12-09 拍板推翻:D4 B1 后链字段取自服务端缓存,豁免收窄到 m4/m5,见 TASK-31 D5〕」。原文不删。
 
 **验收**:
 
@@ -251,12 +260,15 @@ python3 tools/check.py      # context-assembly 项 PASS
 (cd backend && .venv/bin/python -m pytest -q tests/test_interpret_server_context.py tests/test_interpret_translate.py \
     tests/test_module_registry.py)
 git grep -n "503 + 退次数" -- CLAUDE.md docs backend ':!docs/tasks'     # 无结果
-git grep -n "test_quota_refunded_on_contract_failure" -- backend         # 只剩新补的测试本身(如果沿用了这个名字)
+git grep -n "test_quota_refunded_on_contract_failure\|contract_failure_injected_not_refunded" -- backend   # 只剩新补的测试本身(如果沿用了旧名字)
+git grep -n "_REFUND_CONTRACT_EXEMPT_MODULES.*=" -- backend/app          # 取值为 CHAPTERS_NEEDING_USER_INPUT
 ```
+
+- `Impact:` 写明用户可见变化:M1–M3 / M6 / M7 输出不合格时也退当天次数
 
 ---
 
-## 31.5 `tools/check.py`:环境缺失一律报 NOT-RUN
+## 31.5 `tools/check.py`:环境缺失一律报 NOT-RUN,修掉两个假通过
 
 **现状**:`check.py` 约定「环境缺东西 → NOT-RUN,并注明怎么补」(`tools/check.py` 文件头),但在新检出、还没跑 `npm ci` 的仓库里:
 
@@ -267,12 +279,20 @@ git grep -n "test_quota_refunded_on_contract_failure" -- backend         # 只�
 
 新人第一次跑 `check.py`,会看到几个其实只是环境没装好的红项,外加一个假绿项。
 
+另一个假绿项(2026-12-09 记录拍板结果时发现,与环境无关):**`commit-format` 永远报 PASS「无新 commit」,三段式规则从未被 `check.py` 执行过**。
+- 原因:`run_commit_format`(`tools/check.py:435`)从 `run_cmd` 返回值的 `output` 字段解析 `git log`;但 `run_cmd` 成功时只把输出的最后一行放进 `detail`,`output` 留空(`:175-177`,`output` 只在失败时保留)。于是一个 commit 也解析不出来。
+- 测试只覆盖了解析之后的 `check_commit_bodies`,没覆盖 `run_commit_format`。
+- 复现:HEAD 是非 merge 提交时,`(cd tools && python3 -c "import check; print(check.run_commit_format('HEAD~1'))")` 仍输出「无新 commit」。
+- 用同一规则直接检查 `e760ec6..00acd2b6` 的 33 个非 merge 提交,没有问题;修好后不会把既有提交报红(默认基准是与 origin/main 的 merge-base,本来也只查分支上的新提交)。
+
 **改法**:
 
 1. 把「需要 `site/node_modules`」的前置检查提成一个函数,`run_site_build` / `run_site_launch` / `run_site_node_tests` 共用;缺失时返回 `NOT_RUN`,补法同为 `cd site && npm ci`
 2. `run_site_seo_tests`:`site/dist` 不存在时直接返回 `NOT_RUN`(补法:`cd site && npm run build`,或与 site-build 同批跑),不再调用 `test_s06.py`。`test_s06.py` 自身的 SKIP 行为不改(它也会被单独调用)
 3. 在 `tools/tests/test_check.py` 加测试:把判定用的根目录指向一个没有 `site/node_modules`、也没有 `site/dist` 的临时目录(或 monkeypatch 判定函数),断言这四项都是 NOT-RUN,不是 FAIL 也不是 PASS
 4. 顺手检查其余检查项有没有同类问题(依赖缺失时报 FAIL 或 PASS);有的照同样方式改,写进 commit 的 `What:`
+5. `run_commit_format` 改为拿到 `git log` 的完整 stdout:直接用 `subprocess.run`,或给 `run_cmd` 加一个保留完整输出的参数。不要改 `run_cmd` 对其他检查的默认行为;`git log` 失败仍报 FAIL。`check.py` 里目前只有这一处在成功路径上读 `output`,改完再 grep 确认一遍
+6. 在 `tools/tests/test_check.py` 加 `run_commit_format` 的测试:在临时 git 仓库里造一个缺 `Impact:` 的提交,断言返回 FAIL;造一个三段齐全的提交,断言返回 PASS,且 detail 是「1 个 commit 三段式齐全」
 
 **验收**:
 
@@ -284,6 +304,7 @@ python3 tools/check.py --all; mv /tmp/task31/node_modules.bak site/node_modules
 ```
 
 - 没有 `site/dist` 时 `run_site_seo_tests()` 返回 NOT-RUN、不是 PASS:由第 3 步的单元测试覆盖(`check.py` 没有只跑单项的参数)
+- HEAD 是非 merge 提交时,`(cd tools && python3 -c "import check; print(check.run_commit_format('HEAD~1'))")` 输出「1 个 commit 三段式齐全」,不再是「无新 commit」
 
 ---
 
@@ -358,7 +379,84 @@ python3 tools/check.py --all
 
 ---
 
-## 待决策(实现方不做,由用户拍板)
+## 拍板记录(2026-12-09,逐题问用户)
+
+下表是用户的决定。每条的细节、拍板时补充核实的事实、后续任务书要定的问题写在表后;拍板前的问题与选项分析留在本节末尾,供写后续任务书时查。
+
+编号说明:本节的 D1–D6 是本任务书自己的编号,与 `docs/服务端上下文与章节链设计决策.md` 里的 D4 / D5 无关(例如「D4 B1 服务端组装」「D5 改名 `v1_` → `chapter_`」,31.7 说的就是后者)。
+
+| 编号 | 决定 | 谁来做 |
+|---|---|---|
+| D1 | `content_hash` 改为按精确到分钟的出生时刻计算,不再按 2 小时时辰桶;一个 hash 只对应一张盘 | 后续任务 |
+| D1 补充 | 付费后修改出生信息导致 hash 变化:允许把权益改绑到新 hash,每笔购买限 1 次,服务端记录 | 后续任务,与 D1 同批上线 |
+| D2 | 首次排盘时服务端把算出的 UTC 偏移返回给手机,手机存下;之后所有带出生信息的请求都带上它,服务端直接用,不再查 tzdata | 后续任务,与 D1 同批 |
+| D3 | hash 自检只在发版步骤里跑,不接进服务启动 | 本任务 31.2(原样) |
+| D4 | 应用内令牌桶限流,按用户 / IP,只用标准库 | 后续任务 |
+| D5 | 退次数豁免收窄到 M4 / M5 | 本任务 31.4(已改写) |
+| D6 | 去掉「服务端 prompt 与旧 iOS 逐字节一致」的约束:命盘 JSON 只留一个生成函数,线上和评测机共用 | 后续任务,建议与 D1 同批 |
+
+后续任务的任务书还没写(暂定 TASK-32)。D1、D2、D6 都会让开发缓存整体失效,建议同一批做、一次清掉,并在后端部署(S4)前完成;D1 补充必须与 D1 同批上线。
+
+### D1 与 D1 补充:hash 精确到分钟,权益可改绑一次
+
+- 决定:hash 用精确到分钟的墙钟出生时刻(连同 UTC 偏移、性别、经度、子时规则)计算;时辰未知的分支照旧(日期 + `late_night` + 柱歧义)。备选的「不改 hash,改时间时清手机本地缓存」没有被采纳:用户要的是 hash 与盘一一对应。
+- 改绑规则(后续任务书要把细节定死):
+  - 触发:用户在 App 里修改出生信息并重新排盘,新 hash 与旧 hash 不同,且旧 hash 上有权益
+  - 每笔购买限改绑 1 次,服务端记录旧 hash、新 hash、时间和对应交易;再改要重新购买。限次是为了防止「买一次,反复改成别人的出生信息看别人的盘」
+  - 待定:匿名购买(没有账号)怎么证明这笔购买属于发请求的人;恢复购买、云同步怎么带上改绑记录;旧 hash 的手机本地解读缓存删不删
+- 影响:
+  - 所有 hash 都会变:清服务端开发缓存、evalkit 响应缓存和手机本地数据;31.2 的金样本有意重算
+  - 31.2 写进文档的「同一个 hash 可能对应两张盘」随之删除;31.3 说的「桶内每换一分钟就多一个根」不再成立
+  - 现在跨 2 小时档改出生时间就要重新购买;D1 之后改一分钟也会如此,所以改绑必须与 D1 同批上线
+
+### D2:手机存 UTC 偏移,之后的请求带上
+
+- 决定:首次排盘(`POST /api/bazi/calculate`)时,服务端按 tzdata 算出该出生时刻的 UTC 偏移,在响应里返回;手机存进快照;之后所有带出生信息的请求(章节解读、翻译、合盘的 A / B 盘、每日运势、问事)都带上它,服务端用它算 hash、排盘,不再查 tzdata。
+- 效果:已有用户的 hash 和盘不再随服务端 tzdata 变化;新排的盘用当时最新的 tzdata。
+- 后续任务书要定:
+  - 偏移的合法性校验:取值范围和粒度(历史上的地方平时偏移不是 15 分钟的整数倍;hash 里现在存的是取整到分钟的 `utcoffset_minutes`)
+  - 合盘 B 盘同样要存偏移
+  - 首次排盘遇到夏令时重叠 / 空隙时刻,偏移沿用 `backend/app/core/tz_resolution.py` 的规则
+  - 上线前没有存量用户,可以直接把偏移设为必填,不做「旧快照没有偏移」的兼容
+  - 31.2 的自检补「请求带偏移」这条路径的样例
+- 安全:偏移和出生时间一样由手机提交;改了偏移 hash 就变,权益对不上。除了 D1 补充里的那一次改绑,它不会让「买一张盘看另一张」变容易。
+
+### D3:自检只在发版步骤里跑
+
+- 31.2 原样执行:新镜像里跑 `python -m app.hash_selfcheck`,退出码非 0 就不上线(U3)。不接进服务启动,也不在 `/api/health` 标出。
+
+### D4:应用内令牌桶限流
+
+- 决定:在应用内按用户 / IP 做令牌桶,只用标准库,不加依赖(不用 Caddy 插件)。
+- 后续任务书要定:
+  - 覆盖端点:翻译、排盘、合盘、每日运势、问事、解读(包括命中缓存、422、409 这些不计入每日额度的路径)
+  - 键:登录用户按 `user_id`,匿名按客户端 IP;IP 只信 Caddy 设置的头,不信客户端自带的 `X-Forwarded-For`
+  - 每个 worker 各自计数,`WEB_CONCURRENCY=2` 时实际上限翻倍;国内移动网络大量用户共用出口 IP,阈值要放宽
+  - 超限返回 429,错误码与每日额度的 429 区分开;iOS 当作「稍后再试」,不当终态
+  - 清理过期的桶,限制内存占用
+
+### D5:退次数豁免收窄到 M4 / M5
+
+- 已并入 31.4,理由和改法见 31.4。
+
+### D6:去掉「与旧 iOS 逐字节一致」的约束
+
+- 决定:线上章节的命盘 JSON 只用 `build_v1_chart` 一个函数生成,评测机用同一个函数和同一套序列化;删掉为了与旧 iOS 逐字节一致而维持的第二份实现。
+- 拍板时补充核实的事实(2026-12-09,`00acd2b6`,随机 400 盘,脚本见附录 D):
+  - **评测机测的 prompt 与线上实际发出的格式不同,内容一致**:
+    - 命盘 JSON:线上是 `build_v1_chart_mirror` → 键名排序的紧凑 JSON → `translate_context` 里的三个 enrich 按 `indent=2` 重新输出,键按字母序;评测机是 `build_v1_chart` 直接 `indent=2` 输出,键按插入序。400 盘里逐字节相同的是 0 个,内容相同的 393 个;另外 7 个都是从格盘,线上没有 `xiji_detail` 键,评测机写的是 `null`
+    - M1–M7 的上游链字段:线上用 `canonical_chain_value`(键名排序 + 紧凑分隔符);评测机用 `json.dumps(ensure_ascii=False)`(插入序 + 带空格的分隔符,见 `backend/evalkit/runner.py` 的 `_write_back_chain_ctx`)
+    - 所以现有 BASELINE(`20261110T103535-4dd69d`)的质量结论,对应的不是线上真实发出的 prompt
+  - 镜像函数唯一的特殊处理(容忍时辰未知盘缺柱)在线上走不到:时辰未知盘的引擎结果里 `meta` 恒为 `None`(随机 100 盘全部如此),镜像因此返回 `None`,请求 422;iOS 付费页也拦住了时辰未知盘(`paywall.hourUnknown.*`)
+- 后续任务要做:
+  1. 线上章节命盘改用 `build_v1_chart`;盘不完整(时辰未知 / 日柱歧义 / 缺 meta 或流年)仍在调用前显式 422。删掉 `build_v1_chart_mirror` 和只为它存在的辅助函数
+  2. 评测机改用线上同一个函数生成命盘 JSON,链字段改用 `canonical_chain_value`:组装代码只留一份,评测机直接调用
+  3. 删掉 `backend/tests/fixtures/ios_context_mirror.py`;合盘 / 每日的逐字节 parity 测试(`test_compat_prompt_bytes_equal_ios_assembly` / `test_daily_prompt_bytes_equal_ios_assembly`)改成三语的固定期望输出快照(用改动前的组装器生成一次)
+  4. 章节 prompt 的字节会变:服务端缓存键含 `prompt_hash`,自然失效;开发库里的章节链会 409、重新生成。模板正文不变,要不要 bump `PROMPT_VERSIONS` 由后续任务书定
+  5. 跑一轮 evalkit 真实评测(160 次调用 + L2 失败项人工复核),与现有 BASELINE 比对无 regression。评测机改用线上序列化后,渲染出的 prompt 全部变化,这一轮本来就要跑
+  6. 改写 `CLAUDE.md`「服务端组装 · hash 即绑定守护栏」的硬约束 ②(同一张盘服务端组装与手写 iOS 镜像渲染出逐字节相同的 prompt)和相关设计文档
+
+### 拍板前的问题与选项(留档)
 
 - **D1 同一个 content_hash 可能对应两张不同的盘**(写任务书时新核实;建议在后端部署前定):
   - 现象:hash 按墙钟 2 小时桶算,命盘按真太阳时排。北京经度、3 月中旬,真太阳时比墙钟慢约 24 分钟,所以 13:00–13:24 出生落在午时,13:25–14:59 落在未时,两段是同一个 hash(附录 A2)。
@@ -402,7 +500,7 @@ python3 tools/check.py --all
 
 ## 用户动作
 
-- **U1**:审阅「待决策」D1–D6;D1、D2 建议在后端部署(S4)前定
+- **U1**:(2026-12-09 已完成)D1–D6 已逐题拍板,见「拍板记录」。后续任务书(暂定 TASK-32)写好后再审阅
 - **U2**:实现方没有 macOS 时,在 macOS 上执行 31.6 并跑 Xcode 测试
 - **U3**:S4 首次部署,以及之后每次重建镜像,按 31.2 新加的发版步骤在新镜像里跑 `python -m app.hash_selfcheck`
 
@@ -586,3 +684,68 @@ git worktree remove /tmp/task31/base
 ```
 
 `meta.json` 和 `results.jsonl` 含时间戳与耗时,要排除;`prompt.txt` 和 `chart.json` 必须完全相同。dry-run 不经过 `resolve_server_context`,所以它只证明渲染没变;31.3 的行为不变,靠既有的翻译与服务端组装测试保证。
+
+### 附录 D:线上章节命盘 JSON 与评测机的差异(D6 的证据)
+
+拍板 D6 时用来核实「评测机测的 prompt 与线上不同」。只在 `00acd2b6` 这类仍有 `build_v1_chart_mirror` 的代码上能跑;D6 落地后镜像函数被删,脚本随之失效。
+
+```python
+import json, logging, os, random, sys
+logging.disable(logging.CRITICAL)
+sys.path.insert(0, os.getcwd())
+from datetime import datetime
+from app.context_assembler import compute_chart, chapter_chart_context, build_v1_chart_mirror
+from app.engine.chart_builder import (build_v1_chart, enrich_v1_chart_ten_gods,
+    enrich_v1_chart_branch_relations, enrich_v1_chart_xiji_detail)
+from app.models.bazi import BaziCalculateRequest
+
+random.seed(7)
+zones = [("Asia/Shanghai", 116.4, 39.9), ("Asia/Taipei", 121.56, 25.03),
+         ("America/New_York", -74.0, 40.7), ("Europe/London", -0.13, 51.5),
+         ("Asia/Kolkata", 88.36, 22.57)]
+n = same_bytes = same_content = same_if_null_dropped = special_among_diff = 0
+for _ in range(400):
+    tz, lon, lat = random.choice(zones)
+    dt = datetime(random.randint(1930, 2024), random.randint(1, 12), random.randint(1, 28),
+                  random.randint(0, 23), random.randint(0, 59))
+    r = compute_chart(BaziCalculateRequest(birth_datetime=dt, timezone=tz,
+        gender=random.choice(["male", "female"]), longitude=lon, latitude=lat, hour_known=True))
+    # 线上:镜像 → canonical → translate_context 里的三个 enrich(同序)
+    online = enrich_v1_chart_xiji_detail(enrich_v1_chart_branch_relations(
+        enrich_v1_chart_ten_gods(chapter_chart_context(r)["chart"])))
+    # 评测机:evalkit/runner.py 的 _build_chart_json
+    b = build_v1_chart(r)
+    evalkit = json.dumps(b, ensure_ascii=False, indent=2)
+    n += 1
+    same_bytes += online == evalkit
+    o = json.loads(online)
+    same_content += o == b
+    same_if_null_dropped += o == {k: v for k, v in b.items()
+                                  if not (k == "xiji_detail" and v is None)}
+    special_among_diff += (o != b) and r["day_master_strength"] == "special_pattern"
+print(f"n={n} 逐字节相同={same_bytes} 内容相同={same_content} "
+      f"去掉 xiji_detail=null 后内容相同={same_if_null_dropped} 差异盘中从格={special_among_diff}")
+
+# 时辰未知盘:meta 是否恒为 None,镜像是否恒返回 None(= 请求 422)
+random.seed(3)
+meta_none = mirror_ok = 0
+for _ in range(100):
+    dt = datetime(random.randint(1930, 2024), random.randint(1, 12), random.randint(1, 28), 12, 0)
+    r = compute_chart(BaziCalculateRequest(birth_datetime=dt, timezone="Asia/Shanghai",
+        gender="male", longitude=116.4, latitude=39.9, hour_known=False, late_night=False))
+    meta_none += r["meta"] is None
+    mirror_ok += build_v1_chart_mirror(r) is not None
+print(f"时辰未知 100 盘:meta 为 None={meta_none} 镜像返回非 None={mirror_ok}")
+```
+
+```bash
+mkdir -p /tmp/task31   # 把上面的脚本存为 /tmp/task31/d6_probe.py
+cd backend && JWT_SECRET_KEY=x .venv/bin/python /tmp/task31/d6_probe.py
+```
+
+`00acd2b6` 上的输出:
+
+```
+n=400 逐字节相同=0 内容相同=393 去掉 xiji_detail=null 后内容相同=400 差异盘中从格=7
+时辰未知 100 盘:meta 为 None=100 镜像返回非 None=0
+```
