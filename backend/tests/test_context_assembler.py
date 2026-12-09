@@ -273,6 +273,23 @@ async def test_daily_prompt_bytes_equal_ios_assembly(language, chart):
     assert p_srv.cache_key == p_ios.cache_key
 
 
+def test_compat_context_computes_each_chart_once(monkeypatch):
+    """合盘组装对 A / B 两盘各排一次(TASK-31.3):B 盘的展示字段取自同一条排盘路径,
+    但此前多排了一次没人用的结果(改前 compute_chart 被调 3 次)。compute_compatibility
+    内部那次是引擎自己的,不在此计数内。"""
+    import app.context_assembler as ca
+
+    calls = []
+    real = ca.compute_chart
+    monkeypatch.setattr(
+        ca, "compute_chart", lambda req: (calls.append(req), real(req))[1])
+    context, _ = compat_context(
+        req_a=NORMAL, req_b=B_KNOWN, context="general", name_a="A", name_b="B")
+    # A、B 各一次,且不是把同一张盘排了两遍
+    assert [c.birth_datetime for c in calls] == [NORMAL.birth_datetime, B_KNOWN.birth_datetime]
+    assert set(context)  # 组装结果照常产出
+
+
 def test_place_name_never_enters_compat_prompt():
     """place_name 是展示 / 存档字段(iOS 不把它放进 prompt);服务端组装也不得用它。"""
     named = _req("1988-05-15T08:00:00", gender="female", lon=121.47, place="上海")

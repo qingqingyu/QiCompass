@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import logging
@@ -45,7 +46,8 @@ _CHAPTER_UPSTREAMS: Final[dict[str, tuple[str, ...]]] = {
 
 # 翻译源链重建时最多尝试的源语言 M0 根数(按 generated_at 新→旧)。
 # 正常用户的根 = 同盘同语言 M0 重生成残留,通常 1-2 个;上限挡「反复重生成 M0 攒根 →
-# 每次翻译请求把全部根重建一遍」的 CPU 放大(每个根 = 一次排盘 + 逐上游行集查询 + 渲染)。
+# 每次翻译请求把全部根重建一遍」的 CPU 放大(每个根 = 逐上游行集查询 + 重渲染上游 prompt;
+# 排盘每请求只做一次、各根共用同一份基础 context,见 _resolve_with_base,TASK-31.3)。
 _MAX_SOURCE_ROOTS: Final[int] = 16
 
 
@@ -118,7 +120,23 @@ async def resolve_server_context(
     过不了 schema 的互斥校验——这是刻意形态,勿对返回值再 validate);后续代码只读
     context / module / content_hash / target_date / parent_fingerprint / m4,m5 输入。
     """
-    context = await run_in_threadpool(_assemble_context, request, language)
+    return await _resolve_with_base(
+        request, language, cache,
+        await run_in_threadpool(_assemble_context, request, language))
+
+
+async def _resolve_with_base(
+    request: InterpretRequest, language: str, cache: InterpretationCache,
+    base_context: dict[str, Any],
+) -> InterpretRequest:
+    """在已组装好的基础 context 上补链字段,产出 context 已填好的请求。
+
+    base_context 按模块族组装、已核对 content_hash(见 _assemble_context),不含链字段。
+    内部先深拷贝一份再补:调用方传进来的 dict 不被修改,同一个请求里多个根(翻译原文
+    核验按源语言 M0 根逐个重建源链)可以共用同一份基础 context、各走各的拷贝——出生
+    信息在同一请求里不变,每个根都从出生信息重新排一遍盘纯属重复计算(TASK-31.3)。
+    """
+    context = copy.deepcopy(base_context)
     chain_from: list[str] = []
     if request.module in CHAPTERS_WITH_UPSTREAM:
         chain_from = list(_CHAPTER_UPSTREAMS[request.module])
@@ -348,10 +366,21 @@ async def verify_server_translation_source(
     仅合盘模块不走本函数(name_a/name_b 随语言本地化,源键算不出,用文本级核验)。
     """
 
+    # 基础 context 只组装一次(含 hash 核对;每个根一张深拷贝,见 _resolve_with_base):
+    # 根数上限 16,此前每个根都从出生信息重新排盘,注定失败的伪造请求要按根数烧 CPU。
+    roots: list[str | None] = [None]  # None = 无链模块(M0 / daily_fortune),不换根
+    if birth_req.module in CHAPTERS_WITH_UPSTREAM:
+        roots = await run_in_threadpool(
+            _source_chain_fingerprints, cache, birth_req, source_language)
+        if not roots:
+            return False  # 没有源语言 M0 根:不排盘直接 409(与拆分前一致)
+    base_context = await run_in_threadpool(_assemble_context, birth_req, source_language)
+
     async def _exact_under(source_root_req: InterpretRequest) -> bool | None:
         """按给定请求(其 parent_fingerprint 即源链的根)重建源链并核验;不可重建 → None。"""
         try:
-            source_req = await resolve_server_context(source_root_req, source_language, cache)
+            source_req = await _resolve_with_base(
+                source_root_req, source_language, cache, base_context)
         except StaleSourceError:
             return None  # 该根下的源链不可重建(行缺失 / 注入行):换下一个根
         source_prepared = await run_in_threadpool(
@@ -375,13 +404,12 @@ async def verify_server_translation_source(
                 f"后端原文核验读失败({type(e).__name__}): {e}",
                 request_id=request_id, content_hash=birth_req.content_hash) from e
 
-    if birth_req.module not in CHAPTERS_WITH_UPSTREAM:
-        return bool(await _exact_under(birth_req))
-    for fingerprint in await run_in_threadpool(
-            _source_chain_fingerprints, cache, birth_req, source_language):
-        verified = await _exact_under(_with_root(birth_req, fingerprint))
+    for fingerprint in roots:
+        source_root_req = (birth_req if fingerprint is None
+                           else _with_root(birth_req, fingerprint))
+        verified = await _exact_under(source_root_req)
         if verified is None:
-            continue
+            continue  # 该根下的源链不可重建:换下一个根
         if verified:
             return True
     return False

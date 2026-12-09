@@ -400,7 +400,6 @@ def compat_context(
             raise InvalidInputError(
                 f"时辰未知盘不可用于合盘({label} 盘);App 在名单已拦截此盘")
     result_a = compute_chart(req_a)
-    result_b = compute_chart(req_b)
     payload_a = chart_payload(result_a)
     req = CompatibilityRequest(
         person_a_hash=result_a["content_hash"],
