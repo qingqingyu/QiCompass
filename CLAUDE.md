@@ -84,7 +84,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **iOS `EntitlementDTOs.swift` 的 `AppleProductID` / `EntitlementModule` 常量在生成区**（D6，2026-12-04）：由 `tools/gen_swift_contracts.py` 从 backend `PRODUCT_MODULE_MAP` 写回（常量名由值派生：`deep_analysis.single` → `deepAnalysisSingle`）——**加 SKU 只改后端表，再跑 `python3 tools/gen_swift_contracts.py` 写回**，然后补 `PurchaseManager.swift` 的 switch / restore 集合与 `PaywallViewModel.swift` 配对（这三处手写）；`check_sku_sync.py` 规则 ⓪ = `--check` 无 diff
 - **强制**：动了以下任一，必须 `python3 tools/check_sku_sync.py` 且 PASS 才算完成——backend `app/models/entitlement.py`（`PRODUCT_MODULE_MAP` / `ProductId` / `EntitlementModule`）、iOS `PurchaseManager.swift`（`module(forProductID:)` switch / restore `productIds` 集合）、`EntitlementDTOs.swift`（`AppleProductID` / `EntitlementModule` 常量）、`PaywallViewModel.swift`（`PaywallModule` 的 `productId` / `entitlementModule` 配对）
 - 为什么拦：同一 SKU 双端 module 值不同 → 客户端 guard 放行 → 后端 403 `ENTITLEMENT_ERROR` → 客户端当终态 `finish()` 销毁已付款消耗型交易（不可逆资损）。加新 SKU 只加一边不致命（502 非终态 / 返 nil 跳过）但同样算漂移
-- 规则 ①–⑤ 纯 stdlib 静态解析；规则 ⓪ 经 `gen_swift_contracts.py --check` 要 backend venv（缺失显式 FAIL，不静默 PASS）；不接 GitHub Actions，拦截靠本规则
+- 规则 ①–⑤ 纯 stdlib 静态解析；规则 ⓪ 经 `gen_swift_contracts.py --check` 要 backend venv（venv 缺失时 `tools/check.py` 报 NOT-RUN、单独跑脚本则显式非零退出，都不静默 PASS；TASK-31.5）；不接 GitHub Actions，拦截靠本规则
 
 ### 官网内容守护栏(2026-11-25,官网 S02)
 
