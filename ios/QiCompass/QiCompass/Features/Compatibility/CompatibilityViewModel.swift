@@ -2390,13 +2390,20 @@ final class CompatibilityViewModel {
         )
     }
 
-    /// 对方称呼上限(2026-12-05 拍板):人名 / 昵称性质,20 字足够;后端 schema 上限 40
-    /// 留作防线。它是用户自由文本直接进 prompt 的通道,给合理上限也是安全需要。
+    /// 对方称呼上限(2026-12-05 拍板):人名 / 昵称性质,20 字足够。它是用户自由文本
+    /// 直接进 prompt 的通道,给合理上限也是安全需要。
     static let partnerAliasMaxLength = 20
 
-    /// 把称呼截到 `partnerAliasMaxLength`(按字符簇计);空串原样返回。
+    /// 称呼的码位上限 = 后端 `name_a` / `name_b` 的 `max_length=40`(Pydantic 按码位计)。
+    /// 20 个字符可能远超 40 个码位(👨‍👩‍👧‍👦 是 1 个字符、7 个码位),只按字符截会被
+    /// 后端 422,而合盘的 INVALID_INPUT 在 iOS 是终态——截断须同时满足两个上限(TASK-31.6)。
+    nonisolated static let partnerAliasMaxScalars = 40
+
+    /// 把称呼截到 `partnerAliasMaxLength` 个字符且不超过 `partnerAliasMaxScalars` 个码位
+    /// (只在字符边界截,不切坏 emoji);空串原样返回。输入框与落库 / 发送前共用这一处。
     nonisolated static func clampedPartnerAlias(_ alias: String) -> String {
-        alias.count <= partnerAliasMaxLength ? alias : String(alias.prefix(partnerAliasMaxLength))
+        alias.clampedForServer(maxCharacters: partnerAliasMaxLength,
+                               maxScalars: partnerAliasMaxScalars)
     }
 
     /// 触发该对 AI 解读(只对 detail 态当前对生效)。

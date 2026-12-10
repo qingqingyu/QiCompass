@@ -192,6 +192,8 @@
 		A9B245DDB05C779E1238547A /* DeepAnalysisViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F34390B983BDE0003B56E8 /* DeepAnalysisViewModel.swift */; };
 		AA5500000000000000000001 /* UserSnapshotLinkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5500000000000000000002 /* UserSnapshotLinkStore.swift */; };
 		AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000002 /* MarkdownSanitizer.swift */; };
+		AA5600000000000000000012 /* ServerTextLimit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000011 /* ServerTextLimit.swift */; };
+		AA5600000000000000000022 /* Shared/ServerTextLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */; };
 		AC13473A98FFEBD13695E504 /* ElementColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B14E9FA1316D589ABA9845 /* ElementColors.swift */; };
 		AF59C09168664E0CB00F1C99 /* ZodiacRevealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619ABB04451C4F04AF97A80F /* ZodiacRevealView.swift */; };
 		AFD648598ECEA58C6C8A8C8B /* DeepAnalysisOrchestrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64414BC9B04112663B97EE16 /* DeepAnalysisOrchestrator.swift */; };
@@ -411,6 +413,8 @@
 		A21000000000000000000001 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT; };
 		AA5500000000000000000002 /* UserSnapshotLinkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UserSnapshotLinkStore.swift; path = QiCompass/Services/UserSnapshotLinkStore.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000002 /* MarkdownSanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkdownSanitizer.swift; path = QiCompass/Shared/MarkdownSanitizer.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000011 /* ServerTextLimit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ServerTextLimit.swift; path = QiCompass/Shared/ServerTextLimit.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ServerTextLimitTests.swift; sourceTree = "<group>"; };
 		B1RTH2C0NF1RM0000 /* BirthInfoConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthInfoConfirmSheet.swift; path = QiCompass/Features/Onboarding/BirthInfoConfirmSheet.swift; sourceTree = SOURCE_ROOT; };
 		D91C4716AE1411C309FEBE65 /* ShenshaChips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShenshaChips.swift; path = QiCompass/Features/DeepAnalysis/ShenshaChips.swift; sourceTree = SOURCE_ROOT; };
 		F5DE2EFE3006596F0089996B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = QiCompass/Features/Onboarding/OnboardingView.swift; sourceTree = SOURCE_ROOT; };
@@ -485,6 +489,7 @@
 				64414BC9B04112663B97EE16 /* DeepAnalysisOrchestrator.swift */,
 				18B14E9FA1316D589ABA9845 /* ElementColors.swift */,
 				AA5600000000000000000002 /* MarkdownSanitizer.swift */,
+				AA5600000000000000000011 /* ServerTextLimit.swift */,
 				58F34390B983BDE0003B56E8 /* DeepAnalysisViewModel.swift */,
 				643A486D97B60329C7050463 /* BirthFormView.swift */,
 				7C2700000000000000000001 /* CitySearchEngine.swift */,
@@ -751,6 +756,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				A1100000000000000000054 /* Shared/GenerationRetrySchedulerTests.swift */,
 				85131499CCA149BB7EE5C179 /* Shared/DeleteReauthDecisionTests.swift */,
 				92102EE2EC18780B685AA5CD /* Shared/AccountDeleteLocalDeactivationTests.swift */,
+				AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */,
 				9C4F1A2B3C5D7E9F0A1B2C3D /* Shared/AppLanguageTests.swift */,
 				A11000000000000000000011 /* Paywall/PaywallHourUnknownGateTests.swift */,
 				A11000000000000000000016 /* Paywall/PaywallContractStepTests.swift */,
@@ -927,6 +933,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AFD648598ECEA58C6C8A8C8B /* DeepAnalysisOrchestrator.swift in Sources */,
 				AC13473A98FFEBD13695E504 /* ElementColors.swift in Sources */,
 				AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */,
+				AA5600000000000000000012 /* ServerTextLimit.swift in Sources */,
 				A9B245DDB05C779E1238547A /* DeepAnalysisViewModel.swift in Sources */,
 				1BFE422382557948367ACDEF /* BirthFormView.swift in Sources */,
 				7C1700000000000000000001 /* CitySearchEngine.swift in Sources */,
@@ -1069,6 +1076,7 @@ A0000000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				A0000000000000000000054 /* Shared/GenerationRetrySchedulerTests.swift in Sources */,
 				D0104374C5B41442E17BBC59 /* Shared/DeleteReauthDecisionTests.swift in Sources */,
 				8AE8C0B9D496FF55EC3A1388 /* Shared/AccountDeleteLocalDeactivationTests.swift in Sources */,
+				AA5600000000000000000022 /* Shared/ServerTextLimitTests.swift in Sources */,
 				9C4F1A2B3C5D7E9F0A1B2C3E /* Shared/AppLanguageTests.swift in Sources */,
 				A00000000000000000000021 /* Shared/ZodiacRevealTests.swift in Sources */,
 				A00000000000000000000011 /* Paywall/PaywallHourUnknownGateTests.swift in Sources */,
