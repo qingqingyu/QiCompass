@@ -284,6 +284,29 @@ final class DailyAskServiceTests: XCTestCase {
         XCTAssertTrue(recorded.history.contains { $0.text.hasPrefix("5") }, "保留的是末段(第 5 轮仍在，第 0-4 轮被截)")
     }
 
+    /// TASK-31.6:截断同时看字符数与码位数——后端 Pydantic max_length 按码位计,
+    /// 字符数不超、码位数超的多码位输入同样要截(👨‍👩‍👧 是 1 个字符、5 个码位)。
+    @MainActor
+    func testLive作答_问题与history_字符数不超但码位数超_按码位截断() async throws {
+        let mock = MockAPIClient()
+        let context = DailyAskContext(
+            contentHash: "c", birth: Self.birth,
+            targetDate: .now, dailyInterpretation: "d"
+        )
+        let answerer = LiveDailyAskAnswerer(apiClient: mock, context: context)
+        let family = "👨‍👩‍👧"  // 1 个字符、5 个码位
+        let question = String(repeating: family, count: 100)   // 100 字符、500 码位
+        let history = [DailyAskTurn(role: "user", text: String(repeating: family, count: 500))]  // 2500 码位
+        _ = try await answerer.reply(to: question, history: history)
+
+        let recorded = try XCTUnwrap(mock.recordedDailyAskRequests.last)
+        XCTAssertEqual(recorded.question, String(repeating: family, count: 40), "问题 200 码位 → 40 个")
+        XCTAssertEqual(recorded.question.unicodeScalars.count, 200)
+        XCTAssertEqual(recorded.history.count, 1)
+        XCTAssertEqual(recorded.history[0].text, String(repeating: family, count: 400), "每轮 2000 码位 → 400 个(整除)")
+        XCTAssertEqual(recorded.history[0].text.unicodeScalars.count, 2000)
+    }
+
     // MARK: - C2:AskWalletModel(首查 device_token 置 flag / 单调守卫)
 
     @MainActor

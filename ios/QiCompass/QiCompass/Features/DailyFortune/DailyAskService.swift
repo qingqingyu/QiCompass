@@ -26,12 +26,14 @@ struct LiveDailyAskAnswerer: DailyAskAnswering {
     let context: DailyAskContext
 
     func reply(to question: String, history: [DailyAskTurn]) async throws -> DailyAskReply {
-        let clampedQuestion = String(question.prefix(200))
-        if clampedQuestion.count < question.count {
+        // 字符数与码位数同上限:后端 Pydantic 按码位计,String.prefix 按字符计(TASK-31.6)
+        let clampedQuestion = question.clampedForServer(maxCharacters: 200, maxScalars: 200)
+        if clampedQuestion != question {
             AppLogger.app.info("op=dailyAsk.questionClamped raw_len=\(question.count, privacy: .public) -> 200")
         }
         let clampedHistory = history.suffix(20).map { turn in
-            DailyAskTurn(role: turn.role, text: String(turn.text.prefix(2000)))
+            DailyAskTurn(role: turn.role,
+                         text: turn.text.clampedForServer(maxCharacters: 2000, maxScalars: 2000))
         }
         let request = DailyAskRequest(
             contentHash: context.contentHash,
@@ -79,7 +81,7 @@ struct DailyAskContext: Sendable {
     /// - offlineLegacy(v3 散文):parse nil → 原文透传(散文没有五段可拆)
     /// - 其余未就绪态(idle/fetching/failed/lockedPaid/dailyLimitReached/
     ///   birthInfoUnavailable/rejected):引擎模板同款重连(降级态屏上渲染的就是它)
-    /// - 统一 prefix(4096) clamp + 日志(服务端 max_length=4096)
+    /// - 统一 clamp 到 4096 字符且 4096 码位 + 日志(服务端 max_length=4096 按码位计)
     static func interpretationText(for state: InterpretState, relation: String) -> String {
         let joined: String
         switch state {
@@ -99,9 +101,12 @@ struct DailyAskContext: Sendable {
              .rejected:
             joined = Self.joined(EngineReadingTemplates.insight(for: relation))
         }
-        guard joined.count > 4096 else { return joined }
+        // 字符数与码位数同上限(TASK-31.6):字符数不超但码位数超(多码位 emoji)同样要截,
+        // 否则后端 422。截断条件只在 clampedForServer 里判一次,这里只看结果有没有变
+        let clamped = joined.clampedForServer(maxCharacters: 4096, maxScalars: 4096)
+        guard clamped != joined else { return joined }
         AppLogger.app.info("op=dailyAsk.interpretationClamped raw_len=\(joined.count, privacy: .public) -> 4096")
-        return String(joined.prefix(4096))
+        return clamped
     }
 
     /// 五段正文重连:parse 成功用真值,失败回落引擎模板(与屏上降级同路)。

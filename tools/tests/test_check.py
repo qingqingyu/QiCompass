@@ -5,8 +5,11 @@
 
 from __future__ import annotations
 
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check as check_mod
 
@@ -265,6 +268,271 @@ class CommitFormatTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("deadbeef1234", problems[0])
         self.assertIn("Impact", problems[0])
+
+
+class NotRunOnMissingEnvTest(unittest.TestCase):
+    """环境缺失一律报 NOT-RUN——不是 FAIL(新人看到莫名的红项),也不是 PASS(什么都没跑,
+    TASK-31.5)。run_cmd 一律换成哨兵:前置判断写错时会真的去跑脚本或落成别的状态。"""
+
+    def setUp(self):
+        self.ran = mock.Mock(return_value=check_mod.Result(check_mod.PASS, "ran"))
+        patcher = mock.patch.object(check_mod, "run_cmd", self.ran)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _root(self, *, node_modules: str, dist: bool) -> Path:
+        """node_modules:"missing" / "shell"(只有构建钩子留下的 .astro)/ "installed"。"""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        root = Path(td.name)
+        (root / "site").mkdir()
+        if node_modules != "missing":
+            nm = root / "site" / "node_modules"
+            (nm / ".astro").mkdir(parents=True)
+            if node_modules == "installed":
+                (nm / "astro").mkdir()
+        if dist:
+            (root / "site" / "dist").mkdir()
+        return root
+
+    def _under(self, root: Path, fn, *args):
+        with mock.patch.object(check_mod, "ROOT", root):
+            return fn(*args)
+
+    def _fonttools_probe(self, returncode: int) -> None:
+        """run_site_og_fonts 的 fontTools 探针走 subprocess.run(run_cmd 已被哨兵替换,
+        该路径上只剩这一个 subprocess 调用)——结果不随本机装没装 fontTools 变。"""
+        fake = mock.Mock(return_value=mock.Mock(returncode=returncode))
+        patcher = mock.patch.object(check_mod.subprocess, "run", fake)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_fresh_checkout_reports_not_run_for_site_checks(self):
+        """没有 site/node_modules、也没有 site/dist 的仓库:四项都是 NOT-RUN,脚本不执行。"""
+        root = self._root(node_modules="missing", dist=False)
+        expected = {
+            "run_site_build": "site/node_modules",
+            "run_site_launch": "site/node_modules",
+            "run_site_node_tests": "site/node_modules",
+            "run_site_seo_tests": "site/dist",
+        }
+        for name, missing in expected.items():
+            with self.subTest(check=name):
+                r = self._under(root, getattr(check_mod, name))
+                self.assertEqual(r.status, check_mod.NOT_RUN)
+                self.assertIn(missing, r.detail)  # 注明缺什么
+                self.assertIn("补法", r.detail)       # 注明怎么补
+        self.ran.assert_not_called()
+
+    def test_node_modules_shell_without_packages_reports_not_run(self):
+        """目录在、包没装(只有 prebuild 钩子留下的 .astro 缓存壳):同样是环境缺失。"""
+        root = self._root(node_modules="shell", dist=False)
+        for name in ("run_site_build", "run_site_launch", "run_site_node_tests"):
+            with self.subTest(check=name):
+                r = self._under(root, getattr(check_mod, name))
+                self.assertEqual(r.status, check_mod.NOT_RUN)
+                self.assertIn("npm ci", r.detail)
+        self.ran.assert_not_called()
+
+    def test_missing_dist_reports_not_run_for_og_fonts(self):
+        """build_site_fonts --verify 按构建产物取字:dist 不存在时是环境缺失,不是字体检查失败。"""
+        root = self._root(node_modules="installed", dist=False)
+        self._fonttools_probe(returncode=0)  # fontTools 在:缺的才是 dist(不依赖本机装没装)
+        r = self._under(root, check_mod.run_site_og_fonts)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertIn("site/dist", r.detail)
+        self.assertIn("补法", r.detail)
+        self.ran.assert_not_called()
+
+    def test_installed_node_modules_runs_build_and_node_tests(self):
+        """node_modules 装好:build 与 node 测试照常执行(前置判断不能过度触发)。"""
+        root = self._root(node_modules="installed", dist=False)
+        r = self._under(root, check_mod.run_site_build)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(self.ran.call_args_list[0].args[0], ["npm", "run", "build"])
+
+        self.ran.reset_mock()
+        (root / "site" / "tests").mkdir()
+        (root / "site" / "tests" / "b.test.mjs").write_text("", encoding="utf-8")
+        (root / "site" / "tests" / "a.test.mjs").write_text("", encoding="utf-8")
+        r = self._under(root, check_mod.run_site_node_tests)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(self.ran.call_count, 1)
+        # 相对仓库根、按文件名排序,显式展开
+        self.assertEqual(self.ran.call_args.args[0],
+                         ["node", "--test", "site/tests/a.test.mjs", "site/tests/b.test.mjs"])
+
+    def test_og_fonts_run_when_dist_and_fonttools_present(self):
+        root = self._root(node_modules="installed", dist=True)
+        self._fonttools_probe(returncode=0)
+        r = self._under(root, check_mod.run_site_og_fonts)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(
+            [c.args[0] for c in self.ran.call_args_list],
+            [[check_mod.sys.executable, "tools/build_site_fonts.py", "--verify"],
+             [check_mod.sys.executable, "tools/build_site_og.py", "--check"]],
+        )
+
+    def test_og_fonts_without_fonttools_reports_not_run(self):
+        """缺 fontTools(与 dist 无关)仍是 NOT-RUN,且排在 dist 判断之前注明的是 fontTools。"""
+        root = self._root(node_modules="installed", dist=False)
+        self._fonttools_probe(returncode=1)
+        r = self._under(root, check_mod.run_site_og_fonts)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertIn("fontTools", r.detail)
+        self.assertIn("补法", r.detail)
+        self.ran.assert_not_called()
+
+    def test_seo_tests_run_when_dist_exists(self):
+        """dist 在:test_s06.py 照常执行(前置判断不能过度触发,否则又成一个永不执行的检查)。"""
+        root = self._root(node_modules="installed", dist=True)
+        r = self._under(root, check_mod.run_site_seo_tests)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(self.ran.call_count, 1)
+        self.assertIn("site/tests/test_s06.py", self.ran.call_args.args[0])
+
+    def test_site_launch_runs_when_node_modules_exists(self):
+        root = self._root(node_modules="installed", dist=False)
+        r = self._under(root, check_mod.run_site_launch)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(self.ran.call_count, 2)  # node --test + python test_launch.py
+
+    def test_build_step_not_run_is_returned_not_masked(self):
+        """node_modules 在但 npm / node 命令不在 PATH:run_cmd 报 NOT-RUN,检查项原样返回。
+        不能接着跑后续步骤——site-build 会拿旧 dist(假 PASS)或没有 dist(假 FAIL)去跑
+        check_site_content,site-launch 会把 test_launch.py 的「astro: command not found」
+        记成 FAIL。"""
+        notrun = check_mod.Result(check_mod.NOT_RUN, "命令不存在:npm")
+        root = self._root(node_modules="installed", dist=True)
+        self.ran.return_value = notrun
+        r = self._under(root, check_mod.run_site_build)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertEqual(self.ran.call_count, 1)  # 只试了 build,没往下跑 check_site_content
+        self.ran.reset_mock()
+        r = self._under(root, check_mod.run_site_launch)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertEqual(self.ran.call_count, 1)  # 只试了 node --test,没往下跑 test_launch.py
+
+    def test_missing_venv_reports_not_run_for_script_checks(self):
+        """要 import 后端代码的检查脚本在 venv 缺失时各自非零退出:统一由前置判断报 NOT-RUN。"""
+        notrun = check_mod.Result(check_mod.NOT_RUN, "backend venv 不可用(测试桩);补法:建 venv")
+        fns = [
+            ("run_backend_tests", check_mod.run_backend_tests),
+            ("run_template_parity", check_mod.run_template_parity),
+            ("run_evalkit_dry", check_mod.run_evalkit_dry),
+            ("run_context_assembly", check_mod.run_context_assembly),
+            ("run_prompt_sync", check_mod.run_prompt_sync),
+            ("run_term_sync", lambda: check_mod.run_term_sync([])),
+            ("run_sku_sync", check_mod.run_sku_sync),
+            ("run_swift_contracts", check_mod.run_swift_contracts),
+        ]
+        with mock.patch.object(check_mod, "venv_cmd_or_notrun", return_value=(None, notrun)):
+            for name, fn in fns:
+                with self.subTest(check=name):
+                    r = fn()
+                    self.assertEqual(r.status, check_mod.NOT_RUN)
+                    self.assertEqual(r.detail, notrun.detail)  # 注明缺什么、怎么补
+        self.ran.assert_not_called()
+
+    def test_venv_present_runs_script_checks(self):
+        venv = ["/venv/bin/python"]
+        with mock.patch.object(check_mod, "venv_cmd_or_notrun", return_value=(venv, None)):
+            self.assertEqual(check_mod.run_prompt_sync().status, check_mod.PASS)
+            self.assertEqual(check_mod.run_sku_sync().status, check_mod.PASS)
+            self.assertEqual(check_mod.run_swift_contracts().status, check_mod.PASS)
+            self.assertEqual(check_mod.run_term_sync([]).status, check_mod.PASS)
+        self.assertEqual(self.ran.call_count, 4)
+
+
+class CommitFormatRunTest(unittest.TestCase):
+    """run_commit_format 端到端(临时 git 仓库)。
+
+    此前它从 run_cmd 返回值的 output 解析 git log,而 run_cmd 成功时 output 为空,
+    于是恒报「无新 commit」——三段式规则从未被 check.py 真正执行过(TASK-31.5)。
+    """
+
+    GOOD = "feat(x): y\n\nWhy: w\nWhat: t\nImpact: i\n"
+    NO_IMPACT = "feat(x): y\n\nWhy: w\nWhat: t\n"
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name)
+        self._git("init", "-q")
+        self._git("config", "user.email", "t@example.com")
+        self._git("config", "user.name", "t")
+        self._git("config", "commit.gpgsign", "false")
+        self._commit("chore: base")
+        self.base = self._git("rev-parse", "HEAD").strip()
+
+    def _git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.root, capture_output=True,
+                              text=True, check=True).stdout
+
+    def _commit(self, message: str) -> None:
+        self._git("commit", "-q", "--allow-empty", "-m", message)
+
+    def test_commit_missing_impact_fails(self):
+        self._commit(self.NO_IMPACT)
+        r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.FAIL)
+        self.assertIn("Impact", r.detail)
+
+    def test_complete_commit_passes_with_count(self):
+        self._commit(self.GOOD)
+        r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(r.detail, "1 个 commit 三段式齐全")
+
+    def test_no_new_commit(self):
+        r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(r.detail, "无新 commit")
+
+    def test_counts_each_non_merge_commit(self):
+        self._commit(self.GOOD)
+        self._commit(self.GOOD)
+        r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.detail, "2 个 commit 三段式齐全")
+
+    def test_merge_commits_are_excluded(self):
+        """merge commit 的默认消息没有三段式:--no-merges 必须把它排除,只数分支上的提交。"""
+        self._git("checkout", "-q", "-b", "side")
+        self._commit(self.GOOD)
+        self._git("checkout", "-q", "-")
+        self._git("merge", "-q", "--no-ff", "--no-edit", "side")
+        r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual(r.detail, "1 个 commit 三段式齐全")
+
+    def test_unusable_base_fails(self):
+        r = check_mod.run_commit_format("no-such-ref", cwd=self.root)
+        self.assertEqual(r.status, check_mod.FAIL)
+        self.assertIn("no-such-ref", r.detail)
+
+    def test_missing_git_binary_reports_not_run(self):
+        """git 命令不存在是环境缺失(NOT-RUN,与 run_cmd 的 FileNotFoundError 同口径),
+        不是「提交格式不合格」;git log 自身出错(权限等)仍是 FAIL。"""
+        fake = mock.Mock(side_effect=FileNotFoundError("git"))
+        with mock.patch.object(check_mod.subprocess, "run", fake):
+            r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertIn("git", r.detail)
+        self.assertIn("未检查", r.detail)
+
+        fake = mock.Mock(side_effect=PermissionError("denied"))
+        with mock.patch.object(check_mod.subprocess, "run", fake):
+            r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.FAIL)
+
+    def test_parse_commit_log_splits_sha_and_body(self):
+        sep = chr(1)  # commit 之间的分隔符;sha 与正文以 NUL 分隔
+        nul = chr(0)
+        out = ("sha1" + nul + "feat: a\n\nWhy: w" + sep + "\n"
+               + "sha2" + nul + "fix: b\n\nWhy: w" + sep + "\n")
+        self.assertEqual(check_mod.parse_commit_log(out), [
+            ("sha1", "feat: a\n\nWhy: w"), ("sha2", "fix: b\n\nWhy: w")])
+        self.assertEqual(check_mod.parse_commit_log(""), [])
 
 
 if __name__ == "__main__":

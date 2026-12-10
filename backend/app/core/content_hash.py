@@ -8,7 +8,9 @@
 - utcoffset(S02 增):同一墙钟桶在不同时区解释下是**不同绝对时刻**,
   真太阳时(UTC + 经度×4min + EoT)随之不同,可能落在不同时辰桶 →
   不带 offset 会 hash 碰撞(Asia/Shanghai 夏令时 +9 vs Etc/GMT-8 同桶同经度)。
-  offset 进 hash 后,不同时区解释的盘自然分叉;同区同时辰仍共享(D1 语义保留)
+  offset 进 hash 后,不同时区解释的盘自然分叉;同区同时辰仍共享(D1 语义保留)。
+  已知边界(TASK-31 D1,由后续任务修):hash 按墙钟 2 小时时辰桶算,命盘按精确到
+  分钟的真太阳时排;桶内的真太阳时可能跨时辰,所以同一个 hash 可能对应时柱不同的盘
 - 不含 schema_version(D1:跨用户共享缓存命中率最大)
 - canonical JSON:sort_keys + 固定精度(经度 6 位)+ UTF-8
 - hour_known=False(时辰未知,2026-08-31):2h 时辰桶不参与,日期 + late_night

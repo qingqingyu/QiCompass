@@ -19,12 +19,17 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import time
 
 import pytest
 
-from app.ai.prompts import PROMPT_VERSIONS
+import app.api.interpret.server_context as sc
+from app.ai.cache_key import CacheKey
+from app.ai.prompts import PROMPT_VERSIONS, REQUIRED_FIELDS
+from app.errors import BirthHashMismatchError
+from app.models.interpret import InterpretRequest
 from tests.test_interpret_paid import _seed_entitlement
-from tests.test_interpret_server_context import BIRTH_A, _hash
+from tests.test_interpret_server_context import BIRTH_A, _hash, _req
 
 H = _hash(BIRTH_A)
 ZH, HANT, EN = "zh", "zh-hant", "en"
@@ -380,3 +385,131 @@ def test_fixture_outputs_are_isomorphic_across_languages():
         return type(v).__name__
     for module, outs in OUT.items():
         assert shape(outs[ZH]) == shape(outs[HANT]) == shape(outs[EN]), module
+
+
+# ---------- 翻译核验每个请求只排一次盘(TASK-31.3)----------
+
+
+def _root_rows(cache, roots: int, content_hash: str = H, *,
+               generated_at: str | None = None) -> None:
+    """落 `roots` 条源语言 M0 根行(各自不同的 structure_fingerprint,同盘同语言)。
+
+    generated_at 不传时按行序取 2020 年的逐秒时间戳(都比真实生成的行旧);
+    `_source_chain_fingerprints` 按 generated_at 新→旧排根。
+    """
+    for i in range(roots):
+        key = CacheKey(
+            content_hash=content_hash, module="m0_structure",
+            prompt_version=PROMPT_VERSIONS["m0_structure"], target_date=None,
+            prompt_hash=f"{i:064x}", provider="openai", model=f"root-{i}",
+            parent_hash="", user_input_hash="", language=ZH)
+        cache.set(key, json.dumps(M0[ZH] | {"structure_fingerprint": f"根-{i}"},
+                                  ensure_ascii=False),
+                  generated_at or f"2020-01-01T00:00:{i:02d}+00:00")
+
+
+class _StubAI:
+    provider, model = "openai", "stub"
+
+
+def _count_compute_chart(monkeypatch) -> list:
+    """给 server_context.compute_chart 计数,返回收录每次入参的列表。"""
+    calls = []
+    real = sc.compute_chart
+
+    def counting(req):
+        calls.append(req)
+        return real(req)
+
+    monkeypatch.setattr(sc, "compute_chart", counting)
+    return calls
+
+
+async def _verify(req: InterpretRequest, cache, *, source_interpretation: str) -> bool:
+    """直接调翻译原文核验(源语言 zh、无 target_date),不经过路由层的权益 / 配额。"""
+    return await sc.verify_server_translation_source(
+        req, cache, source_language=ZH, source_interpretation=source_interpretation,
+        target_date_iso=None, prompt_version=PROMPT_VERSIONS[req.module],
+        request_id="rid", start=time.perf_counter(), ai_client=_StubAI())
+
+
+@pytest.mark.parametrize("roots", [3, 16])
+async def test_translation_verification_computes_chart_once_per_request(
+        tmp_cache, monkeypatch, roots):
+    """原文核验对每个源语言 M0 根各重建一次源链,但出生信息在同一请求里不变:基础
+    context(含 hash 核对)只组装一次,compute_chart 恰好 1 次(改前 = 根数,每次约 55 ms;
+    16 个根的注定失败请求要烧约 1 s CPU,而 409 不计入每日额度)。"""
+    _root_rows(tmp_cache, roots)
+    calls = _count_compute_chart(monkeypatch)
+    req = InterpretRequest(content_hash=H, module="m1_talent", birth=_req(BIRTH_A),
+                           parent_fingerprint="目标语言的指纹")
+    assert await _verify(req, tmp_cache, source_interpretation='{"forged": 1}') is False
+    assert len(calls) == 1
+
+
+async def test_translation_verification_without_chain_computes_chart_once(
+        tmp_cache, monkeypatch):
+    """无链模块(M0)同样只组装一次。"""
+    calls = _count_compute_chart(monkeypatch)
+    req = InterpretRequest(content_hash=H, module="m0_structure", birth=_req(BIRTH_A))
+    assert await _verify(req, tmp_cache, source_interpretation='{"forged": 1}') is False
+    assert len(calls) == 1
+
+
+async def test_translation_verification_still_checks_hash_once(tmp_cache, monkeypatch):
+    """只组装一次不等于不核对:出生信息重算的 hash 与 content_hash 不符 → 422,且只排一次盘。"""
+    bogus = "f" * 64
+    _root_rows(tmp_cache, 1, bogus)  # 有源语言根才会走到组装这一步(没有根直接 409)
+    calls = _count_compute_chart(monkeypatch)
+    req = InterpretRequest(content_hash=bogus, module="m1_talent", birth=_req(BIRTH_A),
+                           parent_fingerprint="任意")
+    with pytest.raises(BirthHashMismatchError):
+        await _verify(req, tmp_cache, source_interpretation='{"forged": 1}')
+    assert len(calls) == 1
+
+
+async def test_translation_verification_base_context_not_polluted_by_roots(
+        interpret_client, mock_ai_client, tmp_cache, monkeypatch):
+    """每个根在各自一份基础 context 上补链字段:补完链字段的那份不得回写共享的基础
+    context,否则下一个根带着上一个根的链字段出发。造一个比真实 M0 行更新的伪根,让它排在
+    真实根之前被先试(核验不过再换下一个根),两次调用拿到的基础 context 必须逐份相同。"""
+    texts = await _gen_chain(interpret_client, mock_ai_client, upto="m1_talent")
+    # cache.set 收 ISO 8601 字符串;真实行的 generated_at 是服务端当前 UTC 时间,
+    # 伪根要排在它之前只能取一个远未来的时间戳(只影响根的先后,不进任何缓存键)
+    _root_rows(tmp_cache, 1, generated_at="2999-01-01T00:00:00+00:00")
+    seen: list[dict] = []
+    real = sc._resolve_with_base
+
+    async def spying(request, language, cache, base_context):
+        seen.append({"root": request.parent_fingerprint, "before": dict(base_context),
+                     "shared": base_context, "resolved": None})
+        resolved = await real(request, language, cache, base_context)
+        seen[-1]["resolved"] = resolved.context
+        return resolved
+
+    monkeypatch.setattr(sc, "_resolve_with_base", spying)
+    req = InterpretRequest(content_hash=H, module="m1_talent", birth=_req(BIRTH_A),
+                           parent_fingerprint="目标语言的指纹")
+    verified = await _verify(req, tmp_cache, source_interpretation=texts["m1_talent"])
+    assert verified is True  # 源语言 M0 根里有刚才真实生成的那条,精确源键命中
+    assert [s["root"] for s in seen] == ["根-0", _fp(ZH)]  # 伪根(最新)先试、不过;真实根第二个,对上
+    assert all(s["shared"] is seen[0]["shared"] for s in seen)  # 同一个共享 dict
+    for snapshot in seen:
+        # 每次调用开始时基础 context 都只有盘(未被前一个根补上的链字段污染)
+        assert snapshot["before"] == seen[0]["before"]
+        assert set(snapshot["before"]) == {"chart"}
+        # 链字段只出现在返回的请求上(= 本模块 REQUIRED_FIELDS 全集)
+        assert set(snapshot["resolved"]) == set(REQUIRED_FIELDS["m1_talent"])
+    # 调用全部结束后,共享的基础 context 仍只有盘
+    assert set(seen[0]["shared"]) == {"chart"}
+
+
+async def test_translation_verification_without_source_roots_skips_assembly(
+        tmp_cache, monkeypatch):
+    """没有任何源语言 M0 根(链模块):不排盘直接 409,与拆分前一致——基础 context 的
+    组装放在枚举根之后,不能因为「先组装一次」而给无根请求加一次排盘。"""
+    calls = _count_compute_chart(monkeypatch)
+    req = InterpretRequest(content_hash=H, module="m1_talent", birth=_req(BIRTH_A),
+                           parent_fingerprint="目标语言的指纹")
+    assert await _verify(req, tmp_cache, source_interpretation='{"forged": 1}') is False
+    assert calls == []

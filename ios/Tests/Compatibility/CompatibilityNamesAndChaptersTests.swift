@@ -72,15 +72,18 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
         XCTAssertNotNil(obj["calc_rule_snapshot"])
     }
 
-    /// 2026-12-05 拍板:对方称呼上限 20 字(后端 40 留作防线);截断按字符簇,不切坏 emoji。
+    /// 2026-12-05 拍板:对方称呼上限 20 字;TASK-31.6 起同时不超过后端 40 个码位
+    /// (Pydantic 按码位计),截断按字符簇、不切坏 emoji。
     func test_对方称呼_超20字截断_短的原样() {
         XCTAssertEqual(CompatibilityViewModel.partnerAliasMaxLength, 20)
         XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias("小丽"), "小丽")
         XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(""), "")
         let long = String(repeating: "名", count: 45)
         XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(long).count, 20)
-        let emoji = String(repeating: "👨‍👩‍👧", count: 25)  // 每个家族 emoji 是 1 个字符簇
-        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(emoji), String(repeating: "👨‍👩‍👧", count: 20))
+        XCTAssertEqual(CompatibilityViewModel.partnerAliasMaxScalars, 40)
+        let emoji = String(repeating: "👨‍👩‍👧", count: 25)  // 每个 1 个字符簇、5 个码位
+        // 20 个字符 = 100 个码位,超后端上限:按码位上限截到 8 个(40 个码位),字符数用不满
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(emoji), String(repeating: "👨‍👩‍👧", count: 8))
     }
 
     func test_daily路径from_不带扩展字段_行为不变() throws {

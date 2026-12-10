@@ -9,8 +9,10 @@ content_hash(如 "hash-tr-compat")配一份手写 context 发请求——这些 
    把 `context` 从请求体挪进登记表,补一份合法的合成 `birth`(+ 合盘的 birth_b /
    compat_context)过 schema;
 2. `install`(conftest autouse,monkeypatch 自动还原):把 `resolve_server_context`
-   (routes 与 server_context 两处绑定名)和 daily_ask 的 `_assemble_daily_context` 换成
-   「登记表命中 → 返回登记的 context(按目标语言 translate_context);未命中 → 原函数」。
+   拆开后的两步——`server_context._assemble_context`(排盘 + 核对 hash)与
+   `_resolve_with_base`(补链字段;翻译原文核验也走它,TASK-31.3)——和 daily_ask 的
+   `_assemble_daily_context` 换成「登记表命中 → 返回登记的 context(按目标语言
+   translate_context);未命中 → 原函数」。
    birth 路径的测试(test_interpret_server_context / test_context_assembler)不受影响。
 
 登记键 = (content_hash, module)(问事按 content_hash),钩子在请求送达前一刻执行,
@@ -25,7 +27,6 @@ import hashlib
 from typing import Any
 
 from app.api import daily_ask as _daily_ask
-from app.api.interpret import routes as _routes
 from app.api.interpret import server_context as _server_context
 from app.models.interpret import InterpretRequest
 from app.module_registry import MODULES
@@ -134,13 +135,21 @@ def _legacy_context(req: InterpretRequest) -> dict[str, Any] | None:
 def install(monkeypatch) -> None:
     """给当前测试装垫片(monkeypatch 自动还原)。"""
     reset()
-    real_resolve = _server_context.resolve_server_context
+    real_assemble = _server_context._assemble_context
+    real_resolve_with_base = _server_context._resolve_with_base
     real_assemble_daily = _daily_ask._assemble_daily_context
 
-    async def resolve(req, language, cache):
+    def assemble(req, language):
+        # 登记命中:context 整份来自登记表,不排盘、不核对 hash(合成 hash 过不了核对)
         ctx = _legacy_context(req)
         if ctx is None:
-            return await real_resolve(req, language, cache)
+            return real_assemble(req, language)
+        return ctx
+
+    async def resolve(req, language, cache, base_context):
+        ctx = _legacy_context(req)
+        if ctx is None:
+            return await real_resolve_with_base(req, language, cache, base_context)
         return req.model_copy(update={
             "context": ctx, "birth": None, "birth_b": None,
             "compat_context": None, "name_a": None, "name_b": None,
@@ -152,6 +161,8 @@ def install(monkeypatch) -> None:
             return real_assemble_daily(req)
         return dict(context)
 
-    monkeypatch.setattr(_routes, "resolve_server_context", resolve)
-    monkeypatch.setattr(_server_context, "resolve_server_context", resolve)
+    # routes 仍从 server_context 按名导入 resolve_server_context;它内部按模块全局名调
+    # 下面两步,所以只换 server_context 里的两个名字即可(无需再换 routes 的绑定名)
+    monkeypatch.setattr(_server_context, "_assemble_context", assemble)
+    monkeypatch.setattr(_server_context, "_resolve_with_base", resolve)
     monkeypatch.setattr(_daily_ask, "_assemble_daily_context", assemble_daily)

@@ -234,11 +234,11 @@ class InterpretRequest(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def v1_children_require_parent_fingerprint(self) -> "InterpretRequest":
-        """v1 prompt 系统:M1-M7 必须带 parent_fingerprint(M0 输出)。
+    def chapter_children_require_parent_fingerprint(self) -> "InterpretRequest":
+        """章节 prompt:M1-M7 必须带 parent_fingerprint(M0 输出)。
 
         M0 自身不需要 parent(它是 fingerprint 的产生者)。
-        v1 之外的模块(daily/compat)不需要 parent。
+        章节之外的模块(daily/compat)不需要 parent。
         链式调用:M0 先跑 → 客户端解析 structure_fingerprint → 注入 M1-M7 请求。
         """
         if self.module in CHAPTERS_WITH_UPSTREAM and not self.parent_fingerprint:
@@ -419,8 +419,8 @@ class ChapterFeedbackRequest(BaseModel):
 
     @field_validator("module")
     @classmethod
-    def module_must_be_v1(cls, v: str) -> str:
-        """反馈只对 v1 章节(M0-M7)有意义;其它 module → 422。"""
+    def module_must_be_chapter(cls, v: str) -> str:
+        """反馈只对章节(M0-M7)有意义;其它 module → 422。"""
         if v not in CHAPTER_MODULES:
             raise ValueError(
                 f"module={v} 不在 v1 模块集(反馈只收 M0-M7)")

@@ -10,7 +10,10 @@
 每项状态:
   PASS     检查通过
   FAIL     检查失败(失败输出末 40 行附在汇总前)
-  NOT-RUN  环境缺东西(注明缺什么、怎么补),不算通过也不算失败以外的灰区——计入退出码 1
+  NOT-RUN  环境缺东西(注明缺什么、怎么补):不是检查失败,但也不算通过——计入退出码 1
+         (缺 backend venv / site/node_modules / site/dist / fontTools 都是这一类;TASK-31.5 起
+         site/dist 与「要 import 后端代码的脚本检查」也先做前置判断,不放任脚本因环境缺失
+         非零退出而记成 FAIL)
   MANUAL   只能人工做或只能在 macOS 做(打印具体步骤;不影响退出码)
 
 退出码:0 = 无 FAIL / NOT-RUN;1 = 有 FAIL 或 NOT-RUN;2 = 脚本自身错误。
@@ -178,14 +181,15 @@ def run_cmd(cmd: list[str], cwd: Path | None = None, env_extra: dict[str, str] |
     return Result(FAIL, f"exit={proc.returncode}: {' '.join(cmd)}", output=out)
 
 
-def venv_cmd_or_notrun() -> tuple[list[str] | None, str]:
-    """backend venv 命令;缺失时返回 (None, 指引)。"""
+def venv_cmd_or_notrun() -> tuple[list[str] | None, Result | None]:
+    """backend venv 命令;缺失时返回 (None, NOT-RUN 结果),在则 (命令, None)。"""
     from backend_python import backend_python_cmd
     try:
-        return backend_python_cmd(), ""
+        return backend_python_cmd(), None
     except ValueError as e:
-        return None, f"backend venv 不可用({e});补法:cd backend && python3 -m venv .venv && " \
-                     ".venv/bin/pip install -r requirements.txt"
+        return None, Result(
+            NOT_RUN, f"backend venv 不可用({e});补法:cd backend && python3 -m venv .venv && "
+                     ".venv/bin/pip install -r requirements.txt")
 
 
 TAIL = 40
@@ -198,17 +202,57 @@ def _tail(text: str, n: int = TAIL) -> str:
 
 # ---------- 各检查实现(返回 Result) ----------
 
+def site_node_modules_missing() -> bool:
+    """site/node_modules 不存在,或目录在但一个包都没装。
+
+    空壳是真实会出现的:`npm run build` 的 prebuild 钩子(site/scripts/
+    invalidate-render-cache.mjs)在 node_modules/.astro/ 下写渲染缓存指纹,依赖没装
+    时跑一次 build 就会留下只含 .astro 的 node_modules(TASK-31.5 实测)。只判目录
+    存在会把这种状态放行成「astro: command not found」的 FAIL。
+    """
+    node_modules = ROOT / "site" / "node_modules"
+    if not node_modules.is_dir():
+        return True
+    # 一个非隐藏条目都没有 = 一个包都没装(包目录不以 . 开头;隐藏项只有 .bin / 缓存壳)
+    return all(entry.name.startswith(".") for entry in node_modules.iterdir())
+
+
+def site_node_modules_or_notrun() -> Result | None:
+    """site/node_modules 不可用 → NOT-RUN 结果;可用则 None(build / launch / node 测试共用)。"""
+    if site_node_modules_missing():
+        return Result(
+            NOT_RUN, "site/node_modules 缺失或没有装任何包;补法:cd site && npm ci")
+    return None
+
+
+def site_dist_or_notrun() -> Result | None:
+    """site/dist 缺失 → NOT-RUN 结果;在则 None(seo 测试 / OG 字体校验读构建产物)。"""
+    if not (ROOT / "site" / "dist").is_dir():
+        return Result(NOT_RUN, "site/dist 缺失;补法:cd site && npm run build(或与 site-build 同批跑)")
+    return None
+
+
+def backend_venv_or_notrun() -> Result | None:
+    """backend venv 缺失 → NOT-RUN 结果;在则 None。
+
+    要 import 后端代码的检查脚本(check_prompt_sync / check_term_sync / check_sku_sync /
+    gen_swift_contracts --check)在 venv 缺失时各自非零退出;它们由 tools/backend_python.py
+    定位 venv,这里用同一个入口先判,环境缺失报 NOT-RUN 而不是 FAIL。
+    """
+    return venv_cmd_or_notrun()[1]
+
+
 def run_backend_tests() -> Result:
-    venv, hint = venv_cmd_or_notrun()
-    if venv is None:
-        return Result(NOT_RUN, hint)
+    venv, notrun = venv_cmd_or_notrun()
+    if notrun is not None:
+        return notrun
     return run_cmd([*venv, "-m", "pytest", "-q"], cwd=ROOT / "backend", timeout=3600)
 
 
 def run_template_parity() -> Result:
-    venv, hint = venv_cmd_or_notrun()
-    if venv is None:
-        return Result(NOT_RUN, hint)
+    venv, notrun = venv_cmd_or_notrun()
+    if notrun is not None:
+        return notrun
     return run_cmd(
         [*venv, "-m", "pytest", "-q", "tests/test_i18n.py::TestZhHantTemplateFileParity"],
         cwd=ROOT / "backend", timeout=600,
@@ -268,13 +312,16 @@ def run_template_current() -> Result:
 
 
 def run_prompt_sync() -> Result:
+    notrun = backend_venv_or_notrun()
+    if notrun is not None:
+        return notrun
     return run_cmd([sys.executable, "tools/check_prompt_sync.py"])
 
 
 def run_evalkit_dry() -> Result:
-    venv, hint = venv_cmd_or_notrun()
-    if venv is None:
-        return Result(NOT_RUN, hint)
+    venv, notrun = venv_cmd_or_notrun()
+    if notrun is not None:
+        return notrun
     with tempfile.TemporaryDirectory(prefix="check-evalkit-") as td:
         return run_cmd(
             [*venv, "-m", "evalkit.runner", "--dry-run", "--output-dir", td],
@@ -284,6 +331,9 @@ def run_evalkit_dry() -> Result:
 
 
 def run_term_sync(changed: list[str]) -> Result:
+    notrun = backend_venv_or_notrun()
+    if notrun is not None:
+        return notrun
     r = run_cmd([sys.executable, "tools/check_term_sync.py"])
     if r.status == FAIL:
         return r
@@ -298,19 +348,25 @@ def run_term_sync(changed: list[str]) -> Result:
 
 
 def run_sku_sync() -> Result:
+    notrun = backend_venv_or_notrun()
+    if notrun is not None:
+        return notrun
     return run_cmd([sys.executable, "tools/check_sku_sync.py"])
 
 
 def run_swift_contracts() -> Result:
     # iOS 生成区(BaziTerms / EntitlementDTOs / ModuleDefinitions)与后端单一来源一致:
-    # 重跑生成无 diff;无 venv 时脚本自身退出 2(显式,不静默 PASS)
+    # 重跑生成无 diff;venv 缺失由 check.py 报 NOT-RUN(脚本自身仍退出 2,不静默 PASS)
+    notrun = backend_venv_or_notrun()
+    if notrun is not None:
+        return notrun
     return run_cmd([sys.executable, "tools/gen_swift_contracts.py", "--check"])
 
 
 def run_context_assembly() -> Result:
-    venv, hint = venv_cmd_or_notrun()
-    if venv is None:
-        return Result(NOT_RUN, hint)
+    venv, notrun = venv_cmd_or_notrun()
+    if notrun is not None:
+        return notrun
     # 三件套:组装器与 iOS 镜像的逐字节 parity + D4 B1 birth 路径安全面 + 链翻译真实流程
     return run_cmd([*venv, "-m", "pytest", "-q",
                     "tests/test_context_assembler.py",
@@ -369,19 +425,30 @@ def run_city_db(changed: list[str]) -> Result:
 
 
 def run_site_build() -> Result:
-    if not (ROOT / "site" / "node_modules").is_dir():
-        return Result(NOT_RUN, "site/node_modules 缺失;补法:cd site && npm ci")
+    notrun = site_node_modules_or_notrun()
+    if notrun is not None:
+        return notrun
     r = run_cmd(["npm", "run", "build"], cwd=ROOT / "site", timeout=1800)
     if r.status == FAIL:
         return Result(FAIL, "cd site && npm run build 失败", output=r.output)
+    # npm 不在 PATH 等:run_cmd 报 NOT-RUN,原样返回。不能接着跑 check_site_content——
+    # 它读的是构建产物,build 没跑时读到的是旧 dist(假 PASS)或没有 dist(假 FAIL)
+    if r.status != PASS:
+        return r
     # check_site_content 读构建产物,必须在 build 之后(官网内容守护栏)
     return run_cmd([sys.executable, "tools/check_site_content.py"])
 
 
 def run_site_launch() -> Result:
+    # test_launch.py 里有用例要跑 astro 构建,test_*.test.mjs 依赖 node_modules 里的包
+    notrun = site_node_modules_or_notrun()
+    if notrun is not None:
+        return notrun
     r1 = run_cmd(["node", "--test", "site/tests/launch.test.mjs"])
     if r1.status == FAIL:
         return Result(FAIL, "node --test launch.test.mjs 失败", output=r1.output)
+    if r1.status != PASS:  # node 不在 PATH:环境缺失,不落成后面 test_launch.py 的 FAIL
+        return r1
     return run_cmd([sys.executable, "-I", "site/tests/test_launch.py"])
 
 
@@ -390,6 +457,11 @@ def run_site_future() -> Result:
 
 
 def run_site_seo_tests() -> Result:
+    # test_s06.py 在 dist 不存在时打印 SKIP 后以 0 退出(它也会被单独调用,该行为保留);
+    # 这里什么都没跑,不能算通过
+    notrun = site_dist_or_notrun()
+    if notrun is not None:
+        return notrun
     return run_cmd([sys.executable, "-I", "site/tests/test_s06.py"])
 
 
@@ -397,6 +469,10 @@ def run_site_og_fonts() -> Result:
     probe = subprocess.run([sys.executable, "-c", "import fontTools"], capture_output=True)
     if probe.returncode != 0:
         return Result(NOT_RUN, "缺 fontTools;补法:pip install fonttools(或用 backend venv 跑本检查)")
+    # build_site_fonts --verify 按构建产物取字,dist 不存在时脚本自身报错
+    notrun = site_dist_or_notrun()
+    if notrun is not None:
+        return notrun
     r1 = run_cmd([sys.executable, "tools/build_site_fonts.py", "--verify"])
     if r1.status == FAIL:
         return Result(FAIL, "build_site_fonts --verify 失败", output=r1.output)
@@ -404,6 +480,9 @@ def run_site_og_fonts() -> Result:
 
 
 def run_site_node_tests() -> Result:
+    notrun = site_node_modules_or_notrun()
+    if notrun is not None:
+        return notrun
     # 显式展开文件列表:node --test 的目录参数在 Node 23 会按模块解析而报
     # MODULE_NOT_FOUND,不依赖各版本 glob 支持
     tests = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "site" / "tests").glob("*.test.mjs"))
@@ -432,17 +511,40 @@ def run_pbxproj(base: str, changed: list[str]) -> Result:
     return Result(PASS, f"{len(new_files)} 个新 .swift 文件登记齐全")
 
 
-def run_commit_format(base: str) -> Result:
-    r = run_cmd(["git", "log", "--no-merges", "--format=%H%x00%B%x01", f"{base}..HEAD"])
-    if r.status == FAIL:
-        return Result(FAIL, f"git log {base}..HEAD 失败(基准不可用?)", output=r.output)
+def parse_commit_log(stdout: str) -> list[tuple[str, str]]:
+    """`git log --format=%H%x00%B%x01` 的输出 → [(sha, body)]。
+
+    每条 commit 以 \x01 结尾;sha 与正文(标题 + body)以 \x00 分隔。
+    """
     commits: list[tuple[str, str]] = []
-    for chunk in r.output.split("\x01"):
+    for chunk in stdout.split("\x01"):
         chunk = chunk.lstrip("\n")
         if not chunk.strip():
             continue
         sha, _, body = chunk.partition("\x00")
         commits.append((sha, body))
+    return commits
+
+
+def run_commit_format(base: str, cwd: Path | None = None) -> Result:
+    """base..HEAD 的非 merge commit,body 必须三段式。
+
+    直接 subprocess.run 取完整 stdout:run_cmd 成功时只保留输出的最后一行
+    (detail),拿不到 commit 列表——此前本检查因此恒报「无新 commit」(TASK-31.5)。
+    cwd 参数给单测指向临时 git 仓库;默认是仓库根。
+    git 命令不存在是环境缺失(NOT-RUN,与 run_cmd 同口径);git log 非零退出仍是 FAIL。
+    """
+    cmd = ["git", "log", "--no-merges", "--format=%H%x00%B%x01", f"{base}..HEAD"]
+    try:
+        proc = subprocess.run(cmd, cwd=str(cwd or ROOT), capture_output=True, text=True)
+    except FileNotFoundError as e:
+        return Result(NOT_RUN, f"git 命令不存在,提交格式未检查({e})")
+    except OSError as e:
+        return Result(FAIL, f"git log {base}..HEAD 无法执行({e})")
+    if proc.returncode != 0:
+        return Result(FAIL, f"git log {base}..HEAD 失败(基准不可用?)",
+                      output=(proc.stdout or "") + (proc.stderr or ""))
+    commits = parse_commit_log(proc.stdout or "")
     if not commits:
         return Result(PASS, "无新 commit")
     problems = check_commit_bodies(commits)

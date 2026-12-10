@@ -111,11 +111,13 @@ struct PartnerBirthForm: View {
             }
         }
         // 配套:任一字段变更即清错误(重复/校验错误不再黏住,CTA 随之恢复)
-        // 称呼输入限 20 字(2026-12-05 拍板):超出的输入直接打不进去,用户在源头就知道
+        // 称呼输入限 20 字且不超后端 40 个码位(2026-12-05 拍板 + TASK-31.6):超出的输入
+        // 直接打不进去,用户在源头就知道。与落库 / 发送前同一个截断函数
         .onChange(of: vm.tempAlias) { _, newValue in
             formError = nil
-            if newValue.count > CompatibilityViewModel.partnerAliasMaxLength {
-                vm.tempAlias = String(newValue.prefix(CompatibilityViewModel.partnerAliasMaxLength))
+            let clamped = CompatibilityViewModel.clampedPartnerAlias(newValue)
+            if clamped != newValue {
+                vm.tempAlias = clamped
             }
         }
         .onChange(of: vm.tempBirthDate) { _, _ in formError = nil }

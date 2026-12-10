@@ -82,7 +82,8 @@ def _validate_chain_fields(module: str, parsed: dict) -> None:
     M0 产 structure_fingerprint / main_axis / core_loop,M1 产 innate / defensive /
     one_leverage,M2 / M3 / m6 各产下游 REQUIRED 字段(表 = CHAPTER_CHAIN_PRODUCER)。
     生成侧不查的话,缺字段的行会「成功」入缓存,下游章节全部 409 反复重起链,失败归因
-    模糊;在源头按契约失败处理(503 + 退次数),坏输出不入缓存。
+    模糊;在源头按契约失败处理(503;退当天次数,M4 / M5 除外(_REFUND_CONTRACT_EXEMPT_MODULES,
+    理由见 quota.py 注释;受每日退款上限约束)),坏输出不入缓存。
 
     Raises:
         AIProviderError: 缺字段 / 空值 / 类型非法 / 超长

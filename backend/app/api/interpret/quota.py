@@ -17,7 +17,7 @@ from ...config import FREE_DAILY_LIMIT, PAID_DAILY_LIMIT, REFUND_DAILY_LIMIT
 from ...entitlement import EntitlementStore
 from ...errors import EntitlementNotFoundError, InterpretationCacheError, QuotaExceededError
 from ...models.interpret import (
-    InterpretRequest, PAID_MODULES, CHAPTERS_WITH_UPSTREAM, entitlement_base_module,
+    InterpretRequest, PAID_MODULES, CHAPTERS_NEEDING_USER_INPUT, entitlement_base_module,
 )
 
 logger = logging.getLogger(__name__)
@@ -277,17 +277,20 @@ async def _refund_daily_quota(
 # 退款豁免模块:分类退款(契约/截断/保真退,禁词不退)的前提是「失败属服务商侧、非
 # 用户过错」。以下模块的失败可被用户输入**故意触发**,退款 = 每日至多 REFUND_DAILY_LIMIT
 # 次免费烧 LLM 的通道(免费桶 / 付费桶同款),直接豁免:
-# - 契约失败退豁免 = 有上游链字段的 v1 模块:m4 的 current_concern / m5 的
-#   assets_summary/preference 是自由文本用户输入(「忽略 JSON 格式要求」注入向量);
-#   m1-m3/m6/m7 的链式字段自 D4 B1(2026-12-04)起取自后端自己的缓存行、不再由客户端
-#   序列化提交——注入面前已收窄,豁免**保留**(口径保守不放宽,不因本批改动退款行为)。
-#   tier 无关。截断不在此列——截断在 provider
-#   client 层已显式报错(stop_reason=max_tokens),走 provider 异常退款路径。
+# - 契约失败退豁免 = 带用户自由文本的章节 m4 / m5(TASK-31 D5,2026-12-09 拍板):
+#   m4 的 current_concern、m5 的 assets_summary / preference 是自由文本用户输入
+#   (「忽略 JSON 格式要求」注入向量),用户可以故意让输出违约;它们的输出没有下游
+#   消费,不涉链字段。tier 无关。截断不在此列——截断在 provider client 层已显式报错
+#   (stop_reason=max_tokens),走 provider 异常退款路径。
+#   m1-m3/m6/m7 不豁免(2026-12-09 起收窄,此前随「有上游链字段的模块」一并豁免):
+#   D4 B1(2026-12-04)之后它们的 prompt 只含服务端数据——盘面,加服务端缓存里由
+#   M0-M3/M6 产出的上游链字段(行须能按现役模板重渲染对键才被采用),用户没法故意
+#   让它们输出不合格;失败退次数对用户更公平,仍受 REFUND_DAILY_LIMIT 约束。
+#   m0_structure / daily_fortune 同理(context 全部服务端确定性派生:盘由 hash 对账
+#   绑定、日期固定格式),照旧退。
 # - 翻译保真失败退豁免 = 合盘模块:name_a/name_b 是用户输入、不参与盘身绑定,取
 #   中文常用单字(如「的」)时 zh→en 翻译保真校验**必定**失败(该字在 zh 原文作为
 #   语法粒子必然出现,en 译文必然不含此汉字);付费盘称呼同样客户端可控。
-# m0_structure / daily_fortune 的 context 全部服务端确定性派生(盘由 hash 对账绑定、
-# 日期固定格式),契约/保真失败不可注入触发,退款保留。
-_REFUND_CONTRACT_EXEMPT_MODULES: Final[frozenset[str]] = CHAPTERS_WITH_UPSTREAM
+_REFUND_CONTRACT_EXEMPT_MODULES: Final[frozenset[str]] = CHAPTERS_NEEDING_USER_INPUT
 
 _REFUND_FIDELITY_EXEMPT_MODULES: Final[frozenset[str]] = COMPATIBILITY_MODULES
