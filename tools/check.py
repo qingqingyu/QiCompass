@@ -431,6 +431,10 @@ def run_site_build() -> Result:
     r = run_cmd(["npm", "run", "build"], cwd=ROOT / "site", timeout=1800)
     if r.status == FAIL:
         return Result(FAIL, "cd site && npm run build 失败", output=r.output)
+    # npm 不在 PATH 等:run_cmd 报 NOT-RUN,原样返回。不能接着跑 check_site_content——
+    # 它读的是构建产物,build 没跑时读到的是旧 dist(假 PASS)或没有 dist(假 FAIL)
+    if r.status != PASS:
+        return r
     # check_site_content 读构建产物,必须在 build 之后(官网内容守护栏)
     return run_cmd([sys.executable, "tools/check_site_content.py"])
 
@@ -443,6 +447,8 @@ def run_site_launch() -> Result:
     r1 = run_cmd(["node", "--test", "site/tests/launch.test.mjs"])
     if r1.status == FAIL:
         return Result(FAIL, "node --test launch.test.mjs 失败", output=r1.output)
+    if r1.status != PASS:  # node 不在 PATH:环境缺失,不落成后面 test_launch.py 的 FAIL
+        return r1
     return run_cmd([sys.executable, "-I", "site/tests/test_launch.py"])
 
 
@@ -526,10 +532,13 @@ def run_commit_format(base: str, cwd: Path | None = None) -> Result:
     直接 subprocess.run 取完整 stdout:run_cmd 成功时只保留输出的最后一行
     (detail),拿不到 commit 列表——此前本检查因此恒报「无新 commit」(TASK-31.5)。
     cwd 参数给单测指向临时 git 仓库;默认是仓库根。
+    git 命令不存在是环境缺失(NOT-RUN,与 run_cmd 同口径);git log 非零退出仍是 FAIL。
     """
     cmd = ["git", "log", "--no-merges", "--format=%H%x00%B%x01", f"{base}..HEAD"]
     try:
         proc = subprocess.run(cmd, cwd=str(cwd or ROOT), capture_output=True, text=True)
+    except FileNotFoundError as e:
+        return Result(NOT_RUN, f"git 命令不存在,提交格式未检查({e})")
     except OSError as e:
         return Result(FAIL, f"git log {base}..HEAD 无法执行({e})")
     if proc.returncode != 0:

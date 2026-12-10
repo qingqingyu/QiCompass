@@ -120,7 +120,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **409 STALE_SOURCE = 让手机重生成**（D4b）：目标语言上游行缺失、中段换模型重生的变体分叉（每级只取最新合规行，不回溯——旧客户端路径的链回溯与渲染预算已随路径退役）、chart 逐年漂移后旧链行对不上键，都 409；iOS 上游章从 M0 重起链（每条用户发起的链一次，回炉章本地不扣次）
 - 合盘 `city` 展示串 iOS 侧是「半球词 + `%.2f` 经度」且随语言本地化，服务端在产地选词（`_city_display`），`translate_context` 对 city 不翻译；时辰未知盘（含日柱歧义盘）不可用于合盘（422）；每日端点 `daily_fortune` 与问事 `daily_ask` 都从出生信息重算（`daily_context` 同一份）
 - 免费滥用护栏不变：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 / 付费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，缓存命中不计）；存量用合成 hash 的行为测试经 `tests/fixtures/legacy_birth.py` 垫片改写成 birth 形态过 schema（仅测试环境）
-- 合盘 `name_a` / `name_b` 后端 schema `max_length=40`（防线），iOS 输入框限 20 字 + 落库 / 发送前截断（`CompatibilityViewModel.clampedPartnerAlias`，2026-12-05 拍板）；服务端重算 hash 与 `content_hash` 不符 → `BIRTH_HASH_MISMATCH`（422），iOS 走「重新排盘」出口，其余 `INVALID_INPUT` → 终态 `.rejected`（不显示重试）；章节生成侧校验下游消费的链字段（`_validate_chain_fields`，缺 / 空 / 超长 → 503；退当天次数，M4 / M5 除外（`_REFUND_CONTRACT_EXEMPT_MODULES`，理由见 `quota.py` 注释；受每日退款上限约束））
+- 合盘 `name_a` / `name_b` 后端 schema `max_length=40`（防线），iOS 输入框限 20 字 + 落库 / 发送前截断（`CompatibilityViewModel.clampedPartnerAlias`，2026-12-05 拍板；2026-12-10 TASK-31.6 起截断同时满足后端的码位上限——后端 `max_length` 按码位计、`String.prefix` 按字符计，共用 `String.clampedForServer(maxCharacters:maxScalars:)`，问事 / M5 输入同口径）；服务端重算 hash 与 `content_hash` 不符 → `BIRTH_HASH_MISMATCH`（422），iOS 走「重新排盘」出口，其余 `INVALID_INPUT` → 终态 `.rejected`（不显示重试）；章节生成侧校验下游消费的链字段（`_validate_chain_fields`，缺 / 空 / 超长 → 503；退当天次数，M4 / M5 除外（`_REFUND_CONTRACT_EXEMPT_MODULES`，理由见 `quota.py` 注释；受每日退款上限约束））
 
 ### SwiftData
 

@@ -397,6 +397,22 @@ class NotRunOnMissingEnvTest(unittest.TestCase):
         self.assertEqual(r.status, check_mod.PASS)
         self.assertEqual(self.ran.call_count, 2)  # node --test + python test_launch.py
 
+    def test_build_step_not_run_is_returned_not_masked(self):
+        """node_modules 在但 npm / node 命令不在 PATH:run_cmd 报 NOT-RUN,检查项原样返回。
+        不能接着跑后续步骤——site-build 会拿旧 dist(假 PASS)或没有 dist(假 FAIL)去跑
+        check_site_content,site-launch 会把 test_launch.py 的「astro: command not found」
+        记成 FAIL。"""
+        notrun = check_mod.Result(check_mod.NOT_RUN, "命令不存在:npm")
+        root = self._root(node_modules="installed", dist=True)
+        self.ran.return_value = notrun
+        r = self._under(root, check_mod.run_site_build)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertEqual(self.ran.call_count, 1)  # 只试了 build,没往下跑 check_site_content
+        self.ran.reset_mock()
+        r = self._under(root, check_mod.run_site_launch)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertEqual(self.ran.call_count, 1)  # 只试了 node --test,没往下跑 test_launch.py
+
     def test_missing_venv_reports_not_run_for_script_checks(self):
         """要 import 后端代码的检查脚本在 venv 缺失时各自非零退出:统一由前置判断报 NOT-RUN。"""
         notrun = check_mod.Result(check_mod.NOT_RUN, "backend venv 不可用(测试桩);补法:建 venv")
@@ -493,6 +509,21 @@ class CommitFormatRunTest(unittest.TestCase):
         r = check_mod.run_commit_format("no-such-ref", cwd=self.root)
         self.assertEqual(r.status, check_mod.FAIL)
         self.assertIn("no-such-ref", r.detail)
+
+    def test_missing_git_binary_reports_not_run(self):
+        """git 命令不存在是环境缺失(NOT-RUN,与 run_cmd 的 FileNotFoundError 同口径),
+        不是「提交格式不合格」;git log 自身出错(权限等)仍是 FAIL。"""
+        fake = mock.Mock(side_effect=FileNotFoundError("git"))
+        with mock.patch.object(check_mod.subprocess, "run", fake):
+            r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.NOT_RUN)
+        self.assertIn("git", r.detail)
+        self.assertIn("未检查", r.detail)
+
+        fake = mock.Mock(side_effect=PermissionError("denied"))
+        with mock.patch.object(check_mod.subprocess, "run", fake):
+            r = check_mod.run_commit_format(self.base, cwd=self.root)
+        self.assertEqual(r.status, check_mod.FAIL)
 
     def test_parse_commit_log_splits_sha_and_body(self):
         sep = chr(1)  # commit 之间的分隔符;sha 与正文以 NUL 分隔
