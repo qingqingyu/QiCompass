@@ -157,7 +157,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 当前阶段(2026-12)
 
-- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1639 用例、iOS QiCompassTests 862 用例(2026-12-04 S4 后)。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1683 用例、iOS QiCompassTests 879 用例(2026-12-10 TASK-31 后)。
 - 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。

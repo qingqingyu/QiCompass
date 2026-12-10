@@ -193,7 +193,7 @@ async def interpret(
         except AIProviderError as e:
             elapsed_ms = (time.perf_counter() - start) * 1000
             logger.error(
-                "interpret.v1_invalid_json elapsed_ms=%.1f %s error=%s",
+                "interpret.output_contract_invalid elapsed_ms=%.1f %s error=%s",
                 elapsed_ms, log_ctx, e,
             )
             # 分类退款:契约/截断失败属服务商侧非用户过错——校验已收进 factory,天然只由
