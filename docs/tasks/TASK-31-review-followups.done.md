@@ -749,3 +749,96 @@ cd backend && JWT_SECRET_KEY=x .venv/bin/python /tmp/task31/d6_probe.py
 n=400 逐字节相同=0 内容相同=393 去掉 xiji_detail=null 后内容相同=400 差异盘中从格=7
 时辰未知 100 盘:meta 为 None=100 镜像返回非 None=0
 ```
+
+---
+
+# 实施记录
+
+实施日期 2026-12-09 ~ 12-10。分支 `task-31-review-followups`(基于 `e440965`,中途并入 origin/main 的两个 TASK-32 文档提交)。7 个子任务全部完成,每个子任务一个 commit;每个子任务做完都过了一遍双 review(Three Check × code-review-expert,交替审查 + 修复,直到某一轮双方都是 0 问题),全部做完后又对整个分支从头做了一次双 review。没有跳过的子任务(31.6 在 macOS + Xcode 26.6 上完成)。
+
+## 各子任务
+
+| 子任务 | commit | 双 review | 验收结果 |
+|---|---|---|---|
+| 31.1 测试改 app.state 显式保存写回 | `57fe384` | 2 轮收敛 | pytest 9.2.0 与 9.1.1 都是 1649 passed(改前 9.2.0 下 3 failed 已复现);验收正则输出 `OK` |
+| 31.2 content_hash 金样本 + 部署前自检 | `da44cf1` | 2 轮收敛 | 14 个金样本与附录 A1 逐字相同;自检 exit=0;改一位期望值 → exit=1 且输出含用例名与 tzdata 版本 |
+| 31.3 删掉重复排盘 | `8ba1c48` | 2 轮收敛 | 附录 B:roots=16 时排盘 1 次、约 91 ms(改前 16 次);附录 C:dry-run 与改前逐字节相同 |
+| 31.4 退次数豁免收窄到 M4 / M5 | `710ff37` | 3 轮收敛 | 改集合之前新测试 6 条失败(M1×2 / M2 / M3 / M6 / M7)、5 条通过(M0×2 / M4×2 / M5);四条验收 grep 符合 |
+| 31.5 check.py 口径 | `9c57284` | 3 轮收敛 | 缺 node_modules / dist / venv 时逐项 NOT-RUN;`run_commit_format('HEAD~1')` 输出「1 个 commit 三段式齐全」 |
+| 31.6 iOS 截断按码位 | `0447a0f` | 3 轮收敛 | QiCompassTests 879 passed / 0 failed;pbxproj 项 PASS;`build_songti_fonts.py --verify` PASS |
+| 31.7 文档收尾 | `102c8fe` | 1 轮收敛 | 两条改名验收 grep 无结果;`check.py --all` 全绿 |
+| 整体从头 review 的收敛 | `3f68e12` | 2 轮收敛 | 见下面「整体从头 review」 |
+
+## 最终验收(在 `3f68e12` 上;之后的提交只动 `docs/tasks/`)
+
+| 检查 | 结果 |
+|---|---|
+| backend pytest,pytest 9.1.1 | 1683 passed |
+| backend pytest,pytest 9.2.0 | 1683 passed |
+| iOS QiCompassTests(Xcode 全量,iPhone 16 Pro Max / iOS 18.3 模拟器) | 879 passed / 0 failed |
+| `tools/tests` 单测 | 82 OK(`python3` 与无 fontTools 的 `/usr/bin/python3` 各跑一遍) |
+| `python3 tools/check.py --all` | 除 3 项 MANUAL(evalkit-real / songti-manual / ios-tests)与 city-db(NOT-RUN:GeoNames 原始数据未下载,2026-12-03 已拍板暂不下载)外全部 PASS |
+| `python -m app.hash_selfcheck` | exit=0,14 / 14 |
+| evalkit `--dry-run` | 160 / 160,与 `4e8d28a` 上跑出的结果逐字节相同 |
+
+**测试数变化**(只增不减,没有删除或合并任何测试):
+
+- backend 1644 → 1683(+39):31.1 +5(上下文管理器 5 条)、31.2 +14(自检 10 条 + tzdata 版本探测 4 条)、31.3 +7(翻译核验 6 条 + 合盘排盘计数 1 条)、31.4 +13(按模块的退款口径 12 条 + 每日退款上限 1 条)
+- tools 63 → 82(+19):31.5 +17(环境缺失 11 条 + commit-format 6 条),整体 review +2
+- iOS 869 → 879(+10):31.6 +9(截断函数)+ 1(问事请求);另有 1 条既有用例的期望值按新口径更新(见下)
+
+## 与任务书的偏离
+
+1. **31.2 发版命令**(任务书 0.1 第 6 条之外的文档改动):任务书给的 `docker compose run --rm --no-deps api python -m app.hash_selfcheck` 实测失败(exit=1)——它绕过了 `run.sh`,而 import 链读 `app.config`,缺 `JWT_SECRET_KEY` 直接 ValueError。部署文档 §5 写成 `docker compose run --rm --no-deps api bash -c 'set -a; . ./.env; set +a; python -m app.hash_selfcheck'`(与 `run.sh` 的 source `.env` 同语义)。两种写法都在临时目录用仓库的 `Dockerfile` / `docker-compose.yml` 原样跑过:改后的 exit=0、14 / 14;原写法 exit=1。镜像里的自检本身也在按 `backend/Dockerfile` 实际构建的生产镜像上验证过(Python 3.12.16 / Debian tzdata 2026f,14 / 14;镜像用完即删)。
+2. **31.3 改了测试垫片** `backend/tests/fixtures/legacy_birth.py`(仅测试环境):`resolve_server_context` 拆成两步之后,垫片原先替换的那一个名字不再是翻译原文核验的入口;改为替换 `server_context._assemble_context` 与 `_resolve_with_base`。这是「存量翻译 / 合盘 / 服务端组装测试一条都不改」的前提下的最小改法;存量测试的断言一条没动。
+3. **31.4 超出任务书清单的改动**:
+   - 新测试同时断言退款次数表(`free_llm_quota_refunds`)——只看净计数分不出「扣了又退」和「根本没扣」。
+   - 新增 1 条每日退款上限 `REFUND_DAILY_LIMIT` 封顶的测试(D5 依赖它,此前全仓没有测试锁定)。
+   - `docs/维持不修决策评审-2026-10-08.md` 除任务书点名的附七第 5 条外,附六 S2(同一口径的出处,写着「豁免集扩到 m1-m7」)也追加了同款推翻标注,原文都不删。
+   - `docs/ONBOARDING.md`:「不用手改的派生集合」清单里去掉了退款豁免集(它现在等于 `models/interpret.py` 里的手写字面量),改写为例外说明。
+   - `tests/test_interpret_translate.py` 的 m2 测试:任务书只要求改名与反转断言;另外删掉了尾部一条「不得出现退款后的零计数行」——退款是把同一行减 1、行不删,零计数行是退款后的正常形态,这条断言只在「不退」的前提下成立;换成「行存在且 paid 桶净计数 0」。
+4. **31.5 超出任务书清单的改动**(第 4 步「顺手检查」发现的同类问题):
+   - `site-og-fonts`:`build_site_fonts.py --verify` 按构建产物取字,`site/dist` 不存在时脚本自身报错 → 同样先判 dist → NOT-RUN。
+   - 缺 backend venv 时 `prompt-sync` / `term-sync` / `sku-sync` / `swift-contracts` 原先报 FAIL(脚本各自退出 1 / 2)→ NOT-RUN。`CLAUDE.md`「SKU→module 映射同步守护栏」里「缺失显式 FAIL」一句同步改写;脚本自身的退出码没改。
+   - 「`site/node_modules` 存在」不够:prebuild 钩子会在 `node_modules/.astro/` 下写缓存指纹,依赖没装时跑过一次 build 就会留下只含 `.astro` 的空壳目录(本机实测)。「不可用」= 目录不存在,**或**一个非隐藏条目都没有。
+   - 整体 review 又补了两处:`npm run build` / `node --test` 返回 NOT-RUN 时原样返回(此前会带着旧 dist 继续跑后面的检查);git 二进制缺失时 `run_commit_format` 报 NOT-RUN(`9c57284` 的 Impact: 里记成 FAIL 的说法已被 `3f68e12` 更正)。
+5. **31.6 超出任务书清单的改动**:`DailyAskContext.interpretationText` 的提前返回条件从「字符数 > 4096」改成「截断结果有没有变」——字符数不超、码位数超的多码位输入此前根本不会进截断。既有用例 `test_对方称呼_超20字截断_短的原样` 的输入含多码位字符(25 个 👨‍👩‍👧,每个 5 码位),期望值按新口径从 20 个改为 8 个(40 码位)。
+6. **31.7 超出任务书清单的改动**:双 review 独立核对「其余 D5 改名遗漏」时,发现同文件里章末反馈的校验器 `module_must_be_v1` 与被改名的那个校验器同类、同文件,且不在任何保留清单里——一并改为 `module_must_be_chapter`(零行为变化)。另在 `docs/服务端上下文与章节链设计决策.md` §6.2 的 D5 条后补了一段补遗。
+
+## 没有触发的停下条件(0.4)
+
+- 31.2 金样本:本机 venv(Python 3.12.1 / macOS tzdata 2026f)与生产镜像(Python 3.12.16 / Debian tzdata 2026f)算出的 14 个 hash 都与附录 A1 相同(生成环境是 Python 3.13.18 / tzdata 2026e)——没有遇到「环境不同导致 hash 不同」。
+- prompt 渲染结果与缓存键:附录 C 的 dry-run 比对在 31.3 之后与整体 review 之后各做一次,都逐字节相同;缓存键相关的既有测试全过。
+- 31.3:同一个请求里不同根对应的基础 context 确实相同(`_with_root` 只改 `parent_fingerprint`,而 `_assemble_context` 读的字段在各根间一致;有双根测试锁定)。
+- 31.4:现有退次数行为与任务书描述一致(M0 和 daily_fortune 退,M1–M7 不退)。
+- 没有碰 0.1 第 6 条的任何禁止项;与 `CLAUDE.md` 没有冲突。改了 `CLAUDE.md` 五处,都是让文字与代码对齐(31.2 hash 自检一句、31.4 / 31.6 两句现行口径、31.5 一句、31.7 测试基线)。
+
+## 整体从头 review
+
+7 个子任务各自收敛后,对整个分支(36 个文件)又从头做了一次双 review:2 轮收敛(Three Check 发现 3 / 修复 3;code-review-expert 0 个实质问题,3 条 P3 风格项记「不改」),修复在 `3f68e12`:
+
+- `tools/check.py`:`npm run build` 与 `node --test` 返回 NOT-RUN 时原样返回(此前只拦 FAIL,会带着旧 dist 或没有 dist 继续跑 `check_site_content.py`,出假 PASS / 假 FAIL);git 二进制缺失时 `run_commit_format` 报 NOT-RUN。
+- 文档:`docs/服务端上下文与章节链设计决策.md` §6.4 第 6 条与 `CLAUDE.md` 里「iOS 限 20 字、后端 40 作防线」的描述补上 31.6 的现行口径。
+
+这三处都是单看某个子任务的 diff 时看不出来的(别处被默认是对的)。
+
+## 未处理(需要用户知道或拍板)
+
+1. **`check.py` 仍会报 FAIL 的一种「环境缺失」**:venv 在、但依赖没装全(脚本 exit 2,backend-tests 报 `No module named pytest`)。要判它得先定「探哪些依赖」,探针也追不上各脚本真实的 import 链,本任务没做。另一种边界:系统 python 自带 pydantic / lunar_python 且没有 venv 时,`prompt-sync` 等会被报 NOT-RUN(脚本其实能跑)——本机不属于这种情形。
+2. **「v1」字样的残留**(31.7 明示不在范围,未动):`backend/tests/` 里约 40 个 `test_v1_*` 函数名与两个测试文件名;`backend/app/` 里约 60 处注释 / docstring 的「v1 链」「v1 chart」;错误串与 OpenAPI description 里的「v1 模块」(例如 `models/interpret.py` 的章末反馈校验器已改名 `module_must_be_chapter`,报错文案仍是「不在 v1 模块集」——它会进 422 错误体,改它要同步测试断言);evalkit 里其余 `_V1_` 常量(与明确保留的 `validate_v1_module_output` 同属冻结评测机)。要改请另立项。
+3. **翻译端点整体仍排 2 次盘**(目标语言组装一次 + 源语言核验一次):31.3 只去掉了与根数成正比的那部分;合并两处改动面更大,没做。按根数堆 CPU 的路径(同一 hash 桶内每换一分钟出生时刻就是一个新根)要等 D1 落地才消失。
+4. **`backend/README.md` 的「部署备忘」没有列 hash 自检命令**:该节写明发版流程以设计文档为事实源,不算不一致;可顺手补。
+5. **App 未上线,本次没有真机走查**:31.4(退款口径)与 31.6(截断)是用户可见的变化,iOS 侧只有单元测试覆盖。
+
+## 需要用户亲自做
+
+- **U3(部署时)**:S4 首次部署及之后每次重建镜像,在新镜像里跑 `python -m app.hash_selfcheck`,退出码非 0 不上线——命令用 `docs/后端部署设计决策.md` §5 里那条(带 `source .env` 的写法)。
+- **U1(已有新内容)**:TASK-32 任务书已写好(`TASK-32-decision-followups.md`),请审阅;TASK-31 的 D1 / D1 补充 / D2 / D4 / D6 由它实施,本任务没有做。
+- **city-db 检查仍是 NOT-RUN**:GeoNames 原始数据未下载(2026-12-03 已拍板暂不下载),本任务没有动城市库。
+- **推送**:见最终报告(分支与 main 的推送状态以 git 为准)。
+
+## 实施期间对本机环境做的事(都已还原)
+
+- 为验证 31.2 的发版命令,启动过 Docker Desktop(`open -g -a Docker`),构建过镜像,用完删除并退出;原有的 `qicompass-api:review` / `:usercheck` / `:smoke` 三个镜像没动。
+- 31.5 验收时按任务书写法临时移走过 `site/node_modules` 与 `site/dist`。**这个写法有坑**:`test_launch.py` / prebuild 钩子会在移走期间重建 `site/node_modules` 空壳,`mv` 回去时真实依赖被嵌进了空壳里(表现:`astro: command not found`)。已恢复(250 项,`.bin/astro` 在位),并因此把前置判断收紧成「目录不存在或没有装任何包」。以后复现缺依赖请用单测里的办法(patch `check_mod.ROOT` / `venv_cmd_or_notrun`),不要移目录。
+- iOS 测试用的是私有模拟器 iPhone 16 Pro Max(`DA0476D9`,当时另有会话在用默认的那台);DerivedData 放在任务临时目录,SourcePackages 从主仓的 DerivedData 拷贝。
