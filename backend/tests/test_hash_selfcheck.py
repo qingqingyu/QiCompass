@@ -33,23 +33,73 @@ def test_hash_mismatch_names_case_with_both_hashes_and_both_offsets(monkeypatch)
     assert len(problems) == 1
     line = problems[0]
     case = broken[0]
-    assert line.startswith(f"{case.name}:")
-    assert f"hash 期望 {'0' * 64} / 实际 {original.expected_hash}" in line
-    assert f"UTC 偏移(分钟)期望 {original.expected_utcoffset_minutes} / 实际 {original.expected_utcoffset_minutes}" in line
+    assert line.startswith(f"{case.name}[")
+    assert f"hash 期望 {'0' * 64} / 实际 不带偏移 {original.expected_hash}、带偏移 {original.expected_hash}" in line
+    assert f"UTC 偏移(秒)期望 {original.expected_utcoffset_seconds} / 实际 {original.expected_utcoffset_seconds}" in line
     assert f"tzdata 版本 {hash_selfcheck.tzdata_version()}" in line
+    # 两条路径都算不出这个期望值而偏移没变:与「hash 公式变了」无法区分,只点名公式
+    # 那一类;本机 tzdata 没漂,不冤枉它
+    assert hash_selfcheck._FORMULA_CHANGED in line
+    assert hash_selfcheck._TZDATA_CHANGED not in line
+    assert hash_selfcheck._PATHS_DIVERGE not in line
+
+
+def test_tzdata_drift_is_told_apart_from_formula_change(monkeypatch):
+    """只让「不带偏移」路径算错(模拟镜像 tzdata 与金样本生成环境不同,给出另一个
+    偏移):说明里只点名 tzdata 那一类,带偏移路径照常对得上——已有用户的盘不受
+    影响。两条路径的 hash 因此不同是 D2 的预期,不记成「引擎没按回传偏移排盘」。"""
+    real = hash_selfcheck.compute_chart
+
+    def drifting(request, *args, **kwargs):
+        result = real(request, *args, **kwargs)
+        if request.utc_offset_seconds is None:
+            result = {**result, "utc_offset_seconds": result["utc_offset_seconds"] + 60,
+                      "content_hash": "f" * 64}
+        return result
+
+    monkeypatch.setattr(hash_selfcheck, "compute_chart", drifting)
+
+    problems = hash_selfcheck.check()
+
+    assert len(problems) == len(hash_selfcheck.GOLDEN_CASES)
+    for line in problems:
+        assert hash_selfcheck._TZDATA_CHANGED in line
+        assert hash_selfcheck._FORMULA_CHANGED not in line
+        assert hash_selfcheck._PATHS_DIVERGE not in line
+
+
+def test_formula_change_is_not_blamed_on_tzdata(monkeypatch):
+    """两条路径算出同一个别的 hash、偏移没变(= hash 公式 / 引擎变了):只点名公式
+    那一类,两条路径彼此一致,不记分歧。"""
+    real = hash_selfcheck.compute_chart
+
+    def reformulated(request, *args, **kwargs):
+        return {**real(request, *args, **kwargs), "content_hash": "e" * 64}
+
+    monkeypatch.setattr(hash_selfcheck, "compute_chart", reformulated)
+
+    problems = hash_selfcheck.check()
+
+    assert len(problems) == len(hash_selfcheck.GOLDEN_CASES)
+    for line in problems:
+        assert hash_selfcheck._FORMULA_CHANGED in line
+        assert hash_selfcheck._TZDATA_CHANGED not in line
+        assert hash_selfcheck._PATHS_DIVERGE not in line
 
 
 def test_offset_mismatch_reports_expected_and_actual(monkeypatch):
     original = hash_selfcheck.GOLDEN_CASES[0]
     broken = _with_first_case(
-        expected_utcoffset_minutes=original.expected_utcoffset_minutes + 1)
+        expected_utcoffset_seconds=original.expected_utcoffset_seconds + 1)
     monkeypatch.setattr(hash_selfcheck, "GOLDEN_CASES", broken)
 
     problems = hash_selfcheck.check()
 
     assert len(problems) == 1
-    assert (f"UTC 偏移(分钟)期望 {original.expected_utcoffset_minutes + 1} / "
-            f"实际 {original.expected_utcoffset_minutes}") in problems[0]
+    line = problems[0]
+    assert (f"UTC 偏移(秒)期望 {original.expected_utcoffset_seconds + 1} / "
+            f"实际 {original.expected_utcoffset_seconds}") in line
+    assert hash_selfcheck._TZDATA_CHANGED in line
 
 
 def test_main_exits_zero_when_all_match(capsys):

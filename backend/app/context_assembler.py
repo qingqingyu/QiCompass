@@ -8,12 +8,11 @@
 v1 的链字段取自缓存行,由调用方(api/interpret)完成;调用方负责 run_in_threadpool。
 隐私:出生信息只在请求体里过一遍,不落库(后端对命盘无状态,daily_fortune 引擎同口径)。
 
-格式化口径单一实现:v1 chart 镜像 / 合盘单盘字段 / 每日字段都在这里(D4 B1 S4 起
-context_token 签发/验签路径整体删除:hash 即绑定,重算 hash 相等就是核验)。
-**逐字节对齐的锚是 iOS 组装时代的 prompt 字节**(客户端组装路径 2026-12-04 S4 已删,
-但存量缓存行 / 权益都按那套字节算的键寻址,组装结果一个字节都不能动):改任何格式化
-都要对 tests/fixtures/ios_context_mirror.py(原 iOS 组装逻辑的手写镜像)逐行核对,
-tests/test_context_assembler.py 用它锁三语 prompt 逐字节相等。语言维度三分:术语类值产 zh wire 形态,由
+格式化口径单一实现:v1 chart JSON(`chapter_chart_json`)、合盘单盘字段 / 每日字段
+都在这里(D4 B1 S4 起 context_token 签发/验签路径整体删除:hash 即绑定,重算 hash 相等
+就是核验;D6 起章节命盘 JSON 只剩 `build_v1_chart` 一个生成函数,线上与评测机共用)。
+改任何格式化都要先确认受影响的 prompt 快照(tests/fixtures/prompt_snapshots/,
+D6 起为唯一字节锚)是否需要重新生成。语言维度三分:术语类值产 zh wire 形态,由
 engine/term_translations.translate_context 译成目标语言;合盘称呼(name_a / name_b)是
 用户输入由客户端传;合盘 city 的半球词在**产地**按语言选词(原 iOS 组装时就本地化,
 translate_context 对 city 不翻译)。
@@ -23,11 +22,10 @@ from __future__ import annotations
 import json
 from datetime import date
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from .core.tz_resolution import resolve_wall_time
+from .core.tz_resolution import resolve_birth_instant
 from .engine.bazi_engine import BaziEngine, hour_unknown_placeholder
-from .engine.chart_builder import lookup_current_luck_start_age
+from .engine.chart_builder import _STRENGTH_LABEL_ZH, build_v1_chart
 from .engine.compatibility import compute_compatibility
 from .engine.daily_fortune import compute_daily_fortune
 from .engine.pillars import EN2ZH, GAN_ELEMENT, ZHI_ELEMENT
@@ -39,15 +37,10 @@ from .models.daily_fortune import ChartPayload
 # iOS 端占位字面量(PromptContextBuilder.hourUnknownPlaceholder,时辰未知 / 柱歧义)
 HOUR_UNKNOWN_PLACEHOLDER = "时辰未知"
 # v1 strength_label(iOS buildV1ChartJSON 同款,含 unknown_hour / 兜底)
-_STRENGTH_LABEL = {
-    "strong": "偏旺", "weak": "偏弱", "balanced": "中和",
-    "special_pattern": "从格特征", "unknown_hour": "时辰未知",
-}
 _COMPAT_CONTEXT_LABEL = {"general": "通用", "marriage": "婚姻", "business": "事业"}
 
 # 合盘 city 展示的半球词,三语值沿用原 iOS 组装所用 Localizable.xcstrings 词条
-# (「东经」/「西经」+ "%.2f" 经度;原 CompatibilityViewModel.cityDisplay,镜像见
-# tests/fixtures/ios_context_mirror.py)。
+# (「东经」/「西经」+ "%.2f" 经度;原 CompatibilityViewModel.cityDisplay)。
 # 产地本地化:原 iOS 组装时就按语言选词,服务端照同一口径在产地选词,_translate_compat_context 对
 # city_a/b 不翻译(「用户/locale 数据」)——服务端组装照同一口径在产地选词。
 _CITY_HEMISPHERE: dict[str, tuple[str, str]] = {
@@ -69,7 +62,8 @@ def compute_chart(req: BaziCalculateRequest) -> dict[str, Any]:
         req.birth_datetime if req.hour_known
         else hour_unknown_placeholder(req.birth_datetime, req.late_night)
     )
-    resolved = resolve_wall_time(effective_wall, req.timezone)
+    resolved = resolve_birth_instant(
+        effective_wall, req.timezone, req.utc_offset_seconds)
     return BaziEngine().calculate(
         birth=resolved.aware,
         gender=req.gender,
@@ -95,18 +89,71 @@ def assert_content_hash(recomputed: str, claimed: str, *, module: str) -> None:
 # ---------- v1 族:m0-m7 的 chart JSON ----------
 
 def chapter_chart_context(result: dict[str, Any]) -> dict[str, str]:
-    """v1 模块的 context(只含 chart 字段,canonical JSON);链字段 / 用户输入由调用方按模块补齐。
+    """章节模块(M0-M7)的 context(只含 chart 字段);链字段 / 用户输入由调用方按模块补齐。
 
     result = compute_chart(req)(调用方已排盘并核对 hash,这里不重复排盘)。
-    数据缺失盘(时辰未知 / 日柱歧义 / meta 或流年缺失)不可组装 → 422(对齐 iOS 端
-    显式抛错,链路本就不可达)。
+    数据缺失盘(时辰未知 / 日柱歧义 / 柱 / meta 或流年缺失)不可组装 → 422
+    (链路对这类盘本就不可达,显式拒绝优于 KeyError 500)。
     """
-    chart = build_v1_chart_mirror(result)
-    if chart is None:
+    return {"chart": chapter_chart_json(result)}
+
+
+def chapter_chart_json(result: dict[str, Any]) -> str:
+    """引擎 result → 章节 prompt 用的命盘 JSON(线上与评测机唯一实现,D6)。
+
+    = 完整性检查 + `engine/chart_builder.build_v1_chart` + `indent=2` 序列化。
+    `build_v1_chart` 假定盘数据完整,缺柱 / 缺键直接 KeyError / TypeError(500);
+    这里在调用前把「数据缺失盘」显式拦成 422——沿用原 `chapter_chart_context`
+    的口径(旧格式镜像生成函数对同类盘返回 None 由调用方 422;D6 起镜像删除,
+    检查移到这里;错误文案从旧静态句改为逐项列出缺失物,无消费方按文案匹配):
+
+    - 日柱缺失(日柱歧义盘,D5 全拦截,链路本就不可达)
+    - meta 缺失(时辰未知盘引擎结果 meta 恒 None)
+    - 年 / 月 / 时柱缺失(时辰未知盘缺时柱;镜像对年 / 月输出 null,
+      `build_v1_chart` 无法表达 → 同样显式 422)
+    - current_year_pillar 缺失或长度异常
+    - luck_pillars / current_luck_pillar 的 gan_zhi 长度异常
+    - day_master_strength 缺失或未知枚举(未知枚举在旧镜像是「返回 None → 422」,
+      这里同样显式 422,不放给 `build_v1_chart` 变成 ValueError 500)
+
+    与旧格式镜像的一个刻意差异:镜像对「strength 缺失」输出「未判定」label;
+    `build_v1_chart` 的 label 表没有该键,这里改为显式 422(引擎结果恒带
+    合法 strength 键,该分支线上不可达;静默造一个镜像专属值才是掩盖)。
+
+    Raises:
+        InvalidInputError: 上述任一完整性条件不满足(422)
+    """
+    pillars = result["pillars"]
+    day = _pillar_or_none(pillars, "day")
+    meta = result.get("meta")
+    cyp = result.get("current_year_pillar")
+    missing = []
+    if day is None:
+        missing.append("日柱")
+    for pos in ("year", "month", "hour"):
+        if _pillar_or_none(pillars, pos) is None:
+            missing.append(f"{pos} 柱")
+    if not meta:
+        missing.append("meta")
+    if not cyp or len(cyp) != 2:
+        missing.append("流年柱")
+    strength = result.get("day_master_strength")
+    if not strength or strength not in _STRENGTH_LABEL_ZH:
+        # 未知枚举 = 代码 bug:旧镜像对该分支同样返回 None(→422),不放给
+        # build_v1_chart 变 ValueError 500(500 不是「数据缺失盘」的语义)
+        missing.append("day_master_strength")
+    for lp in result.get("luck_pillars") or []:
+        if len(lp["gan_zhi"]) != 2:
+            missing.append("大运干支长度")
+            break
+    clp = result.get("current_luck_pillar")
+    if clp is not None and len(clp["gan_zhi"]) != 2:
+        missing.append("当前大运干支长度")
+    if missing:
         raise InvalidInputError(
-            "命盘数据不完整,无法组装 v1 上下文(时辰未知盘 / 日柱缺失 / meta 或流年缺失)")
-    return {"chart": json.dumps(chart, sort_keys=True, ensure_ascii=False,
-                                separators=(",", ":"))}
+            "命盘数据不完整,无法组装章节上下文("
+            + " / ".join(dict.fromkeys(missing)) + ")")
+    return json.dumps(build_v1_chart(result), ensure_ascii=False, indent=2)
 
 
 def chapter_context(req: BaziCalculateRequest) -> dict[str, str]:
@@ -118,104 +165,6 @@ def chapter_context(req: BaziCalculateRequest) -> dict[str, str]:
 def _pillar_or_none(pillars: dict, pos: str) -> dict | None:
     p = pillars.get(pos)
     return p if isinstance(p, dict) else None
-
-
-def build_v1_chart_mirror(result: dict[str, Any]) -> dict | None:
-    """镜像 iOS 组装时代 buildV1ChartJSON 的 chart 结构(canonical 比对 / 服务端组装共用)。
-
-    与 engine/chart_builder.build_v1_chart 的差异:后者对时辰未知盘会
-    KeyError/TypeError(hour/day 为 None 时直接下标),而 iOS 当时的组装对缺失柱
-    输出 null、unknown_hour 有专属 label——prompt 字节必须跟那套口径(存量缓存行
-    按它算键),故此处独立实现容忍版。日柱缺失(歧义盘,D5 全拦截,不应进入
-    v1 链)或 meta/current_year 缺失 → 返回 None(调用方显式 422,iOS 当年同样
-    显式抛错 = 链路本就不可达)。
-    """
-    pillars = result["pillars"]
-    day = _pillar_or_none(pillars, "day")
-    meta = result.get("meta")
-    cyp = result.get("current_year_pillar")
-    if day is None or not meta or not cyp or len(cyp) != 2:
-        return None
-
-    strength = result.get("day_master_strength")
-    strength_label = (
-        _STRENGTH_LABEL.get(strength) if strength else "未判定"
-    )
-    if strength_label is None:
-        return None  # 未知枚举 = 代码 bug,iOS 端同样显式抛错不进链
-
-    def _split(gz: str) -> dict[str, str]:
-        return {"stem": gz[0], "branch": gz[1]}
-
-    luck_pillars = []
-    for lp in result.get("luck_pillars") or []:
-        if len(lp["gan_zhi"]) != 2:
-            return None
-        luck_pillars.append({
-            "start_age": lp["start_age"],
-            **_split(lp["gan_zhi"]),
-        })
-
-    clp = result.get("current_luck_pillar")
-    current_luck: dict | None = None
-    if clp is not None:
-        if len(clp["gan_zhi"]) != 2:
-            return None
-        current_luck = {
-            "start_age": lookup_current_luck_start_age(
-                result.get("luck_pillars") or [],
-                clp["start_year"], clp["end_year"]),
-            **_split(clp["gan_zhi"]),
-            "ten_god": None,
-        }
-
-    def _gz(p: dict | None) -> dict | None:
-        # ten_gods 的天干十神:柱缺失 → null(iOS ?? NSNull)
-        return p["shishen_gan"] if p else None
-
-    def _zhis(p: dict | None) -> Any:
-        return p["shishen_zhi"] if p else None
-
-    return {
-        "meta": meta,
-        "pillars": {
-            "year": _pillar_or_none(pillars, "year"),
-            "month": _pillar_or_none(pillars, "month"),
-            "day": day,
-            "hour": _pillar_or_none(pillars, "hour"),
-        },
-        "day_master": {
-            "stem": day["gan"],
-            "element": EN2ZH[day["gan_element"]],
-            "strength_score": None,
-            "strength_label": strength_label,
-        },
-        "ten_gods": {
-            "year_stem": _gz(_pillar_or_none(pillars, "year")),
-            "month_stem": _gz(_pillar_or_none(pillars, "month")),
-            "hour_stem": _gz(_pillar_or_none(pillars, "hour")),
-            "hidden": {
-                "year_branch": _zhis(_pillar_or_none(pillars, "year")),
-                "month_branch": _zhis(_pillar_or_none(pillars, "month")),
-                "day_branch": day["shishen_zhi"],
-                "hour_branch": _zhis(_pillar_or_none(pillars, "hour")),
-            },
-        },
-        # iOS 端透传 useful_god_candidates(不做从格清空;engine 对从格
-        # 本就产空表,镜像跟 iOS 口径透传)
-        "ten_god_weights": result.get("ten_god_weights") or {},
-        "five_elements": _five_elements(result),
-        "useful_god_candidates": result.get("useful_god_candidates") or [],
-        "luck_pillars": luck_pillars,
-        "current_luck": current_luck,
-        "current_year": {**_split(cyp), "ten_god": None},
-    }
-
-
-def _five_elements(result: dict) -> dict[str, int]:
-    eb = result["element_balance"]
-    return {"木": eb["wood"], "火": eb["fire"], "土": eb["earth"],
-            "金": eb["metal"], "水": eb["water"]}
 
 
 # ---------- ChartPayload(合盘 / 每日引擎的输入) ----------
@@ -355,16 +304,20 @@ def _city_display(longitude: float, language: str = "zh") -> str:
     return f"{hemisphere}{abs(longitude):.2f}"
 
 
-def _birth_clock_text(result: dict[str, Any], timezone: str) -> str:
-    """出生串「yyyy-MM-dd HH:mm」按出生地时区渲染(iOS birthClockText 同款)。
+def _birth_clock_text(result: dict[str, Any]) -> str:
+    """出生串「yyyy-MM-dd HH:mm」= 真太阳时的钟面(iOS birthClockText 同款)。
 
-    true_solar_time 为 None(时辰未知)→ 占位。timezone 已由 Pydantic 校验为合法
-    IANA 名,ZoneInfo 失败即 invariant 破坏,不吞。
+    true_solar_time 是「出生钟面 + 真太阳时修正」得到的 aware 时刻,钟面本身就是
+    出生地真太阳时,直接格式化。**不要再 astimezone(出生地时区)**:钟面挂的可能是
+    请求回传的固定偏移(TASK-32.2 / D2),换算等于让服务端 tzdata 再解释一次——回传
+    偏移与本机 tzdata 不同(或真太阳时落在夏令时跳变点附近)时,出生串会整体偏移,
+    带偏移与不带偏移两条路径排出的同一张盘给出不同的 prompt。
+    true_solar_time 为 None(时辰未知)→ 占位。
     """
     tst = result.get("true_solar_time")
     if not tst:
         return HOUR_UNKNOWN_PLACEHOLDER
-    return tst.astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%d %H:%M")
+    return tst.strftime("%Y-%m-%d %H:%M")
 
 
 def _format_synced_fortune(items: list, *, name_a: str, name_b: str) -> str:
@@ -407,7 +360,8 @@ def compat_context(
             birth_datetime=req_b.birth_datetime, timezone=req_b.timezone,
             gender=req_b.gender, longitude=req_b.longitude,
             latitude=req_b.latitude, place_name=req_b.place_name,
-            geoname_id=req_b.geoname_id, zi_hour_rule=req_b.zi_hour_rule),
+            geoname_id=req_b.geoname_id, zi_hour_rule=req_b.zi_hour_rule,
+            utc_offset_seconds=req_b.utc_offset_seconds),
         chart_payload_a=payload_a,
         context=context,
     )
@@ -429,8 +383,8 @@ def compat_context(
         "gender_b": _gender_zh(req_b.gender),
         "city_a": _city_display(req_a.longitude, language),
         "city_b": _city_display(req_b.longitude, language),
-        "birth_a": _birth_clock_text(result_a, req_a.timezone),
-        "birth_b": _birth_clock_text(result_b, req_b.timezone),
+        "birth_a": _birth_clock_text(result_a),
+        "birth_b": _birth_clock_text(result_b),
         "synced_fortune_table": _format_synced_fortune(
             result.synced_fortune, name_a=name_a, name_b=name_b),
     })

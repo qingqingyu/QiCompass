@@ -172,15 +172,19 @@ final class AskWalletModel {
             apply(response.balance)
             AppLogger.app.info("op=askWallet.refresh ok balance=\(response.balance, privacy: .public)")
         } catch {
-            // 显式传播:错误进日志;请求已达后端(铸造已发生或已被拒)则置
+            // 显式传播:错误进日志;请求已达后端**的端点**(铸造已发生或已被拒)则置
             // flag;未出网(networkError/encodingError/未知错误)保留 flag
             // 未置,下次 refresh 再带 token——重送 token 后端幂等,归错类
-            // 才会永久丢铸造锚点
+            // 才会永久丢铸造锚点。
+            // 限流(TASK-32.7 的 RATE_LIMITED)与未出网同类:限流依赖排在端点之前,
+            // 被限流的请求没进端点、铸造没发生——置了 flag 就再也不会带 token 来铸,
+            // 正是这里要防的「永久丢铸造锚点」。(/api/ask/balance 本轮没挂限流,
+            // 归在这里是为了归类正确,不依赖那条路由永远不挂。)
             let reachedBackend: Bool
             switch error as? APIError {
             case .backendError, .httpError, .decodingError:
                 reachedBackend = true
-            case .networkError, .encodingError, nil:
+            case .networkError, .encodingError, .rateLimited, nil:
                 reachedBackend = false
             }
             if !attempted && reachedBackend {

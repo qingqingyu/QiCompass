@@ -23,6 +23,8 @@ final class AddHourFlowTests: XCTestCase {
     private var chartStore: ChartSnapshotStore!
     private var linkStore: UserSnapshotLinkStore!
     private var orchestrator: DeepAnalysisOrchestrator!
+    /// TASK-32.7:补时辰走共用的「替换本机命盘」例程;云端上报由替身录制。
+    private var replacement: StubReplacementReporting!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -46,12 +48,14 @@ final class AddHourFlowTests: XCTestCase {
             interpretationReader: reader,
             userLinkStore: linkStore
         )
+        replacement = StubReplacementReporting(context: context)
         // roster 持久化走 UserDefaults.standard(进程级),测试间清干净防串扰
         CompatibilityRosterPersistence.clear()
     }
 
     override func tearDownWithError() throws {
         CompatibilityRosterPersistence.clear()
+        replacement = nil
         orchestrator = nil
         linkStore = nil
         chartStore = nil
@@ -113,6 +117,7 @@ final class AddHourFlowTests: XCTestCase {
             contentHash: contentHash,
             trueSolarTime: trueSolarTime,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: hourPillar),
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),
@@ -159,8 +164,60 @@ final class AddHourFlowTests: XCTestCase {
             snapshotHash: hash,
             orchestrator: orchestrator,
             chartStore: chartStore,
-            linkStore: linkStore
+            linkStore: linkStore,
+            replacement: replacement
         )
+    }
+
+    // MARK: - 替换本机命盘 + 云端上报(TASK-32.7)
+
+    func testAddHourSubmitDeletesOldReadingsAndReportsReplacement() async throws {
+        let old = try archiveOldChart()  // 老盘有 link(编辑场景)
+        let context = container.mainContext
+        context.insert(InterpretationCache(
+            contentHash: old.contentHash, module: "daily_fortune", promptVersion: 1,
+            language: "zh", provider: "anthropic", model: "m",
+            interpretation: "旧盘解读", generatedAt: .now))
+        context.insert(DailyFortuneSnapshot(
+            chartHash: old.contentHash, targetDate: .now, dayPillar: "甲子", dayRelation: "比肩",
+            hourPillars: Data(), huangliYi: [], huangliJi: [], cachedUntil: .now))
+        try context.save()
+        let vm = try makeVM(hash: old.contentHash)
+        vm.setShichenHour(14)
+        let oldHash = old.contentHash
+
+        let submitted = await vm.submit()
+        let response = try XCTUnwrap(submitted)
+        let newHash = response.contentHash
+
+        // 关联改到新盘(alias 继承),老盘 link 没了
+        let links = try context.fetch(FetchDescriptor<UserSnapshotLink>())
+        XCTAssertEqual(links.map(\.snapshotHash), [newHash])
+        XCTAssertEqual(links.first?.alias, "我自己")
+        // 旧盘的本机解读(章节 / 每日)删除;旧快照仍归档
+        let oldReadings = try context.fetch(FetchDescriptor<InterpretationCache>(
+            predicate: #Predicate { $0.contentHash == oldHash }))
+        let oldDaily = try context.fetch(FetchDescriptor<DailyFortuneSnapshot>(
+            predicate: #Predicate { $0.chartHash == oldHash }))
+        XCTAssertTrue(oldReadings.isEmpty)
+        XCTAssertTrue(oldDaily.isEmpty)
+        XCTAssertNotNil(try chartStore.get(contentHash: old.contentHash))
+        // 向云端上报替换放后台(登录时先 push 再 replace;未登录入队、登录后补报)
+        for _ in 0..<50 where replacement.reported.isEmpty {
+            await Task.yield()  // MainActor 上的后台 Task,让出执行权后即落地
+        }
+        XCTAssertEqual(replacement.reported.map(\.oldHash), [old.contentHash])
+        XCTAssertEqual(replacement.reported.map(\.newHash), [newHash])
+    }
+
+    func testAddHourRequestCarriesNoUtcOffset() async throws {
+        // 补时辰是首次排盘:不带偏移(此前那张是时辰未知盘,占位时刻的偏移对新盘无意义)
+        let old = try archiveOldChart(alias: nil)
+        let snapshot = try XCTUnwrap(chartStore.get(contentHash: old.contentHash))
+        let request = try XCTUnwrap(snapshot.addHourRequest(hour: 14, minute: 30))
+        XCTAssertNil(request.utcOffsetSeconds)
+        XCTAssertNotNil(try chartStore.birthRequest(contentHash: old.contentHash)?.utcOffsetSeconds,
+                       "解读 / 每日 / 问事用的重建请求带偏移(来自排盘响应)")
     }
 
     // MARK: - hash 重建 + 编辑场景隔离

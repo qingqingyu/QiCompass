@@ -260,7 +260,9 @@ def test_diff_identity_diff_reported(tmp_path):
 
 
 _VALID_RESPONSES = {
-    # v9 形态:四条结论句齐全(L2 v9-1「结论层缺失」判据)
+    # v9 形态:四条结论句齐全(L2 v9-1「结论层缺失」判据)。
+    # 链字段非空(TASK-32.1 / D6):写回走线上同一条 validate_chain_fields,
+    # 空容器在线上是 503,评测机不再兜底——夹具必须是线上能成功的形状。
     "m0_structure": {
         "main_axis": {"headline": "压力推着你走,测试结论。"},
         "core_loop": {"headline": "扛压 → 沉淀 → 扛更大的压。"},
@@ -268,13 +270,16 @@ _VALID_RESPONSES = {
         "capability_source": {"headline": "最强在测试的时候。"},
         "structure_fingerprint": "伤官生财测试指纹",
     },
-    "m1_talent": {"innate": [], "trained": [], "defensive": [],
+    "m1_talent": {"innate": [{"name": "n1", "behavior": "b1"}],
+                  "trained": [], "defensive": [{"name": "n2", "looks_like": "x"}],
                   "one_leverage": "创造力"},
-    "m2_high_low": {"high_config": {}, "low_config": {}, "threshold": {},
+    "m2_high_low": {"high_config": {}, "low_config": {},
+                    "threshold": {"environment": {"enables": "e", "suppresses": "s"}},
                     "early_warnings": ["a", "b", "c"],
                     "switch_actions": ["a", "b", "c"]},
     "m3_system": {"operating_mode": {}, "failure_environments": [],
-                  "ideal_life_structure": {}, "stability_vs_volatility": {},
+                  "ideal_life_structure": {"mode": "小步快跑"},
+                  "stability_vs_volatility": {},
                   "environment_checklist": ["q1", "q2", "q3", "q4", "q5"]},
     "m4_health": {"battery_type": {}, "imbalance_risks": ["a", "b", "c"],
                   "recovery_levers": ["a", "b", "c"],
@@ -284,7 +289,7 @@ _VALID_RESPONSES = {
                                    for i in range(1, 7)],
                   "leaks": [], "strategies": {},
                   "asset_ideas": ["a", "b", "c"], "disclaimer": "x"},
-    "m6_dynamics": {"energy_path": {}, "leverage": {},
+    "m6_dynamics": {"energy_path": {}, "leverage": {"point": "p"},
                     "vulnerability": {}, "upgrade_path": {}},
     "m7_manual": {"true_leverage": {}, "use_cases": ["a", "b", "c"],
                   "next_90_days": {}, "falsification_signals": ["a", "b"]},

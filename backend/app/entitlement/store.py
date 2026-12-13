@@ -17,8 +17,16 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from typing import Any, Literal
+
+from ..errors import RebindConflictError
+from .rebind import (
+    COMMITTABLE, MOVABLE, REBOUND, REVERTIBLE, RebindOwner, evaluate_status,
+)
+
+logger = logging.getLogger(__name__)
 
 # 建表语句(幂等,lifespan 启动时执行)
 CREATE_TABLE_SQL = """
@@ -35,6 +43,21 @@ CREATE TABLE IF NOT EXISTS entitlement (
     revoked_at             TEXT,
     user_id                TEXT,
     environment            TEXT
+);
+"""
+
+# 权益改绑记录(TASK-32.4 / D1 补充):一笔购买只能有一行,即只能改绑一次。
+# reverted_at 非空 = 已改回最初绑定的盘,整笔冻结,不能再转到任何盘。
+# from_hash / to_hash 可穷举还原出生信息:删号时与 entitlement 行同款匿名化
+# (app/auth/account_deletion.py)。建在权益表所在的同一个 SQLite 文件里——
+# 改绑的「更新权益行 + 写改绑记录」必须在一个事务里完成。
+CREATE_TABLE_REBIND_SQL = """
+CREATE TABLE IF NOT EXISTS entitlement_rebind (
+    transaction_id         TEXT PRIMARY KEY,
+    from_hash              TEXT NOT NULL,
+    to_hash                TEXT NOT NULL,
+    rebound_at             TEXT NOT NULL,
+    reverted_at            TEXT
 );
 """
 
@@ -70,6 +93,10 @@ def _drop_legacy_entitlement_if_needed(conn: sqlite3.Connection) -> None:
 
     entitlement 表是 M2 全新表,首次启动无 legacy,但保留校验防御未来字段演化。
     与 ai/cache.py 的 _drop_legacy_cache_if_needed 策略一致:不冒险 migrate,直接 DROP 重建。
+
+    改绑记录 entitlement_rebind(TASK-32.4)跟着一起丢:它的行靠同一 transaction_id 的权益行
+    归属,权益表一重建这些行就成了孤儿——改绑限次对不上任何购买,from_hash / to_hash 却
+    留在库里(可穷举还原出生信息,删号时正是为此把它们匿名化)。
     """
     row = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='entitlement'"
@@ -82,6 +109,7 @@ def _drop_legacy_entitlement_if_needed(conn: sqlite3.Connection) -> None:
     }
     if columns != _EXPECTED_COLUMNS:
         conn.execute("DROP TABLE entitlement")
+        conn.execute("DROP TABLE IF EXISTS entitlement_rebind")
 
 
 def _add_user_id_column_if_needed(conn: sqlite3.Connection) -> None:
@@ -142,6 +170,19 @@ def _add_environment_column_if_needed(conn: sqlite3.Connection) -> None:
                 raise
 
 
+# rebind() 返回给调用方的键:响应字段 + current_hash。current_hash **不是**响应字段
+# (接口日志里作 from hash 用),构造 RebindItemResult 时靠 pydantic 默认的 extra='ignore'
+# 丢掉——改响应模型时不要把 extra 设成 'forbid',或在这里先 pop 掉。
+_REBIND_PUBLIC_KEYS = (
+    "transaction_id", "module", "status", "current_hash",
+    "to_hash", "rebound_at", "reverted_at")
+
+
+def _public(result: dict[str, Any]) -> dict[str, Any]:
+    """去掉事务内落库用的中间值(下划线开头的键,如 _from_hash),只留上面列的键。"""
+    return {k: result[k] for k in _REBIND_PUBLIC_KEYS}
+
+
 class EntitlementStore:
     """Entitlement 表 CRUD + active 查询。
 
@@ -176,6 +217,7 @@ class EntitlementStore:
             _add_environment_column_if_needed(conn)  # TASK-02:同上,先加 environment
             _drop_legacy_entitlement_if_needed(conn)
             conn.execute(CREATE_TABLE_SQL)
+            conn.execute(CREATE_TABLE_REBIND_SQL)
             conn.execute(CREATE_INDEX_LOOKUP_SQL)
             conn.execute(CREATE_INDEX_USER_SQL)
             conn.execute(CREATE_INDEX_USER_ID_SQL)
@@ -363,6 +405,171 @@ class EntitlementStore:
                 (user_id,),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def rebind(
+        self, items: list[dict[str, str]], *, dry_run: bool,
+        owner: RebindOwner, now_iso: str,
+    ) -> list[dict[str, Any]]:
+        """权益改绑:批量、全有或全无(TASK-32.4;判定规则见 app/entitlement/rebind.py)。
+
+        整批在**一个事务**里完成:`BEGIN IMMEDIATE` 取写锁后重新判定每一项(不信任
+        调用方此前读到的状态),全部可提交才写;有任何一项不可提交,整批不写。
+        dry_run=True 只判定不写。
+
+        Args:
+            items: [{transaction_id, module, target_hash}];target_hash 是服务端按新
+                出生信息算出的目标盘 hash,不是客户端给的
+            dry_run: True = 只返回状态
+            owner: 请求方身份(本人核对与 target_entitled 查询都用它)
+            now_iso: ISO 8601 UTC,写 rebound_at / reverted_at
+
+        Returns:
+            每项一个 dict(顺序同 items):{transaction_id, module, status, current_hash,
+            to_hash, rebound_at, reverted_at}。status 为提交后的状态(可提交项都是 rebound);
+            dry_run 时为判定出的状态。调用方据「是否有不可提交项」决定 409。
+
+        Raises:
+            sqlite3.Error: 读写失败(不吞,事务回滚)
+        """
+        conn = sqlite3.connect(self._db_path, timeout=5.0, isolation_level=None)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                results = [
+                    self._rebind_evaluate(conn, item, owner) for item in items]
+                committable = all(r["status"] in COMMITTABLE for r in results)
+                if committable and not dry_run:
+                    for item, result in zip(items, results):
+                        self._rebind_apply(conn, item, result, now_iso)
+                elif not dry_run:
+                    # 有不可提交项:整批不写。事务里还没写过任何东西,ROLLBACK
+                    # 只是为了释放写锁
+                    self._rollback(conn)
+                    return [_public(r) for r in results]
+                conn.execute("COMMIT")
+            except BaseException:
+                self._rollback(conn)
+                raise
+            return [_public(r) for r in results]
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _rollback(conn: sqlite3.Connection) -> None:
+        """回滚并释放写锁;回滚本身不可用时保留并上抛**原始**异常。
+
+        SQLITE_FULL / IOERR / NOMEM 等错误会让 SQLite 自动回滚事务,此时再 ROLLBACK
+        会抛 "cannot rollback - no transaction is active"——不能让它盖掉真正的原因
+        (口径同 app/auth/account_deletion.py 的异常分支)。
+        """
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error as e:
+            logger.warning(
+                "entitlement.rebind.rollback_unavailable(无活动事务,保留原始异常) "
+                "error=%r", e)
+
+    def _rebind_evaluate(
+        self, conn: sqlite3.Connection, item: dict[str, str], owner: RebindOwner,
+    ) -> dict[str, Any]:
+        """事务内判定一项(只读)。"""
+        tid, module, target = (
+            item["transaction_id"], item["module"], item["target_hash"])
+        row = conn.execute(
+            "SELECT transaction_id, content_hash, module, user_local_id, "
+            "       user_id, is_active FROM entitlement WHERE transaction_id=?",
+            (tid,),
+        ).fetchone()
+        rebind_row = conn.execute(
+            "SELECT transaction_id, from_hash, to_hash, rebound_at, reverted_at "
+            "FROM entitlement_rebind WHERE transaction_id=?",
+            (tid,),
+        ).fetchone()
+        status = evaluate_status(
+            row=dict(row) if row is not None else None,
+            rebind_row=dict(rebind_row) if rebind_row is not None else None,
+            module=module, target_hash=target, owner=owner,
+            target_has_other_entitlement=lambda: self._has_other_active(
+                conn, target, module, tid, owner),
+        )
+        return {
+            "transaction_id": tid, "module": module, "status": status,
+            "to_hash": target,
+            "rebound_at": rebind_row["rebound_at"] if rebind_row is not None else None,
+            "reverted_at": rebind_row["reverted_at"] if rebind_row is not None else None,
+            # 判定时权益行绑的盘:落库时作 WHERE 条件,接口日志里作 from hash
+            "current_hash": row["content_hash"] if row is not None else None,
+            "_from_hash": rebind_row["from_hash"] if rebind_row is not None else None,
+        }
+
+    def _has_other_active(
+        self, conn: sqlite3.Connection, content_hash: str, module: str,
+        transaction_id: str, owner: RebindOwner,
+    ) -> bool:
+        """请求方在 (content_hash, module) 上是否有本交易以外的有效权益。
+
+        身份口径同 get_active / redeem:登录用户按 user_id 或 user_local_id,匿名只按
+        user_local_id(不让匿名请求靠 user_id IS NULL 命中他人的行)。
+        """
+        row = conn.execute(
+            "SELECT 1 FROM entitlement "
+            "WHERE content_hash=? AND module=? AND is_active=1 "
+            "  AND transaction_id != ? "
+            "  AND (user_local_id=? OR (? IS NOT NULL AND user_id=?)) LIMIT 1",
+            (content_hash, module, transaction_id,
+             owner.user_local_id, owner.user_id, owner.user_id),
+        ).fetchone()
+        return row is not None
+
+    def _rebind_apply(
+        self, conn: sqlite3.Connection, item: dict[str, str],
+        result: dict[str, Any], now_iso: str,
+    ) -> None:
+        """事务内落一项的改动。影响行数不是 1 = 状态在判定后变了,抛错回滚整批。
+
+        Raises:
+            RebindConflictError: 并发改绑 / 退款让「判定时的状态」不再成立
+        """
+        tid = item["transaction_id"]
+        status = result["status"]
+        if status == REBOUND:
+            return  # 幂等重试:已经是目标状态,不写
+        if status == MOVABLE:
+            moved = conn.execute(
+                "UPDATE entitlement SET content_hash=? "
+                "WHERE transaction_id=? AND content_hash=? AND is_active=1",
+                (item["target_hash"], tid, result["current_hash"]),
+            ).rowcount
+            if moved != 1:
+                raise RebindConflictError(
+                    f"交易 {tid} 的绑定在判定后发生变化,整批未写入")
+            conn.execute(
+                "INSERT INTO entitlement_rebind "
+                "(transaction_id, from_hash, to_hash, rebound_at) VALUES (?, ?, ?, ?)",
+                (tid, result["current_hash"], item["target_hash"], now_iso),
+            )
+            result["rebound_at"] = now_iso
+        elif status == REVERTIBLE:
+            # 改回:权益行从「首次转移的目标」(即当前绑定)改回最初绑定的盘,
+            # 并把改绑记录标记为已改回(整笔此后冻结)
+            reverted = conn.execute(
+                "UPDATE entitlement SET content_hash=? "
+                "WHERE transaction_id=? AND content_hash=? AND is_active=1",
+                (result["_from_hash"], tid, result["current_hash"]),
+            ).rowcount
+            frozen = conn.execute(
+                "UPDATE entitlement_rebind SET reverted_at=? "
+                "WHERE transaction_id=? AND reverted_at IS NULL",
+                (now_iso, tid),
+            ).rowcount
+            if reverted != 1 or frozen != 1:
+                raise RebindConflictError(
+                    f"交易 {tid} 的改回在判定后发生变化,整批未写入")
+            result["reverted_at"] = now_iso
+        else:  # pragma: no cover - 调用方已按 COMMITTABLE 过滤
+            raise RebindConflictError(f"交易 {tid} 的状态 {status} 不可提交")
+        result["status"] = REBOUND
 
     def backfill_user_id_by_local_id(
         self, *, user_id: str, user_local_id: str,

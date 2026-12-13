@@ -245,7 +245,7 @@ def enrich_v1_chart_ten_gods(chart_json: str) -> str:
     已有**不等值** ten_god 显式抛 ValueError(该值按契约只可能来自服务端
     build_v1_chart,不等 = 表与 schema 漂移,代码 bug 不静默)。
 
-    脏数据语义(chart 由服务端 build_v1_chart_mirror 产出,正常不含任意内容;
+    脏数据语义(chart 由服务端 build_v1_chart 产出,正常不含任意内容;
     evalkit / 旧缓存行等旁路输入仍按下列口径防御):
     - chart 非合法 JSON → json.JSONDecodeError 原样上抛;顶层非对象 →
       原样返回(调用方按渲染失败处理:zh 由 validate/render 报错,en 由

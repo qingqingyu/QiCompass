@@ -148,6 +148,34 @@ final class ChartSnapshotStore {
         return date
     }
 
+    /// 删除一张**未被引用**的存档(TASK-32.8:用户在改绑确认框点了取消,丢弃这次新排的盘)。
+    ///
+    /// 只在「没有任何东西引用它」时删:有关联(`UserSnapshotLink`)、被合盘快照当作 A / B 盘、
+    /// 有章节解读或每日快照 → 不删并返回 false(这些引用各有归属,不在这里级联删)。
+    /// 快照本就不存在 → false(幂等)。SwiftData 错误显式上抛。
+    func deleteIfUnreferenced(
+        contentHash: String,
+        linkStore: UserSnapshotLinkStore,
+        interpretStore: InterpretationCacheStore,
+        dailyStore: DailyFortuneSnapshotStore,
+        compatibilityStore: CompatibilitySnapshotStore
+    ) throws -> Bool {
+        guard try get(contentHash: contentHash) != nil else { return false }
+        if try linkStore.findAlias(snapshotHash: contentHash) != nil { return false }
+        if try interpretStore.count(contentHash: contentHash) > 0 { return false }
+        if try dailyStore.count(chartHash: contentHash) > 0 { return false }
+        if try compatibilityStore.count(referencing: contentHash) > 0 { return false }
+        let hash = contentHash
+        let rows = try context.fetch(FetchDescriptor<ChartSnapshot>(
+            predicate: #Predicate { $0.contentHash == hash }))
+        for row in rows { context.delete(row) }
+        try context.save()
+        AppLogger.persistence.info(
+            "op=chartSnapshot.deleteIfUnreferenced hash=\(hash, privacy: .public) deleted=\(rows.count)"
+        )
+        return !rows.isEmpty
+    }
+
     /// 出生信息不可用(快照不存在 / 老快照缺 archived_birth_datetime / 时区不可
     /// 解析):只能重新排盘。UserFacingError 映射到「请重新排盘后继续」态。
     enum BirthRequestError: Error {
@@ -163,6 +191,22 @@ final class ChartSnapshotStore {
         guard let snapshot = try get(contentHash: contentHash) else { return nil }
         let response = try decodeResponse(from: snapshot)
         return Self.rebuiltBirthRequest(snapshot: snapshot, response: response)
+    }
+
+    /// 快照 payload 里服务端给的出生时刻 UTC 偏移(秒,D2 / TASK-32.7)。合盘 B 盘
+    /// 「对方在名单里已有解析出的盘」时用它回传。快照不存在 / payload 解码失败 → nil
+    /// (失败记日志:调用方退回首次排盘口径,不带偏移;偏移与当时 tzdata 不同的话后端
+    /// 会按 BIRTH_HASH_MISMATCH 拒绝,不会静默排成别的盘)。
+    func utcOffsetSeconds(contentHash: String) -> Int? {
+        do {
+            guard let snapshot = try get(contentHash: contentHash) else { return nil }
+            return try decodeResponse(from: snapshot).utcOffsetSeconds
+        } catch {
+            AppLogger.persistence.error(
+                "op=chartSnapshot.utcOffsetSeconds decode_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            return nil
+        }
     }
 
     /// decode payload 回 BaziResponse(用于从快照重建 UI)。
@@ -229,7 +273,10 @@ final class ChartSnapshotStore {
             geonameId: response.archivedGeonameId,
             ziHourRule: snapshot.ziHourRule,
             hourKnown: response.isHourKnown,
-            lateNight: response.lateNight
+            lateNight: response.lateNight,
+            // D2:偏移只来自服务端的排盘响应(payload 原样存档),这里原样回传——
+            // 同一张盘的 hash 与命盘不再随服务端 tzdata 修订而变
+            utcOffsetSeconds: response.utcOffsetSeconds
         )
     }
 }

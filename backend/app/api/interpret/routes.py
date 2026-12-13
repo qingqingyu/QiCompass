@@ -22,6 +22,8 @@ from ...ai.router import resolve_ai_client
 from ...ai.singleflight import SingleflightCoalescer
 from ...auth.dependencies import get_current_user_id
 from ...config import AI_MAX_OUTPUT_TOKENS, resolve_temperature
+from ...core.client_ip import normalize_client_ip
+from ..rate_limit import rate_limit_strict
 from ...engine.term_translations import build_translation_term_pairs
 from ...errors import (
     AIProviderError, InterpretationCacheError, InvalidInputError, StaleSourceError,
@@ -45,7 +47,7 @@ from .prompt_prep import _prepare_prompt_and_key
 from .server_context import resolve_server_context, verify_server_translation_source
 from .quota import (
     _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES, _enforce_daily_quota,
-    _normalize_client_ip, _paid_bucket_owner, _quota_exhausted, _quota_tier, _raise_quota_exceeded,
+    _paid_bucket_owner, _quota_exhausted, _quota_tier, _raise_quota_exceeded,
     _refund_daily_quota, _require_entitlement,
 )
 
@@ -55,7 +57,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.post("/api/interpret", response_model=InterpretResponse)
+@router.post("/api/interpret", response_model=InterpretResponse,
+             dependencies=[rate_limit_strict])  # TASK-32.6 限流
 async def interpret(
     req: InterpretRequest,
     request: Request,
@@ -314,7 +317,8 @@ def _render_translate_prompt(
     return f"{prompt}{source_interpretation}\n===== 原文结束 ====="
 
 
-@router.post("/api/interpret/translate", response_model=InterpretResponse)
+@router.post("/api/interpret/translate", response_model=InterpretResponse,
+             dependencies=[rate_limit_strict])  # TASK-32.6 限流
 async def interpret_translate(
     req: TranslateRequest,
     request: Request,
@@ -705,7 +709,7 @@ async def chapter_feedback(
     # IP 归一化(对齐 _free_quota_bucket / daily_ask):幂等键与 IP 日限都以 client_ip
     # 为键,不归一化 = IPv6 在 /64 内换址即绕过同章幂等(灌假反馈污染版本/模型对比)
     # 且日限失效;::ffff: 映射形态与裸 IPv4 也须收敛为同一键。
-    client_ip = _normalize_client_ip(
+    client_ip = normalize_client_ip(
         request.client.host if request.client else "unknown")
     start = time.perf_counter()
     try:

@@ -193,7 +193,22 @@
 		AA5500000000000000000001 /* UserSnapshotLinkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5500000000000000000002 /* UserSnapshotLinkStore.swift */; };
 		AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000002 /* MarkdownSanitizer.swift */; };
 		AA5600000000000000000012 /* ServerTextLimit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000011 /* ServerTextLimit.swift */; };
+		AA5600000000000000000400 /* EntitlementRebindService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000401 /* EntitlementRebindService.swift */; };
+		AA5600000000000000000402 /* BirthEditJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000403 /* BirthEditJournal.swift */; };
+		AA5600000000000000000404 /* RebindConfirmationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000405 /* RebindConfirmationModel.swift */; };
+		AA5600000000000000000406 /* RebindConfirmSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000407 /* RebindConfirmSheet.swift */; };
+		AA5600000000000000000408 /* EditBirthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000409 /* EditBirthViewModel.swift */; };
+		AA560000000000000000030b /* EditBirthSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000030a /* EditBirthSheet.swift */; };
+		AA560000000000000000030d /* PartnerEditRebind.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000030c /* PartnerEditRebind.swift */; };
+		AA560000000000000000040a /* ChartReplacementOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000040b /* ChartReplacementOutbox.swift */; };
+		AA560000000000000000040c /* ChartReplacementService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000040d /* ChartReplacementService.swift */; };
 		AA5600000000000000000022 /* Shared/ServerTextLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */; };
+		AA5600000000000000000101 /* Shared/EntitlementRebindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */; };
+		AA5600000000000000000103 /* Shared/BirthEditFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */; };
+		AA5600000000000000000105 /* Compatibility/PartnerEditRebindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */; };
+		AA560000000000000000040e /* Shared/ChartReplacementTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000040f /* Shared/ChartReplacementTestDoubles.swift */; };
+		AA5600000000000000000410 /* Shared/BirthOffsetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000411 /* Shared/BirthOffsetTests.swift */; };
+		AA5600000000000000000412 /* Shared/ChartReplacementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000413 /* Shared/ChartReplacementTests.swift */; };
 		AC13473A98FFEBD13695E504 /* ElementColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B14E9FA1316D589ABA9845 /* ElementColors.swift */; };
 		AF59C09168664E0CB00F1C99 /* ZodiacRevealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619ABB04451C4F04AF97A80F /* ZodiacRevealView.swift */; };
 		AFD648598ECEA58C6C8A8C8B /* DeepAnalysisOrchestrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64414BC9B04112663B97EE16 /* DeepAnalysisOrchestrator.swift */; };
@@ -414,7 +429,22 @@
 		AA5500000000000000000002 /* UserSnapshotLinkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UserSnapshotLinkStore.swift; path = QiCompass/Services/UserSnapshotLinkStore.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000002 /* MarkdownSanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkdownSanitizer.swift; path = QiCompass/Shared/MarkdownSanitizer.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000011 /* ServerTextLimit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ServerTextLimit.swift; path = QiCompass/Shared/ServerTextLimit.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000401 /* EntitlementRebindService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntitlementRebindService.swift; path = QiCompass/Services/EntitlementRebindService.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000403 /* BirthEditJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthEditJournal.swift; path = QiCompass/Services/BirthEditJournal.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000405 /* RebindConfirmationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RebindConfirmationModel.swift; path = QiCompass/Shared/RebindConfirmationModel.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000407 /* RebindConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RebindConfirmSheet.swift; path = QiCompass/Shared/RebindConfirmSheet.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000409 /* EditBirthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EditBirthViewModel.swift; path = QiCompass/Features/Profile/EditBirthViewModel.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000000030a /* EditBirthSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EditBirthSheet.swift; path = QiCompass/Features/Profile/EditBirthSheet.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000000030c /* PartnerEditRebind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PartnerEditRebind.swift; path = QiCompass/Features/Compatibility/PartnerEditRebind.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000000040b /* ChartReplacementOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChartReplacementOutbox.swift; path = QiCompass/Services/ChartReplacementOutbox.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000000040d /* ChartReplacementService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChartReplacementService.swift; path = QiCompass/Services/ChartReplacementService.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ServerTextLimitTests.swift; sourceTree = "<group>"; };
+		AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/EntitlementRebindTests.swift; sourceTree = "<group>"; };
+		AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/BirthEditFlowTests.swift; sourceTree = "<group>"; };
+		AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PartnerEditRebindTests.swift; sourceTree = "<group>"; };
+		AA560000000000000000040f /* Shared/ChartReplacementTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ChartReplacementTestDoubles.swift; sourceTree = "<group>"; };
+		AA5600000000000000000411 /* Shared/BirthOffsetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/BirthOffsetTests.swift; sourceTree = "<group>"; };
+		AA5600000000000000000413 /* Shared/ChartReplacementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ChartReplacementTests.swift; sourceTree = "<group>"; };
 		B1RTH2C0NF1RM0000 /* BirthInfoConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthInfoConfirmSheet.swift; path = QiCompass/Features/Onboarding/BirthInfoConfirmSheet.swift; sourceTree = SOURCE_ROOT; };
 		D91C4716AE1411C309FEBE65 /* ShenshaChips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShenshaChips.swift; path = QiCompass/Features/DeepAnalysis/ShenshaChips.swift; sourceTree = SOURCE_ROOT; };
 		F5DE2EFE3006596F0089996B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = QiCompass/Features/Onboarding/OnboardingView.swift; sourceTree = SOURCE_ROOT; };
@@ -490,6 +520,15 @@
 				18B14E9FA1316D589ABA9845 /* ElementColors.swift */,
 				AA5600000000000000000002 /* MarkdownSanitizer.swift */,
 				AA5600000000000000000011 /* ServerTextLimit.swift */,
+				AA5600000000000000000401 /* EntitlementRebindService.swift */,
+				AA5600000000000000000403 /* BirthEditJournal.swift */,
+				AA5600000000000000000405 /* RebindConfirmationModel.swift */,
+				AA5600000000000000000407 /* RebindConfirmSheet.swift */,
+				AA5600000000000000000409 /* EditBirthViewModel.swift */,
+				AA560000000000000000030a /* EditBirthSheet.swift */,
+				AA560000000000000000030c /* PartnerEditRebind.swift */,
+				AA560000000000000000040b /* ChartReplacementOutbox.swift */,
+				AA560000000000000000040d /* ChartReplacementService.swift */,
 				58F34390B983BDE0003B56E8 /* DeepAnalysisViewModel.swift */,
 				643A486D97B60329C7050463 /* BirthFormView.swift */,
 				7C2700000000000000000001 /* CitySearchEngine.swift */,
@@ -757,6 +796,12 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				85131499CCA149BB7EE5C179 /* Shared/DeleteReauthDecisionTests.swift */,
 				92102EE2EC18780B685AA5CD /* Shared/AccountDeleteLocalDeactivationTests.swift */,
 				AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */,
+				AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */,
+				AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */,
+				AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */,
+				AA560000000000000000040f /* Shared/ChartReplacementTestDoubles.swift */,
+				AA5600000000000000000411 /* Shared/BirthOffsetTests.swift */,
+				AA5600000000000000000413 /* Shared/ChartReplacementTests.swift */,
 				9C4F1A2B3C5D7E9F0A1B2C3D /* Shared/AppLanguageTests.swift */,
 				A11000000000000000000011 /* Paywall/PaywallHourUnknownGateTests.swift */,
 				A11000000000000000000016 /* Paywall/PaywallContractStepTests.swift */,
@@ -934,6 +979,15 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AC13473A98FFEBD13695E504 /* ElementColors.swift in Sources */,
 				AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */,
 				AA5600000000000000000012 /* ServerTextLimit.swift in Sources */,
+				AA5600000000000000000400 /* EntitlementRebindService.swift in Sources */,
+				AA5600000000000000000402 /* BirthEditJournal.swift in Sources */,
+				AA5600000000000000000404 /* RebindConfirmationModel.swift in Sources */,
+				AA5600000000000000000406 /* RebindConfirmSheet.swift in Sources */,
+				AA5600000000000000000408 /* EditBirthViewModel.swift in Sources */,
+				AA560000000000000000030b /* EditBirthSheet.swift in Sources */,
+				AA560000000000000000030d /* PartnerEditRebind.swift in Sources */,
+				AA560000000000000000040a /* ChartReplacementOutbox.swift in Sources */,
+				AA560000000000000000040c /* ChartReplacementService.swift in Sources */,
 				A9B245DDB05C779E1238547A /* DeepAnalysisViewModel.swift in Sources */,
 				1BFE422382557948367ACDEF /* BirthFormView.swift in Sources */,
 				7C1700000000000000000001 /* CitySearchEngine.swift in Sources */,
@@ -1077,6 +1131,12 @@ A0000000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				D0104374C5B41442E17BBC59 /* Shared/DeleteReauthDecisionTests.swift in Sources */,
 				8AE8C0B9D496FF55EC3A1388 /* Shared/AccountDeleteLocalDeactivationTests.swift in Sources */,
 				AA5600000000000000000022 /* Shared/ServerTextLimitTests.swift in Sources */,
+				AA5600000000000000000101 /* Shared/EntitlementRebindTests.swift in Sources */,
+				AA5600000000000000000103 /* Shared/BirthEditFlowTests.swift in Sources */,
+				AA5600000000000000000105 /* Compatibility/PartnerEditRebindTests.swift in Sources */,
+				AA560000000000000000040e /* Shared/ChartReplacementTestDoubles.swift in Sources */,
+				AA5600000000000000000410 /* Shared/BirthOffsetTests.swift in Sources */,
+				AA5600000000000000000412 /* Shared/ChartReplacementTests.swift in Sources */,
 				9C4F1A2B3C5D7E9F0A1B2C3E /* Shared/AppLanguageTests.swift in Sources */,
 				A00000000000000000000021 /* Shared/ZodiacRevealTests.swift in Sources */,
 				A00000000000000000000011 /* Paywall/PaywallHourUnknownGateTests.swift in Sources */,

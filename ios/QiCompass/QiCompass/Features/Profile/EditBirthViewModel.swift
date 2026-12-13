@@ -1,0 +1,593 @@
+import Foundation
+import SwiftUI
+
+// MARK: - 错误
+
+/// 「修改出生信息」链路错误。errorDescription = 用户可见人话;hash 等细节留在
+/// associated value,由调用点记日志。
+enum EditBirthError: Error, LocalizedError {
+    /// 当前盘的存档缺失 / payload 损坏(入口不该打开)。
+    case snapshotMissing(contentHash: String)
+    /// 存档缺出生信息原料(早于 archived_birth_datetime 的老快照)——表单预填不了。
+    case birthInfoUnavailable(contentHash: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .snapshotMissing, .birthInfoUnavailable:
+            return L10n.EditBirth.errorPrepare
+        }
+    }
+}
+
+// MARK: - 换盘收尾(VM 与启动重放共用)
+
+/// 换盘的本机收尾(TASK-32.8):权益记录改到新盘 → 替换本机命盘(TASK-32.7 共用例程:
+/// 关联 / 名单 / M4·M5 输入 remap / 删旧解读)→ 通知持有旧盘的页面 → 上报云端。
+/// 前两步任一失败 throw(调用方重试,幂等);上报在后台(失败进待上报队列)。
+@MainActor
+enum BirthEditCompletion {
+    static func finish(
+        oldHash: String,
+        newHash: String,
+        alias: String?,
+        results: [EntitlementRebindItemResult],
+        rebind: EntitlementRebindService,
+        replacement: any ChartReplacementReporting
+    ) async throws {
+        try rebind.applyLocalHashes(results)
+        try replacement.chartReplacement.replaceLocally(
+            oldHash: oldHash, newHash: newHash, alias: alias)
+        ChartReplacementNotifier.postReplaced(oldHash: oldHash, newHash: newHash)
+        // hash 先取成值再进 Task:不在后台任务里碰 SwiftData 模型实例
+        Task {
+            await replacement.reportReplacement(oldHash: oldHash, newHash: newHash)
+        }
+    }
+}
+
+// MARK: - ViewModel
+
+/// 「修改出生信息」sheet 的 VM(TASK-32.8)。
+///
+/// 表单复用排盘表单(`DeepAnalysisViewModel` 的字段 / `validateForm` / `buildRequest`),预填
+/// 当前盘的存档出生信息。提交流程:
+/// 1. 按首次排盘(不带偏移)重排新盘并落档
+/// 2. 新旧 hash 相同(只改了地名之类)→ 更新存档,结束
+/// 3. 不同 → 收集受影响的购买(登录用户先从服务端刷新权益)→ 预检 → 确认框
+///    (`RebindConfirmationModel` / `RebindConfirmSheet`)
+/// 4. 确认 → 提交改绑 → 本机收尾(`BirthEditCompletion`);取消 → 不做任何改动,
+///    丢弃这次新排的盘
+///
+/// 待完成记录:改绑请求发出之前写 `BirthEditJournal`,本机收尾完成后删除——App 在两步
+/// 之间被杀,下次启动由 `EditBirthRecovery` 重放。
+@Observable
+@MainActor
+final class EditBirthViewModel {
+
+    enum Phase: Equatable {
+        case idle
+        case submitting
+        case failed(String)
+    }
+
+    /// 当前盘 hash。
+    let oldHash: String
+    /// 当前盘的 link 别名(nil = 无 link:新盘同样不建)。
+    let oldAlias: String?
+    /// 表单(复用排盘表单的字段与校验)。
+    let form: DeepAnalysisViewModel
+
+    private(set) var phase: Phase = .idle
+    /// 非 nil = 确认框在等用户(`RebindConfirmSheet` 挂它)。
+    private(set) var confirmation: RebindConfirmationModel?
+
+    private let apiClient: APIClient
+    private let orchestrator: DeepAnalysisOrchestrator
+    private let entitlementStore: EntitlementStore
+    private let chartStore: ChartSnapshotStore
+    private let linkStore: UserSnapshotLinkStore
+    private let interpretStore: InterpretationCacheStore
+    private let dailyStore: DailyFortuneSnapshotStore
+    private let compatibilityStore: CompatibilitySnapshotStore
+    private let replacement: any ChartReplacementReporting
+    private let rebind: EntitlementRebindService
+    private let auth: any SyncAuthentication
+    private let defaults: UserDefaults
+
+    /// 这次新排出来的盘与它的请求(请求带服务端回的偏移,是改绑的目标)。
+    private var newChart: BaziResponse?
+    private var newRequest: BaziCalculateRequest?
+
+    /// 「新盘与旧盘相同」回调(sheet 直接关闭,不弹确认框)。
+    var onUnchanged: (() -> Void)?
+    /// 换盘完成回调(确认框已收起;宿主关 sheet、回到新盘)。
+    var onReplaced: (() -> Void)?
+
+    private init(
+        oldHash: String,
+        oldAlias: String?,
+        form: DeepAnalysisViewModel,
+        apiClient: APIClient,
+        orchestrator: DeepAnalysisOrchestrator,
+        entitlementStore: EntitlementStore,
+        chartStore: ChartSnapshotStore,
+        linkStore: UserSnapshotLinkStore,
+        interpretStore: InterpretationCacheStore,
+        dailyStore: DailyFortuneSnapshotStore,
+        compatibilityStore: CompatibilitySnapshotStore,
+        replacement: any ChartReplacementReporting,
+        rebind: EntitlementRebindService,
+        auth: any SyncAuthentication,
+        defaults: UserDefaults
+    ) {
+        self.oldHash = oldHash
+        self.oldAlias = oldAlias
+        self.form = form
+        self.apiClient = apiClient
+        self.orchestrator = orchestrator
+        self.entitlementStore = entitlementStore
+        self.chartStore = chartStore
+        self.linkStore = linkStore
+        self.interpretStore = interpretStore
+        self.dailyStore = dailyStore
+        self.compatibilityStore = compatibilityStore
+        self.replacement = replacement
+        self.rebind = rebind
+        self.auth = auth
+        self.defaults = defaults
+    }
+
+    /// 按当前盘装配:存档缺失 / 缺出生信息原料 → 显式 throw(宿主人话报错,不开空表单)。
+    /// - `cityLookup`:按 geonameId 查城市库记录(预填 出生地,让表单显示与当初一致);
+    ///   查不到时用存档字段拼一条等价记录,请求字段不变。
+    static func make(
+        snapshotHash: String,
+        apiClient: APIClient,
+        orchestrator: DeepAnalysisOrchestrator,
+        entitlementStore: EntitlementStore,
+        chartStore: ChartSnapshotStore,
+        linkStore: UserSnapshotLinkStore,
+        interpretStore: InterpretationCacheStore,
+        dailyStore: DailyFortuneSnapshotStore,
+        compatibilityStore: CompatibilitySnapshotStore,
+        replacement: any ChartReplacementReporting,
+        rebind: EntitlementRebindService,
+        auth: any SyncAuthentication,
+        defaults: UserDefaults = .standard,
+        cityLookup: (Int) throws -> CityRecord? = EditBirthViewModel.lookupCity
+    ) throws -> EditBirthViewModel {
+        guard try chartStore.get(contentHash: snapshotHash) != nil else {
+            throw EditBirthError.snapshotMissing(contentHash: snapshotHash)
+        }
+        guard let request = try chartStore.birthRequest(contentHash: snapshotHash) else {
+            throw EditBirthError.birthInfoUnavailable(contentHash: snapshotHash)
+        }
+        let alias = try linkStore.findAlias(snapshotHash: snapshotHash)
+        let form = DeepAnalysisViewModel(
+            orchestrator: orchestrator, entitlementStore: entitlementStore)
+        try Self.seed(form: form, from: request, alias: alias ?? L10n.BirthForm.aliasDefault,
+                      contentHash: snapshotHash, cityLookup: cityLookup)
+        return EditBirthViewModel(
+            oldHash: snapshotHash, oldAlias: alias, form: form,
+            apiClient: apiClient, orchestrator: orchestrator,
+            entitlementStore: entitlementStore, chartStore: chartStore, linkStore: linkStore,
+            interpretStore: interpretStore, dailyStore: dailyStore,
+            compatibilityStore: compatibilityStore, replacement: replacement,
+            rebind: rebind, auth: auth, defaults: defaults)
+    }
+
+    /// 城市库默认查法:库读不了(集成环境缺 db)时退回存档字段拼的记录,不阻断打开表单。
+    static func lookupCity(_ geonameId: Int) throws -> CityRecord? {
+        try CitySearchEngine().records(ids: [geonameId]).first
+    }
+
+    /// 把存档的出生信息填进表单(表单未改动时 `buildRequest()` 与存档请求逐字段相同)。
+    /// 存档钟面 / 时区解析不出属数据损坏 → throw(不静默留一张空表单让用户重填:
+    /// 那会把「读不出生日」伪装成「用户没选」)。
+    static func seed(
+        form: DeepAnalysisViewModel,
+        from request: BaziCalculateRequest,
+        alias: String,
+        contentHash: String,
+        cityLookup: (Int) throws -> CityRecord?
+    ) throws {
+        form.gender = request.gender
+        form.ziHourRule = request.ziHourRule
+        form.alias = alias
+        form.hourKnown = request.hourKnown
+        form.lateNightChoice = request.hourKnown ? nil : Self.lateNightChoice(from: request.lateNight)
+        form.birthTimePicked = request.hourKnown
+        form.selectedPlace = archivedPlace(from: request, cityLookup: cityLookup)
+
+        guard let birthTimeZone = TimeZone(identifier: request.timezone) else {
+            AppLogger.persistence.error(
+                "op=editBirth.seed timezone_unparsable tz=\(request.timezone, privacy: .public)"
+            )
+            throw EditBirthError.birthInfoUnavailable(contentHash: contentHash)
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = birthTimeZone
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        formatter.timeZone = calendar.timeZone
+        // archived_birth_datetime 是 upsert 时注入的裸钟面(S02 契约,固定 19 字符)
+        guard let instant = formatter.date(from: request.birthDatetime) else {
+            AppLogger.persistence.error(
+                "op=editBirth.seed wall_clock_unparsable raw=\(request.birthDatetime, privacy: .public) tz=\(request.timezone, privacy: .public)"
+            )
+            throw EditBirthError.birthInfoUnavailable(contentHash: contentHash)
+        }
+        let day = calendar.dateComponents([.year, .month, .day], from: instant)
+        form.birthDate = calendar.date(from: day)
+        form.birthTime = instant  // 只取钟面时分
+    }
+
+    /// 出生地回填:有 geonameId → 城市库记录(库查不到用存档字段拼等价记录,请求不变);
+    /// 没有 → 自定义地点。
+    static func archivedPlace(
+        from request: BaziCalculateRequest, cityLookup: (Int) throws -> CityRecord?
+    ) -> PlaceSelection {
+        guard let geonameId = request.geonameId else {
+            return .custom(longitude: request.longitude, timezone: request.timezone)
+        }
+        do {
+            if let record = try cityLookup(geonameId) { return .city(record) }
+        } catch {
+            AppLogger.persistence.error(
+                "op=editBirth.seed city_lookup_failed geoname_id=\(geonameId) error=\(String(describing: error), privacy: .public) — 用存档字段拼城市记录"
+            )
+        }
+        return .city(CityRecord(
+            geonameId: geonameId, name: request.placeName ?? "", nameZh: nil,
+            countryCode: "", admin1Name: nil, countryNameZh: "",
+            latitude: request.latitude ?? 0, longitude: request.longitude,
+            timezone: request.timezone, population: 0, isCN: false))
+    }
+
+    /// late_night 三态回填:是 → yes / 否 → no / 不确定或未答 → unsure。
+    static func lateNightChoice(from lateNight: Bool?) -> LateNightChoice {
+        switch lateNight {
+        case .some(true): return .yes
+        case .some(false): return .no
+        case .none: return .unsure
+        }
+    }
+
+    // MARK: - 提交
+
+    /// 表单提交:校验 → 重排新盘 → 同盘直接结束 / 换盘进确认框。
+    func submit() async {
+        let errors = form.validateForm()
+        guard errors.isEmpty else {
+            form.state = .formInvalid(errors)
+            return
+        }
+        form.state = .empty
+        let request: BaziCalculateRequest
+        do {
+            request = try form.buildRequest()  // 首次排盘:不带偏移
+        } catch {
+            AppLogger.app.error(
+                "op=editBirth.buildRequest failed error=\(String(describing: error), privacy: .public)"
+            )
+            phase = .failed(L10n.EditBirth.errorSubmit)
+            return
+        }
+        phase = .submitting
+        let response: BaziResponse
+        do {
+            response = try await orchestrator.runAddHourRecalculation(request: request)
+        } catch {
+            AppLogger.app.error(
+                "op=editBirth.calculate failed oldHash=\(self.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            phase = .failed(L10n.EditBirth.errorSubmit)
+            return
+        }
+        if response.contentHash == oldHash {
+            // 只改了不参与 hash 的字段(地名等):存档已刷新,购买与解读都不用动
+            AppLogger.app.info("op=editBirth.submit unchanged hash=\(self.oldHash.prefix(8), privacy: .public)")
+            phase = .idle
+            onUnchanged?()
+            return
+        }
+        // 登录用户先从服务端刷新权益列表(别处设备上的购买 / 退款状态)
+        if auth.isLoggedIn {
+            await entitlementStore.synchronizeFromBackend(apiClient: apiClient)
+        }
+        var target = request
+        target.utcOffsetSeconds = response.utcOffsetSeconds
+        let purchases: [AffectedPurchase]
+        do {
+            purchases = try rebind.affectedByChartChange(oldHash: oldHash, newRequest: target)
+        } catch {
+            AppLogger.persistence.error(
+                "op=editBirth.collect failed oldHash=\(self.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            // 流程没走到确认框:这次新排的盘没人接手,按取消同款丢掉(不留孤儿存档)
+            discard(response)
+            phase = .failed(L10n.EditBirth.errorSubmit)
+            return
+        }
+        newChart = response
+        newRequest = target
+        let model = RebindConfirmationModel(service: rebind, purchases: purchases)
+        confirmation = model
+        phase = .idle
+        await model.prepare()
+    }
+
+    // MARK: - 确认框
+
+    /// 用户确认:服务端还没定就先提交改绑,然后本机收尾。任何一步失败留在确认框(可重试)。
+    func confirmReplacement() async {
+        guard let model = confirmation, let response = newChart, let request = newRequest else {
+            return
+        }
+        if !model.serverSettled {
+            // 发请求之前落待完成记录:App 在「服务端已写、本机没落地」之间被杀,
+            // 下次启动重放
+            do {
+                try BirthEditJournal.save(
+                    PendingBirthEdit(oldHash: oldHash, newHash: response.contentHash, newRequest: request),
+                    to: defaults)
+            } catch {
+                AppLogger.persistence.error(
+                    "op=editBirth.journalSave failed error=\(String(describing: error), privacy: .public)"
+                )
+                model.fail(L10n.EditBirth.errorFinish)
+                return
+            }
+            guard let outcome = await model.commit() else {
+                // 这次没有发出提交请求(在飞 / 预检没过 / 刚重新预检等用户再看一遍):
+                // 没有待完成的修改——记录留着的话,下次启动会把用户还没确认的修改重放出来
+                if !model.commitAttempted { BirthEditJournal.clear(defaults) }
+                return
+            }
+            if case .conflict = outcome {
+                // 服务端整批没写:确认框已刷新,这次没有待完成的修改
+                BirthEditJournal.clear(defaults)
+                return
+            }
+        }
+        await finish(model: model, response: response)
+    }
+
+    /// 确认框被系统收起(流程之外):只清挂载,不做任何事——下一次提交 / 取消走完整流程。
+    func clearConfirmation() {
+        confirmation = nil
+    }
+
+    /// 用户取消:不做任何改动。例外——上一次提交请求发出去后失败了(服务端写没写
+    /// 未知),先向服务端核实:没写 → 普通取消;已写 → 按成功收尾;核实不了 → 记录标上
+    /// 「用户已取消」留给下次启动(那时能联网了再预检:服务端没写就按取消丢弃,写了才补完)。
+    func cancelConfirmation() async {
+        guard let model = confirmation else { return }
+        if model.commitAttempted, !model.serverSettled {
+            switch await model.resolveAfterUncertainCommit() {
+            case .alreadyCommitted(let results):
+                if let response = newChart {
+                    await finish(model: model, response: response, overridingResults: results)
+                }
+                return
+            case .unknown:
+                // 核实不了:记录留着并标上「用户已取消」——下次启动预检,服务端没写就按
+                // 取消丢弃;写了才补完本机(否则购买留在用户看不到的新盘上)
+                AppLogger.app.warning(
+                    "op=editBirth.cancel commit_unverified — 记录标 userCancelled,下次启动核实"
+                )
+                markJournalUserCancelled()
+                confirmation = nil
+                phase = .idle
+                return
+            case .nothingHappened:
+                break
+            }
+        }
+        BirthEditJournal.clear(defaults)
+        if let response = newChart {
+            discard(response)
+        }
+        confirmation = nil
+        phase = .idle
+    }
+
+    private func markJournalUserCancelled() {
+        do {
+            guard var pending = try BirthEditJournal.load(from: defaults) else { return }
+            pending.userCancelled = true
+            try BirthEditJournal.save(pending, to: defaults)
+        } catch {
+            AppLogger.persistence.error(
+                "op=editBirth.cancel markUserCancelled failed error=\(String(describing: error), privacy: .public)"
+            )
+        }
+    }
+
+    private func finish(
+        model: RebindConfirmationModel,
+        response: BaziResponse,
+        overridingResults: [EntitlementRebindItemResult]? = nil
+    ) async {
+        let results = overridingResults ?? model.settledResults ?? []
+        do {
+            try await BirthEditCompletion.finish(
+                oldHash: oldHash, newHash: response.contentHash, alias: oldAlias,
+                results: results, rebind: rebind, replacement: replacement)
+        } catch {
+            // 服务端已定、本机没落地:记录还在(确认路径写过),留在确认框重试
+            AppLogger.persistence.error(
+                "op=editBirth.finish failed oldHash=\(self.oldHash.prefix(8), privacy: .public) newHash=\(response.contentHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            model.fail(L10n.EditBirth.errorFinish)
+            return
+        }
+        BirthEditJournal.clear(defaults)
+        AppLogger.app.info(
+            "op=editBirth.done oldHash=\(self.oldHash.prefix(8), privacy: .public) newHash=\(response.contentHash.prefix(8), privacy: .public) rebound=\(results.count)"
+        )
+        confirmation = nil
+        phase = .idle
+        onReplaced?()
+    }
+
+    /// 丢弃取消前新排的盘(只删未被引用的;有关联 / 解读 / 合盘引用的留着)。
+    private func discard(_ response: BaziResponse) {
+        do {
+            try chartStore.deleteIfUnreferenced(
+                contentHash: response.contentHash, linkStore: linkStore,
+                interpretStore: interpretStore, dailyStore: dailyStore,
+                compatibilityStore: compatibilityStore)
+        } catch {
+            // 留下的只是一张无关联的存档,不影响任何页面;记日志即可
+            AppLogger.persistence.error(
+                "op=editBirth.discard failed hash=\(response.contentHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+        }
+    }
+}
+
+extension EditBirthViewModel: Identifiable {
+    var id: String { oldHash }
+}
+
+// MARK: - 启动重放
+
+/// 启动时发现待完成的「修改出生信息」(`BirthEditJournal`)→ 重放(TASK-32.8 第 3.7 条):
+/// 重新排盘 → 收集受影响的购买 → 以同一目标重放改绑(服务端幂等,每项返回 `rebound`)→
+/// 完成本机替换 → 删记录。记录带「用户已取消」时先预检:服务端没写 → 按取消收尾(清记录、
+/// 丢新盘);写了 → 只把已转移的项补回本机再完成替换。任何一步失败:记日志、保留记录,
+/// 下次启动再试;连续失败超过
+/// `BirthEditJournal.maxAttempts` 次放弃并清记录(本机权益留在旧盘,与服务端不一致——
+/// 下次登录的权益同步会按服务端补回)。
+@MainActor
+enum EditBirthRecovery {
+
+    enum RecoveryError: Error, LocalizedError {
+        /// 重排得到的不是记录里的新盘(hash 公式或排盘规则变了,改绑目标对不上)。
+        case chartMismatch(expected: String, actual: String)
+
+        var errorDescription: String? {
+            switch self {
+            case .chartMismatch(let expected, let actual):
+                return "重放修改出生信息:重排结果不是记录里的新盘(\(expected.prefix(8)) ≠ \(actual.prefix(8)))"
+            }
+        }
+    }
+
+    /// 重放在飞标记:`RootTabView.onAppear` 可能不止触发一次,同一条记录被并发重放会
+    /// 多计 `attempts`、重复排盘与改绑(服务端幂等,但本机替换会跑两遍)。
+    private static var isReplaying = false
+
+    static func resumePending(environment env: AppEnvironment) async {
+        guard !Self.isReplaying else {
+            AppLogger.app.info("op=editBirth.recovery skip reason=already_replaying")
+            return
+        }
+        Self.isReplaying = true
+        defer { Self.isReplaying = false }
+        let defaults = UserDefaults.standard
+        let pending: PendingBirthEdit
+        do {
+            guard let stored = try BirthEditJournal.load(from: defaults) else { return }
+            pending = stored
+        } catch {
+            // 损坏的记录没法重放:清掉并留痕(权益以服务端为准,登录同步会补回)
+            AppLogger.persistence.error(
+                "op=editBirth.recovery journal_corrupted error=\(String(describing: error), privacy: .public) — 清记录"
+            )
+            BirthEditJournal.clear(defaults)
+            return
+        }
+        guard pending.attempts < BirthEditJournal.maxAttempts else {
+            AppLogger.persistence.error(
+                "op=editBirth.recovery give_up attempts=\(pending.attempts) oldHash=\(pending.oldHash.prefix(8), privacy: .public) — 清记录"
+            )
+            BirthEditJournal.clear(defaults)
+            return
+        }
+        var retried = pending
+        retried.attempts += 1
+        do {
+            try BirthEditJournal.save(retried, to: defaults)
+        } catch {
+            AppLogger.persistence.error(
+                "op=editBirth.recovery journalSave failed error=\(String(describing: error), privacy: .public)"
+            )
+            return
+        }
+        do {
+            let response = try await env.deepAnalysisOrchestrator.runAddHourRecalculation(
+                request: pending.newRequest)
+            guard response.contentHash == pending.newHash else {
+                throw RecoveryError.chartMismatch(expected: pending.newHash, actual: response.contentHash)
+            }
+            let rebind = env.entitlementRebindService
+            let purchases = try rebind.affectedByChartChange(
+                oldHash: pending.oldHash, newRequest: pending.newRequest)
+            var results: [EntitlementRebindItemResult] = []
+            let transferable = purchases.filter(\.transferable)
+            if !transferable.isEmpty {
+                let dry = try await rebind.dryRun(transferable)
+                if pending.userCancelled {
+                    // 用户点过取消:只有服务端其实已经写了才值得补完,否则按取消丢弃
+                    let movedIDs = Set(dry.filter { $0.status == .rebound }.map(\.transactionId))
+                    guard !movedIDs.isEmpty else {
+                        // 先丢新盘、后清记录(顺序与其它收尾一致):删快照抛错时记录还在,
+                        // 下次启动再走一遍;反过来的话记录已清、catch 却记「保留记录,下次
+                        // 启动再试」——实际再也不会来了
+                        try env.chartSnapshotStore.deleteIfUnreferenced(
+                            contentHash: response.contentHash, linkStore: env.userSnapshotLinkStore,
+                            interpretStore: env.interpretationCacheStore,
+                            dailyStore: env.dailyFortuneSnapshotStore,
+                            compatibilityStore: env.compatibilitySnapshotStore)
+                        BirthEditJournal.clear(defaults)
+                        AppLogger.app.info(
+                            "op=editBirth.recovery cancelled_by_user server_not_written — 清记录、丢新盘"
+                        )
+                        return
+                    }
+                    let moved = transferable.filter { movedIDs.contains($0.id) }
+                    results = try await rebind.commit(moved)
+                } else {
+                    let committable = transferable.filter { purchase in
+                        dry.first { $0.transactionId == purchase.id }?.status.isCommittable == true
+                    }
+                    if !committable.isEmpty {
+                        results = try await rebind.commit(committable)
+                    }
+                }
+            }
+            try await BirthEditCompletion.finish(
+                oldHash: pending.oldHash, newHash: response.contentHash,
+                alias: try env.userSnapshotLinkStore.findAlias(snapshotHash: pending.oldHash),
+                results: results, rebind: rebind, replacement: env.syncManager)
+            BirthEditJournal.clear(defaults)
+            AppLogger.app.notice(
+                "op=editBirth.recovery done oldHash=\(pending.oldHash.prefix(8), privacy: .public) rebound=\(results.count)"
+            )
+        } catch {
+            // 保留记录,下次启动再试
+            AppLogger.persistence.error(
+                "op=editBirth.recovery failed attempt=\(pending.attempts + 1) error=\(String(describing: error), privacy: .public)"
+            )
+        }
+    }
+}
+
+// MARK: - 换盘通知
+
+/// 「当前用户的盘被新盘替换」通知(`ChartReplacementNotifier.postReplaced`):深度 / 今日 /
+/// 合盘三个页面各自持有旧盘的内存状态,收到后重新解析最新关联。
+enum ChartReplacementNotifier {
+    static func postReplaced(oldHash: String, newHash: String) {
+        NotificationCenter.default.post(
+            name: .primaryChartReplaced, object: nil,
+            userInfo: ["old": oldHash, "new": newHash])
+    }
+}
+
+extension Notification.Name {
+    static let primaryChartReplaced = Notification.Name("com.qicompass.primaryChartReplaced")
+}

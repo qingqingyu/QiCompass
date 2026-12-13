@@ -125,9 +125,11 @@ final class UserSnapshotLinkStore {
     /// ChartSnapshot 不动(内容寻址,历史解读缓存仍可回溯);合盘名单/深度输入
     /// 由调用方另行 remap 到新 hash。
     ///
-    /// 已知缺口:sync push 是 UPSERT-only(无 delete endpoint),已登录用户下次
-    /// pull 可能把已删 link 从云端复活(对齐 ProfileView.resetAllData 的同款
-    /// TODO);v1 sync 未上生产,暂不阻断。
+    /// 云端(TASK-32.5 / 32.7 起):补时辰 / 改出生信息的换盘走
+    /// `ChartReplacementService.replaceLocally` + `SyncManager.reportReplacement`
+    /// (`/api/sync/replace` 让旧盘下云并记替换记录),旧 link 不再被 pull 复活;
+    /// 只有「重置命盘」(整库清空,不产生新盘)仍没有云端删除出口,见
+    /// ProfileView.resetAllData 的说明。
     ///
     /// 已知边界(老安装多人 link):`runCalculation` 以 latestLink 作「旧命主」,
     /// 而全 App 命主判定本就是「最新 link」(ProfileView primary / 深度 tab

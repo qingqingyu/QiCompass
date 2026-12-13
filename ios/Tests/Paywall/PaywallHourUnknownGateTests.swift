@@ -67,6 +67,7 @@ final class PaywallHourUnknownGateTests: XCTestCase {
             contentHash: "gate_\(UUID().uuidString.prefix(8))",
             trueSolarTime: nil,
             trueSolarOffsetMinutes: 0,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(
                 year: pillar,
                 month: pillar,

@@ -335,7 +335,7 @@ class AskCreditsStore:
 
         Args:
             owner: user:/ulid: 前缀身份
-            ip: 客户端 IP 的带密钥摘要(TASK-13:调用方先 _normalize_client_ip
+            ip: 客户端 IP 的带密钥摘要(TASK-13:调用方先 normalize_client_ip
                 归一再 ip_digest(·, 'ask-mint-ip-v1'),本表不存明文 IP)
             day: UTC 日期串(调用方一次性算出,与计数/退款共用)
             credits: 试用次数(MONETIZATION 拍板 3)

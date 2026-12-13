@@ -232,8 +232,8 @@ Response: {
 Request: {
   "content_hash": "命盘 hash / compatibility_hash",
   "module": "m0_structure" … "m7_manual" | "compatibility_free" | "compatibility_paid" | "daily_fortune",
-  "birth": { ... 出生信息,与 /api/bazi/calculate 同一 schema ... },
-  "birth_b": { ... 仅合盘:B 盘出生信息 ... },
+  "birth": { ... 出生信息,与 /api/bazi/calculate 同一 schema,须带 utc_offset_seconds ... },
+  "birth_b": { ... 仅合盘:B 盘出生信息,同样须带 utc_offset_seconds ... },
   "compat_context": "general" | "marriage" | "business",
   "name_a": "你", "name_b": "小丽",          // 仅合盘,≤40 字符
   "parent_fingerprint": "M0 输出的 structure_fingerprint",  // M1-M7 必填
@@ -257,6 +257,41 @@ Response: {
   "provider": "anthropic" | "openai",
   "model": "claude-sonnet-4-6" | "gpt-5.5"
 }
+```
+
+**2026-12 增量(TASK-32)** — 上面 `/api/bazi/calculate` 的示例是立项初稿,字段以 `backend/app/models/bazi.py` 为准(`timezone` / `longitude` / `latitude`,不是 `city`)。
+下列各条对照后端代码核实过,字段名以代码为准:
+
+```json
+// utc_offset_seconds(出生时刻的 UTC 偏移,秒;D2)
+//   - 排盘请求:可选。首次排盘不带,服务端按出生地 IANA 时区解析
+//   - 排盘响应:必回。之后所有带出生信息的请求原样回传它——服务端直接用它、不查 tzdata,
+//     同一张盘的 hash 与命盘不再随服务端 tzdata 修订而变。iOS 只回传,不自己算
+//   - 解读 / 翻译的 birth、birth_b 与问事的 birth:必填,缺 → 422(TASK-32.9)
+//   - 合盘的 person_b:可选(首次输入的对方没有偏移)
+//
+// content_hash(v2,TASK-32.3 / D1)= sha256(规范 JSON),一个 hash 只对应一张盘:
+//   时辰已知 = 墙钟时间精确到分钟 + UTC 偏移(秒) + 性别 + 经度(6 位小数) + 子时规则,
+//     出生时间的秒必须为 0(否则 422);时辰未知 = 日期 + 半夜标记 + 柱歧义标记 + 偏移 + 性别 +
+//     经度 + 子时规则。地名、纬度不参与
+//
+// POST /api/entitlement/rebind(TASK-32.4):付费后修改出生信息,把购买改绑到新盘
+//   Request: { user_local_id, dry_run, items: [{ transaction_id, module, birth, birth_b?,
+//             compat_context? }] }      // 目标盘 hash 由服务端按 birth 重算,客户端不给;
+//                                           // 一次 1–10 项,transaction_id 不得重复
+//   Response: { dry_run, items: [{ transaction_id, module, status, to_hash, rebound_at,
+//             reverted_at }] }
+//   status:not_available / rebound / revertible / already_rebound / same_chart /
+//          target_entitled / movable;提交成功每项都是 rebound
+//   dry_run=true 只返回状态;false 全有或全无——有一项不可提交,整批不写、409 REBIND_CONFLICT
+//   每笔购买只能改绑一次;转错可改回最初绑定的盘一次,改回后整笔冻结
+//
+// POST /api/sync/replace(TASK-32.5):{ old_hash, new_hash } —— 旧盘被新盘替换,服务端记一条
+//   替换记录并让旧盘下云;pull 响应新增 replacements([{old_hash,new_hash,replaced_at}]),
+//   push 响应新增 skipped_replaced([hash],被替换过的盘不再上传)
+//
+// 429 RATE_LIMITED(TASK-32.6,D4):应用内令牌桶限流,响应带 Retry-After(秒);与每日额度的
+//   429 QUOTA_EXCEEDED 是两个错误码。挂载清单见 docs/后端部署设计决策.md §3.1
 ```
 
 provider/model 由应用启动时装配的 `AIClient` 决定，请求体不接受 provider。所选 provider 缺 key 或上游调用失败统一返回显式错误，不自动调用另一供应商。

@@ -298,14 +298,14 @@ async def test_content_hash_forks_by_hour_known_and_late_night(fixed_now,
 
 
 def test_compute_content_hash_unit():
-    """hash 函数单测:true 路径公式不变(时辰桶参与);false 路径日期参与。"""
+    """hash 函数单测(true 路径按墙钟分钟,hash v2 / TASK-32.3;false 路径日期参与)。"""
     b_0613 = datetime(1990, 3, 15, 6, 13, tzinfo=TZ8)
     b_2340 = datetime(1990, 3, 15, 23, 40, tzinfo=TZ8)
     # 普通日无歧义终态标记(1990-03-15@116.4074 探针无年月分叉,
     # day 随 late_night:!= False → True)
     no_amb = {"year": False, "month": False, "day": False}
 
-    # true:不同时辰桶 → 不同 hash(既有语义回归)
+    # true:墙钟分钟不同 → 不同 hash(v2:同时辰内不同分钟也不同)
     assert compute_content_hash(b_0613, "male", 116.4074, "zi_next_day") != \
         compute_content_hash(b_2340, "male", 116.4074, "zi_next_day")
     # false:时辰桶不参与 → 同日期同 hash

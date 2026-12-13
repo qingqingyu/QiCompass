@@ -16,9 +16,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
-from ..core.tz_resolution import validate_timezone
+from ..core.content_hash import require_whole_minute
+from ..core.tz_resolution import validate_timezone, validate_utc_offset_seconds
 from .bazi import BaziCalculateResponse, CalcRuleSnapshot
 from .daily_fortune import ChartPayload
 
@@ -56,7 +57,8 @@ class PersonBInput(BaseModel):
 
     birth_datetime: datetime = Field(
         ..., description="出生钟面时间(ISO 8601, naive 无 offset), "
-                         "例 1990-03-15T14:30:00;时区由 timezone 字段解释")
+                         "例 1990-03-15T14:30:00;时区由 timezone 字段解释;"
+                         "秒与微秒必须为 0(B 盘总是时辰已知,否则 422)")
     timezone: str = Field(
         ..., description="出生地 IANA 时区名, 例 Asia/Shanghai")
     gender: Literal["male", "female"]
@@ -70,14 +72,19 @@ class PersonBInput(BaseModel):
         None, description="GeoNames ID, 仅日志/诊断")
     zi_hour_rule: Literal["zi_next_day"] = Field(
         "zi_next_day", description="MVP 固定 zi_next_day, 内部 setSect(1)")
+    # 与 BaziCalculateRequest.utc_offset_seconds 同义(D2):B 盘存档后回传排盘响应里的偏移
+    utc_offset_seconds: StrictInt | None = Field(
+        None, description="B 盘出生时刻的 UTC 偏移(秒);首次排盘不传")
 
     @field_validator("birth_datetime")
     @classmethod
-    def must_be_naive(cls, v: datetime) -> datetime:
+    def must_be_naive_and_whole_minute(cls, v: datetime) -> datetime:
         if v.tzinfo is not None or v.utcoffset() is not None:
             raise ValueError(
                 "birth_datetime 必须为裸钟面时间(naive, 不带 offset);"
                 "时区走 timezone 字段(S02 契约)")
+        # B 盘总是时辰已知:秒和微秒必须为 0(hash v2 按墙钟分钟算,TASK-32.3 / D1)
+        require_whole_minute(v)
         return v
 
     @field_validator("timezone")
@@ -85,6 +92,11 @@ class PersonBInput(BaseModel):
     def timezone_must_be_iana(cls, v: str) -> str:
         validate_timezone(v)
         return v
+
+    @field_validator("utc_offset_seconds")
+    @classmethod
+    def utc_offset_within_range(cls, v: int | None) -> int | None:
+        return None if v is None else validate_utc_offset_seconds(v)
 
     @field_validator("longitude")
     @classmethod

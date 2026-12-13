@@ -207,6 +207,38 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertEqual(request.longitude, 117.3, accuracy: 1e-9)
     }
 
+    func testBuildRequestWallClockIsWholeMinuteAndCarriesNoOffset() throws {
+        // D1(TASK-32.3):hash 按墙钟分钟算,时辰已知时秒必须为 0,否则后端 422。
+        // 时刻 picker 即使带着非零秒,合成时也归零(combinedBirthDate second: 0)。
+        let birth = Date(timeIntervalSince1970: 580_262_437)  // 末尾 37 秒
+        vm.birthDate = birth
+        vm.birthTime = birth
+        vm.selectedPlace = .city(Self.beijing)
+
+        let request = try vm.buildRequest()
+
+        XCTAssertTrue(request.birthDatetime.hasSuffix(":00"),
+                      "秒必须为 0:\(request.birthDatetime)")
+        // 首次排盘不带偏移(D2):偏移只来自服务端响应,不从表单来
+        XCTAssertNil(request.utcOffsetSeconds)
+    }
+
+    func testHourUnknownRequestIgnoresClockSeconds() throws {
+        // 时辰未知:钟面只取日期(12:00 占位),秒无所谓——后端对时辰未知不校验秒
+        let birth = Date(timeIntervalSince1970: 580_262_437)
+        vm.birthDate = birth
+        vm.setHourKnown(false)
+        vm.lateNightChoice = .no
+        vm.selectedPlace = .city(Self.beijing)
+
+        let request = try vm.buildRequest()
+
+        XCTAssertFalse(request.hourKnown)
+        XCTAssertNil(request.utcOffsetSeconds)
+        XCTAssertTrue(request.birthDatetime.hasSuffix("T12:00:00"),
+                      "时辰未知走 12:00 占位钟面,不带表盘上的秒:\(request.birthDatetime)")
+    }
+
     func testPlaceCalendarUsesCustomPlaceTimezone() {
         // WYSIWYG 同源:自定义地点表盘 = 其显式时区(与 buildRequest 的 timezone 一致)
         vm.selectedPlace = .custom(longitude: 87.62, timezone: "Asia/Urumqi")
@@ -363,7 +395,8 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             snapshotHash: response.contentHash,
             orchestrator: orchestrator,
             chartStore: chartStore,
-            linkStore: linkStore
+            linkStore: linkStore,
+            replacement: StubReplacementReporting(context: container.mainContext)
         )
         XCTAssertFalse(addHourVM.birthTimePicked, "初始态必须未选(锚点只是表盘位置)")
 
@@ -580,6 +613,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             "content_hash": "s05_hour_unknown",
             "true_solar_time": NSNull(),  // S01:占位真太阳时不漏响应
             "true_solar_offset_minutes": -14.4,
+            "utc_offset_seconds": 28800,
             "pillars": pillars,
             "ming_gong": ["gan_zhi": "甲子", "nayin": "海中金"],
             "shen_gong": ["gan_zhi": "甲子", "nayin": "海中金"],
@@ -701,6 +735,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             contentHash: "s05_ctx",
             trueSolarTime: trueSolarTime,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: 28800,
             pillars: pillars,
             mingGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),
             shenGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),
@@ -943,6 +978,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             contentHash: "legacy",
             trueSolarTime: nil,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: 28800,
             pillars: pillars,
             mingGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),
             shenGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),

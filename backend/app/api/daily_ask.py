@@ -64,7 +64,8 @@ from ..models.daily_ask import (
     DailyAskTurn,
 )
 from .interpret.output_contracts import _strip_code_fences
-from .interpret.quota import _normalize_client_ip
+from ..core.client_ip import normalize_client_ip
+from .rate_limit import rate_limit_strict
 from .language import resolve_language
 
 router = APIRouter()
@@ -167,7 +168,8 @@ def _parse_daily_ask_output(text: str) -> dict:
     return {"answer": answer, "follow_up_suggestions": follow_ups}
 
 
-@router.post("/api/bazi/daily-ask", response_model=DailyAskResponse)
+@router.post("/api/bazi/daily-ask", response_model=DailyAskResponse,
+             dependencies=[rate_limit_strict])  # TASK-32.6 限流
 async def daily_ask(
     req: DailyAskRequest, request: Request,
     current_user_id: str | None = Depends(get_current_user_id),
@@ -178,7 +180,7 @@ async def daily_ask(
     language = resolve_language(request)
     day = _utc_day()
     from ..core.ip_digest import ASK_IP_PURPOSE, ip_digest
-    ip = _normalize_client_ip(
+    ip = normalize_client_ip(
         request.client.host if request.client else "unknown")
     # TASK-13:防脚本桶存带密钥摘要(前缀保留)
     ip_bucket = f"ask-ip:{ip_digest(ip, ASK_IP_PURPOSE)}"
@@ -458,7 +460,7 @@ async def ask_balance(
     if not await run_in_threadpool(ask_store.wallet_row_exists, owner=owner):
         from ..core.ip_digest import ASK_MINT_IP_PURPOSE, ip_digest
         mint_ip = ip_digest(  # TASK-13:限铸列存带密钥摘要,先归一再摘要
-            _normalize_client_ip(
+            normalize_client_ip(
                 request.client.host if request.client else "unknown"),
             ASK_MINT_IP_PURPOSE)
         await run_in_threadpool(

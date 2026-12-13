@@ -86,6 +86,14 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
 
     // MARK: - 测试夹具
 
+    /// D2 / TASK-32.7:发往解读端点的出生信息 = 排盘请求 + 服务端排盘响应里的
+    /// UTC 偏移(MockAPIClient 对 Asia/Shanghai 回 28800)。
+    static func birthWithServerOffset(_ request: BaziCalculateRequest) -> BaziCalculateRequest {
+        var reborn = request
+        reborn.utcOffsetSeconds = 28800
+        return reborn
+    }
+
     /// 与实现独立的钟面期望值计算(Calendar components,不走 DateFormatter;
     /// 对齐 DeepAnalysisViewModelFormTests.expectedWall 范式)。
     private static func wallString(_ date: Date, timeZone: TimeZone) -> String {
@@ -380,8 +388,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             return XCTFail("必须发出 m1_talent 请求，实际模块:\(apiClient.recordedInterpretRequests.map(\.module))")
         }
         // birth 与排盘请求同一份输入(服务端据此重算并核对 content_hash)
-        XCTAssertEqual(m0Request?.birth, request, "M0 请求须携带与排盘同一份出生信息")
-        XCTAssertEqual(m1Request.birth, request, "M1 请求须携带与排盘同一份出生信息")
+        XCTAssertEqual(m0Request?.birth, Self.birthWithServerOffset(request), "M0 请求须携带与排盘同一份出生信息")
+        XCTAssertEqual(m1Request.birth, Self.birthWithServerOffset(request), "M1 请求须携带与排盘同一份出生信息")
         XCTAssertEqual(m0Request?.parentFingerprint, nil, "M0 不需要 parent_fingerprint")
         XCTAssertEqual(
             m1Request.parentFingerprint, "mock-fp",
@@ -446,7 +454,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         XCTAssertEqual(
             m1Requests.last?.parentFingerprint, "mock-fp",
             "重启链 M1 的 parent_fingerprint 须来自重启后重新生成的 M0")
-        XCTAssertEqual(m1Requests.last?.birth, request, "重启链仍走 birth 路径")
+        XCTAssertEqual(m1Requests.last?.birth, Self.birthWithServerOffset(request), "重启链仍走 birth 路径")
     }
 
     /// D4b:服务端持续 409 → 每次用户动作只自动重启一次;重启链再 409 落通用
@@ -1438,6 +1446,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             contentHash: base.contentHash + "-nohour",
             trueSolarTime: base.trueSolarTime,
             trueSolarOffsetMinutes: base.trueSolarOffsetMinutes,
+            utcOffsetSeconds: base.utcOffsetSeconds,
             pillars: PillarsDTO(
                 year: base.pillars.year, month: base.pillars.month,
                 day: base.pillars.day, hour: nil
@@ -1469,6 +1478,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
             contentHash: base.contentHash,
             trueSolarTime: base.trueSolarTime,
             trueSolarOffsetMinutes: base.trueSolarOffsetMinutes,
+            utcOffsetSeconds: base.utcOffsetSeconds,
             pillars: PillarsDTO(
                 year: base.pillars.year, month: base.pillars.month,
                 day: nil, hour: base.pillars.hour

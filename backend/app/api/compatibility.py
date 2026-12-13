@@ -20,12 +20,14 @@ from starlette.concurrency import run_in_threadpool
 from ..engine.compatibility import compute_compatibility
 from ..errors import BaziError, InvalidInputError
 from ..models.compatibility import CompatibilityRequest, CompatibilityResponse
+from .rate_limit import rate_limit_lenient
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.post("/api/bazi/compatibility", response_model=CompatibilityResponse)
+@router.post("/api/bazi/compatibility", response_model=CompatibilityResponse,
+             dependencies=[rate_limit_lenient])  # TASK-32.6 限流
 async def compatibility(
     req: CompatibilityRequest, request: Request,
 ) -> CompatibilityResponse:
