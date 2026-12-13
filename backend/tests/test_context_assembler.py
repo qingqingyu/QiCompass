@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import re
 from pathlib import Path
 
 import pytest
@@ -51,7 +52,10 @@ TARGET = date(2026, 12, 3)
 def test_compute_chart_matches_calculate_endpoint_path(r):
     """重算结果 = 引擎直排(与 /api/bazi/calculate 同一条路径,同 content_hash)。"""
     result = compute_chart(r)
-    assert set(result["content_hash"]) == set("0123456789abcdef") and len(result["content_hash"]) == 64
+    # 64 位小写十六进制:只断言字符集与长度。sha256 的输出不保证 16 个数字符都出现
+    # ——hash v2 换值后普通盘的 hash 恰好不含 "0",旧断言
+    # set(...) == set("0123456789abcdef") 是个与结论无关的巧合,换 hash 就红
+    assert re.fullmatch(r"[0-9a-f]{64}", result["content_hash"])
     assert compute_chart(r)["content_hash"] == result["content_hash"], "确定性:同输入同输出"
 
 

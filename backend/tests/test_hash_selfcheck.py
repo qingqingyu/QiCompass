@@ -35,7 +35,7 @@ def test_hash_mismatch_names_case_with_both_hashes_and_both_offsets(monkeypatch)
     case = broken[0]
     assert line.startswith(f"{case.name}[")
     assert f"hash 期望 {'0' * 64} / 实际 不带偏移 {original.expected_hash}、带偏移 {original.expected_hash}" in line
-    assert f"UTC 偏移(分钟)期望 {original.expected_utcoffset_minutes} / 实际 {original.expected_utcoffset_minutes}" in line
+    assert f"UTC 偏移(秒)期望 {original.expected_utcoffset_seconds} / 实际 {original.expected_utcoffset_seconds}" in line
     assert f"tzdata 版本 {hash_selfcheck.tzdata_version()}" in line
     # 两条路径都算不出这个期望值而偏移没变:与「hash 公式变了」无法区分,只点名公式
     # 那一类;本机 tzdata 没漂,不冤枉它
@@ -88,15 +88,15 @@ def test_formula_change_is_not_blamed_on_tzdata(monkeypatch):
 def test_offset_mismatch_reports_expected_and_actual(monkeypatch):
     original = hash_selfcheck.GOLDEN_CASES[0]
     broken = _with_first_case(
-        expected_utcoffset_minutes=original.expected_utcoffset_minutes + 1)
+        expected_utcoffset_seconds=original.expected_utcoffset_seconds + 1)
     monkeypatch.setattr(hash_selfcheck, "GOLDEN_CASES", broken)
 
     problems = hash_selfcheck.check()
 
     assert len(problems) == 1
     line = problems[0]
-    assert (f"UTC 偏移(分钟)期望 {original.expected_utcoffset_minutes + 1} / "
-            f"实际 {original.expected_utcoffset_minutes}") in line
+    assert (f"UTC 偏移(秒)期望 {original.expected_utcoffset_seconds + 1} / "
+            f"实际 {original.expected_utcoffset_seconds}") in line
     assert hash_selfcheck._TZDATA_CHANGED in line
 
 

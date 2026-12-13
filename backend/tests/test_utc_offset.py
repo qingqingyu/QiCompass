@@ -62,7 +62,7 @@ async def _calculate(payload: dict) -> httpx.Response:
 @pytest.mark.parametrize("case", GOLDEN, ids=CASE_IDS)
 def test_golden_case_with_offset_equals_without(case):
     plain = ca.compute_chart(hash_selfcheck._request(case))
-    given = case.expected_utcoffset_minutes * 60
+    given = case.expected_utcoffset_seconds
     pinned = ca.compute_chart(
         hash_selfcheck._request(case, utc_offset_seconds=given))
 
@@ -169,7 +169,7 @@ def test_current_hour_pillar_ignores_birth_offset(_pinned_now):
     for case in drifting:
         plain = ca.compute_chart(hash_selfcheck._request(case))
         pinned = ca.compute_chart(hash_selfcheck._request(
-            case, utc_offset_seconds=case.expected_utcoffset_minutes * 60))
+            case, utc_offset_seconds=case.expected_utcoffset_seconds))
         assert pinned["current_hour_pillar"] == plain["current_hour_pillar"], case.name
         assert pinned["current_day_pillar"] == plain["current_day_pillar"], case.name
 

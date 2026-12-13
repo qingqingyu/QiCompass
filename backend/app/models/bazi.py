@@ -9,8 +9,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_serializer, field_validator
+from pydantic import (
+    BaseModel, ConfigDict, Field, StrictInt, field_serializer, field_validator, model_validator,
+)
 
+from ..core.content_hash import require_whole_minute
 from ..core.tz_resolution import validate_timezone, validate_utc_offset_seconds
 
 
@@ -31,7 +34,9 @@ class BaziCalculateRequest(BaseModel):
 
     birth_datetime: datetime = Field(
         ..., description="出生钟面时间(ISO 8601,naive 无 offset),"
-                         "例 1988-05-05T02:30:00;时区由 timezone 字段解释")
+                         "例 1988-05-05T02:30:00;时区由 timezone 字段解释。"
+                         "hour_known=true 时秒与微秒必须为 0(content_hash 按墙钟分钟算,"
+                         "否则 422);hour_known=false 时只取日期")
     timezone: str = Field(
         ..., description="出生地 IANA 时区名,例 Asia/Shanghai;"
                          "1986-91 中国夏令时等历史规则由后端 zoneinfo 套用")
@@ -104,6 +109,14 @@ class BaziCalculateRequest(BaseModel):
         if v is not None and not (-90.0 <= v <= 90.0):
             raise ValueError("latitude 必须在 [-90, 90] 区间")
         return v
+
+    @model_validator(mode="after")
+    def whole_minute_when_hour_known(self) -> "BaziCalculateRequest":
+        """时辰已知时秒和微秒必须为 0(hash v2 按墙钟分钟算,TASK-32.3 / D1);
+        时辰未知时钟面时间只取日期,不校验。"""
+        if self.hour_known:
+            require_whole_minute(self.birth_datetime)
+        return self
 
 
 # ---------- Pillar ----------
