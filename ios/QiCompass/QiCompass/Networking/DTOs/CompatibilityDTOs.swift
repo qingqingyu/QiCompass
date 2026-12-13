@@ -160,6 +160,24 @@ struct PersonBInput: Codable, Sendable, Equatable {
     }
 }
 
+extension BaziCalculateRequest {
+    /// 模式 B 隐式落地 B 盘时的存档请求(与 /api/bazi/calculate 同一输入;带偏移与否跟随
+    /// `PersonBInput.utcOffsetSeconds`——首次排盘不带,已解析过的对方带)。
+    static func archiveRequest(for personB: PersonBInput) -> BaziCalculateRequest {
+        BaziCalculateRequest(
+            birthDatetime: personB.birthDatetime,
+            timezone: personB.timezone,
+            gender: personB.gender,
+            longitude: personB.longitude,
+            latitude: personB.latitude,
+            placeName: personB.placeName,
+            geonameId: personB.geonameId,
+            ziHourRule: personB.ziHourRule,
+            utcOffsetSeconds: personB.utcOffsetSeconds
+        )
+    }
+}
+
 // MARK: - Response
 
 /// POST /api/bazi/compatibility 响应。

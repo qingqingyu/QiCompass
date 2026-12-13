@@ -174,6 +174,14 @@ final class InterpretationCacheStore {
 
     // MARK: - 替换本机命盘(TASK-32.7)
 
+    /// 该盘的章节数解读行数(引用计数;丢弃未被引用的新盘时用,TASK-32.8)。
+    /// 错误显式传播:fetch 失败直接 throw。
+    func count(contentHash: String) throws -> Int {
+        let hash = contentHash
+        return try context.fetch(FetchDescriptor<InterpretationCache>(
+            predicate: #Predicate { $0.contentHash == hash })).count
+    }
+
     /// 删除某张盘在本机的**全部**解读缓存(章节 M0–M7 与每日解读,不分版本 / 语言 /
     /// 模型身份)。用户改出生信息 / 补时辰换新盘后,旧盘在 App 里已没有入口,留着
     /// 也看不到——换盘时一并清掉(拍板「改绑 · 旧解读」)。返回删除的行数。

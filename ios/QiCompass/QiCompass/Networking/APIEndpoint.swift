@@ -20,6 +20,7 @@ enum APIEndpoint: Sendable {
     case interpretTranslate  // D10(S7):已生成解读的跨语言翻译
     case entitlementRedeem  // M3a 新增
     case entitlementList    // Slice 1 新增(登录后批量同步 entitlement)
+    case entitlementRebind  // TASK-32.8:修改出生信息后把购买改绑到新盘
     case authSignIn          // PR2.5 新增(Apple identity_token → 自家 JWT)
     case syncPull            // PR3.2 新增(拉云端命盘)
     case syncPush            // PR3.2 新增(上传本地命盘)
@@ -40,6 +41,7 @@ enum APIEndpoint: Sendable {
         case .interpretTranslate: return "/api/interpret/translate"
         case .entitlementRedeem: return "/api/entitlement/redeem"
         case .entitlementList:   return "/api/entitlement/list"
+        case .entitlementRebind: return "/api/entitlement/rebind"
         case .authSignIn:        return "/api/auth/sign-in"
         case .syncPull:          return "/api/sync/pull"
         case .syncPush:          return "/api/sync/push"

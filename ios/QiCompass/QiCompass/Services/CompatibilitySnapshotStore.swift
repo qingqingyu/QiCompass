@@ -102,6 +102,45 @@ final class CompatibilitySnapshotStore {
         return try self.context.fetch(desc)
     }
 
+    /// 把 `contentHash` 当作 A 盘或 B 盘的合盘快照行数(引用计数;丢弃未被引用的新盘时用)。
+    func count(referencing contentHash: String) throws -> Int {
+        let hash = contentHash
+        return try context.fetch(FetchDescriptor<CompatibilitySnapshot>(
+            predicate: #Predicate { $0.personAHash == hash || $0.personBHash == hash })).count
+    }
+
+    /// A 盘为 `personAHash` 的全部合盘快照,不限语境(TASK-32.8:修改出生信息时收集受影响的
+    /// 合盘购买——语境虽然固定 general,收集侧不依赖这个前提)。
+    func list(personAHash: String) throws -> [CompatibilitySnapshot] {
+        let pred = #Predicate<CompatibilitySnapshot> { $0.personAHash == personAHash }
+        let desc = FetchDescriptor<CompatibilitySnapshot>(
+            predicate: pred,
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return try context.fetch(desc)
+    }
+
+    /// 「A 盘 + B 盘」这一对在各个语境下的合盘快照(TASK-32.8:修改对方时收集)。
+    func list(personAHash: String, personBHash: String) throws -> [CompatibilitySnapshot] {
+        let pred = #Predicate<CompatibilitySnapshot> {
+            $0.personAHash == personAHash && $0.personBHash == personBHash
+        }
+        let desc = FetchDescriptor<CompatibilitySnapshot>(
+            predicate: pred,
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return try context.fetch(desc)
+    }
+
+    /// 删除单个合盘快照(连同其解读)。快照不存在 → 返回 false(幂等,非错误)。
+    /// 调用方保证该快照已不再被引用(修改对方成功改绑后删旧对子)。
+    func delete(compatibilityHash: String) throws -> Bool {
+        guard let snapshot = try get(compatibilityHash: compatibilityHash) else { return false }
+        context.delete(snapshot)
+        try context.save()
+        return true
+    }
+
     /// 删除「A 盘 = personAHash」的全部合盘快照,**连同其解读**(替换本机命盘时清旧盘,
     /// TASK-32.7;拍板「改绑 · 旧解读」)。A = 发起方 = 用户自己,所以用户换盘时
     /// 以 TA 为 A 的对子全部失效。返回删除的行数。错误显式传播:fetch / save 失败 throw。

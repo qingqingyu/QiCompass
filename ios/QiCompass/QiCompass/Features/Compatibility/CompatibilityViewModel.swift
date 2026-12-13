@@ -995,6 +995,33 @@ final class CompatibilityViewModel {
         return newEntry
     }
 
+    // MARK: - 修改对方时的购买改绑(TASK-32.8;流程在 PartnerEditRebindCoordinator)
+
+    /// 给名单条目回填已解析的 B 盘 hash(为改绑新排的 B 盘;按 id 原位替换,id 不变)。
+    /// 条目已不在名单 → throw(状态错乱,不静默)。
+    func applyResolvedHash(entryID: String, resolvedHash: String) throws {
+        guard let idx = roster.firstIndex(where: { $0.id == entryID }),
+              case .temp(let input, let alias, _, let place) = roster[idx] else {
+            throw CompatibilityViewModelError.rosterEntryNotFound(entryID: entryID)
+        }
+        roster[idx] = .temp(input: input, alias: alias, resolvedHash: resolvedHash, place: place)
+        persistRoster()
+    }
+
+    /// 把被修改掉的旧条目放回原位(改绑取消:名单还原成修改前的样子);勾选 id 一并换回。
+    /// 新条目已不在名单 → throw。
+    func restoreRosterEntry(_ old: RosterEntry, replacing newID: String) throws {
+        guard let idx = roster.firstIndex(where: { $0.id == newID }) else {
+            throw CompatibilityViewModelError.rosterEntryNotFound(entryID: newID)
+        }
+        roster[idx] = old
+        if selectedEntryIds.contains(newID) {
+            selectedEntryIds.remove(newID)
+            selectedEntryIds.insert(old.id)
+        }
+        persistRoster()
+    }
+
     /// 移除名单一项(勾选 id 一并清理,不留悬空引用;R2 即时落盘)。
     func removeRosterEntry(_ entry: RosterEntry) {
         roster.removeAll { $0.id == entry.id }
@@ -3213,11 +3240,15 @@ struct ArchivedChart: Identifiable, Hashable {
 /// hash 留在 associated value,throw 点已记 missing_snapshot 日志。
 enum CompatibilityViewModelError: LocalizedError {
     case archivedSnapshotMissing(hash: String)
+    /// 名单条目不在名单内(改绑流程期间被并发移走;TASK-32.8)
+    case rosterEntryNotFound(entryID: String)
 
     var errorDescription: String? {
         switch self {
         case .archivedSnapshotMissing:
             return String(localized: "命盘数据异常，请重新排盘")
+        case .rosterEntryNotFound:
+            return String(localized: "该对方已不在名单中，请重新选择")
         }
     }
 }

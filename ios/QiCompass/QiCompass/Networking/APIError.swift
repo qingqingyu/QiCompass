@@ -76,6 +76,12 @@ extension APIError {
         backendCode(error) == "INVALID_INPUT"
     }
 
+    /// 后端 409 REBIND_CONFLICT 判定(TASK-32.8):预检之后状态又变(并发改绑 / 退款),
+    /// 整批未写入——调用方重新 dry_run 刷新确认框,本机不做任何改动。
+    static func isRebindConflict(_ error: Error) -> Bool {
+        backendCode(error) == "REBIND_CONFLICT"
+    }
+
     /// 后端 429 QUOTA_EXCEEDED 判定(2026-10-08):服务端免费生成配额
     /// (登录按 user_id / 匿名按 IP 的共享池,与本地 10 次/日池独立维度)。
     /// 达限时不得走通用「解读失败 + 重试」——重试必再 429,应显示达限态。

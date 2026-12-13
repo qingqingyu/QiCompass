@@ -84,6 +84,15 @@ struct CompatibilityView: View {
                     }
                 )
             }
+            // TASK-32.8:当前盘在别的页面被新盘替换 → 按「自己盘补时辰」同款续接:
+            // 名单 remap,结果壳态下当前对强制重算(旧对子快照已随替换删除)
+            .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { note in
+                if let old = note.userInfo?["old"] as? String, let new = note.userInfo?["new"] as? String {
+                    addHourRemap = (old, new)
+                    addHourTarget = .selfChart
+                }
+                refreshAfterAddHour()
+            }
             // P2/P3:换人 sheet(结果壳头部对方牌)。行点击 = 关 sheet + 原地换人;
             // 无时辰行 = 先关本 sheet,dismiss 时再开补时辰 sheet(串行呈现)。
             .sheet(isPresented: $showPartnerPicker, onDismiss: {

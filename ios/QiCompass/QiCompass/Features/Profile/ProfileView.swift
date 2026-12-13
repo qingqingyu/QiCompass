@@ -103,6 +103,11 @@ struct ProfileView: View {
     /// 装配失败的人话文案(alert 显式报错,不静默不开)。
     @State private var addHourError: String?
 
+    // MARK: 修改出生信息(TASK-32.8;sheet VM,nil = 未打开)
+    @State private var editBirthVM: EditBirthViewModel?
+    /// 装配失败的人话文案。
+    @State private var editBirthError: String?
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -121,6 +126,7 @@ struct ProfileView: View {
                                     hash: primary.snapshot.contentHash
                                 )
                             }
+                            editBirthRow
                         }
                         // S2(2026-09-30 BP 评审 R4/R5):账号信息在命盘之后——
                         // 信息优先级 = 我的命盘 → 账号。F3(2026-10-01):
@@ -161,6 +167,25 @@ struct ProfileView: View {
                     onCancel: { addHourVM = nil },
                     onRecalculated: { _ in }
                 )
+            }
+            // TASK-32.8:修改出生信息(排新盘 → 购买转移确认 → 替换当前盘 → 回到新盘)
+            .sheet(item: $editBirthVM) { vm in
+                EditBirthSheet(
+                    vm: vm,
+                    onCancel: { editBirthVM = nil },
+                    onUnchanged: { editBirthVM = nil }
+                )
+            }
+            .alert(
+                L10n.EditBirth.errorAlertTitle,
+                isPresented: Binding(
+                    get: { editBirthError != nil },
+                    set: { if !$0 { editBirthError = nil } }
+                )
+            ) {
+                Button(L10n.Common.ok, role: .cancel) {}
+            } message: {
+                Text(editBirthError ?? "")
             }
             .alert(
                 L10n.AddHour.errorAlertTitle,
@@ -473,6 +498,30 @@ struct ProfileView: View {
                             .foregroundStyle(BaziTheme.inkMutedSecondary)
                     }
                 }
+                Spacer()
+                Text("›")
+                    .font(BaziFont.caption(size: 12))
+                    .foregroundStyle(BaziTheme.inkMutedSecondary)
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 「修改出生信息」入口行(有当前盘时显示;TASK-32.8)。实线细圈——不是临时态,
+    /// 不用补时辰那行的虚线圈。
+    private var editBirthRow: some View {
+        Button {
+            openEditBirthSheet()
+        } label: {
+            HStack(spacing: 9) {
+                Circle()
+                    .stroke(BaziTheme.hairline, style: StrokeStyle(lineWidth: 1.2))
+                    .frame(width: 5, height: 5)
+                Text(L10n.Profile.editBirthEntry)
+                    .font(BaziFont.caption(size: 11.5))
+                    .foregroundStyle(BaziTheme.inkMuted)
                 Spacer()
                 Text("›")
                     .font(BaziFont.caption(size: 12))
@@ -949,6 +998,43 @@ struct ProfileView: View {
                 "op=profile.openAddHour failed hash=\(hash, privacy: .public) error=\(String(describing: error), privacy: .public)"
             )
             addHourError = (error as? LocalizedError)?.errorDescription ?? L10n.AddHour.errorRebuild
+        }
+    }
+
+    /// 打开「修改出生信息」sheet(装配失败显式 alert,不静默不开)。
+    private func openEditBirthSheet() {
+        guard let primary = profileModel else { return }
+        do {
+            let vm = try EditBirthViewModel.make(
+                snapshotHash: primary.snapshot.contentHash,
+                apiClient: env.apiClient,
+                orchestrator: env.deepAnalysisOrchestrator,
+                entitlementStore: env.entitlementStore,
+                chartStore: env.chartSnapshotStore,
+                linkStore: env.userSnapshotLinkStore,
+                interpretStore: env.interpretationCacheStore,
+                dailyStore: env.dailyFortuneSnapshotStore,
+                compatibilityStore: env.compatibilitySnapshotStore,
+                replacement: env.syncManager,
+                rebind: env.entitlementRebindService,
+                auth: env.accountManager
+            )
+            vm.onReplaced = {
+                // 等确认框收起后再关外层 sheet(两层 sheet 同一拍关闭会卡住),然后回到新盘
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    editBirthVM = nil
+                    NotificationCenter.default.post(
+                        name: .switchTab, object: nil,
+                        userInfo: ["tab": RootTabView.Tab.deepAnalysis.switchKey])
+                }
+            }
+            editBirthVM = vm
+        } catch {
+            AppLogger.app.error(
+                "op=profile.openEditBirth failed hash=\(primary.snapshot.contentHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            editBirthError = (error as? LocalizedError)?.errorDescription ?? L10n.EditBirth.errorPrepare
         }
     }
 

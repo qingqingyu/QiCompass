@@ -53,6 +53,44 @@ actor SyncRecordingAPIClient: APIClient {
     /// syncReplace 应答前的人为延迟(制造并发 flush;默认不延迟)。
     private var replaceDelayNanoseconds: UInt64 = 0
 
+    // TASK-32.8:排盘 + 购买改绑的脚本化应答
+    enum RebindEvent: Equatable {
+        case calculate(birthDatetime: String, utcOffsetSeconds: Int?)
+        case rebind(dryRun: Bool, transactions: [String])
+    }
+    private(set) var rebindEvents: [RebindEvent] = []
+    private(set) var rebindRequests: [EntitlementRebindRequest] = []
+    private var calculateResponses: [BaziResponse] = []
+    /// 预检 / 提交每项的状态(按 transactionId;缺省:预检 movable、提交 rebound)。
+    private var rebindStatuses: [String: RebindStatus] = [:]
+    /// 预检状态脚本(逐次弹出;用完回落 `rebindStatuses`)——测「409 后重新预检状态变了」。
+    private var dryRunSequence: [[String: RebindStatus]] = []
+    /// 非 nil → 提交(dry_run=false)抛这个错(模拟 409 / 网络失败)。
+    private var commitError: Error?
+    /// 非 nil → 预检也抛这个错。
+    private var dryRunError: Error?
+    /// 非 nil → 响应里多出一项请求以外的交易。
+    private var extraResult: (transactionId: String, module: String)?
+    /// 非 nil → 响应里少回这一项(测契约校验:少了的项不能当「没有状态」)。
+    private var droppedResult: String?
+    /// 提交请求到达时调用(测「请求发出前记录已落盘」的顺序),返回值按次录制。
+    private var commitProbe: (@Sendable () -> Bool)?
+    private(set) var commitProbeResults: [Bool] = []
+    private var entitlementListItems: [EntitlementListItemDTO] = []
+
+    func setCalculateResponses(_ responses: [BaziResponse]) { calculateResponses = responses }
+    func setRebindStatuses(_ statuses: [String: RebindStatus]) { rebindStatuses = statuses }
+    func setDryRunStatusSequence(_ sequence: [[String: RebindStatus]]) { dryRunSequence = sequence }
+    func setCommitError(_ error: Error?) { commitError = error }
+    func setDryRunError(_ error: Error?) { dryRunError = error }
+    func setEntitlementListItems(_ items: [EntitlementListItemDTO]) { entitlementListItems = items }
+    /// 非 nil → 响应里多出一项请求以外的交易(测契约校验)。
+    func setExtraResultTransaction(transactionId: String, module: String) {
+        extraResult = (transactionId, module)
+    }
+    func setCommitProbe(_ probe: @escaping @Sendable () -> Bool) { commitProbe = probe }
+    func setDroppedResultTransaction(transactionId: String) { droppedResult = transactionId }
+
     func setPullResponse(_ response: SyncPullResponse) { pullResponse = response }
     func setPushResponse(_ response: SyncPushResponse) { pushResponse = response }
     func setReplaceError(_ error: Error?) { replaceError = error }
@@ -82,14 +120,49 @@ actor SyncRecordingAPIClient: APIClient {
             replacedAt: "2026-12-13T00:00:00+00:00")
     }
 
+    /// 排盘:按 `setCalculateResponses` 的顺序逐个返回;用完 → 显式抛错(不静默重放最后一个)。
+    func calculateBazi(request: BaziCalculateRequest) async throws -> BaziResponse {
+        guard !calculateResponses.isEmpty else { throw unsupported("calculateBazi") }
+        rebindEvents.append(.calculate(
+            birthDatetime: request.birthDatetime, utcOffsetSeconds: request.utcOffsetSeconds))
+        return calculateResponses.removeFirst()
+    }
+
+    /// 购买改绑:录制请求;预检 / 提交各自的状态可脚本化,提交可注入失败。
+    func entitlementRebind(request: EntitlementRebindRequest) async throws -> EntitlementRebindResponse {
+        rebindRequests.append(request)
+        rebindEvents.append(.rebind(
+            dryRun: request.dryRun, transactions: request.items.map(\.transactionId)))
+        if request.dryRun, let dryRunError { throw dryRunError }
+        if request.dryRun, !dryRunSequence.isEmpty { rebindStatuses = dryRunSequence.removeFirst() }
+        if !request.dryRun, let commitProbe { commitProbeResults.append(commitProbe()) }
+        if !request.dryRun, let commitError { throw commitError }
+        var results = request.items
+            .filter { $0.transactionId != droppedResult }
+            .map {
+                EntitlementRebindItemResult(
+                    transactionId: $0.transactionId, module: $0.module,
+                    // 与服务端一致:提交成功每项都是 rebound;脚本化的状态只作用于预检
+                    status: request.dryRun ? (rebindStatuses[$0.transactionId] ?? .movable) : .rebound,
+                    toHash: "to_\($0.module)_\($0.transactionId)")
+            }
+        if let extraResult {
+            results.append(EntitlementRebindItemResult(
+                transactionId: extraResult.transactionId, module: extraResult.module,
+                status: .rebound, toHash: "to_stranger"))
+        }
+        return EntitlementRebindResponse(dryRun: request.dryRun, items: results)
+    }
+
+    func entitlementList() async throws -> EntitlementListResponse {
+        EntitlementListResponse(entitlements: entitlementListItems)
+    }
+
     private func unsupported(_ name: String) -> APIError {
         APIError.backendError(code: "UNSUPPORTED", message: "测试替身未支持 \(name)", requestId: nil)
     }
 
     func health() async throws -> HealthResponse { throw unsupported("health") }
-    func calculateBazi(request: BaziCalculateRequest) async throws -> BaziResponse {
-        throw unsupported("calculateBazi")
-    }
     func compatibility(request: CompatibilityRequest) async throws -> CompatibilityResponse {
         throw unsupported("compatibility")
     }
@@ -102,7 +175,6 @@ actor SyncRecordingAPIClient: APIClient {
     func redeem(request: EntitlementRedeemRequest) async throws -> EntitlementRedeemResponse {
         throw unsupported("redeem")
     }
-    func entitlementList() async throws -> EntitlementListResponse { throw unsupported("entitlementList") }
     func signIn(request: SignInRequest) async throws -> SignInResponse { throw unsupported("signIn") }
 }
 
@@ -134,13 +206,23 @@ enum TestCharts {
         )
     }
 
-    static func response(contentHash: String, utcOffsetSeconds: Int = 28800) -> BaziResponse {
+    /// 时辰未知的存档请求(12:00 占位 + late_night=true)。
+    static func hourUnknownRequest(birthDatetime: String = "1990-03-15T12:00:00") -> BaziCalculateRequest {
+        var request = request(birthDatetime: birthDatetime)
+        request.hourKnown = false
+        request.lateNight = true
+        return request
+    }
+
+    static func response(
+        contentHash: String, utcOffsetSeconds: Int = 28800, hourKnown: Bool = true
+    ) -> BaziResponse {
         BaziResponse(
             contentHash: contentHash,
-            trueSolarTime: Date(timeIntervalSince1970: 637_719_300),
+            trueSolarTime: hourKnown ? Date(timeIntervalSince1970: 637_719_300) : nil,
             trueSolarOffsetMinutes: -14.4,
             utcOffsetSeconds: utcOffsetSeconds,
-            pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: pillar),
+            pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: hourKnown ? pillar : nil),
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),
             favorableElements: ["水"], unfavorableElements: ["火"],
@@ -154,7 +236,7 @@ enum TestCharts {
             calcRuleSnapshot: CalcRuleSnapshotDTO(
                 library: "lunar_python", sect: 1, ziHourRule: "zi_next_day",
                 trueSolarLongitude: 116.4, trueSolarOffsetMinutes: -14.4,
-                schemaVersion: 1, birthTimezone: "Asia/Shanghai", hourKnown: true
+                schemaVersion: 1, birthTimezone: "Asia/Shanghai", hourKnown: hourKnown
             ),
             boundaryWarning: nil,
             yearBranchZodiac: "Rat",
@@ -166,11 +248,13 @@ enum TestCharts {
     @MainActor
     static func archive(
         _ contentHash: String, in chartStore: ChartSnapshotStore,
-        utcOffsetSeconds: Int = 28800
+        utcOffsetSeconds: Int = 28800, request: BaziCalculateRequest = request()
     ) throws {
         _ = try chartStore.upsert(
-            response: response(contentHash: contentHash, utcOffsetSeconds: utcOffsetSeconds),
-            request: request())
+            response: response(
+                contentHash: contentHash, utcOffsetSeconds: utcOffsetSeconds,
+                hourKnown: request.hourKnown),
+            request: request)
     }
 
     private static var isolatedSuiteNames: [String] = []
