@@ -85,6 +85,8 @@ def test_formula_change_is_not_blamed_on_tzdata(monkeypatch):
         assert hash_selfcheck._FORMULA_CHANGED in line
         assert hash_selfcheck._TZDATA_CHANGED not in line
         assert hash_selfcheck._PATHS_DIVERGE not in line
+
+
 def test_offset_mismatch_reports_expected_and_actual(monkeypatch):
     original = hash_selfcheck.GOLDEN_CASES[0]
     broken = _with_first_case(

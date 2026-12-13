@@ -534,12 +534,15 @@ enum EditBirthRecovery {
                     // 用户点过取消:只有服务端其实已经写了才值得补完,否则按取消丢弃
                     let movedIDs = Set(dry.filter { $0.status == .rebound }.map(\.transactionId))
                     guard !movedIDs.isEmpty else {
-                        BirthEditJournal.clear(defaults)
+                        // 先丢新盘、后清记录(顺序与其它收尾一致):删快照抛错时记录还在,
+                        // 下次启动再走一遍;反过来的话记录已清、catch 却记「保留记录,下次
+                        // 启动再试」——实际再也不会来了
                         try env.chartSnapshotStore.deleteIfUnreferenced(
                             contentHash: response.contentHash, linkStore: env.userSnapshotLinkStore,
                             interpretStore: env.interpretationCacheStore,
                             dailyStore: env.dailyFortuneSnapshotStore,
                             compatibilityStore: env.compatibilitySnapshotStore)
+                        BirthEditJournal.clear(defaults)
                         AppLogger.app.info(
                             "op=editBirth.recovery cancelled_by_user server_not_written — 清记录、丢新盘"
                         )

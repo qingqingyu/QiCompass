@@ -1327,6 +1327,12 @@ struct ProfileView: View {
             // 名单)都会被清空」;CityRecentStore 是表单便利,"从零开始"一并清。
             CompatibilityRosterPersistence.clear()
             CityRecentStore.clear()
+            // TASK-32.7 / 32.8:待完成的「修改出生信息」(记录里带完整出生信息)与待上报的
+            // 命盘替换同属命盘域。前者不清的话下次启动会重放——把用户刚抹掉的出生信息
+            // 重新排盘写回本机、再发给服务端改绑;后者不清的话下次 pull / push 前会把一条
+            // 对应「本机已无此盘」的换盘报上去,云端旧盘下云
+            BirthEditJournal.clear()
+            ChartReplacementOutbox().clear()
             // T12(2026-11-23):AI 数据授权记录归入设置域清除——重走 onboarding
             // 时确认 sheet 重新要求勾选(Apple 5.1.2(i) 审计口径:重置 = 撤回)
             DataConsent.clear()

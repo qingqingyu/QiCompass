@@ -57,6 +57,13 @@ struct ChartReplacementOutbox: Equatable {
         try save(items)
     }
 
+    /// 整队清空(「重置命盘」:命盘域数据全删,待上报的替换是命盘域状态——留着的话
+    /// 下次 pull / push 会把一条对应用户已抹掉的换盘报上去,云端旧盘下云)。
+    /// 不读队列:数据损坏也照常清掉,不让一条坏数据挡住重置。
+    func clear() {
+        defaults.removeObject(forKey: Self.defaultsKey)
+    }
+
     private func save(_ items: [Pending]) throws {
         do {
             let data = try JSONEncoder().encode(items)

@@ -178,7 +178,54 @@ final class ChartReplacementTests: XCTestCase {
         let events = await client.events
         XCTAssertEqual(events.first, .push(charts: 1), "先 push(新盘上云)")
         XCTAssertEqual(events.last, .replace(oldHash: old, newHash: newer), "再让旧盘下云")
-        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(events.count, 2, "新盘正常上云:不多推一次")
+    }
+
+    func testReportReplacementReuploadsTheNewChartWhenItWasStillATombstone() async throws {
+        // 「改回原盘」:X(= newHash)此前被 X→old 替换过,服务端还把它当「已被替换的盘」。
+        // 第一次 push 把它列进 skipped_replaced;替换记录 old→X 上报后 X 才不再是墓碑,
+        // 必须补传——否则云端两张盘都没有(old 已下云、X 没传上去),新设备 pull 不到任何盘
+        try TestCharts.archive(newer, in: chartStore)
+        _ = try linkStore.upsert(
+            userId: UserIdentity.currentUserId, snapshotHash: newer, alias: "我")
+        let client = SyncRecordingAPIClient()
+        await client.setPushResponses([
+            SyncPushResponse(userId: "u", upsertedCount: 0, totalCount: 0, skippedReplaced: [newer]),
+            SyncPushResponse(userId: "u", upsertedCount: 1, totalCount: 1),
+        ])
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+
+        await manager.reportReplacement(oldHash: old, newHash: newer)
+
+        let events = await client.events
+        XCTAssertEqual(events, [
+            .push(charts: 1),                            // X 被当作墓碑跳过
+            .replace(oldHash: old, newHash: newer),      // X 的墓碑随之清除
+            .push(charts: 1),                            // 补传 X
+        ])
+        XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty)
+    }
+
+    func testReportReplacementReuploadsEvenWhenTheFlushFails() async throws {
+        // 补报失败:这条留在队列,新盘在服务端仍是墓碑,补传被 skipped_replaced 跳过(无害,
+        // 服务端不写);下一次补报成功后的 push 再把它传上去
+        try TestCharts.archive(newer, in: chartStore)
+        _ = try linkStore.upsert(
+            userId: UserIdentity.currentUserId, snapshotHash: newer, alias: "我")
+        let client = SyncRecordingAPIClient()
+        await client.setPushResponses([
+            SyncPushResponse(userId: "u", upsertedCount: 0, totalCount: 0, skippedReplaced: [newer]),
+            SyncPushResponse(userId: "u", upsertedCount: 0, totalCount: 0, skippedReplaced: [newer]),
+        ])
+        await client.setReplaceError(APIError.networkError(URLError(.notConnectedToInternet)))
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+
+        await manager.reportReplacement(oldHash: old, newHash: newer)
+
+        let events = await client.events
+        XCTAssertEqual(events, [
+            .push(charts: 1), .replace(oldHash: old, newHash: newer), .push(charts: 1)])
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending().count, 1, "留在队列")
     }
 
     func testReportReplacementQueuesWhenReplaceFailsAndFlushesLater() async throws {
@@ -287,6 +334,39 @@ final class ChartReplacementTests: XCTestCase {
         XCTAssertTrue(try outbox.pending().isEmpty)
     }
 
+    func testFlushPendingWaitsForAnInFlightDrainAndReportsWhatWasEnqueuedMeanwhile() async throws {
+        // 一个 drain 在飞时又入队一条、再调 flushPending:不跳过(跳过 = 调用方以为自己的
+        // 那条报完了,其实还在队列里),而是等在飞的 drain 把它一并报完才返回
+        let client = SyncRecordingAPIClient()
+        await client.setReplaceDelayNanoseconds(200_000_000)
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        let outbox = ChartReplacementOutbox(defaults: defaults)
+        try outbox.enqueue(oldHash: old, newHash: newer)      // X→Y
+
+        let first = Task { await manager.flushPending() }
+        // 等第一个 drain 真的在飞(已经向替身发出 X→Y)
+        func firstReplacementSent() async -> Bool {
+            await client.events.contains(where: { event in
+                if case .replace(let oldHash, _) = event { return oldHash == old }
+                return false
+            })
+        }
+        var tries = 0
+        while tries < 500, await !firstReplacementSent() {
+            tries += 1
+            await Task.yield()
+        }
+        try outbox.enqueue(oldHash: newer, newHash: other)    // Y→Z:在第一个 drain 在飞时入队
+
+        await manager.flushPending()
+        await first.value
+
+        let events = await client.events
+        XCTAssertEqual(events, [
+            .replace(oldHash: old, newHash: newer), .replace(oldHash: newer, newHash: other)])
+        XCTAssertTrue(try outbox.pending().isEmpty, "后到的 flushPending 返回时队列已清空")
+    }
+
     func testPendingReplacementsFlushInFIFOOrderAndStopAtFailure() async throws {
         let client = SyncRecordingAPIClient()
         let defaults = TestCharts.isolatedDefaults()
@@ -335,6 +415,16 @@ final class ChartReplacementTests: XCTestCase {
             userId: "u", charts: [],
             replacements: [ChartReplacementData(oldHash: old, newHash: newer, replacedAt: "t")]))
         let (manager, _) = makeSyncManager(loggedIn: true, client: client)
+        // 与「修改出生信息」同款:持有旧盘内存状态的页面(深度 / 今日 / 合盘)收到后重新解析
+        var notified: [(old: String, new: String)] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: .primaryChartReplaced, object: nil, queue: .main
+        ) { note in
+            if let old = note.userInfo?["old"] as? String, let new = note.userInfo?["new"] as? String {
+                notified.append((old, new))
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
 
         await manager.pull()
 
@@ -344,6 +434,8 @@ final class ChartReplacementTests: XCTestCase {
         XCTAssertEqual(try readingCounts(old).interp, 0)
         let events = await client.events
         XCTAssertEqual(events, [.pull], "本机应用替换不再向云端上报")
+        XCTAssertEqual(notified.map(\.old), [old])
+        XCTAssertEqual(notified.map(\.new), [newer])
     }
 
     func testPullSkipsReplacementWhenNewChartIsNotLocal() async throws {
@@ -405,6 +497,14 @@ final class ChartReplacementTests: XCTestCase {
         try outbox.removeFirst()
         XCTAssertTrue(try outbox.pending().isEmpty)
 
+        // 「重置命盘」整队清空:不留一条对应用户已抹掉的换盘;坏数据也照常清掉
+        try outbox.enqueue(oldHash: old, newHash: newer)
+        outbox.clear()
+        XCTAssertTrue(try outbox.pending().isEmpty)
+        defaults.set(Data("not json".utf8), forKey: ChartReplacementOutbox.defaultsKey)
+        outbox.clear()
+        XCTAssertTrue(try outbox.pending().isEmpty)
+
         defaults.set(Data("not json".utf8), forKey: ChartReplacementOutbox.defaultsKey)
         XCTAssertThrowsError(try outbox.pending()) { error in
             guard case ChartReplacementOutboxError.corrupted = error else {
@@ -438,6 +538,10 @@ final class ChartReplacementTests: XCTestCase {
         }
         XCTAssertEqual(UserFacingError.from(error, stage: .chart).errorDescription,
                        L10n.Errors.rateLimitedTitle)
+        // APIError 自己的 errorDescription 会被 `(error as? LocalizedError)?.errorDescription`
+        // 这类调用点直接显示给用户:不带「Retry-After Ns」(等待秒数只进日志与重试调度)
+        XCTAssertEqual(error.errorDescription, L10n.Errors.rateLimitedTitle)
+        XCTAssertFalse(error.errorDescription?.contains("Retry-After") ?? true)
         XCTAssertTrue(L10n.Errors.rateLimitedTitle.contains("频繁"))
         XCTAssertFalse(L10n.Errors.rateLimitedSubtitle.isEmpty)
     }

@@ -72,7 +72,8 @@ final class SyncManager {
     /// 都不会丢)→ ②未登录就此打住:不发任何请求——旧盘可能在这个账号登出之前就上过云
     /// (登录时 push 过),不入队的话重新登录后旧盘永远留在云端,新设备会拉到新旧两张盘;
     /// 登录则 ③上传新盘(`uploadLocalCharts`,**不带** push 的预补报——刚入队的这一条
-    /// 要等新盘上云之后才能报)→ ④补报(`flushPending`,连同上一次没报上去的)。
+    /// 要等新盘上云之后才能报)→ ④补报(`flushPending`,连同上一次没报上去的)→
+    /// ⑤新盘在 ③ 被当作「已被替换的盘」跳过时(改回原盘)补传一次,见函数体。
     /// 网络失败只记日志,队列里的留在下次 pull / push 前补报。
     ///
     /// 调用方(补时辰 / 改出生信息)不必等本方法返回:本机替换已在此前完成,这里的
@@ -93,7 +94,7 @@ final class SyncManager {
             )
             return
         }
-        guard await uploadLocalCharts() else {
+        guard let skippedByPush = await uploadLocalCharts() else {
             // 新盘没上云就不报替换(否则云端两张盘都没有);留在队列,下次 push 成功后补报
             AppLogger.app.info(
                 "sync.replace.queued reason=push_failed oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public)"
@@ -101,23 +102,44 @@ final class SyncManager {
             return
         }
         await flushPending()
+        if skippedByPush.contains(newHash) {
+            // 「改回原盘」(X→Y 之后又改回 X):新盘 X 在服务端还是「已被替换的盘」,③ 的上传
+            // 被 skipped_replaced 挡掉了。④ 的替换记录 Y→X 上报之后 X 才不再是墓碑——补传
+            // 一次;不补的话云端两张盘都没有(Y 已下云、X 没传上去),要等下一次登录 /
+            // 改名触发的 push 才回来,新设备在这期间 pull 不到任何盘。补报失败时这条
+            // 留在队列,墓碑还在,补传仍被跳过(无害),下次补报成功后的 push 再传上去
+            _ = await uploadLocalCharts()
+        }
     }
 
-    /// 补报进行中标记:pull / push / reportReplacement 可能并发进入(pull 在飞时用户
-    /// 补时辰换盘),两个 flush 同时读到同一条队首 → 都上报成功后各移除一次队首,
-    /// **第二条没发就被移除**(旧盘永远留在云端)。同一时刻只允许一个 flush。
-    private var isFlushing = false
+    /// 在飞的补报(pull / push / reportReplacement 可能并发进入)。同一时刻只跑一个
+    /// `drainOutbox`:两个 drain 并发会各自读到同一条队首、都上报成功后各移除一次队首,
+    /// **第二条没发就被移除**(旧盘永远留在云端)。后到的不跳过而是**等它跑完**——drain
+    /// 每轮重读队列,后到者入队的替换会被它一并报上去;跳过的话 `reportReplacement` 会在
+    /// 自己那条还没报出去时就当补报完了(它据此决定要不要补传「改回原盘」的新盘)。
+    /// 清标记放在 drain 自己的收尾里(与「读到队列为空」同一个同步段),后到者不会等到
+    /// 一个已经跑完、却没带上它那条的 drain。
+    private var inFlightFlush: Task<Void, Never>?
 
     /// 补报待上报的替换(先入先出;遇失败停下,余下的保持原序等下次)。
     /// 先入先出是必须的:先 X→Y 后 Y→Z 才折得出 X→Z;倒序补报会让服务端把
-    /// Y→Z 当「改回来」删掉。
+    /// Y→Z 当「改回来」删掉。返回 = 队列已清空,或在某一条上失败停下。
     func flushPending() async {
-        guard !isFlushing else {
-            AppLogger.app.info("sync.replace.flush.skip reason=already_flushing")
+        if let running = inFlightFlush {
+            AppLogger.app.info("sync.replace.flush.wait reason=already_flushing")
+            await running.value
             return
         }
-        isFlushing = true
-        defer { isFlushing = false }
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.drainOutbox()
+        }
+        inFlightFlush = task
+        await task.value
+    }
+
+    private func drainOutbox() async {
+        defer { inFlightFlush = nil }
         while true {
             // 每轮重读队首:队列可能在上一次上报期间被追加
             let first: ChartReplacementOutbox.Pending
@@ -200,6 +222,10 @@ final class SyncManager {
                 _ = try chartReplacement.replaceLocally(
                     oldHash: oldHash, newHash: newHash, alias: link.alias)
                 applied += 1
+                // 与「修改出生信息」同款通知:三个页面各自持有旧盘的内存状态(已加载的
+                // 解读、旧对子的合盘快照),不通知的话它们停在旧盘上——旧盘的合盘快照
+                // 刚被删、购买已在新盘,接着在旧状态上点付费章节只会撞 403 / 409
+                ChartReplacementNotifier.postReplaced(oldHash: oldHash, newHash: newHash)
             } catch {
                 AppLogger.persistence.error(
                     "sync.replace.apply_failed oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
@@ -372,12 +398,13 @@ final class SyncManager {
 
     /// 只做上传,不补报(`push` 的后半段;`reportReplacement` 在「刚入队的替换要等
     /// 新盘上云之后才报」时直接调这里)。失败不 throw(记日志 + state.failed,与 push
-    /// 一致),以返回值告知成败;未登录按失败处理。
+    /// 一致),以返回值告知成败与被服务端跳过的盘:失败 / 未登录 → nil;成功 → 服务端
+    /// `skipped_replaced` 里的 contentHash(该用户已被替换、这次没写入的盘)。
     @discardableResult
-    private func uploadLocalCharts() async -> Bool {
+    private func uploadLocalCharts() async -> [String]? {
         guard auth.isLoggedIn else {
             AppLogger.app.info("sync.push.skip reason=not_logged_in")
-            return false
+            return nil
         }
         state = .pushing
         AppLogger.app.info("sync.push.start")
@@ -398,13 +425,13 @@ final class SyncManager {
             AppLogger.app.info(
                 "sync.push.ok upserted=\(resp.upsertedCount, privacy: .public) total=\(resp.totalCount, privacy: .public)"
             )
-            return true
+            return resp.skippedReplaced
         } catch {
             AppLogger.app.error(
                 "sync.push.failed error=\(String(describing: error), privacy: .public)"
             )
             state = .failed(String(localized: "同步上传失败，请稍后重试"))
-            return false
+            return nil
         }
     }
 

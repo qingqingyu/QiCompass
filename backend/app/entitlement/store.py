@@ -93,6 +93,10 @@ def _drop_legacy_entitlement_if_needed(conn: sqlite3.Connection) -> None:
 
     entitlement 表是 M2 全新表,首次启动无 legacy,但保留校验防御未来字段演化。
     与 ai/cache.py 的 _drop_legacy_cache_if_needed 策略一致:不冒险 migrate,直接 DROP 重建。
+
+    改绑记录 entitlement_rebind(TASK-32.4)跟着一起丢:它的行靠同一 transaction_id 的权益行
+    归属,权益表一重建这些行就成了孤儿——改绑限次对不上任何购买,from_hash / to_hash 却
+    留在库里(可穷举还原出生信息,删号时正是为此把它们匿名化)。
     """
     row = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='entitlement'"
@@ -105,6 +109,7 @@ def _drop_legacy_entitlement_if_needed(conn: sqlite3.Connection) -> None:
     }
     if columns != _EXPECTED_COLUMNS:
         conn.execute("DROP TABLE entitlement")
+        conn.execute("DROP TABLE IF EXISTS entitlement_rebind")
 
 
 def _add_user_id_column_if_needed(conn: sqlite3.Connection) -> None:

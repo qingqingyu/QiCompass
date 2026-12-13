@@ -379,7 +379,12 @@ RATE_LIMITED_ROUTES = [
     "/api/bazi/calculate", "/api/bazi/compatibility", "/api/bazi/daily-fortune",
     "/api/bazi/daily-ask", "/api/interpret", "/api/interpret/translate",
 ]
-UNTHROTTLED_ROUTES = ["/api/health", "/api/entitlement/redeem", "/api/interpret/feedback"]
+UNTHROTTLED_ROUTES = [
+    "/api/health", "/api/entitlement/redeem", "/api/interpret/feedback",
+    # 同步三件套本轮不挂(docs/后端部署设计决策.md §3.1);replace 是 TASK-32.5 新增的路由,
+    # 登录后 pull / push 前都会补报,挂上限流会让补报自己把自己限住
+    "/api/sync/pull", "/api/sync/push", "/api/sync/replace",
+]
 
 
 @pytest.mark.parametrize("path", RATE_LIMITED_ROUTES)

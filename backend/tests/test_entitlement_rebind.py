@@ -577,3 +577,42 @@ def test_response_status_literal_matches_rebind_module():
 
     assert set(get_args(RebindStatus)) == set(ALL_STATUSES)
     assert COMMITTABLE <= set(ALL_STATUSES)
+
+
+# ---------- 权益表因旧 schema 被丢弃重建时,改绑记录跟着丢 ----------
+
+def test_legacy_schema_rebuild_drops_orphaned_rebind_rows(tmp_entitlement_store):
+    """init_schema 发现 entitlement 是旧 schema(列不齐)会 DROP 重建——改绑记录的行靠
+    同一 transaction_id 的权益行归属,权益表一重建它们就是孤儿:限次对不上任何购买,
+    from_hash / to_hash(可穷举还原出生信息)却留在库里。必须一并丢弃。
+    schema 正常时改绑记录不动。
+    """
+    from app.entitlement.store import _EXPECTED_COLUMNS
+
+    store = tmp_entitlement_store
+    _seed(store, "tx-1", HX)
+    store.rebind(
+        [{"transaction_id": "tx-1", "module": "bazi_deep", "target_hash": HY}],
+        dry_run=False, owner=RebindOwner(user_id=None, user_local_id=LOCAL_ID), now_iso=NOW)
+    # schema 没变:重复 init_schema 不动改绑记录
+    store.init_schema()
+    assert _rebind_rows(store, "tx-1") == [(HX, HY, NOW, None)]
+
+    # 换成旧 schema(缺列)→ init_schema 丢弃重建权益表,改绑记录随之清空
+    conn = sqlite3.connect(store._db_path)
+    try:
+        conn.execute("DROP TABLE entitlement")
+        conn.execute(
+            "CREATE TABLE entitlement (transaction_id TEXT PRIMARY KEY, product_id TEXT)")
+        conn.commit()
+    finally:
+        conn.close()
+    store.init_schema()
+    conn = sqlite3.connect(store._db_path)
+    try:
+        columns = {str(col[1]) for col in conn.execute("PRAGMA table_info(entitlement)")}
+        left = conn.execute("SELECT transaction_id FROM entitlement_rebind").fetchall()
+    finally:
+        conn.close()
+    assert columns == _EXPECTED_COLUMNS
+    assert left == []

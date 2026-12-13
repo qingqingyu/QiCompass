@@ -46,6 +46,9 @@ actor SyncRecordingAPIClient: APIClient {
     private(set) var events: [Event] = []
     private var pullResponse = SyncPullResponse(userId: "u", charts: [])
     private var pushResponse = SyncPushResponse(userId: "u", upsertedCount: 0, totalCount: 0)
+    /// push 应答脚本(逐次弹出;用完回落 `pushResponse`)——测「同一次上报里 push 两次、
+    /// 应答不同」。
+    private var pushResponses: [SyncPushResponse] = []
     /// 非 nil → syncReplace 抛这个错(模拟网络失败)。
     private var replaceError: Error?
     /// 非 nil → syncPush 抛这个错(模拟上传失败)。
@@ -93,6 +96,7 @@ actor SyncRecordingAPIClient: APIClient {
 
     func setPullResponse(_ response: SyncPullResponse) { pullResponse = response }
     func setPushResponse(_ response: SyncPushResponse) { pushResponse = response }
+    func setPushResponses(_ responses: [SyncPushResponse]) { pushResponses = responses }
     func setReplaceError(_ error: Error?) { replaceError = error }
     func setPushError(_ error: Error?) { pushError = error }
     func setReplaceDelayNanoseconds(_ nanoseconds: UInt64) { replaceDelayNanoseconds = nanoseconds }
@@ -105,7 +109,7 @@ actor SyncRecordingAPIClient: APIClient {
     func syncPush(request: SyncPushRequest) async throws -> SyncPushResponse {
         events.append(.push(charts: request.charts.count))
         if let pushError { throw pushError }
-        return pushResponse
+        return pushResponses.isEmpty ? pushResponse : pushResponses.removeFirst()
     }
 
     func syncReplace(request: SyncReplaceRequest) async throws -> SyncReplaceResponse {

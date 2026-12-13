@@ -18,9 +18,11 @@ enum APIError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .rateLimited(let retryAfter, _):
-            // 技术细节(等待秒数)只进日志;用户可见文案取 L10n.Errors.rateLimited*
-            if let retryAfter { return "\(L10n.Errors.rateLimitedTitle) (Retry-After \(retryAfter)s)" }
+        case .rateLimited:
+            // 技术细节(等待秒数)不进文案:errorDescription 会被
+            // `(error as? LocalizedError)?.errorDescription` 这类调用点直接显示给用户
+            // (补时辰 sheet 的失败态等),带「(Retry-After 3s)」就把 HTTP 头写到了界面上;
+            // 等待秒数由 `rateLimitRetryAfterSeconds(_:)` 取,只进日志与重试调度
             return L10n.Errors.rateLimitedTitle
         case .networkError(let e):
             return String(format: String(localized: "网络错误: %@"), e.localizedDescription)
