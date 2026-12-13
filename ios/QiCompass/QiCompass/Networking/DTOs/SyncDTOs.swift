@@ -36,14 +36,46 @@ struct ChartSyncData: Codable, Sendable, Equatable {
     }
 }
 
+/// 一条替换记录:某张旧盘已被新盘替换(TASK-32.5 / 32.7;对齐后端 ChartReplacementData)。
+struct ChartReplacementData: Codable, Sendable, Equatable {
+    let oldHash: String
+    let newHash: String
+    let replacedAt: String          // ISO 8601,服务端写入时间
+
+    enum CodingKeys: String, CodingKey {
+        case oldHash = "old_hash"
+        case newHash = "new_hash"
+        case replacedAt = "replaced_at"
+    }
+}
+
 /// POST /api/sync/pull 响应(PR3.2)。
 struct SyncPullResponse: Codable, Sendable {
     let userId: String
     let charts: [ChartSyncData]
+    /// 该用户的替换记录(旧盘 → 新盘;TASK-32.7)。在合并新盘**之后**处理:当前用户
+    /// 关联着 oldHash 且新盘快照在本机 → 本机做同样的替换;新盘不在本机 → 跳过,下次
+    /// pull 再处理。老服务端不返回该字段 → 空(decodeIfPresent)。
+    let replacements: [ChartReplacementData]
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
         case charts
+        case replacements
+    }
+
+    init(userId: String, charts: [ChartSyncData],
+         replacements: [ChartReplacementData] = []) {
+        self.userId = userId
+        self.charts = charts
+        self.replacements = replacements
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try c.decode(String.self, forKey: .userId)
+        charts = try c.decode([ChartSyncData].self, forKey: .charts)
+        replacements = try c.decodeIfPresent([ChartReplacementData].self, forKey: .replacements) ?? []
     }
 }
 
@@ -57,11 +89,58 @@ struct SyncPushResponse: Codable, Sendable {
     let userId: String
     let upsertedCount: Int
     let totalCount: Int
+    /// 本次因「已被新盘替换」而跳过、没有写入的 contentHash(TASK-32.7;老设备把旧盘
+    /// 推回来时出现)。只记日志。老服务端不返回 → 空。
+    let skippedReplaced: [String]
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
         case upsertedCount = "upserted_count"
         case totalCount = "total_count"
+        case skippedReplaced = "skipped_replaced"
+    }
+
+    init(userId: String, upsertedCount: Int, totalCount: Int,
+         skippedReplaced: [String] = []) {
+        self.userId = userId
+        self.upsertedCount = upsertedCount
+        self.totalCount = totalCount
+        self.skippedReplaced = skippedReplaced
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try c.decode(String.self, forKey: .userId)
+        upsertedCount = try c.decode(Int.self, forKey: .upsertedCount)
+        totalCount = try c.decode(Int.self, forKey: .totalCount)
+        skippedReplaced = try c.decodeIfPresent([String].self, forKey: .skippedReplaced) ?? []
+    }
+}
+
+/// POST /api/sync/replace 请求(TASK-32.5 / 32.7):旧盘被新盘替换。两个 hash 都是 64 位
+/// 小写十六进制且不相同(后端校验;客户端只回传服务端给过的 contentHash)。
+struct SyncReplaceRequest: Codable, Sendable, Equatable {
+    let oldHash: String
+    let newHash: String
+
+    enum CodingKeys: String, CodingKey {
+        case oldHash = "old_hash"
+        case newHash = "new_hash"
+    }
+}
+
+/// POST /api/sync/replace 响应。
+struct SyncReplaceResponse: Codable, Sendable {
+    let userId: String
+    let oldHash: String
+    let newHash: String
+    let replacedAt: String          // ISO 8601,服务端写入时间
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case oldHash = "old_hash"
+        case newHash = "new_hash"
+        case replacedAt = "replaced_at"
     }
 }
 

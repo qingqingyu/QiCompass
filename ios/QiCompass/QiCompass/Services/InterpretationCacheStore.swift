@@ -171,4 +171,27 @@ final class InterpretationCacheStore {
             "op=interpretationCache.upsert hash=\(contentHash, privacy: .public) module=\(module, privacy: .public) pv=\(promptVersion) language=\(normalizedLanguage, privacy: .public) provider=\(normalizedProvider, privacy: .public) model=\(normalizedModel, privacy: .public) targetDate=\(targetDate.map { String(describing: $0) } ?? "nil", privacy: .public)"
         )
     }
+
+    // MARK: - 替换本机命盘(TASK-32.7)
+
+    /// 删除某张盘在本机的**全部**解读缓存(章节 M0–M7 与每日解读,不分版本 / 语言 /
+    /// 模型身份)。用户改出生信息 / 补时辰换新盘后,旧盘在 App 里已没有入口,留着
+    /// 也看不到——换盘时一并清掉(拍板「改绑 · 旧解读」)。返回删除的行数。
+    /// 错误显式传播:fetch / save 失败直接 throw。
+    func deleteAll(contentHash: String) throws -> Int {
+        let hash = contentHash
+        let desc = FetchDescriptor<InterpretationCache>(
+            predicate: #Predicate { $0.contentHash == hash }
+        )
+        let rows = try context.fetch(desc)
+        guard !rows.isEmpty else { return 0 }
+        for row in rows {
+            context.delete(row)
+        }
+        try context.save()
+        AppLogger.persistence.info(
+            "op=interpretationCache.deleteAll hash=\(hash, privacy: .public) count=\(rows.count)"
+        )
+        return rows.count
+    }
 }

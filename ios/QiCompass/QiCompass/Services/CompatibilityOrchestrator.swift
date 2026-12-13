@@ -90,7 +90,8 @@ final class CompatibilityOrchestrator {
                 throw CompatibilityError.modeBMissingPersonBInput
             }
             personBHashFinal = bResponse.contentHash
-            // S04:PersonBInput 已迁 S02 契约(裸钟面+timezone+物理真值),直传存档
+            // S04:PersonBInput 已迁 S02 契约(裸钟面+timezone+物理真值),直传存档。
+            // D2(TASK-32.7):名单里已解析过的对方带着偏移来,存档请求同样带上
             let bRequest = BaziCalculateRequest(
                 birthDatetime: personB.birthDatetime,
                 timezone: personB.timezone,
@@ -99,7 +100,8 @@ final class CompatibilityOrchestrator {
                 latitude: personB.latitude,
                 placeName: personB.placeName,
                 geonameId: personB.geonameId,
-                ziHourRule: personB.ziHourRule
+                ziHourRule: personB.ziHourRule,
+                utcOffsetSeconds: personB.utcOffsetSeconds
             )
             _ = try chartStore.upsert(response: bResponse, request: bRequest)
             AppLogger.persistence.info(

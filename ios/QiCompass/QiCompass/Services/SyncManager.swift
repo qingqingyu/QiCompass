@@ -34,20 +34,186 @@ final class SyncManager {
     private(set) var state: State = .idle
 
     private let apiClient: APIClient
-    private let accountManager: AccountManager
+    private let auth: any SyncAuthentication
     private let modelContext: ModelContext
 
-    init(apiClient: APIClient, accountManager: AccountManager, modelContext: ModelContext) {
+    /// 「替换本机命盘」例程(TASK-32.7):补时辰 / 改出生信息换盘时调用;pull 拉到
+    /// 云端替换记录时也在本机执行同一步(不再上报)。
+    let chartReplacement: ChartReplacementService
+    /// 待上报的替换(网络失败 / 未登录时留下,下次 pull / push 前补报)。
+    private let outbox: ChartReplacementOutbox
+
+    init(
+        apiClient: APIClient,
+        auth: any SyncAuthentication,
+        modelContext: ModelContext,
+        defaults: UserDefaults = .standard
+    ) {
         self.apiClient = apiClient
-        self.accountManager = accountManager
+        self.auth = auth
         self.modelContext = modelContext
+        // 同一个 ModelContext 建四个 store 封装(与 AppEnvironment 的装配同款:
+        // store 只是 context 的薄封装,共享 context 即共享同一份持久化)
+        self.chartReplacement = ChartReplacementService(
+            linkStore: UserSnapshotLinkStore(context: modelContext),
+            interpretStore: InterpretationCacheStore(context: modelContext),
+            dailyStore: DailyFortuneSnapshotStore(context: modelContext),
+            compatibilityStore: CompatibilitySnapshotStore(context: modelContext)
+        )
+        self.outbox = ChartReplacementOutbox(defaults: defaults)
+    }
+
+    // MARK: - 替换本机命盘(TASK-32.7)
+
+    /// 本机替换做完后上报云端:先 push(新盘上云),再调 `/api/sync/replace`(旧盘下云 +
+    /// 记替换记录)。顺序不能反——先 replace 再 push 的话,push 一失败云端就两张盘都没有。
+    ///
+    /// 步骤:①**先同步落待上报队列**(不依赖网络;之后任何一步失败、进程被杀,这条替换
+    /// 都不会丢)→ ②未登录就此打住:不发任何请求——旧盘可能在这个账号登出之前就上过云
+    /// (登录时 push 过),不入队的话重新登录后旧盘永远留在云端,新设备会拉到新旧两张盘;
+    /// 登录则 ③上传新盘(`uploadLocalCharts`,**不带** push 的预补报——刚入队的这一条
+    /// 要等新盘上云之后才能报)→ ④补报(`flushPending`,连同上一次没报上去的)。
+    /// 网络失败只记日志,队列里的留在下次 pull / push 前补报。
+    ///
+    /// 调用方(补时辰 / 改出生信息)不必等本方法返回:本机替换已在此前完成,这里的
+    /// 两次网络请求(单请求超时 180 秒)不该挡住「换盘成功」的反馈,用
+    /// `Task { await ... }` 放后台跑。
+    func reportReplacement(oldHash: String, newHash: String) async {
+        do {
+            try outbox.enqueue(oldHash: oldHash, newHash: newHash)
+        } catch {
+            AppLogger.persistence.error(
+                "sync.replace.enqueue_failed oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            return
+        }
+        guard auth.isLoggedIn else {
+            AppLogger.app.info(
+                "sync.replace.queued reason=not_logged_in oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public)"
+            )
+            return
+        }
+        guard await uploadLocalCharts() else {
+            // 新盘没上云就不报替换(否则云端两张盘都没有);留在队列,下次 push 成功后补报
+            AppLogger.app.info(
+                "sync.replace.queued reason=push_failed oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public)"
+            )
+            return
+        }
+        await flushPending()
+    }
+
+    /// 补报进行中标记:pull / push / reportReplacement 可能并发进入(pull 在飞时用户
+    /// 补时辰换盘),两个 flush 同时读到同一条队首 → 都上报成功后各移除一次队首,
+    /// **第二条没发就被移除**(旧盘永远留在云端)。同一时刻只允许一个 flush。
+    private var isFlushing = false
+
+    /// 补报待上报的替换(先入先出;遇失败停下,余下的保持原序等下次)。
+    /// 先入先出是必须的:先 X→Y 后 Y→Z 才折得出 X→Z;倒序补报会让服务端把
+    /// Y→Z 当「改回来」删掉。
+    func flushPending() async {
+        guard !isFlushing else {
+            AppLogger.app.info("sync.replace.flush.skip reason=already_flushing")
+            return
+        }
+        isFlushing = true
+        defer { isFlushing = false }
+        while true {
+            // 每轮重读队首:队列可能在上一次上报期间被追加
+            let first: ChartReplacementOutbox.Pending
+            do {
+                guard let head = try outbox.pending().first else { return }
+                first = head
+            } catch {
+                AppLogger.persistence.error(
+                    "sync.replace.outbox_read_failed error=\(String(describing: error), privacy: .public)"
+                )
+                return
+            }
+            do {
+                _ = try await apiClient.syncReplace(
+                    request: SyncReplaceRequest(oldHash: first.oldHash, newHash: first.newHash))
+            } catch {
+                AppLogger.app.error(
+                    "sync.replace.failed oldHash=\(first.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 留在待上报队列,下次 pull / push 前补报"
+                )
+                return
+            }
+            // 上报已成功;移除队首失败(存储故障)时这一条留在队列,下次重发——
+            // 服务端对同一请求幂等
+            do {
+                try outbox.removeFirst()
+            } catch {
+                AppLogger.persistence.error(
+                    "sync.replace.outbox_remove_failed oldHash=\(first.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 服务端已记下这一条,本机队列未清,下次重发"
+                )
+                return
+            }
+            AppLogger.app.info(
+                "sync.replace.ok oldHash=\(first.oldHash.prefix(8), privacy: .public) newHash=\(first.newHash.prefix(8), privacy: .public)"
+            )
+        }
+    }
+
+    /// pull 带回来的替换记录在**合并新盘之后**处理:当前用户关联着 oldHash 且新盘快照
+    /// 在本机 → 本机做同样的替换(不再上报);新盘不在本机 → 跳过,记日志,下次 pull
+    /// 再处理(新盘会在某次 pull 的 charts 里到本机)。
+    func applyRemoteReplacements(_ replacements: [ChartReplacementData]) -> Int {
+        var applied = 0
+        for item in replacements {
+            let oldHash = item.oldHash
+            let currentUserId = UserIdentity.currentUserId
+            let linkDesc = FetchDescriptor<UserSnapshotLink>(
+                predicate: #Predicate {
+                    $0.snapshotHash == oldHash && $0.userId == currentUserId
+                }
+            )
+            let links: [UserSnapshotLink]
+            do {
+                links = try modelContext.fetch(linkDesc)
+            } catch {
+                AppLogger.persistence.error(
+                    "sync.replace.apply_failed reason=link_fetch_failed oldHash=\(oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+                )
+                continue
+            }
+            guard let link = links.first else { continue }  // 本机没关联旧盘:无事可做
+            let newHash = item.newHash
+            let snapDesc = FetchDescriptor<ChartSnapshot>(
+                predicate: #Predicate { $0.contentHash == newHash })
+            let newChartExists: Bool
+            do {
+                newChartExists = !(try modelContext.fetch(snapDesc)).isEmpty
+            } catch {
+                AppLogger.persistence.error(
+                    "sync.replace.apply_failed reason=snapshot_fetch_failed newHash=\(newHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+                )
+                continue
+            }
+            guard newChartExists else {
+                AppLogger.app.info(
+                    "sync.replace.apply_skipped reason=new_chart_not_local oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public)"
+                )
+                continue
+            }
+            do {
+                _ = try chartReplacement.replaceLocally(
+                    oldHash: oldHash, newHash: newHash, alias: link.alias)
+                applied += 1
+            } catch {
+                AppLogger.persistence.error(
+                    "sync.replace.apply_failed oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+                )
+            }
+        }
+        return applied
     }
 
     // MARK: - pull
 
     /// 拉云端所有命盘 → 合并到本地(本地缺失的 insert,本地已有的不覆盖)。
     func pull() async {
-        guard accountManager.isLoggedIn else {
+        guard auth.isLoggedIn else {
             AppLogger.app.info("sync.pull.skip reason=not_logged_in")
             return
         }
@@ -58,12 +224,16 @@ final class SyncManager {
             // Slice 6:pull 前先 backfill 老 link.userId(从 userLocalId 升级到 currentUserId)
             // 确保后续 collectLocalCharts 按 currentUserId 过滤能命中老命盘
             backfillLocalLinks()
+            // TASK-32.7:先补报上次没报上去的替换(旧盘要尽快下云)
+            await flushPending()
             let resp = try await apiClient.syncPull()
             let pulledCount = resp.charts.count
             let insertedCount = await mergeToLocal(resp.charts)
+            // 替换记录在合并新盘之后处理(新盘可能正是这一批拉下来的)
+            let appliedReplacements = applyRemoteReplacements(resp.replacements)
             state = .ok(lastAction: "pulled \(pulledCount) (inserted \(insertedCount))")
             AppLogger.app.info(
-                "sync.pull.ok pulled=\(pulledCount, privacy: .public) inserted=\(insertedCount, privacy: .public)"
+                "sync.pull.ok pulled=\(pulledCount, privacy: .public) inserted=\(insertedCount, privacy: .public) replacements=\(resp.replacements.count) applied=\(appliedReplacements)"
             )
         } catch {
             AppLogger.app.error(
@@ -189,11 +359,25 @@ final class SyncManager {
 
     // MARK: - push
 
-    /// 上传本地所有命盘到云端(全量 UPSERT)。
+    /// 上传本地所有命盘到云端(全量 UPSERT)。push 之前先补报待上报的替换(本机已
+    /// 替换的旧盘不该再被推回云端)。
     func push() async {
-        guard accountManager.isLoggedIn else {
+        guard auth.isLoggedIn else {
             AppLogger.app.info("sync.push.skip reason=not_logged_in")
             return
+        }
+        await flushPending()
+        await uploadLocalCharts()
+    }
+
+    /// 只做上传,不补报(`push` 的后半段;`reportReplacement` 在「刚入队的替换要等
+    /// 新盘上云之后才报」时直接调这里)。失败不 throw(记日志 + state.failed,与 push
+    /// 一致),以返回值告知成败;未登录按失败处理。
+    @discardableResult
+    private func uploadLocalCharts() async -> Bool {
+        guard auth.isLoggedIn else {
+            AppLogger.app.info("sync.push.skip reason=not_logged_in")
+            return false
         }
         state = .pushing
         AppLogger.app.info("sync.push.start")
@@ -204,15 +388,23 @@ final class SyncManager {
                 "sync.push.collect count=\(charts.count, privacy: .public)"
             )
             let resp = try await apiClient.syncPush(request: SyncPushRequest(charts: charts))
+            if !resp.skippedReplaced.isEmpty {
+                // 老设备把已被新盘替换的旧盘推回来:服务端跳过了(旧盘已下云),只记日志
+                AppLogger.app.info(
+                    "sync.push.skipped_replaced count=\(resp.skippedReplaced.count, privacy: .public)"
+                )
+            }
             state = .ok(lastAction: "pushed \(resp.upsertedCount) (total \(resp.totalCount))")
             AppLogger.app.info(
                 "sync.push.ok upserted=\(resp.upsertedCount, privacy: .public) total=\(resp.totalCount, privacy: .public)"
             )
+            return true
         } catch {
             AppLogger.app.error(
                 "sync.push.failed error=\(String(describing: error), privacy: .public)"
             )
             state = .failed(String(localized: "同步上传失败，请稍后重试"))
+            return false
         }
     }
 
@@ -301,3 +493,15 @@ final class SyncManager {
         return payloadJson
     }
 }
+
+// MARK: - 协议隔离(TASK-32.7)
+
+extension SyncManager: ChartReplacementReporting {}
+
+/// 同步 / 替换上报的登录判据:SyncManager 只关心「是否已登录」。AccountManager 实现;
+/// 测试用替身(真 AccountManager 的登录态来自 Keychain,单测里构造不出来)。
+protocol SyncAuthentication: AnyObject {
+    var isLoggedIn: Bool { get }
+}
+
+extension AccountManager: SyncAuthentication {}

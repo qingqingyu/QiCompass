@@ -1429,6 +1429,7 @@ final class DailyFortuneTranslateTests: XCTestCase {
             contentHash: hash,
             trueSolarTime: nil,
             trueSolarOffsetMinutes: 0,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: pillar),
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),

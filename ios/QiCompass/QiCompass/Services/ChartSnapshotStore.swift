@@ -165,6 +165,22 @@ final class ChartSnapshotStore {
         return Self.rebuiltBirthRequest(snapshot: snapshot, response: response)
     }
 
+    /// 快照 payload 里服务端给的出生时刻 UTC 偏移(秒,D2 / TASK-32.7)。合盘 B 盘
+    /// 「对方在名单里已有解析出的盘」时用它回传。快照不存在 / payload 解码失败 → nil
+    /// (失败记日志:调用方退回首次排盘口径,不带偏移;偏移与当时 tzdata 不同的话后端
+    /// 会按 BIRTH_HASH_MISMATCH 拒绝,不会静默排成别的盘)。
+    func utcOffsetSeconds(contentHash: String) -> Int? {
+        do {
+            guard let snapshot = try get(contentHash: contentHash) else { return nil }
+            return try decodeResponse(from: snapshot).utcOffsetSeconds
+        } catch {
+            AppLogger.persistence.error(
+                "op=chartSnapshot.utcOffsetSeconds decode_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            return nil
+        }
+    }
+
     /// decode payload 回 BaziResponse(用于从快照重建 UI)。
     /// payload 损坏时 throw(老快照 schema 不兼容,由调用方决定重算策略)。
     func decodeResponse(from snapshot: ChartSnapshot) throws -> BaziResponse {
@@ -229,7 +245,10 @@ final class ChartSnapshotStore {
             geonameId: response.archivedGeonameId,
             ziHourRule: snapshot.ziHourRule,
             hourKnown: response.isHourKnown,
-            lateNight: response.lateNight
+            lateNight: response.lateNight,
+            // D2:偏移只来自服务端的排盘响应(payload 原样存档),这里原样回传——
+            // 同一张盘的 hash 与命盘不再随服务端 tzdata 修订而变
+            utcOffsetSeconds: response.utcOffsetSeconds
         )
     }
 }

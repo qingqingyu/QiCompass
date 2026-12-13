@@ -20475,6 +20475,52 @@
         }
       }
     },
+    "error.userFacing.rateLimited.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several requests in quick succession — wait a few seconds and try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短时间内请求较多，等几秒再试即可"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短時間內請求較多，等幾秒再試即可"
+          }
+        }
+      }
+    },
+    "error.userFacing.rateLimited.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests — try again shortly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求太频繁，请稍后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求太頻繁，請稍後再試"
+          }
+        }
+      }
+    },
     "error.userFacing.rejected.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {

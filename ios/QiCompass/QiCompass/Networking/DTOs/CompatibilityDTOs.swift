@@ -84,6 +84,9 @@ struct PersonBInput: Codable, Sendable, Equatable {
     let placeName: String?
     let geonameId: Int?
     let ziHourRule: String
+    /// B 盘出生时刻的 UTC 偏移(秒;D2 / TASK-32.2,与 `BaziCalculateRequest.utcOffsetSeconds`
+    /// 同义):对方在名单里有已解析的盘时,从那张盘的排盘响应里取;首次排盘不带(nil 不编码)。
+    let utcOffsetSeconds: Int?
 
     enum CodingKeys: String, CodingKey {
         case birthDatetime = "birth_datetime"
@@ -94,6 +97,7 @@ struct PersonBInput: Codable, Sendable, Equatable {
         case placeName = "place_name"
         case geonameId = "geoname_id"
         case ziHourRule = "zi_hour_rule"
+        case utcOffsetSeconds = "utc_offset_seconds"
     }
 
     init(
@@ -104,7 +108,8 @@ struct PersonBInput: Codable, Sendable, Equatable {
         latitude: Double? = nil,
         placeName: String? = nil,
         geonameId: Int? = nil,
-        ziHourRule: String = "zi_next_day"
+        ziHourRule: String = "zi_next_day",
+        utcOffsetSeconds: Int? = nil
     ) {
         self.birthDatetime = birthDatetime
         self.timezone = timezone
@@ -114,6 +119,7 @@ struct PersonBInput: Codable, Sendable, Equatable {
         self.placeName = placeName
         self.geonameId = geonameId
         self.ziHourRule = ziHourRule
+        self.utcOffsetSeconds = utcOffsetSeconds
     }
 
     /// 编码:跳过 nil 字段(避免传 null 干扰后端互斥校验,对齐后端 extra=forbid)。
@@ -127,6 +133,23 @@ struct PersonBInput: Codable, Sendable, Equatable {
         try container.encodeIfPresent(placeName, forKey: .placeName)
         try container.encodeIfPresent(geonameId, forKey: .geonameId)
         try container.encode(ziHourRule, forKey: .ziHourRule)
+        try container.encodeIfPresent(utcOffsetSeconds, forKey: .utcOffsetSeconds)
+    }
+
+    /// 带上出生时刻的 UTC 偏移(秒;D2 / TASK-32.7)。偏移只来自服务端对同一份出生信息的
+    /// 排盘响应,调用方从那张盘的快照里取;其余字段原样。
+    func withUtcOffsetSeconds(_ seconds: Int) -> PersonBInput {
+        PersonBInput(
+            birthDatetime: birthDatetime,
+            timezone: timezone,
+            gender: gender,
+            longitude: longitude,
+            latitude: latitude,
+            placeName: placeName,
+            geonameId: geonameId,
+            ziHourRule: ziHourRule,
+            utcOffsetSeconds: seconds
+        )
     }
 
     /// 裸钟面字符串 → 展示格式(yyyy-MM-dd HH:mm,去秒)。

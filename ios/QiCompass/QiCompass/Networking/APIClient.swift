@@ -21,6 +21,8 @@ protocol APIClient: Sendable {
     func syncPull() async throws -> SyncPullResponse
     /// PR3.2:上传本地命盘到云端(全量 UPSERT)
     func syncPush(request: SyncPushRequest) async throws -> SyncPushResponse
+    /// TASK-32.7:上报「旧盘被新盘替换」(登录用户;服务端记替换记录并让旧盘下云)
+    func syncReplace(request: SyncReplaceRequest) async throws -> SyncReplaceResponse
     /// S4c:问事作答(每条用户消息扣 1 次;402 ASK_CREDITS_REQUIRED = 次数尽 → paywall)
     func dailyAsk(request: DailyAskRequest) async throws -> DailyAskResponse
     /// S4c:问事余额(user_local_id / device_token 为 query 参数;首查懒铸造 3 次试用)
@@ -68,6 +70,17 @@ extension APIClient {
         throw APIError.backendError(
             code: "DAILY_ASK_UNSUPPORTED",
             message: "该 APIClient 实现未支持 askRedeem(测试替身默认实现)",
+            requestId: nil
+        )
+    }
+
+    /// `syncReplace` 默认实现(TASK-32.7):同款测试替身兜底——正式实现是
+    /// LiveAPIClient / MockAPIClient;不关心替换上报的测试 double 走到此处说明替换被
+    /// 意外触发,**显式抛错**(静默返成功会让待上报记录被清掉,旧盘在云端下不了)。
+    func syncReplace(request: SyncReplaceRequest) async throws -> SyncReplaceResponse {
+        throw APIError.backendError(
+            code: "SYNC_REPLACE_UNSUPPORTED",
+            message: "该 APIClient 实现未支持 syncReplace(测试替身默认实现)",
             requestId: nil
         )
     }
@@ -221,6 +234,12 @@ final class LiveAPIClient: APIClient {
         return try decode(data, as: SyncPushResponse.self, endpoint: .syncPush)
     }
 
+    // TASK-32.7:上报「旧盘被新盘替换」
+    func syncReplace(request: SyncReplaceRequest) async throws -> SyncReplaceResponse {
+        let (data, _) = try await send(.syncReplace, body: request)
+        return try decode(data, as: SyncReplaceResponse.self, endpoint: .syncReplace)
+    }
+
     // S4c:问事作答(计费/防刷/缓存全在服务端;客户端只传问题与上下文)
     func dailyAsk(request: DailyAskRequest) async throws -> DailyAskResponse {
         let (data, _) = try await send(.dailyAsk, body: request)
@@ -359,11 +378,9 @@ final class LiveAPIClient: APIClient {
             if let errorResponse = try? APICoder.decoder.decode(ErrorResponseDTO.self, from: data) {
                 let body = errorResponse.error
                 AppLogger.networking.error("backend error endpoint=\(endpoint.path, privacy: .public) status=\(http.statusCode) code=\(body.code, privacy: .public) request_id=\(body.requestId ?? "nil", privacy: .public)")
-                throw APIError.backendError(
-                    code: body.code,
-                    message: body.message,
-                    requestId: body.requestId
-                )
+                throw Self.apiError(
+                    for: body.code, message: body.message, requestId: body.requestId,
+                    retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After"))
             }
             let bodyString = String(data: data, encoding: .utf8)
             AppLogger.networking.error("http error endpoint=\(endpoint.path, privacy: .public) status=\(http.statusCode) body=\(bodyString?.prefix(200) ?? "nil", privacy: .public)")
@@ -375,6 +392,19 @@ final class LiveAPIClient: APIClient {
         // 规则 3:第三方接口成功返回日志(含 elapsed 便于排查慢请求)
         AppLogger.networking.info("api.call.ok endpoint=\(endpoint.path, privacy: .public) status=\(http.statusCode) elapsed_ms=\(elapsedMs, privacy: .public)")
         return (data, http)
+    }
+
+    /// 结构化错误响应 → APIError(纯函数,可测)。限流(RATE_LIMITED,TASK-32.7)单独成 case
+    /// 并带上 Retry-After 头里的秒数(后端给整数秒,原样解析);头缺失 / 不是整数(如
+    /// HTTP-date)→ nil,调用方按「稍后再试」处理,不猜一个数。
+    static func apiError(
+        for code: String, message: String, requestId: String?, retryAfterHeader: String?
+    ) -> APIError {
+        if code == "RATE_LIMITED" {
+            return .rateLimited(
+                retryAfterSeconds: retryAfterHeader.flatMap(Int.init), requestId: requestId)
+        }
+        return .backendError(code: code, message: message, requestId: requestId)
     }
 
     /// 统一解码:失败 throw .decodingError,携带原始 error。
@@ -667,7 +697,21 @@ final class MockAPIClient: APIClient {
         )
     }
 
-    /// S4c:mock 问事作答。保真对齐后端语义:余额 >0 自减返新余额,
+    /// TASK-32.7:Mock 替换上报——回与请求一致的响应(不记调用:替换上报在后台跑,
+    /// 断言走测试替身 `ChartReplacementTestDoubles` 的录制客户端)。
+    func syncReplace(request: SyncReplaceRequest) async throws -> SyncReplaceResponse {
+        AppLogger.networking.debug(
+            "mock.syncReplace 调起 old=\(request.oldHash.prefix(8), privacy: .public) new=\(request.newHash.prefix(8), privacy: .public)")
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        return SyncReplaceResponse(
+            userId: "mock-user",
+            oldHash: request.oldHash,
+            newHash: request.newHash,
+            replacedAt: SyncDateFormatter.format(.now)
+        )
+    }
+
+    // S4c:问事作答(计费/防刷/缓存全在服务端;客户端只传问题与上下文)
     /// =0 抛 402 ASK_CREDITS_REQUIRED(与真后端同一 code,问事窗 402 →
     /// 内嵌购买卡片的分型链路在 mock 走查下同样可验)。
     func dailyAsk(request: DailyAskRequest) async throws -> DailyAskResponse {
@@ -800,6 +844,7 @@ final class MockAPIClient: APIClient {
             contentHash: "mock_\(req.birthDatetime)_\(req.timezone)_\(req.longitude)",
             trueSolarTime: mockSolarDate,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: req.utcOffsetSeconds ?? 28800,
             pillars: pillars,
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: balance,
@@ -870,6 +915,7 @@ final class MockAPIClient: APIClient {
                 contentHash: "mock_b_\(req.personB?.birthDatetime ?? "nil")_\(req.personB?.timezone ?? "")",
                 trueSolarTime: personBSolarTime,
                 trueSolarOffsetMinutes: -14.4,
+                utcOffsetSeconds: req.personB?.utcOffsetSeconds ?? 28800,
                 pillars: pillars,
                 mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
                 elementBalance: balance,

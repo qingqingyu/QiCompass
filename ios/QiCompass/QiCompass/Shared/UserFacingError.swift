@@ -28,6 +28,10 @@ enum UserFacingError: Error, Equatable, LocalizedError {
     /// 请求重试必再失败——终态失败,不显示重试按钮(技术细节在后端 message,
     /// 进日志不进正文)。
     case requestRejected
+    /// 请求太频繁(429 RATE_LIMITED,TASK-32.7):应用内令牌桶限流——「这一会儿太快了」,
+    /// 稍后重试即可;与 `dailyLimitReached`(今天用完了,等重置)是两回事。带重试按钮。
+    /// retryAfterSeconds:服务端建议至少等多少秒(向上取整;头缺失 → nil)。
+    case rateLimited(retryAfterSeconds: Int?)
     /// 兜底。
     case generic(message: String)
 
@@ -65,6 +69,15 @@ enum UserFacingError: Error, Equatable, LocalizedError {
         // 其余 422:请求不合契约,重试必再失败 → 终态(任何 stage)
         if APIError.isRequestRejected(error) {
             return .requestRejected
+        }
+
+        // 应用内限流 429(RATE_LIMITED,TASK-32.7):任何 stage 都映射到「请求太频繁」——
+        // 带 Retry-After;排盘 / 合盘确定性部分 / 改绑由调用方给重试按钮,生成类请求由
+        // GenerationRetryScheduler 按 Retry-After 自动重试。先于 QUOTA_EXCEEDED 判定
+        // (两者同为 429,但语义不同:这里不是今天用完了)。
+        if APIError.isRateLimited(error) {
+            return .rateLimited(
+                retryAfterSeconds: APIError.rateLimitRetryAfterSeconds(error))
         }
 
         // 服务端免费配额 429(QUOTA_EXCEEDED)→ 达限态(禁重试 + 倒计时,
@@ -162,6 +175,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.birthInfoTitle
         case .requestRejected:
             return L10n.Errors.rejectedTitle
+        case .rateLimited:
+            return L10n.Errors.rateLimitedTitle
         case .generic(let m):
             return m
         }
@@ -182,6 +197,8 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.birthInfoSubtitle
         case .requestRejected:
             return L10n.Errors.rejectedSubtitle
+        case .rateLimited:
+            return L10n.Errors.rateLimitedSubtitle
         case .generic(let m):
             return m
         }

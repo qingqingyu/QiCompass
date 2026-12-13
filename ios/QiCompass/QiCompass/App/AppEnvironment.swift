@@ -127,7 +127,7 @@ final class AppEnvironment: ObservableObject {
         // PR3.2:装配 SyncManager + 登录后触发 pull
         let syncManager = SyncManager(
             apiClient: apiClient,
-            accountManager: accountManager,
+            auth: accountManager,
             modelContext: context
         )
         self.syncManager = syncManager

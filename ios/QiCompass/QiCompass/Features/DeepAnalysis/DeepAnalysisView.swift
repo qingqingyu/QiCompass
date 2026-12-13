@@ -267,7 +267,8 @@ struct DeepAnalysisView: View {
                 snapshotHash: hash,
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
-                linkStore: env.userSnapshotLinkStore
+                linkStore: env.userSnapshotLinkStore,
+                replacement: env.syncManager
             )
         } catch {
             AppLogger.app.error(

@@ -102,6 +102,25 @@ final class CompatibilitySnapshotStore {
         return try self.context.fetch(desc)
     }
 
+    /// 删除「A 盘 = personAHash」的全部合盘快照,**连同其解读**(替换本机命盘时清旧盘,
+    /// TASK-32.7;拍板「改绑 · 旧解读」)。A = 发起方 = 用户自己,所以用户换盘时
+    /// 以 TA 为 A 的对子全部失效。返回删除的行数。错误显式传播:fetch / save 失败 throw。
+    func deleteAll(personAHash: String) throws -> Int {
+        let hash = personAHash
+        let pred = #Predicate<CompatibilitySnapshot> { $0.personAHash == hash }
+        let desc = FetchDescriptor<CompatibilitySnapshot>(predicate: pred)
+        let rows = try context.fetch(desc)
+        guard !rows.isEmpty else { return 0 }
+        for row in rows {
+            context.delete(row)
+        }
+        try context.save()
+        AppLogger.persistence.info(
+            "op=compatibilitySnapshot.deleteAll personAHash=\(hash, privacy: .public) count=\(rows.count)"
+        )
+        return rows.count
+    }
+
     /// 同步更新 AI 解读文本(长期命书)。
     /// 不静默吞:快照缺失时 throw(让调用方知道 interpretation 未持久化)。
     func updateInterpretation(

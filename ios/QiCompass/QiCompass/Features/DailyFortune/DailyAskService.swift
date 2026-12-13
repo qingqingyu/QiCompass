@@ -178,7 +178,7 @@ final class AskWalletModel {
             // 才会永久丢铸造锚点
             let reachedBackend: Bool
             switch error as? APIError {
-            case .backendError, .httpError, .decodingError:
+            case .backendError, .httpError, .decodingError, .rateLimited:
                 reachedBackend = true
             case .networkError, .encodingError, nil:
                 reachedBackend = false

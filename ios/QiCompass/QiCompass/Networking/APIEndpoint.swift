@@ -23,6 +23,7 @@ enum APIEndpoint: Sendable {
     case authSignIn          // PR2.5 新增(Apple identity_token → 自家 JWT)
     case syncPull            // PR3.2 新增(拉云端命盘)
     case syncPush            // PR3.2 新增(上传本地命盘)
+    case syncReplace          // TASK-32.7:旧盘被新盘替换(服务端记替换记录 + 旧盘下云)
     case dailyAsk            // S4c 新增(问事作答,次数包/试用钱包计费)
     case askBalance          // S4c 新增(问事余额;首查懒铸造 3 次试用)
     case askRedeem           // S4c 新增(次数包购买入账,幂等)
@@ -42,6 +43,7 @@ enum APIEndpoint: Sendable {
         case .authSignIn:        return "/api/auth/sign-in"
         case .syncPull:          return "/api/sync/pull"
         case .syncPush:          return "/api/sync/push"
+        case .syncReplace:      return "/api/sync/replace"
         case .dailyAsk:          return "/api/bazi/daily-ask"
         case .askBalance:        return "/api/ask/balance"
         case .askRedeem:         return "/api/ask/redeem"

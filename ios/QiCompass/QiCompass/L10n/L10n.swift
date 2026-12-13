@@ -1736,6 +1736,13 @@ enum L10n {
         /// 请求被拒绝副标。zh: "请检查填写的内容是否合乎要求";zh-Hant: "請檢查填寫的內容是否合乎要求";
         /// en: "Please review what you entered"
         static let rejectedSubtitle = String(localized: "error.userFacing.rejected.subtitle")
+        /// 请求太频繁标题(TASK-32.7 限流)。zh: "请求太频繁，请稍后再试";
+        /// zh-Hant: "請求太頻繁，請稍後再試";en: "Too many requests — try again shortly"
+        static let rateLimitedTitle = String(localized: "error.userFacing.rateLimited.title")
+        /// 请求太频繁副标。zh: "短时间内请求较多，等几秒再试即可";
+        /// zh-Hant: "短時間內請求較多，等幾秒再試即可";
+        /// en: "Several requests in quick succession — wait a few seconds and try again"
+        static let rateLimitedSubtitle = String(localized: "error.userFacing.rateLimited.subtitle")
     }
 
     // MARK: - 盘面术语行脚手架(2026-09-27 展示层语言 U3)

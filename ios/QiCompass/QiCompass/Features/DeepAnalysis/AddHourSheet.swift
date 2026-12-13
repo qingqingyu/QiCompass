@@ -60,6 +60,8 @@ final class AddHourViewModel {
     private let orchestrator: DeepAnalysisOrchestrator
     private let chartStore: ChartSnapshotStore
     private let linkStore: UserSnapshotLinkStore
+    /// 替换本机命盘 + 上报云端(TASK-32.7):补时辰换盘走共用例程,旧盘解读删除、云端下云。
+    private let replacement: any ChartReplacementReporting
 
     /// 出生城市时区(老盘存档;make 时已校验非 nil)。wheel/快捷选表盘 = 出生城市
     /// 钟面(WYSIWYG,与 BirthFormView 同语义),换算责任在后端 zoneinfo。
@@ -93,7 +95,8 @@ final class AddHourViewModel {
         hourUnknownAccepted: Bool,
         orchestrator: DeepAnalysisOrchestrator,
         chartStore: ChartSnapshotStore,
-        linkStore: UserSnapshotLinkStore
+        linkStore: UserSnapshotLinkStore,
+        replacement: any ChartReplacementReporting
     ) {
         self.snapshot = snapshot
         self.placeTimeZone = placeTimeZone
@@ -102,6 +105,7 @@ final class AddHourViewModel {
         self.orchestrator = orchestrator
         self.chartStore = chartStore
         self.linkStore = linkStore
+        self.replacement = replacement
     }
 
     /// 四触点共用工厂:按老盘 hash 装配(存档缺失 / payload 损坏 / 时区缺失 →
@@ -110,7 +114,8 @@ final class AddHourViewModel {
         snapshotHash: String,
         orchestrator: DeepAnalysisOrchestrator,
         chartStore: ChartSnapshotStore,
-        linkStore: UserSnapshotLinkStore
+        linkStore: UserSnapshotLinkStore,
+        replacement: any ChartReplacementReporting
     ) throws -> AddHourViewModel {
         guard let snapshot = try chartStore.get(contentHash: snapshotHash) else {
             throw AddHourError.targetSnapshotMissing(contentHash: snapshotHash)
@@ -127,7 +132,8 @@ final class AddHourViewModel {
             hourUnknownAccepted: payload.isHourSilenced,
             orchestrator: orchestrator,
             chartStore: chartStore,
-            linkStore: linkStore
+            linkStore: linkStore,
+            replacement: replacement
         )
     }
 
@@ -177,8 +183,9 @@ final class AddHourViewModel {
 
     // MARK: - 提交(hash 重建闭环)
 
-    /// 重建请求 → 重算 → 断言新 hash → link 补写(有则原 alias / 无则不建)→
-    /// roster hash remap。返回新响应(nil = 失败,phase 已置 .failed 人话文案)。
+    /// 重建请求 → 重算 → 断言新 hash → 替换本机命盘(共用例程 `ChartReplacementService`,
+    /// TASK-32.7:link 改到新盘(有则原 alias / 无则不建)→ 名单 / M4·M5 输入 remap →
+    /// 删旧盘解读)→ 上报云端。返回新响应(nil = 失败,phase 已置 .failed 人话文案)。
     @discardableResult
     func submit() async -> BaziResponse? {
         // 时刻去默认值(镜像 DeepAnalysisViewModel.validateForm):未显式选择不重算,
@@ -195,43 +202,42 @@ final class AddHourViewModel {
                 minute: calendar.component(.minute, from: birthTime)
             )
             let response = try await orchestrator.runAddHourRecalculation(request: request)
-            // 闭环断言:补时辰后 content_hash 必须变(2h 时辰桶参与计算,D7)。
-            // 同 hash = 补时辰没生效(归一/契约异常),显式报错不假闭环。
+            // 闭环断言:补时辰后 content_hash 必须变(出生时间精确到分钟参与 hash,
+            // TASK-32.3 / D1)。同 hash = 补时辰没生效(归一 / 契约异常),显式报错不假闭环。
             guard response.contentHash != snapshot.contentHash else {
                 throw AddHourError.hashNotChanged(contentHash: snapshot.contentHash)
             }
-            // link 替换(2026-10-17 拍板):仅老盘有 link 时(编辑场景隔离——
-            // alias 继承;临时人不建,D6)。新 link 写成功后**删老盘 link**——
-            // 旧版本盘不再降级进「我的」名册(ChartSnapshot 仍归档可回溯;合盘
-            // 名单/深度输入已 remap 到新 hash)。replaceLink 内部先写后删:
-            // 新 link 写失败时老 link 不动,防命盘无 link 可查。失败不拦 UI
-            // (盘已落库,显式 error 日志;残留旧行无逐条管理 UI——名册节
-            // 2026-10-17 整节拔除,清理出口 = 重置命盘)。
-            if let alias = displayAlias {
-                do {
-                    try linkStore.replaceLink(
-                        userId: UserIdentity.userLocalId,
-                        newSnapshotHash: response.contentHash,
-                        alias: alias,
-                        oldSnapshotHash: snapshot.contentHash
-                    )
-                } catch {
-                    AppLogger.persistence.error(
-                        "op=addHour.submit userLink.replace.failed oldHash=\(self.snapshot.contentHash, privacy: .public) newHash=\(response.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-                    )
-                }
+            // 替换本机命盘(TASK-32.7,共用例程 ChartReplacementService):关联改到新盘
+            // (仅老盘有 link 时,alias 继承;临时人不建)→ 名单 / M4·M5 输入 remap →
+            // 删旧盘的本机解读(拍板「改绑 · 旧解读」)→ 旧快照保留为未关联状态。
+            // 与此前内联写法的差异:link 改写失败由「只记日志」改为显式失败(旧盘
+            // 仍被关联着就上报云端,会让还在用的旧盘从云端消失,所以失败不报到云端);
+            // roster / 输入 remap 不 throw(各自记日志,与之前一致)。
+            // 失败时用户只看人话(SwiftData 错误是代码性信息,不进用户 UI,2026-08-16),
+            // 详情进日志;盘已落库,再按一次 CTA 重算得同一 hash、例程幂等,自愈。
+            do {
+                try replacement.chartReplacement.replaceLocally(
+                    oldHash: snapshot.contentHash,
+                    newHash: response.contentHash,
+                    alias: displayAlias
+                )
+            } catch {
+                AppLogger.app.error(
+                    "op=addHour.replaceLocally.failed oldHash=\(self.snapshot.contentHash, privacy: .public) newHash=\(response.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+                )
+                phase = .failed(L10n.AddHour.errorSubmit)
+                return nil
             }
-            // 他人盘/自己盘换新 hash → 合盘名单持久化原地 remap(对级关系自然重算)
-            CompatibilityRosterPersistence.remapHash(
-                from: snapshot.contentHash,
-                to: response.contentHash
-            )
-            // 深度解析 M4/M5 用户输入同批迁移到新 hash(#7,2026-10-02):
-            // 换盘清洗会清内存输入,新 hash 下无存档输入的话重启即丢
-            DeepUserInputPersistence.remapHash(
-                from: snapshot.contentHash,
-                to: response.contentHash
-            )
+            // 上报云端放后台(登录:先 push 新盘,再让旧盘下云;失败或未登录 → 待上报
+            // 队列,下次 pull / push 前补报)。替换记录在本机替换成功之后才入队,
+            // 换盘的完成反馈不等这两次网络请求。hash 先取成值再进 Task:不在后台
+            // 任务里碰 SwiftData 模型实例(调用方释放容器后再读会崩)
+            let replacedHash = snapshot.contentHash
+            let replacementHash = response.contentHash
+            Task {
+                await replacement.reportReplacement(
+                    oldHash: replacedHash, newHash: replacementHash)
+            }
             AppLogger.app.info(
                 "op=addHour.submit ok oldHash=\(self.snapshot.contentHash, privacy: .public) newHash=\(response.contentHash, privacy: .public) hasLink=\(self.displayAlias != nil, privacy: .public)"
             )
