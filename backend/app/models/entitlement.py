@@ -13,6 +13,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
+from ..core.tz_resolution import require_utc_offset
 from .bazi import BaziCalculateRequest
 from .compatibility import Context
 
@@ -196,8 +197,7 @@ class RebindItem(BaseModel):
         for label, birth in (("birth", self.birth), ("birth_b", self.birth_b)):
             if birth is None:
                 continue
-            if birth.utc_offset_seconds is None:
-                raise ValueError(f"{label} 必须带 utc_offset_seconds(取自排盘响应)")
+            require_utc_offset(label, birth)
             if not birth.hour_known:
                 raise ValueError(f"{label} 必须是时辰已知的盘(时辰未知 / 日柱歧义盘不可改绑)")
         return self

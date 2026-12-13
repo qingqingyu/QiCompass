@@ -35,6 +35,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 所有排盘走后端 `lunar_python`，客户端不做历法计算
 - `lunar_python` **强制 `setSect(1)`**（库默认 `sect=2` 早晚子时，与产品决策"默认 23:00 换日"冲突）
 - 大运 `index=0` 的 `ganZhi=""` 是童限过渡，前端跳过，从 `index=1` 开始展示
+- **出生时刻的 UTC 偏移只有服务端算**（D2，TASK-32.2 / 32.9）：首次排盘不带偏移（服务端按出生地 IANA 时区解析），实际用的偏移随排盘响应 `utc_offset_seconds` 返回；之后所有带出生信息的请求原样回传——解读 / 翻译的 `birth`、`birth_b` 与问事的 `birth` **必填**（缺 → 422，`test_utc_offset.py` 锁），合盘 `person_b` 可选。服务端给了偏移就不查 tzdata，同一张盘的 hash 与命盘不随 tzdata 修订而变。iOS 只回传不自己算（`ChartSnapshotStore.birthRequest` 是唯一来源）；「必填」的规则只有一份实现（`backend/app/core/tz_resolution.py::require_utc_offset`，`InterpretRequest` / `DailyAskRequest` / 改绑的 `RebindItem` 共用），改口径只改那一处
 
 ### LLM 边界：只润色不判断
 
@@ -167,7 +168,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 当前阶段(2026-12)
 
-- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1683 用例、iOS QiCompassTests 879 用例(2026-12-10 TASK-31 后)。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1871 用例、iOS QiCompassTests 986 用例(2026-12-14 TASK-32 后)。
 - 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。

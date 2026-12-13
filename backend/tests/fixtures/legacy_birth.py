@@ -24,10 +24,12 @@ birth 路径测试的职责。
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 from typing import Any
 
 from app.api import daily_ask as _daily_ask
 from app.api.interpret import server_context as _server_context
+from app.core.tz_resolution import resolve_wall_time
 from app.models.interpret import InterpretRequest
 from app.module_registry import MODULES
 
@@ -49,8 +51,13 @@ def synthetic_birth(seed: str) -> dict[str, Any]:
     day = 1 + digest[2] % 28
     hour = digest[3] % 24
     minute = digest[4] % 60
+    birth_datetime = f"{year:04d}-{month:02d}-{day:02d}T{hour:02d}:{minute:02d}:00"
+    # 偏移 = 服务端对这个时刻的解析值(解读类请求的偏移必填,TASK-32.9):合成 birth 与
+    # 真排盘口径一致,登记没命中被真排盘时也不会记 offset_drift
+    offset = resolve_wall_time(
+        datetime.fromisoformat(birth_datetime), "Asia/Shanghai").utc_offset_seconds
     return {
-        "birth_datetime": f"{year:04d}-{month:02d}-{day:02d}T{hour:02d}:{minute:02d}:00",
+        "birth_datetime": birth_datetime,
         "timezone": "Asia/Shanghai",
         "gender": "male" if digest[5] % 2 else "female",
         "longitude": 116.4,
@@ -60,6 +67,7 @@ def synthetic_birth(seed: str) -> dict[str, Any]:
         "zi_hour_rule": "zi_next_day",
         "hour_known": True,
         "late_night": False,
+        "utc_offset_seconds": offset,
     }
 
 

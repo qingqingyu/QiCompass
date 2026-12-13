@@ -9,8 +9,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from ..core.tz_resolution import require_utc_offset
 from .bazi import BaziCalculateRequest
 
 
@@ -49,6 +50,17 @@ class DailyAskRequest(BaseModel):
         None, max_length=4096,
         description="Apple DeviceCheck token(iOS DCDevice.generateToken;首次"
                     "铸造试用时带,缺省走纯 IP 限铸闸降级)")
+
+    @model_validator(mode="after")
+    def birth_requires_utc_offset(self) -> "DailyAskRequest":
+        """birth 必须带 utc_offset_seconds(D2 / TASK-32.9)。
+
+        偏移取自排盘响应,客户端只回传:带上它,同一张盘的 hash 与命盘才不随服务端
+        tzdata 修订而变。首次排盘(/api/bazi/calculate)保持可选,因为那时还没有偏移。
+        缺 → 422。
+        """
+        require_utc_offset("birth", self.birth)
+        return self
 
 
 class DailyAskResponse(BaseModel):

@@ -513,7 +513,7 @@ async def test_rate_limited_interpret_neither_burns_llm_nor_consumes_daily_quota
 
     client, clock = limited_client
     body = {"content_hash": _hash(BIRTH), "module": "m0_structure",
-            "birth": BIRTH, "target_date": None}
+            "birth": BIRTH, "target_date": None}  # BIRTH 自带偏移(TASK-32.9 起必填)
     app.state.ai_client.set_response(M0_JSON)
     day = datetime.now(timezone.utc).date().isoformat()
     quota_bucket = "ip:" + ip_digest("127.0.0.1", FREE_QUOTA_IP_PURPOSE)  # ASGITransport 的客户端地址

@@ -26,6 +26,7 @@ from app.context_assembler import (
     compute_chart,
     daily_context,
 )
+from app.core.tz_resolution import resolve_wall_time
 from app.errors import InvalidInputError
 from app.models.bazi import BaziCalculateRequest
 
@@ -36,6 +37,12 @@ def _req(dt="1990-03-15T14:30:00", *, gender="male", hour_known=True, late_night
         birth_datetime=datetime.fromisoformat(dt), timezone=tz, gender=gender,
         longitude=lon, latitude=39.9, place_name=place, hour_known=hour_known,
         late_night=late_night)
+
+
+def _with_offset(chart: BaziCalculateRequest) -> BaziCalculateRequest:
+    """解读类请求的偏移必填(TASK-32.9):带服务端按出生地时区解析出的值(与排盘结果一致)。"""
+    offset = resolve_wall_time(chart.birth_datetime, chart.timezone).utc_offset_seconds
+    return chart.model_copy(update={"utc_offset_seconds": offset})
 
 
 NORMAL = _req()
@@ -280,7 +287,7 @@ def _compat_request():
     comp = _comp_assessment(ra, B_KNOWN)
     return InterpretRequest(
         content_hash=comp.compatibility_hash, module="compatibility_free",
-        birth=NORMAL, birth_b=B_KNOWN, compat_context="business",
+        birth=_with_offset(NORMAL), birth_b=_with_offset(B_KNOWN), compat_context="business",
         name_a="你", name_b="小丽", user_local_id="u")
 
 
@@ -311,7 +318,7 @@ async def test_daily_prompt_bytes_equal_snapshot(language, chart, _pinned_now):
                                      target_date=TARGET, chart_payload=payload)
     resolved = await _resolve(InterpretRequest(
         content_hash=result["content_hash"], module="daily_fortune",
-        birth=chart, target_date=TARGET), language)
+        birth=_with_offset(chart), target_date=TARGET), language)
     p_srv = _render(resolved, language)
     chart_id = {id(NORMAL): "normal", id(SPECIAL): "special",
                 id(UNKNOWN_HOUR): "unknown_hour"}[id(chart)]

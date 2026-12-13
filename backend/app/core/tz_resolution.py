@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 FLAG_AMBIGUOUS = "dst_ambiguous"
@@ -126,6 +127,16 @@ def validate_utc_offset_seconds(value: int) -> int:
             f"utc_offset_seconds 必须在 ±{MAX_UTC_OFFSET_SECONDS} 秒(±18 小时)以内,"
             f"收到 {value}")
     return value
+
+
+def require_utc_offset(label: str, birth: Any) -> None:
+    """「之后回传」的出生信息必须带 utc_offset_seconds(D2 / TASK-32.9);缺 → ValueError(422)。
+
+    首次排盘(/api/bazi/calculate、合盘的 person_b)不带偏移,不走这里;解读 / 翻译 /
+    问事 / 改绑的请求模型共用这一条规则——改口径只改这一处。
+    """
+    if birth.utc_offset_seconds is None:
+        raise ValueError(f"{label} 必须带 utc_offset_seconds(取自排盘响应)")
 
 
 def resolve_birth_instant(

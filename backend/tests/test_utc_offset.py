@@ -11,6 +11,7 @@ tzdata 修订历史数据,同一张盘的 hash 与命盘就会变。D2:首次排
 4. 引擎「当前时刻」按出生地时区换算:出生时偏移 ≠ 该时区现在偏移的盘,带不带偏移当前时柱一致
 5. 排盘响应带 utc_offset_seconds;合盘模式 B 按请求偏移排 B 盘
 6. 引擎的每个调用点都传 birth_timezone(None 只是直喂 aware 时刻的对盘夹具在用)
+7. 解读 / 翻译 / 问事的出生信息必须带偏移(缺 → 422);首次排盘与合盘 person_b 保持可选
 """
 
 from __future__ import annotations
@@ -49,12 +50,17 @@ def _req(**overrides) -> BaziCalculateRequest:
         BIRTH_A["birth_datetime"]), **overrides})
 
 
-async def _calculate(payload: dict) -> httpx.Response:
+async def _post(path: str, payload: dict) -> httpx.Response:
+    """直接打 ASGI 应用;conftest 把限流阈值设成 1e8,不会被限流先挡下。"""
     from app.main import app
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                  base_url="http://test") as ac:
-        return await ac.post("/api/bazi/calculate", json=payload)
+        return await ac.post(path, json=payload)
+
+
+async def _calculate(payload: dict) -> httpx.Response:
+    return await _post("/api/bazi/calculate", payload)
 
 
 # ---------- 1. 带偏移与不带偏移排出的盘相同 ----------
@@ -284,3 +290,57 @@ async def test_compat_mode_b_respects_request_offset():
     assert b_chart["content_hash"] == standalone["content_hash"]
     assert b_chart["pillars"] == standalone["pillars"]
     assert b_chart["content_hash"] != without.json()["person_b_chart"]["content_hash"]
+
+
+# ---------- 7. 解读 / 翻译 / 问事:偏移必填(TASK-32.9);首次排盘保持可选 ----------
+
+_NO_OFFSET = {k: v for k, v in BIRTH_A.items() if k != "utc_offset_seconds"}
+_HASH_A = ca.compute_chart(_req())["content_hash"]
+
+
+def _assert_422_names_offset(resp: httpx.Response) -> None:
+    assert resp.status_code == 422, (resp.status_code, resp.text)
+    assert "utc_offset_seconds" in resp.text, resp.text
+
+
+async def test_first_time_calculation_still_accepts_birth_without_offset():
+    """首次排盘没有偏移可带:/api/bazi/calculate 保持可选(合盘 person_b 同理,见模式 B 用例)。"""
+    resp = await _calculate(_NO_OFFSET)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["content_hash"] == _HASH_A
+
+
+async def test_interpret_requires_offset_on_birth(interpret_client, mock_ai_client):
+    body = {"content_hash": _HASH_A, "module": "m0_structure",
+            "birth": _NO_OFFSET, "target_date": None}
+    _assert_422_names_offset(await _post("/api/interpret", body))
+    assert mock_ai_client.call_count == 0
+    # 带上偏移就不再卡在 schema:请求走到了 AI(之后的状态码取决于 mock 回什么,不在此锁)
+    ok = await interpret_client.post("/api/interpret", json={**body, "birth": BIRTH_A})
+    assert ok.status_code != 422, ok.text
+    assert mock_ai_client.call_count == 1
+
+
+async def test_interpret_requires_offset_on_birth_b():
+    """birth 带了偏移、birth_b 没带(模式 B 的 B_BIRTH 本就不带):同样 422,点名 birth_b。"""
+    body = {"content_hash": "x" * 64, "module": "compatibility_free",
+            "birth": BIRTH_A, "birth_b": B_BIRTH, "compat_context": "general",
+            "target_date": None}
+    resp = await _post("/api/interpret", body)
+    _assert_422_names_offset(resp)
+    assert "birth_b" in resp.text, resp.text
+
+
+async def test_translate_requires_offset():
+    """翻译请求与解读同一校验。"""
+    body = {"content_hash": _HASH_A, "module": "m0_structure", "birth": _NO_OFFSET,
+            "target_date": None, "user_local_id": "u1", "source_language": "zh",
+            "source_prompt_version": 1, "source_interpretation": "原文"}
+    _assert_422_names_offset(await _post("/api/interpret/translate", body))
+
+
+async def test_daily_ask_requires_offset():
+    body = {"content_hash": _HASH_A, "birth": _NO_OFFSET, "target_date": "2026-12-14",
+            "user_local_id": "u1", "question": "今天适合谈合作吗",
+            "daily_interpretation": "今日解读正文"}
+    _assert_422_names_offset(await _post("/api/bazi/daily-ask", body))
