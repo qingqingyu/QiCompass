@@ -47,6 +47,7 @@ from ..errors import (
     RebindConflictError,
 )
 from ..auth.dependencies import get_current_user_id, require_authenticated_user
+from .rate_limit import require_rate_limit
 from ..models.entitlement import (
     PRODUCT_MODULE_MAP,
     EntitlementListItem,
@@ -290,7 +291,22 @@ def _rebind_targets(items: list[RebindItem]) -> list[dict[str, str]]:
     return targets
 
 
-@router.post("/api/entitlement/rebind", response_model=EntitlementRebindResponse)
+async def _rebind_rate_limit(
+    request: Request,
+    req: EntitlementRebindRequest,
+    current_user_id: str | None = Depends(get_current_user_id),
+) -> None:
+    """改绑的限流依赖(TASK-32.6):按项数扣令牌。
+
+    一项要排 1–2 次盘(合盘排 A、B 两张),单请求最多 10 项 ≈ 20 次排盘;按 1 个令牌
+    计会让一次改绑顶得上几十次普通请求。请求体在这里和端点各解析一次(校验很便宜),
+    与端点共用同一个 get_current_user_id 结果(每请求只验一次 JWT)。
+    """
+    await require_rate_limit(request, cost=len(req.items), current_user_id=current_user_id)
+
+
+@router.post("/api/entitlement/rebind", response_model=EntitlementRebindResponse,
+             dependencies=[Depends(_rebind_rate_limit)])  # TASK-32.6 限流
 async def rebind(
     req: EntitlementRebindRequest, request: Request,
     current_user_id: str | None = Depends(get_current_user_id),

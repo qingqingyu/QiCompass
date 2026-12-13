@@ -451,3 +451,34 @@ JUDGE_BASE_URL: str = (
 ).strip().rstrip("/")
 if not JUDGE_BASE_URL:
     raise ValueError("JUDGE_BASE_URL must not be blank")
+
+
+# ---------- 应用内令牌桶限流(D4 拍板,TASK-32.6)----------
+# 入口 Caddy 不限流;每日额度只数真烧 LLM 的请求。排盘一次约 55–80 ms,2 核机器每秒
+# 几十个纯计算请求就能占满 CPU——按用户 / IP 做令牌桶,只用标准库。
+# 每个 worker 各自计数(WEB_CONCURRENCY=2 时实际上限翻倍)。
+# 默认值的依据:一次完整的深度解析约 10 个请求(排盘 + M0–M7),整条链翻译约 8 个,
+# 正常用户远低于上限。上线后按 rate_limit.exceeded 日志调阈值。
+
+
+def _positive_int_env(name: str, default: int) -> int:
+    """读正整数配置;缺省用默认值,给了一旦不是正整数就抛错(启动即失败,不静默降级)。"""
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(
+            f"{name} 必须是正整数(收到 {raw!r};缺省 {default})") from None
+    if value <= 0:
+        raise ValueError(f"{name} 必须是正整数(收到 {raw!r};缺省 {default})")
+    return value
+
+
+RATE_LIMIT_USER_BURST = _positive_int_env("RATE_LIMIT_USER_BURST", 30)
+RATE_LIMIT_USER_PER_MIN = _positive_int_env("RATE_LIMIT_USER_PER_MIN", 60)
+RATE_LIMIT_IP_BURST = _positive_int_env("RATE_LIMIT_IP_BURST", 60)
+# 匿名 IP 桶比用户桶宽:国内移动网络大量用户共用一个出口 IP
+RATE_LIMIT_IP_PER_MIN = _positive_int_env("RATE_LIMIT_IP_PER_MIN", 120)
+RATE_LIMIT_MAX_KEYS = _positive_int_env("RATE_LIMIT_MAX_KEYS", 50000)

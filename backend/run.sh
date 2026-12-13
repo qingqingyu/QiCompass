@@ -64,9 +64,9 @@ if [[ "$(uname -s)" == "Darwin" ]] \
     UVICORN_BIN="arch -arm64 $UVICORN_BIN"
 fi
 
-# --proxy-headers --forwarded-allow-ips:匿名免费配额按 request.client.host 计,
-# 反代(Caddy/Nginx)后无此参数时所有匿名用户都被算成反代地址、全站共享一份
-# 每日配额(2026-10-07 review,部署必须项)。
+# --proxy-headers --forwarded-allow-ips:匿名免费配额与应用内限流的匿名桶都按
+# request.client.host 计,反代(Caddy/Nginx)后无此参数时所有匿名用户都被算成
+# 反代地址、全站共享一份每日配额和一个限流桶(2026-10-07 review,部署必须项)。
 # 信任地址经 FORWARDED_ALLOW_IPS 配置(2026-10-08 review):默认 127.0.0.1
 # (反代与后端同机);**Docker Compose 部署时反代在另一容器**,uvicorn 看到的
 # 对端是 Docker 内网地址——须在 .env 填 compose 网段(本仓 docker-compose.yml

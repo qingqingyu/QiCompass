@@ -22,6 +22,20 @@ from .jwt_service import (
 )
 
 
+def bearer_token(authorization: str | None) -> str | None:
+    """取 Authorization 里的 Bearer token;没带 header 或不是 "Bearer <token>" → None。
+
+    可选登录(get_current_user_id)与应用内限流的宽松依赖(api/rate_limit.py)共用:
+    两处对「什么算带了一个 token」的判断必须一致,各写一份会在改格式时悄悄分叉。
+    """
+    if not authorization:
+        return None
+    parts = authorization.split(maxsplit=1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+    return parts[1].strip()
+
+
 async def get_current_user_id(
     authorization: str | None = Header(default=None),
 ) -> str | None:
@@ -40,15 +54,12 @@ async def get_current_user_id(
     if not authorization:
         return None  # 无 header → 老 iOS 客户端走 user_local_id 兜底
 
-    # 解析 "Bearer <token>" 前缀
-    parts = authorization.split(maxsplit=1)
-    if len(parts) != 2 or parts[0].lower() != "bearer":
+    token = bearer_token(authorization)
+    if token is None:
         # Authorization 存在但格式错 → 显式抛(防 iOS 升级中状态混乱)
         raise JWTMalformedError(
             message=f"Authorization header 格式错(期望 'Bearer <jwt>',实际 '{authorization[:30]}...')"
         )
-
-    token = parts[1].strip()
     return extract_user_id(token)  # 验签失败会抛 JWTExpiredError 等
 
 

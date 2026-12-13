@@ -12,7 +12,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `USER_STORIES.md` — 用户故事 + 验收标准 + 旅程地图(review 依据)
 - `i18n-implementation-plan.md` — i18n 战略与执行决策(2026-08-12,v1 中英)
 - `i18n-zh-hant-plan.md` — 繁体 + App 内语言切换方案(2026-09-07,D1-D10 决策 + S1-S7 slice,修订 08-12 plan 两项;10-01 增补 D9 单一语言开关 + D10 切语言翻译原文)
-- `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
+- `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新,12-13 增补 §3.1 应用内限流;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
 - `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;S1 组装器 `backend/app/context_assembler.py`、S2 `backend/app/api/interpret/server_context.py`、S3 iOS 切 birth、S4 拆旧路径(含 D5 `v1_` → `chapter_` 改名,2026-12-04)已落地——**birth 是唯一路径,context_token 机制整体删除**;S5 文档收口;实施记录见该文档 §6)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 图标与品牌印「观」/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
@@ -121,6 +121,16 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 合盘 `city` 展示串 iOS 侧是「半球词 + `%.2f` 经度」且随语言本地化，服务端在产地选词（`_city_display`），`translate_context` 对 city 不翻译；时辰未知盘（含日柱歧义盘）不可用于合盘（422）；每日端点 `daily_fortune` 与问事 `daily_ask` 都从出生信息重算（`daily_context` 同一份）
 - 免费滥用护栏不变：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 / 付费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，缓存命中不计）；存量用合成 hash 的行为测试经 `tests/fixtures/legacy_birth.py` 垫片改写成 birth 形态过 schema（仅测试环境）
 - 合盘 `name_a` / `name_b` 后端 schema `max_length=40`（防线），iOS 输入框限 20 字 + 落库 / 发送前截断（`CompatibilityViewModel.clampedPartnerAlias`，2026-12-05 拍板；2026-12-10 TASK-31.6 起截断同时满足后端的码位上限——后端 `max_length` 按码位计、`String.prefix` 按字符计，共用 `String.clampedForServer(maxCharacters:maxScalars:)`，问事 / M5 输入同口径）；服务端重算 hash 与 `content_hash` 不符 → `BIRTH_HASH_MISMATCH`（422），iOS 走「重新排盘」出口，其余 `INVALID_INPUT` → 终态 `.rejected`（不显示重试）；章节生成侧校验下游消费的链字段（`_validate_chain_fields`，缺 / 空 / 超长 → 503；退当天次数，M4 / M5 除外（`_REFUND_CONTRACT_EXEMPT_MODULES`，理由见 `quota.py` 注释；受每日退款上限约束））
+
+### 应用内限流守护栏(2026-12-13,TASK-32.6,D4)
+
+- 限流是路由依赖:依赖在 `backend/app/api/rate_limit.py`(`rate_limit_strict` / `rate_limit_lenient`),桶在 `backend/app/core/rate_limit.py`,只用标准库;超限 429 `RATE_LIMITED` 带 `Retry-After`
+- **强制**:动了 `backend/app/api/rate_limit.py`、`backend/app/core/rate_limit.py`、`backend/app/core/client_ip.py`,或给任何路由挂 / 摘限流,必须 `python3 tools/check.py` 的 backend-tests 命中项 PASS,并核对 `docs/后端部署设计决策.md` §3.1 的挂载清单与 `backend/tests/test_rate_limit.py` 的 `RATE_LIMITED_ROUTES` / `UNTHROTTLED_ROUTES` 三处一致(目前七条:排盘 / 合盘 / 每日宽松,问事 / 解读 / 翻译 / 改绑严格;登录、同步、兑换、webhook、健康检查、图片接口不挂)
+- 依赖怎么选:本就解析 JWT 的路由用 strict(与端点共用同一次 `get_current_user_id`,坏 token 照旧 401);此前不鉴权的路由用 lenient(验不过按匿名 IP 桶计,**不得新增 401**——存量 iOS 带着 token 过期的请求要照常排盘);要按项数扣就包一层依赖再挂(改绑的 `_rebind_rate_limit`),**不得直接挂 `Depends(require_rate_limit)`**——FastAPI 会把 `cost` / `current_user_id` 当 query 参数,客户端可自行挑桶(`test_limiter_is_never_mounted_directly_as_a_dependency` 拦)
+- 键的口径只有一份实现:IP 归一化 `core/client_ip.normalize_client_ip`(额度与限流共用,不各写一份);Bearer 拆法 `auth/dependencies.bearer_token`(可选登录与宽松依赖共用);匿名键是带密钥摘要,日志只记前 12 位
+- 限流不得改变每日额度的计数 / 扣费 / 退款 / peek;`RATE_LIMITED` 与 `QUOTA_EXCEEDED` 是两个错误码,只有前者带 `Retry-After`
+- 五个 `RATE_LIMIT_*` 必须是正整数、两个桶的容量 ≥ 10(改绑按项数扣),否则启动失败;`backend/conftest.py` 把四个阈值设成 1e8,限流自己的测试用注入时钟的小容量实例,teardown 必须还原 `app.state` 上的三个限流器
+- 已知边界(不修,记在部署文档 §3.1):请求体在限流之前解析,JSON 解析不出的请求到不了限流(422,约 0.6 ms,不排盘)
 
 ### SwiftData
 

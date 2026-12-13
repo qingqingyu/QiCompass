@@ -53,11 +53,17 @@ from .config import (
     OPENAI_API_KEY,
     OPENAI_BASE_URL,
     OPENAI_MODEL,
+    RATE_LIMIT_IP_BURST,
+    RATE_LIMIT_IP_PER_MIN,
+    RATE_LIMIT_MAX_KEYS,
+    RATE_LIMIT_USER_BURST,
+    RATE_LIMIT_USER_PER_MIN,
     apple_env_configured,
 )
 from .entitlement import EntitlementStore, MockAppleServerAPI
 from .errors import BaziError
 from .models.bazi import ErrorBody, ErrorResponse
+from .models.entitlement import REBIND_MAX_ITEMS
 
 logging.basicConfig(
     level=logging.INFO,
@@ -231,13 +237,15 @@ async def lifespan(app: FastAPI):
     logger.info(
         "startup ok db_path=%s ai_provider=%s ai_model=%s "
         "selected_api_key_configured=%s apple_server_api=%s "
-        "ai_route_modules=%d",
+        "ai_route_modules=%d rate_limit_user=%d/%d rate_limit_ip=%d/%d",
         DB_PATH,
         ai_client.provider,
         ai_client.model,
         selected_key_configured,
         apple_kind,
         ai_route_count,
+        RATE_LIMIT_USER_BURST, RATE_LIMIT_USER_PER_MIN,
+        RATE_LIMIT_IP_BURST, RATE_LIMIT_IP_PER_MIN,
     )
     yield
     # 后台计数任务收尾(2026-10-10 监控后台化):优雅停机时 join 在飞的
@@ -405,6 +413,21 @@ app.state.ask_grant_service = AskGrantService(
 # app.state.ai_client 为裸 mock 时计数自然旁路,不影响行为断言)
 from app.monitoring.metered import MeteredAIClient  # noqa: E402
 from app.monitoring.store import LLMOutcomeStore  # noqa: E402
+# 应用内令牌桶限流(TASK-32.6 / D4):每个 worker 进程各一份,只存在内存里。
+# 测试夹具按需把 app.state 上的这几个换成小容量 + 注入时钟的实例
+from .api.rate_limit import (  # noqa: E402
+    _LogThrottle, build_ip_limiter, build_user_limiter, check_cost_fits,
+)
+app.state.rate_limit_user = build_user_limiter()
+app.state.rate_limit_ip = build_ip_limiter()
+app.state.rate_limit_log_throttle = _LogThrottle(RATE_LIMIT_MAX_KEYS)
+# 改绑按项数扣令牌(单请求最多 REBIND_MAX_ITEMS 项):桶容量比它小是配置错误,启动即抛
+check_cost_fits(
+    max_cost=REBIND_MAX_ITEMS,
+    limiters={"RATE_LIMIT_USER_BURST": app.state.rate_limit_user,
+              "RATE_LIMIT_IP_BURST": app.state.rate_limit_ip},
+)
+
 _default_llm_metrics_store = LLMOutcomeStore(DB_PATH)
 _default_llm_metrics_store.init_schema()
 app.state.llm_metrics_store = _default_llm_metrics_store
@@ -453,6 +476,7 @@ async def bazi_error_handler(request: Request, exc: BaziError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.http_status,
         content=ErrorResponse(error=body).model_dump(),
+        headers=exc.headers,  # 如限流的 Retry-After;None = 不加
     )
 
 

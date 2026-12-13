@@ -8,11 +8,14 @@ class BaziError(Exception):
     http_status = 500
 
     def __init__(self, message: str, *, request_id: str | None = None,
-                 content_hash: str | None = None):
+                 content_hash: str | None = None,
+                 headers: dict[str, str] | None = None):
         super().__init__(message)
         self.message = message
         self.request_id = request_id
         self.content_hash = content_hash
+        # 随错误响应一并下发的 HTTP 头(如限流的 Retry-After);None = 不加
+        self.headers = headers
 
 
 class InvalidInputError(BaziError):
@@ -203,3 +206,27 @@ class QuotaExceededError(BaziError):
 
     code = "QUOTA_EXCEEDED"
     http_status = 429
+
+
+class RateLimitedError(BaziError):
+    """应用内令牌桶限流触发(D4 拍板,TASK-32.6)。
+
+    与 QuotaExceededError 同为 429 但错误码不同:每日额度是「今天用完了」(iOS 映射到
+    达限态,等 UTC 零点);限流是「这一会儿太快了」,客户端应当作「稍后再试」并自动重试,
+    不当终态。Retry-After 头与 retry_after_seconds 都是「建议至少等多少秒」(向上取整)。
+    """
+
+    code = "RATE_LIMITED"
+    http_status = 429
+
+    def __init__(self, message: str, *, retry_after_seconds: int,
+                 request_id: str | None = None, content_hash: str | None = None):
+        if not isinstance(retry_after_seconds, int) or retry_after_seconds < 1:
+            # 只收整数:调用方先向上取整(require_rate_limit 的 math.ceil);传小数进来
+            # 再 int() 会把等待时间悄悄截短
+            raise ValueError(
+                f"retry_after_seconds 必须是 ≥ 1 的整数(收到 {retry_after_seconds!r})")
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__(
+            message, request_id=request_id, content_hash=content_hash,
+            headers={"Retry-After": str(self.retry_after_seconds)})
