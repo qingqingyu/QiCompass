@@ -21,7 +21,7 @@ from datetime import date, datetime
 import pytest
 
 from app.ai.prompts import PROMPT_VERSIONS
-from app.context_assembler import build_v1_chart_mirror, compute_chart
+from app.context_assembler import chapter_chart_json, compute_chart
 from app.engine.compatibility import compute_compatibility_hash
 from app.engine.term_translations import TERM_TRANSLATIONS
 from app.models.bazi import BaziCalculateRequest
@@ -64,8 +64,7 @@ def _hash(d: dict) -> str:
 
 
 def _chart_json(d: dict) -> str:
-    return json.dumps(build_v1_chart_mirror(compute_chart(_req(d))), sort_keys=True,
-                      ensure_ascii=False, separators=(",", ":"))
+    return chapter_chart_json(compute_chart(_req(d)))
 
 
 def _translate_body(module: str, birth: dict, source: str, *, fp: str | None = None, **extra):
