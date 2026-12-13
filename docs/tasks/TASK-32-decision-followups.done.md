@@ -785,3 +785,110 @@ git worktree remove /tmp/task32/base
 - 输出目录必须是新目录。
 - `meta.json` 和 `results.jsonl` 含时间戳与耗时,要排除;`prompt.txt` 和 `chart.json` 必须完全相同。
 - dry-run 不经过链字段写回,所以它只证明命盘 JSON 与渲染没变。链字段的对齐靠 32.1 第 5 条的两条新测试保证。
+
+---
+
+# 实施记录(2026-12-13 ~ 12-14)
+
+分支 `task-32-decision-followups`(基于 `1e34f82`),worktree `.worktrees/renwu`。流程:每个子任务单独 commit,各自 Three Check × code-review-expert 串行循环到收敛;全部做完后整条分支从头再做一轮;最后按验收清单复核。
+
+## 各子任务
+
+| 子任务 | commit | 双 review 轮数 | 备注 |
+|---|---|---|---|
+| 32.1 章节命盘 JSON 只留一份 | `33cab31` | 5 | 合盘 prompt 含流年同步表、随真实年份变化 → 逐字节锚改用固定 now 的快照 |
+| 32.2 请求带 UTC 偏移 | `870d66d` | 2 | — |
+| 32.3 hash v2 | `27805a5` | 4 | 金样本重算(生成环境 Python 3.12.1 / tzdata 2026f-rearguard / lunar_python 1.4.8) |
+| 32.4 权益改绑接口 | `a7127b8` | 4 | — |
+| 32.5 云同步替换记录 | `7227590` | 3 | — |
+| 32.6 令牌桶限流 | `20e2958` | 5 | — |
+| 32.7 iOS 偏移 / 替换例程 / 429 | `0f69fa9` | 4 | — |
+| 32.8 iOS 修改出生信息与改绑 | `b13eeef` | 4 | 另含 review 后主 agent 处置的 3 个判断点 |
+| 32.9 偏移必填与文档收尾 | `7166da8` | 3 | — |
+| 整体从头 review | `775a0a6` | 2 | 修 10 处接缝问题(见下) |
+
+## 验收结果(2026-12-14 实测)
+
+- 基线变化:backend pytest 1683 → **1875**;iOS QiCompassTests 879 → **990**。
+- `python3 tools/check.py --all`:除 `city-db`(NOT-RUN,本机没有 GeoNames 原始 dump)外全部 PASS;MANUAL 三项是 evalkit-real / songti-manual / ios-tests(ios-tests 已用 xcodebuild 实跑,990 条全绿)。
+- hash 自检退出码 0(14 个金样本,带偏移 / 不带偏移两条路径)。
+- 附录 A:`样本=288(北京 1990-03-15,每 5 分钟一个) 不同 hash=288 覆盖不止一种四柱的 hash=0`。
+- 附录 B:14 行全部 `hash相同=True 四柱相同=True 不同的键=[]`。
+- 附录 C:评测机 dry-run(160/160)与 32.1 开工前(`1e34f82`)逐字节相同(`diff -r -x meta.json -x results.jsonl` 无输出)。
+- `grep -rn "birth_2h_bucket\|build_v1_chart_mirror\|ios_context_mirror" backend tools CLAUDE.md` 无结果。
+- 宋体与站点字体:`--verify` PASS(宋体源字体不在本机,未重建;硬性集含 xcstrings 全部语言值,新文案已覆盖)。官网 `cd site && npm run build` 通过。
+
+## 与任务书不一致的地方
+
+**32.1**
+- 手写 iOS 镜像删除后,合盘 / 每日 prompt 的逐字节锚改用**固定快照**(`backend/tests/fixtures/prompt_snapshots/`,固定 now = 2026-12-03T12:00Z):合盘 prompt 含流年同步表,随真实年份变化,原先「线上 = 镜像」的写法换成任何两份实现都会在跨年时假红。
+
+**32.2 / 32.3 / 32.9**
+- 偏移校验的规则(`utc_offset_seconds` 必填)抽成 `backend/app/core/tz_resolution.py::require_utc_offset`,解读的 `birth` / `birth_b`、问事的 `birth`、改绑的 `birth` / `birth_b` 三处共用;任务书写的是加在 `birth_shape_check` 里,实际是独立的 `birth_requires_utc_offset` 校验器(语义相同)。
+- 时辰已知且秒 / 微秒非 0 → 422,覆盖排盘、合盘模式 B、解读、翻译、问事(`hour_known` 缺省 true,漏传又带秒的请求也会 422)。
+
+**32.4**
+- 删号时改绑记录并入「含用户输入缓存清理」:记录保留,但 `from_hash` / `to_hash` 换成固定哨兵串(任务书只写了权益行匿名化)。隐私政策据此补了一句。
+
+**32.5**
+- push 的墓碑检查与写入在**同一个事务**里(`upsert_unless_replaced`),不是任务书写的「先查后写」。
+
+**32.6**
+- **任务书第 4 条原文的 `dependencies=[Depends(require_rate_limit)]` 不能照抄**:FastAPI 会把 `cost` / `current_user_id` 当成 query 参数(`?cost=0` → 500,`?current_user_id=x` → 客户端自己挑桶)。实现用包装依赖(`rate_limit_strict` / `rate_limit_lenient` / `_rebind_rate_limit`),并有遍历全部路由的测试拦截(`test_limiter_is_never_mounted_directly_as_a_dependency`)。任务书原文未改,以本记录为准。
+- 新增一条启动约束:两个桶的容量必须 ≥ 10(改绑按项数扣,单请求最多 10 项),否则启动失败;任务书的配置表没写。
+- 三条此前不鉴权的路由(排盘 / 合盘 / 每日)用宽松依赖:带过期 / 畸形 token 不新增 401,按匿名 IP 桶计。
+- `CLAUDE.md` 新增「应用内限流守护栏」一节(任务书只点名 32.1 / 32.3 / 32.9 可改 `CLAUDE.md`;这是新增机制的说明,不是改写既有规则;不需要可撤)。
+
+**32.7**
+- 补时辰改走共用替换例程后,关联 / 名单 / 解读删除任一步的 SwiftData 错误**显式上抛**(此前关联 / 名单失败只记日志)。按「错误显式传播」取舍:盘已落库,再按一次 CTA 重算得同一 hash、例程幂等,自愈。
+- 未登录时替换也进待上报队列(登录后第一次 pull 前补报)——任务书没写登录态边界;不这么做的话「登出后补时辰」会让旧盘永远留在云端。
+- 云端上报放后台,补时辰不等网络(`SyncManager.reportReplacement`:先 push 新盘,再 `/api/sync/replace`)。
+
+**32.8**(任务书只写了主干,以下分支是实现时按后端契约补的)
+- 新盘时辰未知(含日柱歧义):后端不接受它做改绑目标(`RebindItem` 校验 `hour_known`)。不向服务端发任何改绑请求,确认框逐项写「无法转移:新盘时辰未知」,确认后旧解读照样删除、购买留在旧盘。
+- 提交只发可提交的项(`movable` / `revertible` / 预检里已是 `rebound` 的);预检里 `already_rebound` / `not_available` / `same_chart` / `target_entitled` 的项不进提交(服务端全有或全无,带着它们发必然 409)。一项都不可提交时不发请求。
+- 提交请求网络失败后用户取消:先向服务端预检核实——没有一项是 `rebound`(没写)→ 普通取消;有 `rebound`(上次其实成功了)→ 按成功收尾;核实不了(仍没网)→ 记录标「用户已取消」留给下次启动,那时预检:服务端没写就按取消丢弃(清记录、丢新盘),写了才补完本机。
+- 取消 / 409 时丢弃新排的盘:只删**未被引用**的存档(`ChartSnapshotStore.deleteIfUnreferenced`)。
+- 修改对方:只改称呼不触发(称呼在条目 id 里但不在输入里);新对方排出来 hash 没变或时辰未知也不弹确认框,走原来的「改了当前对方就强制重算」。确认之前名单保持 `updateTempEntry` 的结果;取消时名单还原、新 B 盘丢弃。
+- 重放连续失败 5 次(`BirthEditJournal.maxAttempts`)放弃并清记录;记录损坏也清;重排出的 hash 与记录里的新盘不一致 → 记 error、保留记录。
+- 「回到新盘」= 关确认框与 sheet 后切到深度解析;另加 `primaryChartReplaced` 通知让深度 / 今日 / 合盘三页重新解析当前盘。
+
+**32.9**
+- `USER_STORIES.md` 没有修改出生信息相关的故事,未改。`MONETIZATION.md` / `bazi-app-design-doc.md` 里原先的 hash 公式描述已改;`tmp/app-store-launch/listing-zh.md` 的一句「同一时辰永远同一张盘」与 `backend/app/engine/true_solar_time.py` 顶部一条已失效的注释**未改**(不在任务书点名范围)。
+- 官网隐私页(zh-hant / en)与 App Store 隐私政策各补两句(命盘替换记录随删号清除;购买改绑记录保留但哈希换成固定字符串),走了官网守护栏。
+
+**整体从头 review 修的接缝问题(`775a0a6`)**
+- 改回原盘时,新盘在服务端仍是墓碑,首次 push 被 `skipped_replaced` 跳过 → 替换记录上报后补传一次(否则云端短暂两张盘都没有)。
+- `flushPending` 并发进入从「跳过」改为等在飞的 drain 跑完;换设备拉到替换记录后发 `primaryChartReplaced`(此前三页不刷新)。
+- 权益表因旧 schema 被丢弃重建时一并丢 `entitlement_rebind`。
+- 限流:`APIError.rateLimited` 的用户可见文案去掉「(Retry-After Ns)」;问事把限流归到「未达端点」,不置铸造 flag。
+- 「重置命盘」现在也清待完成记录与待上报队列。
+
+## 已知边界(未处理,按影响面排序)
+
+1. **hash 不含 IANA 时区名**(32.3,口径内):同墙钟、同偏移、同经度、不同时区名 → 同一个 hash;本命四柱 / 喜忌 / 神煞 / 大运完全一致,但「当前时柱」按出生地时区换算,可能不同(实测甲午 / 乙未)。「一个 hash 只对应一张盘」对本命盘成立,对当前时柱不严格成立。
+2. **待上报队列不分账号**(32.7 / 32.8):`sync.pendingChartReplacements` 是设备级的。A 账号入队、B 账号登录后补报,会给 B 写一条替换记录;只有 B 以后推同一 hash 的盘才会被挡。要不要按账号隔离需拍板。
+3. **`push()` 先补报后上传**(任务书口径):补报成功而上传失败时,云端短暂两张盘都没有(下次 push 自愈)。改顺序要改任务书口径和一条测试。
+4. **乱序重放会丢记录**(32.5,任务书既定行为):X→Y 上报失败后 Y→Z 先到、再补报 X→Y → Y→Z 被折叠掉。iOS 已保证待上报替换先入先出、且在新 replace 之前补报。
+5. **`/api/sync/replace` 行数无上界**:登录用户可用随机 `old_hash` 无限写,只影响自己,删号会清(同步路由不挂限流)。
+6. **限流不覆盖的请求**:JSON 解析不出的请求与严格路由上验不过的 token(401)不经限流(各不到 1 ms,不排盘);登录接口没有限流。
+7. **登录用户改出生信息前的权益刷新**:`synchronizeFromBackend` 失败只记日志、流程照常;购买只在别的设备上时会漏收集(登录时已同步过,概率低)。
+8. **修改对方路径不设待完成记录**:服务端提交之后的三步本机写是连续的同步写,被杀的后果是本机权益留在旧对子上(下次登录的权益同步按服务端补回)。
+9. **确认框的错误文案**:除限流与 422 之外的错误(含 500)统一说「请检查网络后重试」;同步替换与改绑的存储异常在后端都包成 `INTERPRETATION_CACHE_ERROR`(500),码名与语义不符(iOS 不按码特殊处理)。
+10. **pbxproj 里有 23 个既有的 23 位 ID**(main 上就有,各自唯一、能编译),未动。本批两批新文件共 20 个 ID 已重编为规范 24 位;`tools/check.py` 的 pbxproj 项只数登记处数,不校验位数与唯一性。
+11. **补时辰从「我的」页换盘后,深度 / 今日 / 合盘三页要重启 App 才刷新**:既有缺口;新流程(修改出生信息 / 换设备应用替换)已用 `primaryChartReplaced` 补上,补时辰没动。
+12. **`EditBirthSheet` 的版式**(去掉外层 ScrollView,对齐 onboarding 表单页)没有做真机 / 模拟器目验。
+
+## 需要用户亲自做的事
+
+- **U1 清开发数据**(32.3 后所有 hash 都变了,上线前必须做一次):删除后端开发库(`DB_PATH` 指向的 SQLite 文件)并重启,建表幂等;开发机与 TestFlight 上的 App 删除重装(旧快照的 hash 全部对不上,不重装也会走「重新排盘」);评测机的响应缓存不用清。
+- **U2 评测机真实评测**:`cd backend && python -m evalkit.runner`(160 次调用),人工复核 L2 失败项,与 BASELINE(`20261110T103535-4dd69d`)比对,不能有 regression;有 regression 按「Prompt 回归守护栏」处理,禁止直接改 BASELINE。dry-run 已确认与开工前逐字节相同(附录 C),但 dry-run 不经过链字段写回。
+- **U3 iOS 沙盒走查**(需真机 / 沙盒账号;代码只过了单元测试):沙盒购买深度解析和一对合盘 → 修改出生信息 → 确认框 → 改绑 → 新盘解锁、旧解读消失 → 第二台设备登录同一账号只看到新盘 → 再改回原来的出生信息,确认框提示「可以改回」,原盘解锁 → 再改一次,确认框提示不能再转 → 匿名(不登录)购买走一遍同样的流程。顺带目验:「修改出生信息」sheet 的版式、确认框在中英繁三语下的折行、修改合盘对方后的确认框、限流文案。
+- **U4 限流阈值**:上线后看 `rate_limit.exceeded` 日志,调 32.6 的五个配置(部署在 `docs/后端部署设计决策.md` §3.1)。
+- **部署顺序**:后端必须与 32.7 之后的 iOS 同批上线——后端要求解读 / 翻译 / 问事带 `utc_offset_seconds`(缺 → 422),新 iOS 打旧后端也会 422(`extra=forbid`)。
+- **需要拍板的取舍**(都可以先不动,上线前定即可):
+  - 上面「已知边界」第 1 条(hash 不含时区名 → 当前时柱可能不同)是否接受。
+  - 第 2 条:待上报队列要不要按账号隔离。
+  - 第 3 条:`push()` 要不要改成先上传后补报。
+  - 删号时「多清一步」的两处(替换记录里旧盘的含输入缓存;改绑记录哈希换哨兵串)是否接受。
+  - `CLAUDE.md` 新增的「应用内限流守护栏」一节是否保留。
