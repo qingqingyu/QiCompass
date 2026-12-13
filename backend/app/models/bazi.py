@@ -9,9 +9,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_serializer, field_validator
 
-from ..core.tz_resolution import validate_timezone
+from ..core.tz_resolution import validate_timezone, validate_utc_offset_seconds
 
 
 # ---------- Request ----------
@@ -63,6 +63,14 @@ class BaziCalculateRequest(BaseModel):
         "day_pillar_ambiguous 场景表:西偏答「是」确定,东偏答「否」歧义)。"
         "歧义 → 日柱置 null(不猜);确定 → 占位中点落在该确定日柱区间内")
 
+    # ---- UTC 偏移(D2,TASK-32.2)----
+    # 首次排盘不传(服务端按 tzdata 解析,并在响应里返回实际用的偏移);之后所有带
+    # 出生信息的请求都从存档快照里取那个值原样回传,服务端不再查 tzdata——同一张盘
+    # 的 hash 与命盘不随服务端 tzdata 修订而变。偏移永远来自服务端响应,不从表单来。
+    utc_offset_seconds: StrictInt | None = Field(
+        None, description="出生时刻的 UTC 偏移(秒)。首次排盘不传;之后取排盘响应里的"
+        "utc_offset_seconds 原样回传")
+
     @field_validator("birth_datetime")
     @classmethod
     def must_be_naive(cls, v: datetime) -> datetime:
@@ -71,6 +79,11 @@ class BaziCalculateRequest(BaseModel):
                 "birth_datetime 必须为裸钟面时间(naive,不带 offset);"
                 "时区走 timezone 字段(S02 契约)")
         return v
+
+    @field_validator("utc_offset_seconds")
+    @classmethod
+    def utc_offset_within_range(cls, v: int | None) -> int | None:
+        return None if v is None else validate_utc_offset_seconds(v)
 
     @field_validator("timezone")
     @classmethod
@@ -257,6 +270,12 @@ class BaziCalculateResponse(BaseModel):
     """POST /api/bazi/calculate 响应。"""
 
     content_hash: str
+    # 本次排盘实际使用的出生时刻 UTC 偏移(秒):来自请求回传的 utc_offset_seconds,
+    # 没传则是服务端 tzdata 给出的值。客户端存进快照,之后的请求原样回传(D2)。
+    # 时辰未知盘同样返回(占位时刻的偏移),客户端照常回传
+    utc_offset_seconds: int = Field(
+        ..., description="出生时刻的 UTC 偏移(秒)。存进快照,之后带出生信息的请求"
+        "原样回传 utc_offset_seconds")
     # 时辰未知时为 null:真太阳时含时辰信息,基于 12:00 占位的值属假精度,
     # 不漏到响应(占位一致性验收);偏移量本身只由日期+经度+时区决定,保留
     true_solar_time: datetime | None = None

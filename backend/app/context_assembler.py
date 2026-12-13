@@ -22,9 +22,8 @@ from __future__ import annotations
 import json
 from datetime import date
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from .core.tz_resolution import resolve_wall_time
+from .core.tz_resolution import resolve_birth_instant
 from .engine.bazi_engine import BaziEngine, hour_unknown_placeholder
 from .engine.chart_builder import _STRENGTH_LABEL_ZH, build_v1_chart
 from .engine.compatibility import compute_compatibility
@@ -63,7 +62,8 @@ def compute_chart(req: BaziCalculateRequest) -> dict[str, Any]:
         req.birth_datetime if req.hour_known
         else hour_unknown_placeholder(req.birth_datetime, req.late_night)
     )
-    resolved = resolve_wall_time(effective_wall, req.timezone)
+    resolved = resolve_birth_instant(
+        effective_wall, req.timezone, req.utc_offset_seconds)
     return BaziEngine().calculate(
         birth=resolved.aware,
         gender=req.gender,
@@ -304,16 +304,20 @@ def _city_display(longitude: float, language: str = "zh") -> str:
     return f"{hemisphere}{abs(longitude):.2f}"
 
 
-def _birth_clock_text(result: dict[str, Any], timezone: str) -> str:
-    """出生串「yyyy-MM-dd HH:mm」按出生地时区渲染(iOS birthClockText 同款)。
+def _birth_clock_text(result: dict[str, Any]) -> str:
+    """出生串「yyyy-MM-dd HH:mm」= 真太阳时的钟面(iOS birthClockText 同款)。
 
-    true_solar_time 为 None(时辰未知)→ 占位。timezone 已由 Pydantic 校验为合法
-    IANA 名,ZoneInfo 失败即 invariant 破坏,不吞。
+    true_solar_time 是「出生钟面 + 真太阳时修正」得到的 aware 时刻,钟面本身就是
+    出生地真太阳时,直接格式化。**不要再 astimezone(出生地时区)**:钟面挂的可能是
+    请求回传的固定偏移(TASK-32.2 / D2),换算等于让服务端 tzdata 再解释一次——回传
+    偏移与本机 tzdata 不同(或真太阳时落在夏令时跳变点附近)时,出生串会整体偏移,
+    带偏移与不带偏移两条路径排出的同一张盘给出不同的 prompt。
+    true_solar_time 为 None(时辰未知)→ 占位。
     """
     tst = result.get("true_solar_time")
     if not tst:
         return HOUR_UNKNOWN_PLACEHOLDER
-    return tst.astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%d %H:%M")
+    return tst.strftime("%Y-%m-%d %H:%M")
 
 
 def _format_synced_fortune(items: list, *, name_a: str, name_b: str) -> str:
@@ -356,7 +360,8 @@ def compat_context(
             birth_datetime=req_b.birth_datetime, timezone=req_b.timezone,
             gender=req_b.gender, longitude=req_b.longitude,
             latitude=req_b.latitude, place_name=req_b.place_name,
-            geoname_id=req_b.geoname_id, zi_hour_rule=req_b.zi_hour_rule),
+            geoname_id=req_b.geoname_id, zi_hour_rule=req_b.zi_hour_rule,
+            utc_offset_seconds=req_b.utc_offset_seconds),
         chart_payload_a=payload_a,
         context=context,
     )
@@ -378,8 +383,8 @@ def compat_context(
         "gender_b": _gender_zh(req_b.gender),
         "city_a": _city_display(req_a.longitude, language),
         "city_b": _city_display(req_b.longitude, language),
-        "birth_a": _birth_clock_text(result_a, req_a.timezone),
-        "birth_b": _birth_clock_text(result_b, req_b.timezone),
+        "birth_a": _birth_clock_text(result_a),
+        "birth_b": _birth_clock_text(result_b),
         "synced_fortune_table": _format_synced_fortune(
             result.synced_fortune, name_a=name_a, name_b=name_b),
     })

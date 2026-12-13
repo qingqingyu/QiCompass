@@ -8,13 +8,15 @@ UTC 偏移;tzdata 不时修订历史数据,部署镜像又不固定版本。修�
 
 做什么:对 14 个时区历史敏感的出生输入,走生产同一个入口
 (`context_assembler.compute_chart`,含时区解析)重算 hash 与 UTC 偏移,与
-写死的金样本比对。
+写死的金样本比对。每个用例走两条路径(TASK-32.2 / D2):
+
+- 不带偏移:首次排盘,偏移取自本机 tzdata。这一类变了 = 镜像的 tzdata 与
+  生成金样本时不同(只影响新排的盘)
+- 带偏移:之后的请求回传服务端给过的偏移,不查 tzdata。这一类变了 = hash
+  公式或引擎变了(已有用户的盘都会受影响)
 
 - 全部一致:退出码 0
-- 有不一致:逐条打印差异 + 当前 tzdata 版本,退出码 1。此时先判断是哪种
-  来源——部署镜像换了 tzdata 版本(预期内,但要在上线前知道有多少老用户
-  受影响),还是有人改了 hash 公式(`core/content_hash.py`;D1 / D2 落地时
-  金样本有意重算)——再决定是否上线
+- 有不一致:逐条打印差异、属于哪一类 + 当前 tzdata 版本,退出码 1。再决定是否上线
 
 何时跑:只在发版步骤里跑(`docs/后端部署设计决策.md` §5),不接进服务启动
 (TASK-31 D3)。`tests/test_hash_selfcheck.py` 保证本命令自身可用。
@@ -33,8 +35,6 @@ from pathlib import Path
 from zoneinfo import TZPATH
 
 from app.context_assembler import compute_chart
-from app.core.tz_resolution import resolve_wall_time
-from app.engine.bazi_engine import hour_unknown_placeholder
 from app.models.bazi import BaziCalculateRequest
 
 # 生成金样本的环境。本机算出的 hash 与金样本不同时,先对照这三项。
@@ -183,46 +183,60 @@ def tzdata_version() -> str:
     return "unknown"
 
 
-def _request(case: GoldenCase) -> BaziCalculateRequest:
+def _request(case: GoldenCase, *, utc_offset_seconds: int | None = None) -> BaziCalculateRequest:
     return BaziCalculateRequest(
         birth_datetime=case.birth, timezone=case.timezone, gender=case.gender,
         longitude=case.longitude, latitude=case.latitude,
-        hour_known=case.hour_known, late_night=case.late_night)
+        hour_known=case.hour_known, late_night=case.late_night,
+        utc_offset_seconds=utc_offset_seconds)
 
 
-def _utcoffset_minutes(case: GoldenCase) -> int:
-    """生产同款时区解析下,该出生时刻的 UTC 偏移(取整到分钟,与 hash payload 同口径)。
-
-    时辰未知的用例与 compute_chart 一样先换成占位时刻——偏移按占位时刻所在
-    的日期取,与 hash 里实际入 payload 的值一致。
-
-    这两行是 `context_assembler.compute_chart` 前两步(占位 → resolve_wall_time)
-    的同口径复写:排盘结果里不带 UTC 偏移,只能单独解析一次。改那边的解析方式
-    时(如 TASK-31 D2「请求带偏移,不再查 tzdata」)必须同步改这里,否则不一致
-    说明里的「实际偏移」会与 hash 实际用的值对不上。
-    """
-    wall = (case.birth if case.hour_known
-            else hour_unknown_placeholder(case.birth, case.late_night))
-    offset = resolve_wall_time(wall, case.timezone).aware.utcoffset()
-    assert offset is not None  # aware datetime 的 utcoffset 恒非 None
-    return int(offset.total_seconds() // 60)
+# 不一致的三种来源(check() 的分类文案;哪一类都不该上线,但处置不同)
+_TZDATA_CHANGED = "不带偏移(首次排盘,偏移取自 tzdata)变了:镜像的 tzdata 与生成金样本时不同,只影响新排的盘"
+_FORMULA_CHANGED = "带偏移(之后的请求,不查 tzdata)变了:hash 公式或引擎变了,已有用户的盘都会受影响"
+_PATHS_DIVERGE = "带偏移与不带偏移排出的盘不同:引擎没有按请求回传的偏移排盘"
 
 
 def check() -> list[str]:
     """重算全部金样本。返回不一致用例的说明;全部一致返回空列表。
 
+    每个用例走两条路径(与生产的两种请求一一对应):
+    - 不带偏移:首次排盘,偏移取自本机 tzdata
+    - 带偏移:之后的请求,把该用例期望的偏移作为 `utc_offset_seconds` 传入,不查 tzdata
+
+    两条路径算出的 hash 与四柱都必须等于金样本。按「哪条路径先不对」分类,一个根因
+    只点名一类:
+    - 不带偏移的偏移(分钟)≠ 期望 = tzdata 变了。hash 里只有偏移(分钟)来自 tzdata,
+      所以这是 tzdata 漂移的充分判据;此时两条路径的 hash 不同是 D2 的预期,不另记
+    - 其余 hash 对不上(带偏移变了;或不带偏移变了而偏移没变)= hash 公式 / 引擎变了
+    - 不带偏移路径完好、两条路径却排出不同的盘 = 引擎没有按回传的偏移排盘
     排盘或时区解析本身抛的异常原样上抛(环境缺 tzdata 等),不转成「不一致」。
     """
     version = tzdata_version()
     mismatches: list[str] = []
     for case in GOLDEN_CASES:
-        actual_hash = compute_chart(_request(case))["content_hash"]
-        actual_offset = _utcoffset_minutes(case)
-        if actual_hash == case.expected_hash and actual_offset == case.expected_utcoffset_minutes:
+        plain = compute_chart(_request(case))
+        pinned = compute_chart(
+            _request(case, utc_offset_seconds=case.expected_utcoffset_minutes * 60))
+        plain_hash, pinned_hash = plain["content_hash"], pinned["content_hash"]
+        actual_offset = plain["utc_offset_seconds"] // 60
+        tzdata_changed = actual_offset != case.expected_utcoffset_minutes
+        problems: list[str] = []
+        if tzdata_changed:
+            problems.append(_TZDATA_CHANGED)
+        if (pinned_hash != case.expected_hash
+                or (plain_hash != case.expected_hash and not tzdata_changed)):
+            problems.append(_FORMULA_CHANGED)
+        if (not tzdata_changed
+                and (plain_hash != pinned_hash or plain["pillars"] != pinned["pillars"])):
+            problems.append(_PATHS_DIVERGE)
+        if not problems:
             continue
         mismatches.append(
-            f"{case.name}: hash 期望 {case.expected_hash} / 实际 {actual_hash}; "
-            f"UTC 偏移(分钟)期望 {case.expected_utcoffset_minutes} / 实际 {actual_offset}; "
+            f"{case.name}[{' / '.join(problems)}]: "
+            f"hash 期望 {case.expected_hash} / 实际 "
+            f"不带偏移 {plain_hash}、带偏移 {pinned_hash}; "
+            f"UTC 偏移(分钟)期望 {case.expected_utcoffset_minutes} / 实际 {actual_offset}(本机 tzdata); "
             f"tzdata 版本 {version}")
     return mismatches
 
@@ -232,12 +246,15 @@ def main() -> int:
     tzpath = " ".join(TZPATH)
     mismatches = check()
     if not mismatches:
-        print(f"content_hash 金样本 {len(GOLDEN_CASES)} 个全部一致"
-              f"(tzdata {version},TZPATH {tzpath})")
+        print(f"content_hash 金样本 {len(GOLDEN_CASES)} 个全部一致(带偏移 / 不带偏移两条路径;"
+              f"tzdata {version},TZPATH {tzpath})")
         return 0
     print(f"content_hash 金样本 {len(mismatches)}/{len(GOLDEN_CASES)} 个与期望不一致,不要上线:")
     for line in mismatches:
         print(f"- {line}")
+    print("怎么看:「带偏移变了」= hash 公式或引擎变了(已有用户全部受影响,回滚或有意重算"
+          "金样本);「不带偏移变了」而带偏移没变 = 镜像的 tzdata 与生成金样本时不同,"
+          "只影响新排的盘(对照发版说明决定是否接受,并把金样本的偏移更新到新 tzdata)")
     print(f"当前环境:tzdata {version},TZPATH {tzpath},"
           f"Python {sys.version.split()[0]};"
           f"金样本生成环境:tzdata {GOLDEN_TZDATA_VERSION},"
