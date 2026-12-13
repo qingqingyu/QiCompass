@@ -135,6 +135,20 @@ class EntitlementNotFoundError(BaziError):
     http_status = 403
 
 
+class RebindConflictError(BaziError):
+    """权益改绑整批未写入(TASK-32.4 / D1 补充):有一项不可转。
+
+    409 而不是 403:改绑是批量、全有或全无,响应体只有 code / message / request_id
+    (bazi_error_handler 统一格式,**不带**逐项状态);客户端收到后重新 dry_run 刷新确认框
+    (逐项状态只在 200 响应里给,含 dry_run=true 的不可转项)。
+    「交易不存在或不属于本人」也归到这里——不比 dry_run 多暴露「交易存不存在」,
+    也避免 iOS 把它当成兑换失败的 403 处理。
+    """
+
+    code = "REBIND_CONFLICT"
+    http_status = 409
+
+
 class AppleVerificationError(BaziError):
     """Apple App Store Server API 验证失败(网络/签名无效/transaction 不存在)。
 

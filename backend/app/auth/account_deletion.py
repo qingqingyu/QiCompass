@@ -10,6 +10,10 @@
   revoked_at=now + user_id=NULL + user_local_id/content_hash→哨兵 'deleted'
   (content_hash 可穷举还原出生信息);另覆盖 DB 内已关联的 legacy
   user_id-NULL 行(user_local_id 取自本账号已关联行,不信客户端上报值)
+- entitlement_rebind(entitlement/store,TASK-32.4):**匿名化保留**(改绑限次
+  要靠它):该用户各笔交易的 from_hash / to_hash → 哨兵 'deleted';匿名化前先把
+  from / to hash 并入 chart_hashes——改绑后旧盘与本账号只剩这条连线,不并入则
+  旧盘上含用户自输入文本的解读缓存删号后残留
 - ask_purchases(ask/store):匿名化保留(owner→'deleted';退款 webhook
   与对账仍可用)
 - ask_wallet / ask_history(ask/store):整行删(owner = 'user:<id>');
@@ -84,6 +88,37 @@ def delete_user_data(db_path: str, user_id: str) -> dict[str, int]:
         # 本账号已关联的 user_local_id(DB 派生,不信客户端上报——§5.3)
         linked_local_ids = {r[1] for r in ent_rows if r[1]}
         chart_hashes = set(sync_charts) | ent_charts
+
+        # ---- 1b. entitlement_rebind 匿名化(改绑记录,TASK-32.4)----
+        # 必须在 entitlement 行匿名化**之前**做:改绑记录本身没有用户列,
+        # 归属靠同一 transaction_id 的权益行。from_hash / to_hash 同样可以
+        # 穷举还原出生信息,与权益行的 content_hash 同款处理。
+        rebind_tx_ids = [
+            r[0] for r in conn.execute(
+                "SELECT transaction_id FROM entitlement WHERE user_id = ?",
+                (user_id,)).fetchall()]
+        for local_id in linked_local_ids:
+            rebind_tx_ids += [
+                r[0] for r in conn.execute(
+                    "SELECT transaction_id FROM entitlement "
+                    "WHERE user_id IS NULL AND user_local_id = ?",
+                    (local_id,)).fetchall()]
+        rebind_tx_ids = list(dict.fromkeys(rebind_tx_ids))
+        # 改绑把权益行的 content_hash 从旧盘换成新盘,旧盘与本账号的唯一连线就只剩
+        # 改绑记录的 from_hash——匿名化之前先把 from / to hash 并入 chart_hashes,
+        # 第 6 步才会删掉旧盘上含用户自输入文本的解读缓存(否则删号后残留)
+        if rebind_tx_ids:
+            tx_ph = ", ".join("?" * len(rebind_tx_ids))
+            chart_hashes.update(
+                h for r in conn.execute(
+                    f"SELECT from_hash, to_hash FROM entitlement_rebind "
+                    f"WHERE transaction_id IN ({tx_ph})", rebind_tx_ids)
+                for h in r if h)
+        stats["entitlement_rebind"] = conn.executemany(
+            "UPDATE entitlement_rebind SET from_hash = ?, to_hash = ? "
+            "WHERE transaction_id = ?",
+            [(DELETED_SENTINEL, DELETED_SENTINEL, tx) for tx in rebind_tx_ids],
+        ).rowcount
 
         # ---- 2. user_chart_sync(出生数据,整删)----
         stats["user_chart_sync"] = conn.execute(
