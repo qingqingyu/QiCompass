@@ -6,6 +6,9 @@
 表清单与口径(§1 数据清单 + §3 外评拍板,表 schema 归属文件在括号):
 - qicompass_user(auth/user_store):整行删
 - user_chart_sync(sync/store):整行删(**含完整出生数据,最强敏感**)
+- user_chart_replacement(sync/store,TASK-32.5):整行删(替换记录的 old_hash / new_hash
+  同样可穷举还原出生信息);删之前先把两个 hash 并入 chart_hashes——旧盘下云后
+  与本账号的连线只剩这条记录,不并入则旧盘上含用户自输入文本的解读缓存残留
 - entitlement(entitlement/store):**匿名化保留**(交易台账):is_active=0 +
   revoked_at=now + user_id=NULL + user_local_id/content_hash→哨兵 'deleted'
   (content_hash 可穷举还原出生信息);另覆盖 DB 内已关联的 legacy
@@ -88,6 +91,13 @@ def delete_user_data(db_path: str, user_id: str) -> dict[str, int]:
         # 本账号已关联的 user_local_id(DB 派生,不信客户端上报——§5.3)
         linked_local_ids = {r[1] for r in ent_rows if r[1]}
         chart_hashes = set(sync_charts) | ent_charts
+        # 本账号的同步替换记录(TASK-32.5):旧盘下云后,它与本账号的连线只剩
+        # 替换记录的 old_hash——先并入 chart_hashes,第 6 步才会删掉旧盘上含用户
+        # 自输入文本的解读缓存(与下面改绑记录 from_hash 的处理同口径)
+        chart_hashes.update(
+            h for r in conn.execute(
+                "SELECT old_hash, new_hash FROM user_chart_replacement "
+                "WHERE user_id = ?", (user_id,)) for h in r)
 
         # ---- 1b. entitlement_rebind 匿名化(改绑记录,TASK-32.4)----
         # 必须在 entitlement 行匿名化**之前**做:改绑记录本身没有用户列,
@@ -123,6 +133,10 @@ def delete_user_data(db_path: str, user_id: str) -> dict[str, int]:
         # ---- 2. user_chart_sync(出生数据,整删)----
         stats["user_chart_sync"] = conn.execute(
             "DELETE FROM user_chart_sync WHERE user_id = ?", (user_id,)).rowcount
+        # 替换记录(TASK-32.5):old_hash / new_hash 同样可穷举还原出生信息,整行删
+        stats["user_chart_replacement"] = conn.execute(
+            "DELETE FROM user_chart_replacement WHERE user_id = ?",
+            (user_id,)).rowcount
 
         # ---- 3. entitlement 匿名化(交易台账保留)----
         n = conn.execute(
