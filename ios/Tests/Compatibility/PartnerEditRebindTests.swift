@@ -348,6 +348,126 @@ final class PartnerEditRebindTests: XCTestCase {
         XCTAssertEqual(events.count, 1, "只排了 B 盘,没走到预检")
     }
 
+    // MARK: - 日期、时间、时区都没改时沿用旧 B 盘存档里的偏移(TASK-33.2)
+
+    /// 旧对方的盘:1988-05-15 08:00 上海,存档偏移 +8。
+    private static let oldPartnerBirth = "1988-05-15T08:00:00"
+
+    private func partnerInput(
+        birthDatetime: String = PartnerEditRebindTests.oldPartnerBirth,
+        timezone: String = "Asia/Shanghai",
+        placeName: String = "上海"
+    ) -> PersonBInput {
+        PersonBInput(
+            birthDatetime: birthDatetime, timezone: timezone, gender: "female",
+            longitude: 121.47, latitude: 31.2, placeName: placeName)
+    }
+
+    private func entry(_ input: PersonBInput, resolvedHash: String?) -> RosterEntry {
+        .temp(input: input, alias: "阿May", resolvedHash: resolvedHash,
+              place: .custom(longitude: 121.47, timezone: input.timezone))
+    }
+
+    /// 旧 B 盘存档(偏移 28800)+ 旧对子 + 对子上的合盘购买。
+    private func seedOldPartnerChart() throws {
+        try TestCharts.archive(oldB, in: chartStore, request: BaziCalculateRequest(
+            birthDatetime: Self.oldPartnerBirth, timezone: "Asia/Shanghai", gender: "female",
+            longitude: 121.47, latitude: 31.2, placeName: "上海", geonameId: nil,
+            ziHourRule: "zi_next_day"))
+        try seedPair()
+        try seedPairPurchase()
+    }
+
+    /// 存档偏移 +8;模拟服务端 tzdata 更新后同一时刻给 +9。
+    private func installServerWithUpdatedTzdata() async {
+        let oldB = self.oldB, newB = self.newB
+        await client.setCalculateRouter { request in
+            TestCharts.response(
+                contentHash: request.utcOffsetSeconds == 28800 ? oldB : newB,
+                utcOffsetSeconds: request.utcOffsetSeconds ?? 32400)
+        }
+    }
+
+    private func prepareRenamedPartner(
+        _ input: PersonBInput = PartnerEditRebindTests.renamedInput
+    ) async throws -> Bool {
+        let previous = entry(partnerInput(placeName: "上海"), resolvedHash: oldB)
+        let updated = entry(input, resolvedHash: nil)
+        vm.roster = [updated]
+        return try await coordinator.prepare(old: previous, new: updated)
+    }
+
+    /// 只改地名(坐标、时间、时区不变)的新对方。
+    private static let renamedInput = PersonBInput(
+        birthDatetime: PartnerEditRebindTests.oldPartnerBirth, timezone: "Asia/Shanghai",
+        gender: "female", longitude: 121.47, latitude: 31.2, placeName: "Shanghai")
+
+    func testUnchangedPartnerBirthCarriesTheArchivedOffsetSoThePairStaysTheSame() async throws {
+        try seedOldPartnerChart()
+        await installServerWithUpdatedTzdata()
+
+        let pending = try await prepareRenamedPartner()
+
+        XCTAssertFalse(pending, "还是原来那位:不弹确认框")
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [28800], "沿用旧 B 盘存档里的偏移,不用服务端现在的 +9")
+        XCTAssertNil(coordinator.confirmation, "还是原来那位:不弹确认框")
+        XCTAssertEqual(try pairHashes()["pair_tx"], pairHash, "唯一一次改绑没被用掉")
+        XCTAssertNotNil(try compatibilityStore.get(compatibilityHash: pairHash), "旧对子还在")
+    }
+
+    func testChangedPartnerTimeDoesNotCarryTheArchivedOffset() async throws {
+        try seedOldPartnerChart()
+        await installServerWithUpdatedTzdata()
+
+        _ = try await prepareRenamedPartner(
+            partnerInput(birthDatetime: "1988-05-15T09:00:00", placeName: "Shanghai"))
+
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "改了时间:按首次排盘,不带偏移")
+    }
+
+    func testChangedPartnerTimezoneDoesNotCarryTheArchivedOffset() async throws {
+        try seedOldPartnerChart()
+        await installServerWithUpdatedTzdata()
+
+        _ = try await prepareRenamedPartner(
+            partnerInput(timezone: "Asia/Tokyo", placeName: "Shanghai"))
+
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "改了时区:按首次排盘,不带偏移")
+    }
+
+    func testMissingOldPartnerArchiveFallsBackToFirstTimeCalculation() async throws {
+        try seedOldPartnerChart()
+        await installServerWithUpdatedTzdata()
+        // 旧 B 盘的存档没了(只剩名单上的 hash):存档偏移取不到
+        let snapshot = try XCTUnwrap(chartStore.get(contentHash: oldB))
+        context.delete(snapshot)
+        try context.save()
+
+        _ = try await prepareRenamedPartner()
+
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "存档偏移取不到:退回不带偏移(记 warning)")
+    }
+
+    func testCorruptOldPartnerArchiveFallsBackToFirstTimeCalculation() async throws {
+        try seedOldPartnerChart()
+        await installServerWithUpdatedTzdata()
+        // 旧 B 盘的存档还在,但 payload 解码失败:同样退回不带偏移,不让修改对方整个失败
+        let snapshot = try XCTUnwrap(chartStore.get(contentHash: oldB))
+        snapshot.payload = Data("not json".utf8)
+        try context.save()
+
+        let pending = try await prepareRenamedPartner()
+
+        XCTAssertTrue(pending, "偏移取不到 → 服务端算出另一张盘:照常进确认框,不抛错")
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "存档读不出来:退回不带偏移")
+        await coordinator.cancel()
+    }
+
     // MARK: - VM 名单原语
 
     func testApplyResolvedHashReplacesInPlaceAndPersists() throws {

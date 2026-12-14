@@ -32,6 +32,9 @@ struct BirthFormView: View {
     /// 排盘中置灰的覆盖值(nil = 跟随 `vm.isCalculating`;复用表单但不走 `vm.calculate()` 的
     /// 调用方——如修改出生信息——传自己的在飞标记)。
     var isLoading: Bool?
+    /// 「不知道出生时间」不可选时显示的说明(TASK-33.1:这张盘有已购内容,改成时辰未知购买
+    /// 就悬空了);非 nil → 时刻 sheet 里该模式 chip 置灰 + 下方显示这行字。nil = 行为不变。
+    var hourUnknownDisabledReason: String?
 
     /// 键盘聚焦域(仅别名是真键盘输入框;聚焦下划线转朱红)。
     private enum Field: Hashable {
@@ -331,6 +334,16 @@ struct BirthFormView: View {
                 modeChip(L10n.BirthForm.timeModeShichen, mode: .shichen)
                 modeChip(L10n.BirthForm.timeModeUnknown, mode: .unknown)
             }
+            // 置灰的「不知道」要说清为什么(常驻在 chip 行下,不只在 unknown 模式显示:
+            // 该模式选不中,用户永远停在 unknown 模式的话反而看不到)
+            if let hourUnknownDisabledReason {
+                Text(hourUnknownDisabledReason)
+                    .font(BaziFont.caption(size: 11))
+                    .tracking(AppLanguage.current.isChinese ? 1 : 0)
+                    .foregroundStyle(BaziTheme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, BaziTheme.Spacing.xs)
+            }
             switch timeMode {
             case .exact:
                 if vm.birthTimePicked || timeWheelRevealed {
@@ -405,6 +418,9 @@ struct BirthFormView: View {
     /// 模式 chip(GenderChipRow 同款 hairline/墨底样式;三枚等宽)。
     private func modeChip(_ title: String, mode: TimeMode) -> some View {
         let isSelected = timeMode == mode
+        // 「不知道」被锁(TASK-33.1):dashed hairline 锁框 + 弱墨字(DESIGN.md:dashed 专用于
+        // 锁框 / 不可选),不可点、VoiceOver 读得出原因
+        let isLocked = mode == .unknown && hourUnknownDisabledReason != nil
         return Button {
             HapticEngine.light()
             selectTimeMode(mode)
@@ -413,26 +429,33 @@ struct BirthFormView: View {
                 .font(BaziFont.body(size: 14))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .foregroundStyle(isSelected ? BaziTheme.paper : BaziTheme.inkMuted)
+                .foregroundStyle(isSelected ? BaziTheme.paper : (isLocked ? BaziTheme.inkMutedSecondary : BaziTheme.inkMuted))
                 .background(
                     RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
                         .fill(isSelected ? BaziTheme.ink : Color.clear)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
-                        .stroke(BaziTheme.ink.opacity(isSelected ? 0 : 0.3), lineWidth: 1)
+                        .stroke(
+                            isLocked ? BaziTheme.hairlineDashed : BaziTheme.ink.opacity(isSelected ? 0 : 0.3),
+                            style: StrokeStyle(lineWidth: 1, dash: isLocked ? [4, 3] : [])
+                        )
                 )
         }
         .buttonStyle(.plain)
+        .disabled(isLocked)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityHint(isLocked ? hourUnknownDisabledReason ?? "" : "")
     }
 
     /// 模式切换语义(单一职责在 VM 既有 API 上):
     /// - 选「不知道」→ setHourKnown(false)(三态问表单展开)+ 收起 sheet
     /// - 从不知道切回精确/时辰 → setHourKnown(true)(三态答案重置,既有语义)
     /// - sheet 内停留展示对应选择器,「确定」= 收起
+    /// 「不知道」被锁时 chip 已 disabled;这里的守卫是第二道(不依赖按钮的 disabled 状态)
     private func selectTimeMode(_ mode: TimeMode) {
         if mode == .unknown {
+            guard hourUnknownDisabledReason == nil else { return }
             if vm.hourKnown {
                 withAnimation(.easeOut(duration: 0.25)) {
                     vm.setHourKnown(false)

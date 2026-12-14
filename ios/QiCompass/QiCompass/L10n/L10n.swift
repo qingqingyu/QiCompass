@@ -2073,6 +2073,12 @@ enum L10n {
 
         /// 装配失败 alert 标题。
         static let errorAlertTitle = String(localized: "editbirth.error.alertTitle")
+
+        /// 当前盘有已购买的内容,不能改成「不知道出生时间」(TASK-33.1):表单上该选项置灰时的
+        /// 说明,也是强行提交时表单里的错误行。
+        /// zh: "这张命盘有已购买的内容，出生时间不能改成「不知道」"
+        /// en: "This chart has purchases, so the birth time can't be changed to unknown."
+        static let hourUnknownPurchased = String(localized: "editbirth.hourUnknown.purchased")
     }
 
     // MARK: - 换盘时的购买转移确认框(TASK-32.8)

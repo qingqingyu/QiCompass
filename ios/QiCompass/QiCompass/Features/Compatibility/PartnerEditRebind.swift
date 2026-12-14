@@ -6,7 +6,8 @@ import SwiftUI
 /// 触发条件:`updateTempEntry` 改了输入,且旧对方的盘已解析(`resolvedContentHash` 已知),
 /// 且「A + 旧对方」的合盘快照上有有效合盘购买。此时不直接走「改了当前对方就强制重算」,
 /// 而是按顺序:
-/// 1. 为新输入排 B 盘(首次排盘,不带偏移),按未关联快照存档(`prepare`)
+/// 1. 为新输入排 B 盘,按未关联快照存档(`prepare`):按首次排盘不带偏移,只有新输入的
+///    日期、时间、时区与旧对方都没改时沿用旧 B 盘存档里的偏移(TASK-33.2)
 /// 2. 预检 → 确认框(`RebindConfirmationModel` / `RebindConfirmSheet`)
 /// 3. 确认 → 提交改绑 → 删除旧对子的合盘快照 → 名单条目回填新 B 盘 hash → 宿主继续
 ///    既有的强制重算流程(`onCommitted`)
@@ -94,8 +95,25 @@ final class PartnerEditRebindCoordinator {
         }
         guard hasPurchase else { return false }
 
-        // 1. 为新输入排 B 盘(首次排盘:不带偏移),按未关联快照存档
-        let bRequest = BaziCalculateRequest.archiveRequest(for: input)
+        // 1. 为新输入排 B 盘,按未关联快照存档。首次排盘不带偏移——除非新输入的日期、时间、
+        //    时区与旧对方都没改(TASK-33.2):那时沿用旧 B 盘存档里的偏移,服务端不会因为 tzdata
+        //    更新把「没改时间」算成另一张盘(用掉唯一一次改绑)。偏移只来自服务端的排盘响应
+        //    (这里是旧 B 盘存档里的那一次),永远不来自表单
+        var bRequest = BaziCalculateRequest.archiveRequest(for: input)
+        // 旧 B 盘的存档取不到(快照没了 / payload 解码失败)→ 当作没有存档偏移:退回不带偏移、
+        // 记 warning(`archivedOffsetToCarry` 留痕),不让修改对方整个失败——偏移只是「没改时间
+        // 时少用一次改绑」的优化,拿不到就按首次排盘走(解码失败 `decodeResponse` 已记 error)
+        let oldBRequest: BaziCalculateRequest?
+        do {
+            oldBRequest = try chartStore.birthRequest(contentHash: oldBHash)
+        } catch {
+            AppLogger.persistence.error(
+                "op=partnerEdit.oldBirthRequest decode_failed hash=\(oldBHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 退回不带偏移"
+            )
+            oldBRequest = nil
+        }
+        bRequest.utcOffsetSeconds = EntitlementRebindService.archivedOffsetToCarry(
+            formRequest: bRequest, archived: oldBRequest, context: "partnerEdit")
         let bResponse = try await apiClient.calculateBazi(request: bRequest)
         _ = try chartStore.upsert(response: bResponse, request: bRequest)
         // 从这里起这张盘是新排的:流程没走到确认框就要丢掉(否则留一张无关联的孤儿存档)。

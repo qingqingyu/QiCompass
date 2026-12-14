@@ -23,7 +23,9 @@ struct EditBirthSheet: View {
                 onSubmit: { Task { @MainActor in await vm.submit() } },
                 showsAlias: false,
                 ctaTitle: L10n.EditBirth.cta,
-                isLoading: vm.phase == .submitting
+                isLoading: vm.phase == .submitting,
+                // 当前盘有已购内容时「不知道出生时间」置灰(TASK-33.1)
+                hourUnknownDisabledReason: vm.hourUnknownDisabledReason
             )
             if case .failed(let message) = vm.phase {
                 Text("• \(message)")

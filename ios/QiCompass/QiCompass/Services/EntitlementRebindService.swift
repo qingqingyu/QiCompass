@@ -47,6 +47,15 @@ struct AffectedPurchase: Identifiable, Equatable {
     var transferable: Bool { item != nil && reason == nil }
 }
 
+/// 一张盘上的一笔有效购买(只按盘查,不依赖任何新盘请求)。`pair` 为 nil = 盘本身的深度解析
+/// 购买;非 nil = 以这张盘为己方(A)的某个合盘对子上的合盘购买。
+enum ChartPurchase {
+    /// 盘本身的深度解析购买。
+    case deep(Entitlement)
+    /// 以这张盘为己方(A)的 `pair` 对子上的合盘购买。
+    case pair(Entitlement, CompatibilitySnapshot)
+}
+
 // MARK: - 服务
 
 /// 换盘时的购买改绑(TASK-32.8;服务端 TASK-32.4 `POST /api/entitlement/rebind`)。
@@ -117,22 +126,43 @@ final class EntitlementRebindService {
         oldHash: String, newRequest: BaziCalculateRequest
     ) throws -> [AffectedPurchase] {
         var purchases: [AffectedPurchase] = []
-        if let deep = try latestActive(module: EntitlementModule.baziDeep, contentHash: oldHash) {
-            purchases.append(try makePurchase(
-                transactionId: deep.transactionId, module: EntitlementModule.baziDeep,
-                currentHash: oldHash, birthA: newRequest, birthB: nil, context: nil, selfIsNewChart: true))
-        }
-        for snapshot in try compatibilityStore.list(personAHash: oldHash) {
-            guard let pair = try latestActive(
-                module: EntitlementModule.compatibility, contentHash: snapshot.compatibilityHash)
-            else { continue }
-            let birthB = try chartStore.birthRequest(contentHash: snapshot.personBHash)
-            purchases.append(try makePurchase(
-                transactionId: pair.transactionId, module: EntitlementModule.compatibility,
-                currentHash: snapshot.compatibilityHash,
-                birthA: newRequest, birthB: birthB, context: snapshot.context, selfIsNewChart: true))
+        for purchase in try activePurchases(onChart: oldHash) {
+            switch purchase {
+            case .deep(let entitlement):
+                purchases.append(try makePurchase(
+                    transactionId: entitlement.transactionId,
+                    module: EntitlementModule.baziDeep,
+                    currentHash: oldHash, birthA: newRequest, birthB: nil, context: nil,
+                    selfIsNewChart: true))
+            case .pair(let entitlement, let snapshot):
+                let birthB = try chartStore.birthRequest(contentHash: snapshot.personBHash)
+                purchases.append(try makePurchase(
+                    transactionId: entitlement.transactionId,
+                    module: EntitlementModule.compatibility,
+                    currentHash: snapshot.compatibilityHash,
+                    birthA: newRequest, birthB: birthB, context: snapshot.context, selfIsNewChart: true))
+            }
         }
         return purchases
+    }
+
+    /// 一张盘上有效的购买,只按这张盘的 hash 查(不依赖新盘请求):盘本身的深度解析购买 +
+    /// 以这张盘为己方(A)、且有有效合盘购买的合盘对子。每个 (module, hash) 只取最近一笔。
+    /// 「这张盘有没有购买」的唯一口径:`affectedByChartChange` 收集与「修改出生信息不许改成
+    /// 时辰未知」的拦截(TASK-33.1)共用,两处不会一个说有、一个说没有。查询失败 throw。
+    func activePurchases(onChart hash: String) throws -> [ChartPurchase] {
+        var result: [ChartPurchase] = []
+        if let deep = try latestActive(module: EntitlementModule.baziDeep, contentHash: hash) {
+            result.append(.deep(deep))
+        }
+        for snapshot in try compatibilityStore.list(personAHash: hash) {
+            if let pair = try latestActive(
+                module: EntitlementModule.compatibility, contentHash: snapshot.compatibilityHash)
+            {
+                result.append(.pair(pair, snapshot))
+            }
+        }
+        return result
     }
 
     /// 修改合盘名单里的对方(oldB → `newBRequest`):受影响的购买 = 「A + 旧对方」在各个
@@ -152,6 +182,45 @@ final class EntitlementRebindService {
                 birthA: birthA, birthB: newBRequest, context: snapshot.context, selfIsNewChart: false))
         }
         return purchases
+    }
+
+    /// 修改出生信息 / 修改对方时,新请求要不要**沿用存档里的偏移**(TASK-33.2)。
+    ///
+    /// 日期、时间(精确到分钟)、时区都没改,而且新旧都是时辰已知 → 沿用:否则服务端会用
+    /// *当前的* tzdata 重新求偏移,tzdata 更新过的话,没改时间的用户也会得到不同的 hash,
+    /// 被当成换了一张盘——每笔购买唯一的一次改绑被用掉、旧解读被删。其余情况(任一变了,
+    /// 或时辰已知与否变了)返回 nil,按首次排盘处理(不带偏移)。
+    ///
+    /// 偏移仍然只来自服务端的排盘响应(这里是存档里的那一次),永远不来自表单。
+    /// - `archived`: 存档的出生信息请求(`ChartSnapshotStore.birthRequest`,自带偏移);取不到传 nil。
+    /// - `onOffsetMissing`: 该沿用却拿不到时的留痕(默认记 warning;退回不带偏移,按首次排盘)——
+    ///   存档请求取不到,或存档里没有偏移,都走这里;条件本来就不满足(改了时间等)不留痕。
+    static func archivedOffsetToCarry(
+        formRequest: BaziCalculateRequest,
+        archived: BaziCalculateRequest?,
+        onOffsetMissing: (String) -> Void = { context in
+            AppLogger.app.warning(
+                "op=birthEdit.archivedOffsetMissing context=\(context, privacy: .public) — 退回不带偏移,按首次排盘"
+            )
+        },
+        context: String
+    ) -> Int? {
+        // 存档的出生信息请求都取不到:无从判断改没改,只能按首次排盘
+        guard let archived else {
+            onOffsetMissing(context)
+            return nil
+        }
+        // 有任一改动,或时辰已知与否变了(补时辰 / 改成未知):按首次排盘,不留痕。
+        // 钟面精确到分钟:表单与存档的秒恒为 0(D1),仍按去掉秒比较,不依赖这一点
+        guard formRequest.hourKnown, archived.hourKnown,
+              String(formRequest.birthDatetime.dropLast(3)) == String(archived.birthDatetime.dropLast(3)),
+              formRequest.timezone == archived.timezone
+        else { return nil }
+        guard let offset = archived.utcOffsetSeconds else {
+            onOffsetMissing(context)
+            return nil
+        }
+        return offset
     }
 
     /// (module, hash) 上最近的一笔有效购买;没有 → nil。查询失败 throw(不当作「没买过」)。
@@ -183,7 +252,16 @@ final class EntitlementRebindService {
             reason = .selfBirthInfoMissing
         } else if birthA?.hourKnown == false {
             // 用户自己换盘:新盘就是 A;修改对方:A 是存档里的自己
-            reason = selfIsNewChart ? .newChartHourUnknown : .selfHourUnknown
+            if selfIsNewChart {
+                // TASK-33.1 起「有购买时不允许改成时辰未知」在排盘之前就拦下,这里到不了;
+                // 到达 = 拦截被绕过(流程被改坏),记 error 留痕,行为照旧(不进请求)
+                AppLogger.app.error(
+                    "op=entitlementRebind.hour_unknown_new_chart tx=\(transactionId.prefix(8), privacy: .public) — 33.1 的提交拦截没生效"
+                )
+                reason = .newChartHourUnknown
+            } else {
+                reason = .selfHourUnknown
+            }
         } else if birthB?.hourKnown == false {
             reason = .partnerHourUnknown
         } else {

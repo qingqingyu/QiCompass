@@ -64,6 +64,21 @@ actor SyncRecordingAPIClient: APIClient {
     private(set) var rebindEvents: [RebindEvent] = []
     private(set) var rebindRequests: [EntitlementRebindRequest] = []
     private var calculateResponses: [BaziResponse] = []
+    /// 按请求决定排盘应答的路由(TASK-33.2:带存档偏移 → 同一张盘;不带 → 服务端按现在的
+    /// tzdata 算出另一张盘)。
+    private var calculateRouter: (@Sendable (BaziCalculateRequest) -> BaziResponse)?
+
+    func setCalculateRouter(_ router: @escaping @Sendable (BaziCalculateRequest) -> BaziResponse) {
+        calculateRouter = router
+    }
+    /// 排盘请求依次带没带偏移(每次排盘事件的 `utcOffsetSeconds`;nil = 按首次排盘不带)。
+    var calculateOffsets: [Int?] {
+        var offsets: [Int?] = []
+        for event in rebindEvents {
+            if case .calculate(_, let offset) = event { offsets.append(offset) }
+        }
+        return offsets
+    }
     /// 预检 / 提交每项的状态(按 transactionId;缺省:预检 movable、提交 rebound)。
     private var rebindStatuses: [String: RebindStatus] = [:]
     /// 预检状态脚本(逐次弹出;用完回落 `rebindStatuses`)——测「409 后重新预检状态变了」。
@@ -80,6 +95,19 @@ actor SyncRecordingAPIClient: APIClient {
     private var commitProbe: (@Sendable () -> Bool)?
     private(set) var commitProbeResults: [Bool] = []
     private var entitlementListItems: [EntitlementListItemDTO] = []
+    /// 权益列表请求挂起开关(`holdEntitlementList` 后请求停在半途,`releaseEntitlementList` 放行):
+    /// 测「等网络期间表单在飞、再点不重复提交」。
+    private var entitlementListHeld = false
+    private var entitlementListWaiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var entitlementListCalls = 0
+
+    func holdEntitlementList() { entitlementListHeld = true }
+    func releaseEntitlementList() {
+        entitlementListHeld = false
+        let waiters = entitlementListWaiters
+        entitlementListWaiters = []
+        waiters.forEach { $0.resume() }
+    }
 
     func setCalculateResponses(_ responses: [BaziResponse]) { calculateResponses = responses }
     func setRebindStatuses(_ statuses: [String: RebindStatus]) { rebindStatuses = statuses }
@@ -124,11 +152,13 @@ actor SyncRecordingAPIClient: APIClient {
             replacedAt: "2026-12-13T00:00:00+00:00")
     }
 
-    /// 排盘:按 `setCalculateResponses` 的顺序逐个返回;用完 → 显式抛错(不静默重放最后一个)。
+    /// 排盘:按 `setCalculateResponses` 的顺序逐个返回;设了路由(`setCalculateRouter`)则由路由按
+    /// 请求决定应答(测「带不带偏移 → 同一张盘还是另一张盘」);都没有 → 显式抛错。
     func calculateBazi(request: BaziCalculateRequest) async throws -> BaziResponse {
-        guard !calculateResponses.isEmpty else { throw unsupported("calculateBazi") }
+        if calculateResponses.isEmpty, calculateRouter == nil { throw unsupported("calculateBazi") }
         rebindEvents.append(.calculate(
             birthDatetime: request.birthDatetime, utcOffsetSeconds: request.utcOffsetSeconds))
+        if let calculateRouter { return calculateRouter(request) }
         return calculateResponses.removeFirst()
     }
 
@@ -159,7 +189,13 @@ actor SyncRecordingAPIClient: APIClient {
     }
 
     func entitlementList() async throws -> EntitlementListResponse {
-        EntitlementListResponse(entitlements: entitlementListItems)
+        entitlementListCalls += 1
+        if entitlementListHeld {
+            await withCheckedContinuation { continuation in
+                entitlementListWaiters.append(continuation)
+            }
+        }
+        return EntitlementListResponse(entitlements: entitlementListItems)
     }
 
     private func unsupported(_ name: String) -> APIError {
