@@ -1127,10 +1127,10 @@ enum L10n {
             String(format: ctaFormat, price)
         }
 
-        /// 润金行尾注(消耗型,与「买断制」区隔)。zh: "消耗型 · 用完为止"
-        static let priceNote = String(localized: "paywall.askpack.priceNote")
+        // 「消耗型 · 用完为止」价格行尾注随价格块退役(2026-12-14 付费墙改版 D2),
+        // 消耗型语义由副题「用完为止」与下面的说明行承载。
 
-        /// 说明行:消耗型 + 退款扣回口径(与后端 webhook 行为一致的诚实告知)。
+        /// 说明行(按钮下小字):消耗型 + 退款扣回口径(与后端 webhook 行为一致的诚实告知)。
         /// zh: "次数包为消耗型项目，用完为止;退款按 Apple 政策处理，未用次数将被扣回。"
         static let note = String(localized: "paywall.askpack.note")
     }
@@ -1149,12 +1149,33 @@ enum L10n {
         /// zh: "使用条款";en: "Terms of Use (EULA)"
         static let terms = String(localized: "paywall.legal.terms")
 
-        /// D1-B(2026-11-22 拍板):购买前明示付费内容绑定出生信息——输错
-        /// 更正 = 新命盘 = 重新购买,付费前说清,消灭「没告知就二次扣费」
-        /// 的愤怒点(竞品「一点点抠钱」差评对症)。仅命盘绑定型付费墙消费
-        /// (问事次数包不绑命盘,不用)。
-        /// zh: "付费内容绑定这组出生信息,更正出生信息需重新购买"
+        /// 按钮下小字:买断 + 改绑承诺。原 D1-B(2026-11-22)「更正出生信息需
+        /// 重新购买」已被 TASK-32 改绑规则(2026-12-13,MONETIZATION.md §修改出生
+        /// 信息)推翻——每笔购买可免费改绑到更正后的命盘一次;2026-12-14 付费墙
+        /// 改版 P0 改成正面说法,从按钮上方移到按钮下方。不写时限,不逐项列不能
+        /// 转的情形(新盘时辰未知 / 已退款 / 合盘对方存档不在),由改绑确认框说明。
+        /// 仅命盘绑定型付费墙消费(问事次数包不绑命盘,不用)。
+        /// zh: "一次买断，不含订阅 · 出生信息填错可免费更正一次"
         static let bindingNotice = String(localized: "paywall.binding.notice")
+    }
+
+    // MARK: - 付费墙购买成功 / 恢复没找到(2026-12-14 付费墙改版 D4)
+
+    /// 登录移出付费墙后的两处绑定入口文案(消费方 PaywallView)。
+    /// 模块相关的标题与绑定理由在 `PaywallModule.unlockedTitle` / `bindingPitch`。
+    enum PaywallUnlocked {
+        /// 绑定完成后的确认行。zh: "已绑定，换手机登录同一账号即可找回"
+        static let bound = String(localized: "paywall.unlocked.bound")
+
+        /// 未绑定时的离开入口(不绑也能读)。zh: "先去读";en: "Start reading"
+        static let readFirst = String(localized: "paywall.unlocked.readFirst")
+
+        /// 绑定完成后的离开入口。zh: "去读";en: "Start reading"
+        static let read = String(localized: "paywall.unlocked.read")
+
+        /// 恢复购买没找到且未绑定账号:匿名购买换机 / 重装后只能靠账号取回。
+        /// zh: "这台设备上没有找到购买。在别的设备用账号买过？登录同一账号即可取回"
+        static let signInToRecover = String(localized: "paywall.restore.signInToRecover")
     }
 
     // MARK: - 付费墙时辰未知拦截态(S07,iOS 一期临时态)

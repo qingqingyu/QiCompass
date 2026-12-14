@@ -93,9 +93,10 @@ struct DeepAnalysisView: View {
                                 openAddHourSheet(hash: response.contentHash)
                             },
                             onPurchaseSuccess: {
-                                showPaywall = false
-                                // 购买成功 → 重跑 .locked 模块(守卫重查 entitlement 放行);
-                                // 阅读页若正开在锁章上,状态流自动翻 fetching/ok,不 pop
+                                // 购买 / 恢复成功 → 立即重跑 .locked 模块(守卫重查 entitlement
+                                // 放行);阅读页若正开在锁章上,状态流自动翻 fetching/ok,不 pop。
+                                // 2026-12-14 付费墙改版 D4:这里不再关 sheet——未绑定账号的用户
+                                // 买完要先看到「已解锁 + 绑定账号」,关闭由 PaywallView 自己做
                                 vm.retryLockedV1Modules()
                             }
                         )
