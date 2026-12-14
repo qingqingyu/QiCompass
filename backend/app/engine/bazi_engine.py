@@ -14,6 +14,7 @@ import logging
 import time
 from datetime import datetime, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from lunar_python import Solar
 
@@ -109,7 +110,9 @@ class BaziEngine:
                    在 API 层完成(app/core/tz_resolution,S02 契约),
                    引擎只消费 aware 时刻 —— 对盘 fixtures 直喂 aware 不变
             dst_flags: 时区解析边角(歧义/跳过/切换附近),并入 boundary_warning
-            birth_timezone: 出生地 IANA 时区名(进 calc_rule_snapshot)
+            birth_timezone: 出生地 IANA 时区名。两处用到:进 calc_rule_snapshot;
+                   「当前时刻」按它换算(第 5 步)——传 None 会退回 birth.tzinfo,
+                   birth 挂固定偏移时当前时柱会算错,生产调用点必须显式传
             hour_known: 是否知道出生时刻(docs/时辰未知设计决策.md)。False 时
                    时辰部分统一替换为候选区间中点占位喂 lunar_python
                    (否 11:30 / 是 23:30 / 不确定 12:00,见
@@ -299,7 +302,12 @@ class BaziEngine:
 
             # 5. 流年/流日/流时 + 当前大运
             # birth.tzinfo 非 None 由 compute_true_solar_time 已保证(第 1 步会抛 ValueError)
-            now_local = self._now.astimezone(birth.tzinfo)
+            # 「现在」按出生地的 IANA 时区换算(D2,TASK-32.2):birth 的 tzinfo 可能是
+            # 请求回传的固定偏移(不再查 tzdata),用它换算会把出生当时的偏移(历史夏令时 /
+            # 战时时区)套到「现在」上,当前时柱随之算错。birth_timezone 为 None 时
+            # (对盘夹具直喂 aware 时刻)保留 birth.tzinfo
+            now_local = self._now.astimezone(
+                ZoneInfo(birth_timezone) if birth_timezone is not None else birth.tzinfo)
             current_year = build_current_year_pillar(now_local)
             current_day = build_current_day_pillar(now_local)
             current_hour = build_current_hour_pillar(now_local)
@@ -394,6 +402,9 @@ class BaziEngine:
                 # 时辰未知:真太阳时含时辰信息,占位值不漏到响应
                 "true_solar_time": adjusted if hour_known else None,
                 "true_solar_offset_minutes": solar_result.offset_minutes,
+                # 出生时刻实际使用的 UTC 偏移(秒,D2):请求回传的值,没传则是 tzdata
+                # 给出的值。进排盘响应供客户端存档回传;不进 v1 chart、不进 prompt
+                "utc_offset_seconds": int(birth.utcoffset().total_seconds()),
                 "pillars": pillars.model_dump(),
                 "ming_gong": ming_gong.model_dump(),
                 "shen_gong": shen_gong.model_dump(),

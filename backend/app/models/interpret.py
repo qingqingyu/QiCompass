@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
+from ..core.tz_resolution import require_utc_offset
 from ..module_registry import MODULES
 from .bazi import BaziCalculateRequest
 from .compatibility import Context
@@ -204,6 +205,19 @@ class InterpretRequest(BaseModel):
         elif compat_only:
             raise ValueError(
                 f"非合盘模块不得携带 {' / '.join(compat_only)}(仅 compatibility_* 模块使用)")
+        return self
+
+    @model_validator(mode="after")
+    def birth_requires_utc_offset(self) -> "InterpretRequest":
+        """birth / birth_b 必须带 utc_offset_seconds(D2 / TASK-32.9)。
+
+        偏移取自排盘响应,客户端只回传:带上它,同一张盘的 hash 与命盘才不随服务端
+        tzdata 修订而变。首次排盘(/api/bazi/calculate、合盘的 person_b)保持可选,
+        因为那时还没有偏移。缺 → 422。
+        """
+        require_utc_offset("birth", self.birth)
+        if self.birth_b is not None:
+            require_utc_offset("birth_b", self.birth_b)
         return self
 
     @model_validator(mode="after")

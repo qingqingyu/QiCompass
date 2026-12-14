@@ -115,6 +115,11 @@ struct DeepAnalysisView: View {
                     onRecalculated: { _ in }
                 )
             }
+            // TASK-32.8:当前盘在别的页面被新盘替换(「我的」页修改出生信息 / 启动重放)
+            // → 与补时辰 sheet 关闭同款重解析
+            .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { _ in
+                refreshAfterAddHour()
+            }
             .alert(
                 L10n.AddHour.errorAlertTitle,
                 isPresented: Binding(
@@ -267,7 +272,8 @@ struct DeepAnalysisView: View {
                 snapshotHash: hash,
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
-                linkStore: env.userSnapshotLinkStore
+                linkStore: env.userSnapshotLinkStore,
+                replacement: env.syncManager
             )
         } catch {
             AppLogger.app.error(

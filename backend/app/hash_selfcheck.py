@@ -1,26 +1,30 @@
 """content_hash 金样本自检——部署前在新镜像里跑,退出码非 0 就不上线。
 
 为什么需要(TASK-31.2):D4 B1 起每个付费请求都由服务端用出生信息重算
-`content_hash` 并与手机存的值比对。hash 里有一项是系统 tzdata 给出的历史
-UTC 偏移;tzdata 不时修订历史数据,部署镜像又不固定版本。修订一旦覆盖到某位
-用户的出生时刻,这位用户的 hash 就变:付费请求全部 422,挂在旧 hash 上的
-权益和缓存都对不上,而仓库里此前没有任何测试能提示。
+`content_hash` 并与手机存的值比对。hash 里有一项是出生时刻的 UTC 偏移:首次排盘时
+来自服务端的 tzdata,而 tzdata 不时修订历史数据,部署镜像又不固定版本。修订之后
+新排的盘与此前同一出生信息的盘 hash 不同;已有用户不受影响(TASK-32.2 / D2:之后的
+请求回传首次排盘时服务端给的偏移,不查 tzdata)。新镜像换了 tzdata、或有人改了
+hash 公式 / 排盘规则,仓库里的测试都提示不了——测试跑在开发机的环境里。
 
 做什么:对 14 个时区历史敏感的出生输入,走生产同一个入口
 (`context_assembler.compute_chart`,含时区解析)重算 hash 与 UTC 偏移,与
-写死的金样本比对。
+写死的金样本比对。每个用例走两条路径(TASK-32.2 / D2):
+
+- 不带偏移:首次排盘,偏移取自本机 tzdata。这一类变了 = 镜像的 tzdata 与
+  生成金样本时不同(只影响新排的盘)
+- 带偏移:之后的请求回传服务端给过的偏移,不查 tzdata。这一类变了 = hash
+  公式或引擎变了(已有用户的盘都会受影响)
 
 - 全部一致:退出码 0
-- 有不一致:逐条打印差异 + 当前 tzdata 版本,退出码 1。此时先判断是哪种
-  来源——部署镜像换了 tzdata 版本(预期内,但要在上线前知道有多少老用户
-  受影响),还是有人改了 hash 公式(`core/content_hash.py`;D1 / D2 落地时
-  金样本有意重算)——再决定是否上线
+- 有不一致:逐条打印差异、属于哪一类 + 当前 tzdata 版本,退出码 1。再决定是否上线
 
 何时跑:只在发版步骤里跑(`docs/后端部署设计决策.md` §5),不接进服务启动
 (TASK-31 D3)。`tests/test_hash_selfcheck.py` 保证本命令自身可用。
 
-已知边界(本自检不覆盖):hash 按 2 小时时辰桶算,墙钟桶内的真太阳时可能
-跨时辰,同一个 hash 可能对应时柱不同的盘(TASK-31 D1,由后续任务修)。
+金样本的版本:hash v2(TASK-32.3 / D1,2026-12-13 重算)——墙钟时间精确到分钟 + 偏移
+(秒)+ 性别 + 经度 + 子时规则,一个 hash 只对应一张盘。改 hash 公式或引擎排盘规则时
+有意重算金样本,并在此处记一笔。
 """
 
 from __future__ import annotations
@@ -33,13 +37,11 @@ from pathlib import Path
 from zoneinfo import TZPATH
 
 from app.context_assembler import compute_chart
-from app.core.tz_resolution import resolve_wall_time
-from app.engine.bazi_engine import hour_unknown_placeholder
 from app.models.bazi import BaziCalculateRequest
 
 # 生成金样本的环境。本机算出的 hash 与金样本不同时,先对照这三项。
-GOLDEN_PYTHON_VERSION = "3.13.18"
-GOLDEN_TZDATA_VERSION = "2026e"
+GOLDEN_PYTHON_VERSION = "3.12.1"
+GOLDEN_TZDATA_VERSION = "2026f-rearguard"
 GOLDEN_LUNAR_PYTHON_VERSION = "1.4.8"
 
 
@@ -54,7 +56,7 @@ class GoldenCase:
     hour_known: bool
     late_night: bool | None
     expected_hash: str
-    expected_utcoffset_minutes: int
+    expected_utcoffset_seconds: int
 
 
 # 覆盖:中国 1986–1991 夏令时、1940 年代;台湾、香港的历史夏令时;印度战时
@@ -66,86 +68,86 @@ GOLDEN_CASES: tuple[GoldenCase, ...] = (
         name="cn_baseline", birth=datetime(1990, 3, 15, 14, 30),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=True, late_night=None,
-        expected_hash="8530d4675b28a2f3d7222da3c38d4475ce991e6193fc92e950b8df668df1afb9",
-        expected_utcoffset_minutes=480),
+        expected_hash="71d243de3fba11094a5fdab81a19f6bda5663372ce8067f19d6036ee375593f5",
+        expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_dst_1988", birth=datetime(1988, 7, 15, 10, 0),
         timezone="Asia/Shanghai", gender="female", longitude=121.47, latitude=31.23,
         hour_known=True, late_night=None,
-        expected_hash="8345eaf1264e6c45f5ab492bcaf1c5d8b89483be9b0cbe167ee4ead5b46b2de1",
-        expected_utcoffset_minutes=540),
+        expected_hash="d66f40625c95f55d9b6decbb5614933282da3b3099eaadd85d92626dafc6d335",
+        expected_utcoffset_seconds=32400),
     GoldenCase(
         name="cn_1940s", birth=datetime(1946, 6, 1, 8, 0),
         timezone="Asia/Shanghai", gender="male", longitude=121.47, latitude=31.23,
         hour_known=True, late_night=None,
-        expected_hash="edca878a2ff4249077f8f8adcaa89ead2de8fe6169afbe07f778bd63e0b3f44c",
-        expected_utcoffset_minutes=540),
+        expected_hash="6914d67895cf680d66fc0c6a88f67d4f551cba1aac7db68aa310be9a2f522e5d",
+        expected_utcoffset_seconds=32400),
     GoldenCase(
         name="tw_dst_1975", birth=datetime(1975, 6, 1, 12, 0),
         timezone="Asia/Taipei", gender="female", longitude=121.56, latitude=25.03,
         hour_known=True, late_night=None,
-        expected_hash="ab9391cc8c429939a317f81421036e8c517314ad1ceb6bd8871f8c0202ddfbd1",
-        expected_utcoffset_minutes=540),
+        expected_hash="0d29e7e890554977157867babd86077cf2b1505ddd75064db9c2f1841c5af345",
+        expected_utcoffset_seconds=32400),
     GoldenCase(
         name="hk_1970", birth=datetime(1970, 6, 1, 12, 0),
         timezone="Asia/Hong_Kong", gender="male", longitude=114.17, latitude=22.32,
         hour_known=True, late_night=None,
-        expected_hash="74f06b902cb40c8cbfae86bac0d1b87137a972e4ddf63f710b01d0cee97d553b",
-        expected_utcoffset_minutes=540),
+        expected_hash="0814bb9a2e09466427a956a68b44aceb8957494a34257250d180bff0cd01210e",
+        expected_utcoffset_seconds=32400),
     GoldenCase(
         name="in_1945", birth=datetime(1945, 8, 15, 12, 0),
         timezone="Asia/Kolkata", gender="female", longitude=88.36, latitude=22.57,
         hour_known=True, late_night=None,
-        expected_hash="4bfd1a9a3a87c13af436234746aef07255e5a39a604ed0d9c8ad8f43b0bb309e",
-        expected_utcoffset_minutes=390),
+        expected_hash="056b3fa59a064183f60ed3f1bac404ad4c20eb532e9c9b1afbc9cec95ee8427a",
+        expected_utcoffset_seconds=23400),
     GoldenCase(
         name="uk_bst_1968", birth=datetime(1968, 11, 1, 12, 0),
         timezone="Europe/London", gender="male", longitude=-0.13, latitude=51.51,
         hour_known=True, late_night=None,
-        expected_hash="ae42016f86ea123bc26cd80639075728a0fb55e3f49bafde688460083bf7b4dc",
-        expected_utcoffset_minutes=60),
+        expected_hash="78222b4f8c48debf3524bac17d0acabc45a8f94eba82c705593ac7be7a12f1fc",
+        expected_utcoffset_seconds=3600),
     GoldenCase(
         name="us_gap_2021", birth=datetime(2021, 3, 14, 2, 30),   # 春令时跳过段
         timezone="America/New_York", gender="female", longitude=-74.01, latitude=40.71,
         hour_known=True, late_night=None,
-        expected_hash="57b7a5df5e70dc748ad361cd81ffb29991810db7d6039134c6ae780d325d4067",
-        expected_utcoffset_minutes=-300),
+        expected_hash="d2dce03ab44d52a0bec7b56a0eae7cbf9081a4e06c32907280f0f75a2f2c2e0f",
+        expected_utcoffset_seconds=-18000),
     GoldenCase(
         name="us_overlap_2021", birth=datetime(2021, 11, 7, 1, 30),  # 秋令时重复段
         timezone="America/New_York", gender="male", longitude=-74.01, latitude=40.71,
         hour_known=True, late_night=None,
-        expected_hash="1c4ae2546c6cfd4e3959ce0353cac37f6fcff92ad33929939a6d31ae046a5b64",
-        expected_utcoffset_minutes=-240),
+        expected_hash="2039719271eef98c63223bedb1047cdf48f1e65cc0b646025fa5ffeafe788719",
+        expected_utcoffset_seconds=-14400),
     GoldenCase(
         name="br_dst_1995", birth=datetime(1995, 1, 15, 12, 0),
         timezone="America/Sao_Paulo", gender="female", longitude=-46.63, latitude=-23.55,
         hour_known=True, late_night=None,
-        expected_hash="3d2cd8851797f1a2e5f6cc9e72b411a024b211ba93065fcc39d4c3d5f9d3cdd6",
-        expected_utcoffset_minutes=-120),
+        expected_hash="d726f94548423964d0681b1af592123bdfa59069e6632ea57e2009c76eeb24ad",
+        expected_utcoffset_seconds=-7200),
     GoldenCase(
         name="cn_unknown_hour", birth=datetime(1995, 5, 20, 12, 0),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=None,
-        expected_hash="4a253199edbc01cb808f881a7d06c744ed671d3102903743513ed8b307651643",
-        expected_utcoffset_minutes=480),
+        expected_hash="9d569c8e842882a90f0a9352fb15687e9a45084970f2f12a971fb8ad1c71d3fd",
+        expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_unknown_lichun", birth=datetime(2000, 2, 4, 12, 0),  # 立春当日,三柱都有歧义
         timezone="Asia/Shanghai", gender="female", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=None,
-        expected_hash="7995593b69b4d3cb7b8d9395fafc281e8bab9a5b8d5b820c6ade135e5d1af67c",
-        expected_utcoffset_minutes=480),
+        expected_hash="fe9962cd82545d7d8e5ec3586910524c531d6ab4cb5760bb3886ee67e37229f5",
+        expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_unknown_latenight", birth=datetime(1992, 8, 8, 12, 0),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=True,
-        expected_hash="ed3e090d283a1402f69588cf4005dd07a969eaeec98157d1dd558249e519b090",
-        expected_utcoffset_minutes=480),
+        expected_hash="c76f9f88e459f6dd014d49fd82ea244d3a4fae10196d675b9819818ac4169cbb",
+        expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_unknown_daytime", birth=datetime(1992, 8, 8, 12, 0),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=False,
-        expected_hash="26c38bda87855bf62e89eae062b1182de02a51893b92802c0e75a275f2123a2a",
-        expected_utcoffset_minutes=480),
+        expected_hash="d33507d45407ec33b277b03db062a09dab7ea2df4f6772c489a14f1a05b254ab",
+        expected_utcoffset_seconds=28800),
 )
 
 
@@ -183,46 +185,60 @@ def tzdata_version() -> str:
     return "unknown"
 
 
-def _request(case: GoldenCase) -> BaziCalculateRequest:
+def _request(case: GoldenCase, *, utc_offset_seconds: int | None = None) -> BaziCalculateRequest:
     return BaziCalculateRequest(
         birth_datetime=case.birth, timezone=case.timezone, gender=case.gender,
         longitude=case.longitude, latitude=case.latitude,
-        hour_known=case.hour_known, late_night=case.late_night)
+        hour_known=case.hour_known, late_night=case.late_night,
+        utc_offset_seconds=utc_offset_seconds)
 
 
-def _utcoffset_minutes(case: GoldenCase) -> int:
-    """生产同款时区解析下,该出生时刻的 UTC 偏移(取整到分钟,与 hash payload 同口径)。
-
-    时辰未知的用例与 compute_chart 一样先换成占位时刻——偏移按占位时刻所在
-    的日期取,与 hash 里实际入 payload 的值一致。
-
-    这两行是 `context_assembler.compute_chart` 前两步(占位 → resolve_wall_time)
-    的同口径复写:排盘结果里不带 UTC 偏移,只能单独解析一次。改那边的解析方式
-    时(如 TASK-31 D2「请求带偏移,不再查 tzdata」)必须同步改这里,否则不一致
-    说明里的「实际偏移」会与 hash 实际用的值对不上。
-    """
-    wall = (case.birth if case.hour_known
-            else hour_unknown_placeholder(case.birth, case.late_night))
-    offset = resolve_wall_time(wall, case.timezone).aware.utcoffset()
-    assert offset is not None  # aware datetime 的 utcoffset 恒非 None
-    return int(offset.total_seconds() // 60)
+# 不一致的三种来源(check() 的分类文案;哪一类都不该上线,但处置不同)
+_TZDATA_CHANGED = "不带偏移(首次排盘,偏移取自 tzdata)变了:镜像的 tzdata 与生成金样本时不同,只影响新排的盘"
+_FORMULA_CHANGED = "带偏移(之后的请求,不查 tzdata)变了:hash 公式或引擎变了,已有用户的盘都会受影响"
+_PATHS_DIVERGE = "带偏移与不带偏移排出的盘不同:引擎没有按请求回传的偏移排盘"
 
 
 def check() -> list[str]:
     """重算全部金样本。返回不一致用例的说明;全部一致返回空列表。
 
+    每个用例走两条路径(与生产的两种请求一一对应):
+    - 不带偏移:首次排盘,偏移取自本机 tzdata
+    - 带偏移:之后的请求,把该用例期望的偏移作为 `utc_offset_seconds` 传入,不查 tzdata
+
+    两条路径算出的 hash 与四柱都必须等于金样本。按「哪条路径先不对」分类,一个根因
+    只点名一类:
+    - 不带偏移的偏移(秒)≠ 期望 = tzdata 变了。hash 里只有偏移(秒)来自 tzdata,
+      所以这是 tzdata 漂移的充分判据;此时两条路径的 hash 不同是 D2 的预期,不另记
+    - 其余 hash 对不上(带偏移变了;或不带偏移变了而偏移没变)= hash 公式 / 引擎变了
+    - 不带偏移路径完好、两条路径却排出不同的盘 = 引擎没有按回传的偏移排盘
     排盘或时区解析本身抛的异常原样上抛(环境缺 tzdata 等),不转成「不一致」。
     """
     version = tzdata_version()
     mismatches: list[str] = []
     for case in GOLDEN_CASES:
-        actual_hash = compute_chart(_request(case))["content_hash"]
-        actual_offset = _utcoffset_minutes(case)
-        if actual_hash == case.expected_hash and actual_offset == case.expected_utcoffset_minutes:
+        plain = compute_chart(_request(case))
+        pinned = compute_chart(
+            _request(case, utc_offset_seconds=case.expected_utcoffset_seconds))
+        plain_hash, pinned_hash = plain["content_hash"], pinned["content_hash"]
+        actual_offset = plain["utc_offset_seconds"]
+        tzdata_changed = actual_offset != case.expected_utcoffset_seconds
+        problems: list[str] = []
+        if tzdata_changed:
+            problems.append(_TZDATA_CHANGED)
+        if (pinned_hash != case.expected_hash
+                or (plain_hash != case.expected_hash and not tzdata_changed)):
+            problems.append(_FORMULA_CHANGED)
+        if (not tzdata_changed
+                and (plain_hash != pinned_hash or plain["pillars"] != pinned["pillars"])):
+            problems.append(_PATHS_DIVERGE)
+        if not problems:
             continue
         mismatches.append(
-            f"{case.name}: hash 期望 {case.expected_hash} / 实际 {actual_hash}; "
-            f"UTC 偏移(分钟)期望 {case.expected_utcoffset_minutes} / 实际 {actual_offset}; "
+            f"{case.name}[{' / '.join(problems)}]: "
+            f"hash 期望 {case.expected_hash} / 实际 "
+            f"不带偏移 {plain_hash}、带偏移 {pinned_hash}; "
+            f"UTC 偏移(秒)期望 {case.expected_utcoffset_seconds} / 实际 {actual_offset}(本机 tzdata); "
             f"tzdata 版本 {version}")
     return mismatches
 
@@ -232,12 +248,15 @@ def main() -> int:
     tzpath = " ".join(TZPATH)
     mismatches = check()
     if not mismatches:
-        print(f"content_hash 金样本 {len(GOLDEN_CASES)} 个全部一致"
-              f"(tzdata {version},TZPATH {tzpath})")
+        print(f"content_hash 金样本 {len(GOLDEN_CASES)} 个全部一致(带偏移 / 不带偏移两条路径;"
+              f"tzdata {version},TZPATH {tzpath})")
         return 0
     print(f"content_hash 金样本 {len(mismatches)}/{len(GOLDEN_CASES)} 个与期望不一致,不要上线:")
     for line in mismatches:
         print(f"- {line}")
+    print("怎么看:「带偏移变了」= hash 公式或引擎变了(已有用户全部受影响,回滚或有意重算"
+          "金样本);「不带偏移变了」而带偏移没变 = 镜像的 tzdata 与生成金样本时不同,"
+          "只影响新排的盘(对照发版说明决定是否接受,并把金样本的偏移更新到新 tzdata)")
     print(f"当前环境:tzdata {version},TZPATH {tzpath},"
           f"Python {sys.version.split()[0]};"
           f"金样本生成环境:tzdata {GOLDEN_TZDATA_VERSION},"

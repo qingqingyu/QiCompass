@@ -1898,7 +1898,10 @@ final class DeepAnalysisViewModel {
             // GenerationRetryScheduler 到期重发;本地池达限在上方
             // DeepAnalysisError 分支先行落态,不进此处不续链。
             if APIError.isRetryable503Or429(error) {
-                GenerationRetryScheduler.shared.schedule(.deepModule)
+                GenerationRetryScheduler.shared.schedule(
+                    .deepModule,
+                    retryAfter: GenerationRetryScheduler.retryAfter(for: error)
+                        ?? GenerationRetryScheduler.retryInterval)
             }
             let userError = UserFacingError.from(error, stage: .interpret)
             // 服务端免费配额 429(2026-10-08 外评 #6):与本地 10 次/日池不同源,

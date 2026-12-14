@@ -9,9 +9,21 @@ enum APIError: Error, LocalizedError {
     case decodingError(Error)
     case encodingError(Error)
     case backendError(code: String, message: String, requestId: String?)
+    /// 应用内令牌桶限流(TASK-32.7;后端 code `RATE_LIMITED`,429)。独立于 `.backendError`
+    /// 的 case:要带上 `Retry-After` 头的秒数(后端给整数秒,已向上取整 ≥ 1;客户端原样
+    /// 解析,头缺失 / 不是整数 → nil)。
+    /// 与每日额度的 429(QUOTA_EXCEEDED,落在 `.backendError`)是两个语义:限流是
+    /// 「这一会儿太快了」,稍后重试即可,不是今天用完了。
+    case rateLimited(retryAfterSeconds: Int?, requestId: String?)
 
     var errorDescription: String? {
         switch self {
+        case .rateLimited:
+            // 技术细节(等待秒数)不进文案:errorDescription 会被
+            // `(error as? LocalizedError)?.errorDescription` 这类调用点直接显示给用户
+            // (补时辰 sheet 的失败态等),带「(Retry-After 3s)」就把 HTTP 头写到了界面上;
+            // 等待秒数由 `rateLimitRetryAfterSeconds(_:)` 取,只进日志与重试调度
+            return L10n.Errors.rateLimitedTitle
         case .networkError(let e):
             return String(format: String(localized: "网络错误: %@"), e.localizedDescription)
         case .httpError(let code, let body):
@@ -32,10 +44,14 @@ extension APIError {
     /// `APIError.backendError` 的错误码(非该形态 / 被别的 Error 包装 → nil):
     /// 下方各 `isXxx` 判定的单一取码点(2026-12-05 收口——同款 guard-case 已抄到五份)。
     private static func backendCode(_ error: Error) -> String? {
-        guard case .backendError(let code, _, _)? = error as? APIError else {
+        switch error as? APIError {
+        case .backendError(let code, _, _)?:
+            return code
+        case .rateLimited?:
+            return "RATE_LIMITED"
+        default:
             return nil
         }
-        return code
     }
 
     /// 后端 409 STALE_SOURCE 判定(翻译链 L4/F5/F4 降级入口)。
@@ -62,6 +78,12 @@ extension APIError {
         backendCode(error) == "INVALID_INPUT"
     }
 
+    /// 后端 409 REBIND_CONFLICT 判定(TASK-32.8):预检之后状态又变(并发改绑 / 退款),
+    /// 整批未写入——调用方重新 dry_run 刷新确认框,本机不做任何改动。
+    static func isRebindConflict(_ error: Error) -> Bool {
+        backendCode(error) == "REBIND_CONFLICT"
+    }
+
     /// 后端 429 QUOTA_EXCEEDED 判定(2026-10-08):服务端免费生成配额
     /// (登录按 user_id / 匿名按 IP 的共享池,与本地 10 次/日池独立维度)。
     /// 达限时不得走通用「解读失败 + 重试」——重试必再 429,应显示达限态。
@@ -76,6 +98,20 @@ extension APIError {
     /// 购买次数包不铸造新身份,买后即解锁——402 仍是对的出口。
     static func isAskCreditsRequired(_ error: Error) -> Bool {
         backendCode(error) == "ASK_CREDITS_REQUIRED"
+    }
+
+    /// 后端 429 RATE_LIMITED 判定(TASK-32.7):应用内令牌桶限流——「这一会儿太快了」,
+    /// 不是每日额度用完。生成类请求走自动重试(按 Retry-After);非生成类请求
+    /// (排盘 / 合盘确定性部分 / 改绑)映射到 `UserFacingError.rateLimited`,带重试按钮。
+    static func isRateLimited(_ error: Error) -> Bool {
+        if case .rateLimited? = error as? APIError { return true }
+        return false
+    }
+
+    /// 限流响应里 `Retry-After` 的秒数(后端给的整数);非限流错误或头缺失 → nil。
+    static func rateLimitRetryAfterSeconds(_ error: Error) -> Int? {
+        guard case .rateLimited(let seconds, _)? = error as? APIError else { return nil }
+        return seconds
     }
 
     /// 503/429 自动重试判定(2026-11-26 拍板:生成类请求 65 分钟前台自动重试,
@@ -94,6 +130,8 @@ extension APIError {
         if case .httpError(let status, _)? = error as? APIError {
             return status == 503 || status == 429
         }
+        // 限流(TASK-32.7):生成类请求稍后自动重试——令牌桶按秒补充,等到点即可
+        if isRateLimited(error) { return true }
         // QUOTA_EXCEEDED 复用 isQuotaExceeded(单一事实源,字面量不留两份)
         return isQuotaExceeded(error)
     }

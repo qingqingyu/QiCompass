@@ -13,6 +13,7 @@ from fastapi import Request
 from starlette.concurrency import run_in_threadpool
 
 from ...ai.prompts import COMPATIBILITY_MODULES
+from ...core.client_ip import normalize_client_ip
 from ...config import FREE_DAILY_LIMIT, PAID_DAILY_LIMIT, REFUND_DAILY_LIMIT
 from ...entitlement import EntitlementStore
 from ...errors import EntitlementNotFoundError, InterpretationCacheError, QuotaExceededError
@@ -94,44 +95,15 @@ def _paid_bucket_owner(
     return f"ulid:{req.user_local_id}"
 
 
-def _normalize_client_ip(host: str) -> str:
-    """匿名 bucket 的 IP 归一化:IPv6 收敛到 /64 前缀。
-
-    IPv6 用户有 2^64 地址空间,单地址作 bucket 可换地址无限刷免费额度;
-    收敛到 /64(运营商会分给一个子网的典型粒度)封死此通道。IPv4 原样。
-
-    IPv4 映射形态的 IPv6 地址(`::ffff:a.b.c.d`)必须先解出内层 IPv4:双栈
-    socket / 部分反代把 IPv4 对端写成映射形态,若直接按 IPv6 /64 归并,`::ffff:*`
-    全部落到 `::/64` 同一个网络地址——**全站 IPv4 匿名用户被并进一个配额桶**
-    (`::ffff:1.2.3.4` 与 `::ffff:5.6.7.8` 均归并为 `::/64`)。解出后按普通 IPv4
-    单地址分桶。非 IP 字符串(测试桩 / 异常环境)原样返回。
-    """
-    if ":" not in host:
-        return host
-    import ipaddress
-    try:
-        addr = ipaddress.ip_address(host)
-    except ValueError:
-        return host
-    if isinstance(addr, ipaddress.IPv6Address):
-        mapped = addr.ipv4_mapped
-        if mapped is not None:
-            return str(mapped)
-        return str(ipaddress.IPv6Network(f"{host}/64", strict=False))
-    # IPv6 字面量之外能解析成 IPv4 的(理论不可达:无冒号已在顶部返回;
-    # 带冒号的 IPv4 不存在)——按解析结果原样返回,行为可预测
-    return str(addr)
-
-
 def _free_quota_bucket(request: Request, current_user_id: str | None) -> str:
     """免费配额 bucket:登录按 user_id,匿名按客户端 IP(user_local_id 客户端
-    可伪造,不作 bucket;IP 经 _normalize_client_ip 归一化)。"""
+    可伪造,不作 bucket;IP 经 core/client_ip.normalize_client_ip 归一化)。"""
     if current_user_id:
         return f"user:{current_user_id}"
     host = request.client.host if request.client else "unknown"
     # 桶值存带密钥摘要(前缀保留区分桶类型);先归一再摘要
     from ...core.ip_digest import FREE_QUOTA_IP_PURPOSE, ip_digest
-    return f"ip:{ip_digest(_normalize_client_ip(host), FREE_QUOTA_IP_PURPOSE)}"
+    return f"ip:{ip_digest(normalize_client_ip(host), FREE_QUOTA_IP_PURPOSE)}"
 
 
 def _quota_tier(req: InterpretRequest) -> tuple[str, int]:

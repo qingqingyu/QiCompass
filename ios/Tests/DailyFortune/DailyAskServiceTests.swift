@@ -356,6 +356,28 @@ final class DailyAskServiceTests: XCTestCase {
     }
 
     @MainActor
+    func test钱包_refresh被限流_不置flag_下次再带token() async {
+        // 限流依赖排在端点之前:被限流的请求没进端点、铸造没发生。归到「已达后端」会置
+        // flag,之后再也不带 token 来铸 = 永久丢铸造锚点(TASK-32.7 429 接入时的归类)
+        UserDefaults.standard.removeObject(forKey: "qicompass.ask.mint_attempted.v1")
+        defer { UserDefaults.standard.removeObject(forKey: "qicompass.ask.mint_attempted.v1") }
+
+        let mock = MockAPIClient()
+        let wallet = AskWalletModel(apiClient: mock, tokenProvider: { "dc-tok" })
+        mock.askBalanceResponder = { _, _ in
+            throw APIError.rateLimited(retryAfterSeconds: 3, requestId: nil)
+        }
+        await wallet.refresh()
+        XCTAssertFalse(UserDefaults.standard.bool(forKey: "qicompass.ask.mint_attempted.v1"),
+                       "被限流 = 没进端点,铸造没发生 → 不置 flag")
+
+        mock.askBalanceResponder = nil
+        await wallet.refresh()
+        XCTAssertEqual(mock.recordedAskBalanceCalls.count, 2)
+        XCTAssertEqual(mock.recordedAskBalanceCalls[1].deviceToken, "dc-tok", "flag 未置 → 再次附 token")
+    }
+
+    @MainActor
     func test钱包_apply单调守卫_旧回写不回卷() {
         let wallet = AskWalletModel(apiClient: MockAPIClient())
         let base = Date()

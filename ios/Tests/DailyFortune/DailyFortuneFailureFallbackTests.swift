@@ -86,6 +86,7 @@ final class DailyFortuneFailureFallbackTests: XCTestCase {
             contentHash: hash,
             trueSolarTime: nil,
             trueSolarOffsetMinutes: 0,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(
                 year: pillar, month: pillar, day: pillar, hour: pillar
             ),

@@ -817,6 +817,26 @@ final class CompatibilityViewModel {
         return (input, alias.isEmpty ? nil : alias, place)
     }
 
+    /// D2(TASK-32.7):合盘模式 B 的 B 盘请求——对方在名单里已有解析出的盘时,从那张盘的
+    /// 排盘响应里取 UTC 偏移带上(同一张盘不随服务端 tzdata 修订而变);没有就不带
+    /// (首次排盘,后端按 tzdata 解析)。偏移只来自服务端响应,不从表单来。
+    /// 取偏移时的快照缺失 / 解码失败由 `ChartSnapshotStore.utcOffsetSeconds` 记日志并返 nil。
+    func personBInputCarryingOffset(
+        _ input: PersonBInput, resolvedContentHash: String?
+    ) -> PersonBInput {
+        Self.personBInputCarryingOffset(input, resolvedContentHash: resolvedContentHash, chartStore: chartStore)
+    }
+
+    /// 上面的实现(静态,直测用):`input` 已带偏移则原样返回(不改写调用方给过的值)。
+    static func personBInputCarryingOffset(
+        _ input: PersonBInput, resolvedContentHash: String?, chartStore: ChartSnapshotStore
+    ) -> PersonBInput {
+        guard input.utcOffsetSeconds == nil, let resolvedContentHash,
+              let offset = chartStore.utcOffsetSeconds(contentHash: resolvedContentHash)
+        else { return input }
+        return input.withUtcOffsetSeconds(offset)
+    }
+
     /// 添加临时对方到名单(S04:多条,每次 append 一条独立 .temp)。
     /// 校验失败抛 `UserFacingError`(不静默吞,CLAUDE.md 错误显式传播)。
     /// 成功后:写入 tempDraft 持久化 + 重置表单为"上次填过的"(alias 清空)。
@@ -973,6 +993,33 @@ final class CompatibilityViewModel {
         }
         persistRoster()
         return newEntry
+    }
+
+    // MARK: - 修改对方时的购买改绑(TASK-32.8;流程在 PartnerEditRebindCoordinator)
+
+    /// 给名单条目回填已解析的 B 盘 hash(为改绑新排的 B 盘;按 id 原位替换,id 不变)。
+    /// 条目已不在名单 → throw(状态错乱,不静默)。
+    func applyResolvedHash(entryID: String, resolvedHash: String) throws {
+        guard let idx = roster.firstIndex(where: { $0.id == entryID }),
+              case .temp(let input, let alias, _, let place) = roster[idx] else {
+            throw CompatibilityViewModelError.rosterEntryNotFound(entryID: entryID)
+        }
+        roster[idx] = .temp(input: input, alias: alias, resolvedHash: resolvedHash, place: place)
+        persistRoster()
+    }
+
+    /// 把被修改掉的旧条目放回原位(改绑取消:名单还原成修改前的样子);勾选 id 一并换回。
+    /// 新条目已不在名单 → throw。
+    func restoreRosterEntry(_ old: RosterEntry, replacing newID: String) throws {
+        guard let idx = roster.firstIndex(where: { $0.id == newID }) else {
+            throw CompatibilityViewModelError.rosterEntryNotFound(entryID: newID)
+        }
+        roster[idx] = old
+        if selectedEntryIds.contains(newID) {
+            selectedEntryIds.remove(newID)
+            selectedEntryIds.insert(old.id)
+        }
+        persistRoster()
     }
 
     /// 移除名单一项(勾选 id 一并清理,不留悬空引用;R2 即时落盘)。
@@ -1729,10 +1776,10 @@ final class CompatibilityViewModel {
             )
             bSnapshotForUI = bChart.snapshot
 
-        case .temp(let input, _, _, _):
+        case .temp(let input, _, let resolvedHash, _):
             request = CompatibilityRequest(
                 personAHash: aHash,
-                personB: input,
+                personB: personBInputCarryingOffset(input, resolvedContentHash: resolvedHash),
                 chartPayloadA: payloadA,
                 context: contextValue
             )
@@ -2128,10 +2175,11 @@ final class CompatibilityViewModel {
                         chartPayloadB: ChartPayloadDTO.compatibilityPayload(from: baziB),
                         context: contextValue
                     )
-                case .temp(let input, _, _, _):
+                case .temp(let input, _, let resolvedHash, _):
                     request = CompatibilityRequest(
                         personAHash: chartA.snapshotHash,
-                        personB: input,
+                        personB: self.personBInputCarryingOffset(
+                            input, resolvedContentHash: resolvedHash),
                         chartPayloadA: payloadA,
                         context: contextValue
                     )
@@ -2618,7 +2666,10 @@ final class CompatibilityViewModel {
                     // 随后落 .dailyLimitReached、裸 503 落 .failed——两态都由
                     // 到期经 retryInterpretation 门内重发)。
                     if APIError.isRetryable503Or429(error) {
-                        GenerationRetryScheduler.shared.schedule(.compatibility)
+                        GenerationRetryScheduler.shared.schedule(
+                            .compatibility,
+                            retryAfter: GenerationRetryScheduler.retryAfter(for: error)
+                                ?? GenerationRetryScheduler.retryInterval)
                     }
                     let userError = UserFacingError.from(error, stage: .interpret)
                     if case .dailyLimitReached(let reset, let serverPool) = userError {
@@ -3189,11 +3240,15 @@ struct ArchivedChart: Identifiable, Hashable {
 /// hash 留在 associated value,throw 点已记 missing_snapshot 日志。
 enum CompatibilityViewModelError: LocalizedError {
     case archivedSnapshotMissing(hash: String)
+    /// 名单条目不在名单内(改绑流程期间被并发移走;TASK-32.8)
+    case rosterEntryNotFound(entryID: String)
 
     var errorDescription: String? {
         switch self {
         case .archivedSnapshotMissing:
             return String(localized: "命盘数据异常，请重新排盘")
+        case .rosterEntryNotFound:
+            return String(localized: "该对方已不在名单中，请重新选择")
         }
     }
 }

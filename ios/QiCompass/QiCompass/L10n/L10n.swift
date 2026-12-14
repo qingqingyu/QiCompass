@@ -935,6 +935,10 @@ enum L10n {
         /// en: "Reminders are off — tap to turn them back on"
         static let addHourSilentNote = String(localized: "profile.addHour.silentNote")
 
+        /// 「修改出生信息」入口行(TASK-32.8;有当前盘时显示)。
+        /// zh: "修改出生信息";en: "Edit birth details"
+        static let editBirthEntry = String(localized: "profile.editBirth.entry")
+
         // -- 重置命盘确认弹窗(D2,2026-11-06 从裸中文迁入)--
 
         /// 重置确认弹窗标题。
@@ -1736,6 +1740,13 @@ enum L10n {
         /// 请求被拒绝副标。zh: "请检查填写的内容是否合乎要求";zh-Hant: "請檢查填寫的內容是否合乎要求";
         /// en: "Please review what you entered"
         static let rejectedSubtitle = String(localized: "error.userFacing.rejected.subtitle")
+        /// 请求太频繁标题(TASK-32.7 限流)。zh: "请求太频繁，请稍后再试";
+        /// zh-Hant: "請求太頻繁，請稍後再試";en: "Too many requests — try again shortly"
+        static let rateLimitedTitle = String(localized: "error.userFacing.rateLimited.title")
+        /// 请求太频繁副标。zh: "短时间内请求较多，等几秒再试即可";
+        /// zh-Hant: "短時間內請求較多，等幾秒再試即可";
+        /// en: "Several requests in quick succession — wait a few seconds and try again"
+        static let rateLimitedSubtitle = String(localized: "error.userFacing.rateLimited.subtitle")
     }
 
     // MARK: - 盘面术语行脚手架(2026-09-27 展示层语言 U3)
@@ -2037,5 +2048,86 @@ enum L10n {
 
         /// 关闭按钮。zh: "关闭";zh-Hant: "關閉";en: "Close"
         static let close = String(localized: "chartBasis.close")
+    }
+
+    // MARK: - 修改出生信息(TASK-32.8)
+
+    enum EditBirth {
+        /// sheet 标题。zh: "修改出生信息";en: "Edit your birth details"
+        static let title = String(localized: "editbirth.sheet.title")
+
+        /// 副题(改完重排;旧解读删除;已购内容可转)。
+        static let subtitle = String(localized: "editbirth.sheet.subtitle")
+
+        /// 提交 CTA。zh: "保存并重排";en: "Save & recalculate"
+        static let cta = String(localized: "editbirth.sheet.cta")
+
+        /// 当前盘的出生信息读不出(存档缺失 / 缺原料)。
+        static let errorPrepare = String(localized: "editbirth.error.prepare")
+
+        /// 重排失败(网络 / 收集受影响购买失败)。
+        static let errorSubmit = String(localized: "editbirth.error.submit")
+
+        /// 服务端已定、本机没落地(再按一次确认重做本机这一步)。
+        static let errorFinish = String(localized: "editbirth.error.finish")
+
+        /// 装配失败 alert 标题。
+        static let errorAlertTitle = String(localized: "editbirth.error.alertTitle")
+    }
+
+    // MARK: - 换盘时的购买转移确认框(TASK-32.8)
+
+    enum Rebind {
+        static let title = String(localized: "rebind.sheet.title")
+        /// 预检在飞 / 本机判定前的占位。zh: "正在核对购买…"
+        static let checking = String(localized: "rebind.sheet.checking")
+        static let intro = String(localized: "rebind.sheet.intro")
+        static let moduleDeep = String(localized: "rebind.sheet.module.deep")
+        static let moduleCompatibility = String(localized: "rebind.sheet.module.compatibility")
+
+        /// 逐项状态文案。键是驼峰(`alreadyRebound`),与 `RebindStatus.rawValue` 的
+        /// 蛇形(`already_rebound`)不同——不能拿 rawValue 拼键(拼出来查不到,会把键名
+        /// 当文案显示给用户)。
+        static func status(_ status: RebindStatus) -> String {
+            let key: String = switch status {
+            case .movable: "rebind.sheet.status.movable"
+            case .revertible: "rebind.sheet.status.revertible"
+            case .alreadyRebound: "rebind.sheet.status.alreadyRebound"
+            case .rebound: "rebind.sheet.status.rebound"
+            case .notAvailable: "rebind.sheet.status.notAvailable"
+            case .sameChart: "rebind.sheet.status.sameChart"
+            case .targetEntitled: "rebind.sheet.status.targetEntitled"
+            }
+            return String(localized: String.LocalizationValue(key))
+        }
+
+        static func unavailable(_ reason: AffectedPurchase.UnavailableReason) -> String {
+            let key: String = switch reason {
+            case .newChartHourUnknown: "rebind.sheet.unavailable.newChartHourUnknown"
+            case .partnerBirthInfoMissing: "rebind.sheet.unavailable.partnerBirthInfoMissing"
+            case .partnerHourUnknown: "rebind.sheet.unavailable.partnerHourUnknown"
+            case .selfBirthInfoMissing: "rebind.sheet.unavailable.selfBirthInfoMissing"
+            case .selfHourUnknown: "rebind.sheet.unavailable.selfHourUnknown"
+            }
+            return String(localized: String.LocalizationValue(key))
+        }
+
+        /// 规则一:每笔只能转一次,转错可改回一次。
+        static let ruleOnce = String(localized: "rebind.sheet.rule.once")
+        /// 规则二:确认后旧解读删除。
+        static let ruleDeleteReadings = String(localized: "rebind.sheet.rule.deleteReadings")
+        /// 确认按钮(有可转的项 / 没有可转的项)。
+        static let actionConfirm = String(localized: "rebind.sheet.action.confirm")
+        static let actionConfirmNone = String(localized: "rebind.sheet.action.confirmNone")
+        static let committing = String(localized: "rebind.sheet.committing")
+        /// 预检 / 提交失败(网络、限流之外的错误)。
+        static let errorNetwork = String(localized: "rebind.error.network")
+        /// 服务端已定、本机没落地。
+        static let errorFinish = String(localized: "rebind.error.finish")
+        /// 请求被服务端拒绝(422):重试没用,要重新排盘。
+        static let errorRejected = String(localized: "rebind.error.rejected")
+        /// 修改对方失败后名单没能还原。
+        static let errorRestore = String(localized: "rebind.error.restore")
+        static let errorAlertTitle = String(localized: "rebind.error.alertTitle")
     }
 }

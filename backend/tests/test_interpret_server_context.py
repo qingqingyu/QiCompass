@@ -21,7 +21,7 @@ from datetime import date, datetime
 import pytest
 
 from app.ai.prompts import PROMPT_VERSIONS
-from app.context_assembler import build_v1_chart_mirror, compute_chart
+from app.context_assembler import chapter_chart_json, compute_chart
 from app.engine.compatibility import compute_compatibility_hash
 from app.engine.term_translations import TERM_TRANSLATIONS
 from app.models.bazi import BaziCalculateRequest
@@ -44,14 +44,18 @@ M4_JSON = json.dumps({"energy": {"plan": "早睡"}}, ensure_ascii=False)
 BIRTH_A = {
     "birth_datetime": "1990-03-15T14:30:00", "timezone": "Asia/Shanghai", "gender": "male",
     "longitude": 116.41, "latitude": 39.9, "place_name": "北京", "zi_hour_rule": "zi_next_day",
+    # 解读类请求的偏移必填(TASK-32.9):取服务端按出生地时区解析的值
+    "utc_offset_seconds": 28800,
 }
 BIRTH_B = {
     "birth_datetime": "1988-05-15T08:00:00", "timezone": "Asia/Shanghai", "gender": "female",
     "longitude": 121.47, "latitude": 31.2, "place_name": "上海", "zi_hour_rule": "zi_next_day",
+    "utc_offset_seconds": 32400,  # 1988 年上海夏令时
 }
 BIRTH_C = {  # 第三张盘(与 A / B 都不同)
     "birth_datetime": "1995-08-02T10:00:00", "timezone": "Asia/Shanghai", "gender": "female",
     "longitude": 113.27, "latitude": 23.13, "place_name": "广州", "zi_hour_rule": "zi_next_day",
+    "utc_offset_seconds": 28800,
 }
 
 
@@ -64,8 +68,7 @@ def _hash(d: dict) -> str:
 
 
 def _chart_json(d: dict) -> str:
-    return json.dumps(build_v1_chart_mirror(compute_chart(_req(d))), sort_keys=True,
-                      ensure_ascii=False, separators=(",", ":"))
+    return chapter_chart_json(compute_chart(_req(d)))
 
 
 def _translate_body(module: str, birth: dict, source: str, *, fp: str | None = None, **extra):

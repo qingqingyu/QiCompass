@@ -149,6 +149,34 @@ final class DailyFortuneSnapshotStore {
         }
     }
 
+    /// 该盘的每日快照行数(引用计数;丢弃未被引用的新盘时用,TASK-32.8)。
+    /// 错误显式传播:fetch 失败直接 throw。
+    func count(chartHash: String) throws -> Int {
+        let hash = chartHash
+        return try context.fetch(FetchDescriptor<DailyFortuneSnapshot>(
+            predicate: #Predicate { $0.chartHash == hash })).count
+    }
+
+    /// 删除某张盘在本机的**全部**每日快照(含解读与十二时辰条;替换本机命盘时清旧盘,
+    /// TASK-32.7)。与 `deleteExpired` 不同:不看日期,整盘清。返回删除的行数。
+    /// 错误显式传播:fetch / save 失败直接 throw。
+    func deleteAll(chartHash: String) throws -> Int {
+        let hash = chartHash
+        let desc = FetchDescriptor<DailyFortuneSnapshot>(
+            predicate: #Predicate { $0.chartHash == hash }
+        )
+        let rows = try context.fetch(desc)
+        guard !rows.isEmpty else { return 0 }
+        for row in rows {
+            context.delete(row)
+        }
+        try context.save()
+        AppLogger.persistence.info(
+            "op=dailyFortune.deleteAll hash=\(hash, privacy: .public) count=\(rows.count)"
+        )
+        return rows.count
+    }
+
     /// decode 12 时辰条(用于 View 展示)。
     func decodeHourPillars(from snapshot: DailyFortuneSnapshot) throws -> [HourPillarDTO] {
         do {

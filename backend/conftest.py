@@ -13,6 +13,12 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret-fixed-for-pytest-do-not-use
 # 2026-10-07:Mock Apple 默认放行(测试环境;生产缺 env = 锁定 503,
 # 见 entitlement/protocol.py)
 os.environ.setdefault("QICOMPASS_ALLOW_MOCK_APPLE", "1")
+# TASK-32.6:限流阈值设得足够大——全量测试里同一个客户端地址会发上千个请求,
+# 默认的 30/60 与 60/120 桶会把无关测试打红;限流自己的测试用注入时钟的小容量实例。
+# 这里直接覆盖而不是 setdefault:终端 source 过 .env 且调过阈值时,测试结果不能跟着变
+for _name in ("RATE_LIMIT_USER_BURST", "RATE_LIMIT_USER_PER_MIN",
+             "RATE_LIMIT_IP_BURST", "RATE_LIMIT_IP_PER_MIN"):
+    os.environ[_name] = "100000000"
 
 import pytest  # noqa: E402
 

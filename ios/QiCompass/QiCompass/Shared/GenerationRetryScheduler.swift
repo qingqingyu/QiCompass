@@ -39,6 +39,9 @@ final class GenerationRetryScheduler {
     }
 
     static let retryInterval: TimeInterval = 65 * 60
+    /// 限流重试的最短等待(TASK-32.7):服务端 Retry-After 通常只有几秒,给它一个下限,
+    /// 避免头缺失 / 极小值时变成紧循环重试。
+    static let rateLimitRetryFloor: TimeInterval = 2
     static let deadlinesKey = "generationRetryScheduler.deadlines"
     static let dueNotification = Notification.Name("generationRetryScheduler.due")
     static let kindUserInfoKey = "kind"
@@ -53,6 +56,15 @@ final class GenerationRetryScheduler {
     }
 
     // MARK: - 失败登记 / 成功清除
+
+    /// 限流(429 RATE_LIMITED)时的重试间隔:按服务端 `Retry-After`(最短等待,见
+    /// rateLimitRetryFloor);非限流错误 → nil,调用方用默认 65 分钟。实际触发在心跳
+    /// (60 秒粒度)或回前台的 `fireDue`。
+    static func retryAfter(for error: Error) -> TimeInterval? {
+        guard case .rateLimited(let seconds, _)? = error as? APIError else { return nil }
+        // 头缺失(旧代理抹掉了)→ 只知道「被限流」,按最短等待排;不是限流不猜
+        return max(TimeInterval(seconds ?? Int(rateLimitRetryFloor)), rateLimitRetryFloor)
+    }
 
     /// 失败(503/429)时登记:65 分钟后到期(测试可注入短间隔)。
     func schedule(_ kind: Kind, retryAfter: TimeInterval = GenerationRetryScheduler.retryInterval) {

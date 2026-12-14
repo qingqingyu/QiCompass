@@ -72,12 +72,13 @@ def canonical_chain_value(value: object) -> str | None:
     return None
 
 
-def _chain_fields_produced_by(module: str) -> tuple[str, ...]:
+def chain_fields_produced_by(module: str) -> tuple[str, ...]:
     return tuple(n for n, producer in CHAPTER_CHAIN_PRODUCER.items() if producer == module)
 
 
-def _validate_chain_fields(module: str, parsed: dict) -> None:
-    """下游要消费的链字段必须齐、非空、不超长度上限(2026-12-05 拍板)。
+def validate_chain_fields(module: str, parsed: dict) -> None:
+    """下游要消费的链字段必须齐、非空、不超长度上限(2026-12-05 拍板;D6 起
+    评测机写回也走本函数——违约在线上是 503,评测机不能兜底继续)。
 
     M0 产 structure_fingerprint / main_axis / core_loop,M1 产 innate / defensive /
     one_leverage,M2 / M3 / m6 各产下游 REQUIRED 字段(表 = CHAPTER_CHAIN_PRODUCER)。
@@ -88,7 +89,7 @@ def _validate_chain_fields(module: str, parsed: dict) -> None:
     Raises:
         AIProviderError: 缺字段 / 空值 / 类型非法 / 超长
     """
-    for name in _chain_fields_produced_by(module):
+    for name in chain_fields_produced_by(module):
         if name not in parsed:
             raise AIProviderError(
                 f"{module} 输出缺下游消费的链字段 {name}(契约要求该字段)")
@@ -120,7 +121,7 @@ def _validate_chapter_json(module: str, interpretation: str) -> None:
     (iOS `nodes.isEmpty → nil` 退散文的同款规则,空对象/全 null 同样拒绝)。
 
     下游要消费的链字段(M0/M1/M2/M3/m6 的产出,表 = CHAPTER_CHAIN_PRODUCER)另须
-    齐备、非空、不超长度上限(2026-12-05 拍板,见 _validate_chain_fields):缺了
+    齐备、非空、不超长度上限(2026-12-05 拍板,见 validate_chain_fields):缺了
     下游章节必 409,源头拦下归因清楚。
 
     Raises:
@@ -147,7 +148,7 @@ def _validate_chapter_json(module: str, interpretation: str) -> None:
             f"v1 模块 {module} 输出 JSON 顶层无可渲染值"
             f"(空对象或全 null,iOS 渲染层会退回散文导致 JSON 裸奔)"
         )
-    _validate_chain_fields(module, parsed)
+    validate_chain_fields(module, parsed)
 
 # daily_fortune 五段契约键。镜像 iOS DailyInsight.parse:
 # 五键全为非空字符串;多余键宽容(前向演进);缺失/null/空串 → 拒绝。

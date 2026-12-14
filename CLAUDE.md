@@ -12,7 +12,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `USER_STORIES.md` — 用户故事 + 验收标准 + 旅程地图(review 依据)
 - `i18n-implementation-plan.md` — i18n 战略与执行决策(2026-08-12,v1 中英)
 - `i18n-zh-hant-plan.md` — 繁体 + App 内语言切换方案(2026-09-07,D1-D10 决策 + S1-S7 slice,修订 08-12 plan 两项;10-01 增补 D9 单一语言开关 + D10 切语言翻译原文)
-- `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
+- `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新,12-13 增补 §3.1 应用内限流;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
 - `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;S1 组装器 `backend/app/context_assembler.py`、S2 `backend/app/api/interpret/server_context.py`、S3 iOS 切 birth、S4 拆旧路径(含 D5 `v1_` → `chapter_` 改名,2026-12-04)已落地——**birth 是唯一路径,context_token 机制整体删除**;S5 文档收口;实施记录见该文档 §6)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 图标与品牌印「观」/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
@@ -35,6 +35,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 所有排盘走后端 `lunar_python`，客户端不做历法计算
 - `lunar_python` **强制 `setSect(1)`**（库默认 `sect=2` 早晚子时，与产品决策"默认 23:00 换日"冲突）
 - 大运 `index=0` 的 `ganZhi=""` 是童限过渡，前端跳过，从 `index=1` 开始展示
+- **出生时刻的 UTC 偏移只有服务端算**（D2，TASK-32.2 / 32.9）：首次排盘不带偏移（服务端按出生地 IANA 时区解析），实际用的偏移随排盘响应 `utc_offset_seconds` 返回；之后所有带出生信息的请求原样回传——解读 / 翻译的 `birth`、`birth_b` 与问事的 `birth` **必填**（缺 → 422，`test_utc_offset.py` 锁），合盘 `person_b` 可选。服务端给了偏移就不查 tzdata，同一张盘的 hash 与命盘不随 tzdata 修订而变。iOS 只回传不自己算（`ChartSnapshotStore.birthRequest` 是唯一来源）；「必填」的规则只有一份实现（`backend/app/core/tz_resolution.py::require_utc_offset`，`InterpretRequest` / `DailyAskRequest` / 改绑的 `RebindItem` 共用），改口径只改那一处
 
 ### LLM 边界：只润色不判断
 
@@ -114,13 +115,23 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ### 服务端组装 · hash 即绑定守护栏（2026-12-04，D4 B1 S4 收口；取代 2026-10-07 的 context_token 守护栏）
 
 - **背景**：context_token 是「客户端组装 context」时代的防伪配套（买一次盘给任意命盘生成付费内容 / 伪造原文投毒共享缓存键）。D4 B1 起客户端只发出生信息，服务端重算命盘并核对 `content_hash`——**hash 即绑定**，签发 / 验签 / 重签 / 双轨开关整体删除（`context_binding.py`、`translate_chain.py`、`CONTEXT_ASSEMBLY_MODE`、iOS 重签机制与 token 字段）
-- **强制**：动了以下任一，必须 `python3 tools/check.py` 的 `context-assembly` 项全绿才算完成（= `tests/test_context_assembler.py` + `tests/test_interpret_server_context.py` + `tests/test_translate_birth_chain.py` 链翻译真实流程）——backend `app/context_assembler.py`、`app/api/interpret/`（路由包；birth 路径的链字段选行与翻译源链重建在 `server_context.py`）、`app/api/{bazi,compatibility,daily_fortune,daily_ask}.py`（排盘 / 合盘 / 每日端点只跑确定性引擎、不再对账 token——伪 chart_payload 只骗到自己的定性卡片，付费解读一律从出生信息重算）、`app/module_registry.py`、`app/models/interpret.py`（`birth_shape_check`）、`backend/tests/fixtures/ios_context_mirror.py`（parity 测试的手写 iOS 镜像，不 import 组装器；iOS 侧组装代码已删，合盘 `city_a/b` 半球词等展示串的 iOS 口径只保留在这份镜像里）
-- **硬约束，均有测试锁**：①客户端发什么都进不了 prompt——hash 不符 422；链字段只取**目标语言**同 content_hash 的缓存行，非 M0 上游行须是**现役 prompt 版本**且能由「已核验上游字段 + 盘」按现役模板重渲染对键（旧版本行 / 注入键上的行不被选中）；上游行**产出不全**（缺本次走查需要的链字段——v1 输出契约只保证「JSON 对象」，拦不住缺 key）或字段超 `validate_context` 长度上限的，**整行**剪枝 → 409 重生成（不放行成 422，422 不是「让手机重生成」的信号）；②同一张盘服务端组装与手写 iOS 镜像渲染出逐字节相同的 prompt / 同一缓存键（`test_compat_prompt_bytes_equal_ios_assembly` / `test_daily_prompt_bytes_equal_ios_assembly` 锁三语）；③翻译原文防伪 = 按**源语言**重建源链后做完整源键精确核验（prompt_hash / parent_hash / user_input_hash 三维全比）——M0 译文的结构指纹是译后文本，源链的根从源语言 M0 行枚举（`_source_chain_fingerprints`，新→旧、封顶 `_MAX_SOURCE_ROOTS=16` 并留痕——防「反复重生成 M0 攒根 → 每次翻译把全部根各重建一遍」的 CPU 放大），请求回传的目标语言指纹只用于目标侧组装；注入键上的行 / M4-M5 换输入生成的行都译不进真实链
-- **hash 金样本与部署前自检**：`backend/app/hash_selfcheck.py`，对 14 个时区历史敏感的出生输入重算 `content_hash`，由 backend-tests 覆盖（不新增 check.py 映射）；只在发版步骤里于新镜像跑 `python -m app.hash_selfcheck`，退出码非 0 不上线（TASK-31.2 / D3，步骤见 `docs/后端部署设计决策.md` §5）。已知边界：现行 hash 按 2 小时时辰桶算，同一个 hash 可能对应时柱不同的盘（TASK-31 D1，待后续任务）
+- **强制**：动了以下任一，必须 `python3 tools/check.py` 的 `context-assembly` 项全绿才算完成（= `tests/test_context_assembler.py` + `tests/test_interpret_server_context.py` + `tests/test_translate_birth_chain.py` 链翻译真实流程 + `tests/test_prompt_parity_online_evalkit.py` 线上=评测机 parity）——backend `app/context_assembler.py`、`app/api/interpret/`（路由包；birth 路径的链字段选行与翻译源链重建在 `server_context.py`）、`app/api/{bazi,compatibility,daily_fortune,daily_ask}.py`（排盘 / 合盘 / 每日端点只跑确定性引擎、不再对账 token——伪 chart_payload 只骗到自己的定性卡片，付费解读一律从出生信息重算）、`app/module_registry.py`、`app/models/interpret.py`（`birth_shape_check`）、`backend/tests/fixtures/prompt_snapshots/**`（合盘 / 每日 prompt 字节锚；D6 起取代已删的手写 iOS 镜像——改 prompt 组装且快照需更新时，按 `test_context_assembler.py` 里 `_pinned_now` 的固定 now 重新生成）
+- **硬约束，均有测试锁**：①客户端发什么都进不了 prompt——hash 不符 422；链字段只取**目标语言**同 content_hash 的缓存行，非 M0 上游行须是**现役 prompt 版本**且能由「已核验上游字段 + 盘」按现役模板重渲染对键（旧版本行 / 注入键上的行不被选中）；上游行**产出不全**（缺本次走查需要的链字段——v1 输出契约只保证「JSON 对象」，拦不住缺 key）或字段超 `validate_context` 长度上限的，**整行**剪枝 → 409 重生成（不放行成 422，422 不是「让手机重生成」的信号）；②合盘 / 每日 prompt 与 `tests/fixtures/prompt_snapshots/` 逐字节相同（三语；`test_compat_prompt_bytes_equal_snapshot` / `test_daily_prompt_bytes_equal_snapshot`，快照在固定 now 下生成——合盘 prompt 含流年同步表、随真实年份变化）；章节 prompt 与评测机渲染逐字节相同（`tests/test_prompt_parity_online_evalkit.py`；D6 起命盘 JSON 只剩 `chapter_chart_json` 一份实现，链字段同一条 `canonical_chain_value`，违约按线上 503 记 error）；③翻译原文防伪 = 按**源语言**重建源链后做完整源键精确核验（prompt_hash / parent_hash / user_input_hash 三维全比）——M0 译文的结构指纹是译后文本，源链的根从源语言 M0 行枚举（`_source_chain_fingerprints`，新→旧、封顶 `_MAX_SOURCE_ROOTS=16` 并留痕——防「反复重生成 M0 攒根 → 每次翻译把全部根各重建一遍」的 CPU 放大），请求回传的目标语言指纹只用于目标侧组装；注入键上的行 / M4-M5 换输入生成的行都译不进真实链
+- **hash 金样本与部署前自检**：`backend/app/hash_selfcheck.py`，对 14 个时区历史敏感的出生输入重算 `content_hash`，由 backend-tests 覆盖（不新增 check.py 映射）；只在发版步骤里于新镜像跑 `python -m app.hash_selfcheck`，退出码非 0 不上线（TASK-31.2 / D3，步骤见 `docs/后端部署设计决策.md` §5）。现行 hash 为 v2（TASK-32.3 / D1，2026-12-13）：墙钟时间精确到分钟 + UTC 偏移（秒）+ 性别 + 经度 + 子时规则，一个 hash 只对应一张盘；时辰已知时出生时间的秒必须为 0（否则 422）。金样本是 hash v2 的值；改 hash 公式或引擎排盘规则时有意重算并在 `hash_selfcheck.py` 记一笔
 - **409 STALE_SOURCE = 让手机重生成**（D4b）：目标语言上游行缺失、中段换模型重生的变体分叉（每级只取最新合规行，不回溯——旧客户端路径的链回溯与渲染预算已随路径退役）、chart 逐年漂移后旧链行对不上键，都 409；iOS 上游章从 M0 重起链（每条用户发起的链一次，回炉章本地不扣次）
 - 合盘 `city` 展示串 iOS 侧是「半球词 + `%.2f` 经度」且随语言本地化，服务端在产地选词（`_city_display`），`translate_context` 对 city 不翻译；时辰未知盘（含日柱歧义盘）不可用于合盘（422）；每日端点 `daily_fortune` 与问事 `daily_ask` 都从出生信息重算（`daily_context` 同一份）
 - 免费滥用护栏不变：context 字段长度上限（`validate_context`，默认 4096/chart 64KB/总量 128KB）+ 免费 / 付费 module 真烧 LLM 的服务端每日计数（登录按 user_id 匿名按 IP，缓存命中不计）；存量用合成 hash 的行为测试经 `tests/fixtures/legacy_birth.py` 垫片改写成 birth 形态过 schema（仅测试环境）
 - 合盘 `name_a` / `name_b` 后端 schema `max_length=40`（防线），iOS 输入框限 20 字 + 落库 / 发送前截断（`CompatibilityViewModel.clampedPartnerAlias`，2026-12-05 拍板；2026-12-10 TASK-31.6 起截断同时满足后端的码位上限——后端 `max_length` 按码位计、`String.prefix` 按字符计，共用 `String.clampedForServer(maxCharacters:maxScalars:)`，问事 / M5 输入同口径）；服务端重算 hash 与 `content_hash` 不符 → `BIRTH_HASH_MISMATCH`（422），iOS 走「重新排盘」出口，其余 `INVALID_INPUT` → 终态 `.rejected`（不显示重试）；章节生成侧校验下游消费的链字段（`_validate_chain_fields`，缺 / 空 / 超长 → 503；退当天次数，M4 / M5 除外（`_REFUND_CONTRACT_EXEMPT_MODULES`，理由见 `quota.py` 注释；受每日退款上限约束））
+
+### 应用内限流守护栏(2026-12-13,TASK-32.6,D4)
+
+- 限流是路由依赖:依赖在 `backend/app/api/rate_limit.py`(`rate_limit_strict` / `rate_limit_lenient`),桶在 `backend/app/core/rate_limit.py`,只用标准库;超限 429 `RATE_LIMITED` 带 `Retry-After`
+- **强制**:动了 `backend/app/api/rate_limit.py`、`backend/app/core/rate_limit.py`、`backend/app/core/client_ip.py`,或给任何路由挂 / 摘限流,必须 `python3 tools/check.py` 的 backend-tests 命中项 PASS,并核对 `docs/后端部署设计决策.md` §3.1 的挂载清单与 `backend/tests/test_rate_limit.py` 的 `RATE_LIMITED_ROUTES` / `UNTHROTTLED_ROUTES` 三处一致(目前七条:排盘 / 合盘 / 每日宽松,问事 / 解读 / 翻译 / 改绑严格;登录、同步、兑换、webhook、健康检查、图片接口不挂)
+- 依赖怎么选:本就解析 JWT 的路由用 strict(与端点共用同一次 `get_current_user_id`,坏 token 照旧 401);此前不鉴权的路由用 lenient(验不过按匿名 IP 桶计,**不得新增 401**——存量 iOS 带着 token 过期的请求要照常排盘);要按项数扣就包一层依赖再挂(改绑的 `_rebind_rate_limit`),**不得直接挂 `Depends(require_rate_limit)`**——FastAPI 会把 `cost` / `current_user_id` 当 query 参数,客户端可自行挑桶(`test_limiter_is_never_mounted_directly_as_a_dependency` 拦)
+- 键的口径只有一份实现:IP 归一化 `core/client_ip.normalize_client_ip`(额度与限流共用,不各写一份);Bearer 拆法 `auth/dependencies.bearer_token`(可选登录与宽松依赖共用);匿名键是带密钥摘要,日志只记前 12 位
+- 限流不得改变每日额度的计数 / 扣费 / 退款 / peek;`RATE_LIMITED` 与 `QUOTA_EXCEEDED` 是两个错误码,只有前者带 `Retry-After`
+- 五个 `RATE_LIMIT_*` 必须是正整数、两个桶的容量 ≥ 10(改绑按项数扣),否则启动失败;`backend/conftest.py` 把四个阈值设成 1e8,限流自己的测试用注入时钟的小容量实例,teardown 必须还原 `app.state` 上的三个限流器
+- 已知边界(不修,记在部署文档 §3.1):请求体在限流之前解析,JSON 解析不出的请求到不了限流(422,约 0.6 ms,不排盘)
 
 ### SwiftData
 
@@ -157,7 +168,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ## 当前阶段(2026-12)
 
-- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1683 用例、iOS QiCompassTests 879 用例(2026-12-10 TASK-31 后)。
+- 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1875 用例、iOS QiCompassTests 990 用例(2026-12-14 TASK-32 后)。
 - 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。

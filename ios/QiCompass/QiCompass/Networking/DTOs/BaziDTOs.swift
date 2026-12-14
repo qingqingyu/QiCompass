@@ -28,6 +28,12 @@ struct BaziCalculateRequest: Codable, Sendable, Equatable {
     var hourKnown: Bool = true
     /// 「是否半夜出生」二值问题答案(D3);nil = 不确定(编码省略 key)
     var lateNight: Bool? = nil
+    /// 出生时刻的 UTC 偏移(秒,D2 / TASK-32.2)。**只来自服务端的排盘响应,永远不从表单来**:
+    /// - 首次排盘(新录入 / 修改出生信息 / 补时辰)不带(nil,编码省略 key),后端按 tzdata 解析
+    /// - 之后所有带出生信息的请求(解读 / 翻译 / 每日 / 问事 / 合盘 B 盘)带上排盘响应里的
+    ///   `utc_offset_seconds`——同一张盘的 hash 与命盘不再随服务端 tzdata 修订而变
+    /// iOS 只回传,不自己算(「客户端不做历法计算」红线);nil 用 encodeIfPresent 不传。
+    var utcOffsetSeconds: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case birthDatetime = "birth_datetime"
@@ -40,6 +46,7 @@ struct BaziCalculateRequest: Codable, Sendable, Equatable {
         case ziHourRule = "zi_hour_rule"
         case hourKnown = "hour_known"
         case lateNight = "late_night"
+        case utcOffsetSeconds = "utc_offset_seconds"
     }
 }
 
@@ -262,6 +269,11 @@ struct BaziResponse: Codable, Sendable {
     /// 老 payload 恒有值(decodeIfPresent 兼容)。
     let trueSolarTime: Date?
     let trueSolarOffsetMinutes: Double
+    /// 本次排盘实际使用的出生时刻 UTC 偏移(秒;D2 / TASK-32.2)。后端必有;随 payload 原样
+    /// 存进快照,之后带出生信息的请求原样回传(`ChartSnapshotStore.rebuiltBirthRequest`)。
+    /// 不给默认值、解码必须存在:缺 key 说明是旧快照(hash 公式已变,对不上任何盘),
+    /// 解码失败走「请重新排盘」出口——用 0 兜底会静默算出别的 hash。
+    let utcOffsetSeconds: Int
     let pillars: PillarsDTO
     let mingGong: GanZhiNaYinDTO
     let shenGong: GanZhiNaYinDTO
@@ -373,6 +385,7 @@ struct BaziResponse: Codable, Sendable {
         case contentHash = "content_hash"
         case trueSolarTime = "true_solar_time"
         case trueSolarOffsetMinutes = "true_solar_offset_minutes"
+        case utcOffsetSeconds = "utc_offset_seconds"
         case pillars
         case mingGong = "ming_gong"
         case shenGong = "shen_gong"
@@ -425,6 +438,8 @@ struct BaziResponse: Codable, Sendable {
         // 时辰未知(S01)→ 后端显式 null(占位一致性验收);老 payload 恒有值
         trueSolarTime = try c.decodeIfPresent(Date.self, forKey: .trueSolarTime)
         trueSolarOffsetMinutes = try c.decode(Double.self, forKey: .trueSolarOffsetMinutes)
+        // D2:严格解码,缺 key 即解码失败(旧快照,不做兼容——见属性注释)
+        utcOffsetSeconds = try c.decode(Int.self, forKey: .utcOffsetSeconds)
         pillars = try c.decode(PillarsDTO.self, forKey: .pillars)
         mingGong = try c.decode(GanZhiNaYinDTO.self, forKey: .mingGong)
         shenGong = try c.decode(GanZhiNaYinDTO.self, forKey: .shenGong)
@@ -529,6 +544,7 @@ struct BaziResponse: Codable, Sendable {
         contentHash: String,
         trueSolarTime: Date?,
         trueSolarOffsetMinutes: Double,
+        utcOffsetSeconds: Int,
         pillars: PillarsDTO,
         mingGong: GanZhiNaYinDTO,
         shenGong: GanZhiNaYinDTO,
@@ -570,6 +586,7 @@ struct BaziResponse: Codable, Sendable {
         self.contentHash = contentHash
         self.trueSolarTime = trueSolarTime
         self.trueSolarOffsetMinutes = trueSolarOffsetMinutes
+        self.utcOffsetSeconds = utcOffsetSeconds
         self.pillars = pillars
         self.mingGong = mingGong
         self.shenGong = shenGong

@@ -3,13 +3,15 @@
 锁定三件事:
 1. 出生信息 → 命盘重算与 /api/bazi/calculate 同路径(同 hash),hash 不符显式 422
 2. 三族 context 覆盖各自 REQUIRED_FIELDS 且过后端 validate_context;
-   三族 context 与 iOS 手写镜像逐字节相等
-3. 时辰未知 / 日柱歧义盘的拒绝口径与 iOS 一致:v1 链不可达(meta 缺失),
+   合盘 / 每日 prompt 与固定快照逐字节相等(D6:prompt_snapshots/ 为唯一字节锚)
+3. 时辰未知 / 日柱歧义盘的拒绝口径:v1 链不可达(meta 缺失),
    日柱歧义盘不可用于每日 / 合盘
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import re
+from pathlib import Path
 
 import pytest
 
@@ -17,13 +19,14 @@ from app.ai.prompts import REQUIRED_FIELDS, validate_context
 from app.context_assembler import (
     HOUR_UNKNOWN_PLACEHOLDER,
     assert_content_hash,
-    build_v1_chart_mirror,
     chart_payload,
+    chapter_chart_context,
     chapter_context,
     compat_context,
     compute_chart,
     daily_context,
 )
+from app.core.tz_resolution import resolve_wall_time
 from app.errors import InvalidInputError
 from app.models.bazi import BaziCalculateRequest
 
@@ -34,6 +37,12 @@ def _req(dt="1990-03-15T14:30:00", *, gender="male", hour_known=True, late_night
         birth_datetime=datetime.fromisoformat(dt), timezone=tz, gender=gender,
         longitude=lon, latitude=39.9, place_name=place, hour_known=hour_known,
         late_night=late_night)
+
+
+def _with_offset(chart: BaziCalculateRequest) -> BaziCalculateRequest:
+    """解读类请求的偏移必填(TASK-32.9):带服务端按出生地时区解析出的值(与排盘结果一致)。"""
+    offset = resolve_wall_time(chart.birth_datetime, chart.timezone).utc_offset_seconds
+    return chart.model_copy(update={"utc_offset_seconds": offset})
 
 
 NORMAL = _req()
@@ -50,7 +59,10 @@ TARGET = date(2026, 12, 3)
 def test_compute_chart_matches_calculate_endpoint_path(r):
     """重算结果 = 引擎直排(与 /api/bazi/calculate 同一条路径,同 content_hash)。"""
     result = compute_chart(r)
-    assert set(result["content_hash"]) == set("0123456789abcdef") and len(result["content_hash"]) == 64
+    # 64 位小写十六进制:只断言字符集与长度。sha256 的输出不保证 16 个数字符都出现
+    # ——hash v2 换值后普通盘的 hash 恰好不含 "0",旧断言
+    # set(...) == set("0123456789abcdef") 是个与结论无关的巧合,换 hash 就红
+    assert re.fullmatch(r"[0-9a-f]{64}", result["content_hash"])
     assert compute_chart(r)["content_hash"] == result["content_hash"], "确定性:同输入同输出"
 
 
@@ -68,16 +80,28 @@ def test_chapter_context_canonical_json_and_required_fields(r):
     ctx = chapter_context(r)
     assert set(ctx) == {"chart"}  # REQUIRED_FIELDS["m0_structure"] == ["chart"]
     chart = __import__("json").loads(ctx["chart"])
-    assert build_v1_chart_mirror(compute_chart(r)) == chart
+    # D6:章节命盘 JSON 只剩 build_v1_chart 一个生成函数(chapter_chart_json 直出)
+    from app.engine.chart_builder import build_v1_chart
+
+    assert chart == build_v1_chart(compute_chart(r))
     assert chart["day_master"]["strength_label"] in {"偏弱", "从格特征"}
     validate_context("m0_structure", ctx)
 
 
 def test_v1_context_unknown_hour_unavailable():
-    """时辰未知盘引擎不给 meta → v1 链不可达(iOS 同场景显式抛错,付费墙已拦)。"""
+    """时辰未知盘引擎不给 meta → 章节链不可达(付费墙已拦;D6 起由
+    chapter_chart_json 显式 422,不再是镜像返回 None)。"""
     with pytest.raises(InvalidInputError):
         chapter_context(UNKNOWN_HOUR)
-    assert build_v1_chart_mirror(compute_chart(UNKNOWN_HOUR)) is None
+
+
+def test_chapter_chart_unknown_strength_enum_rejected():
+    """未知 strength 枚举 = 代码 bug:显式 422(旧镜像同口径返回 None → 422),
+    不放给 build_v1_chart 变 ValueError 500。"""
+    result = compute_chart(NORMAL)
+    result["day_master_strength"] = "bogus_enum"
+    with pytest.raises(InvalidInputError):
+        chapter_chart_context(result)
 
 
 # ===== payload / ChartPayload =====
@@ -216,61 +240,89 @@ async def _resolve(req, language):
     return await resolve_server_context(req, language, None)
 
 
-def _ios_compat_pair(language, name_a="你", name_b="小丽"):
-    """返回 (iOS 组装 context, 已组装的请求, compatibility_hash)。"""
+# ===== 与固定快照逐字节相等(D6:唯一字节锚 = tests/fixtures/prompt_snapshots/)=====
+
+# 合盘 prompt 含流年同步表(引擎按 UTC now 取 now.year+1..+3),随真实时钟跨年变化;
+# 每日 prompt 实测不随 now 变。两组测试统一固定 now(排盘引擎 BaziEngine 与合盘引擎的
+# datetime.now),快照按同一 now 生成(生成方式见 TASK-32 实施记录;改动前快照与旧
+# iOS 手写镜像逐字节相等,镜像 D6 起删除)。
+_FIXED_NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def _pinned_now(monkeypatch):
+    import app.context_assembler as ca
+    import app.engine.bazi_engine as be_mod
+    import app.engine.compatibility as comp_mod
+
+    real = be_mod.BaziEngine
+
+    class _PinnedEngine:
+        def __init__(self, *args, **kwargs):
+            self._e = real(now=_FIXED_NOW)
+
+        def calculate(self, **kwargs):
+            return self._e.calculate(**kwargs)
+
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _FIXED_NOW if tz is None else _FIXED_NOW.astimezone(tz)
+
+    monkeypatch.setattr(ca, "BaziEngine", _PinnedEngine)
+    monkeypatch.setattr(comp_mod, "datetime", _FixedDatetime)
+    yield
+
+
+def _snapshot(name: str) -> str:
+    p = Path(__file__).parent / "fixtures" / "prompt_snapshots" / name
+    assert p.exists(), f"prompt 快照缺失: {p.name}(重新生成见 TASK-32 实施记录)"
+    return p.read_text(encoding="utf-8")
+
+
+def _compat_request():
     from app.models.interpret import InterpretRequest
-    from tests.fixtures.ios_context_mirror import ios_compat_context
 
     ra, rb = compute_chart(NORMAL), compute_chart(B_KNOWN)
     comp = _comp_assessment(ra, B_KNOWN)
-    ios_ctx = ios_compat_context(
-        ra, rb, gender_a=NORMAL.gender, gender_b=B_KNOWN.gender,
-        longitude_a=NORMAL.longitude, longitude_b=B_KNOWN.longitude,
-        context="business", assessment=comp.qualitative_assessment,
-        synced_fortune=comp.synced_fortune, name_a=name_a, name_b=name_b,
-        language=language)
-    return ios_ctx, InterpretRequest(
+    return InterpretRequest(
         content_hash=comp.compatibility_hash, module="compatibility_free",
-        birth=NORMAL, birth_b=B_KNOWN, compat_context="business",
-        name_a=name_a, name_b=name_b, user_local_id="u"), comp.compatibility_hash
+        birth=_with_offset(NORMAL), birth_b=_with_offset(B_KNOWN), compat_context="business",
+        name_a="你", name_b="小丽", user_local_id="u")
 
 
 @pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
 @pytest.mark.parametrize("module", ["compatibility_free", "compatibility_paid"])
-async def test_compat_prompt_bytes_equal_ios_assembly(language, module):
-    """同一对盘:iOS 组装(手写镜像)与服务端组装渲染出的 prompt 逐字节相同、缓存键相同。"""
-    ios_ctx, req, compat_hash = _ios_compat_pair(language)
-    resolved = await _resolve(req.model_copy(update={"module": module}), language)
+async def test_compat_prompt_bytes_equal_snapshot(language, module, _pinned_now):
+    """服务端组装渲染出的合盘 prompt 与固定快照逐字节相同。
+
+    快照 = TASK-32.1 改动前(与旧 iOS 组装逐字节一致口径)在固定 now 下生成;
+    D6 起它是合盘 prompt 的唯一字节锚(原 iOS 手写镜像已删)。"""
+    resolved = await _resolve(
+        _compat_request().model_copy(update={"module": module}), language)
     p_srv = _render(resolved, language)
-    p_ios = _render(resolved.model_copy(update={"context": ios_ctx}), language)
-    assert p_srv.prompt == p_ios.prompt
-    assert p_srv.cache_key == p_ios.cache_key
-    # context 本身逐字段相等(language 只影响 city 半球词,其余同为 zh wire 形态)
-    assert resolved.context == ios_ctx
+    assert p_srv.prompt == _snapshot(f"compat_{language}_{module}.txt")
 
 
 @pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
 @pytest.mark.parametrize("chart", [NORMAL, SPECIAL, UNKNOWN_HOUR],
                          ids=["normal", "special", "unknown_hour"])
-async def test_daily_prompt_bytes_equal_ios_assembly(language, chart):
-    """同一盘同一天:iOS buildDailyFortune(手写镜像)与服务端组装渲染出同一 prompt / 同一键。"""
+async def test_daily_prompt_bytes_equal_snapshot(language, chart, _pinned_now):
+    """同一盘同一天:服务端组装渲染出的每日 prompt 与固定快照逐字节相同(同上)。"""
     from app.engine.daily_fortune import compute_daily_fortune
     from app.models.interpret import InterpretRequest
-    from tests.fixtures.ios_context_mirror import ios_daily_context
 
     result = compute_chart(chart)
     payload = chart_payload(result)
     response = compute_daily_fortune(chart_hash=result["content_hash"],
                                      target_date=TARGET, chart_payload=payload)
-    ios_ctx = ios_daily_context(response, payload, TARGET)
     resolved = await _resolve(InterpretRequest(
         content_hash=result["content_hash"], module="daily_fortune",
-        birth=chart, target_date=TARGET), language)
-    assert resolved.context == ios_ctx
+        birth=_with_offset(chart), target_date=TARGET), language)
     p_srv = _render(resolved, language)
-    p_ios = _render(resolved.model_copy(update={"context": ios_ctx}), language)
-    assert p_srv.prompt == p_ios.prompt
-    assert p_srv.cache_key == p_ios.cache_key
+    chart_id = {id(NORMAL): "normal", id(SPECIAL): "special",
+                id(UNKNOWN_HOUR): "unknown_hour"}[id(chart)]
+    assert p_srv.prompt == _snapshot(f"daily_{language}_{chart_id}.txt")
 
 
 def test_compat_context_computes_each_chart_once(monkeypatch):

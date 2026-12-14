@@ -23,12 +23,15 @@ from ..config import JWT_SECRET_KEY
 FREE_QUOTA_IP_PURPOSE = "free-quota-ip-v1"
 ASK_IP_PURPOSE = "ask-ip-v1"
 ASK_MINT_IP_PURPOSE = "ask-mint-ip-v1"
+# 应用内限流的匿名桶(TASK-32.6):只在内存里作键,不落库;同款带密钥摘要
+# 是为了日志 / 诊断里出现键的前缀时也不暴露明文 IP
+RATE_LIMIT_IP_PURPOSE = "rate-limit-ip-v1"
 
 
 def ip_digest(ip: str, purpose: str) -> str:
     """ip → purpose 域分隔的 HMAC-SHA256 摘要(十六进制)。
 
-    调用方负责先做 _normalize_client_ip(IPv6 /64 归并等归一化)再摘要;
+    调用方负责先做 core/client_ip.normalize_client_ip(IPv6 /64 归并等归一化)再摘要;
     本函数不做归一(保持纯函数,归一语义归调用层)。
     """
     return hmac.new(

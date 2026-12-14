@@ -268,7 +268,10 @@ final class DailyAskModel {
                 if APIError.isRetryable503Or429(error) {
                     lastFailedQuestion = question
                     lastFailedHistory = history
-                    GenerationRetryScheduler.shared.schedule(.askAnswer)
+                    GenerationRetryScheduler.shared.schedule(
+                        .askAnswer,
+                        retryAfter: GenerationRetryScheduler.retryAfter(for: error)
+                            ?? GenerationRetryScheduler.retryInterval)
                 } else {
                     clearAskRetry()
                 }

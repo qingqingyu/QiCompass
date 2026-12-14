@@ -9,6 +9,7 @@ import SwiftUI
 /// - `hourglass`:dailyLimitReached(达上限,带倒计时,不显示重试)
 /// - `arrow.clockwise`:birthInfoUnavailable(出生信息缺料,出口 = 「重新排盘」)
 /// - `exclamationmark.bubble`:requestRejected(422 终态,不显示重试,2026-12-05)
+/// - `clock.arrow.circlepath`:rateLimited(429 限流,稍后可重试,带重试按钮,TASK-32.7)
 ///
 /// Reduce Motion:错误切换过渡统一走 `MotionPreferences.transition`(开启时退化为 .opacity)。
 /// 触感:重试按钮 `.light`(用户主动操作)。
@@ -150,6 +151,8 @@ struct ErrorStateView: View {
             return L10n.Errors.birthInfoSubtitle
         case .requestRejected:
             return L10n.Errors.rejectedSubtitle
+        case .rateLimited(let retryAfter):
+            return retryAfter.map { "Retry-After \($0)s" } ?? L10n.Errors.rateLimitedSubtitle
         }
     }
 #endif
@@ -178,6 +181,11 @@ struct ErrorStateView: View {
                 .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
         case .requestRejected:
             Image(systemName: "exclamationmark.bubble")
+                .font(.system(size: 40))
+                .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
+        case .rateLimited:
+            // 限流:稍等即可——用「时钟 + 回环」而非警示三角(不是故障)
+            Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: 40))
                 .foregroundStyle(BaziTheme.cinnabar.opacity(0.7))
         }

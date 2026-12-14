@@ -367,11 +367,13 @@ def run_context_assembly() -> Result:
     venv, notrun = venv_cmd_or_notrun()
     if notrun is not None:
         return notrun
-    # 三件套:组装器与 iOS 镜像的逐字节 parity + D4 B1 birth 路径安全面 + 链翻译真实流程
+    # 组装器 prompt 快照 parity(D6 起唯一字节锚)+ D4 B1 birth 路径安全面
+    # + 链翻译真实流程 + 线上=评测机 parity(章节 prompt 唯一实现,32.1)
     return run_cmd([*venv, "-m", "pytest", "-q",
                     "tests/test_context_assembler.py",
                     "tests/test_interpret_server_context.py",
-                    "tests/test_translate_birth_chain.py"],
+                    "tests/test_translate_birth_chain.py",
+                    "tests/test_prompt_parity_online_evalkit.py"],
                    cwd=ROOT / "backend", timeout=900)
 
 
@@ -655,7 +657,7 @@ CHECKS: tuple[Check, ...] = (
         "backend/app/api/daily_ask.py",  # 问事窗同走 birth 重算组装
         "backend/app/module_registry.py",  # 模块族归属(family)从注册表派生
         "backend/app/models/interpret.py",  # birth_shape_check
-        "backend/tests/fixtures/ios_context_mirror.py",  # parity 测试的 iOS 手写镜像
+        "backend/tests/fixtures/prompt_snapshots/**",  # 合盘 / 每日 prompt 字节锚(D6)
     ), source="D4 B1 服务端组装(hash 即绑定)"),
     Check("rule-version", always=True, source="引擎规则版本联动"),
     Check("city-db", (

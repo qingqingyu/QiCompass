@@ -8,6 +8,16 @@
 > 改模板 = 新建三语 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{N+1}.md`
 > + bump `PROMPT_VERSIONS` + 在对应小节顶部记一条。
 
+## 共享(M0–M7 header / 上下文,D6 注记)
+
+- 2026-12-13(TASK-32.1,D6):章节命盘 JSON 改由 `engine/chart_builder.build_v1_chart`
+  经 `context_assembler.chapter_chart_json` 直出(`indent=2`,键按插入序;从格盘多出
+  `"xiji_detail": null`),删掉为逐字节对齐旧 iOS 而写的镜像版生成函数(名字见 git
+  历史)。**模板未改、
+  PROMPT_VERSIONS 不 bump**:模板正文零变化;32.3 改 hash v2 后所有缓存键反正全部换新,
+  不存在「旧缓存错配新字节」的窗口。评测机同步改用同一函数与 `canonical_chain_value`,
+  链字段违约按线上 503 记 error。
+
 ## compatibility_free / compatibility_paid(当前 v6)
 
 - v6(2026-11-09 联动):XIJI_RULE_VERSION 1→2(xiji v2 旺衰公式,喜忌

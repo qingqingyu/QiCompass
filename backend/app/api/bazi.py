@@ -21,12 +21,14 @@ from starlette.concurrency import run_in_threadpool
 from ..context_assembler import compute_chart
 from ..errors import BaziError
 from ..models.bazi import BaziCalculateRequest, BaziCalculateResponse
+from .rate_limit import rate_limit_lenient
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.post("/api/bazi/calculate", response_model=BaziCalculateResponse)
+@router.post("/api/bazi/calculate", response_model=BaziCalculateResponse,
+             dependencies=[rate_limit_lenient])  # TASK-32.6 限流
 async def calculate_bazi(req: BaziCalculateRequest, request: Request) -> BaziCalculateResponse:
     request_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
     start = time.perf_counter()

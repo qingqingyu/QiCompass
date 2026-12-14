@@ -406,7 +406,10 @@ final class DailyFortuneViewModel {
                     // .failed——两态都由 GenerationRetryScheduler 到期重发,
                     // 此处是唯一登记点(到期重发前再顺延,见 handleRetryDue)。
                     if APIError.isRetryable503Or429(error) {
-                        GenerationRetryScheduler.shared.schedule(.dailyFortune)
+                        GenerationRetryScheduler.shared.schedule(
+                            .dailyFortune,
+                            retryAfter: GenerationRetryScheduler.retryAfter(for: error)
+                                ?? GenerationRetryScheduler.retryInterval)
                     }
                     // 出生信息缺料(D4 B1,早于 3695b6a 的老快照):重试无意义,不走
                     // enterInterpretFailed(那会再排一次静默重试白打一次请求)——

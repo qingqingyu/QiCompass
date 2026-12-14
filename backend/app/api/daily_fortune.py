@@ -19,12 +19,14 @@ from starlette.concurrency import run_in_threadpool
 from ..engine.daily_fortune import compute_daily_fortune
 from ..errors import BaziError, InvalidInputError
 from ..models.daily_fortune import DailyFortuneRequest, DailyFortuneResponse
+from .rate_limit import rate_limit_lenient
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.post("/api/bazi/daily-fortune", response_model=DailyFortuneResponse)
+@router.post("/api/bazi/daily-fortune", response_model=DailyFortuneResponse,
+             dependencies=[rate_limit_lenient])  # TASK-32.6 限流
 async def daily_fortune(
     req: DailyFortuneRequest, request: Request,
 ) -> DailyFortuneResponse:
