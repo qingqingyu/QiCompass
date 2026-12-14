@@ -105,3 +105,35 @@ TASK-32.8 的做法是**允许修改**:新盘时辰未知时,确认框逐项写�
 - 错误显式传播:不写空 `catch`,不用默认值掩盖失败(33.2 退回不带偏移时必须留日志)
 - 不新增任何依赖;不改后端;不改购买 / 兑换 / 恢复流程;不给 SwiftData `@Model` 加字段
 - 完成后文末追加「# 实施记录」,文件改名为 `TASK-33-birth-edit-guards.done.md`,并更新 `docs/tasks/README-2026-11-27.md` 里本任务的状态
+
+---
+
+# 实施记录(2026-12-14)
+
+分支 `task-33-birth-edit-guards`(基于 `763b750`),worktree `.worktrees/renwu`。双 review(Three Check × code-review-expert 串行循环)第 4 轮收敛:Three Check 6 条、code-review-expert 4 条,共 10 条全部修复。实现落在同一个 commit `367889a`(两个子任务改的是同一批函数——`EditBirthViewModel.submit` 与 `EntitlementRebindService`——拆开会让其中一个 commit 的测试跑不过)。
+
+## 验收结果(实测)
+
+- iOS `QiCompassTests` 990 → **1007** 条全绿。`BirthEditFlowTests` 33 → 42,`PartnerEditRebindTests` 14 → 19,`EntitlementRebindTests` 24 → 27。
+- 既有断言被改的只有任务书点名的两处(行为按任务书变):`testSubmitToTheSameChartEndsRightThere`(表单没改 → 现在带存档偏移)、`testSubmitToHourUnknownNewChartOffersNoTransfer`(换成拦截)。
+- `python3 tools/check.py` 全 PASS / MANUAL(没有新增 `.swift` 文件,pbxproj 无需登记);`build_songti_fonts.py --verify` PASS。
+
+## 与任务书不一致的地方
+
+- **33.2 的「时辰未知的旧盘改成时辰已知」在合盘对方上没有测**:临时对方的表单没有「不知道时辰」选项,`PersonBInput` 没有 `hour_known`,旧 B 盘存档恒时辰已知,这一条造不出来;在自己的盘上测了。合盘对方的第四条换成「旧 B 盘存档没了 / 读不出 → 不带偏移」。
+- **33.2 第 3 条的落点**:修改对方时旧 B 盘存档读不出(payload 损坏)原先会让 `prepare` 抛错、整个修改对方失败;现在退回不带偏移并记日志,与任务书一致。旧 B 盘存档读不出时一次会出三条日志(解码失败、`prepare` 的 error、`archivedOffsetToCarry` 的 warning),嫌吵可以删中间那条。
+- **警告日志的测法**:项目没有日志捕获设施,`archivedOffsetToCarry` 的留痕做成可注入的闭包(`onOffsetMissing`,默认记 warning),测试注入闭包断言被调用。
+- **双 review 带来的两处行为修订**:① 提交在等权益列表刷新时 CTA 还能再点(两个 submit 并发)→ 先置 submitting、在飞时再点直接跳过;② 服务端刷新后才发现购买而拦下时,同步把表单「不知道」置灰(此前 chip 仍可点)。
+
+## 已知边界(未处理)
+
+1. **拦截是纯客户端的**:后端 `RebindItem` 的校验按任务书没动;改过的客户端仍能让自己的购买悬空,只伤自己。
+2. **权益列表拉取失败而排盘接口可用**:`synchronizeFromBackend` 内部吞掉拉取失败(既有代码),拦截分不清「已同步、没有购买」和「没同步成功」。登录用户本机无记录、购买在别的设备上时会放行。纯离线时排盘也会失败,不触发;只有部分失败才触发。
+3. **未登录用户只看本机记录**:重装或换机后本机没有记录,服务端的购买拦不住,要等登录同步。
+4. **本机记录过期**(服务端已退款、本机仍是有效):「不知道」一直置灰,到不了会刷新的提交拦截;要等别处触发一次同步才解开。
+5. **旧盘本身时辰未知且有购买**(现有流程造不出这种盘):表单一打开停在「不知道」模式,锁住的 chip 同时是选中态,说明行会叠着显示。没有为它加分支。
+6. **表单置灰的样式只过了代码审查**(dashed hairline 锁框 + 弱墨字,没有真机 / 截图)。
+
+## 需要用户亲自做的事
+
+- **并入 TASK-32 的 U3 沙盒走查**:用已购买深度解析的盘打开「修改出生信息」,确认时刻 sheet 里「不知道出生时间」置灰、下方有说明;强行提交被拦、错误显示在表单上;三语下说明文字折行正常。顺带看一眼:只改地名提交后盘不变、不弹确认框。
