@@ -9678,6 +9678,29 @@
         }
       }
     },
+    "editbirth.hourUnknown.purchased" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chart has purchases, so the birth time can't be changed to unknown."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张命盘有已购买的内容，出生时间不能改成「不知道」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張命盤有已購買的內容，出生時間不能改成「不知道」"
+          }
+        }
+      }
+    },
     "editbirth.sheet.title" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -87,6 +87,26 @@ final class EntitlementRebindTests: XCTestCase {
         XCTAssertTrue(purchases[0].transferable)
     }
 
+    func testActivePurchasesListsDeepAndPairPurchasesOnAChart() throws {
+        try seedEntitlement("deep_tx", module: "bazi_deep", contentHash: old)
+        try seedEntitlement("inactive", module: "bazi_deep", contentHash: old, isActive: false)
+        try seedPair(aHash: old, bHash: partner, compatHash: "pair_1")
+        try seedPair(aHash: old, bHash: "other", compatHash: "pair_2")  // 对子上没有购买
+        try seedEntitlement("pair_tx", module: "compatibility", contentHash: "pair_1")
+        try seedPair(aHash: new, bHash: partner, compatHash: "pair_other_a")  // A 不是这张盘
+        try seedEntitlement("other_tx", module: "compatibility", contentHash: "pair_other_a")
+
+        let purchases = try service.activePurchases(onChart: old)
+
+        XCTAssertEqual(purchases.count, 2, "盘本身的深度解析购买 + 以这张盘为己方、且有有效合盘购买的合盘对子;别的盘的不算")
+        guard case .deep(let deep) = purchases[0] else { return XCTFail("第一笔应是盘本身的深度解析购买") }
+        guard case .pair(let pair, let snapshot) = purchases[1] else { return XCTFail("第二笔应是合盘对子上的购买") }
+        XCTAssertEqual(deep.transactionId, "deep_tx")
+        XCTAssertEqual(pair.transactionId, "pair_tx")
+        XCTAssertEqual(snapshot.compatibilityHash, "pair_1")
+        XCTAssertTrue(try service.activePurchases(onChart: "no_such_chart").isEmpty)
+    }
+
     func testCollectWithoutPurchasesIsEmpty() throws {
         try seedEntitlement("compat_only", module: "compatibility", contentHash: old)
         XCTAssertTrue(try service.affectedByChartChange(oldHash: old, newRequest: newRequest).isEmpty)
@@ -531,6 +551,51 @@ final class RebindConfirmationModelTests: XCTestCase {
         model = RebindConfirmationModel(service: service, purchases: [purchase("p1")])
         await model.prepare()
         XCTAssertEqual(model.phase, .failed(L10n.Rebind.errorRejected))
+    }
+
+    // MARK: 沿用存档偏移的判定(TASK-33.2)
+
+    private func request(
+        _ wall: String = "1990-03-15T14:30:00", tz: String = "Asia/Shanghai", hourKnown: Bool = true,
+        offset: Int? = 28800
+    ) -> BaziCalculateRequest {
+        var request = BaziCalculateRequest(
+            birthDatetime: wall, timezone: tz, gender: "male", longitude: 116.4, latitude: 39.9,
+            placeName: "北京", geonameId: 1816670, ziHourRule: "zi_next_day")
+        request.utcOffsetSeconds = offset
+        request.hourKnown = hourKnown
+        return request
+    }
+
+    func testArchivedOffsetIsCarriedOnlyWhenDateAndTimeAreUnchanged() {
+        var warnings: [String] = []
+        func carry(_ form: BaziCalculateRequest, _ archived: BaziCalculateRequest?) -> Int? {
+            EntitlementRebindService.archivedOffsetToCarry(
+                formRequest: form, archived: archived,
+                onOffsetMissing: { warnings.append($0) }, context: "test")
+        }
+        let archived = request()
+        XCTAssertEqual(carry(request(), archived), 28800)
+        // 改了时间 / 日期 / 时区,或时辰已知与否变了:不沿用,也不留痕(本来就该按首次排盘)
+        XCTAssertEqual(carry(request("1990-03-15T14:31:00"), archived), nil)
+        XCTAssertEqual(carry(request("1990-03-16T14:30:00"), archived), nil)
+        XCTAssertEqual(carry(request(tz: "Asia/Tokyo"), archived), nil)
+        XCTAssertEqual(carry(request(hourKnown: false, offset: nil), archived), nil, "已知 → 未知")
+        XCTAssertEqual(carry(request(), request(hourKnown: false, offset: nil)), nil, "未知 → 已知(补时辰)")
+        XCTAssertTrue(warnings.isEmpty)
+    }
+
+    func testCarryFallsBackAndWarnsWhenTheArchivedOffsetIsUnavailable() {
+        var warnings: [String] = []
+        func carry(_ archived: BaziCalculateRequest?) -> Int? {
+            EntitlementRebindService.archivedOffsetToCarry(
+                formRequest: request(), archived: archived,
+                onOffsetMissing: { warnings.append($0) }, context: "ctx")
+        }
+
+        XCTAssertNil(carry(request(offset: nil)), "存档里没有偏移")
+        XCTAssertNil(carry(nil), "存档请求都取不到")
+        XCTAssertEqual(warnings, ["ctx", "ctx"], "该沿用却拿不到:每次都留痕")
     }
 
     func testStatusCommittabilityFollowsServerContract() {

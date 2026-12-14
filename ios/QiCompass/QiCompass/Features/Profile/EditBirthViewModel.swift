@@ -51,7 +51,9 @@ enum BirthEditCompletion {
 ///
 /// 表单复用排盘表单(`DeepAnalysisViewModel` 的字段 / `validateForm` / `buildRequest`),预填
 /// 当前盘的存档出生信息。提交流程:
-/// 1. 按首次排盘(不带偏移)重排新盘并落档
+/// 0. 表单选了「不知道出生时间」且当前盘有购买 → 拦下,不排盘(TASK-33.1)
+/// 1. 重排新盘并落档:按首次排盘不带偏移;只有日期、时间、时区都没改(且都时辰已知)时
+///    沿用存档里的偏移(TASK-33.2)
 /// 2. 新旧 hash 相同(只改了地名之类)→ 更新存档,结束
 /// 3. 不同 → 收集受影响的购买(登录用户先从服务端刷新权益)→ 预检 → 确认框
 ///    (`RebindConfirmationModel` / `RebindConfirmSheet`)
@@ -94,6 +96,15 @@ final class EditBirthViewModel {
     private let auth: any SyncAuthentication
     private let defaults: UserDefaults
 
+    /// 当前盘存档里的出生信息请求(`ChartSnapshotStore.birthRequest`,自带服务端当时回的偏移)。
+    /// 只用来判断「日期、时间、时区都没改」并沿用那份偏移(TASK-33.2);它的偏移会随新请求
+    /// 发给服务端,其余字段不发送。
+    let archivedRequest: BaziCalculateRequest
+    /// 表单上「不知道出生时间」置灰时显示的说明;nil = 不置灰。打开表单时按**本机**记录判断
+    /// 一次(TASK-33.1 第 3 条的提示;以提交时的拦截为准——登录用户的购买可能要刷新服务端才看
+    /// 得到),提交被拦下时同步置上,让表单与提交时的判断一致。
+    private(set) var hourUnknownDisabledReason: String?
+
     /// 这次新排出来的盘与它的请求(请求带服务端回的偏移,是改绑的目标)。
     private var newChart: BaziResponse?
     private var newRequest: BaziCalculateRequest?
@@ -106,6 +117,8 @@ final class EditBirthViewModel {
     private init(
         oldHash: String,
         oldAlias: String?,
+        archivedRequest: BaziCalculateRequest,
+        hourUnknownDisabledReason: String?,
         form: DeepAnalysisViewModel,
         apiClient: APIClient,
         orchestrator: DeepAnalysisOrchestrator,
@@ -122,6 +135,8 @@ final class EditBirthViewModel {
     ) {
         self.oldHash = oldHash
         self.oldAlias = oldAlias
+        self.archivedRequest = archivedRequest
+        self.hourUnknownDisabledReason = hourUnknownDisabledReason
         self.form = form
         self.apiClient = apiClient
         self.orchestrator = orchestrator
@@ -168,12 +183,30 @@ final class EditBirthViewModel {
         try Self.seed(form: form, from: request, alias: alias ?? L10n.BirthForm.aliasDefault,
                       contentHash: snapshotHash, cityLookup: cityLookup)
         return EditBirthViewModel(
-            oldHash: snapshotHash, oldAlias: alias, form: form,
+            oldHash: snapshotHash, oldAlias: alias, archivedRequest: request,
+            hourUnknownDisabledReason: Self.hourUnknownHint(snapshotHash: snapshotHash, rebind: rebind),
+            form: form,
             apiClient: apiClient, orchestrator: orchestrator,
             entitlementStore: entitlementStore, chartStore: chartStore, linkStore: linkStore,
             interpretStore: interpretStore, dailyStore: dailyStore,
             compatibilityStore: compatibilityStore, replacement: replacement,
             rebind: rebind, auth: auth, defaults: defaults)
+    }
+
+    /// 表单提示用:当前盘按本机记录有购买 → 「不知道出生时间」置灰并显示说明。
+    /// 查不出来时只是不显示提示(记 error),不放行——提交时的拦截才是准的。
+    private static func hourUnknownHint(
+        snapshotHash: String, rebind: EntitlementRebindService
+    ) -> String? {
+        do {
+            return try rebind.activePurchases(onChart: snapshotHash).isEmpty
+                ? nil : L10n.EditBirth.hourUnknownPurchased
+        } catch {
+            AppLogger.persistence.error(
+                "op=editBirth.hourUnknownHint query_failed hash=\(snapshotHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            return nil
+        }
     }
 
     /// 城市库默认查法:库读不了(集成环境缺 db)时退回存档字段拼的记录,不阻断打开表单。
@@ -257,16 +290,38 @@ final class EditBirthViewModel {
     // MARK: - 提交
 
     /// 表单提交:校验 → 重排新盘 → 同盘直接结束 / 换盘进确认框。
+    /// 在飞(`phase == .submitting`)时再点不重复提交:流程里第一个网络等待之前就置在飞
+    /// 标记(CTA 靠它置灰),等待期间不会有两个 submit 并发。
     func submit() async {
+        guard phase != .submitting else {
+            AppLogger.app.info("op=editBirth.submit skip reason=already_submitting")
+            return
+        }
         let errors = form.validateForm()
         guard errors.isEmpty else {
             form.state = .formInvalid(errors)
             return
         }
         form.state = .empty
-        let request: BaziCalculateRequest
+        // 有购买时不允许改成「不知道出生时间」(TASK-33.1):在排新盘之前拦下——时辰未知的盘
+        // 带不走购买,旧盘一被替换这笔购买就没有入口了。登录用户先从服务端刷新权益列表
+        // (别处设备上的购买);这次提交后面收集受影响购买时就不再刷第二遍。刷新要等网络,
+        // 先置在飞标记;拦下 / 查询失败时由 `allowsHourUnknownChange` 改回 idle / failed
+        var entitlementsRefreshed = false
+        if auth.isLoggedIn && !form.hourKnown {
+            phase = .submitting
+            await entitlementStore.synchronizeFromBackend(apiClient: apiClient)
+            entitlementsRefreshed = true
+        }
+        guard allowsHourUnknownChange() else { return }
+        var request: BaziCalculateRequest
         do {
-            request = try form.buildRequest()  // 首次排盘:不带偏移
+            request = try form.buildRequest()  // 首次排盘:不带偏移……
+            // ……除非日期、时间、时区都没改:那时沿用存档里的偏移(TASK-33.2),服务端不再用
+            // 当前 tzdata 重求,「没改时间」不会因为 tzdata 更新被当成换了一张盘。偏移只来自
+            // 服务端的排盘响应(存档里的那一次),永远不来自表单
+            request.utcOffsetSeconds = EntitlementRebindService.archivedOffsetToCarry(
+                formRequest: request, archived: archivedRequest, context: "editBirth")
         } catch {
             AppLogger.app.error(
                 "op=editBirth.buildRequest failed error=\(String(describing: error), privacy: .public)"
@@ -292,8 +347,9 @@ final class EditBirthViewModel {
             onUnchanged?()
             return
         }
-        // 登录用户先从服务端刷新权益列表(别处设备上的购买 / 退款状态)
-        if auth.isLoggedIn {
+        // 登录用户先从服务端刷新权益列表(别处设备上的购买 / 退款状态);时辰未知的新盘在
+        // 拦截之前已经刷过,不重复请求
+        if auth.isLoggedIn && !entitlementsRefreshed {
             await entitlementStore.synchronizeFromBackend(apiClient: apiClient)
         }
         var target = request
@@ -316,6 +372,34 @@ final class EditBirthViewModel {
         confirmation = model
         phase = .idle
         await model.prepare()
+    }
+
+    /// 表单选了「不知道出生时间」且当前盘有购买 → 拦下:不排盘、不改任何东西,错误显示在
+    /// 表单上(TASK-33.1)。登录用户的权益列表刷新在 `submit()` 里、调本方法之前做
+    /// (别处设备上的购买)。
+    /// 「有购买」的口径与收集受影响购买相同(`activePurchases(onChart:)`)。查询失败 → 同样
+    /// 不放行(查不出有没有购买时不能冒险让购买悬空),显示提交失败。
+    private func allowsHourUnknownChange() -> Bool {
+        guard !form.hourKnown else { return true }
+        let hasPurchase: Bool
+        do {
+            hasPurchase = try !rebind.activePurchases(onChart: oldHash).isEmpty
+        } catch {
+            AppLogger.persistence.error(
+                "op=editBirth.hourUnknownGuard query_failed hash=\(self.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            phase = .failed(L10n.EditBirth.errorSubmit)
+            return false
+        }
+        guard hasPurchase else { return true }
+        AppLogger.app.warning(
+            "op=editBirth.hourUnknownBlocked hash=\(self.oldHash.prefix(8), privacy: .public) — 当前盘有购买,不许改成时辰未知"
+        )
+        form.state = .formInvalid([L10n.EditBirth.hourUnknownPurchased])
+        // 此时才知道这张盘有购买(本机记录打开表单时还没有):表单同步置灰,与提交时的判断一致
+        hourUnknownDisabledReason = L10n.EditBirth.hourUnknownPurchased
+        phase = .idle
+        return false
     }
 
     // MARK: - 确认框

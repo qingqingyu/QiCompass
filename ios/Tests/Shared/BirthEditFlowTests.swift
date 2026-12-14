@@ -257,8 +257,8 @@ final class BirthEditFlowTests: XCTestCase {
         XCTAssertEqual(vm.phase, .idle)
         let events = await client.rebindEvents
         XCTAssertEqual(events.count, 1, "只排盘,不预检")
-        XCTAssertEqual(events.first, .calculate(birthDatetime: "1990-03-15T14:30:00", utcOffsetSeconds: nil),
-                       "首次排盘不带偏移")
+        XCTAssertEqual(events.first, .calculate(birthDatetime: "1990-03-15T14:30:00", utcOffsetSeconds: 28800),
+                       "日期、时间、时区都没改:沿用存档里的偏移(TASK-33.2),不随服务端 tzdata 变")
     }
 
     func testSubmitInvalidFormShowsErrorsWithoutCalculating() async throws {
@@ -354,21 +354,214 @@ final class BirthEditFlowTests: XCTestCase {
         XCTAssertTrue(model.serverSettled)
     }
 
-    func testSubmitToHourUnknownNewChartOffersNoTransfer() async throws {
+    // MARK: - 有购买时不允许改成「不知道出生时间」(TASK-33.1)
+
+    private func chooseHourUnknown(_ vm: EditBirthViewModel) {
+        vm.form.setHourKnown(false)
+        vm.form.lateNightChoice = .no
+    }
+
+    private func seedPair(aHash: String, bHash: String, pairHash: String) throws {
+        context.insert(CompatibilitySnapshot(
+            compatibilityHash: pairHash, personAHash: aHash, personBHash: bHash,
+            context: "general", qualitativeAssessment: Data(), syncedFortune: Data()))
+        try context.save()
+    }
+
+    private func formErrors(_ vm: EditBirthViewModel) -> [String]? {
+        if case .formInvalid(let errors) = vm.form.state { return errors }
+        return nil
+    }
+
+    func testHourUnknownIsBlockedWhenTheChartHasADeepPurchase() async throws {
         try seedCurrentChart()
         try seedDeepPurchase(contentHash: old)
         await client.setCalculateResponses([TestCharts.response(contentHash: new, hourKnown: false)])
         let vm = try makeVM()
-        vm.form.setHourKnown(false)
-        vm.form.lateNightChoice = .no
+        var unchanged = 0, replaced = 0
+        vm.onUnchanged = { unchanged += 1 }
+        vm.onReplaced = { replaced += 1 }
+        chooseHourUnknown(vm)
 
         await vm.submit()
 
-        let model = try XCTUnwrap(vm.confirmation)
-        XCTAssertEqual(model.rows.map(\.purchase.reason), [.newChartHourUnknown])
-        XCTAssertTrue(model.serverSettled, "时辰未知的盘不能做改绑目标:不问服务端")
         let events = await client.rebindEvents
-        XCTAssertEqual(events.count, 1)
+        XCTAssertTrue(events.isEmpty, "排新盘之前就拦下:不调排盘接口")
+        XCTAssertNil(vm.confirmation)
+        XCTAssertEqual(vm.phase, .idle, "不是提交失败:表单保持打开等用户改")
+        XCTAssertEqual(formErrors(vm), [L10n.EditBirth.hourUnknownPurchased], "错误显示在表单上")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己")
+        XCTAssertEqual(try interpretStore.count(contentHash: old), 1, "旧解读不删")
+        XCTAssertEqual(try entitlementHashes()["deep_tx"], old, "购买没动")
+        XCTAssertEqual(unchanged, 0)
+        XCTAssertEqual(replaced, 0)
+    }
+
+    func testHourUnknownIsBlockedWhenTheChartOnlyHasACompatibilityPurchase() async throws {
+        try seedCurrentChart()
+        try TestCharts.archive("partner_b", in: chartStore)
+        try seedPair(aHash: old, bHash: "partner_b", pairHash: "pair_1")
+        context.insert(Entitlement(
+            transactionId: "pair_tx", productId: "sku", contentHash: "pair_1",
+            module: EntitlementModule.compatibility, userLocalId: UserIdentity.userLocalId,
+            purchasedAt: .now, originalPurchaseDate: .now, isActive: true))
+        try context.save()
+        await client.setCalculateResponses([TestCharts.response(contentHash: new, hourKnown: false)])
+        let vm = try makeVM()
+        chooseHourUnknown(vm)
+
+        await vm.submit()
+
+        let events = await client.rebindEvents
+        XCTAssertTrue(events.isEmpty, "A 盘是当前盘的合盘购买同样算「有购买」")
+        XCTAssertEqual(formErrors(vm), [L10n.EditBirth.hourUnknownPurchased])
+        XCTAssertNil(try chartStore.get(contentHash: new))
+    }
+
+    func testHourUnknownIsStillAllowedWithoutPurchases() async throws {
+        try seedCurrentChart()
+        await client.setCalculateResponses([TestCharts.response(contentHash: new, hourKnown: false)])
+        let vm = try makeVM()
+        chooseHourUnknown(vm)
+
+        await vm.submit()
+
+        let model = try XCTUnwrap(vm.confirmation, "没有购买:与改动前行为相同,进确认框")
+        XCTAssertTrue(model.serverSettled, "时辰未知的盘不能做改绑目标:不问服务端")
+        XCTAssertTrue(model.rows.isEmpty, "没有受影响的购买")
+        let events = await client.rebindEvents
+        XCTAssertEqual(events.count, 1, "只排盘,不预检")
+    }
+
+    func testHourUnknownGuardSeesPurchasesThatOnlyTheServerHas() async throws {
+        try seedCurrentChart()
+        XCTAssertNil(try makeVM().hourUnknownDisabledReason, "本机没有记录:表单提示不置灰")
+        await client.setEntitlementListItems([EntitlementListItemDTO(
+            transactionId: "remote_tx", productId: "sku", contentHash: old,
+            module: EntitlementModule.baziDeep, userLocalId: UserIdentity.userLocalId, userId: "u1",
+            purchasedAt: .now, originalPurchaseDate: .now,
+            isActive: true, refundedAt: nil, revokedAt: nil)])
+        await client.setCalculateResponses([TestCharts.response(contentHash: new, hourKnown: false)])
+        let vm = try makeVM(loggedIn: true)
+        chooseHourUnknown(vm)
+
+        await vm.submit()
+
+        let events = await client.rebindEvents
+        XCTAssertTrue(events.isEmpty, "登录用户先从服务端刷新权益:别处设备上的购买同样拦住")
+        XCTAssertEqual(formErrors(vm), [L10n.EditBirth.hourUnknownPurchased])
+        XCTAssertEqual(try entitlementHashes()["remote_tx"], old, "服务端的购买已拉到本机")
+        XCTAssertEqual(vm.hourUnknownDisabledReason, L10n.EditBirth.hourUnknownPurchased,
+                       "拦下之后表单同步置灰:与提交时的判断一致")
+    }
+
+    func testSecondSubmitIsIgnoredWhileTheHourUnknownGuardWaitsForTheServer() async throws {
+        try seedCurrentChart()
+        await client.setCalculateResponses([TestCharts.response(contentHash: new, hourKnown: false)])
+        let vm = try makeVM(loggedIn: true)
+        chooseHourUnknown(vm)
+        await client.holdEntitlementList()
+
+        let first = Task { await vm.submit() }
+        for _ in 0..<2_000 where await client.entitlementListCalls == 0 { await Task.yield() }
+        let calls = await client.entitlementListCalls
+        XCTAssertEqual(calls, 1, "权益列表请求已发出并停在半途")
+        XCTAssertEqual(vm.phase, .submitting, "等网络期间就置在飞:CTA 置灰、sheet 不许划走")
+        await vm.submit()  // 等待期间的第二次点击
+        let callsAfterSecondTap = await client.entitlementListCalls
+        XCTAssertEqual(callsAfterSecondTap, calls, "第二次提交不发第二个请求")
+        await client.releaseEntitlementList()
+        await first.value
+
+        let events = await client.rebindEvents
+        XCTAssertEqual(events.count, 1, "只排了一次盘")
+        XCTAssertNotNil(vm.confirmation, "没有购买:第一次提交照常走到确认框")
+    }
+
+    func testHourUnknownHintFollowsLocalPurchases() throws {
+        try seedCurrentChart()
+        XCTAssertNil(try makeVM().hourUnknownDisabledReason, "没有购买:不置灰")
+
+        try seedDeepPurchase(contentHash: old)
+        XCTAssertEqual(try makeVM().hourUnknownDisabledReason, L10n.EditBirth.hourUnknownPurchased)
+        XCTAssertFalse(L10n.EditBirth.hourUnknownPurchased.hasPrefix("editbirth."), "有文案,不显示键名")
+    }
+
+    // MARK: - 日期、时间、时区都没改时沿用存档偏移(TASK-33.2)
+
+    /// 存档偏移 +8(28800);模拟服务端 tzdata 更新之后同一时刻会给 +9(32400):带存档偏移
+    /// 排出来还是原来那张盘,不带就被算成另一张盘。
+    private func installServerWithUpdatedTzdata() async {
+        let old = self.old, new = self.new
+        await client.setCalculateRouter { request in
+            TestCharts.response(
+                contentHash: request.utcOffsetSeconds == 28800 ? old : new,
+                utcOffsetSeconds: request.utcOffsetSeconds ?? 32400)
+        }
+    }
+
+    func testUnchangedDateAndTimeCarriesTheArchivedOffsetSoTheChartStaysTheSame() async throws {
+        try seedCurrentChart()
+        try seedDeepPurchase(contentHash: old)
+        await installServerWithUpdatedTzdata()
+        let vm = try makeVM()
+        var unchanged = 0, replaced = 0
+        vm.onUnchanged = { unchanged += 1 }
+        vm.onReplaced = { replaced += 1 }
+        // 只改地名:坐标、时间、时区都不变
+        vm.form.selectedPlace = .city(CityRecord(
+            geonameId: 1816670, name: "Beijing", nameZh: "北平", countryCode: "CN",
+            admin1Name: nil, countryNameZh: "中国", latitude: 39.9, longitude: 116.4,
+            timezone: "Asia/Shanghai", population: 0, isCN: true))
+
+        await vm.submit()
+
+        let events = await client.rebindEvents
+        XCTAssertEqual(events, [.calculate(birthDatetime: "1990-03-15T14:30:00", utcOffsetSeconds: 28800)],
+                       "沿用存档偏移,不用服务端现在的 +9")
+        XCTAssertEqual(unchanged, 1, "还是原来那张盘:走「没换盘」分支")
+        XCTAssertEqual(replaced, 0)
+        XCTAssertNil(vm.confirmation, "不弹确认框")
+        XCTAssertEqual(try interpretStore.count(contentHash: old), 1, "旧解读不删")
+        XCTAssertEqual(try entitlementHashes()["deep_tx"], old, "唯一一次改绑没被用掉")
+    }
+
+    func testChangedTimeDoesNotCarryTheArchivedOffset() async throws {
+        try seedCurrentChart()
+        await installServerWithUpdatedTzdata()
+        let vm = try makeVM()
+        vm.form.setShichenHour(16)
+
+        await vm.submit()
+
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "改了时间:按首次排盘,不带偏移")
+    }
+
+    func testChangedTimezoneDoesNotCarryTheArchivedOffset() async throws {
+        try seedCurrentChart()
+        await installServerWithUpdatedTzdata()
+        let vm = try makeVM()
+        vm.form.selectedPlace = .custom(longitude: 116.4, timezone: "Asia/Tokyo")
+
+        await vm.submit()
+
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "改了时区:按首次排盘,不带偏移")
+    }
+
+    func testFillingInTheHourDoesNotCarryTheArchivedOffset() async throws {
+        try TestCharts.archive(old, in: chartStore, request: TestCharts.hourUnknownRequest())
+        _ = try linkStore.upsert(userId: UserIdentity.currentUserId, snapshotHash: old, alias: "我自己")
+        await installServerWithUpdatedTzdata()
+        let vm = try makeVM()
+        vm.form.setHourKnown(true)  // 时辰未知 → 已知(相当于补时辰)
+        vm.form.setShichenHour(14)
+
+        await vm.submit()
+
+        let offsets = await client.calculateOffsets
+        XCTAssertEqual(offsets, [nil], "时辰已知与否变了:按首次排盘,不带偏移")
     }
 
     func testSubmitDiscardsTheNewChartWhenCollectingPurchasesFails() async throws {
