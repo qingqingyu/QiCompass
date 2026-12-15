@@ -880,6 +880,8 @@ final class CompatibilityViewModel {
         )
         roster.append(newEntry)
         persistRoster()
+        // TASK-36.3:新录入一个对方 = 一次加入(修改已有的临时对方走别的路径,不记)
+        Analytics.partnerAdded(hourKnown: true)
         return newEntry
     }
 

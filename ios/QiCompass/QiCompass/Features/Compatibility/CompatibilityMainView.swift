@@ -84,6 +84,8 @@ struct CompatibilityMainView: View {
                 // 主行动仍是付费解锁——不用 PrimaryCTAButton、不用朱红。
                 if let shareCardInput {
                     Button {
+                        // 先记埋点(TASK-36.3;ShareLink 拿不到是否真的发出,别当发送量)
+                        Analytics.shareCardTapped(module: .compat)
                         showShareCard = true
                     } label: {
                         HairlineCapsuleChip(text: L10n.PairCard.cta)

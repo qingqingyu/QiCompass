@@ -100,7 +100,7 @@ enum Analytics {
         case en
     }
 
-    // MARK: - 事件(2026-11-01 用户确认的 12 项)
+    // MARK: - 事件(2026-11-01 用户确认的 12 项;2026-12-14 情人节 D6 新增 2 项)
 
     static func onboardingStepCompleted(_ step: OnboardingStep) {
         signal("onboarding_step_completed", ["step": step.rawValue])
@@ -152,6 +152,19 @@ enum Analytics {
 
     static func languageSwitched(to: Language) {
         signal("language_switched", ["to": to.rawValue])
+    }
+
+    // MARK: - 情人节合盘(2026-12-14 D6 新增 2 项;触发点见 docs/tasks/TASK-06-telemetrydeck.done.md 末尾)
+
+    /// 点「分享合盘卡」入口时。`ShareLink` 拿不到是否真的发出,复盘时别当成发送量。
+    static func shareCardTapped(module: Module) {
+        signal("share_card_tapped", ["module": module.rawValue])
+    }
+
+    /// `true`:新录入一个对方(`addTempToRoster()` 成功;修改已有临时对方不记)。
+    /// `false`:在换人 sheet 里点了缺时辰的存档命盘行——每点一次记一次,当「尝试次数」看。
+    static func partnerAdded(hourKnown: Bool) {
+        signal("partner_added", ["hour_known": hourKnown ? "true" : "false"])
     }
 
     /// 唯一出口:参数字典值域由上面各 enum 拼装,自由文本进不来;

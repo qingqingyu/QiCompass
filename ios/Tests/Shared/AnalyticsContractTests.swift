@@ -36,15 +36,17 @@ final class AnalyticsContractTests: XCTestCase {
     }
 
     func test_eventNamesAreSnakeCaseOnly() {
-        // 覆盖全部 12 个事件的字面名(与 Analytics.swift 一一对应;
-        // 改名/新增须同步这里——契约测试的意义就是逼人看一眼)
+        // 覆盖全部 14 个事件的字面名(与 Analytics.swift 一一对应;改名/新增须同步
+        // 这里——契约测试的意义就是逼人看一眼)。2026-12-14 情人节 D6 新增 2 项。
         let eventNames = [
             "onboarding_step_completed", "birth_form_submitted",
             "free_chapters_generated", "paywall_shown",
             "purchase_started", "purchase_succeeded", "purchase_failed",
             "restore_tapped", "daily_fortune_viewed",
             "ask_sent", "ask_trial_exhausted", "language_switched",
+            "share_card_tapped", "partner_added",
         ]
+        XCTAssertEqual(eventNames.count, 14)
         for name in eventNames {
             XCTAssertNotNil(
                 name.range(of: eventNamePattern, options: .regularExpression),
@@ -106,5 +108,35 @@ final class AnalyticsContractTests: XCTestCase {
         Analytics.askSent(paid: false)
         Analytics.askTrialExhausted()
         Analytics.languageSwitched(to: .en)
+        Analytics.shareCardTapped(module: .compat)
+        Analytics.partnerAdded(hourKnown: true)
+        Analytics.partnerAdded(hourKnown: false)
+    }
+
+    // MARK: - 情人节合盘(2026-12-14 D6 新增 2 项)
+
+    /// 两个新事件的参数只有枚举 / 布尔:注入捕获出口,核对事件名与参数键值。
+    func test_valentineEventsCarryOnlyEnumAndBooleanParameters() {
+        var captured: [(name: String, params: [String: String])] = []
+        Analytics.replaceSinkForTesting { name, params in
+            captured.append((name, params))
+        }
+        defer { Analytics.resetSinkForTesting() }
+
+        Analytics.shareCardTapped(module: .compat)
+        Analytics.partnerAdded(hourKnown: true)
+        Analytics.partnerAdded(hourKnown: false)
+
+        XCTAssertEqual(captured.count, 3)
+        XCTAssertEqual(captured[0].name, "share_card_tapped")
+        XCTAssertEqual(captured[0].params, ["module": "compat"])
+        XCTAssertEqual(captured[1].name, "partner_added")
+        XCTAssertEqual(captured[1].params, ["hour_known": "true"])
+        XCTAssertEqual(captured[2].name, "partner_added")
+        XCTAssertEqual(captured[2].params, ["hour_known": "false"])
+        // 两个参数值都已在白名单里(compat / 布尔字面量),不新增值域
+        assertCanonical("compat", "share_card_tapped.module")
+        assertCanonical("true", "partner_added.hour_known")
+        assertCanonical("false", "partner_added.hour_known")
     }
 }
