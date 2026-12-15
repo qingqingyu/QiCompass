@@ -51,7 +51,7 @@ final class PairHourGapTests: XCTestCase {
                 "hepan.paircard.askCta": "發訊息問 TA",
                 "hepan.paircard.askPrompt": "不知道 TA 的時辰？發訊息問 TA",
                 "hepan.paircard.askMessage":
-                    "我在用觀命看我們倆的合盤，還差你的出生時辰。你知道自己幾點出生嗎？不確定可以問問家裡人。",
+                    "我在用觀命看我們兩個的合盤，還差你的出生時辰。你知道自己幾點出生嗎？不確定可以問問家裡人。",
             ],
         ]
         for (localization, values) in expected {
