@@ -141,6 +141,32 @@ struct ChapterContent: Equatable {
         return has(nodes)
     }
 
+    /// 开篇结论句(M0 v9+:`main_axis.headline`,阅读页那句 28pt 的字)。
+    ///
+    /// 判定与阅读页把首节升为开篇**完全同一条**(2026-12-15 收口为单一实现,
+    /// TASK-35 起付费墙的主线桥接也从这里取):首节的首个子节点是 `.headline`,
+    /// 且章内确实含结论句。漏写 headline 的首节不算,照常小标渲染 → nil。
+    var openingHeadline: String? {
+        guard containsHeadline, case .section(_, let children)? = nodes.first,
+              case .headline(let text)? = children.first else { return nil }
+        return text
+    }
+
+    /// 主导十神(M0 v9+ 三栏十神格的第一栏)。阅读页只在三层**全部**识别为
+    /// 十神名时才产出 `.layers`,这里同一规则:产不出 → nil(调用方不显示)。
+    /// 并列最重时 `names` 有多个,由调用方决定怎么连接。
+    var dominantLayer: ChapterLayer? {
+        for node in nodes {
+            guard case .section(_, let children) = node else { continue }
+            for child in children {
+                if case .layers(let layers) = child {
+                    return layers.first
+                }
+            }
+        }
+        return nil
+    }
+
     /// 内容是否「像 JSON」:剥围栏 + 去首尾空白后以 `{` 或 `[` 开头。
     ///
     /// 阅读页散文退回前的最后防线(2026-10-01):parse 失败但内容呈 JSON 形态
@@ -628,6 +654,36 @@ struct ChapterContent: Equatable {
             return nil
         }
         return nil
+    }
+
+    // MARK: - 付费墙「据」行的取数(TASK-35;与渲染共用同一套解析,不另写 JSON 解析)
+
+    /// M0 核心循环的起止(`core_loop.from` / `core_loop.to`,两个十神名,阅读页
+    /// 「核心循环」那行小字的同一来源)。任一缺失 → nil(调用方不显示「据」行)。
+    /// v9 起起止收进据 fold,不再单独成 `.loopFromTo` 节点,所以从原始对象取。
+    static func coreLoopEnds(ofM0 text: String) -> (from: String, to: String)? {
+        guard let root = OrderedJSONParser.parse(OrderedJSONParser.stripCodeFences(text)),
+              case .object(let pairs) = root,
+              let loop = m0Object(pairs, "core_loop"),
+              let from = m0String(loop, "from"),
+              let to = m0String(loop, "to") else { return nil }
+        return (from, to)
+    }
+
+    /// M1 天赋与防御各自第一项的名字(`innate[0].name` / `defensive[0].name`,
+    /// 两个列表的调用处由此知道「据」行写谁)。某一项取不到 → 该项为 nil。
+    static func m1FirstNames(ofM1 text: String) -> (innate: String?, defensive: String?) {
+        guard let root = OrderedJSONParser.parse(OrderedJSONParser.stripCodeFences(text)),
+              case .object(let pairs) = root else { return (nil, nil) }
+        func first(_ key: String) -> String? {
+            for (k, v) in pairs where k == key {
+                guard case .array(let items) = v, case .object(let fields)? = items.first,
+                      let name = m0String(fields, "name") else { return nil }
+                return name
+            }
+            return nil
+        }
+        return (first("innate"), first("defensive"))
     }
 
     /// m0 特化键取值:对象内字符串(非字符串形态返回 nil,交由通用渲染)。

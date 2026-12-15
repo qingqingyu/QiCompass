@@ -1178,6 +1178,57 @@ enum L10n {
         static let signInToRecover = String(localized: "paywall.restore.signInToRecover")
     }
 
+    // MARK: - 付费墙个人化内容(TASK-35,付费墙改版 D1)
+
+    /// 主线桥接与每章「据」行的文案(消费方 `PaywallPersonalLines`)。
+    /// 「交付」行除壹 / 肆 的新句外沿用 `PaywallModule.chapterTeasers`。
+    /// 格式串的 `%@` 一律是**已是用户语言**的内容(模块文本、BaziTerms / BaziTermNotes
+    /// 的显示词、DayMasterRelationPhrase 的方向短语),这里不再做语言判断。
+    enum PaywallPersonal {
+        /// 桥接:M0 结论句。zh: "你的主线:%@";en: "Your through-line: %@"
+        static let bridgeHeadline = String(localized: "paywall.personal.bridge.headline")
+
+        /// 桥接小字。zh: "后面陆章都接着这条主线写";en: "The next six chapters build on it"
+        static let bridgeNote = String(localized: "paywall.personal.bridge.note")
+
+        /// 命盘事实:日主 · 旺衰 · 喜用(en 用 App 现有的「Favored」标签)。
+        static let bridgeFacts = String(localized: "paywall.personal.bridge.facts")
+
+        /// 命盘事实只写两段:从格(喜忌为空)写「日主 · 格局词」,不写「喜」;
+        /// 喜用为空的其它情形写「日主 · 旺衰」。
+        static let bridgeFactsTwoParts = String(localized: "paywall.personal.bridge.facts.twoParts")
+
+        /// 壹 据:M1 天赋与防御各自第一项的名字。
+        static let basisTalentDefense = String(localized: "paywall.personal.basis.talentDefense")
+
+        /// 贰 据:M0 主导十神(「名字 · 短释」)。
+        static let basisDominant = String(localized: "paywall.personal.basis.dominant")
+
+        /// 叁 据:静态,M4 会先问的两件事。
+        static let basisAskHealth = String(localized: "paywall.personal.basis.askHealth")
+
+        /// 肆 据:静态,M5 会先问的两件事。
+        static let basisAskWealth = String(localized: "paywall.personal.basis.askWealth")
+
+        /// 伍 据:M0 核心循环的起止十神。
+        static let basisCoreLoop = String(localized: "paywall.personal.basis.coreLoop")
+
+        /// 壹 交付(新句)。zh: "同一套结构,用好和用坏的两种样子"
+        static let deliveryHighLow = String(localized: "paywall.personal.delivery.highLow")
+
+        /// 肆 交付(新句)。zh: "稳健 / 平衡 / 进取三套做法"
+        static let deliveryWealth = String(localized: "paywall.personal.delivery.wealth")
+
+        /// 合盘 壹 据:五行互补的结论值。
+        static let compatBasisFiveElements = String(localized: "paywall.personal.compat.basis.fiveElements")
+
+        /// 合盘 贰 据:日主关系方向短语。
+        static let compatBasisRelation = String(localized: "paywall.personal.compat.basis.relation")
+
+        /// 合盘 肆 据:快照里的三个年份(起止两年,%lld)。
+        static let compatBasisYears = String(localized: "paywall.personal.compat.basis.years")
+    }
+
     // MARK: - 付费墙时辰未知拦截态(S07,iOS 一期临时态)
 
     /// 付费墙/内容拦截态文案(docs/时辰未知设计决策.md D5/D6)。

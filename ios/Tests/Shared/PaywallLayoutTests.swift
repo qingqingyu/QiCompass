@@ -51,12 +51,41 @@ final class PaywallLayoutTests: XCTestCase {
         try assertMediumDetentNeverClips(module: .compatibility)
     }
 
+    /// 没有个人化内容(宿主没传)的回退形态:清单更矮,同样不能裁切。
+    func test_paywallWithoutPersonalLines_mediumDetentNeverClips() throws {
+        for module in [PaywallModule.deepAnalysis, .compatibility] {
+            let host = try installPaywallInWindow(module: module, personal: nil)
+            defer { host.view.removeFromSuperview() }
+            let ideal = host.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
+            if ideal.height > Self.mediumContentHeight {
+                XCTAssertTrue(Self.containsScrollView(host.view), "回退形态超出 .medium 时也必须可滚动")
+            }
+        }
+    }
+
+    /// 个人化内容让清单更高:必须仍在滚动区里(顶部不会被 sheet 裁掉),且不改变
+    /// 固定底栏的高度(底栏预算用例另测)。
+    func test_personalLinesMakeTheListTallerButStayScrollable() throws {
+        let withPersonal = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
+        defer { withPersonal.view.removeFromSuperview() }
+        let plain = try installPaywallInWindow(module: .deepAnalysis, personal: nil)
+        defer { plain.view.removeFromSuperview() }
+        let size = CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude)
+        let tall = withPersonal.sizeThatFits(in: size).height
+        let short = plain.sizeThatFits(in: size).height
+        XCTAssertGreaterThan(tall, short, "桥接 + 每章多一行「据」应让清单更高")
+        XCTAssertTrue(Self.containsScrollView(withPersonal.view), "带个人化内容的付费墙必须可滚动")
+        XCTAssertGreaterThan(tall - short, 60, "至少多出桥接块与六行「据」")
+    }
+
     // MARK: - 布局诊断快照(视觉证据)
 
     /// 在 .medium 高度约束下渲染深度解析付费墙,快照落盘 + 附到 xcresult。
     /// 布局回归时肉眼核对「壹·命盘」是否可见、内容是否顶部锚定。
     func test_deepAnalysisPaywall_mediumSnapshotForVisualInspection() throws {
-        let host = try installPaywallInWindow(module: .deepAnalysis)
+        let host = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
         defer { host.view.removeFromSuperview() }
 
         let png = try XCTUnwrap(snapshotPng(host.view), "快照渲染失败")
@@ -70,7 +99,8 @@ final class PaywallLayoutTests: XCTestCase {
 
     /// 未登录付费墙**暗色**快照(夜宣纸走查,B 章回分段 2026-09-06)。
     func test_deepAnalysisPaywall_mediumDarkSnapshot() throws {
-        let host = try installPaywallInWindow(module: .deepAnalysis, interfaceStyle: .dark)
+        let host = try installPaywallInWindow(
+            module: .deepAnalysis, interfaceStyle: .dark, personal: Self.personalFixture(for: .deepAnalysis))
         defer { host.view.removeFromSuperview() }
 
         let png = try XCTUnwrap(snapshotPng(host.view), "快照渲染失败")
@@ -85,7 +115,8 @@ final class PaywallLayoutTests: XCTestCase {
     /// 付费墙**全高**快照(走查用:.medium 只露出清单上半段;本快照按内容理想高
     /// 撑满窗口渲染整页,清单全部 + 固定底栏)。
     func test_deepAnalysisPaywall_fullHeightSnapshot() throws {
-        let host = try installPaywallInWindow(module: .deepAnalysis)
+        let host = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
         defer { host.view.removeFromSuperview() }
 
         // 固定窗口(挂载默认 .medium 高)下清单只露出上半段。按 sizeThatFits
@@ -175,7 +206,8 @@ final class PaywallLayoutTests: XCTestCase {
     // MARK: - 实现
 
     private func assertMediumDetentNeverClips(module: PaywallModule) throws {
-        let host = try installPaywallInWindow(module: module)
+        // 带个人化内容(清单最高的形态)验证不裁切
+        let host = try installPaywallInWindow(module: module, personal: Self.personalFixture(for: module))
         defer { host.view.removeFromSuperview() }
 
         let ideal = host.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
@@ -197,13 +229,15 @@ final class PaywallLayoutTests: XCTestCase {
     /// 调用方挂载后按 sizeThatFits 撑高 window(fullHeight 快照)。
     private func installPaywallInWindow(
         module: PaywallModule,
-        interfaceStyle: UIUserInterfaceStyle = .unspecified
+        interfaceStyle: UIUserInterfaceStyle = .unspecified,
+        personal: PaywallPersonalLines? = nil
     ) throws -> UIHostingController<some View> {
         let env = makeEnvironment()
         let viewModel = PaywallViewModel(
             module: module,
             contentHash: "layout-test",
-            purchaseManager: env.purchaseManager
+            purchaseManager: env.purchaseManager,
+            personal: personal
         )
         // 真实的 .medium sheet 顶边在屏幕中段,顶部安全区为 0;测试窗口贴着屏幕顶边,
         // 灵动岛机型的 54pt 安全区会把内容整体往下推(2026-12-15 快照里标题上方多出一大块
@@ -215,6 +249,39 @@ final class PaywallLayoutTests: XCTestCase {
             height: Self.mediumContentHeight,
             interfaceStyle: interfaceStyle
         )
+    }
+
+    /// 带个人化内容的夹具(TASK-35):桥接 + 每章都有「据」行,是清单最高、最该被
+    /// 检查不裁切的形态。按模块各给一份(深度用 M0 结论句桥接;合盘没有桥接)。
+    static func personalFixture(for module: PaywallModule) -> PaywallPersonalLines {
+        if module == .compatibility {
+            let response = CompatibilityResponse(
+                compatibilityHash: "layout-pair", personAChart: nil, personBChart: nil,
+                qualitativeAssessment: QualitativeAssessmentDTO(
+                    fiveElements: "互补佳", dayMasterRelation: "相生",
+                    zodiacMatch: "三合", branchHarmony: "一冲一合"),
+                syncedFortune: (2031...2033).map {
+                    SyncedFortuneDTO(year: $0, personA: "甲", personB: "乙", sync: "同步走强")
+                },
+                calcRuleSnapshot: nil)
+            let pillars = [DualPillarSource(
+                position: L10n.Compatibility.dualDayPillar,
+                ganA: "甲", zhiA: nil, nayinA: nil, ganElementA: "wood", zhiElementA: nil,
+                ganB: "丁", zhiB: nil, nayinB: nil, ganElementB: "fire", zhiElementB: nil)]
+            return PaywallPersonalLines.compat(response: response, pillars: pillars, module: .compatibility)
+        }
+        return PaywallPersonalLines.deep(
+            response: TestCharts.response(contentHash: "layout-personal"),
+            m0: """
+            { "main_axis": { "headline": "压力推着你走，你靠「学规矩、攒资历」接住它。",
+                             "dominant": "七杀", "secondary": "正印", "latent": "伤官" },
+              "core_loop": { "from": "七杀", "to": "正印" } }
+            """,
+            m1: """
+            { "innate": [ { "name": "深度理解与转述" } ],
+              "defensive": [ { "name": "凡事亲力亲为" } ] }
+            """,
+            module: .deepAnalysis)
     }
 
     /// 真实 AppEnvironment(Mock 客户端 + 内存容器)。

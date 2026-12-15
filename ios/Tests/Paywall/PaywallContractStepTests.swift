@@ -37,15 +37,49 @@ final class PaywallContractStepTests: XCTestCase {
     }
 
     func test_chapterTeasers_nonEmpty_andShort() {
-        // 预告行是 caption 单行——空串或超长都会破版式;≤16 字
+        // 静态预告行是 caption 单行——空串或超长都会破版式;≤16 字
         // (2026-11-24 捌章 teaser 换拍板原句:M2 副题/ M6 改写句各 16 字;
         // 2026-12-14 字号 9.5 → 11 后单行约 176pt,仍小于 393 宽屏去掉边距、
-        // 徽章后的约 270pt——阈值随拍板对齐)
+        // 徽章后的约 270pt——阈值随拍板对齐)。TASK-35 起这只管「没有个人化内容」
+        // 的回退形态;有个人化内容时的两行见下一个用例
         for module in [PaywallModule.deepAnalysis, .compatibility] {
             for teaser in module.chapterTeasers {
                 XCTAssertFalse(teaser.isEmpty, "teaser 不得为空")
                 XCTAssertLessThanOrEqual(teaser.count, 16, "teaser 过长:\(teaser)")
             }
+        }
+    }
+
+    /// TASK-35 新口径:每章两行——「交付」行 ≤16 字(caption 单行,同静态预告);
+    /// 「据」行是 12.5pt 浓墨,只约束**模板部分**(用户内容置空后)≤22 字——
+    /// 最长的是 M5 的两问「会先问你两件事:资产 / 收入概况、风险偏好」(22 字,
+    /// 12.5pt 下约 240pt,接近清单列约 270pt 的单行上限;再长就折行,视图用
+    /// fixedSize 兜住不截断)。用户内容(M1 名字 / 十神名 / 核心循环)是已生成内容
+    /// 的原样摘录,长度不由这里定。
+    func test_personalLines_deliveryShort_andBasisTemplateShort() {
+        let chart = TestCharts.response(contentHash: "contract-step")
+        let deep = PaywallPersonalLines.deep(response: chart, m0: nil, m1: nil, module: .deepAnalysis)
+        for chapter in deep.chapters {
+            XCTAssertFalse(chapter.delivery.isEmpty)
+            XCTAssertLessThanOrEqual(chapter.delivery.count, 16, "交付行过长:\(chapter.delivery)")
+        }
+        for chapter in PaywallModule.compatibility.chapterTeasers {
+            XCTAssertLessThanOrEqual(chapter.count, 16)
+        }
+        // 「据」行的模板部分(叁 / 肆 是整句静态文案,没有用户内容)
+        let empty = ""
+        let templates = [
+            String(format: L10n.PaywallPersonal.basisTalentDefense, empty, empty),
+            String(format: L10n.PaywallPersonal.basisDominant, empty),
+            L10n.PaywallPersonal.basisAskHealth,
+            L10n.PaywallPersonal.basisAskWealth,
+            String(format: L10n.PaywallPersonal.basisCoreLoop, empty, empty),
+            String(format: L10n.PaywallPersonal.compatBasisFiveElements, empty),
+            String(format: L10n.PaywallPersonal.compatBasisRelation, empty),
+            String(format: L10n.PaywallPersonal.compatBasisYears, 0, 0),
+        ]
+        for template in templates {
+            XCTAssertLessThanOrEqual(template.count, 22, "据行的模板部分过长:\(template)")
         }
     }
 

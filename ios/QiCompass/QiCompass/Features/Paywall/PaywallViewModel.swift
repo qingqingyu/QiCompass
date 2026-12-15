@@ -172,6 +172,10 @@ final class PaywallViewModel {
     var productState: ProductState = .loading
 
     let module: PaywallModule
+    /// 个人化内容(TASK-35,付费墙改版 D1 = A+B):主线桥接 + 每章的「据 / 交付」。
+    /// 由宿主在弹出付费墙前用 `PaywallPersonalLines` 算好传入;nil(测试 / 拿不到
+    /// 命盘或模块文本)→ 付费墙退回静态预告行,行为与改版前一致。
+    let personal: PaywallPersonalLines?
     private let contentHash: String
     private let purchaseManager: PurchaseManager
 
@@ -211,10 +215,12 @@ final class PaywallViewModel {
         purchaseManager: PurchaseManager,
         hourUnknownGate: HourUnknownGate = .hourKnown,
         hourUnknownSilenced: Bool = false,
+        personal: PaywallPersonalLines? = nil,
         onAddHour: (() -> Void)? = nil,
         onPurchaseSuccess: (() -> Void)? = nil
     ) {
         self.module = module
+        self.personal = personal
         self.contentHash = contentHash
         self.purchaseManager = purchaseManager
         self.hourUnknownGate = hourUnknownGate

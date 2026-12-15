@@ -3183,6 +3183,48 @@ final class CompatibilityViewModel {
         }
     }
 
+    /// TASK-35:合盘付费墙的个人化内容(两人的确定性评估:五行互补结论、日主关系
+    /// 方向、快照里实际的三个年份)。日柱行派生不出(快照缺失 / 解码失败)→ 传 nil,
+    /// `PaywallPersonalLines.compat` 按该类型已有的回退规则用后端标签;非 detail 态 → nil
+    /// (付费墙退回静态预告行)。供 `CompatibilityView` 弹付费墙时取;View 不直访 store。
+    func paywallPersonalLines() -> PaywallPersonalLines? {
+        guard case .detail(let summary, let response, _) = state else { return nil }
+        // 拿不到双盘源 → 日主关系按后端标签显示(评估值与年份仍来自 response)
+        let fallback = PaywallPersonalLines.compat(
+            response: response, pillars: nil, module: .compatibility)
+        guard let aSnapshot = archivedCharts[safe: selectedChartAIndex]?.snapshot else {
+            AppLogger.app.warning(
+                "op=compatibility.paywallPersonal self_snapshot_missing — 日主关系按后端标签显示"
+            )
+            return fallback
+        }
+        let bSnapshot: ChartSnapshot?
+        do {
+            bSnapshot = try chartStore.get(contentHash: summary.personBHash)
+        } catch {
+            AppLogger.persistence.error(
+                "op=compatibility.paywallPersonal partner_lookup_failed error=\(String(describing: error), privacy: .public) — 日主关系按后端标签显示"
+            )
+            return fallback
+        }
+        guard let bSnapshot else {
+            AppLogger.app.warning(
+                "op=compatibility.paywallPersonal partner_snapshot_missing — 日主关系按后端标签显示"
+            )
+            return fallback
+        }
+        do {
+            let pillars = try makeDualPillars(chartASnapshot: aSnapshot, chartBSnapshot: bSnapshot)
+            return PaywallPersonalLines.compat(
+                response: response, pillars: pillars, module: .compatibility)
+        } catch {
+            AppLogger.persistence.error(
+                "op=compatibility.paywallPersonal dual_pillars_failed error=\(String(describing: error), privacy: .public) — 日主关系按后端标签显示"
+            )
+            return fallback
+        }
+    }
+
     /// 供结果页构造双盘对比;View 不直接访问 ChartSnapshotStore。
     func makeDualPillars(
         chartASnapshot: ChartSnapshot,

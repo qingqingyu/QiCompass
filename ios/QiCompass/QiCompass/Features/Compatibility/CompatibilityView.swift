@@ -59,6 +59,9 @@ struct CompatibilityView: View {
                             // S07:任一方无时辰 → 付费墙拦截态(判据 = 双方存档 payload;
                             // 拦截对正常进不了 detail,此处与 VM 阶段 2 守卫同源防御)
                             hourUnknownGate: vm?.currentDetailHourUnknownGate ?? .hourKnown,
+                            // TASK-35:两人的确定性评估(五行互补结论 / 日主关系方向 /
+                            // 快照里实际的三个年份);拿不到 → 退回静态预告行
+                            personal: vm?.paywallPersonalLines(),
                             onPurchaseSuccess: {
                                 // 购买 / 恢复成功 → 立即重新调该对的解读(决策 D4 按对绑定);
                                 // 走引擎规则成门入口(2026-10-07 review):规则重算等待期

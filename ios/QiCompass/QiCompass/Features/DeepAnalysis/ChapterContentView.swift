@@ -35,19 +35,13 @@ struct ChapterContentView: View {
                     node: node,
                     depth: 0,
                     chapterHasHeadline: content.containsHeadline,
-                    isOpening: index == 0 && content.containsHeadline
-                        && Self.opensWithHeadline(node))
+                    // 开篇判定 = `ChapterContent.openingHeadline`(2026-12-15 收口为
+                    // 单一实现:首节以结论句开头且章内含结论句);付费墙的主线桥接
+                    // 从同一处取那句话,两处不会读到不同的结论
+                    isOpening: index == 0 && content.openingHeadline != nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// 节点是否为「以结论句开头的小节」(开篇判定用:首节须真有结论句,
-    /// 漏写 headline 的首节不升开篇,照常小标渲染)。
-    static func opensWithHeadline(_ node: ChapterNode) -> Bool {
-        guard case .section(_, let children) = node,
-              case .headline? = children.first else { return false }
-        return true
     }
 }
 

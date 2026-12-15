@@ -197,10 +197,8 @@ struct ChapterReadingView: View {
     /// (墨圆/水印)」)垫底,不参与布局、读屏隐藏。
     private func chapterBody(text: String) -> some View {
         let content = ChapterContent.parse(text, for: module)
-        let opensWithHeadline = content.map { parsed in
-            parsed.containsHeadline
-                && parsed.nodes.first.map(ChapterContentView.opensWithHeadline) == true
-        } ?? false
+        // 开篇判定走 ChapterContent.openingHeadline(与 ChapterContentView 同一条)
+        let opensWithHeadline = content?.openingHeadline != nil
         return VStack(alignment: .leading, spacing: 0) {
             if !opensWithHeadline {
                 HStack(spacing: 10) {

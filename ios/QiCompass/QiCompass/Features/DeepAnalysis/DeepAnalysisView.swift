@@ -87,6 +87,14 @@ struct DeepAnalysisView: View {
                             hourUnknownGate: response.hourUnknownGate,
                             // S10:静默态 → 墙内拦截文案降中性
                             hourUnknownSilenced: response.isHourSilenced,
+                            // TASK-35:每章露出已有的个人内容(M0 结论句 / 命盘事实 +
+                            // 该章 prompt 真正用到的 M0 / M1 字段)。模块文本是用户当前
+                            // 语言的(切语言后 VM 已翻译),直接用
+                            personal: PaywallPersonalLines.deep(
+                                response: response,
+                                m0: Self.moduleText(vm.moduleStates[.m0]),
+                                m1: Self.moduleText(vm.moduleStates[.m1]),
+                                module: .deepAnalysis),
                             // D7 触点 3:关付费墙 → 开补时辰 sheet
                             onAddHour: {
                                 showPaywall = false
@@ -264,6 +272,13 @@ struct DeepAnalysisView: View {
     }
 
     // MARK: - S10 补时辰(装配 + 关闭刷新)
+
+    /// 已落定模块的文本(`.ok` 里的 text);其余状态(未生成 / 失败 / 锁定)→ nil。
+    /// TASK-35:付费墙的主线桥接与「据」行只用**已生成**的免费章内容。
+    private static func moduleText(_ state: ModuleState?) -> String? {
+        if case .ok(let text, _)? = state { return text }
+        return nil
+    }
 
     /// 打开补时辰 sheet(装配失败显式 alert,不静默不开)。
     @MainActor

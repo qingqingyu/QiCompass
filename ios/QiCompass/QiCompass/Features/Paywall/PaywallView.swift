@@ -148,17 +148,40 @@ struct PaywallView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, BaziTheme.Spacing.xs)
 
-            // 章节清单:大写数字徽(锁定虚线圆)+ 章名 + 静态预告行
-            // (2026-09-27 review:只有标题没信息量)+ dashed hairline 分隔
+            // 主线桥接(TASK-35,付费墙改版 D1):M0 的结论句,或命盘事实一行——
+            // 让用户在买之前就看到「这本书是接着我的主线写的」。上下 hairline 分隔,
+            // 无卡片底、不用朱红(DESIGN.md:卡片让位 hairline)
+            if let bridge = viewModel.personal?.bridge {
+                bridgeBlock(bridge)
+            }
+
+            // 章节清单:大写数字徽(锁定虚线圆)+ 章名 + 两行(TASK-35):
+            // 「据」= 这一章真正会用到的个人内容(12.5pt 浓墨,是主角);
+            // 「交付」= 这一章会给出什么(11pt 灰墨,沿用静态预告)。
+            // 没有个人化内容(宿主没传)→ 退回只有静态预告一行。dashed hairline 分隔
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(viewModel.module.paidChapters.enumerated()), id: \.element) { idx, chapter in
+                    let personal = viewModel.personal.flatMap {
+                        $0.chapters.indices.contains(idx) ? $0.chapters[idx] : nil
+                    }
                     HStack(spacing: 12) {
                         NumeralBadge(index: idx + 1, locked: true, size: 28)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(chapter)
                                 .font(BaziFont.body(size: 14))
                                 .foregroundStyle(BaziTheme.ink)
-                            if idx < viewModel.module.chapterTeasers.count {
+                            if let personal {
+                                if let basis = personal.basis {
+                                    Text(basis)
+                                        .font(BaziFont.body(size: 12.5))
+                                        .foregroundStyle(BaziTheme.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Text(personal.delivery)
+                                    .font(BaziFont.caption(size: 11))
+                                    .foregroundStyle(BaziTheme.inkMuted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else if idx < viewModel.module.chapterTeasers.count {
                                 // 2026-12-14:价格块退役后预告行 9.5 → 11、淡灰 → 灰墨(原约 2:1 太淡)
                                 Text(viewModel.module.chapterTeasers[idx])
                                     .font(BaziFont.caption(size: 11))
@@ -176,6 +199,36 @@ struct PaywallView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// 主线桥接块:结论句宋体 15pt 浓墨 + 一行小字(「后面陆章都接着这条主线写」);
+    /// 命盘事实形态只有一行 15pt 浓墨。字号固定(不跟系统字号)。
+    private func bridgeBlock(_ bridge: PaywallBridge) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch bridge {
+            case .headline(let text):
+                Text(text)
+                    .font(BaziFont.body(size: 15))
+                    .foregroundStyle(BaziTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(L10n.PaywallPersonal.bridgeNote)
+                    .font(BaziFont.caption(size: 11))
+                    .foregroundStyle(BaziTheme.inkMuted)
+            case .chartFacts(let text):
+                Text(text)
+                    .font(BaziFont.body(size: 15))
+                    .foregroundStyle(BaziTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, BaziTheme.Spacing.md)
+        .overlay(alignment: .top) {
+            Rectangle().fill(BaziTheme.hairline).frame(height: 1)
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(BaziTheme.hairline).frame(height: 1)
         }
     }
 }
