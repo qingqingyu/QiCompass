@@ -32,7 +32,7 @@ final class PairShareCardContentTests: XCTestCase {
         "能不能在一起", "男友", "女友", "命中注定",
     ]
 
-    /// 固定时区日历:时令表边界用例按本地日历日构造。
+    /// 固定时区(Asia/Shanghai)日历:时令表边界用例按该时区的公历日构造(落款判定只取时区)。
     private nonisolated static let shanghaiCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
