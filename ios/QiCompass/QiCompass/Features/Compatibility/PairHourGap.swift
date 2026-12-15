@@ -10,8 +10,9 @@ import SwiftUI
 /// - 临时对方:表单必须填时刻,不存在缺时辰,不涉及(36.2b 等用户确认)。
 ///
 /// 「两边都有」叫 `bothKnown` 而不是 `none`(TASK-38.11):消费方 `AddHourSheet.hourGap`
-/// 是 `PairHourGap?`,写 `hourGap == .none` 比较的是可选值的 nil 而不是这个 case,
-/// 编译器只给警告——枚举里不再有叫 `none` 的成员,这种写法直接编译不过。
+/// 是 `PairHourGap?`,在它上面写 `hourGap == .none` 比较的是可选值的 nil,不是这个 case。
+/// 改名后枚举里不再有叫 `none` 的成员,没人会用 `== .none` 表达「两边都有」;
+/// 注意这**不**等于编译器拦住了 `Optional == .none`(那仍是合法写法,语义就是 nil)。
 enum PairHourGap: Equatable {
     /// 两边都有时辰。
     case bothKnown
