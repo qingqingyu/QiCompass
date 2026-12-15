@@ -124,10 +124,17 @@ final class PaywallLayoutTests: XCTestCase {
             )
             defer { host.view.removeFromSuperview() }
 
+            // 量底栏**内容**的高度,要扣掉测试窗口的安全区:在窗口里的 hosting controller
+            // `sizeThatFits` 会把安全区算进去(灵动岛机型顶部 54pt)。真实付费墙的底栏走
+            // `safeAreaInset(edge: .bottom)`,内容高度不含安全区。2026-12-15 实测:扣掉前
+            // 212.7pt 误报超预算,扣掉后 158.7pt;逐块之和 47.3 + 12.7 + 26.3 + 28.3 + 行距
+            // 24 + 上下内边距 20 = 158.7,对得上,中文没有任何一行折行
             let ideal = host.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
+            let safeArea = host.view.safeAreaInsets
+            let contentHeight = ideal.height - safeArea.top - safeArea.bottom
             XCTAssertLessThanOrEqual(
-                ideal.height, Self.footerHeightBudget,
-                "\(module.title) 固定底栏 \(Int(ideal.height))pt 超出预算 \(Int(Self.footerHeightBudget))pt,"
+                contentHeight, Self.footerHeightBudget,
+                "\(module.title) 固定底栏 \(Int(contentHeight))pt 超出预算 \(Int(Self.footerHeightBudget))pt,"
                     + ".medium 下上方章节清单会被挤没"
             )
         }
@@ -198,8 +205,13 @@ final class PaywallLayoutTests: XCTestCase {
             contentHash: "layout-test",
             purchaseManager: env.purchaseManager
         )
+        // 真实的 .medium sheet 顶边在屏幕中段,顶部安全区为 0;测试窗口贴着屏幕顶边,
+        // 灵动岛机型的 54pt 安全区会把内容整体往下推(2026-12-15 快照里标题上方多出一大块
+        // 空白),这里忽略顶部安全区,让快照与真机一致
         return mountInWindow(
-            rootView: PaywallView(viewModel: viewModel).environmentObject(env),
+            rootView: PaywallView(viewModel: viewModel)
+                .environmentObject(env)
+                .ignoresSafeArea(edges: .top),
             height: Self.mediumContentHeight,
             interfaceStyle: interfaceStyle
         )
@@ -240,6 +252,9 @@ final class PaywallLayoutTests: XCTestCase {
     }
 
     private func snapshotPng(_ view: UIView) -> Data? {
+        // 「解」印是落印动效:初始透明,0.15 / 0.45 秒后才出现(SealStamp)。挂载后立刻截图
+        // 拍不到印(2026-12-15 的四张快照都缺印);先让主循环转 1 秒等动效落定再截
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         let renderer = UIGraphicsImageRenderer(bounds: view.bounds)
         return renderer.image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
