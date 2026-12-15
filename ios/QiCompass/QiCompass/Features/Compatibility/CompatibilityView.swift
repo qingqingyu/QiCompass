@@ -16,6 +16,11 @@ struct CompatibilityView: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var vm: CompatibilityViewModel?
     @State private var showPaywall = false
+    /// 付费墙的个人化内容(TASK-38.10):`onShowPaywall` 在 `showPaywall = true` **之前**
+    /// 算好存这里,sheet 闭包只读(原先在闭包里现算,父视图每刷新一次就把评估重算
+    /// 一遍并重打日志,而 `PaywallView` 只认第一次的 VM)。nil = 非 detail 态
+    /// (`paywallPersonalLines()` 自己返回 nil),付费墙退回静态预告行。
+    @State private var paywallPersonal: PaywallPersonalLines?
     /// 与 DailyFortuneView 同因:onboarding 覆盖层下 .task 在建盘前就跑过
     /// (0 存档 → .empty 错误引导);onboarding 完成时 flag 翻 true 重查存档(2026-08-16 修)。
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
@@ -60,8 +65,9 @@ struct CompatibilityView: View {
                             // 拦截对正常进不了 detail,此处与 VM 阶段 2 守卫同源防御)
                             hourUnknownGate: vm?.currentDetailHourUnknownGate ?? .hourKnown,
                             // TASK-35:两人的确定性评估(五行互补结论 / 日主关系方向 /
-                            // 快照里实际的三个年份);拿不到 → 退回静态预告行
-                            personal: vm?.paywallPersonalLines(),
+                            // 快照里实际的三个年份);拿不到 → 退回静态预告行。
+                            // TASK-38.10:值在 onShowPaywall 里算好,这里只读
+                            personal: paywallPersonal,
                             onPurchaseSuccess: {
                                 // 购买 / 恢复成功 → 立即重新调该对的解读(决策 D4 按对绑定);
                                 // 走引擎规则成门入口(2026-10-07 review):规则重算等待期
@@ -310,7 +316,12 @@ struct CompatibilityView: View {
                             // STALE_SOURCE 降级链失败后的重试透传豁免,不转嫁配额;
                             // 正常路径 lastAttemptQuotaExempt=false 行为不变
                             onGenerateInterpret: { vm.retryInterpretation() },
-                            onShowPaywall: { showPaywall = true }
+                            // TASK-38.10:先算后开(同一个事务里两次 @State 写入,
+                            // sheet 内容在 body 重算时才求值,读到的已是新值)
+                            onShowPaywall: {
+                                paywallPersonal = vm.paywallPersonalLines()
+                                showPaywall = true
+                            }
                         )
                         // S4 换人动效:内容因对方变化(compatibilityHash 变)重建时
                         // ink-in(opacity 0→1 + blur 7→0);同对 interpretState 变化
