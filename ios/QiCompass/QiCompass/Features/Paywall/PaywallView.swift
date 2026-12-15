@@ -73,10 +73,13 @@ struct PaywallView: View {
             }
             // 恢复没找到 → 在提示里登录 → 换到自家账号后自动再恢复一次:登录态的
             // 恢复会先从服务端同步权益,别的设备用同一账号买过的就能取回
+            // 已买成(.success)就不再自动恢复:顺序「恢复没找到 → 改点按钮买成 → 面板里
+            // 登录」时 restoreState 仍停在 .nothingFound,不拦会再恢复一次,命中 .restored
+            // 就把面板关掉(D4 要求登录后留在原地显示「已绑定」)并重复触发 onPurchaseSuccess
             .onChange(of: env.accountManager.exchangeState) { _, newState in
-                if newState == .done, viewModel.restoreState == .nothingFound {
-                    Task { await viewModel.restore() }
-                }
+                guard newState == .done, viewModel.restoreState == .nothingFound,
+                      viewModel.state != .success else { return }
+                Task { await viewModel.restore() }
             }
     }
 
@@ -231,6 +234,8 @@ struct PaywallUnlockedPanel: View {
                     .foregroundStyle(BaziTheme.inkMuted)
                     .padding(.vertical, 8)
                     .padding(.horizontal, 16)
+                    // 可点区域 ≥44pt(HIG 最小点按目标);文字位置不变,只向外扩
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
         }

@@ -1,6 +1,6 @@
 # 付费墙改版计划(深度命书 / 合盘 / 问事次数包)
 
-> 日期:2026-12-14 · 状态:**已拍板**(2026-12-14,D1–D5 均按建议,见第 3 节);**P0 + P1 代码已写,未编译**(见第 9 节);P2 未开工
+> 日期:2026-12-14 · 状态:**已拍板**(2026-12-14,D1–D5 均按建议,见第 3 节);**P0 + P1 已在 Mac 上编译、全量测试通过、快照复核**(2026-12-15,见第 9 节;真机走查待做,见 §9.2);P2 未开工
 > 后续实施:编译与走查 → `docs/tasks/TASK-34-paywall-build-verify.md`;P2 个人化内容与隐私政策链接 → `docs/tasks/TASK-35-paywall-personal-lines.md`(索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)
 > 起因:外部对深度命书付费墙真机截图的 5 条意见 + 「上线了吗」一问(截图存 `docs/design-ref/paywall/2026-12-14-真机截图.png`)
 > 关联:`ios/QiCompass/QiCompass/Features/Paywall/PaywallView.swift` / `PaywallViewModel.swift` / `AskPaywallView.swift`、`MONETIZATION.md` §修改出生信息(2026-12-13 改绑拍板)、`docs/tasks/TASK-32-decision-followups.done.md`、`DESIGN.md`、`docs/情人节合盘-plan.md`
@@ -150,7 +150,7 @@
 
 ## 9. 实施记录(2026-12-14,P0 + P1)
 
-代码在 `claude/adoring-keller-ou9f1n`,**还没编译过**(这个环境没有 Xcode),第 7 节「Mac 上」那一条全部待做。
+代码在 `claude/adoring-keller-ou9f1n`,写的时候没有 Xcode、未编译;2026-12-15 已在 Mac 上编译并跑通全量测试(见 §9.1),第 7 节「Mac 上」那条只剩真机走查(§9.2)。
 
 **按计划做了的**
 - P0:`paywall.binding.notice` 三语改成「一次买断,不含订阅 · 出生信息填错可免费更正一次」,放进按钮下小字(与「买断制」合成一行)。
@@ -175,8 +175,8 @@
 
 ### 9.1 Mac 编译与快照(TASK-34,2026-12-15)
 
-- **编译通过**;`QiCompassTests` 1006 条全绿(基线 1007,本次净减 1,与预期一致);`python3 tools/check.py` 全 PASS / MANUAL。
-- **修了一处测试误报,没有动设计**:`PaywallLayoutTests.test_purchaseFooter_fitsMediumDetent_budget` 报固定底栏 212.7pt 超出 200pt 预算。逐块量下来是量法的问题——测试把底栏单独挂在贴着屏幕顶边的窗口上,灵动岛机型 54pt 的顶部安全区被算进了高度;真实付费墙的底栏走 `safeAreaInset(edge: .bottom)`,内容高度不含安全区。扣掉后中文底栏 **158.7pt**(按钮 47.3 + 买断小字 12.7 + 恢复购买 26.3 + 条款两行 28.3 + 行距 24 + 上下内边距 20),没有一行折行,和第 4 节估的「中文约 160pt」一致。**200pt 上限没动**,只把量法改成扣掉安全区。英文底栏没在 Mac 上量(测试环境是简中),真机走查时看。
+- **编译通过**;`QiCompassTests` 1006 条全绿(基线 1007,本次净减 1,与「删 8 加 7」一致;任务书写的「基线 990 / 预期 989」是按 CLAUDE.md 的旧数字估的,main 合入 TASK-33 等之后实际基线已是 1007);`python3 tools/check.py` 全 PASS / MANUAL。
+- **修了一处测试误报,没有动设计**:`PaywallLayoutTests.test_purchaseFooter_fitsMediumDetentBudget` 报固定底栏 212.7pt 超出 200pt 预算。逐块量下来是量法的问题——测试把底栏单独挂在贴着屏幕顶边的窗口上,灵动岛机型 54pt 的顶部安全区被算进了高度;真实付费墙的底栏走 `safeAreaInset(edge: .bottom)`,内容高度不含安全区。扣掉后中文底栏 **158.7pt**(按钮 47.3 + 买断小字 12.7 + 恢复购买 26.3 + 条款两行 28.3 + 行距 24 + 上下内边距 20),没有一行折行,和第 4 节估的「中文约 160pt」一致。**200pt 上限没动**,只把量法改成扣掉安全区。英文底栏没在 Mac 上量(测试环境是简中),真机走查时看。
 - **快照 harness 修了两处,让快照与真机一致**(此前四张快照都缺「解」印、标题上方多一大块空白):`SealStamp` 是落印动效、初始透明 0.15 / 0.45 秒后才出现,截图前先等 1 秒;测试窗口忽略顶部安全区(真实 .medium sheet 顶边在屏幕中段,顶部安全区为 0)。
 - **快照**(简中,iPhone 16 Pro Max 逻辑宽 393pt,`docs/design-ref/paywall/`):
   - `2026-12-15-快照-深度-medium.png`:.medium 高度下「解」印 + 标题 + 副题 +「壹」「贰」完整可见,「叁」露出上半行;按钮固定底部。
