@@ -206,10 +206,10 @@
 ### 9.3 P2 实施记录(TASK-35,2026-12-15)
 
 - **35.1 深度付费墙**:新增 `Features/Paywall/PaywallPersonalLines.swift`(纯函数,不碰 SwiftData、不发请求)。主线桥接取 M0 结论句——判定与阅读页把首节升为开篇**同一条**(收口为 `ChapterContent.openingHeadline`,阅读页两处与付费墙共用),没有结论句退回命盘事实「日主 甲木 · 偏弱 · 喜 水 木」,从格只写日主与格局词。每章两行:「据」只取该章 prompt 实际用到的输入(M1 `innate` / `defensive` 首项名、M0 主导十神 + `BaziTermNotes` 短释、M0 `core_loop.from / to`;叁 / 肆 是静态的两问;陆 没有买前可用的个人内容,只写交付),「交付」壹 / 肆 换新句,其余沿用静态预告。宿主 `DeepAnalysisView` 弹付费墙时把 `moduleStates[.m0] / [.m1]` 已落定的文本传进去。
-- **35.2 合盘付费墙**:`CompatibilityViewModel.paywallPersonalLines()`——五行互补结论值、日主关系方向短语(复用 `DayMasterRelationPhrase`,一致性守卫没过或快照读不出就回后端标签)、快照里实际的起止两年;财运合拍不显示「据」。合盘不做主线桥接。
+- **35.2 合盘付费墙**:`CompatibilityViewModel.paywallPersonalLines()`——五行互补结论值、日主关系方向短语(复用 `DayMasterRelationPhrase`,一致性守卫没过或快照读不出就回后端标签)、快照里实际的起止两年(文案写死「三年」,所以只在快照恰好三年时显示);财运合拍不显示「据」。合盘不做主线桥接。
 - **版式**:`DESIGN.md` Decisions Log 2026-12-15。「据」行 12.5pt 浓墨、「交付」行 11pt 灰墨、桥接 15pt 浓墨 + 11pt 灰墨小字,上下 hairline;无卡片底、无朱红;字号固定。快照 `docs/design-ref/paywall/2026-12-15-快照-P2-深度-{全高,medium,medium-暗色}-个人化.png`:.medium 下「解」印 + 标题 + 两行的主线结论句 + 小字完整可见,第一章从「高配 vs 低配」起露出。
 - **35.3(锁章优先)**:任务书列为可选、赶时间可以不做——**没做**。`PaywallViewModel` 没有 `focusChapter`,清单顺序固定。
 - **35.4(隐私政策链接)**:等官网 `/privacy` 上线,本次不加、不放占位链接。
-- **测试**:`PaywallPersonalLinesTests` 23 条(M0 + M1 都有 / 只有 M0 / 只有 M1 / 都没有、从格、三层识别不全、core_loop 缺端点、M0 解析失败、输出里没有付费章才有的字段 / 五行计数 / 否定句式、三语词条、合盘四个五行值 × 三类日主关系 × 年份取自快照)。`PaywallContractStepTests` 的「预告 ≤16 字」改为新口径:交付行 ≤16 字;「据」行只约束模板部分 ≤22 字(最长是 M5 的两问)。`PaywallLayoutTests` 快照换成带个人化内容的版本,并加两条(回退形态也不裁切;个人化内容让清单更高但仍可滚动)。全量 `QiCompassTests` 1029 条全绿(1006 + 23)。
+- **测试**:`PaywallPersonalLinesTests` 23 条(M0 + M1 都有 / 只有 M0 / 只有 M1 / 都没有、从格、三层识别不全、`dominant` 键缺失时不把次要当主导、core_loop 缺端点、M0 解析失败、输出里没有付费章才有的字段 / 五行计数 / 否定句式、三语词条 + 三语占位符一致、合盘四个五行值 × 三类日主关系 × 年份取自快照且恰好三年、合盘宿主 `paywallPersonalLines()` 按 detail 态与 B 盘在否分流)。`PaywallContractStepTests` 的「预告 ≤16 字」改为新口径:交付行 ≤16 字;「据」行只约束模板部分 ≤22 字(最长是 M5 的两问)。`PaywallLayoutTests` 快照换成带个人化内容的版本,并加两条(回退形态也不裁切;个人化内容让清单更高但仍可滚动)。全量 `QiCompassTests` 1032 条全绿(提交时 1029 + 双 review 新增 3)。
 - **没做 / 待用户**:三语真实命盘走查(任务书验收第 3 条)——代码只过了单测与简中快照,英文与繁中下的折行、真实 M0 结论句(可能很长)在 15pt 下的样子,要在真机上看。一个已知取舍:M5 的「据」行模板部分 22 字,12.5pt 下约 240pt,接近清单列的单行上限,窄屏或大字号下会折成两行(视图用 `fixedSize` 兜住不截断)。
 

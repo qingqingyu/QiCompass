@@ -3188,26 +3188,19 @@ final class CompatibilityViewModel {
     /// `PaywallPersonalLines.compat` 按该类型已有的回退规则用后端标签;非 detail 态 → nil
     /// (付费墙退回静态预告行)。供 `CompatibilityView` 弹付费墙时取;View 不直访 store。
     func paywallPersonalLines() -> PaywallPersonalLines? {
-        guard case .detail(let summary, let response, _) = state else { return nil }
+        guard case .detail(_, let response, _) = state else { return nil }
         // 拿不到双盘源 → 日主关系按后端标签显示(评估值与年份仍来自 response)
         let fallback = PaywallPersonalLines.compat(
             response: response, pillars: nil, module: .compatibility)
-        guard let aSnapshot = archivedCharts[safe: selectedChartAIndex]?.snapshot else {
+        guard let aSnapshot = currentDetailASnapshot else {
             AppLogger.app.warning(
                 "op=compatibility.paywallPersonal self_snapshot_missing — 日主关系按后端标签显示"
             )
             return fallback
         }
-        let bSnapshot: ChartSnapshot?
-        do {
-            bSnapshot = try chartStore.get(contentHash: summary.personBHash)
-        } catch {
-            AppLogger.persistence.error(
-                "op=compatibility.paywallPersonal partner_lookup_failed error=\(String(describing: error), privacy: .public) — 日主关系按后端标签显示"
-            )
-            return fallback
-        }
-        guard let bSnapshot else {
+        // B 盘走既有查询:`currentDetailBSnapshot` 自己记 fetch 失败(error 级),
+        // 这里只补「查到但缺失」的留痕
+        guard let bSnapshot = currentDetailBSnapshot else {
             AppLogger.app.warning(
                 "op=compatibility.paywallPersonal partner_snapshot_missing — 日主关系按后端标签显示"
             )

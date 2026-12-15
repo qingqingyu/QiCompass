@@ -13006,13 +13006,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的主线:%@"
+            "value" : "你的主线：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的主線:%@"
+            "value" : "你的主線：%@"
           }
         }
       }
@@ -13144,13 +13144,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会先问你两件事:年龄、眼下最困扰的事"
+            "value" : "会先问你两件事：年龄、眼下最困扰的事"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "會先問你兩件事:年齡、眼下最困擾的事"
+            "value" : "會先問你兩件事：年齡、眼下最困擾的事"
           }
         }
       }
@@ -13167,13 +13167,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会先问你两件事:资产 / 收入概况、风险偏好"
+            "value" : "会先问你两件事：资产 / 收入概况、风险偏好"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "會先問你兩件事:資產 / 收入概況、風險偏好"
+            "value" : "會先問你兩件事：資產 / 收入概況、風險偏好"
           }
         }
       }
@@ -13213,13 +13213,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同一套结构,用好和用坏的两种样子"
+            "value" : "同一套结构，用好和用坏的两种样子"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同一套結構,用好和用壞的兩種樣子"
+            "value" : "同一套結構，用好和用壞的兩種樣子"
           }
         }
       }
@@ -13259,13 +13259,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "据 · 五行互补:%@"
+            "value" : "据 · 五行互补：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "據 · 五行互補:%@"
+            "value" : "據 · 五行互補：%@"
           }
         }
       }

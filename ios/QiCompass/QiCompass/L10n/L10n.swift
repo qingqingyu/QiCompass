@@ -1185,7 +1185,7 @@ enum L10n {
     /// 格式串的 `%@` 一律是**已是用户语言**的内容(模块文本、BaziTerms / BaziTermNotes
     /// 的显示词、DayMasterRelationPhrase 的方向短语),这里不再做语言判断。
     enum PaywallPersonal {
-        /// 桥接:M0 结论句。zh: "你的主线:%@";en: "Your through-line: %@"
+        /// 桥接:M0 结论句。zh: "你的主线：%@";en: "Your through-line: %@"
         static let bridgeHeadline = String(localized: "paywall.personal.bridge.headline")
 
         /// 桥接小字。zh: "后面陆章都接着这条主线写";en: "The next six chapters build on it"
@@ -1213,7 +1213,7 @@ enum L10n {
         /// 伍 据:M0 核心循环的起止十神。
         static let basisCoreLoop = String(localized: "paywall.personal.basis.coreLoop")
 
-        /// 壹 交付(新句)。zh: "同一套结构,用好和用坏的两种样子"
+        /// 壹 交付(新句)。zh: "同一套结构，用好和用坏的两种样子"
         static let deliveryHighLow = String(localized: "paywall.personal.delivery.highLow")
 
         /// 肆 交付(新句)。zh: "稳健 / 平衡 / 进取三套做法"

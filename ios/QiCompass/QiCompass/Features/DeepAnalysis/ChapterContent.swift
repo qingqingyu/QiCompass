@@ -152,15 +152,18 @@ struct ChapterContent: Equatable {
         return text
     }
 
-    /// 主导十神(M0 v9+ 三栏十神格的第一栏)。阅读页只在三层**全部**识别为
-    /// 十神名时才产出 `.layers`,这里同一规则:产不出 → nil(调用方不显示)。
+    /// 主导十神(M0 v9+ 三栏十神格里层名为「主导」的那一栏)。阅读页只在三层
+    /// **全部**识别为十神名时才产出 `.layers`,这里同一规则:产不出 → nil
+    /// (调用方不显示)。按 `role` 取而不是取第一栏——`dominant` 键缺失而次要 /
+    /// 潜伏各自成栏时格仍会产出,此时第一栏是次要,不能当主导写进付费墙。
     /// 并列最重时 `names` 有多个,由调用方决定怎么连接。
     var dominantLayer: ChapterLayer? {
+        let dominantRole = Self.label("dominant")
         for node in nodes {
             guard case .section(_, let children) = node else { continue }
             for child in children {
                 if case .layers(let layers) = child {
-                    return layers.first
+                    return layers.first { $0.role == dominantRole }
                 }
             }
         }
@@ -672,7 +675,7 @@ struct ChapterContent: Equatable {
 
     /// M1 天赋与防御各自第一项的名字(`innate[0].name` / `defensive[0].name`,
     /// 两个列表的调用处由此知道「据」行写谁)。某一项取不到 → 该项为 nil。
-    static func m1FirstNames(ofM1 text: String) -> (innate: String?, defensive: String?) {
+    static func m1FirstNames(of text: String) -> (innate: String?, defensive: String?) {
         guard let root = OrderedJSONParser.parse(OrderedJSONParser.stripCodeFences(text)),
               case .object(let pairs) = root else { return (nil, nil) }
         func first(_ key: String) -> String? {

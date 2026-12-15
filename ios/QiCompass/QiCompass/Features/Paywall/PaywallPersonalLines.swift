@@ -61,16 +61,20 @@ extension PaywallPersonalLines {
                     "op=paywallPersonal.m0_unparsable — 付费墙主线桥接退回命盘事实"
                 )
             }
-            let ends = ChapterContent.coreLoopEnds(ofM0: m0)
-            if let from = ends?.from, let to = ends?.to {
-                coreLoop = (from: from, to: to)
+            // 起止任一缺失 → 伍 不显示「据」;与 M1 同口径留痕
+            if let ends = ChapterContent.coreLoopEnds(ofM0: m0) {
+                coreLoop = ends
+            } else {
+                AppLogger.app.info(
+                    "op=paywallPersonal.core_loop_ends_missing — 付费墙「升级路线」不显示据行"
+                )
             }
         }
 
         // M1:天赋与防御各自第一项的名字;取不到 → 壹 不显示「据」
         var m1Names: (innate: String?, defensive: String?) = (nil, nil)
         if let m1 {
-            m1Names = ChapterContent.m1FirstNames(ofM1: m1)
+            m1Names = ChapterContent.m1FirstNames(of: m1)
             if m1Names.innate == nil || m1Names.defensive == nil {
                 AppLogger.app.info(
                     "op=paywallPersonal.m1_names_missing innate=\(m1Names.innate != nil) defensive=\(m1Names.defensive != nil) — 付费墙「高配 vs 低配」不显示据行"
@@ -180,7 +184,9 @@ extension PaywallPersonalLines {
         return .chartFacts(text: text)
     }
 
-    /// 旺衰 zh key(与主页 hero `dayStrengthTerm` 同一张映射;未知值 → nil)。
+    /// 旺衰 zh key(取值与主页 hero `dayStrengthTerm` 同一张映射;hero 另把
+    /// `special_pattern` 映成「从格」,这里从格在 `bridgeLine` 里先行分流、
+    /// 走不到这里;未知值 → nil)。
     private static func strengthTerm(_ raw: String) -> String? {
         switch raw {
         case "strong": return "身强"
@@ -229,24 +235,29 @@ extension PaywallPersonalLines {
             BaziTerms.display(assessment.fiveElements, language: language))
 
         // 贰 合作事业:日主关系方向短语(复用 DayMasterRelationPhrase;一致性
-        // 守卫没过时它自己回后端标签)
+        // 守卫没过时它自己回后端标签)。回退标签走 BaziTerms 显示词(与
+        // AssessmentCardGrid 同一取法)——英文界面不把中文原值「相生」拼进英文模板;
+        // 派生用的 backendRelation 仍传原值(一致性守卫按原值归一)
+        let relationLabel = BaziTerms.display(assessment.dayMasterRelation, language: language)
         let relation: String
         if let day = pillars?.first(where: { $0.position == L10n.Compatibility.dualDayPillar }) {
             let phrase = DayMasterRelationPhrase.make(
                 ganA: day.ganA, elementA: day.ganElementA,
                 ganB: day.ganB, elementB: day.ganElementB,
                 backendRelation: assessment.dayMasterRelation)
-            relation = phrase.text ?? assessment.dayMasterRelation
+            relation = phrase.text ?? relationLabel
         } else {
-            relation = assessment.dayMasterRelation
+            relation = relationLabel
         }
         let cooperation = String(
             format: L10n.PaywallPersonal.compatBasisRelation, relation)
 
-        // 肆 流年同步:快照里实际的三个年份(引擎从下一年起算三年,不能写「今年」)
+        // 肆 流年同步:快照里实际的三个年份(引擎从下一年起算三年,不能写「今年」)。
+        // 文案写死「三年」,所以只在快照恰好三年时显示——两年 / 四年时拼出
+        // 「2031–2032 三年」是假话,不如不显示
         let years = response.syncedFortune.map(\.year)
         let sync: String?
-        if years.count >= 2, let first = years.first, let last = years.last {
+        if years.count == 3, let first = years.first, let last = years.last {
             sync = String(
                 format: L10n.PaywallPersonal.compatBasisYears, first, last)
         } else {

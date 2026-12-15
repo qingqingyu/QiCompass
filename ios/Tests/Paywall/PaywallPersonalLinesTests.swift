@@ -1,3 +1,4 @@
+import SwiftData
 import XCTest
 @testable import QiCompass
 
@@ -54,7 +55,6 @@ final class PaywallPersonalLinesTests: XCTestCase {
         json["day_master_strength"] = strength
         json["favorable_elements"] = favorable
         json["pattern_hint"] = patternHint
-        if let calc = json["calc_rule_snapshot"] as? [String: Any] { json["calc_rule_snapshot"] = calc }
         r = try! APICoder.decoder.decode(BaziResponse.self, from: JSONSerialization.data(withJSONObject: json))
         return r
     }
@@ -179,6 +179,15 @@ final class PaywallPersonalLinesTests: XCTestCase {
         XCTAssertNotNil(lines.chapters[4].basis, "核心循环不受分层影响")
     }
 
+    func test_missingDominantKeyDoesNotPassSecondaryOffAsDominant() {
+        // dominant 键缺失、次要 / 潜伏各自成栏:阅读页仍产出两栏格,但第一栏是次要——
+        // 付费墙不能把次要写成「主导十神」
+        let noDominant = Self.m0().replacingOccurrences(of: "\"dominant\": \"七杀\", ", with: "")
+        let lines = deep(m0: noDominant, m1: nil)
+        XCTAssertNil(lines.chapters[1].basis, "没有主导栏 → 贰 不显示据,实际 \(lines.chapters[1].basis ?? "nil")")
+        XCTAssertNotNil(lines.chapters[4].basis, "核心循环不受影响")
+    }
+
     func test_coreLoopMissingEndHidesCoreLoopBasis() {
         let lines = deep(m0: Self.m0(to: nil), m1: nil)
         XCTAssertNil(lines.chapters[4].basis)
@@ -210,14 +219,11 @@ final class PaywallPersonalLinesTests: XCTestCase {
     func test_termsFollowTheLanguageParameter() {
         let chart = response()
         for language in AppLanguage.allCases {
-            let lines = PaywallPersonalLines.deep(
-                response: chart, m0: Self.m0(), m1: Self.m1, module: .deepAnalysis, language: language)
-            guard case .chartFacts? = PaywallPersonalLines.deep(
-                response: chart, m0: nil, m1: nil, module: .deepAnalysis, language: language).bridge,
-                case .chartFacts(let facts) = PaywallPersonalLines.deep(
-                    response: chart, m0: nil, m1: nil, module: .deepAnalysis, language: language).bridge!
-            else { return XCTFail("没有 M0 → 命盘事实") }
-            _ = lines
+            let bridge = PaywallPersonalLines.deep(
+                response: chart, m0: nil, m1: nil, module: .deepAnalysis, language: language).bridge
+            guard case .chartFacts(let facts)? = bridge else {
+                return XCTFail("没有 M0 → 命盘事实,实际 \(String(describing: bridge))")
+            }
             XCTAssertTrue(facts.contains(BaziTerms.display("水", language: language)), "喜用神按语言:\(language)")
             XCTAssertTrue(facts.contains(BaziTerms.display("身弱", language: language)), "旺衰按语言:\(language)")
             XCTAssertFalse(facts.contains("火 0"))
@@ -256,7 +262,8 @@ final class PaywallPersonalLinesTests: XCTestCase {
 
     private func compat(
         fiveElements: String, relation: String, years: [Int]? = [2031, 2032, 2033],
-        sameDayMaster: Bool = false, withPillars: Bool = true
+        sameDayMaster: Bool = false, withPillars: Bool = true,
+        language: AppLanguage = AppLanguage.current
     ) -> PaywallPersonalLines {
         let response = CompatibilityResponse(
             compatibilityHash: "pair", personAChart: nil, personBChart: nil,
@@ -277,7 +284,7 @@ final class PaywallPersonalLinesTests: XCTestCase {
                 ganElementB: sameDayMaster ? "wood" : "fire", zhiElementB: nil)]
         }
         return PaywallPersonalLines.compat(
-            response: response, pillars: pillars, module: .compatibility)
+            response: response, pillars: pillars, module: .compatibility, language: language)
     }
 
     func test_compatFiveElementsValueAppearsInFirstChapter() {
@@ -302,6 +309,11 @@ final class PaywallPersonalLinesTests: XCTestCase {
     func test_compatWithoutPillarsFallsBackToBackendLabel() {
         let basis = compat(fiveElements: "互补佳", relation: "相生", withPillars: false).chapters[1].basis
         XCTAssertEqual(basis, String(format: L10n.PaywallPersonal.compatBasisRelation, "相生"))
+        // 回退标签走 BaziTerms 显示词:英文界面不把中文原值拼进英文模板
+        let english = compat(fiveElements: "互补佳", relation: "相生", withPillars: false, language: .en)
+        XCTAssertEqual(english.chapters[1].basis,
+                       String(format: L10n.PaywallPersonal.compatBasisRelation, "Generating cycle"))
+        XCTAssertTrue(english.chapters[0].basis?.contains("Strongly complementary") == true)
     }
 
     func test_compatYearsComeFromTheSnapshotNotFromToday() {
@@ -310,9 +322,12 @@ final class PaywallPersonalLinesTests: XCTestCase {
         XCTAssertTrue(sync.contains("2031") && sync.contains("2033"), "取快照里的起止年份:\(sync)")
         XCTAssertFalse(sync.contains(String(Calendar.current.component(.year, from: Date()))),
                        "不写「今年」:\(sync)")
-        // 快照不足两年 → 不显示
+        // 快照不足三年 → 不显示
         XCTAssertNil(compat(fiveElements: "互补佳", relation: "相生", years: [2031]).chapters[3].basis)
         XCTAssertNil(compat(fiveElements: "互补佳", relation: "相生", years: nil).chapters[3].basis)
+        // 文案写死「三年」:快照不是恰好三年(两年 / 四年)时不显示,不拼假话
+        XCTAssertNil(compat(fiveElements: "互补佳", relation: "相生", years: [2031, 2032]).chapters[3].basis)
+        XCTAssertNil(compat(fiveElements: "互补佳", relation: "相生", years: [2031, 2032, 2033, 2034]).chapters[3].basis)
     }
 
     func test_compatThirdChapterHasNoBasisAndNoBridge() {
@@ -320,5 +335,115 @@ final class PaywallPersonalLinesTests: XCTestCase {
         XCTAssertNil(lines.bridge, "合盘没有 M0,不做主线桥接")
         XCTAssertNil(lines.chapters[2].basis, "财运合拍:没有买前可用的确定性个人内容")
         XCTAssertEqual(lines.chapters.map(\.delivery), PaywallModule.compatibility.chapterTeasers)
+    }
+
+    // MARK: - 合盘宿主(`CompatibilityViewModel.paywallPersonalLines`)
+
+    /// 宿主取数:非 detail 态 → nil(付费墙退回静态预告);detail 态 B 盘缺失 →
+    /// 日主关系回后端标签(评估值与年份仍来自 response);双盘都在 → 方向短语。
+    /// 用内存容器走真实的 ChartSnapshotStore,不 mock store。
+    func test_compatHostFollowsDetailStateAndPartnerSnapshotAvailability() throws {
+        CompatibilityRosterPersistence.clear()
+        defer { CompatibilityRosterPersistence.clear() }
+        let container = try ModelContainerFactory.makeInMemory()
+        try withExtendedLifetime(container) {
+            let context = container.mainContext
+            let client = SyncRecordingAPIClient()
+            let chartStore = ChartSnapshotStore(context: context)
+            let compatibilityStore = CompatibilitySnapshotStore(context: context)
+            let interpretStore = InterpretationCacheStore(context: context)
+            let reader = CachedInterpretationReader(
+                identityResolver: AIIdentityResolver(apiClient: client), cacheStore: interpretStore)
+            let vm = CompatibilityViewModel(
+                orchestrator: CompatibilityOrchestrator(
+                    apiClient: client, compatibilityStore: compatibilityStore, chartStore: chartStore,
+                    interpretStore: interpretStore, counter: DailyReadCounter.makeIsolatedForTesting(),
+                    interpretationReader: reader),
+                chartStore: chartStore, compatibilityStore: compatibilityStore,
+                entitlementStore: EntitlementStore(modelContext: context), modelContext: context)
+
+            vm.state = .configuring
+            XCTAssertNil(vm.paywallPersonalLines(), "非 detail 态 → nil")
+
+            let selfHash = "paywall_personal_self"
+            let partnerHash = "paywall_personal_partner"
+            try TestCharts.archive(selfHash, in: chartStore)
+            let selfSnapshot = try XCTUnwrap(chartStore.get(contentHash: selfHash))
+            vm.archivedCharts = [ArchivedChart(
+                snapshotHash: selfHash, alias: "我自己", birthDate: selfSnapshot.birthSolarTime,
+                gender: "male", dayMaster: "甲", snapshot: selfSnapshot)]
+            vm.state = .detail(
+                PairSummary(
+                    id: "paywall_personal_pair",
+                    entry: .temp(
+                        input: PersonBInput(
+                            birthDatetime: "1990-03-15T14:30:00", timezone: "Asia/Shanghai",
+                            gender: "female", longitude: 116.4),
+                        alias: "阿May", resolvedHash: partnerHash,
+                        place: .custom(longitude: 116.4, timezone: "Asia/Shanghai")),
+                    personBHash: partnerHash, displayName: "阿May", birthDate: nil,
+                    dayMaster: "甲", fiveElements: "互补佳", dayMasterRelation: "同气",
+                    compatibilityHash: "paywall_personal_pair", isInterpreted: false, status: .computed),
+                CompatibilityResponse(
+                    compatibilityHash: "paywall_personal_pair", personAChart: nil, personBChart: nil,
+                    qualitativeAssessment: QualitativeAssessmentDTO(
+                        fiveElements: "互补佳", dayMasterRelation: "同气",
+                        zodiacMatch: "三合", branchHarmony: "一冲一合"),
+                    syncedFortune: (2031...2033).map {
+                        SyncedFortuneDTO(year: $0, personA: "甲", personB: "乙", sync: "同步")
+                    },
+                    calcRuleSnapshot: nil),
+                .idle)
+
+            // B 盘还没存 → 日主关系只写后端标签;五行互补与年份照常来自 response
+            let fallback = try XCTUnwrap(vm.paywallPersonalLines(), "detail 态必须给得出个人化内容")
+            XCTAssertEqual(fallback.chapters[1].basis,
+                           String(format: L10n.PaywallPersonal.compatBasisRelation, "同气"))
+            XCTAssertTrue(fallback.chapters[0].basis?.contains("互补佳") == true)
+            XCTAssertTrue(fallback.chapters[3].basis?.contains("2031") == true)
+
+            // B 盘存了 → 双盘源派生方向短语(同盘同气:夹具 A / B 日柱都是甲木)
+            try TestCharts.archive(partnerHash, in: chartStore)
+            let derived = try XCTUnwrap(vm.paywallPersonalLines())
+            XCTAssertNotEqual(derived.chapters[1].basis, fallback.chapters[1].basis,
+                              "双盘都在时用方向短语,不回后端标签")
+            XCTAssertTrue(derived.chapters[1].basis?.contains("甲") == true)
+        }
+    }
+
+    // MARK: - 词条形态
+
+    /// 同一 key 三语的格式占位符必须一致(`String(format:)` 少传 / 多传在运行时
+    /// 才炸:参数错位或读到垃圾)。按语言各数一遍占位符多重集,三语相等。
+    func test_newStringsShareFormatSpecifiersAcrossLanguages() throws {
+        let keys = [
+            "paywall.personal.bridge.headline", "paywall.personal.bridge.note",
+            "paywall.personal.bridge.facts", "paywall.personal.bridge.facts.twoParts",
+            "paywall.personal.basis.talentDefense", "paywall.personal.basis.dominant",
+            "paywall.personal.basis.askHealth", "paywall.personal.basis.askWealth",
+            "paywall.personal.basis.coreLoop", "paywall.personal.delivery.highLow",
+            "paywall.personal.delivery.wealth", "paywall.personal.compat.basis.fiveElements",
+            "paywall.personal.compat.basis.relation", "paywall.personal.compat.basis.years",
+        ]
+        let regex = try NSRegularExpression(pattern: #"%(\d+\$)?(lld|@)"#)
+        func specifiers(_ text: String) -> [String] {
+            regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+                .map { String(text[Range($0.range, in: text)!]) }
+                .sorted()
+        }
+        for key in keys {
+            var perLanguage: [String: [String]] = [:]
+            for lang in ["en", "zh-Hans", "zh-Hant"] {
+                let path = try XCTUnwrap(
+                    Bundle.main.path(forResource: "Localizable", ofType: "strings",
+                                     inDirectory: nil, forLocalization: lang))
+                let table = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+                perLanguage[lang] = specifiers(table[key] ?? "")
+            }
+            let reference = perLanguage["zh-Hans"] ?? []
+            for (lang, specs) in perLanguage {
+                XCTAssertEqual(specs, reference, "\(key) 的 \(lang) 占位符与 zh-Hans 不一致:\(specs) vs \(reference)")
+            }
+        }
     }
 }
