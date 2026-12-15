@@ -81,12 +81,20 @@ function walkAstro(dir, rel = []) {
   return out;
 }
 
+/** 站点根下 src/pages/ 的全部 .astro 文件(相对 src/pages 的路径,含动态路由;
+ *  跳过 `_` / `.` 开头的文件与目录)。staticRoutes() 与渲染缓存指纹
+ *  (scripts/invalidate-render-cache.mjs)共用这一份——「pages/ 下有哪些页面」
+ *  是可达集的输入之一,两处不得分叉(TASK-38.2)。 */
+export function listAstroFiles(siteRoot) {
+  return walkAstro(join(siteRoot, 'src/pages'));
+}
+
 /** 静态路由 = pages/ 真实 .astro 文件 + 根 /(public/_redirects 302 → /en,
  *  不对应 pages 文件;checker 的 KNOWN_STATIC_ROUTES 同样含 /,两侧口径一致);
  *  动态路由(路径段含 [ )跳过——那是内容页。 */
 function staticRoutes() {
   const routes = new Set(['/']);
-  for (const rel of walkAstro(join(SITE_ROOT, 'src/pages'))) {
+  for (const rel of listAstroFiles(SITE_ROOT)) {
     if (rel.split('/').some((seg) => seg.includes('['))) continue;
     const noExt = rel.replace(/\.astro$/, '');
     const segs = noExt.split('/');
@@ -106,12 +114,25 @@ function contentRoute(colName, langName, fileName) {
   return colName === 'overview' ? `/${langName}/${slug}` : `/${langName}/${colName}/${slug}`;
 }
 
-/** 内容页路由:content/{collection}/{lang}/{slug}.md。默认只算 published: true;
- *  SITE_PREVIEW_DRAFTS=1 预览构建放宽到全部(与 [slug].astro getStaticPaths 的
- *  preview || published 同口径——预览 dist 里草稿页真实存在,链接不该被误灰显)。 */
-function publishedRoutes() {
-  const routes = new Set();
-  const contentDir = join(SITE_ROOT, 'src/content');
+/** 单个内容文件的「已发布」判定——全站唯一一份(published: true 的正则只许
+ *  写在这里)。previewDrafts = SITE_PREVIEW_DRAFTS === '1' 时放宽到全部内容页
+ *  (与 [slug].astro getStaticPaths 的 preview || published 同口径——预览 dist 里
+ *  草稿页真实存在,链接不该被误灰显)。
+ *  渲染缓存指纹(scripts/invalidate-render-cache.mjs)直接 import 本函数,
+ *  不得另抄一份正则(TASK-38.2):两边判定不一致 = 缓存按一个口径算指纹、
+ *  渲染按另一个口径出链,改发布状态后静默复用旧 HTML。 */
+export function isPublishedContent(text, previewDrafts) {
+  if (previewDrafts) return true;
+  const fm = text.split('---', 2)[1] ?? '';
+  return /^\s*published:\s*true\s*$/m.test(fm);
+}
+
+/** 站点根下全部内容文件及其发布态:content/{collection}/{lang}/{slug}.md →
+ *  [相对 src/content 的路径, 是否已发布],按路径排序。publishedRoutes() 与
+ *  渲染缓存指纹共用(同一个枚举 + 同一个判定)。 */
+export function listContentPublished(siteRoot, previewDrafts) {
+  const out = [];
+  const contentDir = join(siteRoot, 'src/content');
   for (const col of listDir(contentDir)) {
     if (!col.isDirectory()) continue;
     for (const lang of listDir(join(contentDir, col.name))) {
@@ -119,12 +140,21 @@ function publishedRoutes() {
       for (const f of listDir(join(contentDir, col.name, lang.name))) {
         if (!f.name.endsWith('.md')) continue;
         const text = readFileSync(join(contentDir, col.name, lang.name, f.name), 'utf8');
-        const fm = text.split('---', 2)[1] ?? '';
-        if (PREVIEW_DRAFTS || /^\s*published:\s*true\s*$/m.test(fm)) {
-          routes.add(contentRoute(col.name, lang.name, f.name));
-        }
+        out.push([`${col.name}/${lang.name}/${f.name}`, isPublishedContent(text, previewDrafts)]);
       }
     }
+  }
+  return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+/** 内容页路由:content/{collection}/{lang}/{slug}.md,默认只算 published: true
+ *  (预览构建放宽到全部,见 isPublishedContent)。 */
+function publishedRoutes() {
+  const routes = new Set();
+  for (const [rel, published] of listContentPublished(SITE_ROOT, PREVIEW_DRAFTS)) {
+    if (!published) continue;
+    const [colName, langName, fileName] = rel.split('/');
+    routes.add(contentRoute(colName, langName, fileName));
   }
   return routes;
 }
