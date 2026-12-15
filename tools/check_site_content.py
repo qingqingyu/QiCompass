@@ -56,7 +56,10 @@ TERMS_JSON = ROOT / "site" / "src" / "data" / "terms.json"
 COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zodiac", "zodiac-year",
                # overview = 分区总览页:slug 即路由段(/{lang}/{slug},无集合段,
                # 见 content_route() 特例),路由由 pages/[lang]/{section}.astro 出
-               "overview")
+               "overview",
+               # 合盘配对页(TASK-37):/{lang}/compatibility/{a}-and-{b},55 对 × 双语;
+               # 事实从 compat-pairs.json 取,frontmatter 只有 stemA / stemB
+               "compatibility")
 CJK_RE = re.compile(r"[　-鿿豈-﫿]")
 
 
@@ -212,12 +215,9 @@ def planned_route_set(terms: dict) -> set[str]:
     return out
 
 
-def compat_stem_slugs(terms: dict) -> list[str]:
-    """10 个天干 slug,按 STEM_ORDER 排序(TASK-27:合盘正序校验与规划路由
-    共用的顺序事实源)。天干顺序从 site/src/lib/daymaster.mjs 的 STEM_ORDER
-    解析——与 gen-pair-redirects.mjs 同一事实源,不在 Python 里另写天干表;
-    slug 取 terms.json heavenlyStems 各条 path 末段。解析失败 / 两侧集合对
-    不上 → 抛 RuntimeError(main() 转 exit 2),不静默跳过。"""
+def stem_order() -> list[str]:
+    """天干顺序:解析 site/src/lib/daymaster.mjs 的 STEM_ORDER(单一事实源,不在
+    Python 里另写天干表)。解析失败 → 抛 RuntimeError(main() 转 exit 2)。"""
     dm_path = ROOT / "site" / "src" / "lib" / "daymaster.mjs"
     m = re.search(r"STEM_ORDER\s*=\s*\[([^\]]*)\]", dm_path.read_text(encoding="utf-8"))
     if not m:
@@ -225,6 +225,15 @@ def compat_stem_slugs(terms: dict) -> list[str]:
     stems = re.findall(r'"([^"]+)"', m.group(1))
     if len(stems) != 10 or len(set(stems)) != 10:
         raise RuntimeError(f"STEM_ORDER 解析异常:{stems}(须 10 个互异天干)")
+    return stems
+
+
+def compat_stem_slugs(terms: dict) -> list[str]:
+    """10 个天干 slug,按 STEM_ORDER 排序(TASK-27:合盘正序校验与规划路由
+    共用的顺序事实源)。天干顺序取 stem_order();slug 取 terms.json
+    heavenlyStems 各条 path 末段。两侧集合对不上 → 抛 RuntimeError(main() 转
+    exit 2),不静默跳过。"""
+    stems = stem_order()
     entries = terms.get("groups", {}).get("heavenlyStems")
     if not isinstance(entries, dict):
         raise RuntimeError("terms.json 缺 groups.heavenlyStems(合盘路由无从推导)")
@@ -477,7 +486,8 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             draft_routes.add(content_route(collection, lang, slug))
 
     # 4. 术语键取值必须在 terms.json 对应组内(非字符串取值同样 FAIL,不靠异常兜底)
-    field_groups = {"stem": "heavenlyStems", "god": "tenGods", "star": "shensha",
+    field_groups = {"stem": "heavenlyStems", "stemA": "heavenlyStems", "stemB": "heavenlyStems",
+                    "god": "tenGods", "star": "shensha",
                     "element": "fiveElements", "branch": "earthlyBranches"}
     for field, group in field_groups.items():
         value = fm.get(field)
@@ -485,6 +495,23 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             failures.append(
                 f"{rel}: {field}={value!r} 不在 terms.json 组 {group} 内(译名/键必须来自单一事实源,且为字符串)"
             )
+
+    # 4b. 合盘配对页(TASK-37):slug 必须等于 stemA / stemB 两个天干 slug 按正序拼成的
+    #     {a}-and-{b}(与 content.config.ts 的 superRefine 同口径;自配对 a == b 合法)。
+    #     stemA / stemB 不在天干表内的由规则 4 报过,这里只在天干表查得到时才比。
+    if len(parts) == 3 and parts[0] == "compatibility":
+        a, b = fm.get("stemA"), fm.get("stemB")
+        stems = terms["groups"]["heavenlyStems"]
+        if isinstance(a, str) and isinstance(b, str) and a in stems and b in stems:
+            order = stem_order()
+            expected = f"{pair_slugs[order.index(a)]}-and-{pair_slugs[order.index(b)]}" \
+                if order.index(a) <= order.index(b) else None
+            if expected is None:
+                failures.append(
+                    f"{rel}: 配对反序 stemA={a!r} 应不晚于 stemB={b!r}"
+                    f"(应写 {b}-and-{a} 对应的正序 slug;反序网址只做 301,没有页面)")
+            elif slug != expected:
+                failures.append(f"{rel}: slug={slug!r} 应等于两干正序拼成的 {expected!r}")
 
     # 5. zodiac friends/clash 手填值必须与导出一致(字段只要出现就比对;
     #    mini-YAML 只支持块状 `- ` 列表,行内 [丑, 辰] 会解析成裸字符串,同样要拦)

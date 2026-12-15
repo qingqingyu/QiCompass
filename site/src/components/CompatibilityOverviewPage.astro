@@ -1,0 +1,327 @@
+---
+// 合盘分区总览页(/{lang}/compatibility 根路径,overview 集合 slug="compatibility"
+// 驱动,TASK-37):ArticleLayout 承载叙述正文(md),默认插槽里渲染 55 对的完整入口
+// (compat-pairs.json,按日主分组;每格是真实链接,目标不可达时灰显)。
+import ArticleLayout from "./ArticleLayout.astro";
+import { SITE, langPath, ogPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { STEM_ORDER, STEM_ELEMENT, type ElementKey } from "../lib/daymaster.mjs";
+import { sectionTocFromBody } from "../lib/headings.mjs";
+import { isReachable } from "../data/reachability.mjs";
+import terms from "../data/terms.json";
+import compatPairs from "../data/compat-pairs.json";
+import type { CollectionEntry } from "astro:content";
+
+const EL_CLASS: Record<string, string> = {
+  木: "el-wood", 火: "el-fire", 土: "el-earth", 金: "el-metal", 水: "el-water",
+};
+const term = (group: string, key: string): { en: string; zhHant: string; path: string } => {
+  const hit = (terms.groups as Record<string, Record<string, { en: string; zhHant: string; path: string }>>)[group]?.[key];
+  if (!hit) throw new Error(`CompatibilityOverviewPage: terms.json 缺 ${group}.${key}`);
+  return hit;
+};
+
+interface Props {
+  entry: CollectionEntry<"overview">;
+}
+const { entry } = Astro.props as Props;
+const data = entry.data;
+const lang = data.lang as Lang;
+const zh = lang === "en" ? false : true;
+const slug = "index"; // CTA 标识 / enso id 用;真实路径走 path 覆盖
+
+const body = entry.body;
+if (typeof body !== "string" || body.trim() === "") {
+  throw new Error(`CompatibilityOverviewPage: entry.body 缺失,拒绝渲染空文章页`);
+}
+const articleHtml = entry.rendered?.html;
+if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
+  throw new Error(`CompatibilityOverviewPage: entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
+}
+
+const live = CONFIG.cta.state === "live";
+const ctaTarget = live ? "/app" : "/library";
+const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=compatibility-index-${slotName}`;
+const dmPath = (stem: string) => langPath(lang, term("heavenlyStems", stem).path);
+const dmName = (stem: string) => {
+  const st = term("heavenlyStems", stem);
+  const el = term("fiveElements", STEM_ELEMENT[stem] as ElementKey);
+  return lang === "en" ? `${st.en} ${el.en}` : `${stem}${el.zhHant}`;
+};
+const elClassOf = (stem: string) => {
+  const c = EL_CLASS[STEM_ELEMENT[stem] ?? ""];
+  if (!c) throw new Error(`CompatibilityOverviewPage: 未知五行 ${STEM_ELEMENT[stem]}`);
+  return c;
+};
+
+// 55 对入口:按 A 分组(STEM_ORDER),每组列出 A 与「不早于 A」的日主(含自配对)
+const PAIRS = (compatPairs as { pairs: { slug: string; stemA: string; stemB: string }[] }).pairs;
+if (PAIRS.length !== 55) throw new Error(`compat-pairs.json 应有 55 对,实际 ${PAIRS.length}`);
+const groups = STEM_ORDER.map((a) => ({
+  stem: a,
+  href: dmPath(a),
+  name: dmName(a),
+  pairs: PAIRS.filter((p) => p.stemA === a).map((p) => {
+    const href = langPath(lang, `/compatibility/${p.slug}`);
+    return {
+      href,
+      stem: p.stemB,
+      name: dmName(p.stemB),
+      self: p.stemB === a,
+      reachable: isReachable(href),
+    };
+  }),
+}));
+// 构建期断言:分组后必须恰好 55 格,否则是导出数据或分组逻辑坏了(不静默渲染残表)
+const grouped = groups.reduce((n, g) => n + g.pairs.length, 0);
+if (grouped !== 55) throw new Error(`55 对入口分组后只剩 ${grouped} 格(compat-pairs.json 与 STEM_ORDER 对不上)`);
+
+const facts = [
+  {
+    dt: zh ? "配對數" : "Pairs",
+    html: zh ? "10 個日主,55 種組合(含 10 個同日主)" : "10 Day Masters, 55 pairs (10 same-stem)",
+  },
+  {
+    dt: zh ? "看什麼" : "What it reads",
+    html: zh ? "日主關係、五行互補、生肖與地支、流年同步" : "Day Master relation, element balance, zodiac branches, three-year cycle",
+  },
+  {
+    dt: zh ? "打分嗎" : "Scoring",
+    html: zh ? "不打分,只描述傾向" : "No scores — tendencies only",
+  },
+  {
+    dt: zh ? "完整合盤" : "Full reading",
+    html: `<a href="${ctHref("facts")}">${zh ? "在 App 裡排兩張盤" : "Two full charts, in the app"}</a>`,
+  },
+];
+
+const L = {
+  en: {
+    homeCrumb: "Home",
+    crumbs: [{ label: "Library", href: langPath(lang, "/library") }],
+    toc: "On this page",
+    answer: "In short",
+    faqHeading: "Frequently asked",
+    byline: ["KnowFate editors", "Cross-checked against the app's compatibility engine", `Updated ${data.updated}`, "MIN_READ min read"],
+    kicker: "Compatibility",
+    inline: {
+      question: "How do your two charts read together?",
+      caption: "The app compares two complete charts — free preview, no sign-up.",
+      labelLive: "Open the app",
+      labelPrelaunch: "Explore the library",
+    },
+    panel: {
+      kicker: "Next",
+      title: "A Day Master pair is a starting point. The app reads both whole charts.",
+      buttonApp: "Get the app",
+      emailPlaceholder: "you@example.com",
+      formButton: "Notify me",
+      formCaption: "One email when the app launches. No spam.",
+    },
+    sticky: { text: "Read your pair in the app", goLabel: "Get the app", dismissLabel: "Dismiss" },
+    neighborsLabel: "Day Master pages",
+    sourcesHtml: `<strong>Sources.</strong> Classical Ziping (BaZi) compatibility framework, cross-checked against the app's own engine rules. No scoring: a pair reading describes tendencies. For entertainment and self-reflection only.`,
+    aboutTerm: "Compatibility (合盘)",
+    citation: "Classical Ziping method",
+    pairsHeading: "All 55 Day Master pairs",
+    pairsIntro: "Pick the two Day Masters below. Each page covers what the pair looks like by Day Master — and where that reading stops.",
+    withLabel: "with",
+    selfLabel: "two",
+    gridLabel: "Day Master pairs",
+    firstStem: "甲" as const,
+  },
+  "zh-hant": {
+    homeCrumb: "首頁",
+    crumbs: [{ label: "知識庫", href: langPath(lang, "/library") }],
+    toc: "本頁目錄",
+    answer: "簡答",
+    faqHeading: "常見問題",
+    byline: ["觀命編輯部", "與 App 合盤引擎交叉核對", `${data.updated} 更新`, "MIN_READ 分鐘"],
+    kicker: "合盤",
+    inline: {
+      question: "你們兩張命盤,並起來怎麼讀?",
+      caption: "App 比對兩張完整命盤——免費試閱,免註冊。",
+      labelLive: "打開 App",
+      labelPrelaunch: "瀏覽知識庫",
+    },
+    panel: {
+      kicker: "下一步",
+      title: "日主配對只是起點。App 看的是兩張完整的命盤。",
+      buttonApp: "取得 App",
+      emailPlaceholder: "you@example.com",
+      formButton: "上線通知我",
+      formCaption: "上線時一封信,不發垃圾郵件。",
+    },
+    sticky: { text: "到 App 裡看你們的合盤", goLabel: "取得 App", dismissLabel: "關閉" },
+    neighborsLabel: "日主頁",
+    sourcesHtml: `<strong>資料來源。</strong>古典子平合盤框架,與 App 引擎規則交叉核對。合盤不打分,只描述傾向。內容僅供娛樂與自我省思。`,
+    aboutTerm: "合盤",
+    citation: "古典子平法",
+    pairsHeading: "55 種日主配對",
+    pairsIntro: "下面選出你們兩人的日主。每一頁講這一對只看日主是什麼樣子——也講這種看法的邊界在哪裡。",
+    withLabel: "與",
+    selfLabel: "兩位",
+    gridLabel: "日主配對",
+    firstStem: "甲" as const,
+  },
+} as const;
+const t = L[lang];
+
+const cjkRe = /[\u3000-\u9fff\uf900-\ufaff]/g;
+const readMinutes = Math.max(
+  1,
+  Math.round(((body.match(cjkRe) ?? []).length) / 400 + body.replace(cjkRe, " ").split(/\s+/).filter(Boolean).length / 200)
+);
+const byline = t.byline.map((line) => line.replace("MIN_READ", String(readMinutes)));
+
+const toc = sectionTocFromBody(body);
+for (const it of toc) {
+  if (!articleHtml.includes(`id="${it.id}"`)) {
+    throw new Error(
+      `CompatibilityOverviewPage: 章节「${it.numeral}|${it.title}」渲染后无锚点 id="${it.id}"(标题含内联元素?请改纯文本标题)`
+    );
+  }
+}
+// 邻页:总览在配对序列之外,只给 next(甲木日主页——先认识日主,再看配对)
+const next = { href: dmPath(t.firstStem), zh: t.firstStem, name: dmName(t.firstStem) };
+---
+
+<ArticleLayout
+  lang={lang}
+  collection="compatibility"
+  {slug}
+  path={langPath(lang, "/compatibility")}
+  title={data.title}
+  description={data.description}
+  ogImage={SITE.domain + ogPath("page", lang)}
+  published={data.published}
+  updated={data.updated}
+  inShort={data.inShort}
+  faq={data.faq}
+  html={articleHtml}
+  {toc}
+  {readMinutes}
+  hero={{
+    kicker: t.kicker,
+    kickerZh: lang === "en" ? "合盘 · 总览" : "合盤總覽",
+    glyph: "合",
+    elClass: "",
+    sealChar: "合",
+    vtext: data.vtext,
+  }}
+  byline={byline}
+  crumbs={[...t.crumbs]}
+  texts={{ homeCrumb: t.homeCrumb, toc: t.toc, answer: t.answer, faqHeading: t.faqHeading }}
+  {facts}
+  cta={{
+    inline: { type: "compatibility", ...t.inline, glyphClass: "", glyphChar: "合" },
+    panel: { type: "compatibility", ...t.panel },
+    sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
+  }}
+  neighbors={{ next: { ...next, dirLabel: zh ? "下一篇" : "Next" } }}
+  neighborsLabel={t.neighborsLabel}
+  sourcesHtml={t.sourcesHtml}
+  aboutTerm={t.aboutTerm}
+  citation={t.citation}
+>
+  <section class="pairs" aria-labelledby="pairs-h">
+    {/* ArticleLayout 把正文 h2 排成「编号 + 标题」两列;这块入口表不占章节号,
+        留空编号位,标题与正文左缘对齐 */}
+    <h2 id="pairs-h" class="pairs-title"><span class="numeral" aria-hidden="true"></span>{t.pairsHeading}</h2>
+    <p class="pairs-intro">{t.pairsIntro}</p>
+    {/* 入口表读 compat-pairs.json;55 格里可达的才成链(isReachable 单一事实源) */}
+    {groups.map((g) => (
+      <div class="pair-row">
+        <h3 class="pair-a">
+          {isReachable(g.href)
+            ? <a href={g.href}><span class={`zh ${elClassOf(g.stem)}`}>{g.stem}</span> {g.name}</a>
+            : <span class="not-launched"><span class={`zh ${elClassOf(g.stem)}`}>{g.stem}</span> {g.name}</span>}
+        </h3>
+        <ul class="pair-list">
+          {g.pairs.map((p) => (
+            <li>
+              {p.reachable
+                ? <a href={p.href} aria-label={`${g.name} ${p.self ? t.selfLabel : `${t.withLabel} ${p.name}`}`}>
+                    <span class={`zh ${elClassOf(p.stem)}`}>{p.stem}</span>{p.self ? ` · ${t.selfLabel}` : ""}
+                  </a>
+                : <span class="not-launched"><span class={`zh ${elClassOf(p.stem)}`}>{p.stem}</span>{p.self ? ` · ${t.selfLabel}` : ""}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+</ArticleLayout>
+
+<style>
+  .pairs {
+    margin: 40px 0 8px;
+    border-top: 1px solid var(--hairline);
+    padding-top: 24px;
+  }
+  .pairs-title {
+    font-size: 24px;
+    margin: 0 0 8px;
+  }
+  /* 编号位留空:不画空圈(空圈读起来像「锁住的章」),只占位让标题与正文左缘对齐 */
+  .pairs-title .numeral {
+    visibility: hidden;
+  }
+  .pairs-intro {
+    color: var(--ink-muted);
+    margin: 0 0 20px;
+  }
+  .pair-row {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: 14px;
+    align-items: baseline;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--hairline);
+  }
+  .pair-a {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.4;
+  }
+  .pair-a .zh {
+    font-size: 20px;
+  }
+  .pair-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .pair-list a,
+  .pair-list span.not-launched {
+    display: inline-block;
+    padding: 3px 9px;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    font-size: 12.5px;
+    text-decoration: none;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .pair-list .zh {
+    font-size: 16px;
+    margin-right: 3px;
+  }
+  .pair-list a:hover {
+    border-color: var(--ink);
+  }
+  .not-launched {
+    color: var(--ink-muted);
+    opacity: 0.55;
+  }
+  @media (max-width: 720px) {
+    .pair-row {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+  }
+</style>

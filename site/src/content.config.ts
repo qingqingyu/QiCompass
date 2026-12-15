@@ -7,6 +7,7 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 import terms from './data/terms.json';
+import { STEM_ORDER } from './lib/daymaster.mjs';
 
 const stemKeys = Object.keys(terms.groups.heavenlyStems) as [string, ...string[]];
 const branchKeys = Object.keys(terms.groups.earthlyBranches) as [string, ...string[]];
@@ -190,8 +191,49 @@ const overview = defineCollection({
   schema: base.superRefine(refineBase),
 });
 
+// 合盘配对页(TASK-37,S11「配对」类):55 对 × en / zh-hant。页面上的事实(十神、
+// 生克方向、合冲)从 src/data/compat-pairs.json 取(export_site_programmatic.py 导出),
+// md 正文只放叙述;frontmatter 只登记两个日主。slug 必须等于两干 slug 按天干顺序拼成
+// 的 {a}-and-{b}(含自配对 x-and-x)——与 gen-pair-redirects.mjs、check_site_content.py
+// 同一规则:配对页只按正序建页,反序网址只做 301。
+const stemSlugOf = (stem: string): string => {
+  const entry = (terms.groups.heavenlyStems as Record<string, { path: string | null }>)[stem];
+  if (!entry || !entry.path) throw new Error(`terms.json 缺 heavenlyStems.${stem} 的 path`);
+  return entry.path.replace(/\/+$/, '').split('/').pop() as string;
+};
+const compatibility = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/compatibility', generateId: langLegId }),
+  schema: base
+    .extend({
+      /** 配对的两个日主(甲…癸);A 按 STEM_ORDER 不晚于 B */
+      stemA: z.enum(stemKeys),
+      stemB: z.enum(stemKeys),
+    })
+    .superRefine((data, ctx) => {
+      refineBase(data, ctx);
+      const ia = STEM_ORDER.indexOf(data.stemA);
+      const ib = STEM_ORDER.indexOf(data.stemB);
+      if (ia > ib) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['stemB'],
+          message: `配对须按天干顺序:A(${data.stemA}) 应不晚于 B(${data.stemB})——反序网址只做 301,没有页面`,
+        });
+      }
+      const expected = `${stemSlugOf(data.stemA)}-and-${stemSlugOf(data.stemB)}`;
+      if (data.slug !== expected) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['slug'],
+          message: `slug 须等于两干 slug 按正序拼成的 ${expected}(当前 ${data.slug})`,
+        });
+      }
+    }),
+});
+
 export const collections = {
   'day-master': dayMaster,
+  compatibility,
   'ten-gods': tenGods,
   'five-elements': fiveElements,
   stars,

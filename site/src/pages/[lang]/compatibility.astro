@@ -1,0 +1,18 @@
+---
+// 合盘分区总览(/{lang}/compatibility 根路径,TASK-37)。走 dynamic [lang] 拿
+// getStaticPaths 的草稿门(published:false 不进 dist,同 ten-gods.astro);路由由
+// overview 集合 slug="compatibility" 驱动。
+import { getCollection } from "astro:content";
+import CompatibilityOverviewPage from "../../components/CompatibilityOverviewPage.astro";
+
+export async function getStaticPaths() {
+  const all = await getCollection("overview");
+  const preview = process.env.SITE_PREVIEW_DRAFTS === "1";
+  return all
+    .filter((e) => e.data.slug === "compatibility" && (preview || e.data.published))
+    .map((entry) => ({ params: { lang: entry.data.lang }, props: { entry } }));
+}
+const { entry } = Astro.props;
+---
+
+<CompatibilityOverviewPage {entry} />

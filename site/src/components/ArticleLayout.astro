@@ -100,6 +100,8 @@ interface Props {
   sourcesHtml: string;
   /** JSON-LD about DefinedTerm 的 name(如「Jia Wood (甲木)」) */
   aboutTerm: string;
+  /** 默认插槽(可选):正文之后、FAQ 之前——数据驱动的页面专属区块
+   *  (如合盘总览页的 55 对入口表);现有页面不传,版式不变。 */
   citation?: string;
 }
 const props = Astro.props as Props;
@@ -255,6 +257,10 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
           />
         )}
         <Fragment set:html={htmlAfter} />
+
+        {/* 默认插槽:正文之后、FAQ 之前的页面专属区块(TASK-37 合盘总览页的 55 对入口)。
+            现有页面不传内容,渲染为空,版式不变。 */}
+        <slot />
 
         <FaqList numeral={faqNumeral} heading={texts.faqHeading} items={faq} />
 

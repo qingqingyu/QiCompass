@@ -1,0 +1,358 @@
+---
+// 合盘配对页(compatibility 集合,{a}-and-{b})页面层:frontmatter 只有两个日主
+// (stemA / stemB),页面上的事实——双向十神、日主关系、生克方向、天干合冲——全部
+// 从 src/data/compat-pairs.json 取(export_site_programmatic.py 自 backend 导出;
+// 红线:事实不写在 md 里)。叙述正文来自 md;lang 相关文案集中在本文件的 L 表。
+// 版式沿用 ArticleLayout(与日主页 / 十神页同一套),不另起视觉风格。
+import ArticleLayout from "./ArticleLayout.astro";
+import { SITE, langPath, ogPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { STEM_ORDER, STEM_ELEMENT, type ElementKey } from "../lib/daymaster.mjs";
+import { sectionTocFromBody } from "../lib/headings.mjs";
+import { isReachable } from "../data/reachability.mjs";
+import terms from "../data/terms.json";
+import compatPairs from "../data/compat-pairs.json";
+import type { CollectionEntry } from "astro:content";
+
+const EL_CLASS: Record<string, string> = {
+  木: "el-wood", 火: "el-fire", 土: "el-earth", 金: "el-metal", 水: "el-water",
+};
+const term = (group: string, key: string): { en: string; zhHant: string; path: string } => {
+  const hit = (terms.groups as Record<string, Record<string, { en: string; zhHant: string; path: string }>>)[group]?.[key];
+  if (!hit) throw new Error(`CompatibilityPairPage: terms.json 缺 ${group}.${key}`);
+  return hit;
+};
+
+interface PairFact {
+  slug: string;
+  stemA: string;
+  stemB: string;
+  elementA: string;
+  elementB: string;
+  tenGodAtoB: string;
+  tenGodBtoA: string;
+  dayMasterRelation: "同气" | "相生" | "相克";
+  generatingDirection: "A" | "B" | null;
+  controllingDirection: "A" | "B" | null;
+  stemCombine: boolean;
+  stemClash: boolean;
+}
+const PAIRS = (compatPairs as { pairs: PairFact[] }).pairs;
+
+interface Props {
+  entry: CollectionEntry<"compatibility">;
+}
+const { entry } = Astro.props as Props;
+const data = entry.data;
+const lang = data.lang as Lang;
+const zh = lang === "en" ? false : true; // 是否中文腿排版口径
+const slug = data.slug;
+
+// 错误显式传播:正文或渲染结果缺失时抛错,不用 ?? "" 产出空文章页
+const body = entry.body;
+if (typeof body !== "string" || body.trim() === "") {
+  throw new Error(`CompatibilityPairPage(${slug}): entry.body 缺失,拒绝渲染空文章页`);
+}
+const articleHtml = entry.rendered?.html;
+if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
+  throw new Error(`CompatibilityPairPage(${slug}): entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
+}
+
+const fact = PAIRS.find((p) => p.slug === slug);
+if (!fact) throw new Error(`CompatibilityPairPage(${slug}): compat-pairs.json 里没有这一对(先跑 export_site_programmatic.py)`);
+if (fact.stemA !== data.stemA || fact.stemB !== data.stemB) {
+  throw new Error(
+    `CompatibilityPairPage(${slug}): frontmatter stemA/stemB(${data.stemA}/${data.stemB})`
+    + ` 与 compat-pairs.json(${fact.stemA}/${fact.stemB}) 不一致`);
+}
+
+const idx = PAIRS.findIndex((p) => p.slug === slug);
+const prev = PAIRS[(idx - 1 + PAIRS.length) % PAIRS.length];
+const next = PAIRS[(idx + 1) % PAIRS.length];
+
+// 日主名:en「Jia Wood」/ zh-hant「甲木」
+const stemName = (stem: string) => {
+  const st = term("heavenlyStems", stem);
+  const el = term("fiveElements", STEM_ELEMENT[stem] as ElementKey);
+  return lang === "en" ? `${st.en} ${el.en}` : `${stem}${el.zhHant}`;
+};
+const elClassOf = (stem: string) => {
+  const c = EL_CLASS[STEM_ELEMENT[stem] ?? ""];
+  if (!c) throw new Error(`CompatibilityPairPage: 未知五行 ${STEM_ELEMENT[stem]}`);
+  return c;
+};
+const nameA = stemName(fact.stemA);
+const nameB = stemName(fact.stemB);
+const bothZh = `${fact.stemA}${fact.stemB}`;
+const self = fact.stemA === fact.stemB; // 自配对:同一个日主的两个人
+
+const live = CONFIG.cta.state === "live";
+// 合盘只在 App 里看:上架后 CTA 去 /app,上架前去知识库(与日主页同一降级)
+const ctaTarget = live ? "/app" : "/library";
+const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=compatibility-${slug}-${slotName}`;
+const overviewHref = langPath(lang, "/compatibility");
+
+// 术语链接(十神 / 五行页可达才成链,否则灰显——isReachable 单一事实源,同日主页「五合」格)
+const termLink = (group: string, key: string, inner: string) => {
+  const t = term(group, key);
+  return isReachable(langPath(lang, t.path))
+    ? `<a href="${langPath(lang, t.path)}">${inner}</a>`
+    : `<span class="not-launched">${inner}</span>`;
+};
+// 中文点缀按语言腿取字(繁中页不出现简体字形,check_site_glyphs 会拦):en 页显简体名
+const godCell = (god: string) => {
+  const t = term("tenGods", god);
+  return lang === "en"
+    ? `${t.en} · <span class="zh">${god}</span>`
+    : `${t.zhHant} · <span class="zh">${t.zhHant}</span>`;
+};
+
+// 事实格(值是受控枚举派生的 HTML,不是正文)
+const relationText = (() => {
+  if (fact.dayMasterRelation === "同气") return zh ? "同氣(同一種五行)" : "Same element";
+  const who = fact.dayMasterRelation === "相生" ? fact.generatingDirection : fact.controllingDirection;
+  const actor = who === "B" ? nameB : nameA;
+  const receiver = who === "B" ? nameA : nameB;
+  if (fact.dayMasterRelation === "相生") {
+    return zh ? `相生:${actor} 生 ${receiver}` : `Generating: ${actor} feeds ${receiver}`;
+  }
+  return zh ? `相剋:${actor} 剋 ${receiver}` : `Controlling: ${actor} controls ${receiver}`;
+})();
+const bondText = fact.stemCombine
+  ? (zh ? `天干五合(${fact.stemA}${fact.stemB}合)` : "Stem combination (五合)")
+  : fact.stemClash
+    ? (zh ? `天干相沖(${fact.stemA}${fact.stemB}沖)` : "Stem clash (相沖)")
+    : (zh ? "無合無沖" : "No combination or clash");
+const facts = [
+  {
+    dt: zh ? `${fact.stemA} 看 ${fact.stemB}` : `${nameA} sees ${nameB}`,
+    html: termLink("tenGods", fact.tenGodAtoB, godCell(fact.tenGodAtoB)),
+  },
+  {
+    dt: zh ? `${fact.stemB} 看 ${fact.stemA}` : `${nameB} sees ${nameA}`,
+    html: termLink("tenGods", fact.tenGodBtoA, godCell(fact.tenGodBtoA)),
+  },
+  { dt: zh ? "日主關係" : "Day Master relation", html: relationText },
+  { dt: zh ? "天干合沖" : "Combine / clash", html: bondText },
+];
+
+const L = {
+  en: {
+    homeCrumb: "Home",
+    overviewCrumb: "Compatibility",
+    toc: "On this page",
+    answer: "In short",
+    faqHeading: "Frequently asked",
+    byline: ["KnowFate editors", "Cross-checked against the app's compatibility engine", `Updated ${data.updated}`, "MIN_READ min read"],
+    kicker: "Compatibility",
+    inline: {
+      question: `What do ${nameA} and ${nameB} look like in a full pair reading?`,
+      caption: "The app compares two complete charts — free preview, no sign-up.",
+      labelLive: "Open the app",
+      labelPrelaunch: "Explore the library",
+    },
+    panel: {
+      kicker: "Next",
+      title: self
+        ? `This page describes two ${nameA} Day Masters. Your two charts say more.`
+        : `This page describes a ${nameA}–${nameB} pair by Day Master only. Your two charts say more.`,
+      buttonApp: "Get the app",
+      emailPlaceholder: "you@example.com",
+      formButton: "Notify me",
+      formCaption: "One email when the app launches. No spam.",
+    },
+    sticky: { text: "Read the whole pair in the app", goLabel: "Get the app", dismissLabel: "Dismiss" },
+    neighborsLabel: "More Day Master pairs",
+    railLabel: `All pairs with ${nameA}`,
+    sourcesHtml: `<strong>Sources.</strong> Ten-god and five-phase relations follow classical Ziping method, cross-checked against the app's own compatibility engine. No scoring: a pair reading describes tendencies. For entertainment and self-reflection only.`,
+    aboutTerm: `${nameA} and ${nameB} (${bothZh})`,
+    citation: "Classical Ziping method",
+  },
+  "zh-hant": {
+    homeCrumb: "首頁",
+    overviewCrumb: "合盤",
+    toc: "本頁目錄",
+    answer: "簡答",
+    faqHeading: "常見問題",
+    byline: ["觀命編輯部", "與 App 合盤引擎交叉核對", `${data.updated} 更新`, "MIN_READ 分鐘"],
+    kicker: "合盤",
+    inline: {
+      question: `${nameA} 與 ${nameB},兩張完整的盤並起來看是什麼樣?`,
+      caption: "App 比對兩張完整命盤——免費試閱,免註冊。",
+      labelLive: "打開 App",
+      labelPrelaunch: "瀏覽知識庫",
+    },
+    panel: {
+      kicker: "下一步",
+      title: self
+        ? `本頁說的是兩位${nameA}日主。你們兩張命盤說的才更多。`
+        : `本頁只從日主看${nameA}與${nameB}這一對。你們兩張命盤說的才更多。`,
+      buttonApp: "取得 App",
+      emailPlaceholder: "you@example.com",
+      formButton: "上線通知我",
+      formCaption: "上線時一封信,不發垃圾郵件。",
+    },
+    sticky: { text: "到 App 裡看完整的合盤", goLabel: "取得 App", dismissLabel: "關閉" },
+    neighborsLabel: "其他日主配對",
+    railLabel: `${nameA}的全部配對`,
+    sourcesHtml: `<strong>資料來源。</strong>十神與五行生克依古典子平法,與 App 合盤引擎交叉核對。合盤不打分,只描述傾向。內容僅供娛樂與自我省思。`,
+    aboutTerm: `${nameA}與${nameB}`,
+    citation: "古典子平法",
+  },
+} as const;
+const t = L[lang];
+
+// 阅读时长:CJK 按 400 字/分,拉丁词按 200 词/分(与日主页同算法)
+const readMinutes = (() => {
+  // 端点用 \u 转义(build_site_fonts.py 会把字面区间端点当正文用字扫进字体硬性要求)
+  const cjkRe = /[\u3000-\u9fff\uf900-\ufaff]/g;
+  const cjk = (body.match(cjkRe) ?? []).length;
+  const words = body.replace(cjkRe, " ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(cjk / 400 + words / 200));
+})();
+const byline = t.byline.map((line) => line.replace("MIN_READ", String(readMinutes)));
+
+// 目录:与 rehype 插件同一解析源,逐条断言渲染产物里有对应 id(同日主页)
+const toc = sectionTocFromBody(body);
+for (const it of toc) {
+  if (!articleHtml.includes(`id="${it.id}"`)) {
+    throw new Error(
+      `CompatibilityPairPage(${slug}): 章节「${it.numeral}|${it.title}」渲染后无锚点 id="${it.id}"(标题含内联元素?请改纯文本标题)`
+    );
+  }
+}
+
+// 侧栏:A 的全部配对(按天干顺序,正序网址;目标不可达时灰显)
+const pairsWithA = PAIRS.filter((p) => p.stemA === fact.stemA || p.stemB === fact.stemA);
+if (pairsWithA.length !== 10) throw new Error(`CompatibilityPairPage(${slug}): A 的配对应为 10 个,实际 ${pairsWithA.length}`);
+// frontmatter 里不能写 JSX(astro 把它当 TS 编译,`<span …>` 会被读成类型断言)——
+// 这里只算数据,标签在模板区渲染
+const railItems = pairsWithA.map((p) => {
+  const href = langPath(lang, `/compatibility/${p.slug}`);
+  const other = p.stemA === fact.stemA ? p.stemB : p.stemA;
+  return {
+    href,
+    other,
+    otherElClass: elClassOf(other),
+    otherName: stemName(other),
+    current: p.slug === slug,
+    reachable: isReachable(href),
+  };
+});
+const neighbor = (p: PairFact) => ({
+  href: langPath(lang, `/compatibility/${p.slug}`),
+  zh: p.stemA,
+  elClass: elClassOf(p.stemA),
+  name: p.stemA === p.stemB ? stemName(p.stemA) : `${stemName(p.stemA)} · ${stemName(p.stemB)}`,
+});
+---
+
+<ArticleLayout
+  lang={lang}
+  collection="compatibility"
+  {slug}
+  title={data.title}
+  description={data.description}
+  ogImage={SITE.domain + ogPath("page", lang)}
+  published={data.published}
+  updated={data.updated}
+  inShort={data.inShort}
+  faq={data.faq}
+  html={articleHtml}
+  {toc}
+  {readMinutes}
+  hero={{
+    kicker: t.kicker,
+    kickerZh: lang === "en" ? `合盘 · ${bothZh}` : `${nameA} · ${nameB}`,
+    glyph: fact.stemA,
+    elClass: elClassOf(fact.stemA),
+    sealChar: fact.elementA,
+    vtext: data.vtext,
+  }}
+  byline={byline}
+  crumbs={[
+    { label: zh ? "知識庫" : "Library", href: langPath(lang, "/library") },
+    { label: t.overviewCrumb, href: overviewHref },
+  ]}
+  texts={{ homeCrumb: t.homeCrumb, toc: t.toc, answer: t.answer, faqHeading: t.faqHeading }}
+  {facts}
+  cta={{
+    inline: { type: "compatibility", ...t.inline, glyphClass: elClassOf(fact.stemA), glyphChar: fact.stemA },
+    panel: { type: "compatibility", ...t.panel },
+    sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
+  }}
+  neighbors={{
+    prev: { ...neighbor(prev), dirLabel: zh ? "上一篇" : "Previous" },
+    next: { ...neighbor(next), dirLabel: zh ? "下一篇" : "Next" },
+  }}
+  neighborsLabel={t.neighborsLabel}
+  sourcesHtml={t.sourcesHtml}
+  aboutTerm={t.aboutTerm}
+  citation={t.citation}
+>
+  <nav class="rail-list" slot="rail" aria-label={t.railLabel}>
+    <p class="kicker rail-h">{t.railLabel}</p>
+    <ul>
+      {railItems.map((item) => {
+        const inner = (
+          <Fragment>
+            <span class={`zh s ${item.otherElClass}`}>{item.other}</span>
+            <span class="rn">{item.otherName}</span>
+          </Fragment>
+        );
+        return (
+          <li class={item.current ? "cur" : undefined}>
+            {item.reachable
+              ? <a href={item.href}>{inner}</a>
+              : <span class="not-launched">{inner}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  </nav>
+</ArticleLayout>
+
+<style>
+  .rail-list .rail-h {
+    font: 500 11px/1 var(--f-sans);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin: 0 0 14px;
+  }
+  .rail-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* 灰链降级 span 与 a 同款网格(S07:未上线期导航灰显不失形) */
+  .rail-list a,
+  .rail-list span.not-launched {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    gap: 10px;
+    align-items: baseline;
+    padding: 9px 0;
+    text-decoration: none;
+    border-bottom: 1px dashed var(--hairline);
+  }
+  .rail-list .s {
+    font-size: 20px;
+  }
+  .rail-list .rn {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .rail-list a:hover .rn {
+    color: var(--ink);
+  }
+  .rail-list li.cur a,
+  .rail-list li.cur span {
+    border-bottom-style: solid;
+    border-bottom-color: var(--ink);
+  }
+  .rail-list li.cur .rn {
+    color: var(--ink);
+    font-weight: 600;
+  }
+</style>
