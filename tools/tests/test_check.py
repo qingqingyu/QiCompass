@@ -323,6 +323,27 @@ class MappingTest(unittest.TestCase):
         ids = check_mod.select_check_ids(["tools/check_sku_sync.py"], check_mod.CHECKS)
         self.assertIn("sku-sync", ids)
 
+    def test_site_test_files_and_reachability_trigger_their_checks(self):
+        """官网三个 Python 站点测试改了自己要跑自己;reachability.mjs(isReachable 单一
+        数据层)要触发 site-launch——此前只改 test_s06.py / reachability.mjs 时,
+        对应测试不会被统一入口跑到(TASK-38 总 review 补映射)。"""
+        def by_id(check_id):
+            check = next(c for c in check_mod.CHECKS if c.check_id == check_id)
+            return check.triggers
+        self.assertIn("site/tests/test_s06.py", by_id("site-seo-tests"))
+        self.assertIn("site/tests/test_launch.py", by_id("site-launch"))
+        self.assertIn("site/src/data/reachability.mjs", by_id("site-launch"))
+        self.assertIn("site/tests/test_content_future.py", by_id("site-future"))
+        # 端到端:只改这几个文件,对应检查被选中
+        for path, check_id in [
+            ("site/tests/test_s06.py", "site-seo-tests"),
+            ("site/tests/test_launch.py", "site-launch"),
+            ("site/src/data/reachability.mjs", "site-launch"),
+            ("site/tests/test_content_future.py", "site-future"),
+        ]:
+            with self.subTest(path=path):
+                self.assertIn(check_id, check_mod.select_check_ids([path], check_mod.CHECKS))
+
 
 class CommitFormatTest(unittest.TestCase):
     GOOD = "feat(x): y\n\nWhy: w\nWhat: t\nImpact: i\n"

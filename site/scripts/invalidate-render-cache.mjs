@@ -18,7 +18,8 @@
 //      批次一排查 id 撞车时发现)。按目录展开,新增文件无需登记。
 //   B. 可达集的三样输入(TASK-38.2,2026-12-16):正文链接是活链还是灰显由
 //      rehype-gray-links 按 isReachable 决定,烙进缓存的 rendered.html;而可达
-//      = 静态路由(pages/ 下的 .astro)∪ 已发布内容页 ∧ 分区已上线。A 组只含
+//      = (静态路由(pages/ 下的 .astro)∪ 已发布内容页) ∧ 分区已上线(与 reachability.mjs
+//      的 isReachable 同式)。A 组只含
 //      launch.json(分区开关),不含「哪些页已发布」「pages/ 下有哪些页」
 //      「是不是预览构建」——只改别的页面的 published 时,引用它的页面会复用旧
 //      渲染(2026-12-15 实测:先开分区后发页,build 全绿但日主页指向配对页的

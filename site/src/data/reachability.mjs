@@ -120,12 +120,24 @@ function contentRoute(colName, langName, fileName) {
  *  草稿页真实存在,链接不该被误灰显)。
  *  渲染缓存指纹(scripts/invalidate-render-cache.mjs)直接 import 本函数,
  *  不得另抄一份正则(TASK-38.2):两边判定不一致 = 缓存按一个口径算指纹、
- *  渲染按另一个口径出链,改发布状态后静默复用旧 HTML。 */
+ *  渲染按另一个口径出链,改发布状态后静默复用旧 HTML。
+ *  frontmatter 的切分与 Astro content layer 用同一条正则(FRONTMATTER_RE):判定必须
+ *  落在 Astro 真正解析出的那一段上。此前用 `text.split('---', 2)[1]`——值里夹着行内
+ *  `---`(如 `title: 甲---乙`)会在那里提前截断,Astro 认为已发布、这里认为是草稿:
+ *  指向它的链接误灰显,之后翻 published 指纹也不变(少清缓存,正是会出事的那个方向)。
+ *  与 site/tests/render-cache.test.mjs 用 Astro 自己的 parseFrontmatter 锁 parity。 */
 export function isPublishedContent(text, previewDrafts) {
   if (previewDrafts) return true;
-  const fm = text.split('---', 2)[1] ?? '';
+  const fm = FRONTMATTER_RE.exec(text)?.[1] ?? '';
   return /^\s*published:\s*true\s*$/m.test(fm);
 }
+
+/** 内容文件 frontmatter 的切分——逐字照抄 Astro 的 `frontmatterRE`
+ *  (`@astrojs/markdown-remark/dist/frontmatter.js`,astro 5.18):起始围栏在文件头
+ *  (允许 BOM / 前导空白行),到第一个「换行后的 ---」为止(懒匹配,**不**要求结束围栏
+ *  独占一行)。不直接 import astro 的包:它是 astro 的间接依赖,site/package.json 没有声明
+ *  (只测试里拿它锁 parity)。astro 升级动到这条正则时,parity 测试会红,届时同步这里。 */
+const FRONTMATTER_RE = /(?:^\uFEFF?|^\s*\n)(?:---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/;
 
 /** 站点根下全部内容文件及其发布态:content/{collection}/{lang}/{slug}.md →
  *  [相对 src/content 的路径, 是否已发布],按路径排序。publishedRoutes() 与

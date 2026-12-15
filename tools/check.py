@@ -713,8 +713,13 @@ CHECKS: tuple[Check, ...] = (
     Check("site-launch", (
         "site/src/data/launch.mjs", "site/src/data/launch.json",
         "site/tests/fixtures/launch-cases.json", "tools/check_site_content.py",
+        # reachability.mjs = isReachable 单一数据层(出链 / 灰显的判定源);test_launch.py
+        # 经 astro build 断言出链结果,改它不跑 = 灰显逻辑没人验(TASK-38 总 review)
+        "site/src/data/reachability.mjs",
+        "site/tests/test_launch.py",  # 改测试本身也跑它(与「改检查脚本跑该检查」同口径)
     ), source="官网内容(上线开关)"),
-    Check("site-future", ("site/src/content/**", "tools/check_site_content.py"),
+    Check("site-future", ("site/src/content/**", "tools/check_site_content.py",
+                          "site/tests/test_content_future.py"),
           source="官网内容(规划路由)"),
     Check("site-compat-unique", (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
@@ -729,6 +734,9 @@ CHECKS: tuple[Check, ...] = (
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/public/robots.txt", "site/public/llms.txt", "site/src/data/site.ts",
+        # 官网 SEO 守护栏:动了上述任一须 test_s06.py 全绿;只改 test_s06.py 自己
+        # 也要跑它(此前只被 site-build 兜底,而 site-build 并不跑它;TASK-38 总 review)
+        "site/tests/test_s06.py",
     ), source="官网 SEO"),
     Check("site-og-fonts", ("tools/build_site_og.py", "tools/build_site_fonts.py",
                             "site/public/fonts/**", "site/public/og/**",
