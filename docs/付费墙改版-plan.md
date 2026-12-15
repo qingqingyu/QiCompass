@@ -1,7 +1,7 @@
 # 付费墙改版计划(深度命书 / 合盘 / 问事次数包)
 
-> 日期:2026-12-14 · 状态:**已拍板**(2026-12-14,D1–D5 均按建议,见第 3 节);**P0 + P1 已在 Mac 上编译、全量测试通过、快照复核**(2026-12-15,见第 9 节;真机走查待做,见 §9.2);P2 未开工
-> 后续实施:编译与走查 → `docs/tasks/TASK-34-paywall-build-verify.md`;P2 个人化内容与隐私政策链接 → `docs/tasks/TASK-35-paywall-personal-lines.md`(索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)
+> 日期:2026-12-14 · 状态:**已拍板**(2026-12-14,D1–D5 均按建议,见第 3 节);**P0 + P1 已在 Mac 上编译、全量测试通过、快照复核**(2026-12-15,见第 9 节;真机走查待做,见 §9.2);**P2 的 35.1 / 35.2 已落地**(2026-12-15,见 §9.3;35.3 锁章优先可选未做,35.4 隐私政策链接等官网上线)
+> 后续实施:编译与走查 → `docs/tasks/TASK-34-paywall-build-verify.done.md`;P2 个人化内容与隐私政策链接 → `docs/tasks/TASK-35-paywall-personal-lines.done.md`(索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)
 > 起因:外部对深度命书付费墙真机截图的 5 条意见 + 「上线了吗」一问(截图存 `docs/design-ref/paywall/2026-12-14-真机截图.png`)
 > 关联:`ios/QiCompass/QiCompass/Features/Paywall/PaywallView.swift` / `PaywallViewModel.swift` / `AskPaywallView.swift`、`MONETIZATION.md` §修改出生信息(2026-12-13 改绑拍板)、`docs/tasks/TASK-32-decision-followups.done.md`、`DESIGN.md`、`docs/情人节合盘-plan.md`
 
@@ -170,7 +170,7 @@
 
 **没做 / 待做**
 - 隐私政策链接:等官网 `/privacy` 上线。
-- P2 个人化内容。
+- P2 个人化内容:35.1 / 35.2 已由 TASK-35 落地(见 §9.3);剩 35.3 锁章优先(可选)未做、三语真实命盘走查待用户。
 - 已知旧问题(本次没动):章节徽章的大写数字(`NumeralBadge`)在繁中和英文界面也显示简体(「陆」不是「陸」)。
 
 ### 9.1 Mac 编译与快照(TASK-34,2026-12-15)

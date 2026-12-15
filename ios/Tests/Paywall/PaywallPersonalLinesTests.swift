@@ -337,6 +337,17 @@ final class PaywallPersonalLinesTests: XCTestCase {
         XCTAssertEqual(lines.chapters.map(\.delivery), PaywallModule.compatibility.chapterTeasers)
     }
 
+    /// 空值不拼空尾巴(与合盘分享卡同一口径:`fiveElements` 为空整块不上卡):
+    /// 壹 / 贰 的「据」行整行不显示,交付行照旧。
+    func test_compatEmptyAssessmentValuesOmitTheBasisRow() {
+        let lines = compat(fiveElements: "", relation: "", withPillars: false)
+        XCTAssertNil(lines.chapters[0].basis, "五行互补为空 → 不显示「据 · 五行互补:」")
+        XCTAssertNil(lines.chapters[1].basis, "日主关系为空 → 不显示「据 · 」")
+        XCTAssertFalse(lines.chapters[0].delivery.isEmpty)
+        // 有双盘源但后端标签为空:守卫归一不了空值,同样不显示
+        XCTAssertNil(compat(fiveElements: "互补佳", relation: "", withPillars: true).chapters[1].basis)
+    }
+
     // MARK: - 合盘宿主(`CompatibilityViewModel.paywallPersonalLines`)
 
     /// 宿主取数:非 detail 态 → nil(付费墙退回静态预告);detail 态 B 盘缺失 →

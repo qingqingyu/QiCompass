@@ -229,28 +229,44 @@ extension PaywallPersonalLines {
         let teaser = module.chapterTeasers
         let assessment = response.qualitativeAssessment
 
-        // 壹 五行共振:五行互补的结论值(显示值与 AssessmentCardGrid 同一取法)
-        let fiveElements = String(
-            format: L10n.PaywallPersonal.compatBasisFiveElements,
-            BaziTerms.display(assessment.fiveElements, language: language))
+        // 壹 五行共振:五行互补的结论值(显示值与 AssessmentCardGrid 同一取法)。
+        // 空值 → 整行不显示并留日志(与合盘分享卡 `PairShareCardContent.make` 同一口径:
+        // 那边 fiveElements 为空整块不上卡;这里不拦会拼出「据 · 五行互补:」的空尾巴)
+        let fiveElements: String?
+        if assessment.fiveElements.isEmpty {
+            AppLogger.app.warning(
+                "op=paywallPersonal.compat five_elements_empty — 付费墙「五行共振」不显示据行")
+            fiveElements = nil
+        } else {
+            fiveElements = String(
+                format: L10n.PaywallPersonal.compatBasisFiveElements,
+                BaziTerms.display(assessment.fiveElements, language: language))
+        }
 
         // 贰 合作事业:日主关系方向短语(复用 DayMasterRelationPhrase;一致性
         // 守卫没过时它自己回后端标签)。回退标签走 BaziTerms 显示词(与
         // AssessmentCardGrid 同一取法)——英文界面不把中文原值「相生」拼进英文模板;
-        // 派生用的 backendRelation 仍传原值(一致性守卫按原值归一)
+        // 派生用的 backendRelation 仍传原值(一致性守卫按原值归一)。
+        // 后端标签为空 → 方向短语派生不出(守卫按原值归一,空值归一不了)、回退标签
+        // 也是空 → 整行不显示并留日志,不拼「据 · 」的空尾巴
         let relationLabel = BaziTerms.display(assessment.dayMasterRelation, language: language)
-        let relation: String
+        let relation: String?
         if let day = pillars?.first(where: { $0.position == L10n.Compatibility.dualDayPillar }) {
             let phrase = DayMasterRelationPhrase.make(
                 ganA: day.ganA, elementA: day.ganElementA,
                 ganB: day.ganB, elementB: day.ganElementB,
                 backendRelation: assessment.dayMasterRelation)
-            relation = phrase.text ?? relationLabel
+            relation = phrase.text ?? (relationLabel.isEmpty ? nil : relationLabel)
         } else {
-            relation = relationLabel
+            relation = relationLabel.isEmpty ? nil : relationLabel
         }
-        let cooperation = String(
-            format: L10n.PaywallPersonal.compatBasisRelation, relation)
+        if relation == nil {
+            AppLogger.app.warning(
+                "op=paywallPersonal.compat relation_label_empty — 付费墙「合作事业」不显示据行")
+        }
+        let cooperation = relation.map {
+            String(format: L10n.PaywallPersonal.compatBasisRelation, $0)
+        }
 
         // 肆 流年同步:快照里实际的三个年份(引擎从下一年起算三年,不能写「今年」)。
         // 文案写死「三年」,所以只在快照恰好三年时显示——两年 / 四年时拼出

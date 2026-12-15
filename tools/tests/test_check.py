@@ -42,6 +42,13 @@ class SelectCheckTest(unittest.TestCase):
             ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
             self.assertIn("site-compat-data", ids, changed)
 
+    def test_pbxproj_only_change_still_selects_pbxproj_check(self):
+        # 撞号检查与「有没有新增 .swift」无关:只改 project.pbxproj(解冲突 / 重编号)的
+        # 提交也要过(此前只按 ios/**/*.swift 触发,单改 pbxproj 时不选)
+        ids = check_mod.select_check_ids(["ios/QiCompass/QiCompass.xcodeproj/project.pbxproj"],
+                                         check_mod.CHECKS)
+        self.assertIn("pbxproj", ids)
+
     def test_docs_only_selects_no_code_checks(self):
         ids = check_mod.select_check_ids(["docs/x.md"], check_mod.CHECKS)
         always = {c.check_id for c in check_mod.CHECKS if c.always}
@@ -236,6 +243,16 @@ class PbxprojTest(unittest.TestCase):
             "\t\tAA5600000000000000000106 /* Foo.swift */ = {isa = PBXFileReference; };\n"
             "\t\t\t\tAA5600000000000000000106 /* Foo.swift */,\n"
             "\t\tAA5600000000000000000107 /* Foo.swift in Sources */ = {isa = PBXBuildFile; };\n"), [])
+        # 不是 24 位的对象 ID(仓库里有 Xcode 早期生成的 20 / 23 位;手工重编号也会少一位)
+        # 同样要比对——只认 24 位时这些对象撞号查不到
+        short = check_mod.check_pbxproj_object_ids(
+            "\t\tAA560000000000000300 /* PairShareCardContent.swift */ = {isa = PBXFileReference; };\n"
+            "\t\tAA560000000000000300 /* PairShareCardView.swift */ = {isa = PBXFileReference; };\n"
+            "\t\tA0000000000000000000020 /* A */ = {isa = PBXFileReference; };\n"
+            "\t\tA0000000000000000000020 /* B */ = {isa = PBXFileReference; };\n")
+        self.assertEqual(len(short), 2, short)
+        self.assertIn("AA560000000000000300", short[0])
+        self.assertIn("A0000000000000000000020", short[1])
 
     def test_untracked_or_staged_new_swift_counts_as_new(self):
         """新增 .swift 不只是已提交的:未跟踪 / 已暂存的新建文件同样要进 pbxproj 检查

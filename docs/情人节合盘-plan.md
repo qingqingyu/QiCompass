@@ -47,13 +47,13 @@ V1 若没赶上 v1.0:v1.0 一过审就提 1.0.1。Event 的活动内容就是分
 
 | 项 | 来源 | 仓库记录 |
 |---|---|---|
-| TASK-32:hash 精确到分钟与改绑 / UTC 偏移 / 限流 / 命盘 JSON 单一实现,9 个子任务 | `docs/tasks/TASK-32-decision-followups.md` | 未完成;任务书要求上线前做完,32.7 / 32.8 需要 Mac |
+| TASK-32:hash 精确到分钟与改绑 / UTC 偏移 / 限流 / 命盘 JSON 单一实现,9 个子任务 | `docs/tasks/TASK-32-decision-followups.done.md` | 已完成(2026-12-13 九个子任务 + 整体 review 合 main `14d70eb`;后端与新 iOS 须同批上线) |
 | 后端部署 S4(Vultr 东京、域名证书、备份)、S5(Release URL、ASC webhook、TestFlight 全链路) | `docs/后端部署设计决策.md` §7 | Dockerfile / compose / Caddyfile 已在仓库;S4 / S5 无完成记录 |
 | 官网 S08:隐私政策、技术支持网址是送审必填项 | `docs/官网-上线操作手册.md` | 手册已写,六步真人操作待做;来不及时可按手册「最小上线」先只部署隐私与支持页 |
 | TASK-17:Apple 吊销密钥;不配则每次删号 503,审核 5.1.1(v) 必拒 | `docs/tasks/TASK-17-apple-revoke-key-setup.md` | AI 部分完成,真人步骤待做 |
 | 改名 S04 商店资料录入、S06 真机走查与 TestFlight | `docs/App改名-slices/` | 待真人操作 |
 | 命书阅读页改版(2026-11-28 合入 main) | 提交 `60f3a2e` | 已在 Mac 上编译并跑测试(2026-11-28 提交 `ed15dc9` 修好测试夹具,全量 875/875);真机走查与 S06 同批 |
-| 付费墙改版 P0+P1(2026-12-14 合入 main) | 提交 `29b8cbe` | **未经 Xcode 编译**,见 `docs/tasks/TASK-34-paywall-build-verify.md` |
+| 付费墙改版 P0+P1(2026-12-14 合入 main) | 提交 `29b8cbe` | 写的时候未编译;2026-12-15 已在 Mac 上编译、1006 条全绿(TASK-34,见 `docs/tasks/TASK-34-paywall-build-verify.done.md`);真机走查待用户 |
 | **首次送审的 4.3(b) 风险** | 外部,见第 9 节 | 新增;审核备注见 V4 |
 
 ## 3. 拍板记录(2026-12-14,用户逐题确认)
@@ -72,7 +72,7 @@ V1 若没赶上 v1.0:v1.0 一过审就提 1.0.1。Event 的活动内容就是分
 
 ## 4. 工作包
 
-> 要改代码的部分已写成任务书(2026-12-14):V1–V3 与 V7 的兑换码验证 → `docs/tasks/TASK-36-valentine-compat-app.md`;V5 官网配对页与合盘总览页 → `docs/tasks/TASK-37-site-compat-pair-pages.md`。V3 的 `partner_added` 触发点和下文原文有出入,以任务书 36.3 为准。
+> 要改代码的部分已写成任务书(2026-12-14):V1–V3 与 V7 的兑换码验证 → `docs/tasks/TASK-36-valentine-compat-app.done.md`;V5 官网配对页与合盘总览页 → `docs/tasks/TASK-37-site-compat-pair-pages.done.md`(App 端 36.1–36.3 已落地、官网 112 页已写完仍是草稿,待用户项见各实施记录;索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)。V3 的 `partner_added` 触发点和下文原文有出入,以任务书 36.3 为准。
 
 ### V1 合盘分享卡(iOS · AI 写代码,Mac 编译 · 依赖 D4 / D5)
 

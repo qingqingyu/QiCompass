@@ -147,12 +147,13 @@ def check_pbxproj_registrations(new_swift_files: list[str], pbxproj_text: str) -
 
 
 def check_pbxproj_object_ids(pbxproj_text: str) -> list[str]:
-    """对象定义的 24 位 ID 不得重复:两个分支各自登记新 .swift、登记脚本又从同一个号段
-    起算时,合并后两个不同对象会共用一个 ID——文件名出现次数照旧 ≥4,构建却静默丢文件
-    (2026-12-15 TASK-35 × TASK-36 合并实测)。"""
+    """对象定义的十六进制 ID(约定 24 位)不得重复:两个分支各自登记新 .swift、登记脚本又
+    从同一个号段起算时,合并后两个不同对象会共用一个 ID——文件名出现次数照旧 ≥4,构建却
+    静默丢文件(2026-12-15 TASK-35 × TASK-36 合并实测)。长度按 20–32 位抓:仓库里 Xcode
+    早期生成的对象有 20 / 23 位的,手工重编号也会少写一位,只认 24 位会漏掉这些对象的撞号。"""
     seen: dict[str, str] = {}
     problems = []
-    for object_id, name in re.findall(r"^\s*([0-9A-F]{24}) /\* (.*?) \*/ = \{", pbxproj_text, flags=re.M):
+    for object_id, name in re.findall(r"^\s*([0-9A-F]{20,32}) /\* (.*?) \*/ = \{", pbxproj_text, flags=re.M):
         first = seen.setdefault(object_id, name)
         if first != name:
             problems.append(f"project.pbxproj 对象 ID {object_id} 被「{first}」与「{name}」共用")
@@ -733,7 +734,10 @@ CHECKS: tuple[Check, ...] = (
         "ios/**/Localizable.xcstrings", "backend/app/engine/term_translations.py",
     ), source="Design System(字体)"),
     Check("songti-manual", ("ios/**/*.swift",), source="Design System(字体·Swift 字面量)"),
-    Check("pbxproj", ("ios/**/*.swift",), source="Design System 段末(4 处登记)"),
+    # project.pbxproj 自身也触发:撞号检查与「有没有新增文件」无关,只改 pbxproj 的提交
+    # (解冲突 / 重编号)同样要过
+    Check("pbxproj", ("ios/**/*.swift", "ios/QiCompass/QiCompass.xcodeproj/project.pbxproj"),
+          source="Design System 段末(4 处登记)"),
     Check("commit-format", always=True, source="全局约束(三段式)"),
     Check("ios-tests", ("ios/**",), source="iOS 测试"),
     Check("check-self", ("tools/check.py", "tools/backend_python.py", "tools/check_prompt_sync.py",
