@@ -85,6 +85,22 @@ final class PaywallPersonalLinesTests: XCTestCase {
         }
     }
 
+    func test_blankM0HeadlineFallsBackToChartFacts() {
+        // TASK-38.8:M0 的 headline 是空白(模型漏写)→ 桥接退回命盘事实,
+        // 不出现「你的主线:」后面什么都没有
+        for blank in ["  ", " \n "] {
+            let lines = deep(m0: Self.m0(headline: blank), m1: Self.m1)
+            guard case .chartFacts(let text)? = lines.bridge else {
+                return XCTFail("headline=\(blank.debugDescription) → 命盘事实,实际 \(String(describing: lines.bridge))")
+            }
+            XCTAssertTrue(text.contains("甲"), "命盘事实含日主")
+            XCTAssertTrue(text.contains("水"), "命盘事实含喜用神")
+            // 其余「据」行不受影响
+            XCTAssertNotNil(lines.chapters[2].basis, "主导十神仍可作叁 的据")
+            XCTAssertNotNil(lines.chapters[4].basis, "核心循环起止仍可作伍 的据")
+        }
+    }
+
     func test_specialPatternShowsNoFavorable() {
         let lines = PaywallPersonalLines.deep(
             response: response(strength: "special_pattern", favorable: [], patternHint: "congge"),

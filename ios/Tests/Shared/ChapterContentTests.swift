@@ -1180,6 +1180,77 @@ final class ChapterContentTests: XCTestCase {
         XCTAssertEqual(ChapterContent.leadParagraphs("  \n\n \n\t"), [])
     }
 
+    // MARK: - TASK-38.8 空白结论句
+
+    /// 递归收集所有 `.headline` 节点的文字与所有 `.lead` 文字。
+    private func headlinesAndLeads(_ nodes: [ChapterNode]) -> (headlines: [String], leads: [String]) {
+        var headlines: [String] = []
+        var leads: [String] = []
+        func walk(_ list: [ChapterNode]) {
+            for node in list {
+                switch node {
+                case .headline(let text): headlines.append(text)
+                case .lead(let text): leads.append(text)
+                case .section(_, let children): walk(children)
+                default: break
+                }
+            }
+        }
+        walk(nodes)
+        return (headlines, leads)
+    }
+
+    func test_m0_v9BlankMainHeadlineMakesNoHeadlineNode_openingHeadlineNil() {
+        // TASK-38.8:main_axis.headline 是 "  " → 不生成 .headline 节点(否则付费墙上
+        // 是「你的主线:」后面空着,阅读页渲染一个空的大字结论);有 headline 键仍走 v9
+        let json = """
+        {
+          "main_axis": { "headline": "  ", "dominant": "七杀", "secondary": "正印",
+            "latent": "伤官", "body": "展开段。" },
+          "core_loop": { "headline": "扛压 → 沉淀。", "from": "七杀", "to": "正印", "flow": "流。" }
+        }
+        """
+        guard let content = ChapterContent.parse(json, for: .m0) else {
+            return XCTFail("有 headline 键的 v9 形态应特化解析成功")
+        }
+        XCTAssertNil(content.openingHeadline, "空白结论句 → 开篇结论句取不到")
+        guard case .section(_, let mainChildren)? = content.nodes.first else {
+            return XCTFail("首节应是 main_axis,实际 \(content.nodes)")
+        }
+        if case .headline? = mainChildren.first {
+            XCTFail("空白 headline 不得生成 .headline 节点,实际 \(mainChildren)")
+        }
+        // 其余内容不丢:分层格与展开段照常
+        XCTAssertTrue(mainChildren.contains { if case .layers = $0 { return true }; return false },
+                      "分层格照常产出,实际 \(mainChildren)")
+        let collected = headlinesAndLeads(content.nodes)
+        XCTAssertEqual(collected.headlines, ["扛压 → 沉淀。"], "只留下有字的结论句")
+        XCTAssertTrue(collected.leads.contains("展开段。"), "body 不因 headline 空白而丢失")
+    }
+
+    func test_m0_v9BlankHeadlinesEverywhereCreateNoHeadlineNode() {
+        // 四处会生成结论句的键全部空白 → 章内没有 .headline(containsHeadline=false,
+        // 阅读页按无结论句的老口径渲染),各节其余内容照旧
+        let json = """
+        {
+          "main_axis": { "headline": " ", "dominant": "七杀", "body": "主线展开。" },
+          "core_loop": { "headline": "\n", "from": "七杀", "to": "正印", "flow": "流。" },
+          "structure_type": { "name": "\t", "one_line": "一句。" },
+          "capability_source": { "headline": " \n ", "text": "能力展开。" }
+        }
+        """
+        guard let content = ChapterContent.parse(json, for: .m0) else {
+            return XCTFail("有 headline 键的 v9 形态应特化解析成功")
+        }
+        XCTAssertFalse(content.containsHeadline, "四处结论句都空白 → 章内无 .headline")
+        XCTAssertNil(content.openingHeadline)
+        let collected = headlinesAndLeads(content.nodes)
+        XCTAssertTrue(collected.headlines.isEmpty, "实际 \(collected.headlines)")
+        for text in ["主线展开。", "流。", "一句。", "能力展开。"] {
+            XCTAssertTrue(collected.leads.contains(text), "「\(text)」不得丢失")
+        }
+    }
+
     func test_containsHeadline_falseForV7Cache_trueForV9() {
         // A′ 小节小标/结论句 21pt/节间距 44 都只随「章内含 .headline」启用;
         // v7/v8 老缓存(无 headline)containsHeadline=false → 渲染树与

@@ -146,10 +146,30 @@ struct ChapterContent: Equatable {
     /// 判定与阅读页把首节升为开篇**完全同一条**(2026-12-15 收口为单一实现,
     /// TASK-35 起付费墙的主线桥接也从这里取):首节的首个子节点是 `.headline`,
     /// 且章内确实含结论句。漏写 headline 的首节不算,照常小标渲染 → nil。
+    /// 结论句去首尾空白后为空(TASK-38.8)也 → nil,
+    /// 作第二道防线:付费墙不出「你的主线:」后面空着的桥接。
     var openingHeadline: String? {
         guard containsHeadline, case .section(_, let children)? = nodes.first,
-              case .headline(let text)? = children.first else { return nil }
+              case .headline(let text)? = children.first,
+              Self.hasVisibleText(text) else { return nil }
         return text
+    }
+
+    /// 去首尾空白后还有字。
+    private static func hasVisibleText(_ text: String) -> Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 结论句节点(TASK-38.8):`text` 去首尾空白后为空 → 不生成 `.headline` 节点,
+    /// 留一条 warning(空字符串会渲染成一个空的大字结论,付费墙上是「你的主线:」
+    /// 后面什么都没有);其余原样。`path` 只进日志(main_axis / core_loop / …)。
+    private static func headlineNode(_ text: String, path: String) -> ChapterNode? {
+        guard hasVisibleText(text) else {
+            AppLogger.app.warning(
+                "op=chapter.headlineBlank path=\(path, privacy: .public) — 空白结论句不生成 headline 节点")
+            return nil
+        }
+        return .headline(text)
     }
 
     /// 主导十神(M0 v9+ 三栏十神格里层名为「主导」的那一栏)。阅读页只在三层
@@ -467,8 +487,10 @@ struct ChapterContent: Equatable {
         var mainChildren: [ChapterNode] = []
         var layerLine: ChapterNote?
         if let h = m0String(mainAxis, "headline") {
+            // 有 headline 键就走 v9 的判定不在这里(见 m0Nodes);键在但内容空白 →
+            // 只消费不生成节点(内容空白,没有可渲染的东西),见 headlineNode
             mainConsumed.insert("headline")
-            mainChildren.append(.headline(h))
+            if let node = headlineNode(h, path: "main_axis") { mainChildren.append(node) }
         }
         // 分层(2026-11-28 排版改版):全部识别为十神名 → 结论句之下的
         // 三栏分层格(.layers),据 fold 不再重复;任一层不是纯十神名
@@ -513,7 +535,7 @@ struct ChapterContent: Equatable {
         var driverNote: ChapterNote?
         if let h = m0String(coreLoop, "headline") {
             loopConsumed.insert("headline")
-            loopChildren.append(.headline(h))
+            if let node = headlineNode(h, path: "core_loop") { loopChildren.append(node) }
         }
         for key in ["flow", "leak"] {
             if let s = m0String(coreLoop, key) {
@@ -545,7 +567,9 @@ struct ChapterContent: Equatable {
             var typeConsumed: Set<String> = []
             if let name = m0String(structureType, "name") {
                 typeConsumed.insert("name")
-                typeChildren.append(.headline(name))
+                if let node = headlineNode(name, path: "structure_type.name") {
+                    typeChildren.append(node)
+                }
             }
             if let line = m0String(structureType, "one_line") {
                 typeConsumed.insert("one_line")
@@ -562,7 +586,9 @@ struct ChapterContent: Equatable {
             var capConsumed: Set<String> = []
             if let h = m0String(capability, "headline") {
                 capConsumed.insert("headline")
-                capabilityChildren.append(.headline(h))
+                if let node = headlineNode(h, path: "capability_source") {
+                    capabilityChildren.append(node)
+                }
             }
             if let text = m0String(capability, "text") {
                 capConsumed.insert("text")
