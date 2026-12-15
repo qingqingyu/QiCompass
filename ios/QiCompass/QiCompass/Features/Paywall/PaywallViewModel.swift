@@ -59,7 +59,14 @@ enum PaywallModule {
     /// 短句(≤16 字,PaywallContractStepTests 守护;2026-11-24 捌章 teaser
     /// 换拍板原句后 12→16)、不推销、不绝对化。2026-12-14 付费墙改版:
     /// 价格块退役后字号 9.5 → 11、色 inkMutedSecondary → inkMuted(原约 2:1 太淡)。
+    /// 键 = 简中原文(`chapterTeaserKeys`);三语译文齐全由测试按各语言
+    /// 的 `Localizable.strings` 守护(TASK-38.9)。
     var chapterTeasers: [String] {
+        chapterTeaserKeys.map { NSLocalizedString($0, value: $0, comment: "") }
+    }
+
+    /// `chapterTeasers` 的键(与 paidChapters 平行;单测据此逐语言查译文表)。
+    var chapterTeaserKeys: [String] {
         switch self {
         case .deepAnalysis: return [
             "如有神助和倒霉透顶，差的不是运气",
@@ -68,13 +75,13 @@ enum PaywallModule {
             "怎么赚最顺，哪里易漏财",
             "在哪儿使一分力，能得到三分的效果",
             "押注一件事，90天行动",
-        ].map { NSLocalizedString($0, value: $0, comment: "") }
+        ]
         case .compatibility: return [
             "谁滋养谁，谁消耗谁",
             "共事契合与分工",
             "金钱观与共同财运",
             "未来三年的同频窗口",
-        ].map { NSLocalizedString($0, value: $0, comment: "") }
+        ]
         }
     }
 

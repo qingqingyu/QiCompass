@@ -85,6 +85,18 @@ final class PaywallPersonalLinesTests: XCTestCase {
         }
     }
 
+    func test_teaserLine_indexOutOfRangeReturnsEmptyAfterLogging() {
+        // TASK-38.9:交付行取不到(预告与付费章漂移)→ 显示空行,不 crash;日志走
+        // AppLogger(OSLog,单测不捕获),这里钉的是缺省显示这一半
+        XCTAssertEqual(PaywallPersonalLines.teaserLine(["a", "b"], module: "test", index: 1), "b")
+        XCTAssertEqual(
+            PaywallPersonalLines.teaserLine(["a"], module: "test", index: 1), "",
+            "越界 → 空行(该章只显示章名)")
+        XCTAssertEqual(
+            PaywallPersonalLines.teaserLine([], module: "test", index: 0), "",
+            "空数组 → 空行")
+    }
+
     func test_blankM0HeadlineFallsBackToChartFacts() {
         // TASK-38.8:M0 的 headline 是空白(模型漏写)→ 桥接退回命盘事实,
         // 不出现「你的主线:」后面什么都没有

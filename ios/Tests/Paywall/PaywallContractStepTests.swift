@@ -36,6 +36,37 @@ final class PaywallContractStepTests: XCTestCase {
         }
     }
 
+    func test_chapterTeasers_countMatchesPaidChapters_inAllLanguages() throws {
+        // TASK-38.9:逐语言核对编译产物里的译文表——每个预告键在 zh-Hans / zh-Hant / en
+        // 都有非空译文,条数与付费章数一致(缺译文时 NSLocalizedString 回落简中原文,
+        // 条数看着没少,英文界面上却是一行中文;`PaywallPersonalLines` 按下标取,越界会
+        // 记 `op=paywallPersonal.teaserMissing` 后显示空行)
+        for module in [PaywallModule.deepAnalysis, .compatibility] {
+            XCTAssertEqual(
+                module.chapterTeaserKeys.count, module.paidChapters.count,
+                "\(module.title) 预告键与付费章 count 不一致")
+            XCTAssertEqual(
+                module.chapterTeasers.count, module.paidChapters.count,
+                "\(module.title) 当前语言下预告条数与付费章 count 不一致")
+            for lang in ["zh-Hans", "zh-Hant", "en"] {
+                let path = try XCTUnwrap(
+                    Bundle.main.path(
+                        forResource: "Localizable", ofType: "strings",
+                        inDirectory: nil, forLocalization: lang),
+                    "\(lang).lproj/Localizable.strings 不在 app bundle")
+                let table = try XCTUnwrap(
+                    NSDictionary(contentsOfFile: path) as? [String: String],
+                    "\(lang) Localizable.strings 解析失败:\(path)")
+                for key in module.chapterTeaserKeys {
+                    let value = try XCTUnwrap(table[key], "\(lang) 缺预告词条「\(key)」")
+                    XCTAssertFalse(
+                        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        "\(lang) 预告词条「\(key)」译文为空")
+                }
+            }
+        }
+    }
+
     func test_chapterTeasers_nonEmpty_andShort() {
         // 静态预告行是 caption 单行——空串或超长都会破版式;≤16 字
         // (2026-11-24 捌章 teaser 换拍板原句:M2 副题/ M6 改写句各 16 字;

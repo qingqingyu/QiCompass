@@ -131,8 +131,20 @@ extension PaywallPersonalLines {
         switch moduleID {
         case .m2: return L10n.PaywallPersonal.deliveryHighLow
         case .m5: return L10n.PaywallPersonal.deliveryWealth
-        default: return index < teaser.count ? teaser[index] : ""
+        default: return teaserLine(teaser, module: moduleID.rawValue, index: index)
         }
+    }
+
+    /// 静态预告行按章下标取(TASK-38.9):预告数组装配时与 `PaywallModule.paidChapters`
+    /// 平行(条数一致性由测试守护),下标越界 = 两者漂移——记 error 日志后显示空行
+    /// (这一章只显示章名),不静默吞。`module` 只进日志。
+    static func teaserLine(_ teaser: [String], module: String, index: Int) -> String {
+        guard teaser.indices.contains(index) else {
+            AppLogger.app.error(
+                "op=paywallPersonal.teaserMissing module=\(module, privacy: .public) index=\(index) — 交付行缺失,该章只显示章名")
+            return ""
+        }
+        return teaser[index]
     }
 
     /// 主线桥接:M0 结论句优先;没有 → 命盘事实;日柱读不出(日柱歧义盘理论到不了
@@ -281,17 +293,15 @@ extension PaywallPersonalLines {
         }
 
         return Self(bridge: nil, chapters: [
-            PaywallChapterLines(basis: fiveElements, delivery: teaser.at(0) ?? ""),
-            PaywallChapterLines(basis: cooperation, delivery: teaser.at(1) ?? ""),
+            PaywallChapterLines(
+                basis: fiveElements, delivery: teaserLine(teaser, module: "compatibility", index: 0)),
+            PaywallChapterLines(
+                basis: cooperation, delivery: teaserLine(teaser, module: "compatibility", index: 1)),
             // 叁 财运合拍:没有买前可用的确定性个人内容
-            PaywallChapterLines(basis: nil, delivery: teaser.at(2) ?? ""),
-            PaywallChapterLines(basis: sync, delivery: teaser.at(3) ?? ""),
+            PaywallChapterLines(
+                basis: nil, delivery: teaserLine(teaser, module: "compatibility", index: 2)),
+            PaywallChapterLines(
+                basis: sync, delivery: teaserLine(teaser, module: "compatibility", index: 3)),
         ])
-    }
-}
-
-private extension Array {
-    func at(_ index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
     }
 }
