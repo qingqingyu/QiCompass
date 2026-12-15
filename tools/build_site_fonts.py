@@ -452,10 +452,15 @@ def verify(hard_sc: set[str], hard_tc: set[str]) -> list[str]:
     check_font(FONTS_OUT / "newsreader-300.woff2", FAMILY_NR, "Regular", nr_need, "Newsreader 300")
     check_font(FONTS_OUT / "newsreader-italic-300.woff2", FAMILY_NR, "Italic", nr_need, "Newsreader italic 300")
 
+    # 中文子集体积预算(TASK-38.13,2026-12-16):400 → 600 KB。原因(2026-12-15 用户拍板):
+    #   - 繁中子集随正文增长,TASK-37 的 110 个配对页入字集后 knowfate-tc 570.7 KB;
+    #   - 繁中页只预加载一次,之后各页共用缓存,体积不逐页重复付;
+    #   - 上线后实测首屏慢,再另立任务按字频拆分字体(届时再收紧这里)。
+    FONT_BUDGET_KB = 600
     for out in sorted(FONTS_OUT.glob("*.woff2")):
         kb = out.stat().st_size / 1024
-        if out.name.startswith("knowfate") and kb > 400:
-            print(f"⚠ {out.name} {kb:.1f} KB 超过 400KB 预算(验收允许,须在交付报告写实测值和原因)")
+        if out.name.startswith("knowfate") and kb > FONT_BUDGET_KB:
+            print(f"⚠ {out.name} {kb:.1f} KB 超过 {FONT_BUDGET_KB}KB 预算(验收允许,须在交付报告写实测值和原因)")
     problems += coverage_problems()
     return problems
 
