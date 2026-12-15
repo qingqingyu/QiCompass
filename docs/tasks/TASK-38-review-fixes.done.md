@@ -310,3 +310,68 @@ gregorian.timeZone = calendar.timeZone
 - `Localizable.xcstrings` 只能按文本编辑。
 - 不需要新增 `.swift` 文件。如果确实新增,要在 `project.pbxproj` 登记 4 处、用一致的 24 位 ID,并过 `tools/check.py` 的 pbxproj 检查。
 - 完成后在文末追加「# 实施记录」,文件改名为 `TASK-38-review-fixes.done.md`,并更新 `docs/tasks/README-2026-11-27.md` 里本任务的状态。
+
+
+# 实施记录(2026-12-16)
+
+分支 `task-38-review-fixes`(iOS 路,worktree `.worktrees/renwu`)与 `task-38-site`(官网 / 工具路,worktree `.worktrees/peidui`),都基于 main `c89cef7`;两路在 `task-38-merge` 上合并(合并提交 `41e5785`),总 review 修复 `c4853e3`。**每个子任务单独走「实现 → 提交 → 双 review 循环到收敛 → 修复提交」**,合并后再做一次总 review。
+
+## 各子任务
+
+| 子任务 | commit | 双 review | 要点 |
+|---|---|---|---|
+| 38.1 发布顺序(只改文档) | `608db1d` | 1 轮,0 / 0 | `CLAUDE.md` 改成「同一次改动里开分区并发页」+ 补行首 `- `;TASK-37 done 文档两处加更正段,原文未动;全仓无别处还写旧顺序 |
+| 38.2 渲染缓存指纹 | `159aa77` | 1 轮,0 / 0 | 指纹加 `reachability:content-published` / `reachability:pages-astro` / `reachability:SITE_PREVIEW_DRAFTS`;判定与枚举从 `reachability.mjs` 导出(`isPublishedContent` / `listContentPublished` / `listAstroFiles`),钩子里无正则副本;不放全文 hash;新测试 `site/tests/render-cache.test.mjs` |
+| 38.3 S06 测试隔离 | `612d121` | 1 轮,0 / 0 | `copy_dist_without_pairs`;预览 dist 15 passed(改前 13 / 2),默认 dist 15 passed |
+| 38.4 pbxproj 小写 ID | `db1162a` | 1 轮,0 / 0 | 正则 `[0-9A-Fa-f]{20,32}`,按原字符串比较,同 ID 定义两次恒报;真实工程 490 个定义、16 个带小写、0 条问题 |
+| 38.5 公历落款 | `5852524` + `e028385` | 2 轮,1 / 1 | `seasonLine` 内部一律公历 + 注入日历的时区;新用例 3 种非公历日历 × 3 语言 × 3 个日期(带「注入日历年份 ≠ 2027」前提断言,旧实现下 18 处失败);修的一条是测试里过时的注释 |
+| 38.6 「發訊息問 TA」位置 | `72596dd` | 1 轮,0 / 0 | `askPartnerRow` 挪到 body,显示只看 `hourGap == .partnerMissing`;纯函数 `showsAskPartnerRow` 四组合 + nil 两例;六处 `AddHourSheet` 装配点只有合盘传 `hourGap` |
+| 38.7 独有正文 | `c9becbb` | 1 轮,0 / 0 | 名字遮盖(terms.json 三组 × 键 / en / zhHant,长的先替换)、同页去重、`HAN_RE` 只数汉字、frontmatter 行锚定;夹具 case B 改成真换名字 + 2 例。**110 页全过线**:en 最少 472 词(中位 589),zh-hant 最少 600 汉字(中位 768);抽审 6 页 636–710 / 759–828,不需要重审 |
+| 38.8 空主线句 | `6d2b92c` | 1 轮,0 / 0 | 空白 headline 不生成 `.headline` 节点 + warning 日志;`openingHeadline` 第二道防线;v9 判定不动。**范围比任务书字面宽**:同一规则落到 M0 v9 另外三处生成结论句的地方(`core_loop` / `capability_source` 的 headline、`structure_type` 的 name)——空白 `core_loop.headline` 同样会渲染空的大字结论;四节都是 `!children.isEmpty` 才成节,不会产出空节,测试 `test_m0_v9BlankHeadlinesEverywhereCreateNoHeadlineNode` 覆盖全部四处 |
+| 38.9 交付行缺失留日志 | `92a33a6` + `862a951` | 2 轮,1 / 1 | 取不到 teaser 时 `AppLogger.app.error("op=paywallPersonal.teaserMissing …")`,标签只在 `teaserLine` 一处;`PaywallViewModel` 拆出 `chapterTeaserKeys`,`chapterTeasers` 由它 map,行为不变;逐语言测试 = 键数与当前语言条数 = 付费章数 + 每个键三语 `Localizable.strings` 有非空译文;删掉私有的 `Array.at` |
+| 38.10 只算一次 | `e7d4866` | 1 轮,0 / 0 | 三处打开点先写 `@State paywallPersonal` 再 `showPaywall = true`,sheet 闭包只读;没用 `.onChange` |
+| 38.11 改名 `.bothKnown` | `f08f89f` + `8b79132` | 2 轮,1 / 1 | 改名 + 两处注释 / 测试;全仓无残留(剩下的 `.none` 是 `PairHourGap?` 的 Optional nil) |
+| 38.12 繁中用词 | `cd2bcc2` | 1 轮,0 / 0 | xcstrings 按文本改一行;`grep "倆"` 两个 xcstrings 均 0 条 |
+| 38.13 字体预算 | `fe8471d` + `f87af58` | 2 轮,1 / 1 | 门槛 400 → 600 KB + 注释原因;S01 规格补注;`--verify` PASS、不再打印 `knowfate-tc`(570.7 KB)超预算警告;字体 / OG 未重建。修的一条是常量提到模块级 |
+| 38.14 记录不改的决定 | `f229510` | 1 轮,0 / 0 | `DESIGN.md` Decisions Log 加 2026-12-15 一行,三条与拍板表一致 |
+
+## 38.2 验收实验(改前先提交,实验后 `git checkout -- site/src/content site/src/data/launch.json` 还原)
+
+1. 只开 `launch.json` 的 `compatibility`、页面是草稿 → build 通过,日主页指向配对页的 `<a>` 0 条。
+2. 再把 112 页改 `published: true`、**不删缓存** → 钩子打印「渲染依赖有变更,已失效」,build 通过,**`<a>` 200 条**,`gen-pair-redirects: 90 条归一规则`。
+3. 第三次无改动 build → 「渲染依赖未变,content-layer 缓存保留」,仍 200 条。
+
+实验改动一行未进 commit(112 页全 `published: false`,`launch.json` 相对 main 零 diff)。38.3 的两次 build(预览 → 默认)之间也没有手动删 `node_modules/.astro`,由钩子自动失效。
+
+## 合并与总 review
+
+合并干净(29 个文件),合并后全量 iOS **1064 条全绿**(1056 + 8)、`tools/check.py` 无 FAIL。总 review(三查 + code-review-expert 各一轮)修 3 处:
+
+- **`tools/check.py` 映射缺口**:`site-seo-tests` 不含 `site/tests/test_s06.py`、`site-launch` 不含 `reachability.mjs`——改它们不会自动跑对应检查。补上,并顺手让三个 Python 站点测试改了自己跑自己(`test_s06.py` / `test_launch.py` / `test_content_future.py`);`MappingTest` 加断言。`site-launch` 多了 `reachability.mjs` 触发后,改它会多跑约 5 次 astro build。
+- **JS 侧 frontmatter 切分**:`reachability.mjs::isPublishedContent` 的 `text.split('---', 2)[1]` 与 38.7 修掉的 Python 侧同一类隐患。改用 Astro(`@astrojs/markdown-remark` 的 `frontmatterRE`)同一条正则——Astro 的结束围栏是「换行后的第一个 `---`」,不要求独占一行;草稿门走的是 Astro 自己的解析,对齐它才不会一个认已发布、一个认草稿。`render-cache.test.mjs` 补 2 例(行内 `---` 翻 published 指纹变;用 Astro 的 `parseFrontmatter` 对 7 个边界形态 + 真实 156 个内容文件逐个锁 parity)。
+- 钩子头注释的运算优先级加括号。
+
+其余点名 10 处核对无误:38.7 的 en 整词边界只会让遮盖更窄(独有数偏高);38.8 的扩展安全;38.10 三处打开点顺序正确、合盘 `vm` 为 nil 的 sheet 空是既有行为且 `.detail` 态必非 nil;`CLAUDE.md` 指纹清单与钩子真实输入逐项对得上(顺手把 `src/plugins/**` / `src/lib/**` 改成「顶层 `.mjs` / `.js`,非递归」);`DESIGN.md` 新行、xcstrings 一行、配对页草稿态与 `launch.json` 零 diff 都成立。
+
+最终检查:全量 iOS 1064(总 review 没改 Swift);`check.py --base main` 无 FAIL / NOT-RUN;node 43 过(render-cache 6 例);`test_s06` 预览 / 默认 dist 各 15 passed;`test_compat_unique` 10 过;tools unittest 102 OK;默认构建通过、dist 不含配对页;`build_songti_fonts.py --verify` 与 `build_site_fonts.py --verify` PASS。
+
+## 评估后不改 / 拿不准的点
+
+- `isPublishedContent` 的取值正则 `^\s*published:\s*true\s*$` 与 Astro 有两处既有偏差(38.2 只是搬家没改语义):嵌套键 `reviewedBy:\n  published: true` 判成已发布(Astro 不认)、`published: True` 判成草稿(Astro 认)。两种输入都不现实,且两种偏差下构建都会红(内链 404 / 孤页),不是静默错;要不要收紧另行拍板。
+- `check_site_content.parse_frontmatter`(行锚定结束围栏)与 Astro(换行后第一个 `---`)是两套切法;只在块标量里出现顶格 `---` 这类不现实的输入下分叉。
+- 38.6:`showsAskPartnerRow` 的第二个参数在函数体内没用到——任务书要的「四种组合」契约测试,参数即契约(仓内已有同类写法);行从 `timeSection`(spacing md 16)挪到 body VStack(spacing lg 24),行自身样式不变,行下方到「我确实不知道」的间距 16 → 24。
+- 38.11 的 `f08f89f` 提交说明 Impact 段有一句错话(「改名后 `hourGap == .none` 直接编译不过」不成立——`hourGap` 是 Optional,`== .none` 仍解析成 nil,照样编译通过);按「不改写历史」没 amend,`8b79132` 更正了注释。改名的实际作用是枚举里不再有叫 `none` 的成员。
+- 38.10 的「日志各只出现一次」**没断言也没实测**(单测触发不了 sheet、捕获不了 OSLog);代码上能确认三处打开点顺序正确、sheet 闭包只读存好的值。
+- 38.11 首轮全量报 7 条失败,都是 `.strings` 路径落到模拟器的 `containermanagerd/Dead/temp…` 目录;不改代码重跑即全绿,定性为环境噪声。
+- 没补 `rehype-gray-links.mjs` 到 `site-launch` 触发:有 `site/**` → `site-build` 兜底(seo checker 抓死链 / 孤页),再加会每次多跑 5 次 astro build。
+
+## 需要用户做的(真机)
+
+- 38.6:点「我确实不知道」后「發訊息問 TA」还在;打开一张以前就标过「不知道」的对方命盘,这一行在(时刻区收起时它紧挨锚点行下方,看间距是否顺眼)。
+- 38.5:系统日历改成民国历 / 佛历 / 日本年号,2027-02-01 之后分享卡落款是情人节。
+- 38.10:深度与合盘各打开一次付费墙,控制台里 `op=paywallPersonal` 相关日志各只出现一次。
+- 38.12:繁中界面点「發訊息問 TA」,发出的消息是「我們兩個的合盤」。
+
+## 发布配对页(38.1–38.3 已就绪,等用户抽审 6 页通过)
+
+在同一次改动里:`launch.json` 的 `compatibility` 改 `enabled: true` + 112 页改 `published: true` 与 `reviewedBy` → `cd site && npm run build` → `check_site_content.py` → 核对 sitemap 新增 112 个网址、`_redirects` 90 条、日主页配对链接 200 条 → 部署。
