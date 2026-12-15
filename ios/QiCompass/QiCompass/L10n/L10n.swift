@@ -1438,6 +1438,19 @@ enum L10n {
     /// `PairShareCardContent` 产出,这里只放词条常量。
     /// 文案红线见 `docs/情人节合盘-plan.md` §5:不打分、不预设关系与性别(用 TA)、不造紧迫感。
     enum PairCard {
+        /// TASK-36.2「发消息问 TA」:要发出的消息(不带链接——收消息的人不需要装 App,
+        /// 上架前也没有 App Store 链接)。
+        /// zh: "我在用观命看我们俩的合盘，还差你的出生时辰。你知道自己几点出生吗？不确定可以问问家里人。"
+        static let askMessage = String(localized: "hepan.paircard.askMessage")
+
+        /// 「发消息问 TA」按钮文字(zh-Hant 用台湾用语「發訊息」)。
+        /// zh: "发消息问 TA";en: "Ask them"
+        static let askCta = String(localized: "hepan.paircard.askCta")
+
+        /// 补时辰 sheet 里那一行(按钮左侧的说明)。
+        /// zh: "不知道 TA 的时辰？发消息问 TA";en: "Don't know their birth time? Ask them"
+        static let askPrompt = String(localized: "hepan.paircard.askPrompt")
+
         /// 结果页底部入口 chip。
         /// zh: "分享合盘卡";en: "Share pair card"
         static let cta = String(localized: "hepan.paircard.cta")

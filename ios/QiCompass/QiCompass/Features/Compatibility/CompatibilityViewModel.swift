@@ -787,6 +787,17 @@ final class CompatibilityViewModel {
         return nil
     }
 
+    /// TASK-36.2:拦截卡缺的是谁的时辰——「发消息问 TA」出不出的判据。与上面的 CTA 路由
+    /// 同源:有路由到对方盘(`.archived` 且 `personBHash` 非空)= 对方缺;自己缺时 CTA
+    /// 指向自己的盘,`PairHourGap.resolve` 自己优先 → `.selfMissing`,不出「问 TA」;
+    /// 临时对方无路由 → `.none`。
+    func hourGap(forBlockedPair summary: PairSummary) -> PairHourGap {
+        PairHourGap.resolve(
+            selfHourUnknown: isSelfHourUnknown,
+            partnerHourUnknown: addHourTargetHash(forBlockedPair: summary) != nil
+        )
+    }
+
     /// 表单当前值 → .temp entry 的三要素(校验 / 地点解析 / PersonBInput 构造 / alias trim)。
     /// 添加与修改共用单一事实源:PersonBInput 字段或 trim 规则变化只改此处,
     /// 防两条路径产出漂移(添加与修改算出不同 input = 对级数据 bug)。

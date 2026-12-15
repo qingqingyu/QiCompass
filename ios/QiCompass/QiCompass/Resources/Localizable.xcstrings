@@ -10982,6 +10982,75 @@
         }
       }
     },
+    "hepan.paircard.askCta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask them"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发消息问 TA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發訊息問 TA"
+          }
+        }
+      }
+    },
+    "hepan.paircard.askMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm using KnowFate to read our pair and still need your birth time. Do you know what time you were born? If not, your family might."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在用观命看我们俩的合盘，还差你的出生时辰。你知道自己几点出生吗？不确定可以问问家里人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在用觀命看我們倆的合盤，還差你的出生時辰。你知道自己幾點出生嗎？不確定可以問問家裡人。"
+          }
+        }
+      }
+    },
+    "hepan.paircard.askPrompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't know their birth time? Ask them"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不知道 TA 的时辰？发消息问 TA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不知道 TA 的時辰？發訊息問 TA"
+          }
+        }
+      }
+    },
     "hepan.paircard.cta" : {
       "extractionState" : "manual",
       "localizations" : {

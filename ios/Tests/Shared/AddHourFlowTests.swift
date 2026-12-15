@@ -529,6 +529,8 @@ final class AddHourFlowTests: XCTestCase {
         let pairOther = blockedSummary(entry: .archived(snapshotHash: otherSnapshot.contentHash),
                                        personBHash: otherSnapshot.contentHash)
         XCTAssertEqual(compatVM.addHourTargetHash(forBlockedPair: pairOther), selfOld.contentHash)
+        // TASK-36.2:自己缺时辰 → 「发消息问 TA」不出(自己优先)
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairOther), .selfMissing)
 
         // ② A 盘正常 → 他人存档盘无时辰 → 路由到对方盘(personBHash)
         let knownUpset = try chartStore.upsert(
@@ -548,6 +550,8 @@ final class AddHourFlowTests: XCTestCase {
         XCTAssertFalse(compatVM.isSelfHourUnknown)
         XCTAssertEqual(compatVM.addHourTargetHash(forBlockedPair: pairOther),
                        otherSnapshot.contentHash, "他人盘无时辰 → 该对路由到对方盘")
+        // TASK-36.2:路由到对方盘 → 缺的是对方,出「发消息问 TA」
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairOther), .partnerMissing)
 
         // ③ 临时对方(personBHash 空串)→ nil(CTA 不渲染)
         let tempEntry: RosterEntry = .temp(
@@ -561,6 +565,8 @@ final class AddHourFlowTests: XCTestCase {
         let pairTemp = blockedSummary(entry: tempEntry, personBHash: "")
         XCTAssertNil(compatVM.addHourTargetHash(forBlockedPair: pairTemp),
                      "临时对方无存档 hash → 无路由(CTA 不渲染)")
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairTemp), .none,
+                       "临时对方不涉及(36.2b 等用户确认)")
     }
 
     func testDailyFortune_RefreshHourFlags_ReadsSilenceFlag() throws {
@@ -612,6 +618,26 @@ final class AddHourFlowTests: XCTestCase {
             vm: vm, onCancel: {}, onRecalculated: { _ in }
         ))
         XCTAssertGreaterThan(vc2.view.sizeThatFits(CGSize(width: 390, height: 844)).height, 0)
+    }
+
+    func testAddHourSheetAskPartnerRowVariantsRenderWithoutCrash() throws {
+        // TASK-36.2:缺的是对方时辰(`.partnerMissing`)时时刻选择下方多一行「不知道 TA 的
+        // 时辰？发消息问 TA」(ShareLink)。出不出由 `PairHourGap.resolve` 决定(自有单测);
+        // sheet 是 ScrollView,sizeThatFits 恒等于提议尺寸,量不出行高,这里只做渲染冒烟——
+        // 三种取值的分支都能求值不 crash
+        let old = try archiveOldChart()
+        let vm = try makeVM(hash: old.contentHash)
+        for hourGap in [PairHourGap?.none, .some(.selfMissing), .some(.partnerMissing)] {
+            let vc = UIHostingController(rootView: AddHourSheet(
+                vm: vm, onCancel: {}, onRecalculated: { _ in }, hourGap: hourGap
+            ))
+            XCTAssertGreaterThan(
+                vc.view.sizeThatFits(CGSize(width: 390, height: 844)).height, 0,
+                "hourGap=\(String(describing: hourGap)) 分支须可渲染(不 crash)")
+        }
+        let link = UIHostingController(rootView: PartnerHourAskLink(message: "测试消息"))
+        XCTAssertGreaterThan(link.view.sizeThatFits(CGSize(width: 390, height: 100)).height, 0,
+                             "「发消息问 TA」chip 须可渲染")
     }
 
     func testGateNoticeRendersWithWiredCTA() {
