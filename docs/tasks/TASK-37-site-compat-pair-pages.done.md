@@ -125,3 +125,87 @@
 - 不改后端代码、不改 App;不加依赖(npm / pip 都不加)
 - 错误显式传播:导出脚本遇到未知天干、查表失败一律抛错,不用默认值兜底
 - 完成后在文末追加「# 实施记录」,文件改名为 `TASK-37-site-compat-pair-pages.done.md`,并更新 `docs/tasks/README-2026-11-27.md` 里本任务的状态
+
+
+# 实施记录(2026-12-15)
+
+分支 `task-37-site-compat-pair-pages`(基于 main `3e4784d`,即 TASK-34 合入后的 main),worktree `.worktrees/peidui`。四个实现提交:`1c808f3`(37.1 导出脚本 + `compat-pairs.json`)、`6ac6aac`(37.2 / 37.3 内容集合、路由、页面、总览页 + 6 页样张)、`380d70c`(37.4 独有正文检查)、`67c803f`(其余 106 页 + 字体 / OG 重建),双 review 修复 `9ed5140`。
+
+## 结果
+
+- **37.1 数据导出**:`tools/export_site_programmatic.py` 产出 `site/src/data/compat-pairs.json`(55 对,`_meta` / `stemOrder` / `stemSlugs` / `pairs`),排序固定、缩进固定、末尾换行;`--check` 重算后比对,有差异非零退出。十神走 backend venv 子进程调 `pillars.py::ten_god`,生克方向由 backend 的 `SHENG` / `KE` 表推,`STEM_COMBINE` / `STEM_CLASH` 从 `compatibility.py` 源码解析(源码改格式时解析抛错,不给空值)。子进程 env 补了 `JWT_SECRET_KEY` 占位——导入 backend 模块时 settings 要求它存在,导出不用它签任何东西。导出脚本测试 12 条(`tools/tests/test_export_site_programmatic.py`)。
+- **37.2 内容集合与页面**:`content.config.ts` 新增 `compatibility` 集合(frontmatter 键 `stemA` / `stemB` / `vtext` / `inShort` / `faq`,`superRefine` 校验 A 不晚于 B、slug = `{a}-and-{b}`)。路由 `site/src/pages/{en,zh-hant}/compatibility/[slug].astro`,页面组件 `CompatibilityPairPage.astro`:事实格(十神 A→B / B→A、五行关系、合冲)全部读 `compat-pairs.json`,正文只放叙述;右侧「A 的全部配对」入口。两语言各 55 页,四节骨架 `## 壹|…` 到 `## 肆|…`(互看 / 五行关系 / 只看日主漏掉什么 / 完整合盘看什么)+ 3 条 FAQ。
+- **37.3 合盘总览页**:`site/src/content/overview/{en,zh-hant}/compatibility.md` + `CompatibilityOverviewPage.astro`(55 对入口按日主分 10 组,构建期断言恰好 55 格),路由 `/en/compatibility`、`/zh-hant/compatibility`。
+- **37.4 独有正文检查**:`check_site_content.py` 新增 `unique_body_failures()`——同集合同语言 3 页以上重复的句子视为模板句,剔掉模板后 en ≥300 词 / zh-hant ≥500 汉字;先只对 `compatibility` 集合生效。负向夹具 `site/tests/test_compat_unique.py` 8 用例;`tools/check.py` 新增 `site-compat-unique`。另加规则 4b:配对 slug 必须正序。
+- **37.5 第 1 步(已完成)**:`SITE_PREVIEW_DRAFTS=1` 预览构建 170 页、`gen-pair-redirects: 90 条归一规则`、SEO / 字形检查全过;之后**已重跑默认构建**(58 页,与改前一致),`python3 tools/check_site_content.py` PASS(156 个文件:禁词 / 长度 / frontmatter / 内链 / 术语取值 / 独有正文)。
+- **37.5 第 2 步(已完成,待用户)**:抽样脚本固定种子 **20261215**,从 55 对里抽 3 对、每对 en + zh-hant 各一页,共 6 页:
+
+  | 配对 | 关系 | 英文页 | 繁中页 |
+  |---|---|---|---|
+  | 丙火 × 辛金 | 相剋,且天干相合(丙辛合) | `site/src/content/compatibility/en/bing-fire-and-xin-metal.md` | `site/src/content/compatibility/zh-hant/bing-fire-and-xin-metal.md` |
+  | 己土 × 己土 | 同气,无合无冲 | `…/en/ji-earth-and-ji-earth.md` | `…/zh-hant/ji-earth-and-ji-earth.md` |
+  | 甲木 × 壬水 | 相生(水生木) | `…/en/jia-wood-and-ren-water.md` | `…/zh-hant/jia-wood-and-ren-water.md` |
+
+  三对正好覆盖「相剋 + 合」「同气」「相生」三种形态。抽样脚本与复现命令在下面「写作辅助」一节。
+
+## 页面状态:全部草稿,等抽审
+
+- 110 个配对页 + 总览 2 页全部 `published: false`,没有 `reviewedBy`;默认构建不产出它们,sitemap / `_redirects` 不含配对网址,日主页上的配对链接仍灰显。
+- `site/src/data/launch.json` 的 `compatibility` 分区**没有翻**。
+- 用户抽审通过后要做(37.5 第 3–5 步,本记录没做):112 页改 `published: true` + `reviewedBy`(日期填抽审通过日)→ 默认 build → `check_site_content.py` → 翻 `launch.json` → 再 build 并核对 sitemap 112 个新网址、`_redirects` 90 条 301、日主页配对链接点亮 → 部署。
+
+## 字体 / OG
+
+- 新页带入此前字集没有的字,按 CLAUDE.md 的顺序重建:`build_site_fonts.py` → `build_site_og.py` → `--check` PASS。顺序上有一个坑:字体必须对着**含新页的 dist** 重建(先预览构建,再重建字体,最后默认构建),对着默认 dist 重建会漏掉草稿页用字,翻开关后 `check_site_glyphs.py` 会 FAIL。
+- **TC 子集 470 KB → 570.7 KB,超过 400 KB 预算**。预算在 `3e4784d` 时就已经超了(S07 十神 22 页带进去的,当时 490.5 KB,后来 TASK-23 把注释剔出字集降到 470 KB);这次又涨约 100 KB,来源是 55 × 2 页繁中正文里的新字。验收条款写的是「超预算须写实测值与原因」,不要求压回去;要压只能给 zh-hant 腿再做一层按需子集(按页拆字体),属于另一项工作,没做。
+- `site/public/og/manifest.json` 随字体重渲染,12 张 1200×630,`check_site_og` PASS。
+
+## 写作取舍与拿不准的点(供抽审时留意)
+
+- **H2「叁 / 肆」55 页同款**:「只看日主,漏掉了什麼」「完整的合盤看什麼」两节的标题按规格骨架固定;正文每页不同。独有正文检查会把这种 3 页以上重复的句子当模板剔掉再计数,不影响通过。
+- **「七殺」字面**:`terms.json` 的繁中译名是「七殺」(TASK-29 拍板),页面术语内链处照用;正文叙述里多数写「七殺」,不另改成「七杀」以外的词。
+- **「半合」「拱」「暗合」等术语口径**:正文尽量只用天干五合 / 相冲 / 相生 / 相剋这几个有数据支撑的说法,月支举例(子 / 巳 / 亥 / 未等)只讲季节与水量,不给三合局结论;若抽审看到觉得越界的句子,按意见整类改写作指引,不逐页补。
+- **十神「滋味」比喻属新写,不是事实数据**:每页第一节用一段比喻讲「A 看 B 是什么感受」(河与树、两块园子、铁块与斧头之类),这是写作者的创作,不来自 backend;事实格与生克 / 合冲说法才是数据。比喻若与某对十神的通行理解不符,请在抽审意见里点名,统一改指引。
+- **vtext(竖排短句)简繁**:繁中页的 `vtext` 用繁体,英文页也用四个汉字(站内既有做法,竖排宋体是品牌指纹)。
+- **合盘总览页的 FAQ**:总览页第一条问答「哪两个日主合得来?」答「没有单纯的好坏」——按 §5 红线不打分、不下结论写的;抽审时请确认语气没有显得在回避。
+- **37.4 的 zh-hant 500 汉字门槛**:实测 110 页 en 528–826 词(均 662),zh-hant 691–1027 汉字(均 836),门槛没有卡住任何一页,维持建议值没改。
+- **写作过程中改掉的 4 条 FAQ 问句**:初稿里有 4 条问法带评判或吓人(类似「X 日主和 Y 日主能不能在一起」「要不要小心相冲」),已改成「A 看 B 是什么十神」「水多一定更好吗」这种中性问法。
+
+## 写作辅助(仓库外,不进 git)
+
+- `/Users/TWJ/.claude/jobs/dd899911/tmp/task32/PAIR_WRITING_GUIDE.md`:给写作者的逐页指引(四节各写什么、禁词、术语用字、举例边界)。
+- `validate_pair.py <md>` / `--all`:与 `check_site_content.py` 同源的快速校验 + 更严的写作约定(姻缘类词 / 关系结论式问法 / 吓人说法 / 预设关系性别 / 繁中页 Big5 编不出的字),110 页全过。
+- `factcheck_pairs.py .`:110 页十神方向、加粗里的十神名、加粗 / H2 里的合冲与生剋字面,逐页与 `compat-pairs.json` 对账;只剩 4 条误报(`yi-wood-and-yi-wood` / `geng-metal-and-geng-metal` 两页的 H2「nothing combines, nothing clashes」是否定句,各报 combine / clash 一次),内容无误。
+- `sample_pairs.py . 20261215`:抽样脚本,同一种子同一结果。
+- 这些脚本随 job 临时目录清理;要长期留的话,`factcheck_pairs.py` 值得搬进 `tools/` 并挂进 `check.py`(本次没做,任务书没要求)。
+
+## 双 review(范围 `git diff 3e4784d..`,四个实现提交 + 修复)
+
+三轮收敛,累计发现 14 / 修复 14,无互相矛盾的建议。要紧的几条:
+- **事实错**:甲木 × 庚金两语言正文都把天干相冲写成「六冲」(six / 六沖),实际是甲庚 / 乙辛 / 丙壬 / 丁癸四组,已改「四冲」。这一页**不在抽审的 6 页里**。
+- **总览页标题样式从未生效**:`.pairs-title` / `.pair-a` 只写 class 的 scoped 规则特异性低于 `ArticleLayout` 的 `.prose h2/h3`,24px / 15px 与边距被压掉、10 行 h3 各带 40px 上边距;改成 `h2.pairs-title` / `h3.pair-a` 提权。
+- **手改数据拦不住**:`tools/check.py` 新增 `site-compat-data`,把 `export_site_programmatic.py --check` 挂进统一入口(此前手改 `compat-pairs.json`、或改 backend 的十神 / 生克 / 合冲表后忘记重新导出,`check.py` 照样全绿);导出脚本自己也在导出时校验十神在 `terms.json` 里,不必等到 Astro 构建才炸。
+- `site/tests/test_s06.py` 的负向夹具在 dist 里已有 `en/compatibility/` 时会 FileExistsError(SEO 守护栏会变红),`mkdir` 加 `exist_ok`。
+- 其余:繁中事实格不再重复显示「正財 · 正財」;en 页「相沖」→「相冲」、繁中来源句「生克」→「生剋」(与站内 45 处一致);甲甲样张的 vtext 改回简体「两木并立」(与其余 54 个 en 页一致);独有正文的句子切分补全角「！？」;导出脚本的「确定性」用例改成真的重算两次比对,新增「未知十神抛错」「输出缺失非零」。
+
+核对过、没改的:`--check` 实测改一个值、只改空白都退出 1,连跑两次输出逐字节相同;`compat-pairs.json` 与 backend 手工对了四对(丙辛 / 乙丁 / 甲壬 / 己己),没有「既合又冲」的数据;天干顺序只有一个来源(`daymaster.mjs` 的 `STEM_ORDER`);草稿门 / 404 / 301 与 `day-master`、`ten-gods` 写法一致;TC 字体新增 330 字全部能在新页正文或组件文案里找到;繁中页抽查简体专用写法(里 / 么 / 为 / 后 / 于 / 并 / 冲 / 克 / 准 / 制 / 占 / 注 / 干…)没发现该改的。
+
+## 内容层拿不准的点(属主观文案,没动,请抽审时一并看)
+
+- 总览页事实格的「完整合盤 / Full reading」链接在 App 未上架时去 `/library`,但文字写「在 App 裡」;文内 CTA 有两态文案,这一格没有。
+- 繁中事实格「相剋:甲木 剋 己土」在「剋」两侧带空格,中文排版里偏少见;属样式口径。
+- 独有正文计数把四个 H2 标题也算进去(en 约 30 词 / zh-hant 约 48 字,占门槛一成);规格写的是「md body」,按字面保留。
+- 任务书里两条命令按原样跑不通,不是回归:`node --test site/tests/`(Node 23 把目录当模块)要用 `node --test site/tests/*.test.mjs`;`python3 -I tools/tests/test_*.py` 缺 `tools/` 在 sys.path,要在 `tools/` 下 `python3 -m unittest discover -s tests`。`check.py` 内部用的是能跑的形态。
+- 页面发布前若有人对着默认 dist 重跑 `build_site_fonts.py`,TC 字体会缩回去,发布后字形检查会红——按顺序对着预览 dist 重建即可(已记进 CLAUDE.md)。
+
+## 37.6 情人节时令引言(备用,未加)
+
+文案按任务书草稿原样备用,2/1 前提醒用户;加法是单独一个 commit、2/16 单独 revert:
+- en:「Valentine's Day is a good excuse to look at two charts side by side. Start with your Day Masters below — then read the whole pair in the app.」
+- zh-hant:「情人節,正好把兩個人的盤並排看一次。先從下面的日主配對看起,再到 App 裡看完整的合盤。」
+
+## 37.7 用户步骤
+
+- **抽审上面 6 页**(重点看:十神方向有没有写反、比喻是否得体、FAQ 问句是否中性、繁中用字)。通过 → 告知后做 37.5 第 3–5 步整批发布;不通过 → 给意见,按意见改写作指引后整类重抽。
+- 官网部署(S08,`docs/官网-上线操作手册.md`)和发布后的重新部署。
+- TelemetryDeck Web 的 appId(`site/src/config.mjs` 的 `telemetry.appId` 仍为空)。

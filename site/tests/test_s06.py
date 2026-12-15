@@ -166,7 +166,7 @@ def main() -> int:
         s1 = terms["groups"]["heavenlyStems"][stems[1]]["path"].split("/")[-1]
         d = copy_dist(tmp / "e")
         comp = d / "en" / "compatibility"
-        comp.mkdir(parents=True)
+        comp.mkdir(parents=True, exist_ok=True)
         write(comp / f"{s0}-and-{s1}.html", "<html><body>fixture straight pair page</body></html>")
         r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
         body = read(d / "_redirects")
@@ -193,7 +193,7 @@ def main() -> int:
         # 二期一生成自配对页整个构建就失败
         d = copy_dist(tmp / "selfpair")
         comp = d / "en" / "compatibility"
-        comp.mkdir(parents=True)
+        comp.mkdir(parents=True, exist_ok=True)
         write(comp / f"{s0}-and-{s0}.html", "<html><body>fixture self pair page</body></html>")
         r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
         body = read(d / "_redirects")
@@ -206,7 +206,7 @@ def main() -> int:
         # 回归锚:parsePair 放开自配对后,未知/反序两条旧语义都不得回退)
         d = copy_dist(tmp / "reverse")
         comp = d / "en" / "compatibility"
-        comp.mkdir(parents=True)
+        comp.mkdir(parents=True, exist_ok=True)
         write(comp / f"{s1}-and-{s0}.html", "<html><body>fixture reversed pair page</body></html>")
         r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
         body = read(d / "_redirects")
@@ -219,7 +219,7 @@ def main() -> int:
         # 跳过;其余解析不出已知天干的文件仍须抛错,见用例 4 未知天干)
         d = copy_dist(tmp / "compindex")
         comp = d / "en" / "compatibility"
-        comp.mkdir(parents=True)
+        comp.mkdir(parents=True, exist_ok=True)
         write(comp / "index.html", "<html><body>fixture compatibility overview</body></html>")
         r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
         body = read(d / "_redirects")

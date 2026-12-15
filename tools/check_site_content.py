@@ -56,7 +56,10 @@ TERMS_JSON = ROOT / "site" / "src" / "data" / "terms.json"
 COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zodiac", "zodiac-year",
                # overview = 分区总览页:slug 即路由段(/{lang}/{slug},无集合段,
                # 见 content_route() 特例),路由由 pages/[lang]/{section}.astro 出
-               "overview")
+               "overview",
+               # 合盘配对页(TASK-37):/{lang}/compatibility/{a}-and-{b},55 对 × 双语;
+               # 事实从 compat-pairs.json 取,frontmatter 只有 stemA / stemB
+               "compatibility")
 CJK_RE = re.compile(r"[　-鿿豈-﫿]")
 
 
@@ -212,12 +215,9 @@ def planned_route_set(terms: dict) -> set[str]:
     return out
 
 
-def compat_stem_slugs(terms: dict) -> list[str]:
-    """10 个天干 slug,按 STEM_ORDER 排序(TASK-27:合盘正序校验与规划路由
-    共用的顺序事实源)。天干顺序从 site/src/lib/daymaster.mjs 的 STEM_ORDER
-    解析——与 gen-pair-redirects.mjs 同一事实源,不在 Python 里另写天干表;
-    slug 取 terms.json heavenlyStems 各条 path 末段。解析失败 / 两侧集合对
-    不上 → 抛 RuntimeError(main() 转 exit 2),不静默跳过。"""
+def stem_order() -> list[str]:
+    """天干顺序:解析 site/src/lib/daymaster.mjs 的 STEM_ORDER(单一事实源,不在
+    Python 里另写天干表)。解析失败 → 抛 RuntimeError(main() 转 exit 2)。"""
     dm_path = ROOT / "site" / "src" / "lib" / "daymaster.mjs"
     m = re.search(r"STEM_ORDER\s*=\s*\[([^\]]*)\]", dm_path.read_text(encoding="utf-8"))
     if not m:
@@ -225,6 +225,15 @@ def compat_stem_slugs(terms: dict) -> list[str]:
     stems = re.findall(r'"([^"]+)"', m.group(1))
     if len(stems) != 10 or len(set(stems)) != 10:
         raise RuntimeError(f"STEM_ORDER 解析异常:{stems}(须 10 个互异天干)")
+    return stems
+
+
+def compat_stem_slugs(terms: dict) -> list[str]:
+    """10 个天干 slug,按 STEM_ORDER 排序(TASK-27:合盘正序校验与规划路由
+    共用的顺序事实源)。天干顺序取 stem_order();slug 取 terms.json
+    heavenlyStems 各条 path 末段。两侧集合对不上 → 抛 RuntimeError(main() 转
+    exit 2),不静默跳过。"""
+    stems = stem_order()
     entries = terms.get("groups", {}).get("heavenlyStems")
     if not isinstance(entries, dict):
         raise RuntimeError("terms.json 缺 groups.heavenlyStems(合盘路由无从推导)")
@@ -258,6 +267,75 @@ def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
             for lang in PLANNED_LANGS:
                 out.add(f"/{lang}/compatibility/{pair}")
     return out
+
+
+# ---------- 独有正文检查(S11 验收项;TASK-37 起先只对 compatibility 集合生效) ----------
+# 程序化内容(55 对 × 两种语言)最容易写成「换个名词的同一篇」:每页看着有字,
+# 读者翻三页发现是同一篇。这条检查只看**这一页独有的正文**:
+#   - 正文 = md body(不含 frontmatter);链接只留锚文本、HTML 标签剥掉
+#   - 按句切;在**同一集合、同一语言**里有 3 页以上逐字出现的句子视为模板文字,
+#     不计入(导航句、免责句、章节引导句可以复用,但撑不起一页)
+#   - 剩下的独有句:en ≥300 词;zh-hant ≥500 个汉字(建议值,按中文一词约 1.5–2 字折算)
+# 不达标 → FAIL,点名页面与实际数量。不达标的页面多,说明写作模板化,该改模板或
+# 写作规范,不是逐页补字。
+UNIQUE_BODY_COLLECTIONS = ("compatibility",)
+UNIQUE_MIN_WORDS = {"en": 300, "zh-hant": 500}
+TEMPLATE_SENTENCE_MIN_PAGES = 3
+# 句末标点(半角 / 全角)之后零宽切,换行处也切:中文句号后没有空格,标题与列表项
+# 各自成句。小数、缩写会被切碎,但碎片段(<12 字符)本来就丢掉,不影响按词 / 字计数
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？])\s*|\n+")
+_MIN_SENTENCE_CHARS = 12
+
+
+def _body_sentences(body: str) -> list[str]:
+    """正文 → 句子列表:Markdown 链接只留锚文本、HTML 标签与标题井号剥掉,
+    按句末标点或换行切;过短的碎片(<12 字符)不是句子,丢掉。"""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", body)      # [锚](目标 "future") → 锚
+    text = re.sub(r"<[^>]+>", "", text)                             # HTML 标签 / 注释
+    text = re.sub(r"^#+\s*", "", text, flags=re.M)                 # 标题井号
+    text = re.sub(r"[*_`>|-]", "", text)                            # 强调 / 引用 / 表格符号
+    out: list[str] = []
+    for raw in _SENTENCE_SPLIT_RE.split(text):
+        sentence = re.sub(r"\s+", " ", raw).strip()
+        if len(sentence) >= _MIN_SENTENCE_CHARS:
+            out.append(sentence)
+    return out
+
+
+def unique_body_failures(content_dir: Path, files: list[Path]) -> list[str]:
+    """逐页统计独有正文;不达标的返回 FAIL 行。非目标集合的文件不看。"""
+    by_lang: dict[tuple[str, str], list[tuple[Path, str]]] = {}
+    for path in files:
+        rel = path.relative_to(content_dir)
+        if len(rel.parts) != 3 or rel.parts[0] not in UNIQUE_BODY_COLLECTIONS:
+            continue
+        by_lang.setdefault((rel.parts[0], rel.parts[1]), []).append((rel, path.read_text(encoding="utf-8")))
+
+    failures: list[str] = []
+    for (collection, lang), pages in sorted(by_lang.items()):
+        minimum = UNIQUE_MIN_WORDS.get(lang)
+        if minimum is None:
+            failures.append(f"{collection}/{lang}: 独有正文门槛未登记(UNIQUE_MIN_WORDS 缺 {lang})")
+            continue
+        page_sentences = [(rel, _body_sentences(text.split("---", 2)[2] if text.startswith("---") else text))
+                          for rel, text in pages]
+        pages_with: dict[str, set[str]] = {}
+        for rel, sentences in page_sentences:
+            for sentence in sentences:
+                pages_with.setdefault(sentence, set()).add(str(rel))
+        template = {sentence for sentence, owners in pages_with.items()
+                    if len(owners) >= TEMPLATE_SENTENCE_MIN_PAGES}
+        for rel, sentences in page_sentences:
+            unique = [sentence for sentence in sentences if sentence not in template]
+            text = " ".join(unique)
+            cjk = len(CJK_RE.findall(text))
+            amount = cjk if lang == "zh-hant" else len(re.sub(CJK_RE, " ", text).split())
+            if amount < minimum:
+                failures.append(
+                    f"{rel}: 独有正文 {amount} {'个汉字' if lang == 'zh-hant' else '词'}"
+                    f"< {minimum}(另有 {len(sentences) - len(unique)} 句在 "
+                    f"{TEMPLATE_SENTENCE_MIN_PAGES} 页以上重复、已按模板文字不计入)")
+    return failures
 
 
 # ---------- 迷你 YAML 解析(只支持 CONTENT_GUIDE.md 约定的形态;越界即报错) ----------
@@ -477,7 +555,8 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             draft_routes.add(content_route(collection, lang, slug))
 
     # 4. 术语键取值必须在 terms.json 对应组内(非字符串取值同样 FAIL,不靠异常兜底)
-    field_groups = {"stem": "heavenlyStems", "god": "tenGods", "star": "shensha",
+    field_groups = {"stem": "heavenlyStems", "stemA": "heavenlyStems", "stemB": "heavenlyStems",
+                    "god": "tenGods", "star": "shensha",
                     "element": "fiveElements", "branch": "earthlyBranches"}
     for field, group in field_groups.items():
         value = fm.get(field)
@@ -485,6 +564,23 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             failures.append(
                 f"{rel}: {field}={value!r} 不在 terms.json 组 {group} 内(译名/键必须来自单一事实源,且为字符串)"
             )
+
+    # 4b. 合盘配对页(TASK-37):slug 必须等于 stemA / stemB 两个天干 slug 按正序拼成的
+    #     {a}-and-{b}(与 content.config.ts 的 superRefine 同口径;自配对 a == b 合法)。
+    #     stemA / stemB 不在天干表内的由规则 4 报过,这里只在天干表查得到时才比。
+    if len(parts) == 3 and parts[0] == "compatibility":
+        a, b = fm.get("stemA"), fm.get("stemB")
+        stems = terms["groups"]["heavenlyStems"]
+        if isinstance(a, str) and isinstance(b, str) and a in stems and b in stems:
+            order = stem_order()
+            expected = f"{pair_slugs[order.index(a)]}-and-{pair_slugs[order.index(b)]}" \
+                if order.index(a) <= order.index(b) else None
+            if expected is None:
+                failures.append(
+                    f"{rel}: 配对反序 stemA={a!r} 应不晚于 stemB={b!r}"
+                    f"(应写 {b}-and-{a} 对应的正序 slug;反序网址只做 301,没有页面)")
+            elif slug != expected:
+                failures.append(f"{rel}: slug={slug!r} 应等于两干正序拼成的 {expected!r}")
 
     # 5. zodiac friends/clash 手填值必须与导出一致(字段只要出现就比对;
     #    mini-YAML 只支持块状 `- ` 列表,行内 [丑, 辰] 会解析成裸字符串,同样要拦)
@@ -735,6 +831,10 @@ def main() -> int:
                     f"预览构建(SITE_PREVIEW_DRAFTS=1)后须重跑默认 build 再过校验"
                 )
 
+    # 10. 独有正文(S11 验收项;TASK-37):程序化内容每页的独有句要够量。
+    #     --dir 夹具模式同样执行(负向夹具测试靠它),目标集合之外的内容不受影响。
+    failures.extend(unique_body_failures(content_dir, files))
+
     print("=" * 64)
     print(f"内容校验:{len(files)} 个文件({content_dir})")
     print("=" * 64)
@@ -746,7 +846,7 @@ def main() -> int:
     if not files:
         print("结果: PASS(空目录 —— S03 起才有真实内容页)")
         return 0
-    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/内链/术语取值)")
+    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/内链/术语取值/独有正文)")
     return 0
 
 

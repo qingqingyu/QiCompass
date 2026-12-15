@@ -27,6 +27,21 @@ class SelectCheckTest(unittest.TestCase):
         self.assertIn("site-build", ids)
         self.assertIn("site-future", ids)
 
+    def test_compatibility_content_selects_unique_body_check(self):
+        # TASK-37:合盘配对页正文与 checker 本体改动 → 跑独有正文 / 配对 slug 的负向夹具
+        ids = check_mod.select_check_ids(["site/src/content/compatibility/en/jia-wood-and-ji-earth.md"],
+                                         check_mod.CHECKS)
+        self.assertIn("site-compat-unique", ids)
+        self.assertIn("site-build", ids)
+        ids = check_mod.select_check_ids(["tools/check_site_content.py"], check_mod.CHECKS)
+        self.assertIn("site-compat-unique", ids)
+
+        # TASK-37.1:compat-pairs.json 的任一输入改了都要重算比对(--check 挂进统一入口)
+        for changed in ("site/src/data/compat-pairs.json", "tools/export_site_programmatic.py",
+                        "backend/app/engine/compatibility.py", "site/src/lib/daymaster.mjs"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-compat-data", ids, changed)
+
     def test_docs_only_selects_no_code_checks(self):
         ids = check_mod.select_check_ids(["docs/x.md"], check_mod.CHECKS)
         always = {c.check_id for c in check_mod.CHECKS if c.always}
