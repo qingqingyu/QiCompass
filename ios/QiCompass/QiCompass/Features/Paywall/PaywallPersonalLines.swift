@@ -292,16 +292,14 @@ extension PaywallPersonalLines {
             sync = nil
         }
 
+        // 交付行缺失日志里的模块标签(深度那边用 ModuleID.rawValue)
+        let moduleTag = "compatibility"
         return Self(bridge: nil, chapters: [
-            PaywallChapterLines(
-                basis: fiveElements, delivery: teaserLine(teaser, module: "compatibility", index: 0)),
-            PaywallChapterLines(
-                basis: cooperation, delivery: teaserLine(teaser, module: "compatibility", index: 1)),
+            PaywallChapterLines(basis: fiveElements, delivery: teaserLine(teaser, module: moduleTag, index: 0)),
+            PaywallChapterLines(basis: cooperation, delivery: teaserLine(teaser, module: moduleTag, index: 1)),
             // 叁 财运合拍:没有买前可用的确定性个人内容
-            PaywallChapterLines(
-                basis: nil, delivery: teaserLine(teaser, module: "compatibility", index: 2)),
-            PaywallChapterLines(
-                basis: sync, delivery: teaserLine(teaser, module: "compatibility", index: 3)),
+            PaywallChapterLines(basis: nil, delivery: teaserLine(teaser, module: moduleTag, index: 2)),
+            PaywallChapterLines(basis: sync, delivery: teaserLine(teaser, module: moduleTag, index: 3)),
         ])
     }
 }
