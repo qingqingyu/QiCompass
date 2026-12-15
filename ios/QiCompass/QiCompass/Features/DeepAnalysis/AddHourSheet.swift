@@ -273,6 +273,10 @@ struct AddHourSheet: View {
     /// 重算成功(新盘已存档 + link 已补写 + roster 已 remap;新响应透传给宿主,
     /// onboarding 生肖屏翻转完整 reveal 用)。
     let onRecalculated: (BaziResponse) -> Void
+    /// TASK-36.2:这一对缺的是谁的时辰。`.partnerMissing`(对方的盘缺、自己有)时,时刻
+    /// 选择下方多一行「不知道 TA 的时辰？发消息问 TA」。nil = 不显示——深度解析 /
+    /// 「我的」页调用处不改;自己缺时辰也不显示(该问的是家里人,不是 TA)。
+    var hourGap: PairHourGap? = nil
 
     var body: some View {
         ScrollView {
@@ -384,7 +388,26 @@ struct AddHourSheet: View {
 
             fieldLabel(L10n.BirthForm.hourQuickPickLabel)
             shichenGrid
+
+            if hourGap == .partnerMissing {
+                askPartnerRow
+            }
         }
+    }
+
+    /// 「不知道 TA 的时辰？发消息问 TA」(TASK-36.2):对方缺时辰时,发一段不带链接的
+    /// 文字去问;按钮样式与补时辰 CTA 相同(hairline capsule)。
+    private var askPartnerRow: some View {
+        HStack(alignment: .center, spacing: BaziTheme.Spacing.sm) {
+            Text(L10n.PairCard.askPrompt)
+                .font(BaziFont.caption(size: 12))
+                .tracking(AppLanguage.current.isChinese ? 1 : 0)
+                .foregroundStyle(BaziTheme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: BaziTheme.Spacing.sm)
+            PartnerHourAskLink()
+        }
+        .padding(.top, BaziTheme.Spacing.sm)
     }
 
     /// 时刻 wheel 桥:拨动即写回并置 `birthTimePicked`(2026-09-23 镜像

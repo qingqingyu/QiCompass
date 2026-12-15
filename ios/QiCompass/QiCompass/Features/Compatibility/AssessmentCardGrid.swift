@@ -130,7 +130,9 @@ struct AssessmentCardGrid: View {
     /// 评估值 → 简短解释(后端枚举取值集,见 backend/app/models/compatibility.py 的 QualitativeAssessment 字段 Literal)。
     /// 未知值留空(UI 不展示,避免编造)。解释文案走 xcstrings
     /// (zh 原句为 key 的 defaultValue;en 已登记)。
-    private static func explanation(for value: String) -> String {
+    /// internal(2026-12-14,TASK-36.1):合盘分享卡 `PairShareCardContent` 复用同一张表——
+    /// 卡上的两句解释与评估卡同口径,不另抄一份。
+    static func explanation(for value: String) -> String {
         guard let zh = explanations[value] else { return "" }
         return NSLocalizedString(zh, value: zh, comment: "合盘评估枚举解释")
     }

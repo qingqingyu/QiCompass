@@ -194,6 +194,11 @@
 		AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000002 /* MarkdownSanitizer.swift */; };
 		AA5600000000000000000012 /* ServerTextLimit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000011 /* ServerTextLimit.swift */; };
 		AA5600000000000000000107 /* PaywallPersonalLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000106 /* PaywallPersonalLines.swift */; };
+		AA560000000000000300 /* PairShareCardContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000301 /* PairShareCardContent.swift */; };
+		AA560000000000000302 /* PairShareCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000303 /* PairShareCardView.swift */; };
+		AA560000000000000000010b /* PairShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000010a /* PairShareSheet.swift */; };
+		AA560000000000000000010f /* PairHourGap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000010e /* PairHourGap.swift */; };
+		AA5600000000000000000111 /* Compatibility/PairHourGapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000110 /* Compatibility/PairHourGapTests.swift */; };
 		AA5600000000000000000400 /* EntitlementRebindService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000401 /* EntitlementRebindService.swift */; };
 		AA5600000000000000000402 /* BirthEditJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000403 /* BirthEditJournal.swift */; };
 		AA5600000000000000000404 /* RebindConfirmationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000405 /* RebindConfirmationModel.swift */; };
@@ -205,6 +210,7 @@
 		AA560000000000000000040c /* ChartReplacementService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000040d /* ChartReplacementService.swift */; };
 		AA5600000000000000000022 /* Shared/ServerTextLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */; };
 		AA5600000000000000000109 /* Paywall/PaywallPersonalLinesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000108 /* Paywall/PaywallPersonalLinesTests.swift */; };
+		AA560000000000000000010d /* Compatibility/PairShareCardContentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000010c /* Compatibility/PairShareCardContentTests.swift */; };
 		AA5600000000000000000101 /* Shared/EntitlementRebindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */; };
 		AA5600000000000000000103 /* Shared/BirthEditFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */; };
 		AA5600000000000000000105 /* Compatibility/PartnerEditRebindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */; };
@@ -432,6 +438,11 @@
 		AA5600000000000000000002 /* MarkdownSanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkdownSanitizer.swift; path = QiCompass/Shared/MarkdownSanitizer.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000011 /* ServerTextLimit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ServerTextLimit.swift; path = QiCompass/Shared/ServerTextLimit.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000106 /* PaywallPersonalLines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PaywallPersonalLines.swift; path = QiCompass/Features/Paywall/PaywallPersonalLines.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000301 /* PairShareCardContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PairShareCardContent.swift; path = QiCompass/Features/Compatibility/PairShareCardContent.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000303 /* PairShareCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PairShareCardView.swift; path = QiCompass/Features/Compatibility/PairShareCardView.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000000010a /* PairShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PairShareSheet.swift; path = QiCompass/Features/Compatibility/PairShareSheet.swift; sourceTree = SOURCE_ROOT; };
+		AA560000000000000000010e /* PairHourGap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PairHourGap.swift; path = QiCompass/Features/Compatibility/PairHourGap.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000110 /* Compatibility/PairHourGapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PairHourGapTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000401 /* EntitlementRebindService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntitlementRebindService.swift; path = QiCompass/Services/EntitlementRebindService.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000403 /* BirthEditJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthEditJournal.swift; path = QiCompass/Services/BirthEditJournal.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000405 /* RebindConfirmationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RebindConfirmationModel.swift; path = QiCompass/Shared/RebindConfirmationModel.swift; sourceTree = SOURCE_ROOT; };
@@ -443,6 +454,7 @@
 		AA560000000000000000040d /* ChartReplacementService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChartReplacementService.swift; path = QiCompass/Services/ChartReplacementService.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ServerTextLimitTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000108 /* Paywall/PaywallPersonalLinesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paywall/PaywallPersonalLinesTests.swift; sourceTree = "<group>"; };
+		AA560000000000000000010c /* Compatibility/PairShareCardContentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PairShareCardContentTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/EntitlementRebindTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/BirthEditFlowTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PartnerEditRebindTests.swift; sourceTree = "<group>"; };
@@ -525,6 +537,10 @@
 				AA5600000000000000000002 /* MarkdownSanitizer.swift */,
 				AA5600000000000000000011 /* ServerTextLimit.swift */,
 				AA5600000000000000000106 /* PaywallPersonalLines.swift */,
+				AA560000000000000301 /* PairShareCardContent.swift */,
+				AA560000000000000303 /* PairShareCardView.swift */,
+				AA560000000000000000010a /* PairShareSheet.swift */,
+				AA560000000000000000010e /* PairHourGap.swift */,
 				AA5600000000000000000401 /* EntitlementRebindService.swift */,
 				AA5600000000000000000403 /* BirthEditJournal.swift */,
 				AA5600000000000000000405 /* RebindConfirmationModel.swift */,
@@ -802,6 +818,8 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				92102EE2EC18780B685AA5CD /* Shared/AccountDeleteLocalDeactivationTests.swift */,
 				AA5600000000000000000021 /* Shared/ServerTextLimitTests.swift */,
 				AA5600000000000000000108 /* Paywall/PaywallPersonalLinesTests.swift */,
+				AA560000000000000000010c /* Compatibility/PairShareCardContentTests.swift */,
+				AA5600000000000000000110 /* Compatibility/PairHourGapTests.swift */,
 				AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */,
 				AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */,
 				AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */,
@@ -986,6 +1004,10 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AA5600000000000000000001 /* MarkdownSanitizer.swift in Sources */,
 				AA5600000000000000000012 /* ServerTextLimit.swift in Sources */,
 				AA5600000000000000000107 /* PaywallPersonalLines.swift in Sources */,
+				AA560000000000000300 /* PairShareCardContent.swift in Sources */,
+				AA560000000000000302 /* PairShareCardView.swift in Sources */,
+				AA560000000000000000010b /* PairShareSheet.swift in Sources */,
+				AA560000000000000000010f /* PairHourGap.swift in Sources */,
 				AA5600000000000000000400 /* EntitlementRebindService.swift in Sources */,
 				AA5600000000000000000402 /* BirthEditJournal.swift in Sources */,
 				AA5600000000000000000404 /* RebindConfirmationModel.swift in Sources */,
@@ -1139,6 +1161,8 @@ A0000000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				8AE8C0B9D496FF55EC3A1388 /* Shared/AccountDeleteLocalDeactivationTests.swift in Sources */,
 				AA5600000000000000000022 /* Shared/ServerTextLimitTests.swift in Sources */,
 				AA5600000000000000000109 /* Paywall/PaywallPersonalLinesTests.swift in Sources */,
+				AA560000000000000000010d /* Compatibility/PairShareCardContentTests.swift in Sources */,
+				AA5600000000000000000111 /* Compatibility/PairHourGapTests.swift in Sources */,
 				AA5600000000000000000101 /* Shared/EntitlementRebindTests.swift in Sources */,
 				AA5600000000000000000103 /* Shared/BirthEditFlowTests.swift in Sources */,
 				AA5600000000000000000105 /* Compatibility/PartnerEditRebindTests.swift in Sources */,

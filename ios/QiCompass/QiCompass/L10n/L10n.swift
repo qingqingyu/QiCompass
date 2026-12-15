@@ -1483,6 +1483,56 @@ enum L10n {
         static let p6Hint = String(localized: "hepan.partner.p6.hint")
     }
 
+    // MARK: - 合盘分享卡(TASK-36.1,2026-12-14 情人节 D4)
+
+    /// 合盘分享卡文案(入口 chip / 预览 sheet / 卡面)。卡面文字全部经
+    /// `PairShareCardContent` 产出,这里只放词条常量。
+    /// 文案红线见 `docs/情人节合盘-plan.md` §5:不打分、不预设关系与性别(用 TA)、不造紧迫感。
+    enum PairCard {
+        /// TASK-36.2「发消息问 TA」:要发出的消息(不带链接——收消息的人不需要装 App,
+        /// 上架前也没有 App Store 链接)。
+        /// zh: "我在用观命看我们俩的合盘，还差你的出生时辰。你知道自己几点出生吗？不确定可以问问家里人。"
+        static let askMessage = String(localized: "hepan.paircard.askMessage")
+
+        /// 「发消息问 TA」按钮文字(zh-Hant 用台湾用语「發訊息」)。
+        /// zh: "发消息问 TA";en: "Ask them"
+        static let askCta = String(localized: "hepan.paircard.askCta")
+
+        /// 补时辰 sheet 里那一行(按钮左侧的说明)。
+        /// zh: "不知道 TA 的时辰？发消息问 TA";en: "Don't know their birth time? Ask them"
+        static let askPrompt = String(localized: "hepan.paircard.askPrompt")
+
+        /// 结果页底部入口 chip。
+        /// zh: "分享合盘卡";en: "Share pair card"
+        static let cta = String(localized: "hepan.paircard.cta")
+
+        /// 预览 sheet 标题。zh: "合盘卡";en: "Pair card"
+        static let title = String(localized: "hepan.paircard.title")
+
+        /// 「卡上显示称呼」开关(每次打开默认关,D5)。
+        /// zh: "卡上显示称呼";en: "Show names on the card"
+        static let showNames = String(localized: "hepan.paircard.showNames")
+
+        /// 分享按钮。zh: "分享";en: "Share"
+        static let share = String(localized: "hepan.paircard.share")
+
+        /// 卡面称呼行里发卡人一侧(卡是用户发出去的,收卡人读到的「我」就是发卡人;
+        /// 不用结果页的 selfDisplay「你」)。
+        /// zh: "我";en: "Me"
+        static let selfLabel = String(localized: "hepan.paircard.self")
+
+        /// 卡面五行区前缀。zh: "五行";en: "Elements"
+        static let elementsPrefix = String(localized: "hepan.paircard.elementsPrefix")
+
+        /// 卡面页脚(与 knowfate.app 同行)。
+        /// zh: "不打分 · 只讲清楚";en: "No scores — just clarity"
+        static let tagline = String(localized: "hepan.paircard.tagline")
+
+        /// 渲染失败(ImageRenderer 返回 nil)时 sheet 里的一行,不静默。
+        /// zh: "合盘卡生成失败，请重试";en: "Couldn't make the card. Please try again."
+        static let renderFailed = String(localized: "hepan.paircard.renderFailed")
+    }
+
     // MARK: - 补时辰 sheet(S10,D7 补时辰升级闭环)
 
     /// 补时辰单一入口组件文案(AddHourSheet;四触点共用,编辑场景隔离只补时辰)。

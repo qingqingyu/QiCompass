@@ -218,3 +218,39 @@
 - `Localizable.xcstrings` 有一条既有重复键(「如有神助和倒霉透顶，差的不是运气」),只能按文本编辑,不能整个读成 JSON 再写回
 - 新增 `.swift` 文件要在 `project.pbxproj` 登记 4 处,用一致的 24 位 ID
 - 完成后在文末追加「# 实施记录」,文件改名为 `TASK-36-valentine-compat-app.done.md`,并更新 `docs/tasks/README-2026-11-27.md` 里本任务的状态
+
+# 实施记录(2026-12-15)
+
+分支 `task-36-valentine-compat-app`(基于 main `912a3dd`,即 TASK-34 收口后的 main),worktree `.worktrees/qingren`。四个提交:`a437b66`(36.1 合盘分享卡)、`27ee4e7`(36.2 发消息问 TA 时辰)、`92df42b`(36.3 两个埋点)、`08ea524`(双 review 修复)。
+
+## 结果
+
+- **36.1 分享卡**:`PairShareCardContent`(纯函数:3 种日主关系 × 4 种五行值 × 3 种语言 → 卡面文案)、`PairShareCardView`(墨圆 + 「合」印 + 日主行 28pt + 解释 12.5pt + 右下竖排落款)、`PairShareSheet`(预览 + 「带称呼」开关 + ShareLink;三处共用的 `HairlineCapsuleChip` 放在同文件)。入口是合盘结果页的次级 chip。称呼上卡前去掉了 ASCII 与全角数字并折叠换行(`normalizedAlias`)——任务书要求卡面不出现 0–9,称呼是用户随手填的,「小宝2」会被读成日期或分数;这条任务书没写,是实施判断,**请用户确认是否原样显示**。落款按注入日历取时令表(任务书明文默认 `Calendar.current`),2/1 00:00–2/15 23:59 情人节落款,其余平时。深色模式下分享出去的图仍是宣纸底(测试锁定)。
+- **36.2 发消息问 TA 时辰**:`PairHourGap`(判定:存档对方缺时辰才成立;自己缺时辰不成立);`AddHourSheet` 多一个入口态出现「發訊息問 TA」(`ShareLink`,消息文本不带链接);`CompatibilityMainView` 的拦截卡同样加入口。zh-Hant 消息正文照任务书原文(「我們倆的合盤」「發訊息」),「倆」是否改台湾用语**请用户定**。
+- **36.3 埋点**:`Analytics.shareCardTapped()`(module=compat)在 `PairShareSheet` 点分享时;`Analytics.partnerAdded(hourKnown:)` 在 `CompatibilityViewModel.addTempToRoster()` 成功时(放 VM 不放 View:以后任何调用方都计到;编辑路径走 `updateTempEntry`,不记)。事件表追加在 `docs/tasks/TASK-06-telemetrydeck.done.md` 末尾。DESIGN.md Decisions Log 记一条。
+- **36.4 兑换码绑定(未改代码)**:36.4 的四个步骤是 App Store Connect 建码 + 真机兑换,**只能用户做**,本次没做;实测结果待用户回报后补在这里。
+- **测试**:全量 **QiCompassTests 1029 条全绿**(1006 + 23:`PairShareCardContentTests` 15、`PairHourGapTests` 5、`AnalyticsContractTests` / `AddHourFlowTests` / `CompatibilityRosterPersistenceV2Tests` 各 +1)。`tools/check.py` 无 FAIL(songti / pbxproj 6 个新 .swift 各 4 处 / commit-format 全 PASS);`build_songti_fonts.py --verify` PASS。测试宿主是简中 Bundle,EN / 繁中的卡面文字改用「读各 lproj 编译产物逐键比对」的三语收口用例锁住。
+- **36.2b**(临时对方表单里的同类入口)按任务书「等用户确认,默认不做」,未做。
+
+## 双 review(范围 `git diff 912a3dd..` 四个提交)
+
+两轮收敛:第 1 轮 Three Check 2 条 → 修复;code-review-expert 0 条;第 2 轮双方均 0。累计发现 8 条,修复 2 条(`CompatibilityMainView` 日柱行缺失分支补日志、`PairShareCardContentTests` 删一条自证断言),评估后不改 6 条并记档:`HairlineCapsuleChip` 放 `PairShareSheet.swift`(三处共用,同目录);时令表按注入日历取日;`SealStamp` 落印靠 onAppear(测试已锁);`offSeason` 用全零 `Season` 当哨兵;sheet 的 `content` 为计算属性(守卫日志会重复,该态实际不可达)。无互相矛盾的建议。
+
+## 需要用户做的(真机 / App Store Connect)
+
+1. **36.4 兑换码实测**(按上文四步;结果不符记现象与日志,**不要改 `PurchaseManager`**)。
+2. 三语各截一张分享卡(平时落款),再用注入的 now 或把设备日期调到 2027-02-01 截情人节落款,存 `docs/design-ref/share-card/`。EN / 繁中的折行在真机截图前不保证。
+3. 深色模式下分享出去的图仍是宣纸底;分享到「照片」和「信息」各试一次;称呼开关每次打开都是关。
+4. 存档对方缺时辰时,补时辰 sheet 与拦截卡都出现「發訊息問 TA」;自己缺时辰时不出现;深度解析的补时辰 sheet 不出现。
+5. TelemetryDeck testMode 能看到 `share_card_tapped`(module=compat)与 `partner_added`(hour_known),参数只有这两个键。
+
+## 给创作者的「兑换后怎么用」说明草稿(计划 V7,待用户过目)
+
+> 1. 在 iPhone 上兑换我们发给你的兑换码,然后打开「KnowFate · 觀命」。
+> 2. 填好你和 TA 的出生信息(时辰不知道就先问 TA),算出你们的合盘。
+> 3. 点任一付费章节打开购买页,再点「恢复购买」——四章付费章节就会解锁。兑换码只绑定你当时算的那一对,换人不会再次解锁。
+
+## 拿不准的点
+
+- 非公历设备日历(佛历 / 和历)下情人节窗口对不上,会显示平时落款;任务书明文默认 `Calendar.current`,没改。
+- 卡面版式(左右边距 44 让开竖排落款)是按 DESIGN.md 定的,三语真机截图前不保证折行效果。

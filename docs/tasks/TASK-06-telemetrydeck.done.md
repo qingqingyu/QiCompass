@@ -38,3 +38,17 @@
 - 新 .swift / 资源文件须 `project.pbxproj` 4 处登记一致 24 位 ID(漏登记 = 静默不编译)
 - 新 UI 文案进 `Localizable.xcstrings`,zh-Hans / zh-Hant / en 三语齐全;含新 CJK 词条后跑 `python3 tools/build_songti_fonts.py --verify` PASS
 - UI 改动先读 `DESIGN.md`(朱红仅印章级小元素 / CTA radius 5 / 纯色不渐变)
+
+## 2026-12-14 新增(情人节合盘 D6,TASK-36.3)
+
+原事件表(2026-11-01 确认的 12 项)不改,追加 2 项。封装层仍是 `Services/Analytics.swift`,参数只走 enum / 布尔,不传称呼、hash 或任何自由文本。
+
+| 事件 | 参数 | 触发点 | 复盘口径 |
+|---|---|---|---|
+| `share_card_tapped` | `module=compat` | 合盘结果页底部点「分享合盘卡」入口 chip 时(打开预览 sheet 之前) | `ShareLink` 拿不到图片是否真的发出——**这是入口点击量,不是发送量** |
+| `partner_added` | `hour_known=true` | `CompatibilityViewModel.addTempToRoster()` 成功,即新录入一个临时对方;修改已有的临时对方(编辑 / 改绑路径)不记 | 一次成功录入 = 一次 |
+| `partner_added` | `hour_known=false` | 在换人 sheet(`PartnerPickerSheet`)里点了**缺时辰的存档命盘行**(`onTap` 的 `isBlockedHour` 分支);每点一次记一次,不去重 | 当「想加但缺时辰的尝试次数」看 |
+
+与计划原文的出入:计划写「对方加入名单时记一次」。现有守卫(S11)不让缺时辰的存档命盘进名单,临时表单又必须填时刻——照原文实现 `hour_known=false` 永远不会出现,看不出缺时辰造成的流失,所以拆成上面两个触发点。已有时辰的存档命盘行**不记**(成员即勾选,切换对象时会反复进出名单,记了就是重复计数)。
+
+已知盲区:不知道对方时辰、在临时表单里直接放弃的人,这两个事件都看不到。要量化得再加事件,须用户拍板,不在 TASK-36 范围。

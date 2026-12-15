@@ -228,6 +228,9 @@ struct PartnerPickerSheet: View {
             onTap: {
                 guard !vm.isSelfHourUnknown else { return }
                 if row.isBlockedHour {
+                    // TASK-36.3:点了缺时辰的存档行 = 一次「想加但缺时辰」的尝试,每点一次
+                    // 记一次(不去重;selected 已有时辰的存档行不记——切换对象会反复进出名单)
+                    Analytics.partnerAdded(hourKnown: false)
                     // S10 优先直达补时辰;无宿主退回 S11 轻提示(不弹 sheet 不可选)
                     HapticEngine.light()
                     if let onAddHour, case .archived(let hash) = row.entry {

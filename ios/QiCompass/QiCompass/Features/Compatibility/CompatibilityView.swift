@@ -85,7 +85,9 @@ struct CompatibilityView: View {
                         // 记 old→new 供 dismiss 后统一处理(refreshAfterAddHour);
                         // 此时 sheet 尚未关,vm(AddHourViewModel)仍持有老盘 hash
                         addHourRemap = (old: vm.snapshot.contentHash, new: response.contentHash)
-                    }
+                    },
+                    // TASK-36.2:补的是对方的盘 → sheet 里出「发消息问 TA」
+                    hourGap: addHourSheetHourGap
                 )
             }
             // TASK-32.8:当前盘在别的页面被新盘替换 → 按「自己盘补时辰」同款续接:
@@ -163,6 +165,22 @@ struct CompatibilityView: View {
     }
 
     // MARK: - S10 补时辰(装配 + 关闭刷新)
+
+    /// 补时辰 sheet 里要不要出「发消息问 TA」(TASK-36.2):目标是对方的盘、且缺的不是
+    /// 自己的时辰才出(判据走 `PairHourGap.resolve`,自己优先)。未开过 sheet → nil。
+    private var addHourSheetHourGap: PairHourGap? {
+        guard let target = addHourTarget, let vm else { return nil }
+        let isPartnerChart: Bool
+        if case .partnerChart = target {
+            isPartnerChart = true
+        } else {
+            isPartnerChart = false
+        }
+        return PairHourGap.resolve(
+            selfHourUnknown: vm.isSelfHourUnknown,
+            partnerHourUnknown: isPartnerChart
+        )
+    }
 
     /// 打开补时辰 sheet(目标 = 参数盘 hash:自己盘或他人盘;装配失败显式 alert)。
     /// 开 sheet 时记录目标盘(`addHourTarget`),dismiss 后据此续接选人(P1-1)。
@@ -476,7 +494,9 @@ extension CompatibilityView {
                             isRetrying: false,
                             onRetry: {},
                             onAddHour: vm.addHourTargetHash(forBlockedPair: summary)
-                                .map { hash in { openAddHourSheet(hash: hash) } }
+                                .map { hash in { openAddHourSheet(hash: hash) } },
+                            // 缺的是对方的时辰 → 卡上加「发消息问 TA」(TASK-36.2)
+                            isPartnerHourMissing: vm.hourGap(forBlockedPair: summary) == .partnerMissing
                         )
                     } else {
                         PairSummaryCard(
