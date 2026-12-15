@@ -89,6 +89,8 @@
 3. 用户通过 → 整类发布:110 页 + 总览两页改 `published: true`,`reviewedBy` 的 `date` 填抽审通过日,`reviewer` 沿用现有页面的写法;实施记录写类级记录(抽了哪几页、谁审、哪天)。
    用户不通过 → 按意见改模板或写作规范后整类重抽,不逐页修补。
 4. 发布后再把 `site/src/data/launch.json` 的 `compatibility` 改成 `enabled: true`(开关含义是「该分区允许出链」)。**不要反过来**:先开分区后发页,会出现指向不存在页面的链接。
+
+> **2026-12-15 更正(TASK-38.1)**:上面这一步的顺序写反了(任务书 37.5 的错,原文保留)。实测(默认 `npm run build`,每次先删 `site/node_modules/.astro`):**只把 112 页改成 `published: true`、分区还关着 → 构建失败**,110 个配对页报「孤页」(en、zh-hant 各 55 页)——分区关着时指向配对页的链接全部灰显,配对页没有入链;**只开分区、页面还是草稿 → 构建通过**,但 dist 里指向合盘页的 `<a>` 是 0 条(草稿不可达,不出链),并没有「指向不存在页面的链接」;**两边一起改 → 构建通过**,sitemap 新增 112 个网址、`_redirects` 90 条归一规则、日主页指向配对页的链接 200 条。正确做法:**同一次改动**里把 `launch.json` 的 `compatibility` 改成 `enabled: true`,并把 112 页改成 `published: true` + `reviewedBy`,跑一次默认 build。要分两步只能先开分区、再发页(TASK-38.2 合入前,第二步的 build 之前先删 `site/node_modules/.astro`)。
 5. 构建后核对:sitemap 含 110 + 2 个新网址;`dist/_redirects` 有 90 条反序 301(45 对 × 2 种语言;自配对不产出规则,构建日志里 `gen-pair-redirects: 90 条归一规则`);日主页的配对链接不再灰显。
 
 ## 37.6 情人节时令引言(不在首批提交里)
@@ -153,6 +155,8 @@
 - 110 个配对页 + 总览 2 页全部 `published: false`,没有 `reviewedBy`;默认构建不产出它们,sitemap / `_redirects` 不含配对网址,日主页上的配对链接仍灰显。
 - `site/src/data/launch.json` 的 `compatibility` 分区**没有翻**。
 - 用户抽审通过后要做(37.5 第 3–5 步,本记录没做):112 页改 `published: true` + `reviewedBy`(日期填抽审通过日)→ 默认 build → `check_site_content.py` → 翻 `launch.json` → 再 build 并核对 sitemap 112 个新网址、`_redirects` 90 条 301、日主页配对链接点亮 → 部署。
+
+> **2026-12-15 更正(TASK-38.1)**:上面「先发页、再翻 `launch.json`」的顺序写反了(原文保留)。实测:只发页不开分区,构建因 110 个孤页失败;只开分区不发页,构建通过但指向合盘页的 `<a>` 是 0 条;两边一起改才通过(sitemap +112、`_redirects` 90 条、日主页配对链接 200 条)。正确顺序见 37.5 第 4 步下面的更正:同一次改动里改 `launch.json` 与 112 页,跑一次默认 build。
 
 ## 字体 / OG
 

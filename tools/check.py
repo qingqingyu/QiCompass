@@ -150,13 +150,21 @@ def check_pbxproj_object_ids(pbxproj_text: str) -> list[str]:
     """对象定义的十六进制 ID(约定 24 位)不得重复:两个分支各自登记新 .swift、登记脚本又
     从同一个号段起算时,合并后两个不同对象会共用一个 ID——文件名出现次数照旧 ≥4,构建却
     静默丢文件(2026-12-15 TASK-35 × TASK-36 合并实测)。长度按 20–32 位抓:仓库里 Xcode
-    早期生成的对象有 20 / 23 位的,手工重编号也会少写一位,只认 24 位会漏掉这些对象的撞号。"""
+    早期生成的对象有 20 / 23 位的,手工重编号也会少写一位,只认 24 位会漏掉这些对象的撞号。
+    大小写:ID 按原字符串比较,不统一大小写——Xcode 把 ID 当普通字符串,…010a 与 …010A
+    是两个对象,不算撞号;所以正则收 [0-9A-Fa-f](TASK-38.4:工程里有 16 个带小写字母的
+    对象 ID,只认大写时它们之间的撞号查不到)。同一个 ID 出现两次定义,不管注释名是否相同
+    都报——同名通常是合并冲突时一段定义留了两份,报「被定义了两次」。"""
     seen: dict[str, str] = {}
     problems = []
-    for object_id, name in re.findall(r"^\s*([0-9A-F]{20,32}) /\* (.*?) \*/ = \{", pbxproj_text, flags=re.M):
-        first = seen.setdefault(object_id, name)
-        if first != name:
-            problems.append(f"project.pbxproj 对象 ID {object_id} 被「{first}」与「{name}」共用")
+    for object_id, name in re.findall(r"^\s*([0-9A-Fa-f]{20,32}) /\* (.*?) \*/ = \{", pbxproj_text, flags=re.M):
+        if object_id not in seen:
+            seen[object_id] = name
+        elif seen[object_id] == name:
+            problems.append(f"project.pbxproj 对象 ID {object_id}(「{name}」)被定义了两次")
+        else:
+            problems.append(
+                f"project.pbxproj 对象 ID {object_id} 被「{seen[object_id]}」与「{name}」共用")
     return problems
 
 

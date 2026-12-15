@@ -254,6 +254,32 @@ class PbxprojTest(unittest.TestCase):
         self.assertIn("AA560000000000000300", short[0])
         self.assertIn("A0000000000000000000020", short[1])
 
+    def test_lowercase_object_ids_are_checked(self):
+        """带小写字母的对象 ID 也参与比对(TASK-38.4:工程里有 16 个这样的 ID,正则只认
+        大写时它们之间的撞号查不到);按原字符串比较——只有大小写不同的两个 ID 是两个对象,
+        不算撞号。"""
+        lower = check_mod.check_pbxproj_object_ids(
+            "\t\tAA560000000000000000010a /* PaywallPersonalLines.swift */ = {isa = PBXFileReference; };\n"
+            "\t\tAA560000000000000000010a /* PairShareCardContent.swift */ = {isa = PBXFileReference; };\n")
+        self.assertEqual(len(lower), 1, lower)
+        self.assertIn("AA560000000000000000010a", lower[0])
+        self.assertIn("PaywallPersonalLines.swift", lower[0])
+        self.assertIn("PairShareCardContent.swift", lower[0])
+        # 只有末位大小写不同:两个对象,不报
+        self.assertEqual(check_mod.check_pbxproj_object_ids(
+            "\t\tAA560000000000000000010a /* PaywallPersonalLines.swift */ = {isa = PBXFileReference; };\n"
+            "\t\tAA560000000000000000010A /* PairShareCardContent.swift */ = {isa = PBXFileReference; };\n"
+            "\t\tAA560000000000000000010a /* PaywallPersonalLines.swift */,\n"), [])
+
+    def test_same_object_id_same_name_defined_twice_fails(self):
+        """同一个 ID、同一个注释名被定义两次(通常是合并冲突时一段定义留了两份):此前
+        `first != name` 不成立所以不报(TASK-38.4)。"""
+        line = "\t\tAA5600000000000000000106 /* PairShareCardContent.swift */ = {isa = PBXFileReference; };\n"
+        problems = check_mod.check_pbxproj_object_ids(line + line)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("AA5600000000000000000106", problems[0])
+        self.assertIn("被定义了两次", problems[0])
+
     def test_untracked_or_staged_new_swift_counts_as_new(self):
         """新增 .swift 不只是已提交的:未跟踪 / 已暂存的新建文件同样要进 pbxproj 检查
         (只看 base..HEAD 的 A = 提交前跑检查恒 PASS,漏登记静默不编译)。"""
