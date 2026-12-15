@@ -458,6 +458,11 @@ def run_site_future() -> Result:
     return run_cmd([sys.executable, "-I", "site/tests/test_content_future.py"])
 
 
+def run_site_compat_unique() -> Result:
+    # 独有正文 / 配对 slug 两条检查的负向夹具(纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_compat_unique.py"])
+
+
 def run_site_seo_tests() -> Result:
     # test_s06.py 在 dist 不存在时打印 SKIP 后以 0 退出(它也会被单独调用,该行为保留);
     # 这里什么都没跑,不能算通过
@@ -672,6 +677,10 @@ CHECKS: tuple[Check, ...] = (
     ), source="官网内容(上线开关)"),
     Check("site-future", ("site/src/content/**", "tools/check_site_content.py"),
           source="官网内容(规划路由)"),
+    Check("site-compat-unique", (
+        "tools/check_site_content.py", "site/src/content/compatibility/**",
+        "site/tests/test_compat_unique.py",
+    ), source="官网内容(合盘配对页:独有正文 + 配对 slug)"),
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/public/robots.txt", "site/public/llms.txt", "site/src/data/site.ts",
@@ -730,6 +739,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-build": lambda: run_site_build(),
         "site-launch": lambda: run_site_launch(),
         "site-future": lambda: run_site_future(),
+        "site-compat-unique": lambda: run_site_compat_unique(),
         "site-seo-tests": lambda: run_site_seo_tests(),
         "site-og-fonts": lambda: run_site_og_fonts(),
         "site-node-tests": lambda: run_site_node_tests(),
