@@ -9,6 +9,7 @@ import XCTest
 /// - 卡面所有文本不含 0–9、不含出生日期和兜底名;不含文案红线的断言词
 /// - 开关关时没有称呼;开时有「我 · {称呼}」;没有称呼时给不出称呼行
 /// - 时令表边界:1/31 23:59 平时、2/1 00:00 情人节、2/15 23:59 情人节、2/16 00:00 平时
+/// - TASK-38.5:设备日历是佛历 / 日本年号 / 民国历时,落款仍按公历日判定
 /// - 一致性守卫没过时回退后端标签
 /// - 渲染:ImageRenderer 出图、强制亮色(外层深色也宣纸底)、「合」印在快照里可见
 @MainActor
@@ -254,6 +255,54 @@ final class PairShareCardContentTests: XCTestCase {
                           now: now, calendar: Self.shanghaiCalendar),
                     showNames: false)
                 assertNoDigits(out.allText.joined(separator: "|"), "\(language.rawValue)")
+            }
+        }
+    }
+
+    // MARK: - TASK-38.5 非公历设备日历
+
+    /// 固定 UTC+8 时区的公历日历——构造「台北本地时间」的日期(TASK-38.5 用例)。
+    private nonisolated static let taipeiGregorian: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Taipei")!
+        return calendar
+    }()
+
+    func test时令表_设备日历非公历_仍按公历日判定() {
+        let deviceCalendars: [(Calendar.Identifier, String)] = [
+            (.buddhist, "佛历"), (.japanese, "日本年号"), (.republicOfChina, "民国历"),
+        ]
+        let expected: [(AppLanguage, String, String)] = [
+            (.zh, "二〇二七 · 情人节", "两个人的盘"),
+            (.zhHant, "新春 · 情人節", "兩個人的盤"),
+            (.en, "Valentine's Day", "A chart for two"),
+        ]
+        let cases: [(at: (Int, Int, Int, Int, Int), valentine: Bool, label: String)] = [
+            ((2027, 2, 14, 12, 0), true, "02-14 中午"),
+            ((2027, 2, 15, 23, 59), true, "02-15 23:59"),
+            ((2027, 2, 16, 0, 0), false, "02-16 00:00"),
+        ]
+        for (identifier, calendarLabel) in deviceCalendars {
+            var device = Calendar(identifier: identifier)
+            device.timeZone = Self.taipeiGregorian.timeZone
+
+            for entry in cases {
+                let (y, mo, d, h, mi) = entry.at
+                // 日期按公历日历构造(台北本地时间)
+                let now = Self.taipeiGregorian.date(
+                    from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi))!
+                // 前提:设备日历给出的年份确实不是 2027(否则这个用例测不出回归)
+                XCTAssertNotEqual(
+                    device.dateComponents([.year], from: now).year, 2027,
+                    "\(calendarLabel):注入日历的年份应与公历不同")
+
+                for (language, onText, offText) in expected {
+                    let line = PairShareCardContent.seasonLine(
+                        language: language, now: now, calendar: device)
+                    XCTAssertEqual(
+                        line, entry.valentine ? onText : offText,
+                        "\(calendarLabel) \(language.rawValue) \(entry.label)")
+                }
             }
         }
     }

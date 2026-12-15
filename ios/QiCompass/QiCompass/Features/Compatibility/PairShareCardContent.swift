@@ -35,7 +35,9 @@ enum PairShareCardContent {
         let language: AppLanguage
         /// 「现在」——落款时令表用;测试注入。
         var now: Date = Date()
-        /// 设备本地日历(落款窗口按本地日历日判定);测试注入。
+        /// 设备本地日历——这里只取它的**时区**;落款窗口一律按设备时区的**公历日**判定
+        /// (TASK-38.5:手机日历设成佛历 / 日本年号 / 民国历时,年份与限时表对不上,
+        /// 情人节落款永远不出现);测试注入。
         var calendar: Calendar = .current
     }
 
@@ -203,7 +205,7 @@ enum PairShareCardContent {
             }
         }
 
-        /// 本地日历日(yyyy×10000 + mm×100 + dd)是否落在窗口内(首尾两天都算)。
+        /// 公历日(yyyy×10000 + mm×100 + dd)是否落在窗口内(首尾两天都算)。
         func contains(dayOrdinal: Int) -> Bool {
             let start = year * 10_000 + startMonth * 100 + startDay
             let end = year * 10_000 + endMonth * 100 + endDay
@@ -224,8 +226,12 @@ enum PairShareCardContent {
             zh: "二〇二七 · 情人节", zhHant: "新春 · 情人節", en: "Valentine's Day"),
     ]
 
+    /// 落款行。日期判定只用 `calendar` 的时区,日历本身一律换成公历(`Input.calendar`
+    /// 的文档注释);公历分量取不到时记日志并回退平时落款。
     static func seasonLine(language: AppLanguage, now: Date, calendar: Calendar) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: now)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let parts = gregorian.dateComponents([.year, .month, .day], from: now)
         guard let year = parts.year, let month = parts.month, let day = parts.day else {
             AppLogger.app.error(
                 "op=pairShareCard.seasonLine calendar_parts_missing -> off-season line")
