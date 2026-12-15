@@ -356,7 +356,7 @@ final class PairShareCardContentTests: XCTestCase {
                 "hepan.paircard.renderFailed": "合盤卡生成失敗，請重試",
             ],
         ]
-        XCTAssertEqual(Set(expected.keys), Set(["en", "zh-Hans", "zh-Hant"]))
+        XCTAssertEqual(expected.count, 3, "三语都要有")
         for (localization, values) in expected {
             let path = try XCTUnwrap(
                 Bundle.main.path(

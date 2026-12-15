@@ -110,7 +110,14 @@ struct CompatibilityMainView: View {
     /// 称呼只用用户自己填的(VM `currentDetailPartnerAlias`),兜底名含出生日期不进卡。
     private func shareCardInput(dualPillars: [DualPillarSource]?) -> PairShareCardContent.Input? {
         guard let day = dualPillars?.first(where: { $0.position == L10n.Compatibility.dualDayPillar })
-        else { return nil }
+        else {
+            // 双盘表本身解码失败已由 makeDualPillars 记 error;这里只兜「有表但没有日柱行」
+            if dualPillars != nil {
+                AppLogger.app.warning(
+                    "op=compatibility.shareCardInput day_pillar_row_missing -> share entry hidden")
+            }
+            return nil
+        }
         guard let ganA = day.ganA, !ganA.isEmpty,
               let elementA = day.ganElementA, !elementA.isEmpty,
               let ganB = day.ganB, !ganB.isEmpty,
