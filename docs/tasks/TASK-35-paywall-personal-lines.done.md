@@ -147,3 +147,46 @@
 - `Localizable.xcstrings` 有一条既有重复键(「如有神助和倒霉透顶，差的不是运气」),只能按文本编辑,不能整个读成 JSON 再写回
 - 新增 `.swift` 文件要在 `project.pbxproj` 登记 4 处,用一致的 24 位 ID
 - 完成后在文末追加「# 实施记录」,文件改名为 `TASK-35-paywall-personal-lines.done.md`,并更新 `docs/tasks/README-2026-11-27.md` 里本任务的状态
+
+# 实施记录(2026-12-15)
+
+分支 `task-35-paywall-personal-lines`(基于 main `912a3dd`,即 TASK-34 收口后的 main),worktree `.worktrees/renwu`。实现 `d55cd7b`(35.1 / 35.2),双 review 修复 `3684dc9`。
+
+## 结果
+
+- **35.1 深度付费墙**:新建 `Features/Paywall/PaywallPersonalLines.swift`,纯函数 `PaywallPersonalLines.deep(response:m0:m1:module:language:)` → 桥接行 + 每个付费章的(据?, 交付)。
+  - 桥接:M0 有结论句 → `PaywallBridge.headline`(结论句 + 小字);M0 没有 / 解析不出 / 三层不全是十神名 → `PaywallBridge.chartFacts`(日主 · 旺衰 · 喜 喜用神,显示词走 `BaziTerms`);从格喜忌为空 → 只写日主与格局词,不写「喜」。
+  - 结论句的取法与阅读页共用:`ChapterContent` 新增 `openingHeadline`(首节首子节点是 `.headline` 且章内含结论句),`ChapterContentView` / `ChapterReadingView` 原先各自的 `opensWithHeadline` 判定改用同一属性——**只有一份实现**,没有另写 JSON 解析。
+  - 每章「据」按 `REQUIRED_FIELDS` 逐章取:壹 = M1 `innate[0].name` / `defensive[0].name`;贰 = M0 三栏十神格「主导」栏的名字 + `BaziTermNotes.shortGloss` 短释(并列最重全列);叁 / 肆 = 静态两问;伍 = `core_loop.from → to`;陆 = 不显示。取不到就不显示该行,不兜底、不给默认值。
+  - 交付:壹 / 肆用新句,其余沿用 `PaywallModule.chapterTeasers`。
+  - 宿主:`DeepAnalysisView` 构造 `PaywallViewModel` 时传 `moduleStates[.m0]` / `[.m1]` 的文本算好的结果;`PaywallViewModel.init` 新增可空参数 `personal`(缺省 nil → 付费墙退回改版前的静态预告,现有调用不用改)。
+- **35.2 合盘付费墙**:`PaywallPersonalLines.compat(response:pillars:module:)`——壹 = 五行互补结论值(显示值与 `AssessmentCardGrid` 同一取法 `BaziTerms.display`);贰 = `DayMasterRelationPhrase.make` 的方向短语,快照派生不出或与后端标签不一致 → 用后端标签(该类型既有的回退);叁 = 不显示;肆 = 快照 `syncedFortune` 的首尾年份(不是当年、不写死;**恰好三年才显示**——判据原是 `count >= 2`,快照只有两年时会拼出「两年 · 三年」的假话,双 review 改掉)。`CompatibilityViewModel.paywallPersonalLines()` 在 `.detail` 态取响应与 `makeDualPillars`,失败记日志回后端标签。合盘不做桥接。
+- **版式**(`DESIGN.md` Decisions Log 2026-12-15 行 + `docs/付费墙改版-plan.md` §9.3):桥接块小标 11pt `inkMuted` + 结论句 15pt `ink`,上下 hairline;每章「据」宋体 12.5pt `ink`(个人内容是主角)、「交付」`caption 11` `inkMuted`;无卡片底、无朱红、无渐变。清单变高后按钮仍固定在底部,`.medium 不裁切` 不变量与底栏预算不变。
+- **三语**:新增 `L10n.PaywallPersonal` 14 个词条(`paywall.personal.*`),xcstrings 按文本插入(文件有既有重复键,不能整体重序列化)。英文喜用神标签沿用 App 现有的「Favored」。`build_songti_fonts.py --verify` PASS。
+- **测试**:`PaywallPersonalLinesTests` 23 条(M0 / M1 四种组合、从格、三层识别不全、core_loop 缺端点、三语、合盘五行四值 × 日主关系三类、年份取自快照、输出不含付费章字段 / 五行计数 / 否定句式;双 review 后补主导键缺失、合盘宿主、三语占位符三条);`PaywallContractStepTests` 改口径(交付行 ≤16 字;据行模板部分 ≤22 字);`PaywallLayoutTests` 快照换带个人化内容的版本,新增「回退不裁切」「个人化更高仍可滚动」两条。全量 **QiCompassTests 1032 条全绿**(1006 + 26;实现提交时是 1029)。
+- **快照**:`docs/design-ref/paywall/2026-12-15-快照-P2-深度-{全高,medium,medium-暗色}-个人化.png`。
+- **35.3(可选,没做)**:从哪章点进来先显示哪章——任务书标注「赶时间可以不做」,为赶 1/11 提审先不做;要做时给 `PaywallViewModel` 加可空 `focusChapter`。
+- **35.4 隐私政策链接(没做)**:等官网 `/privacy` 能公开访问后再加,不放占位链接。届时对应关系(繁中 → `/zh-hant/privacy`,其余 → `/en/privacy`)请用户确认。
+
+## 双 review(范围 `git diff 912a3dd..`,即实现提交 + 修复)
+
+三轮收敛,累计发现 11 / 修复 11,无互相矛盾的建议。要紧的三条:
+- **主导十神取错栏**:`ChapterContent.dominantLayer` 原先取 `.layers` 第一栏,M0 的 `dominant` 键缺失、次要 / 潜伏各自成栏时,会把次要十神写成「主导十神」。改为按层名取,加用例。
+- **流年行写假话**:见上文「恰好三年才显示」。
+- **英文界面显示中文**:合盘日主关系回退时直接用后端中文原值,英文会显示「…: 相生」。改为 `BaziTerms.display(_:language:)`,与评估卡同一取法。
+其余:5 个词条 × 简繁的标点被写成半角 `:` `,`,与同屏静态预告(全角)和任务书三语文案对不上,已按任务书改回全角(**属还原拍板稿,不是改稿**);core loop 取不到补 info 日志(与 M1 同口径);`paywallPersonalLines()` 复用既有的快照查询;新增「14 个新 key 三语占位符多重集相等」用例(`String(format:)` 参数错位只在运行时炸);`docs/付费墙改版-plan.md` §9.3 数字按实际改;三张 P2 快照重新导出。
+
+核对过、没改的:「据」逐章对照 `REQUIRED_FIELDS` 都是该章真实输入(M4 / M5 的 `innate` 没写进「据」,不预告);`openingHeadline` 与原 `opensWithHeadline` 语义等价,`ChapterContentTests` 47 条 / `ChapterReadingViewTests` 14 条全绿;解析函数对非对象 / 空数组 / name 非字符串都返回 nil,不崩不给默认值;年份取自 `syncedFortune`;字号固定不跟 Dynamic Type。
+
+## 留给用户知情的点(不算缺陷,没动)
+
+- **`.medium` 档**现在露出:印章 + 标题 + 桥接块 + 第一章章名;第一章的「据」行被底栏压住(可滚动,不裁切不变量成立)。是否接受这个取舍由用户定。
+- **英文 / 繁中折行没在 Mac 上实测**(测试环境是简中)。en 的 M5「据」77 字符、M1 是 `From your talent “…” and your defense “…”`,12.5pt 下大概率 2–3 行;桥接结论句 15pt 在 en 下更长。简中下 M5 的 22 字刚好单行,壹章的「据」已折两行。
+- `PaywallPersonalLines.deep` 在 `.sheet` 闭包里随 `DeepAnalysisView` body 每次重算(M0 解析两遍 + M1);同处原本就每次重建 `PaywallViewModel`,属既有结构。
+- 本机 `build_songti_fonts.py` 重建跑不了(源字体 `/private/tmp/s1b-fonts/` 已不在),只能 `--verify`(PASS);本次新字只有全角「，」「：」,既有词条大量使用,子集已含。
+
+## 需要用户做的
+
+1. **3 张真实命盘 × 三语**看付费墙措辞(任务书验收项),截图存 `docs/design-ref/paywall/`;重点看英文 / 繁中的折行和 `.medium` 档露出的内容。
+2. 35.4 隐私政策链接:官网上线后告知,届时确认繁中 → `/zh-hant/privacy`、其余 → `/en/privacy` 的对应关系。
+3. 35.3(先显示点进来的那章)要不要做:赶 1/11 提审可不做;要做的话给 `PaywallViewModel` 加可空 `focusChapter`。
