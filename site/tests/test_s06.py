@@ -11,7 +11,9 @@
   5  OG 枚举双源:site.ts OG_TYPES 塞假类型 → checker 必须报漂移
 
 源文件变更(terms.json / site.ts)均 finally 原文回写;dist 变更全部在临时
-副本上做(真实 dist 只读)。
+副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d)
+用 copy_dist_without_pairs:副本里先去掉真实 dist 的配对页与归一规则段,
+测试在预览构建(SITE_PREVIEW_DRAFTS=1)与默认构建的 dist 上结果一致(TASK-38.3)。
 用法(仓库根):python3 -I site/tests/test_s06.py
 """
 import json
@@ -45,6 +47,37 @@ def run(cmd: list[str], cwd: Path = REPO) -> subprocess.CompletedProcess:
 def copy_dist(tmp: Path) -> Path:
     d = tmp / "dist"
     shutil.copytree(DIST, d)
+    return d
+
+
+def pair_redirects_marker() -> str:
+    """从 gen-pair-redirects.mjs 源码读 MARKER 行的文本(`const MARKER = "…"`),
+    不在测试里另写一份——生成器改了标记文本,这里自动跟随。"""
+    m = re.search(r'^const MARKER = "(.+)";$', read(GEN_PAIR), re.M)
+    if not m:
+        raise SystemExit(f"test_s06: 在 {GEN_PAIR} 里找不到 `const MARKER = \"…\"` 行——"
+                         "生成器的段标记写法变了,请同步本函数的正则")
+    return m.group(1)
+
+
+def copy_dist_without_pairs(tmp: Path) -> Path:
+    """复制真实 dist 后去掉真实的配对页产物,让用例 3 / 4 / 4b / 4c / 4d 不受
+    「配对页是否已发布」影响(TASK-38.3):配对页一发布,真实 dist 里就有 110 个
+    配对页与 90 条归一规则,断言「没有规则」的用例必然失败、「有规则」的用例
+    则空转通过。做法:删 en/compatibility/ 与 zh-hant/compatibility/ 两个目录
+    (只删目录;总览页 en/compatibility.html 在语言根下,留着),并把 _redirects
+    截到 MARKER 那一行之前(与生成器自己的 kept 逻辑同口径)。"""
+    d = copy_dist(tmp)
+    for lang in ("en", "zh-hant"):
+        comp = d / lang / "compatibility"
+        if comp.is_dir():
+            shutil.rmtree(comp)
+    redirects = d / "_redirects"
+    if redirects.is_file():
+        base = read(redirects)
+        idx = base.find(pair_redirects_marker())
+        if idx != -1:
+            write(redirects, base[:idx])
     return d
 
 
@@ -164,7 +197,10 @@ def main() -> int:
         terms = json.loads(read(SITE / "src" / "data" / "terms.json"))
         s0 = terms["groups"]["heavenlyStems"][stems[0]]["path"].split("/")[-1]
         s1 = terms["groups"]["heavenlyStems"][stems[1]]["path"].split("/")[-1]
-        d = copy_dist(tmp / "e")
+        # 用例 3 / 4 / 4b / 4c / 4d 都在「去掉真实配对页产物」的副本上做(TASK-38.3,
+        # copy_dist_without_pairs):夹具文件是副本里唯一的配对页,断言才只反映
+        # 生成器分支本身。用例 4 沿用本用例的副本 d。
+        d = copy_dist_without_pairs(tmp / "e")
         comp = d / "en" / "compatibility"
         comp.mkdir(parents=True, exist_ok=True)
         write(comp / f"{s0}-and-{s1}.html", "<html><body>fixture straight pair page</body></html>")
@@ -191,7 +227,7 @@ def main() -> int:
         # 4b 自配对页(TASK-27:55 对含 10 个 x-and-x)→ 不抛错、不产出任何
         # 规则(规范网址就是自己,自己跳自己 = 死循环);此前实现直接抛错,
         # 二期一生成自配对页整个构建就失败
-        d = copy_dist(tmp / "selfpair")
+        d = copy_dist_without_pairs(tmp / "selfpair")
         comp = d / "en" / "compatibility"
         comp.mkdir(parents=True, exist_ok=True)
         write(comp / f"{s0}-and-{s0}.html", "<html><body>fixture self pair page</body></html>")
@@ -204,7 +240,7 @@ def main() -> int:
 
         # 4c 反序文件(只有 b-and-a.html,无正序文件)→ 归一规则仍产出(TASK-27
         # 回归锚:parsePair 放开自配对后,未知/反序两条旧语义都不得回退)
-        d = copy_dist(tmp / "reverse")
+        d = copy_dist_without_pairs(tmp / "reverse")
         comp = d / "en" / "compatibility"
         comp.mkdir(parents=True, exist_ok=True)
         write(comp / f"{s1}-and-{s0}.html", "<html><body>fixture reversed pair page</body></html>")
@@ -217,7 +253,7 @@ def main() -> int:
         # 4d 分区总览页 index.html(→ /{lang}/compatibility)→ 不抛错、不产出
         # 规则(TASK-27 复核:S11/S12 合盘分区总览页与配对页同目录,显式点名
         # 跳过;其余解析不出已知天干的文件仍须抛错,见用例 4 未知天干)
-        d = copy_dist(tmp / "compindex")
+        d = copy_dist_without_pairs(tmp / "compindex")
         comp = d / "en" / "compatibility"
         comp.mkdir(parents=True, exist_ok=True)
         write(comp / "index.html", "<html><body>fixture compatibility overview</body></html>")
