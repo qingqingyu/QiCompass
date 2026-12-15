@@ -273,10 +273,20 @@ struct AddHourSheet: View {
     /// 重算成功(新盘已存档 + link 已补写 + roster 已 remap;新响应透传给宿主,
     /// onboarding 生肖屏翻转完整 reveal 用)。
     let onRecalculated: (BaziResponse) -> Void
-    /// TASK-36.2:这一对缺的是谁的时辰。`.partnerMissing`(对方的盘缺、自己有)时,时刻
-    /// 选择下方多一行「不知道 TA 的时辰？发消息问 TA」。nil = 不显示——深度解析 /
-    /// 「我的」页调用处不改;自己缺时辰也不显示(该问的是家里人,不是 TA)。
+    /// TASK-36.2:这一对缺的是谁的时辰。`.partnerMissing`(对方的盘缺、自己有)时多一行
+    /// 「不知道 TA 的时辰？发消息问 TA」(TASK-38.6 起放在时刻区与「我确实不知道」之间,
+    /// 时刻区收起时也显示)。nil = 不显示——深度解析 / 「我的」页调用处不改;自己缺时辰
+    /// 也不显示(该问的是家里人,不是 TA)。
     var hourGap: PairHourGap? = nil
+
+    /// 「发消息问 TA」显不显示(TASK-38.6,纯函数,视图与单测共用)。
+    ///
+    /// 只看 `hourGap == .partnerMissing`;**不看** `hourUnknownAccepted`——点了「我确实
+    /// 不知道」、或打开一张以前就标过「不知道」的对方命盘,正是最需要问对方的人,这一行
+    /// 不能跟着时刻区一起收起。参数收进来只为把「不看它」写进契约(单测钉四种组合)。
+    static func showsAskPartnerRow(hourGap: PairHourGap?, hourUnknownAccepted: Bool) -> Bool {
+        hourGap == .partnerMissing
+    }
 
     var body: some View {
         ScrollView {
@@ -287,6 +297,11 @@ struct AddHourSheet: View {
                 if !vm.hourUnknownAccepted {
                     timeSection
                         .riseIn(delay: 0.18)
+                }
+                if Self.showsAskPartnerRow(hourGap: hourGap, hourUnknownAccepted: vm.hourUnknownAccepted) {
+                    askPartnerRow
+                        // 落在场内其他区块的入场序列里(时刻区 0.18 / 「我确实不知道」0.26)
+                        .riseIn(delay: 0.22)
                 }
                 giveUpSection
                     .riseIn(delay: 0.26)
@@ -388,15 +403,12 @@ struct AddHourSheet: View {
 
             fieldLabel(L10n.BirthForm.hourQuickPickLabel)
             shichenGrid
-
-            if hourGap == .partnerMissing {
-                askPartnerRow
-            }
         }
     }
 
     /// 「不知道 TA 的时辰？发消息问 TA」(TASK-36.2):对方缺时辰时,发一段不带链接的
-    /// 文字去问;按钮样式与补时辰 CTA 相同(hairline capsule)。
+    /// 文字去问;按钮样式与补时辰 CTA 相同(hairline capsule)。显不显示走
+    /// `showsAskPartnerRow(hourGap:hourUnknownAccepted:)`。
     private var askPartnerRow: some View {
         HStack(alignment: .center, spacing: BaziTheme.Spacing.sm) {
             Text(L10n.PairCard.askPrompt)

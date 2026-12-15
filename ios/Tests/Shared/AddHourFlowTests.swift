@@ -621,7 +621,7 @@ final class AddHourFlowTests: XCTestCase {
     }
 
     func testAddHourSheetAskPartnerRowVariantsRenderWithoutCrash() throws {
-        // TASK-36.2:缺的是对方时辰(`.partnerMissing`)时时刻选择下方多一行「不知道 TA 的
+        // TASK-36.2:缺的是对方时辰(`.partnerMissing`)时多一行「不知道 TA 的
         // 时辰？发消息问 TA」(ShareLink)。出不出由 `PairHourGap.resolve` 决定(自有单测);
         // sheet 是 ScrollView,sizeThatFits 恒等于提议尺寸,量不出行高,这里只做渲染冒烟——
         // 三种取值的分支都能求值不 crash
@@ -638,6 +638,45 @@ final class AddHourFlowTests: XCTestCase {
         let link = UIHostingController(rootView: PartnerHourAskLink(message: "测试消息"))
         XCTAssertGreaterThan(link.view.sizeThatFits(CGSize(width: 390, height: 100)).height, 0,
                              "「发消息问 TA」chip 须可渲染")
+    }
+
+    func test发消息问TA_显不显示_只看对方缺不看是否已接受不知道() {
+        // TASK-38.6:partnerMissing × 是否已接受「不知道」四种组合——只有对方缺时辰才显示,
+        // 与 `hourUnknownAccepted` 无关(点「我确实不知道」后 / 老盘本来就标过「不知道」都还在)
+        XCTAssertTrue(
+            AddHourSheet.showsAskPartnerRow(hourGap: .partnerMissing, hourUnknownAccepted: false),
+            "对方缺 + 未接受「不知道」→ 显示")
+        XCTAssertTrue(
+            AddHourSheet.showsAskPartnerRow(hourGap: .partnerMissing, hourUnknownAccepted: true),
+            "对方缺 + 已接受「不知道」→ 仍显示(最需要问对方的人)")
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: .selfMissing, hourUnknownAccepted: false),
+            "自己缺 → 不显示(该问家里人,不是 TA)")
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: .selfMissing, hourUnknownAccepted: true))
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: nil, hourUnknownAccepted: false),
+            "深度解析 / 「我的」页调用处不传 → 不显示")
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: nil, hourUnknownAccepted: true))
+    }
+
+    func testAddHourSheetAskPartnerRow_已接受不知道_静默态分支也可渲染() throws {
+        // TASK-38.6:行挪出 `timeSection` 后,时刻区收起(已接受「不知道」)的分支也要能求值
+        let old = try archiveOldChart()
+        let vm = try makeVM(hash: old.contentHash)
+        vm.setHourUnknownAccepted(true)
+        XCTAssertTrue(vm.hourUnknownAccepted)
+        XCTAssertTrue(
+            AddHourSheet.showsAskPartnerRow(
+                hourGap: .partnerMissing, hourUnknownAccepted: vm.hourUnknownAccepted),
+            "已接受「不知道」的对方盘,这一行仍应显示")
+        let vc = UIHostingController(rootView: AddHourSheet(
+            vm: vm, onCancel: {}, onRecalculated: { _ in }, hourGap: .partnerMissing
+        ))
+        XCTAssertGreaterThan(
+            vc.view.sizeThatFits(CGSize(width: 390, height: 844)).height, 0,
+            "静默态 + 对方缺时辰 分支须可渲染(不 crash)")
     }
 
     func testGateNoticeRendersWithWiredCTA() {
