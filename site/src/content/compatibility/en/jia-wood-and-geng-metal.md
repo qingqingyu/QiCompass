@@ -31,7 +31,7 @@ Geng looks back and sees **Indirect Wealth**: the thing it governs, held wide an
 
 ## 贰|A stem clash under a controlling relation
 
-Jia and Geng form one of the six stem clashes (甲庚冲). A clash is not a verdict against the pair. It says the two stems sit at opposite points of the cycle and keep different time: the tree adds a ring a year, the axe finishes in an afternoon. Lived together, that can be a useful counterweight — one slows the other down, the other speeds one up — or a persistent irritation when neither wants to adjust.
+Jia and Geng form one of the four stem clashes (甲庚冲). A clash is not a verdict against the pair. It says the two stems sit at opposite points of the cycle and keep different time: the tree adds a ring a year, the axe finishes in an afternoon. Lived together, that can be a useful counterweight — one slows the other down, the other speeds one up — or a persistent irritation when neither wants to adjust.
 
 Under the clash sits the five-phase layer: Metal controls Wood. The direction is fixed, but the weight is not. A Jia with heavy [Wood](/en/five-elements/wood "future") in the chart can be cut back many times and keep resprouting; a Jia alone in a [Metal](/en/five-elements/metal "future")-rich chart already knows this pressure from the inside and may find Geng's company repetitive rather than new. A Geng softened by much Water forges differently from a dry, hard one.
 

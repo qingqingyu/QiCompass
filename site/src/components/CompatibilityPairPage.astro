@@ -99,12 +99,11 @@ const termLink = (group: string, key: string, inner: string) => {
     ? `<a href="${langPath(lang, t.path)}">${inner}</a>`
     : `<span class="not-launched">${inner}</span>`;
 };
-// 中文点缀按语言腿取字(繁中页不出现简体字形,check_site_glyphs 会拦):en 页显简体名
+// 中文点缀按语言腿取字(繁中页不出现简体字形,check_site_glyphs 会拦):en 页显
+// 「英文名 · 简体名」;繁中页只显繁体名一次(译名本身就是中文,不再重复一遍)
 const godCell = (god: string) => {
   const t = term("tenGods", god);
-  return lang === "en"
-    ? `${t.en} · <span class="zh">${god}</span>`
-    : `${t.zhHant} · <span class="zh">${t.zhHant}</span>`;
+  return lang === "en" ? `${t.en} · <span class="zh">${god}</span>` : t.zhHant;
 };
 
 // 事实格(值是受控枚举派生的 HTML,不是正文)
@@ -121,7 +120,7 @@ const relationText = (() => {
 const bondText = fact.stemCombine
   ? (zh ? `天干五合(${fact.stemA}${fact.stemB}合)` : "Stem combination (五合)")
   : fact.stemClash
-    ? (zh ? `天干相沖(${fact.stemA}${fact.stemB}沖)` : "Stem clash (相沖)")
+    ? (zh ? `天干相沖(${fact.stemA}${fact.stemB}沖)` : "Stem clash (相冲)")
     : (zh ? "無合無沖" : "No combination or clash");
 const facts = [
   {
@@ -195,7 +194,7 @@ const L = {
     sticky: { text: "到 App 裡看完整的合盤", goLabel: "取得 App", dismissLabel: "關閉" },
     neighborsLabel: "其他日主配對",
     railLabel: `${nameA}的全部配對`,
-    sourcesHtml: `<strong>資料來源。</strong>十神與五行生克依古典子平法,與 App 合盤引擎交叉核對。合盤不打分,只描述傾向。內容僅供娛樂與自我省思。`,
+    sourcesHtml: `<strong>資料來源。</strong>十神與五行生剋依古典子平法,與 App 合盤引擎交叉核對。合盤不打分,只描述傾向。內容僅供娛樂與自我省思。`,
     aboutTerm: `${nameA}與${nameB}`,
     citation: "古典子平法",
   },

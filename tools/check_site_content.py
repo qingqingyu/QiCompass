@@ -283,7 +283,7 @@ UNIQUE_MIN_WORDS = {"en": 300, "zh-hant": 500}
 TEMPLATE_SENTENCE_MIN_PAGES = 3
 # 句末标点(半角 / 全角)之后零宽切,换行处也切:中文句号后没有空格,标题与列表项
 # 各自成句。小数、缩写会被切碎,但碎片段(<12 字符)本来就丢掉,不影响按词 / 字计数
-_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。!?])\s*|\n+")
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？])\s*|\n+")
 _MIN_SENTENCE_CHARS = 12
 
 

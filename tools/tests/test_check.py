@@ -36,6 +36,12 @@ class SelectCheckTest(unittest.TestCase):
         ids = check_mod.select_check_ids(["tools/check_site_content.py"], check_mod.CHECKS)
         self.assertIn("site-compat-unique", ids)
 
+        # TASK-37.1:compat-pairs.json 的任一输入改了都要重算比对(--check 挂进统一入口)
+        for changed in ("site/src/data/compat-pairs.json", "tools/export_site_programmatic.py",
+                        "backend/app/engine/compatibility.py", "site/src/lib/daymaster.mjs"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-compat-data", ids, changed)
+
     def test_docs_only_selects_no_code_checks(self):
         ids = check_mod.select_check_ids(["docs/x.md"], check_mod.CHECKS)
         always = {c.check_id for c in check_mod.CHECKS if c.always}

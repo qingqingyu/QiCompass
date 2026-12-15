@@ -165,6 +165,9 @@ def build_compat_pairs() -> dict:
     except (OSError, json.JSONDecodeError) as e:
         raise ValueError(f"terms.json 读取失败 {e}(先跑 python3 tools/export_site_terms.py)") from e
     slugs = stem_slugs(stems, terms)
+    ten_gods = terms.get("groups", {}).get("tenGods")
+    if not isinstance(ten_gods, dict):
+        raise ValueError("terms.json 缺 groups.tenGods(页面按它取十神译名,先跑 export_site_terms.py)")
     triples = pair_slugs(stems, slugs)
     facts = backend_facts([(a, b) for _, a, b in triples])
     pairs = []
@@ -172,6 +175,11 @@ def build_compat_pairs() -> dict:
         unknown = [k for k in ("elementA", "elementB") if fact[k] not in ("木", "火", "土", "金", "水")]
         if unknown:
             raise ValueError(f"backend 返回未知五行: {fact}")
+        # 十神名要是 terms.json tenGods 的键(CompatibilityPairPage 按键取译名 / 内链;
+        # backend 改了十神用字在这里就报,不等 Astro 构建才炸)
+        unknown_god = [k for k in ("tenGodAtoB", "tenGodBtoA") if fact[k] not in ten_gods]
+        if unknown_god:
+            raise ValueError(f"{slug}: backend 返回的十神 {unknown_god} 不在 terms.json tenGods 内: {fact}")
         if a != b and fact["dayMasterRelation"] == "同气" and fact["elementA"] != fact["elementB"]:
             raise ValueError(f"日主关系与五行不一致: {a}/{b} {fact}")
         pairs.append({
@@ -241,7 +249,12 @@ def main() -> int:
         rendered = render(data)
         out = SITE / "src" / "data" / f"{name}.json"
         if check_only:
-            current = out.read_text(encoding="utf-8") if out.exists() else ""
+            if not out.exists():
+                print(f"FAIL: {display_path(out)} 不存在(先跑 python3 tools/export_site_programmatic.py)",
+                      file=sys.stderr)
+                status = 1
+                continue
+            current = out.read_text(encoding="utf-8")
             if current != rendered:
                 print(f"FAIL: {display_path(out)} 与重算结果不一致(改了 backend 表 / terms.json 后"
                       "重跑 python3 tools/export_site_programmatic.py)", file=sys.stderr)

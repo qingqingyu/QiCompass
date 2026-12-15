@@ -120,9 +120,22 @@ class ExportedDataTest(unittest.TestCase):
         self.assertEqual(json.loads(proc.stdout), [p["dayMasterRelation"] for p in pairs])
 
     def test_render_is_deterministic_and_trailing_newline(self):
-        data = _data()
-        self.assertEqual(exp.render(data), exp.render(data))
-        self.assertTrue(exp.render(data).endswith("\n"))
+        """重算两次字节相同(排序 / 缩进 / 字典序都不得随进程漂移),且等于入库文件。"""
+        first = exp.render(exp.build_compat_pairs())
+        second = exp.render(exp.build_compat_pairs())
+        self.assertEqual(first, second)
+        self.assertEqual(first, (exp.SITE / "src" / "data" / "compat-pairs.json").read_text(encoding="utf-8"))
+        self.assertTrue(first.endswith("\n"))
+
+    def test_unknown_ten_god_from_backend_is_rejected(self):
+        """backend 返回的十神不在 terms.json tenGods 内 → 导出直接抛错(不等 Astro 构建才炸)。"""
+        stems = exp.stem_order()
+        slugs = exp.stem_slugs(stems, _terms())
+        bogus = {"elementA": "木", "elementB": "土", "tenGodAtoB": "偏财星", "tenGodBtoA": "正官",
+                 "dayMasterRelation": "相克", "generatingDirection": None, "controllingDirection": "A"}
+        with mock.patch.object(exp, "backend_facts", return_value=[dict(bogus) for _ in range(55)]):
+            with self.assertRaisesRegex(ValueError, "偏财星"):
+                exp.build_compat_pairs()
 
 
 class CheckModeTest(unittest.TestCase):
@@ -141,6 +154,12 @@ class CheckModeTest(unittest.TestCase):
             out.write_text(exp.render(data), encoding="utf-8")
             with mock.patch.object(exp, "SITE", site), mock.patch.object(sys, "argv", ["x", "--check"]):
                 self.assertEqual(exp.main(), 1, "被手改过的文件 --check 必须非零退出")
+
+    def test_check_fails_when_output_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "src" / "data").mkdir(parents=True)
+            with mock.patch.object(exp, "SITE", Path(td)), mock.patch.object(sys, "argv", ["x", "--check"]):
+                self.assertEqual(exp.main(), 1, "输出文件不存在时 --check 必须非零退出(不能当成一致)")
 
     def test_bad_args_is_script_error(self):
         with mock.patch.object(sys, "argv", ["x", "--bogus"]):

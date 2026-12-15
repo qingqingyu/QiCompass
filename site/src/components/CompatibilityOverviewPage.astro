@@ -241,7 +241,7 @@ const next = { href: dmPath(t.firstStem), zh: t.firstStem, name: dmName(t.firstS
           {g.pairs.map((p) => (
             <li>
               {p.reachable
-                ? <a href={p.href} aria-label={`${g.name} ${p.self ? t.selfLabel : `${t.withLabel} ${p.name}`}`}>
+                ? <a href={p.href} aria-label={p.self ? `${t.selfLabel} ${g.name}` : `${g.name} ${t.withLabel} ${p.name}`}>
                     <span class={`zh ${elClassOf(p.stem)}`}>{p.stem}</span>{p.self ? ` · ${t.selfLabel}` : ""}
                   </a>
                 : <span class="not-launched"><span class={`zh ${elClassOf(p.stem)}`}>{p.stem}</span>{p.self ? ` · ${t.selfLabel}` : ""}</span>}
@@ -259,12 +259,14 @@ const next = { href: dmPath(t.firstStem), zh: t.firstStem, name: dmName(t.firstS
     border-top: 1px solid var(--hairline);
     padding-top: 24px;
   }
-  .pairs-title {
+  /* 选择器带元素名:ArticleLayout 的 `.prose h2` / `.prose h3` 是 (0,2,1),
+     只写 class 的 scoped 规则是 (0,2,0)——不提权会被压掉,这块的字号 / 边距全不生效 */
+  h2.pairs-title {
     font-size: 24px;
     margin: 0 0 8px;
   }
   /* 编号位留空:不画空圈(空圈读起来像「锁住的章」),只占位让标题与正文左缘对齐 */
-  .pairs-title .numeral {
+  h2.pairs-title .numeral {
     visibility: hidden;
   }
   .pairs-intro {
@@ -279,13 +281,13 @@ const next = { href: dmPath(t.firstStem), zh: t.firstStem, name: dmName(t.firstS
     padding: 12px 0;
     border-bottom: 1px dashed var(--hairline);
   }
-  .pair-a {
+  h3.pair-a {
     font-size: 15px;
     font-weight: 600;
     margin: 0;
     line-height: 1.4;
   }
-  .pair-a .zh {
+  h3.pair-a .zh {
     font-size: 20px;
   }
   .pair-list {

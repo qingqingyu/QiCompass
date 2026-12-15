@@ -9,7 +9,7 @@ updated: "2026-12-15"
 published: false
 stemA: 甲
 stemB: 甲
-vtext: "兩木並立"
+vtext: "两木并立"
 inShort: "Two Jia Woods stand as Companions: the same element, the same upright stance. They understand each other quickly — and need separate ground to grow in."
 faq:
   - q: "Can two Jia Wood Day Masters be together?"
