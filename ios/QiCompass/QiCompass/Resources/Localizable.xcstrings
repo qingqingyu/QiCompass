@@ -898,7 +898,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 登錄未完成，請重試"
+            "value" : "Apple 登入未完成，請重試"
           }
         }
       }
@@ -3497,7 +3497,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄後可獲得獨立額度"
+            "value" : "登入後可獲得獨立額度"
           }
         }
       }
@@ -10064,7 +10064,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄失敗"
+            "value" : "Google 登入失敗"
           }
         }
       }
@@ -10087,7 +10087,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄失敗:%@"
+            "value" : "Google 登入失敗:%@"
           }
         }
       }
@@ -10110,7 +10110,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄成功但未返回 ID Token，請重試"
+            "value" : "Google 登入成功但未返回 ID Token，請重試"
           }
         }
       }
@@ -10133,7 +10133,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄未配置"
+            "value" : "Google 登入未配置"
           }
         }
       }
@@ -10156,7 +10156,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄未配置(GoogleService-Info.plist 缺失 CLIENT_ID)，請先用 Apple 登錄"
+            "value" : "Google 登入未配置(GoogleService-Info.plist 缺失 CLIENT_ID)，請先用 Apple 登入"
           }
         }
       }
@@ -10179,7 +10179,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄窗口未就緒，請重試"
+            "value" : "Google 登入窗口未就緒，請重試"
           }
         }
       }
@@ -12931,19 +12931,249 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This purchase is tied to the birth details you entered. Correcting them later means buying again."
+            "value" : "One-time purchase, no subscription · Wrong birth details? Correct them once, free"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "付费内容绑定这组出生信息，更正出生信息需重新购买"
+            "value" : "一次买断，不含订阅 · 出生信息填错可免费更正一次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "付費內容綁定這組出生資訊，更正出生資訊需重新購買"
+            "value" : "一次買斷，不含訂閱 · 出生資訊填錯可免費更正一次"
+          }
+        }
+      }
+    },
+    "paywall.header.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the remaining six chapters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁余下陆章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖餘下陸章"
+          }
+        }
+      }
+    },
+    "paywall.header.compat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the remaining four chapters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁余下肆章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖餘下肆章"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.title.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All six chapters unlocked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陆章已解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陸章已解鎖"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.title.compat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All four chapters unlocked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肆章已解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肆章已解鎖"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.pitch.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link an account to keep this reading on a new phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绑定账号，换手机也能找回这份命书"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綁定帳號，換手機也能找回這份命書"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.pitch.compat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link an account to keep this pairing reading on a new phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绑定账号，换手机也能找回这对合盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綁定帳號，換手機也能找回這對合盤"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.bound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked. Sign in with the same account on a new phone to get it back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已绑定，换手机登录同一账号即可找回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已綁定，換手機登入同一帳號即可找回"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.readFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先去读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先去讀"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去讀"
+          }
+        }
+      }
+    },
+    "paywall.restore.signInToRecover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchase found on this device. Bought it on another device with an account? Sign in to the same account to get it back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备上没有找到购买。在别的设备用账号买过？登录同一账号即可取回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置上沒有找到購買。在別的裝置用帳號買過？登入同一帳號即可取回"
           }
         }
       }
@@ -13266,29 +13496,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次數包為消耗型項目，用完為止;退款按 Apple 政策處理，未用次數將被扣回。"
-          }
-        }
-      }
-    },
-    "paywall.askpack.priceNote" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consumable · use till gone"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消耗型 · 用完为止"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消耗型 · 用完為止"
           }
         }
       }
@@ -14997,22 +15204,6 @@
         }
       }
     },
-    "买断制 · 不含订阅" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One-time purchase · no subscription"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "買斷制 · 不含訂閱"
-          }
-        }
-      }
-    },
     "五行" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15304,22 +15495,6 @@
         }
       }
     },
-    "价格 %@，买断制，不含订阅" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · one-time purchase, no subscription"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "價格 %@，買斷制，不含訂閱"
-          }
-        }
-      }
-    },
     "低耗" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15400,7 +15575,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 Apple 登錄"
+            "value" : "使用 Apple 登入"
           }
         }
       }
@@ -15703,7 +15878,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "憑 App Store 賬號"
+            "value" : "憑 App Store 帳號"
           }
         }
       }
@@ -16664,7 +16839,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "命盤與已購跨設備同步 · 不收集出生信息之外的任何資料"
+            "value" : "命盤與已購跨裝置同步 · 不收集出生資訊之外的任何資料"
           }
         }
       }
@@ -18453,7 +18628,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登錄狀態、語言與子時設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
+            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登入狀態、語言與子時設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
           }
         }
       }
@@ -18500,29 +18675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "流年同步"
-          }
-        }
-      }
-    },
-    "润金" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Price"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "润金"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "潤金"
           }
         }
       }
@@ -18899,7 +19051,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄資訊保存失敗，請重試"
+            "value" : "登入資訊保存失敗，請重試"
           }
         }
       }
@@ -18922,7 +19074,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄憑證讀取失敗，請重試"
+            "value" : "登入憑證讀取失敗，請重試"
           }
         }
       }
@@ -18945,7 +19097,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄失敗"
+            "value" : "登入失敗"
           }
         }
       }
@@ -18968,7 +19120,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄態寫入 Keychain 失敗:%@"
+            "value" : "登入態寫入 Keychain 失敗:%@"
           }
         }
       }
@@ -19385,30 +19537,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "綁定中 · 正在完成登錄…"
-          }
-        }
-      }
-    },
-    "绑定账号 · 已购内容跨设备同步" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link an account · Sync purchases across devices"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绑定账号 · 已购内容跨设备同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "綁定賬號 · 已購內容跨設備同步"
+            "value" : "綁定中 · 正在完成登入…"
           }
         }
       }
@@ -19889,22 +20018,6 @@
         }
       }
     },
-    "解锁余下%@章" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock the remaining %@ chapters"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解鎖餘下%@章"
-          }
-        }
-      }
-    },
     "解锁合盘解读" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20222,7 +20335,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號憑證異常，請重新登錄後再試"
+            "value" : "帳號憑證異常，請重新登入後再試"
           }
         }
       }
@@ -20245,7 +20358,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步失敗，請重新登錄重試"
+            "value" : "帳號同步失敗，請重新登入重試"
           }
         }
       }
@@ -20268,7 +20381,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步未完成，請重新登錄"
+            "value" : "帳號同步未完成，請重新登入"
           }
         }
       }
@@ -20291,7 +20404,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步未就緒，請重新登錄"
+            "value" : "帳號同步未就緒，請重新登入"
           }
         }
       }
@@ -20314,7 +20427,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步返回異常，請重新登錄重試"
+            "value" : "帳號同步返回異常，請重新登入重試"
           }
         }
       }
@@ -20353,7 +20466,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購買已成功，本地記錄保存失敗，請退出登錄後重新登錄恢復"
+            "value" : "購買已成功，本地記錄保存失敗，請登出後重新登入恢復"
           }
         }
       }
@@ -20548,7 +20661,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出登錄"
+            "value" : "登出"
           }
         }
       }
@@ -20853,7 +20966,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鈐印為憑 · 登錄"
+            "value" : "鈐印為憑 · 登入"
           }
         }
       }
@@ -21827,7 +21940,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登錄狀態、語言設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
+            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登入狀態、語言設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
           }
         }
       }
@@ -21896,7 +22009,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄信息讀寫失敗，請重試"
+            "value" : "登入資訊讀寫失敗，請重試"
           }
         }
       }

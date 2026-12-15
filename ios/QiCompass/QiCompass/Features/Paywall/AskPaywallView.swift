@@ -37,18 +37,13 @@ final class AskPaywallViewModel {
         self.onPurchaseSuccess = onPurchaseSuccess
     }
 
-    // MARK: 价格派生(与 PaywallViewModel 同口径)
+    // MARK: 价格派生(与 PaywallViewModel 同口径;2026-12-14 价格块退役,价格只在按钮上)
 
     var rawPriceText: String {
         switch productState {
         case .loaded(let displayPrice): return displayPrice
         case .loading, .failed: return Self.fallbackPrice
         }
-    }
-
-    /// 大写润金(角分价 $4.99 → ChineseUpperPrice 返 nil,只显数字不造假)
-    var chineseUpperPrice: String? {
-        ChineseUpperPrice.priceString(from: rawPriceText)
     }
 
     var displayPriceText: String {
@@ -142,9 +137,15 @@ final class AskPaywallViewModel {
     }
 }
 
-/// 问事次数包购买墙(轻量墙:印章头 + 润金行 + 说明 + CTA + 恢复 + 法律注)。
+/// 问事次数包购买墙(轻量墙:印章头 + 按钮 + 说明小字 + 恢复 + 法律注)。
 /// 视觉语言与 PaywallView 同源(水墨孤本:焦墨 CTA、hairline、朱红仅印章);
-/// 差异:无章节清单(次数包非内容解锁),价格行尾注是「消耗型 · 用完为止」。
+/// 差异:无章节清单(次数包非内容解锁)、无改绑那句(次数包不绑命盘)、购买成功
+/// 直接关(宿主 onPurchaseSuccess)、恢复没找到不加登录入口(付费墙改版 D4 只覆盖
+/// 深度 / 合盘两处命盘付费墙)。
+///
+/// 2026-12-14 付费墙改版(与 PaywallView 同批,D2):润金价格行退役,价格只在
+/// 按钮上;说明行从按钮上方移到按钮下小字;恢复购买降为小字链接;固定字号。
+/// 内容短,.medium 放得下,不需要固定底栏。
 struct AskPaywallView: View {
     @State private var viewModel: AskPaywallViewModel
 
@@ -164,24 +165,15 @@ struct AskPaywallView: View {
                             .tracking(2)
                             .foregroundStyle(BaziTheme.ink)
                         Text(L10n.AskPaywall.subtitle)
-                            .font(BaziFont.caption(size: 10.5))
-                            .tracking(2)
+                            .font(BaziFont.caption(size: 11.5))
+                            .tracking(0.5)
                             .foregroundStyle(BaziTheme.inkMuted)
                     }
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, BaziTheme.Spacing.xs)
-
-                priceRow
-
-                // 说明行:消耗型语义的诚实告知(退款扣回口径与后端 webhook 一致)
-                Text(L10n.AskPaywall.note)
-                    .font(BaziFont.caption(size: 10.5))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.inkMuted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, BaziTheme.Spacing.sm)
 
                 if case .failed(let message) = viewModel.state {
                     Text(message)
@@ -191,18 +183,27 @@ struct AskPaywallView: View {
                         .frame(maxWidth: .infinity)
                 }
 
-                PrimaryCTAButton(
-                    title: viewModel.displayPriceText,
-                    loadingTitle: String(localized: "处理中…"),
-                    isLoading: viewModel.state == .purchasing,
-                    action: { Task { await viewModel.purchase() } }
-                )
+                VStack(spacing: BaziTheme.Spacing.sm) {
+                    PrimaryCTAButton(
+                        title: viewModel.displayPriceText,
+                        loadingTitle: String(localized: "处理中…"),
+                        isLoading: viewModel.state == .purchasing,
+                        action: { Task { await viewModel.purchase() } }
+                    )
 
-                restoreSection
+                    // 说明小字:消耗型语义的诚实告知(退款扣回口径与后端 webhook 一致)
+                    Text(L10n.AskPaywall.note)
+                        .font(BaziFont.caption(size: 10.5))
+                        .foregroundStyle(BaziTheme.inkMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                // 法律免责 + 使用条款(EULA)链接(TASK-04:与 PaywallView
-                // 共用 PaywallLegalFooter;次数包消耗型语义已在上方说明行)
-                PaywallLegalFooter()
+                    restoreSection
+
+                    // 法律免责 + 使用条款(EULA)链接(TASK-04:与 PaywallView
+                    // 共用 PaywallLegalFooter)
+                    PaywallLegalFooter()
+                }
             }
             .padding(.top, BaziTheme.Spacing.md)
             .padding(.horizontal, BaziTheme.Spacing.lg)
@@ -215,58 +216,21 @@ struct AskPaywallView: View {
         .onAppear { Analytics.paywallShown(source: .ask) }
     }
 
-    // MARK: 润金行(PricePlate 的次数包变体;不改共享组件——PaywallLayoutTests
-    // 锁定其形态,且「买断制 · 不含订阅」尾注对消耗型不成立)
-
-    private var priceRow: some View {
-        HStack(alignment: .bottom, spacing: 14) {
-            VText(phrase: String(localized: "润金"), size: 9.5, tracking: 3, color: BaziTheme.inkMutedSecondary)
-            if let upperPrice = viewModel.chineseUpperPrice {
-                Text(upperPrice)
-                    .font(BaziFont.display(size: 21, weight: .medium))
-                    .tracking(2)
-                    .foregroundStyle(BaziTheme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            } else {
-                Text(viewModel.rawPriceText)
-                    .font(BaziFont.numeric(size: 19, weight: .medium))
-                    .foregroundStyle(BaziTheme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            Spacer(minLength: 8)
-            Text(L10n.AskPaywall.priceNote)
-                .font(BaziFont.caption(size: 9.5))
-                .foregroundStyle(BaziTheme.inkMuted)
-        }
-        .padding(.vertical, BaziTheme.Spacing.cmd)
-        .overlay(alignment: .top) {
-            Rectangle().fill(BaziTheme.hairline).frame(height: 0.5)
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(BaziTheme.hairline).frame(height: 0.5)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("价格 \(viewModel.rawPriceText)，\(L10n.AskPaywall.priceNote)")
-    }
-
-    // MARK: 恢复购买(同 PaywallView.restoreSection 形态)
+    // MARK: 恢复购买(同 PaywallView 小字链接形态)
 
     @ViewBuilder
     private var restoreSection: some View {
-        VStack(spacing: BaziTheme.Spacing.sm) {
+        VStack(spacing: BaziTheme.Spacing.xs) {
             Button {
                 HapticEngine.light()
                 Task { await viewModel.restoreAsk() }
             } label: {
                 Text(viewModel.restoreState == .restoring ? String(localized: "恢复中…") : String(localized: "恢复购买"))
-                    .font(.caption.weight(.semibold))
-                    .tracking(1)
+                    .font(BaziFont.caption(size: 12))
                     .foregroundStyle(BaziTheme.inkMuted)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 8)
-                    .overlay(Capsule().stroke(BaziTheme.hairline, lineWidth: 0.5))
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 12)
+                    .contentShape(Rectangle())
             }
             .disabled(viewModel.state == .purchasing || viewModel.restoreState == .restoring)
 

@@ -136,10 +136,13 @@ final class AskPackRedeemTests: XCTestCase {
         XCTAssertEqual(vm.restoreState, .nothingFound)
     }
 
-    func testAskPaywallVM_CTA文案含价格_角分价无大写() {
+    func testAskPaywallVM_CTA文案含价格() {
+        // 2026-12-14 付费墙改版 D2:价格块(润金 + 大写)退役,价格只在按钮上
         let vm = AskPaywallViewModel(purchaseManager: purchaseManager)
         vm.productState = .loaded(displayPrice: "$4.99")
-        XCTAssertEqual(vm.chineseUpperPrice, nil, "角分价不造假大写(ChineseUpperPrice 规则)")
         XCTAssertEqual(vm.displayPriceText, String(format: L10n.AskPaywall.ctaFormat, "$4.99"))
+        vm.productState = .failed
+        XCTAssertEqual(vm.displayPriceText, String(format: L10n.AskPaywall.ctaFormat, AskPaywallViewModel.fallbackPrice),
+                       "加载失败按兜底价显示,按钮上仍有价格")
     }
 }

@@ -16,7 +16,7 @@ import SwiftUI
 ///   路径(点选即收起 sheet,半夜三态问 D3 在表单展开);D1「单一入口系统分流」
 ///   精神不变——入口比原 toggle 方案更单一,且不引入「猜/接受不准」元选择
 /// - 出生地 = CityPickerField 下划线变体(城市搜索引擎与排序不动)
-/// - CTA 换 PrimaryCTAButton(inkDeep 底 + onInkDeep 字 + 朱色菱形印点,radius 5)
+/// - CTA 换 PrimaryCTAButton(inkDeep 底 + onInkDeep 字,radius 5;尾端朱色菱形 2026-12-14 全局退役)
 ///
 /// 语义不变(重排不是重构):字段绑定 / 校验逻辑 / 时辰快捷选(取时辰中点)/
 /// setSect(1) 子时归子规则全部保留。

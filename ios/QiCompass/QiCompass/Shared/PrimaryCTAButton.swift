@@ -6,7 +6,8 @@ import SwiftUI
 /// - 背景:BaziTheme.inkDeep 实心(焦墨;朱红已退出 CTA,降为印章级点缀)
 /// - 圆角:5pt(略大于默认 4pt,CTA 专属)
 /// - 文字:BaziFont.button()(系统 Semibold)+ BaziTheme.onInkDeep(与 inkDeep 成对,暗色反转)
-/// - 尾端 7pt 朱色菱形印点(cinnabar,旋转 45°)——CTA 上唯一的印章级点缀
+/// - 无尾端装饰:原 7pt 朱色菱形印点 2026-12-14 全局退役(付费墙改版 D3——初次
+///   看到的人读不出意思,在付费墙价格后面还像个警示符号);朱红回到印章本身
 /// - 触感:HapticEngine.medium()(Reduce Motion 兼容已在 HapticEngine 内处理)
 ///
 /// isLoading 态:
@@ -39,13 +40,6 @@ struct PrimaryCTAButton: View {
                 Text(isLoading ? loadingTitle : title)
                     .font(BaziFont.button())
                     .foregroundStyle(BaziTheme.onInkDeep)
-                if !isLoading {
-                    // 朱色菱形印点:CTA 尾端的印章级点缀(DESIGN.md §Color 朱红纪律)
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(BaziTheme.cinnabar)
-                        .frame(width: 7, height: 7)
-                        .rotationEffect(.degrees(45))
-                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
