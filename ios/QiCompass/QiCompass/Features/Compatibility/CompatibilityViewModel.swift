@@ -790,7 +790,7 @@ final class CompatibilityViewModel {
     /// TASK-36.2:拦截卡缺的是谁的时辰——「发消息问 TA」出不出的判据。与上面的 CTA 路由
     /// 同源:有路由到对方盘(`.archived` 且 `personBHash` 非空)= 对方缺;自己缺时 CTA
     /// 指向自己的盘,`PairHourGap.resolve` 自己优先 → `.selfMissing`,不出「问 TA」;
-    /// 临时对方无路由 → `.none`。
+    /// 临时对方无路由 → `.bothKnown`(两边都有时辰;与「没传」的 nil 不是一个东西)。
     func hourGap(forBlockedPair summary: PairSummary) -> PairHourGap {
         PairHourGap.resolve(
             selfHourUnknown: isSelfHourUnknown,

@@ -8,9 +8,13 @@ import SwiftUI
 /// - 自己缺时辰(包括两边都缺):整个名单锁定,补时辰指向自己的盘,**不出现**「问 TA」;
 /// - 对方(存档命盘)缺、自己有:出现「发消息问 TA」(补时辰 sheet + 结果列表拦截卡);
 /// - 临时对方:表单必须填时刻,不存在缺时辰,不涉及(36.2b 等用户确认)。
+///
+/// 「两边都有」叫 `bothKnown` 而不是 `none`(TASK-38.11):消费方 `AddHourSheet.hourGap`
+/// 是 `PairHourGap?`,写 `hourGap == .none` 比较的是可选值的 nil 而不是这个 case,
+/// 编译器只给警告——枚举里不再有叫 `none` 的成员,这种写法直接编译不过。
 enum PairHourGap: Equatable {
     /// 两边都有时辰。
-    case none
+    case bothKnown
     /// 自己缺(含两边都缺——补上自己的才解锁全部对)。
     case selfMissing
     /// 对方缺、自己有。
@@ -19,7 +23,7 @@ enum PairHourGap: Equatable {
     static func resolve(selfHourUnknown: Bool, partnerHourUnknown: Bool) -> PairHourGap {
         if selfHourUnknown { return .selfMissing }
         if partnerHourUnknown { return .partnerMissing }
-        return .none
+        return .bothKnown
     }
 }
 

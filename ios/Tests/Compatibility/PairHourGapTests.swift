@@ -6,9 +6,11 @@ final class PairHourGapTests: XCTestCase {
 
     // MARK: - 四种组合
 
-    func test两边都有时辰_none() {
+    func test两边都有时辰_bothKnown() {
+        // TASK-38.11:原 `case none` 改名——`PairHourGap?` 上写 `== .none` 比的是 nil,
+        // 不是这个 case;改名后那种写法直接编译不过
         XCTAssertEqual(
-            PairHourGap.resolve(selfHourUnknown: false, partnerHourUnknown: false), .none)
+            PairHourGap.resolve(selfHourUnknown: false, partnerHourUnknown: false), .bothKnown)
     }
 
     func test自己缺_selfMissing() {

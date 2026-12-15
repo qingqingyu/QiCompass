@@ -565,7 +565,7 @@ final class AddHourFlowTests: XCTestCase {
         let pairTemp = blockedSummary(entry: tempEntry, personBHash: "")
         XCTAssertNil(compatVM.addHourTargetHash(forBlockedPair: pairTemp),
                      "临时对方无存档 hash → 无路由(CTA 不渲染)")
-        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairTemp), .none,
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairTemp), .bothKnown,
                        "临时对方不涉及(36.2b 等用户确认)")
     }
 
@@ -627,7 +627,8 @@ final class AddHourFlowTests: XCTestCase {
         // 三种取值的分支都能求值不 crash
         let old = try archiveOldChart()
         let vm = try makeVM(hash: old.contentHash)
-        for hourGap in [PairHourGap?.none, .some(.selfMissing), .some(.partnerMissing)] {
+        // 首项是可选的 nil(深度解析 / 「我的」页不传),不是 `PairHourGap` 的某个 case
+        for hourGap in [PairHourGap?.none, .some(.bothKnown), .some(.selfMissing), .some(.partnerMissing)] {
             let vc = UIHostingController(rootView: AddHourSheet(
                 vm: vm, onCancel: {}, onRecalculated: { _ in }, hourGap: hourGap
             ))
