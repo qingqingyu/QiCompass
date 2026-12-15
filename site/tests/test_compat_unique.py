@@ -7,6 +7,9 @@
 #     case C:zh-hant 页独有汉字 < 500 → FAIL,报「个汉字」
 #     case D:一句话只在两页出现(未到 3 页门槛)→ 算独有,不剔
 #     case E:目标集合之外的集合(day-master)正文再模板化也不受这条检查影响
+#     case I(TASK-38.7):zh-hant 页只有 480 个汉字、另加大量顿号标点 → FAIL,
+#            报「独有正文 480 个汉字」(标点不再算汉字)
+#     case J(TASK-38.7):同一页把同一句重复很多遍 → 只算一次,FAIL 并报「同页重复」
 #   配对 slug(TASK-37.2,schema superRefine 的 Python 侧同口径):
 #     case F:slug 与 stemA / stemB 正序拼法一致 → PASS
 #     case G:stemA 晚于 stemB(反序)→ FAIL,提示写正序
@@ -78,18 +81,28 @@ def main() -> int:
         if code != 0 or "独有正文" in "".join(re.findall(r"✗.*", out)):
             failures.append(f"case A 应 PASS(三页各自独有,共用导航句不算正文):exit={code}\n{out}")
 
-    # ---- case B:三页正文完全相同 → 三页都 FAIL ----
+    # ---- case B:三页正文是同一篇模板、只换了两个日主的名字(逐字并不相同)
+    #      → 遮盖名字后三页句子全部相同,按模板文字剔除,三页都 FAIL 且独有词数为 0 ----
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        same = f"{NAV} {LINKS} {FILLER}"
-        for slug, a, b in [("jia-wood-and-ji-earth", "甲", "己"),
-                           ("jia-wood-and-bing-fire", "甲", "丙"),
-                           ("yi-wood-and-geng-metal", "乙", "庚")]:
-            write(tmp, f"{en_dir}/{slug}.md", page(slug, a, b, "en", same))
+
+        def templated(a: str, b: str) -> str:
+            return (f"{NAV} {LINKS} {a} reads {b} as a steady pressure rather than a verdict. "
+                    + " ".join(f"{a} and {b} share token{n} when the two charts are read side by side."
+                               for n in range(320)))
+
+        pairs = [("jia-wood-and-ji-earth", "甲", "己", "Jia", "Ji"),
+                 ("jia-wood-and-bing-fire", "甲", "丙", "Jia", "Bing"),
+                 ("yi-wood-and-geng-metal", "乙", "庚", "Yi", "Geng")]
+        bodies = {slug: templated(a_en, b_en) for slug, _, _, a_en, b_en in pairs}
+        if len(set(bodies.values())) != 3:
+            failures.append("case B 夹具自检失败:三页正文应当逐字不同(只换名字)")
+        for slug, a, b, _, _ in pairs:
+            write(tmp, f"{en_dir}/{slug}.md", page(slug, a, b, "en", bodies[slug]))
         code, out = run_checker(tmp)
         hits = re.findall(r"(compatibility/en/[^\s:]+): 独有正文 (\d+) 词\s*< 300", out)
-        if code != 1 or len(hits) != 3:
-            failures.append(f"case B 应三页都 FAIL 且点名独有词数:exit={code} hits={hits}\n{out}")
+        if code != 1 or len(hits) != 3 or any(n != "0" for _, n in hits):
+            failures.append(f"case B 应三页都 FAIL 且独有词数为 0:exit={code} hits={hits}\n{out}")
         if not re.search(r"已按模板文字不计入", out):
             failures.append(f"case B 报错应说明模板句已不计入:\n{out}")
 
@@ -128,6 +141,39 @@ def main() -> int:
         if code != 0:
             failures.append(f"case E 应 PASS(独有正文只管 compatibility 集合):exit={code}\n{out}")
 
+    # ---- case I(TASK-38.7):zh-hant 页恰好 480 个汉字,另加 160 个顿号 + 句号 ----
+    #      此前用 CJK_RE 计数,标点也算「汉字」(480 + 176 ≥ 500)→ 误 PASS;
+    #      HAN_RE 只数汉字 → FAIL,且点名 480
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        links = " ".join(f"[連結{i}](/zh-hant/day-master/jia-wood)" for i in range(8))
+        # 标题「壹」1 字 + 链接锚文本 16 字 = 17 字;正文句子凑 463 字:
+        # 15 句 × 29 字 + 1 句 × 28 字(「第n句」2 字 + 填充),每句后跟 10 个顿号再句号
+        filler = "這一頁的獨有正文確實太短" * 4
+        sizes = [29] * 15 + [28]
+        sentences = "".join(
+            f"第{n}句{filler[:size - 2]}" + "、" * 10 + "。" for n, size in enumerate(sizes))
+        body = f"{links}。{sentences}"
+        write(tmp, "compatibility/zh-hant/jia-wood-and-ji-earth.md",
+              page("jia-wood-and-ji-earth", "甲", "己", "zh-hant", body))
+        code, out = run_checker(tmp)
+        if code != 1 or not re.search(
+                r"compatibility/zh-hant/jia-wood-and-ji-earth\.md: 独有正文 480 个汉字\s*< 500", out):
+            failures.append(f"case I 应 FAIL 并报 480 个汉字(标点不算):exit={code}\n{out}")
+
+    # ---- case J(TASK-38.7):同一页把同一句重复 320 遍 → 只算一次,FAIL ----
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        repeat = "This exact sentence is repeated on the same page many times over."
+        body = f"{LINKS} " + " ".join([repeat] * 320)
+        write(tmp, f"{en_dir}/jia-wood-and-ji-earth.md",
+              page("jia-wood-and-ji-earth", "甲", "己", "en", body))
+        code, out = run_checker(tmp)
+        hits = re.findall(r"(compatibility/en/[^\s:]+): 独有正文 (\d+) 词\s*< 300", out)
+        # 320 遍只有 2 句进计数(标题 + 链接锚文本 + 第一遍合成一句、句子本身一句),约 34 词
+        if code != 1 or len(hits) != 1 or int(hits[0][1]) > 60 or "同页重复" not in out:
+            failures.append(f"case J 应 FAIL、同页重复只算一次:exit={code} hits={hits}\n{out}")
+
     # ---- case F / G / H:配对 slug ----
     def one(slug: str, a: str, b: str) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as td:
@@ -150,7 +196,7 @@ def main() -> int:
         for f in failures:
             print(" -", f)
         return 1
-    print("test_compat_unique: 8 用例全过(独有正文 A–E + 配对 slug F–H)")
+    print("test_compat_unique: 10 用例全过(独有正文 A–E / I / J + 配对 slug F–H)")
     return 0
 
 

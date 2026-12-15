@@ -272,19 +272,47 @@ def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
 # ---------- 独有正文检查(S11 验收项;TASK-37 起先只对 compatibility 集合生效) ----------
 # 程序化内容(55 对 × 两种语言)最容易写成「换个名词的同一篇」:每页看着有字,
 # 读者翻三页发现是同一篇。这条检查只看**这一页独有的正文**:
-#   - 正文 = md body(不含 frontmatter);链接只留锚文本、HTML 标签剥掉
-#   - 按句切;在**同一集合、同一语言**里有 3 页以上逐字出现的句子视为模板文字,
-#     不计入(导航句、免责句、章节引导句可以复用,但撑不起一页)
-#   - 剩下的独有句:en ≥300 词;zh-hant ≥500 个汉字(建议值,按中文一词约 1.5–2 字折算)
+#   - 正文 = md body(不含 frontmatter,frontmatter 由 parse_frontmatter 按行切);
+#     链接只留锚文本、HTML 标签剥掉
+#   - 按句切;在**同一集合、同一语言**里有 3 页以上出现的句子视为模板文字,不计入
+#     (导航句、免责句、章节引导句可以复用,但撑不起一页)。比对前先把天干 / 五行 /
+#     十神的名字遮盖成同一个占位符(TASK-38.7:只认逐字相同的话,「X 把 Y 看作七杀」
+#     换个名字每页都算独有);**计数仍按原句文字**
+#   - 同一页里遮盖后相同的句子只算一次(TASK-38.7)
+#   - 剩下的独有句:en ≥300 词;zh-hant ≥500 个汉字(HAN_RE 只数汉字,句号、顿号、
+#     引号等标点不算;建议值,按中文一词约 1.5–2 字折算)
 # 不达标 → FAIL,点名页面与实际数量。不达标的页面多,说明写作模板化,该改模板或
 # 写作规范,不是逐页补字。
 UNIQUE_BODY_COLLECTIONS = ("compatibility",)
 UNIQUE_MIN_WORDS = {"en": 300, "zh-hant": 500}
 TEMPLATE_SENTENCE_MIN_PAGES = 3
+# 汉字(U+3400–U+4DBF 扩展 A / U+4E00–U+9FFF 基本区 / U+F900–U+FAFF 兼容区)。
+# CJK_RE(U+3000 起)仍是 en 页 inShort「中英混排」判定用的宽区间,把句号、顿号、
+# 引号等标点也算了进去;两者口径不同,不要合并,也不要拿 CJK_RE 数汉字(TASK-38.7)
+HAN_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
+# 遮盖名字用的占位符:不是汉字、不是字母数字,不会与正文撞车;它只出现在「比对用」
+# 的遮盖句里,计数一律用原句
+_NAME_PLACEHOLDER = "〓"
+# 名字来源:terms.json 三组的 键 / en / zhHant 三种写法
+_NAME_GROUPS = ("heavenlyStems", "fiveElements", "tenGods")
 # 句末标点(半角 / 全角)之后零宽切,换行处也切:中文句号后没有空格,标题与列表项
 # 各自成句。小数、缩写会被切碎,但碎片段(<12 字符)本来就丢掉,不影响按词 / 字计数
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？])\s*|\n+")
 _MIN_SENTENCE_CHARS = 12
+
+
+def _name_mask_re(terms: dict) -> re.Pattern[str]:
+    """天干 / 五行 / 十神名字的遮盖正则(长的先替换;ASCII 名字按整词匹配,
+    免得 `Ji` 吃掉 `Jin` 这类词的一部分)。"""
+    names: set[str] = set()
+    for group in _NAME_GROUPS:
+        for key, entry in terms["groups"][group].items():
+            names.update((key, entry["en"], entry["zhHant"]))
+    parts = []
+    for name in sorted(names, key=lambda n: (-len(n), n)):
+        escaped = re.escape(name)
+        parts.append(rf"\b{escaped}\b" if name.isascii() else escaped)
+    return re.compile("|".join(parts))
 
 
 def _body_sentences(body: str) -> list[str]:
@@ -302,8 +330,10 @@ def _body_sentences(body: str) -> list[str]:
     return out
 
 
-def unique_body_failures(content_dir: Path, files: list[Path]) -> list[str]:
-    """逐页统计独有正文;不达标的返回 FAIL 行。非目标集合的文件不看。"""
+def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> list[str]:
+    """逐页统计独有正文;不达标的返回 FAIL 行。非目标集合的文件不看。
+
+    terms = terms.json 解析结果,名字遮盖表取自它的 heavenlyStems / fiveElements / tenGods。"""
     by_lang: dict[tuple[str, str], list[tuple[Path, str]]] = {}
     for path in files:
         rel = path.relative_to(content_dir)
@@ -311,30 +341,44 @@ def unique_body_failures(content_dir: Path, files: list[Path]) -> list[str]:
             continue
         by_lang.setdefault((rel.parts[0], rel.parts[1]), []).append((rel, path.read_text(encoding="utf-8")))
 
+    mask_re = _name_mask_re(terms)
     failures: list[str] = []
     for (collection, lang), pages in sorted(by_lang.items()):
         minimum = UNIQUE_MIN_WORDS.get(lang)
         if minimum is None:
             failures.append(f"{collection}/{lang}: 独有正文门槛未登记(UNIQUE_MIN_WORDS 缺 {lang})")
             continue
-        page_sentences = [(rel, _body_sentences(text.split("---", 2)[2] if text.startswith("---") else text))
-                          for rel, text in pages]
-        pages_with: dict[str, set[str]] = {}
-        for rel, sentences in page_sentences:
+        # 每页:句子按「遮盖名字后的文本」去重(同页重复只算一次),保留第一次出现的原句
+        # 用于计数;frontmatter 解析不了的文件跳过——check_file 已对同一文件报过解析 FAIL
+        page_sentences: list[tuple[Path, dict[str, str], int]] = []
+        for rel, text in pages:
+            try:
+                _, body = parse_frontmatter(text)
+            except YamlError:
+                continue
+            sentences = _body_sentences(body)
+            first_by_masked: dict[str, str] = {}
             for sentence in sentences:
-                pages_with.setdefault(sentence, set()).add(str(rel))
-        template = {sentence for sentence, owners in pages_with.items()
+                first_by_masked.setdefault(mask_re.sub(_NAME_PLACEHOLDER, sentence), sentence)
+            page_sentences.append((rel, first_by_masked, len(sentences)))
+        pages_with: dict[str, set[str]] = {}
+        for rel, first_by_masked, _ in page_sentences:
+            for masked in first_by_masked:
+                pages_with.setdefault(masked, set()).add(str(rel))
+        template = {masked for masked, owners in pages_with.items()
                     if len(owners) >= TEMPLATE_SENTENCE_MIN_PAGES}
-        for rel, sentences in page_sentences:
-            unique = [sentence for sentence in sentences if sentence not in template]
+        for rel, first_by_masked, total in page_sentences:
+            unique = [sentence for masked, sentence in first_by_masked.items() if masked not in template]
             text = " ".join(unique)
-            cjk = len(CJK_RE.findall(text))
-            amount = cjk if lang == "zh-hant" else len(re.sub(CJK_RE, " ", text).split())
+            amount = (len(HAN_RE.findall(text)) if lang == "zh-hant"
+                      else len(re.sub(CJK_RE, " ", text).split()))
             if amount < minimum:
+                in_page_dupes = total - len(first_by_masked)
                 failures.append(
                     f"{rel}: 独有正文 {amount} {'个汉字' if lang == 'zh-hant' else '词'}"
-                    f"< {minimum}(另有 {len(sentences) - len(unique)} 句在 "
-                    f"{TEMPLATE_SENTENCE_MIN_PAGES} 页以上重复、已按模板文字不计入)")
+                    f"< {minimum}(另有 {len(first_by_masked) - len(unique)} 句在 "
+                    f"{TEMPLATE_SENTENCE_MIN_PAGES} 页以上重复、已按模板文字不计入"
+                    + (f";同页重复 {in_page_dupes} 句只算一次)" if in_page_dupes else ")"))
     return failures
 
 
@@ -833,7 +877,7 @@ def main() -> int:
 
     # 10. 独有正文(S11 验收项;TASK-37):程序化内容每页的独有句要够量。
     #     --dir 夹具模式同样执行(负向夹具测试靠它),目标集合之外的内容不受影响。
-    failures.extend(unique_body_failures(content_dir, files))
+    failures.extend(unique_body_failures(content_dir, files, terms))
 
     print("=" * 64)
     print(f"内容校验:{len(files)} 个文件({content_dir})")
