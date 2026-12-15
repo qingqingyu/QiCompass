@@ -1,6 +1,7 @@
 # 付费墙改版计划(深度命书 / 合盘 / 问事次数包)
 
 > 日期:2026-12-14 · 状态:**已拍板**(2026-12-14,D1–D5 均按建议,见第 3 节);**P0 + P1 代码已写,未编译**(见第 9 节);P2 未开工
+> 后续实施:编译与走查 → `docs/tasks/TASK-34-paywall-build-verify.md`;P2 个人化内容与隐私政策链接 → `docs/tasks/TASK-35-paywall-personal-lines.md`(索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)
 > 起因:外部对深度命书付费墙真机截图的 5 条意见 + 「上线了吗」一问(截图存 `docs/design-ref/paywall/2026-12-14-真机截图.png`)
 > 关联:`ios/QiCompass/QiCompass/Features/Paywall/PaywallView.swift` / `PaywallViewModel.swift` / `AskPaywallView.swift`、`MONETIZATION.md` §修改出生信息(2026-12-13 改绑拍板)、`docs/tasks/TASK-32-decision-followups.done.md`、`DESIGN.md`、`docs/情人节合盘-plan.md`
 
