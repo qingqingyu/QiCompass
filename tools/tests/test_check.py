@@ -218,6 +218,25 @@ class PbxprojTest(unittest.TestCase):
         pbx = "Foo.swift\n" * 4
         self.assertEqual(check_mod.check_pbxproj_registrations(["ios/QiCompass/QiCompass/Foo.swift"], pbx), [])
 
+    def test_duplicate_object_ids_fail_even_without_new_files(self):
+        """两个分支各自登记新 .swift、登记脚本从同一号段起算 → 合并后两个对象共用一个 ID,
+        文件名出现次数照旧 ≥4,构建却静默丢文件(2026-12-15 TASK-35 × TASK-36 合并实测)。
+        撞号与基准下有没有「新增文件」无关,恒查。"""
+        pbx = (
+            "\t\tAA5600000000000000000106 /* PaywallPersonalLines.swift */ = {isa = PBXFileReference; };\n"
+            "\t\tAA5600000000000000000106 /* PairShareCardContent.swift */ = {isa = PBXFileReference; };\n"
+        )
+        problems = check_mod.check_pbxproj_object_ids(pbx)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("AA5600000000000000000106", problems[0])
+        self.assertIn("PaywallPersonalLines.swift", problems[0])
+        self.assertIn("PairShareCardContent.swift", problems[0])
+        # 同一 ID 的定义与引用(不是定义)不算;ID 不同不算
+        self.assertEqual(check_mod.check_pbxproj_object_ids(
+            "\t\tAA5600000000000000000106 /* Foo.swift */ = {isa = PBXFileReference; };\n"
+            "\t\t\t\tAA5600000000000000000106 /* Foo.swift */,\n"
+            "\t\tAA5600000000000000000107 /* Foo.swift in Sources */ = {isa = PBXBuildFile; };\n"), [])
+
     def test_untracked_or_staged_new_swift_counts_as_new(self):
         """新增 .swift 不只是已提交的:未跟踪 / 已暂存的新建文件同样要进 pbxproj 检查
         (只看 base..HEAD 的 A = 提交前跑检查恒 PASS,漏登记静默不编译)。"""

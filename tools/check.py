@@ -146,6 +146,19 @@ def check_pbxproj_registrations(new_swift_files: list[str], pbxproj_text: str) -
     return problems
 
 
+def check_pbxproj_object_ids(pbxproj_text: str) -> list[str]:
+    """对象定义的 24 位 ID 不得重复:两个分支各自登记新 .swift、登记脚本又从同一个号段
+    起算时,合并后两个不同对象会共用一个 ID——文件名出现次数照旧 ≥4,构建却静默丢文件
+    (2026-12-15 TASK-35 × TASK-36 合并实测)。"""
+    seen: dict[str, str] = {}
+    problems = []
+    for object_id, name in re.findall(r"^\s*([0-9A-F]{24}) /\* (.*?) \*/ = \{", pbxproj_text, flags=re.M):
+        first = seen.setdefault(object_id, name)
+        if first != name:
+            problems.append(f"project.pbxproj 对象 ID {object_id} 被「{first}」与「{name}」共用")
+    return problems
+
+
 def check_commit_bodies(commits: list[tuple[str, str]]) -> list[str]:
     """非 merge commit 的 body 必须有 Why: / What: / Impact: 行(半角或全角冒号)。"""
     problems = []
@@ -517,15 +530,22 @@ def run_songti() -> Result:
 
 def run_pbxproj(base: str, changed: list[str]) -> Result:
     new_files = new_swift_files(base, changed)
-    if not new_files:
-        return Result(PASS, "无新增 .swift 文件")
     pbx = ROOT / "ios" / "QiCompass" / "QiCompass.xcodeproj" / "project.pbxproj"
     if not pbx.exists():
+        if not new_files:
+            return Result(PASS, "无新增 .swift 文件")
         return Result(FAIL, f"找不到 {pbx.relative_to(ROOT)}")
-    problems = check_pbxproj_registrations(new_files, pbx.read_text(encoding="utf-8"))
+    pbx_text = pbx.read_text(encoding="utf-8")
+    # 撞号与「有没有新增文件」无关(合并后的基准下可能一个新文件都算不出),恒查
+    problems = check_pbxproj_object_ids(pbx_text)
+    if not new_files:
+        if problems:
+            return Result(FAIL, "; ".join(problems))
+        return Result(PASS, "无新增 .swift 文件;对象 ID 无重复")
+    problems += check_pbxproj_registrations(new_files, pbx_text)
     if problems:
         return Result(FAIL, "; ".join(problems))
-    return Result(PASS, f"{len(new_files)} 个新 .swift 文件登记齐全")
+    return Result(PASS, f"{len(new_files)} 个新 .swift 文件登记齐全;对象 ID 无重复")
 
 
 def parse_commit_log(stdout: str) -> list[tuple[str, str]]:
