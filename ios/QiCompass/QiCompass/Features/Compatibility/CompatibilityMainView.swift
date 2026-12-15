@@ -19,8 +19,12 @@ struct CompatibilityMainView: View {
     let onGenerateInterpret: () -> Void
     let onShowPaywall: () -> Void
 
+    /// 合盘分享卡预览 sheet(TASK-36.1)。
+    @State private var showShareCard = false
+
     var body: some View {
         let dualPillars = makeDualPillars()
+        let shareCardInput = shareCardInput(dualPillars: dualPillars)
         return ScrollView {
             VStack(spacing: BaziTheme.Spacing.lg) {
                 // 双盘对比(D6;S4 中轴带日主方向短语,后端关系标签作守卫回退)
@@ -74,10 +78,53 @@ struct CompatibilityMainView: View {
                     )
                     .padding(.top, 4)
                 }
+
+                // 分享合盘卡(TASK-36.1,情人节 D4):次级 hairline chip 入口,只在两边日柱
+                // 都读得到时出现(读不到不放占位,见 shareCardInput(dualPillars:))。
+                // 主行动仍是付费解锁——不用 PrimaryCTAButton、不用朱红。
+                if let shareCardInput {
+                    Button {
+                        showShareCard = true
+                    } label: {
+                        HairlineCapsuleChip(text: L10n.PairCard.cta)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+                }
             }
             .padding(.horizontal)
             .padding(.bottom, 32)
         }
+        .sheet(isPresented: $showShareCard) {
+            if let shareCardInput {
+                PairShareSheet(input: shareCardInput)
+            }
+        }
+    }
+
+    /// 分享卡输入(TASK-36.1):两边日柱都读得到(双盘表非 nil 且日柱 `gan` /
+    /// `ganElement` 四个值齐全)才给;读不到 → nil(入口不出现),记一条日志。
+    /// 称呼只用用户自己填的(VM `currentDetailPartnerAlias`),兜底名含出生日期不进卡。
+    private func shareCardInput(dualPillars: [DualPillarSource]?) -> PairShareCardContent.Input? {
+        guard let day = dualPillars?.first(where: { $0.position == L10n.Compatibility.dualDayPillar })
+        else { return nil }
+        guard let ganA = day.ganA, !ganA.isEmpty,
+              let elementA = day.ganElementA, !elementA.isEmpty,
+              let ganB = day.ganB, !ganB.isEmpty,
+              let elementB = day.ganElementB, !elementB.isEmpty
+        else {
+            AppLogger.app.warning(
+                "op=compatibility.shareCardInput day_pillar_fields_missing -> share entry hidden ganA=\(day.ganA ?? "nil", privacy: .public) ganB=\(day.ganB ?? "nil", privacy: .public)")
+            return nil
+        }
+        return PairShareCardContent.Input(
+            ganA: ganA, elementA: elementA, ganB: ganB, elementB: elementB,
+            dayMasterRelation: response.qualitativeAssessment.dayMasterRelation,
+            fiveElements: response.qualitativeAssessment.fiveElements,
+            partnerAlias: vm.currentDetailPartnerAlias,
+            language: AppLanguage.current
+        )
     }
 
     /// 从两个 ChartSnapshot 解码 BaziResponse,构造双盘对比源。

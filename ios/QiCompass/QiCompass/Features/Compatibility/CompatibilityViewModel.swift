@@ -3149,6 +3149,20 @@ final class CompatibilityViewModel {
         archivedCharts[safe: selectedChartAIndex]?.snapshot
     }
 
+    /// TASK-36.1:当前 detail 对的对方称呼——**只用用户自己填的**:临时人用 `.temp` 的
+    /// alias,存档对方用该存档命盘的 link alias(`ArchivedChart.alias`)。兜底名
+    /// (`fallbackName`,含出生日期)不进分享卡,所以这里不派生兜底;没有称呼 → nil
+    /// (预览 sheet 不显示「卡上显示称呼」开关)。trim / 去数字由 `PairShareCardContent` 做。
+    var currentDetailPartnerAlias: String? {
+        guard case .detail(let summary, _, _) = state else { return nil }
+        switch summary.entry {
+        case .temp(_, let alias, _, _):
+            return alias
+        case .archived(let hash):
+            return archivedCharts.first(where: { $0.snapshotHash == hash })?.alias
+        }
+    }
+
     /// PaywallView 注入用:按对化语义,仅 detail 态返回该对 hash。
     /// S01 之前是单对 1 对 1 语义(全局 lastCompatibilityHash);S02 改为按对。
     var lastCompatibilityHashForPaywall: String? {
