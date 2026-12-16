@@ -8,7 +8,7 @@ lang: en
 updated: "2026-12-16"
 published: true
 reviewedBy:
-  date: "2026-11-30"
+  date: "2026-12-16"
   reviewer: "qingqingyu"
 vtext: "以我为衡"
 inShort: "The Ten Gods are the ten relationships between your Day Master and every other stem — five families set by the five phases, each split by yin and yang polarity."

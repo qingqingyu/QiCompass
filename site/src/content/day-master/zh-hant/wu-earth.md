@@ -8,7 +8,7 @@ lang: zh-hant
 updated: "2026-12-16"
 published: true
 reviewedBy:
-  date: "2026-11-29"
+  date: "2026-12-16"
   reviewer: "qingqingyu"
 vtext: "山嶽之厚"
 stem: 戊

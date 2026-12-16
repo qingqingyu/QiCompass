@@ -8,7 +8,7 @@ lang: zh-hant
 updated: "2026-12-16"
 published: true
 reviewedBy:
-  date: "2026-11-30"
+  date: "2026-12-16"
   reviewer: "qingqingyu"
 vtext: "以我為衡"
 inShort: "十神是日主與其餘各干之間的十種關係——五行定族,陰陽定員;命局裡每個天干都配一個。"
