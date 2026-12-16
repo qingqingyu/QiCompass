@@ -1,12 +1,15 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 自配對頁:同一個日主的兩個人。
 title: "兩位壬水:同一個日主的一對"
 description: "兩位壬水互看對方是比肩——在同一個匯流處相遇的兩條江。同樣的水流,來了兩次;同樣想占那條河道。完整合盤再補上什麼,本頁說明。"
 slug: ren-water-and-ren-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 壬
 stemB: 壬
 vtext: "雙江匯流"

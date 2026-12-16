@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "辛金與壬水:針落長河"
 description: "辛金看壬水是傷官,壬水看辛金是正印;金生水,兩干無合也無沖。這一對的源頭與出口怎麼讀,兩張完整命盤補上什麼,該往哪裡看,本頁說明。"
 slug: xin-metal-and-ren-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 辛
 stemB: 壬
 vtext: "針落長河"

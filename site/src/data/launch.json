@@ -15,7 +15,7 @@
     "stars":           { "enabled": false, "prefixes": ["/stars"] },
     "dayPillars":      { "enabled": false, "prefixes": ["/day-pillars", "/day-pillar"] },
     "zodiac":          { "enabled": false, "prefixes": ["/zodiac"] },
-    "compatibility":   { "enabled": false, "prefixes": ["/compatibility"] },
+    "compatibility":   { "enabled": true,  "prefixes": ["/compatibility"] },
     "glossary":        { "enabled": false, "prefixes": ["/glossary"] }
   }
 }

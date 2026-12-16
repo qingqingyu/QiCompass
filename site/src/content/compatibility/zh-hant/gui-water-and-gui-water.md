@@ -1,12 +1,15 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 自配對頁:同一個日主的兩個人。
 title: "兩位癸水:落在同一片屋頂上的雨"
 description: "兩位癸水互看對方是比肩——同一個天干、同一種安靜的滲透。兩場雨共享什麼、哪裡會糊在一起、哪些只有完整命盤說得出,本頁說明。"
 slug: gui-water-and-gui-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 癸
 stemB: 癸
 vtext: "雙露同降"

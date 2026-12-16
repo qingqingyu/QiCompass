@@ -1,5 +1,5 @@
 ---
-# 合盤總覽頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布
+# 合盤總覽頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布
 # (110 個配對頁 + 本頁兩腿同批),再翻 launch.json 的 compatibility 分區。
 # 章節約定:`## {大寫數字}|{標題}`(CONTENT_GUIDE.md);55 對入口表由
 # CompatibilityOverviewPage 讀 compat-pairs.json 渲染,不寫在正文裡。
@@ -7,8 +7,11 @@ title: "八字合盤:55 種日主配對"
 description: "八字合盤並看兩張命盤:日主關係、五行互補、生肖地支與未來三年。本頁列出全部 55 種日主配對,只談傾向,不打分數,並說明合盤到底看什麼。"
 slug: compatibility
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 vtext: "兩人並看"
 inShort: "合盤是把兩張完整命盤並起來比:日主關係、五行互補、生肖地支與未來三年。它描述傾向,不打分數。"
 faq:

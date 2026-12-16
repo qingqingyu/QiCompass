@@ -1,13 +1,16 @@
 ---
-# 合盘配对页(TASK-37,2026-12-15 起草):先 published: false,用户抽审通过后整类发布。
+# 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
 title: "Ji Earth and Ren Water: The Bank and the River"
 description: "Ji Earth reads Ren Water as Direct Wealth; Ren Water reads Ji Earth as Direct Officer. Earth controls Water — a bank that holds a river, or is washed by it."
 slug: ji-earth-and-ren-water
 lang: en
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 己
 stemB: 壬
 vtext: "土堤束水"

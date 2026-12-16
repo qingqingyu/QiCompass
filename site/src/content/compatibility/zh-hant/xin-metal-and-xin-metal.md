@@ -1,12 +1,15 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 自配對頁:同一個日主的兩個人。
 title: "兩位辛金:同一個日主的一對"
 description: "兩位辛金互看對方是比肩——同一個托盤上的兩件珠玉。每個人都看得到所有的細節,包括對方的。精緻加倍,刮痕也是兩個人都看得見的。"
 slug: xin-metal-and-xin-metal
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 辛
 stemB: 辛
 vtext: "雙玉同盤"

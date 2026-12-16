@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "丁火與戊土:只看日主的一對"
 description: "戊土看丁火是正印,丁火看戊土是傷官;五行上火生土,兩干無合也無沖。燈與山這一對,暖意怎麼慢慢變成土地,命盤其餘部分又改變什麼,本頁說明。"
 slug: ding-fire-and-wu-earth
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 丁
 stemB: 戊
 vtext: "燈照山巒"

@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "甲木與辛金:一把小刀與一根大樹"
 description: "甲木看辛金是正官,辛金看甲木是正財;五行上金剋木。一把精細的小刀遇上大樹幹,兩個人各是什麼滋味,只看日主又漏掉了什麼,完整合盤該往哪裡看,本頁說明。"
 slug: jia-wood-and-xin-metal
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 甲
 stemB: 辛
 vtext: "刀裁大木"

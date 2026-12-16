@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "甲木與癸水:只看日主的一對"
 description: "癸水生甲木:甲木看癸水是正印,癸水看甲木是傷官。兩干無合也無沖。一場雨和一棵樹,兩個方向讀起來不一樣,本頁分清楚,也指出它漏了什麼。"
 slug: jia-wood-and-gui-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 甲
 stemB: 癸
 vtext: "雨潤喬木"

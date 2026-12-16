@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "甲木與丙火:只看日主的一對"
 description: "甲木看丙火是食神,丙火看甲木是偏印;五行上木生火,兩干無合也無沖。這一對的日主關係長什麼樣子,完整命盤又補上什麼,本頁說明。"
 slug: jia-wood-and-bing-fire
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 甲
 stemB: 丙
 vtext: "木火相生"

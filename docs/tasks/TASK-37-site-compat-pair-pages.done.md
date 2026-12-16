@@ -213,3 +213,10 @@
 - **抽审上面 6 页**(重点看:十神方向有没有写反、比喻是否得体、FAQ 问句是否中性、繁中用字)。通过 → 告知后做 37.5 第 3–5 步整批发布;不通过 → 给意见,按意见改写作指引后整类重抽。
 - 官网部署(S08,`docs/官网-上线操作手册.md`)和发布后的重新部署。
 - TelemetryDeck Web 的 appId(`site/src/config.mjs` 的 `telemetry.appId` 仍为空)。
+
+## 2026-12-16 发布记录(37.5 第 3–5 步,类级)
+
+- **抽审**:用户 2026-12-16 过目固定种子 20261215 抽出的 6 页——`bing-fire-and-xin-metal` / `ji-earth-and-ji-earth` / `jia-wood-and-ren-water` 的 en 与 zh-hant(本地预览构建,`127.0.0.1:4321`),结论「这 6 页 ok」。
+- **发布**(分支 `task-37-publish`,在 TASK-38 合入后的 main 上):112 页(110 配对 + 2 总览)改 `published: true` + `reviewedBy: { date: "2026-12-16", reviewer: "qingqingyu" }`,`updated` 同步到 2026-12-16,头部注释由「先 published: false…」改为发布日期;**同一次改动**里把 `site/src/data/launch.json` 的 `compatibility` 改成 `enabled: true`(顺序按 TASK-38.1 的更正,不是本记录上文写的「先发页再开分区」)。
+- **构建核对**(默认 `npm run build`):170 页;`gen-sitemap: 168 页 / 5 shard(compatibility=112 …)`,即 sitemap 新增 112 个网址;`gen-pair-redirects: 90 条归一规则`;`check_site_seo: PASS(168 indexable 页 / 168 sitemap URL / 5 shard)`;`check_site_glyphs: PASS`;`check_site_content.py` PASS(156 个文件);日主页上每个日主 10 条配对链接全部点亮(两语言合计 200 条),页面里不再有 `title="future"` 的配对链接;`test_s06.py` 15 passed、`test_compat_unique.py` 10 过、`test_content_future.py` 12 过;`tools/check.py` 无 FAIL。
+- **还没做**:官网部署与重新部署(S08,用户步骤);TelemetryDeck Web 的 appId 仍空;37.6 的情人节时令引言等用户决定何时加(2/1 前提醒)。

@@ -1,12 +1,15 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 自配對頁:同一個日主的兩個人。
 title: "兩位乙木:同一座棚架上的兩條藤"
 description: "兩位乙木互看對方是比肩——同樣柔軟、同樣會轉彎。同一個日主的兩個人,哪裡不用解釋就能讀懂對方,哪裡又會暗中較勁,命盤的其餘部分再補上什麼,本頁說明。"
 slug: yi-wood-and-yi-wood
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 乙
 stemB: 乙
 vtext: "雙藤同架"

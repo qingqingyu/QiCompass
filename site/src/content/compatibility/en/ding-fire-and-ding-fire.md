@@ -1,12 +1,15 @@
 ---
-# 合盘配对页(TASK-37,2026-12-15 起草):先 published: false,用户抽审通过后整类发布。
+# 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
 title: "Two Ding Fires: Lamps on the Same Desk"
 description: "Two Ding Fire Day Masters read each other as Companion — same stem, same quiet flame. What two lamps share, where they overlap, and what only full charts show."
 slug: ding-fire-and-ding-fire
 lang: en
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 丁
 stemB: 丁
 vtext: "两灯同案"

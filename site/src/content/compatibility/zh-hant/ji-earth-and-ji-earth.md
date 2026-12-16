@@ -1,12 +1,15 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 自配對頁:同一個日主的兩個人。
 title: "兩位己土:同一個日主的一對"
 description: "兩位己土互看對方是比肩——同樣的土、同樣的耕法。同日主的兩人哪裡有默契、哪裡會重疊,命盤其餘部分又怎麼把它們分開,本頁說明。"
 slug: ji-earth-and-ji-earth
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 己
 stemB: 己
 vtext: "雙土並田"

@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "丙火與丁火:只看日主的一對"
 description: "丙火與丁火同屬火、陰陽相反,互看對方都是劫財。兩干無合也無沖:太陽與燈火共用同一種燃料,卻也暗中較勁著,誰才是照亮房間的那一個。"
 slug: bing-fire-and-ding-fire
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 丙
 stemB: 丁
 vtext: "日燈並照"

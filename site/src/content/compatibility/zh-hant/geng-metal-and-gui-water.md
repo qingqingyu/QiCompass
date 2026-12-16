@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "庚金與癸水:只看日主的一對"
 description: "癸水看庚金是正印,庚金看癸水是傷官;五行上金生水,兩干無合也無沖。刀口與露水這一對,鋒芒怎麼變成雨、滋養從哪裡來,命盤其餘部分又改變什麼,本頁說明。"
 slug: geng-metal-and-gui-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 庚
 stemB: 癸
 vtext: "金露相生"

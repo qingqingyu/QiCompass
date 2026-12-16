@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "己土與庚金:田土與生鐵"
 description: "己土看庚金是傷官,庚金看己土是正印;五行上土生金。一方養出了比自己硬的東西,另一方覺得被餵得剛剛好,本頁說明這一對怎麼互看。"
 slug: ji-earth-and-geng-metal
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 己
 stemB: 庚
 vtext: "土中生鐵"

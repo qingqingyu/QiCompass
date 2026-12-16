@@ -1,12 +1,15 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 自配對頁:同一個日主的兩個人。
 title: "兩位戊土:同一個日主的一對"
 description: "兩位戊土互看對方是比肩——隔著一道山谷彼此相望的兩面崖。穩、慢,而且兩個都在等對方先動。同日主的這一對怎麼讀,本頁說明清楚。"
 slug: wu-earth-and-wu-earth
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 戊
 stemB: 戊
 vtext: "兩嶽相望"

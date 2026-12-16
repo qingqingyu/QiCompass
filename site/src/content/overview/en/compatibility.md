@@ -1,5 +1,5 @@
 ---
-# 合盘总览页(TASK-37,2026-12-15 起草):先 published: false,用户抽审通过后整类发布
+# 合盘总览页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布
 # (110 个配对页 + 本页两腿同批),再翻 launch.json 的 compatibility 分区。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);55 对入口表由
 # CompatibilityOverviewPage 读 compat-pairs.json 渲染,不写在正文里。
@@ -7,8 +7,11 @@ title: "BaZi Compatibility: The 55 Day Master Pairs"
 description: "BaZi compatibility reads two charts by Day Master pair, element balance, zodiac branches and a three-year cycle. Browse all 55 Day Master pairs — no scores."
 slug: compatibility
 lang: en
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 vtext: "两人并看"
 inShort: "A BaZi pair reading compares two whole charts: Day Master relation, element balance, zodiac branches and a three-year cycle. It describes tendencies and gives no score."
 faq:

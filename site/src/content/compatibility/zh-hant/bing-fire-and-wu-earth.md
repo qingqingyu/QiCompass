@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "丙火與戊土:日照山岡"
 description: "丙火看戊土是食神,戊土看丙火是偏印;五行上火生土。太陽與山,一個給、一個收,兩個人的感受並不對稱;這一對的形狀與完整合盤的方向,本頁說清楚。"
 slug: bing-fire-and-wu-earth
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 丙
 stemB: 戊
 vtext: "日照山岡"

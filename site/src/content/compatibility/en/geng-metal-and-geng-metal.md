@@ -1,12 +1,15 @@
 ---
-# 合盘配对页(TASK-37,2026-12-15 起草):先 published: false,用户抽审通过后整类发布。
+# 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
 title: "Two Geng Metals: Two Blades, One Whetstone"
 description: "Two Geng Metal Day Masters read each other as Companion — the same blunt metal, the same edge. What a same-stem pair shares and where it rubs."
 slug: geng-metal-and-geng-metal
 lang: en
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 庚
 stemB: 庚
 vtext: "两金相砺"

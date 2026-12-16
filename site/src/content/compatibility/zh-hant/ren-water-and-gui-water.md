@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "壬水與癸水:只看日主的一對"
 description: "壬水與癸水同屬水而陰陽相反,互看對方都是劫財。河與雨,是同一種五行以兩種規模抵達;這一對怎麼互看、哪裡同、哪裡不同,本頁說明。"
 slug: ren-water-and-gui-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 壬
 stemB: 癸
 vtext: "江河雨露"

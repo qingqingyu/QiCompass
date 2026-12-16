@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "辛金與癸水:只看日主的一對"
 description: "辛金看癸水是食神,癸水看辛金是偏印;像一件珠寶,和凝在它上面的雨露。這一對只看日主是什麼模樣,又有哪些得交給兩張完整命盤。"
 slug: xin-metal-and-gui-water
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 辛
 stemB: 癸
 vtext: "珠承雨露"

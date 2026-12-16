@@ -1,13 +1,16 @@
 ---
-# 合盤配對頁(TASK-37,2026-12-15 起草):先 published: false,使用者抽審通過後整類發布。
+# 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
 title: "戊土與辛金:只看日主的一對"
 description: "戊土看辛金是傷官,辛金看戊土是正印;像一座山,和山裡那條礦脈。這一對只看日主是什麼樣子,以及還有哪些要交給兩張完整的命盤。"
 slug: wu-earth-and-xin-metal
 lang: zh-hant
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 戊
 stemB: 辛
 vtext: "山藏玉脈"

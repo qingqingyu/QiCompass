@@ -1,13 +1,16 @@
 ---
-# 合盘配对页(TASK-37,2026-12-15 起草):先 published: false,用户抽审通过后整类发布。
+# 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
 title: "Jia Wood and Ji Earth: A Day Master Pair"
 description: "Jia Wood sees Ji Earth as Direct Wealth; Ji Earth sees Jia Wood as Direct Officer. Their stems combine. What this BaZi pair shows — and what it leaves out."
 slug: jia-wood-and-ji-earth
 lang: en
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 甲
 stemB: 己
 vtext: "甲己相合"

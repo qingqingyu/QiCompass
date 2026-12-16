@@ -1,12 +1,15 @@
 ---
-# 合盘配对页(TASK-37,2026-12-15 起草):先 published: false,用户抽审通过后整类发布。
+# 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
 title: "Two Ji Earths: Neighboring Gardens"
 description: "Two Ji Earth Day Masters read each other as Companion — the same soil, turned the same way. What a same-stem pair shares, and where the charts diverge."
 slug: ji-earth-and-ji-earth
 lang: en
-updated: "2026-12-15"
-published: false
+updated: "2026-12-16"
+published: true
+reviewedBy:
+  date: "2026-12-16"
+  reviewer: "qingqingyu"
 stemA: 己
 stemB: 己
 vtext: "双土并田"
