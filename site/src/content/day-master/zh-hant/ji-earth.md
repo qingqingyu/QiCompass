@@ -5,7 +5,7 @@ title: "己土日主:田園之養——性格傾向、季節與十神搭配"
 description: "己土是陰土,古書以田園泥土為象:務實、滋養,是萬物生長的介質。這一頁完整讀它的季節變化、身強身弱,與和其他九個日主的十神搭配。"
 slug: ji-earth
 lang: zh-hant
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -74,7 +74,7 @@ faq:
 
 ## 伍|己土與其他日主
 
-從己看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。
+從己看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。55 種日主配對各有專頁,見[合盤總覽](/zh-hant/compatibility)。
 
 <ul class="rel">
   <li><a href="/zh-hant/compatibility/jia-wood-and-ji-earth" title="future"><span class="zh el-wood">甲</span><span>甲木</span><span class="god hl">甲己合 · 正官</span></a></li>

@@ -5,7 +5,7 @@ title: "Xin Metal Day Master (辛金)"
 description: "Xin Metal (辛金) is Yin Metal, pictured as a jewel — refined, exacting, valued for quality and finish rather than size. How its season and Ten-God pairs are read."
 slug: xin-metal
 lang: en
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -72,7 +72,7 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 ## 伍|Xin Metal with the other Day Masters
 
-Seen from Xin, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Xin, every other Day Master is one of the [Ten Gods](/en/ten-gods "future").  This is a starting point for compatibility, not a verdict — a real match reads both full charts. All 55 Day Master pairs, each with its own page, are listed in the [compatibility overview](/en/compatibility).
 
 <ul class="rel">
   <li><a href="/en/compatibility/jia-wood-and-xin-metal" title="future"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Direct Wealth · 正财</span></a></li>

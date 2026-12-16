@@ -5,7 +5,7 @@ title: "Geng Metal Day Master (庚金)"
 description: "Geng Metal (庚金) is Yang Metal, pictured as raw ore — direct, decisive, made keener by pressure and forging. How its season, strength and Ten-God pairs are read."
 slug: geng-metal
 lang: en
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -72,7 +72,7 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 ## 伍|Geng Metal with the other Day Masters
 
-Seen from Geng, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Geng, every other Day Master is one of the [Ten Gods](/en/ten-gods "future").  This is a starting point for compatibility, not a verdict — a real match reads both full charts. All 55 Day Master pairs, each with its own page, are listed in the [compatibility overview](/en/compatibility).
 
 <ul class="rel">
   <li><a href="/en/compatibility/jia-wood-and-geng-metal" title="future"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Indirect Wealth · 偏财</span></a></li>

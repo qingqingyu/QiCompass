@@ -5,7 +5,7 @@ title: "丙火日主:日正中天——性格傾向、季節與十神搭配"
 description: "丙火是陽火,古書以太陽為象:開放、溫暖、普照萬物而不問回報。這一頁完整讀它的季節變化、身強身弱,與和其他九個日主的十神搭配。"
 slug: bing-fire
 lang: zh-hant
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -72,7 +72,7 @@ faq:
 
 ## 伍|丙火與其他日主
 
-從丙看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。
+從丙看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。55 種日主配對各有專頁,見[合盤總覽](/zh-hant/compatibility)。
 
 <ul class="rel">
   <li><a href="/zh-hant/compatibility/jia-wood-and-bing-fire" title="future"><span class="zh el-wood">甲</span><span>甲木</span><span class="god">偏印</span></a></li>

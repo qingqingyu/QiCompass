@@ -5,7 +5,7 @@ title: "癸水日主:雨露之潤——性格傾向、季節與十神搭配"
 description: "癸水是陰水,古書以雨露為象:安靜、敏察,能到達大水到不了的地方。這一頁完整讀它的季節變化、身強身弱,與和其他九個日主的十神搭配。"
 slug: gui-water
 lang: zh-hant
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -72,7 +72,7 @@ faq:
 
 ## 伍|癸水與其他日主
 
-從癸看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。
+從癸看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。55 種日主配對各有專頁,見[合盤總覽](/zh-hant/compatibility)。
 
 <ul class="rel">
   <li><a href="/zh-hant/compatibility/jia-wood-and-gui-water" title="future"><span class="zh el-wood">甲</span><span>甲木</span><span class="god">傷官</span></a></li>

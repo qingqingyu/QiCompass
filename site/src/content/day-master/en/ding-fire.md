@@ -5,7 +5,7 @@ title: "Ding Fire Day Master (丁火)"
 description: "Ding Fire (丁火) is Yin Fire, pictured as a lamp — focused, attentive, lighting what is close at hand. How season, strength and its Ten-God pairs are read."
 slug: ding-fire
 lang: en
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -72,7 +72,7 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 ## 伍|Ding Fire with the other Day Masters
 
-Seen from Ding, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts.
+Seen from Ding, every other Day Master is one of the [Ten Gods](/en/ten-gods "future").  This is a starting point for compatibility, not a verdict — a real match reads both full charts. All 55 Day Master pairs, each with its own page, are listed in the [compatibility overview](/en/compatibility).
 
 <ul class="rel">
   <li><a href="/en/compatibility/jia-wood-and-ding-fire" title="future"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Direct Resource · 正印</span></a></li>

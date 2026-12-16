@@ -5,7 +5,7 @@ title: "丁火日主:星火之明——性格傾向、季節與十神搭配"
 description: "丁火是陰火,古書以燈燭為象:聚焦、細膩,只照亮貼近身邊的人事物。這一頁讀它的季節變化、身強身弱,與和其他九個日主的十神搭配。"
 slug: ding-fire
 lang: zh-hant
-updated: "2026-11-29"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-29"
@@ -72,7 +72,7 @@ faq:
 
 ## 伍|丁火與其他日主
 
-從丁看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。
+從丁看出去,其他每個日主都是[十神](/zh-hant/ten-gods "future")之一。這是合盤的起點,不是結論——真正的合盤要讀兩張完整的命局。55 種日主配對各有專頁,見[合盤總覽](/zh-hant/compatibility)。
 
 <ul class="rel">
   <li><a href="/zh-hant/compatibility/jia-wood-and-ding-fire" title="future"><span class="zh el-wood">甲</span><span>甲木</span><span class="god">正印</span></a></li>

@@ -5,7 +5,7 @@ title: "The Ten Gods of BaZi: What They Are and How to Read Them"
 description: "The Ten Gods are the ten relations any stem can hold to your Day Master: five families by phase, split by polarity — how they are named, and how to read them."
 slug: ten-gods
 lang: en
-updated: "2026-11-30"
+updated: "2026-12-16"
 published: true
 reviewedBy:
   date: "2026-11-30"
@@ -64,3 +64,5 @@ What abundance means depends on the Day Master's own strength: the same strong p
 A reading order that works for a first pass: cast the chart, find the day stem, read the god marks top to bottom — revealed before hidden — and note which families repeat and which are missing. Then go deep one god at a time, starting with whatever sits on the month stem: the month position carries the most weight in the chart, and its god sets the first theme worth checking.
 
 The table in chapter one is the map; each of the ten has its own page in this library. And the measure throughout is your own Day Master — the ten gods only mean something relative to it.
+
+The same ten labels also name how two people's Day Masters read each other. The [compatibility overview](/en/compatibility) lists all 55 Day Master pairs, each with its own page.
