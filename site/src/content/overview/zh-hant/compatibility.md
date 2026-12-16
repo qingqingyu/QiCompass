@@ -1,6 +1,6 @@
 ---
 # 合盤總覽頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布
-# (110 個配對頁 + 本頁兩腿同批),再翻 launch.json 的 compatibility 分區。
+# (110 個配對頁 + 本頁兩腿同批),launch.json 的 compatibility 分區同一次改動裡開。
 # 章節約定:`## {大寫數字}|{標題}`(CONTENT_GUIDE.md);55 對入口表由
 # CompatibilityOverviewPage 讀 compat-pairs.json 渲染,不寫在正文裡。
 title: "八字合盤:55 種日主配對"

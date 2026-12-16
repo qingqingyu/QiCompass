@@ -16,6 +16,7 @@
 - [The BaZi Library (all terms)](https://knowfate.app/en/library): index of every term explained on the site
 - [Day Masters overview](https://knowfate.app/en/library): the ten Day Masters (Jia Wood through Gui Water)
 - [Ten Gods overview](https://knowfate.app/en/library): the ten relationship types read against the Day Master
+- [BaZi compatibility overview](https://knowfate.app/en/compatibility): how a two-chart reading works and all 55 Day Master pairs (no scores)
 - [Five Elements overview](https://knowfate.app/en/library): Wood, Fire, Earth, Metal, Water and their generating/overcoming cycle
 - [About and method](https://knowfate.app/en/about): how charts are cast and read
 - [BaZi calculator](https://knowfate.app/en/bazi-calculator): free four-pillars chart with True Solar Time

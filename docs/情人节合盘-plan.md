@@ -72,7 +72,7 @@ V1 若没赶上 v1.0:v1.0 一过审就提 1.0.1。Event 的活动内容就是分
 
 ## 4. 工作包
 
-> 要改代码的部分已写成任务书(2026-12-14):V1–V3 与 V7 的兑换码验证 → `docs/tasks/TASK-36-valentine-compat-app.done.md`;V5 官网配对页与合盘总览页 → `docs/tasks/TASK-37-site-compat-pair-pages.done.md`(App 端 36.1–36.3 已落地、官网 112 页已写完仍是草稿,待用户项见各实施记录;索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)。V3 的 `partner_added` 触发点和下文原文有出入,以任务书 36.3 为准。
+> 要改代码的部分已写成任务书(2026-12-14):V1–V3 与 V7 的兑换码验证 → `docs/tasks/TASK-36-valentine-compat-app.done.md`;V5 官网配对页与合盘总览页 → `docs/tasks/TASK-37-site-compat-pair-pages.done.md`(App 端 36.1–36.3 已落地、官网 112 页 2026-12-16 抽审通过后已整类发布,待用户项见各实施记录;索引见 `docs/tasks/README-2026-11-27.md`「2026-12-14 付费墙 / 情人节代码批」)。V3 的 `partner_added` 触发点和下文原文有出入,以任务书 36.3 为准。
 
 ### V1 合盘分享卡(iOS · AI 写代码,Mac 编译 · 依赖 D4 / D5)
 

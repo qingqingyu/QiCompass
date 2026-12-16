@@ -1,6 +1,6 @@
 ---
 # 合盘总览页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布
-# (110 个配对页 + 本页两腿同批),再翻 launch.json 的 compatibility 分区。
+# (110 个配对页 + 本页两腿同批),launch.json 的 compatibility 分区同一次改动里开。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);55 对入口表由
 # CompatibilityOverviewPage 读 compat-pairs.json 渲染,不写在正文里。
 title: "BaZi Compatibility: The 55 Day Master Pairs"
