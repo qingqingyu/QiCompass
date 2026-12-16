@@ -72,7 +72,7 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 ## 伍|Jia Wood with the other Day Masters
 
-Seen from Jia, every other Day Master is one of the [Ten Gods](/en/ten-gods "future").  This is a starting point for compatibility, not a verdict — a real match reads both full charts. All 55 Day Master pairs, each with its own page, are listed in the [compatibility overview](/en/compatibility).
+Seen from Jia, every other Day Master is one of the [Ten Gods](/en/ten-gods "future"). This is a starting point for compatibility, not a verdict — a real match reads both full charts. All 55 Day Master pairs, each with its own page, are listed in the [compatibility overview](/en/compatibility).
 
 <ul class="rel">
   <li><a href="/en/compatibility/jia-wood-and-jia-wood" title="future"><span class="zh el-wood">甲</span><span>Jia Wood</span><span class="god">Companion · 比肩</span></a></li>
