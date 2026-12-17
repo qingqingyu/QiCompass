@@ -28,7 +28,9 @@
       每条都有、格式合法、同页唯一、en / zh-hant 按位置相等
     M faq id 的正则与上限四份实现相等:content.config.ts 的 faqId = checker 的
       FAQ_ID_RE / FAQ_ID_MAX = 生成脚本的 MAX_LEN = 渲染前校验 src/lib/faq-anchor.mjs 的
-      FAQ_ID_RE / FAQ_ID_MAX(纯标准库脚本不 import checker、组件不 import zod schema,只能锁)
+      FAQ_ID_RE / FAQ_ID_MAX(纯标准库脚本不 import checker、组件不 import zod schema,只能锁);
+      另锁锚点前缀 FAQ_ANCHOR_PREFIX / 答案框 IN_SHORT_ID:check_site_seo.py 的镜像字面量 =
+      faq-anchor.mjs(gen-llms.mjs / enhance.ts 直接 import,不另抄)
 """
 import importlib.util
 import re
@@ -428,6 +430,18 @@ def ts_contract_cases() -> None:
            f"mjs=^{mm.group(1)}$ py={checker.FAQ_ID_RE.pattern}")
     expect("M faq id 上限:faq-anchor.mjs FAQ_ID_MAX = checker",
            int(mm_max.group(1)) == checker.FAQ_ID_MAX, f"mjs={mm_max.group(1)} py={checker.FAQ_ID_MAX}")
+    # 锚点前缀 / 答案框 id:唯一实现在 faq-anchor.mjs;tools/check_site_seo.py 是纯标准库脚本
+    # (import 不了 mjs),只能镜像一份字面量。两侧漂移虽然会在构建末尾以「全站问答缺锚点 /
+    # 文章页缺答案框」报红,但那是在 dist 已落盘之后、也不点名根因——这里静态提取两侧常量锁相等
+    # (gen-llms.mjs / enhance.ts 直接 import 常量,不另抄,无需锁;TASK-39 总 review 补)
+    seo = (REPO / "tools" / "check_site_seo.py").read_text(encoding="utf-8")
+    for const in ("FAQ_ANCHOR_PREFIX", "IN_SHORT_ID"):
+        pm = re.search(rf'^{const} = "([^"]*)"$', seo, re.M)
+        mm_const = re.search(rf'^export const {const} = "([^"]*)";$', mjs, re.M)
+        assert pm is not None and mm_const is not None, \
+            f"夹具自检失败:{const} 的写法变了(check_site_seo.py / faq-anchor.mjs),测试同步改"
+        expect(f"M 锚点常量 {const}:check_site_seo.py = faq-anchor.mjs",
+               pm.group(1) == mm_const.group(1), f"py={pm.group(1)!r} mjs={mm_const.group(1)!r}")
 
 
 def main() -> int:

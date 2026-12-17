@@ -14,7 +14,7 @@ import { numerals } from "../../data/numerals.mjs";
 import DayMasterGrid from "../../components/DayMasterGrid.astro";
 import { todayEntry, shortDateZh, weekdayZh, lunarMonthZh, lunarDayZh, jieqiHant } from "../../data/calendar";
 import { SITE, ogPath, type Lang } from "../../data/site";
-import { assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
+import { FAQ_SECTION_ID, assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
 
 const lang: Lang = "zh-hant";
 const today = todayEntry();
@@ -250,7 +250,7 @@ const guides = [
   </section>
 
   <!-- 9. FAQ -->
-  <section class="section" id="faq">
+  <section class="section" id={FAQ_SECTION_ID}>
     <div class="wrap" style="max-width:880px">
       <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[4]} /><span class="kicker">常見問題</span></div>
       <h2 class="h2" style="margin-bottom:36px">常見問題</h2>

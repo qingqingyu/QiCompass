@@ -120,13 +120,22 @@ for (const g of GLOSS) {
 // 詞條 = 頁面渲染已在用的陣列整理成 { name, alternateName, href },只有 isReachable 的列出;
 // 繁中主名 + 英文次名(日主的英文全名由 terms.json 的 en 拼出,頁面陣列不帶)。
 const description = libraryDescription("zh-hant");
-const stemEn = (ch) => terms.groups.heavenlyStems[ch]?.en ?? "";
+// 日主的英文全名 = terms.json 的天干 en + 五行 en(「Jia Wood」);查不到就抛错(不用空串
+// 兜底再 trim):兜底会把「Jia」这种残缺的 alternateName 静默写进结构化数据,要等
+// library-jsonld.test.mjs 的逐条产物锁才红——构建期直接点名,不把坏数据写进 dist
+const enOf = (group, ch) => {
+  const en = terms.groups[group]?.[ch]?.en;
+  if (!en) throw new Error(`library(zh-hant): terms.json 的 ${group} 缺「${ch}」的 en,日主 alternateName 无从拼出`);
+  return en;
+};
+const stemEn = (ch) => enOf("heavenlyStems", ch);
 const elementEnOf = (el) => {
-  const ch = ELS.find((e) => e.el === el)?.ch ?? "";
-  return terms.groups.fiveElements[ch]?.en ?? "";
+  const ch = ELS.find((e) => e.el === el)?.ch;
+  if (!ch) throw new Error(`library(zh-hant): ELS 里没有五行 ${el},日主 alternateName 无从拼出`);
+  return enOf("fiveElements", ch);
 };
 const termEntries = [
-  ...DMS.map((d) => ({ name: d.nm, alternateName: `${stemEn(d.ch)} ${elementEnOf(d.el)}`.trim(), href: langPath(lang, LK.stem(d.ch)) })),
+  ...DMS.map((d) => ({ name: d.nm, alternateName: `${stemEn(d.ch)} ${elementEnOf(d.el)}`, href: langPath(lang, LK.stem(d.ch)) })),
   ...FAMS.flatMap((f) => f.gods.map((g) => ({ name: g.nm, alternateName: g.en, href: langPath(lang, LK.god(g.en)) }))),
   ...ELS.map((e) => ({ name: `${e.ch}行`, alternateName: e.en, href: langPath(lang, LK.element(e.ch)) })),
   ...[...JI, ...SHA].map((st) => ({ name: st.nm, alternateName: st.en, href: langPath(lang, LK.star(st.en)) })),

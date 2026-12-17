@@ -334,25 +334,39 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site/tests/test_launch.py", by_id("site-launch"))
         self.assertIn("site/src/data/reachability.mjs", by_id("site-launch"))
         self.assertIn("site/tests/test_content_future.py", by_id("site-future"))
+        # TASK-39.4:llms.txt 改为构建时生成,site-seo-tests 的触发清单把已删的
+        # site/public/llms.txt 换成生成脚本与分区名表——替换后的两条要真在清单里,
+        # 已删路径不许残留(残留 = 改了谁都不跑 test_s06)
+        self.assertIn("site/scripts/gen-llms.mjs", by_id("site-seo-tests"))
+        self.assertIn("site/src/lib/sections.mjs", by_id("site-seo-tests"))
+        self.assertNotIn("site/public/llms.txt", by_id("site-seo-tests"))
         # 端到端:只改这几个文件,对应检查被选中
         self.assertIn("tools/add_faq_ids.py", by_id("site-faq-ids"))
         self.assertIn("site/tests/test_faq_ids.py", by_id("site-faq-ids"))
         # faq id 的正则 / 上限 TS 与 Python 各一份,content.config.ts 改了要跑 parity 锁;
         # 渲染前校验 site/src/lib/faq-anchor.mjs 是第四份(TASK-39.2),改了同样要跑;
-        # 首页 / 排盘器页 / 支持页的问答 id 手写在 .astro 里,改了要跑双胞胎一致用例
+        # 首页 / 排盘器页 / 支持页的问答 id 手写在 .astro 里,改了要跑双胞胎一致用例;
+        # 锚点前缀 / 答案框 id 在 check_site_seo.py 是镜像字面量、A–F / I 各组用例全读
+        # fixtures/content——两处改了同样要跑(TASK-39 总 review 补映射)
         self.assertIn("site/src/content.config.ts", by_id("site-faq-ids"))
         self.assertIn("site/src/lib/faq-anchor.mjs", by_id("site-faq-ids"))
         self.assertIn("site/src/pages/*.astro", by_id("site-faq-ids"))
+        self.assertIn("tools/check_site_seo.py", by_id("site-faq-ids"))
+        self.assertIn("site/tests/fixtures/content/**", by_id("site-faq-ids"))
         for path, check_id in [
             ("site/tests/test_s06.py", "site-seo-tests"),
             ("site/tests/test_launch.py", "site-launch"),
             ("site/src/data/reachability.mjs", "site-launch"),
             ("site/tests/test_content_future.py", "site-future"),
+            ("site/scripts/gen-llms.mjs", "site-seo-tests"),
+            ("site/src/lib/sections.mjs", "site-seo-tests"),
             ("tools/add_faq_ids.py", "site-faq-ids"),
             ("site/tests/test_faq_ids.py", "site-faq-ids"),
             ("site/src/content.config.ts", "site-faq-ids"),
             ("site/src/lib/faq-anchor.mjs", "site-faq-ids"),
             ("site/src/pages/en/index.astro", "site-faq-ids"),
+            ("tools/check_site_seo.py", "site-faq-ids"),
+            ("site/tests/fixtures/content/day-master/en/zz-fixture-a.md", "site-faq-ids"),
         ]:
             with self.subTest(path=path):
                 self.assertIn(check_id, check_mod.select_check_ids([path], check_mod.CHECKS))

@@ -734,7 +734,11 @@ CHECKS: tuple[Check, ...] = (
                            # + 页面代码里手写 id 的双胞胎一致(首页 / 排盘器页 / 支持页的
                            # faq 数组写在 .astro 里)
                            "site/src/content.config.ts", "site/src/lib/faq-anchor.mjs",
-                           "site/src/pages/*.astro"),
+                           "site/src/pages/*.astro",
+                           # 锚点前缀 faq- / 答案框 in-short 在 check_site_seo.py 是镜像字面量
+                           # (stdlib 脚本 import 不了 mjs),同一测试锁它等于 faq-anchor.mjs;
+                           # A–F / I 各组用例全读 fixtures/content,改夹具也要跑
+                           "tools/check_site_seo.py", "site/tests/fixtures/content/**"),
           source="官网内容(faq 固定 id:规则 2b 负向夹具 + 生成脚本 + TS/Python/MJS 口径锁)"),
     Check("site-compat-unique", (
         "tools/check_site_content.py", "site/src/content/compatibility/**",

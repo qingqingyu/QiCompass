@@ -1,14 +1,50 @@
 // Library 页结构化数据与描述(TASK-39.5)的产物断言 + library-jsonld.mjs 单元用例。
-// 产物口径:DefinedTermSet 的词条集合 == 页面上真实 <a> 词条(dashboard / gods / elements /
-// stars 的可达链接),灰显词条不列;meta description == CollectionPage.description(同一句)。
+// 产物口径:DefinedTermSet 的词条集合 == 页面上真实 <a> 词条(day-master / ten-gods /
+// elements / stars 的可达链接),灰显词条不列;每个已上线词条的 name / alternateName 逐条
+// 等于「本页语言显示名 / 另一种写法」(TERMS 表,2026-12-17 总 review 补:此前只断言非空且
+// 两者不同,把 en 的 alternateName 改成「甲」、繁中的改成「Jia」照样全绿);meta description
+// == CollectionPage.description(同一句)。
+// 另锁「分区已上线」两侧口径一致:gen-llms 传 dist 可收录页路径、Library 页传可达路由全集
+// (sections.mjs 的 sectionIsLive 文档写了两者何时等价、预览构建的唯一分叉)。
 // 运行:node --test site/tests/library-jsonld.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
-import { libraryDescription, definedTermSetNode } from "../src/lib/library-jsonld.mjs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { libraryDescription, pickDescription, definedTermSetNode } from "../src/lib/library-jsonld.mjs";
+import { SECTIONS, sectionIsLive } from "../src/lib/sections.mjs";
+import { knownReachableRoutes } from "../src/data/reachability.mjs";
 
+const DOMAIN = "https://knowfate.app";
 const distDir = new URL("../dist/", import.meta.url);
 const hasDist = existsSync(distDir);
+
+// 已上线词条的三种写法:[路径(不带语言段), 英文, en 页 alternateName(简体汉字), 繁中页显示名]。
+// en 页 name = 英文、alternateName = 简体汉字(页面数组自带的 .zh);繁中页 name = 繁中显示名、
+// alternateName = 英文(日主由 terms.json 的天干 en + 五行 en 拼出,页面数组不带)。
+// 五行 / 神煞上线后在这里补行(表外的词条只查非空且两种写法不同)。
+const TERMS = [
+  ["day-master/jia-wood", "Jia Wood", "甲木", "甲木"],
+  ["day-master/yi-wood", "Yi Wood", "乙木", "乙木"],
+  ["day-master/bing-fire", "Bing Fire", "丙火", "丙火"],
+  ["day-master/ding-fire", "Ding Fire", "丁火", "丁火"],
+  ["day-master/wu-earth", "Wu Earth", "戊土", "戊土"],
+  ["day-master/ji-earth", "Ji Earth", "己土", "己土"],
+  ["day-master/geng-metal", "Geng Metal", "庚金", "庚金"],
+  ["day-master/xin-metal", "Xin Metal", "辛金", "辛金"],
+  ["day-master/ren-water", "Ren Water", "壬水", "壬水"],
+  ["day-master/gui-water", "Gui Water", "癸水", "癸水"],
+  ["ten-gods/companion", "Companion", "比肩", "比肩"],
+  ["ten-gods/rob-wealth", "Rob Wealth", "劫财", "劫財"],
+  ["ten-gods/eating-god", "Eating God", "食神", "食神"],
+  ["ten-gods/hurting-officer", "Hurting Officer", "伤官", "傷官"],
+  ["ten-gods/indirect-wealth", "Indirect Wealth", "偏财", "偏財"],
+  ["ten-gods/direct-wealth", "Direct Wealth", "正财", "正財"],
+  ["ten-gods/seven-killings", "Seven Killings", "七杀", "七殺"],
+  ["ten-gods/direct-officer", "Direct Officer", "正官", "正官"],
+  ["ten-gods/indirect-resource", "Indirect Resource", "偏印", "偏印"],
+  ["ten-gods/direct-resource", "Direct Resource", "正印", "正印"],
+];
 
 function jsonldNodes(html) {
   const nodes = [];
@@ -49,8 +85,29 @@ function unescapeEntities(s) {
   });
 }
 
+/** dist 里可收录页的 canonical 路径(gen-llms.mjs 的输入:robots 含 noindex 的页不进)。 */
+function indexableDistPaths() {
+  const paths = new Set();
+  const distPath = fileURLToPath(distDir);
+  (function walk(dir) {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${ent.name}`;
+      if (ent.isDirectory()) {
+        walk(p);
+      } else if (ent.name.endsWith(".html")) {
+        const html = readFileSync(p, "utf-8");
+        if (/<meta name="robots" content="[^"]*noindex/.test(html)) continue;
+        const canonical = html.match(/<link rel="canonical" href="([^"]*)"/)?.[1];
+        assert.ok(canonical, `${p} 无 canonical`);
+        paths.add(new URL(canonical).pathname.replace(/\/+$/, "") || "/");
+      }
+    }
+  })(distPath);
+  return paths;
+}
+
 for (const lang of ["en", "zh-hant"]) {
-  test(`[${lang}] dist:DefinedTermSet 词条集合 == 页面真实 <a> 词条,灰显不列`, () => {
+  test(`[${lang}] dist:DefinedTermSet 词条集合 == 页面真实 <a> 词条,灰显不列;name / alternateName 逐条等于两种写法`, () => {
     if (!hasDist) return; // 未构建时跳过(与 term-cards.test.mjs 同口径;构建链始终盯着真实产物)
     const html = readFileSync(new URL(`../dist/${lang}/library.html`, import.meta.url), "utf-8");
     const set = jsonldNodes(html).find((n) => n["@type"] === "DefinedTermSet");
@@ -58,12 +115,31 @@ for (const lang of ["en", "zh-hant"]) {
     assert.ok(typeof set.name === "string" && set.name.length > 0, "DefinedTermSet 缺 name(集合标题)");
     const terms = set.hasDefinedTerm;
     assert.ok(terms.length >= 20, `词条数 ${terms.length} 应 ≥ 20(日主 10 + 十神 10)`);
+    const anchors = anchorTermUrls(html);
     const listed = new Set(terms.map((t) => new URL(t.url).pathname));
-    assert.deepEqual(listed, anchorTermUrls(html));
+    assert.deepEqual(listed, anchors);
+    const byPath = new Map(terms.map((t) => [new URL(t.url).pathname, t]));
+    const setUrl = `${DOMAIN}/${lang}/library`;
     for (const t of terms) {
       assert.ok(t.name && t.alternateName && t.name !== t.alternateName, `词条缺 name/alternateName:${t.name}`);
-      assert.equal(t.inDefinedTermSet, set.url);
+      assert.equal(t.inDefinedTermSet, setUrl);
     }
+    // 逐条写法锁:页面把 alternateName 拼坏(少五行字 / 少英文单词)时这里红,而不是靠肉眼读 JSON-LD
+    let checked = 0;
+    for (const [suffix, en, sc, hant] of TERMS) {
+      const path = `/${lang}/${suffix}`;
+      if (!anchors.has(path)) continue; // 未上线(灰显)的不列,与页面一致;总数下限上面已断言
+      const [name, alternateName] = lang === "en" ? [en, sc] : [hant, en];
+      assert.deepEqual(byPath.get(path), {
+        "@type": "DefinedTerm",
+        name,
+        alternateName,
+        url: DOMAIN + path,
+        inDefinedTermSet: setUrl,
+      }, `${lang} ${path} 的词条写法`);
+      checked += 1;
+    }
+    assert.equal(checked, 20, `${lang} 页应有 20 个已上线词条逐条核对(实际 ${checked})`);
   });
 
   test(`[${lang}] dist:meta description == CollectionPage.description(同一句)`, () => {
@@ -88,10 +164,50 @@ test("libraryDescription:返回锁定句(en / zh-hant;文案经用户过目,改�
     "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神,以及 55 組日主合盤配對——每頁開頭一句簡答,附出處,持續增補。");
 });
 
+test("已上线分区口径一致:gen-llms 的输入(dist 可收录页)与 Library 页的输入(可达路由全集)对每个分区判定相同", () => {
+  if (!hasDist) return;
+  const byDist = SECTIONS.filter((s) => sectionIsLive(s, indexableDistPaths())).map((s) => s.key);
+  const byReach = SECTIONS.filter((s) => sectionIsLive(s, knownReachableRoutes())).map((s) => s.key);
+  assert.deepEqual(byDist, byReach,
+    "两侧分叉:可收录页 = 已发布 ∧ 分区已开(规则 13 孤页检查兜底);若 dist 是预览构建(SITE_PREVIEW_DRAFTS=1,草稿可达但 noindex)先重跑默认 npm run build");
+});
+
+test("pickDescription:富版在带内取富版;富版出带、简版在带内退简版(分区减少后的形态)", () => {
+  const en = ["the ten Day Masters", "the Ten Gods", "the 55 Day Master compatibility pairs"];
+  const hant = ["十日主", "十神", "55 組日主合盤配對"];
+  assert.equal(pickDescription("en", en),
+    "Every term in a BaZi chart, explained plainly: the ten Day Masters, the Ten Gods and the 55 Day Master compatibility pairs, each with a one-line definition.");
+  assert.equal(pickDescription("zh-hant", hant),
+    "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神,以及 55 組日主合盤配對——每頁開頭一句簡答,附出處,持續增補。");
+  // 单个分区:富版短于下限 → 简版(尾部更长)在带内
+  const enOne = pickDescription("en", en.slice(0, 1));
+  assert.equal(enOne, "Plain-English BaZi reference: the ten Day Masters — one-line definitions with classical sources, from a deterministic engine, no predictions.");
+  assert.ok(enOne.trim().length >= 140 && enOne.trim().length <= 160, `en 单分区 ${enOne.trim().length} 出带`);
+  const hantOne = pickDescription("zh-hant", hant.slice(0, 1));
+  assert.equal(hantOne, "八字知識庫,用平實的話解釋:十日主——每頁開頭一句簡答,附《三命通會》等古典出處,由確定性引擎核對,不作預測,持續增補。");
+  assert.ok(hantOne.trim().length >= 60 && hantOne.trim().length <= 90, `zh-hant 单分区 ${hantOne.trim().length} 出带`);
+  // 两个分区:繁中富版短于下限 → 简版;「以及」后接汉字不留空格(此前恒留,生成「以及 十神」)
+  const hantTwo = pickDescription("zh-hant", hant.slice(0, 2));
+  assert.equal(hantTwo, "八字知識庫,用平實的話解釋:十日主,以及十神——每頁開頭一句簡答,附《三命通會》等古典出處,由確定性引擎核對,不作預測,持續增補。");
+  assert.ok(!/[　-鿿] [　-鿿]/.test(hantTwo), `汉字之间不该有空格:${hantTwo}`);
+  // 两个分区(en):富版 118 出带,简版 158 在带内 → 简版
+  assert.equal(pickDescription("en", en.slice(0, 2)),
+    "Plain-English BaZi reference: the ten Day Masters and the Ten Gods — one-line definitions with classical sources, from a deterministic engine, no predictions.");
+});
+
+test("pickDescription:两个模板都出带 / 分区为 0 / 语言未登记(含撞原型链)→ 抛错点名", () => {
+  // 繁中两个分区若把末项换成很长的 mention 使简版也超 90:这里用超长 mention 直接构造
+  const tooLong = ["十日主".repeat(30), "十神".repeat(30)];
+  assert.throws(() => pickDescription("zh-hant", tooLong), /生成的描述长度超出 60–90\(候选 \d+ 字 \/ \d+ 字/);
+  assert.throws(() => pickDescription("en", []), /已上线内容分区为 0/);
+  assert.throws(() => pickDescription("zh-hant", []), /已上线内容分区为 0/);
+  assert.throws(() => pickDescription("ja", ["x"]), /library-jsonld\(ja\): 语言未登记/);
+  assert.throws(() => pickDescription("constructor", ["x"]), /语言未登记/, "撞原型链的语言段须按未登记报错,而不是 TypeError");
+});
+
 test("definedTermSetNode:可达词条列出、灰显过滤、空集合抛错", () => {
-  const domain = "https://knowfate.app";
-  const setUrl = `${domain}/en/library`;
-  const opts = { domain, setUrl, name: "The BaZi Library" };
+  const setUrl = `${DOMAIN}/en/library`;
+  const opts = { domain: DOMAIN, setUrl, name: "The BaZi Library" };
   // href 用真实站点路由:jia-wood 可达,nobleman(stars 分区未发布)不可达
   const node = definedTermSetNode("en", opts, [
     { name: "Jia Wood", alternateName: "甲木", href: "/en/day-master/jia-wood" },
@@ -105,13 +221,13 @@ test("definedTermSetNode:可达词条列出、灰显过滤、空集合抛错", (
     "@type": "DefinedTerm",
     name: "Jia Wood",
     alternateName: "甲木",
-    url: `${domain}/en/day-master/jia-wood`,
+    url: `${DOMAIN}/en/day-master/jia-wood`,
     inDefinedTermSet: setUrl,
   });
   assert.throws(() => definedTermSetNode("en", opts, [
     { name: "Nobleman", alternateName: "天乙貴人", href: "/en/stars/nobleman" },
   ]), /可达词条为 0/);
-  assert.throws(() => definedTermSetNode("en", { domain, setUrl }, [
+  assert.throws(() => definedTermSetNode("en", { domain: DOMAIN, setUrl }, [
     { name: "Jia Wood", alternateName: "甲木", href: "/en/day-master/jia-wood" },
   ]), /name 缺失/);
 });

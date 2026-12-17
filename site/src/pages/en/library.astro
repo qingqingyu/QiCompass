@@ -121,7 +121,14 @@ for (const g of GLOSS) {
 // 描述按已上线分区生成(TASK-39.5,library-jsonld.mjs;JSON-LD 与 meta 用同一句)。
 // 词条 = 页面渲染已在用的数组整理成 { name, alternateName, href },只有 isReachable 的列出。
 const description = libraryDescription("en");
-const elCharOf = (el) => ELS.find((e) => e.el === el)?.ch ?? "";
+// 日主的汉字写法 = 天干 + 五行字;查不到就抛错(不用空串兜底):兜底会把「甲」这种残缺的
+// alternateName 静默写进结构化数据,要等 library-jsonld.test.mjs 的逐条产物锁才红——
+// 构建期直接点名,不把坏数据写进 dist
+const elCharOf = (el) => {
+  const ch = ELS.find((e) => e.el === el)?.ch;
+  if (!ch) throw new Error(`library(en): ELS 里没有五行 ${el},日主 alternateName 无从拼出`);
+  return ch;
+};
 const termEntries = [
   ...DMS.map((d) => ({ name: d.en, alternateName: `${d.ch}${elCharOf(d.el)}`, href: langPath(lang, LK.stem(d.ch)) })),
   ...FAMS.flatMap((f) => f.gods.map((g) => ({ name: g.en, alternateName: g.zh, href: langPath(lang, LK.god(g.en)) }))),

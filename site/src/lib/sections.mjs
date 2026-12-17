@@ -43,6 +43,12 @@ export function isSection(key) {
  * 分区是否已上线 = 站点里至少有一个它的页面(总览页或任一详情页)。routes 是带语言前缀的
  * 站点路径集合(gen-llms 传 dist 可收录页的路径,Library 页传可达路由全集),同一分区
  * 任一语言腿有页就算。
+ *
+ * 两份输入在默认构建下对每个分区判定相同(可收录内容页 = 已发布 ∧ 分区开关已开,即
+ * isReachable;已发布但分区关着的页没有站内入链,由 check_site_seo 规则 13 的孤页检查拦下)
+ * ——site/tests/library-jsonld.test.mjs 按真实 dist 锁两侧判定一致。预览构建
+ * (SITE_PREVIEW_DRAFTS=1)是已知的唯一分叉:草稿页可达但 noindex,只有草稿的分区 Library 页
+ * 会算作已上线(页面上它确实可点)、llms.txt 不列;预览产物不部署,默认构建不受影响。
  */
 export function sectionIsLive(section, routes) {
   for (const lang of LANGS) {
