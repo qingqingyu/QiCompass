@@ -202,9 +202,9 @@
 - 任务书里两条命令按原样跑不通,不是回归:`node --test site/tests/`(Node 23 把目录当模块)要用 `node --test site/tests/*.test.mjs`;`python3 -I tools/tests/test_*.py` 缺 `tools/` 在 sys.path,要在 `tools/` 下 `python3 -m unittest discover -s tests`。`check.py` 内部用的是能跑的形态。
 - 页面发布前若有人对着默认 dist 重跑 `build_site_fonts.py`,TC 字体会缩回去,发布后字形检查会红——按顺序对着预览 dist 重建即可(已记进 CLAUDE.md)。
 
-## 37.6 情人节时令引言(备用,未加)
+## 37.6 情人节时令引言(2026-12-17 用户拍板:加,用下面这版文案)
 
-文案按任务书草稿原样备用,2/1 前提醒用户;加法是单独一个 commit、2/16 单独 revert:
+**拍板**:总览页 `/compatibility` 在 2/1–2/15 加这段引言,文案原样采用。1 月底把提交准备好,2/1 合入并重新部署官网,2/16 单独 revert 再部署。加法是单独一个 commit、2/16 单独 revert,不写按日期判断的代码:
 - en:「Valentine's Day is a good excuse to look at two charts side by side. Start with your Day Masters below — then read the whole pair in the app.」
 - zh-hant:「情人節,正好把兩個人的盤並排看一次。先從下面的日主配對看起,再到 App 裡看完整的合盤。」
 
