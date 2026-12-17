@@ -1,8 +1,13 @@
 ---
-// 隐私政策页(S05 站务页)。事实源 = tmp/app-store-launch/privacy-policy.md v0.3
-// (中文定稿稿),本页为英译 + 两处增补(官网邮件订阅 Buttondown / 服务器运行日志
-// 原始 IP 披露——2026-11-27 拍板走披露不动日志)。中/繁版对称维护于同目录。
-// 「玄机问道」「QiCompass」一律不出现(HITL:定稿须用户过目后方可视为 published)。
+// 隐私政策页(S05 站务页)。事实源 = tmp/app-store-launch/privacy-policy.md
+// (中文定稿稿),本页为英译 + 服务器运行日志原始 IP 披露(2026-11-27 拍板走披露
+// 不动日志)。繁版(zh-hant)对称维护于同目录。
+// 2026-12-17 上线前用户逐条过目拍板:生效日期定为 2026-12-17;删去 Google 登录
+// (UI 2026-09-27 已移除,仅余 Sign in with Apple);删去 TelemetryDeck 匿名统计
+// (App 与网站两侧均未配置 App ID,实际不上报)与官网邮件列表(Buttondown 列表
+// 未建、表单已下线,见 config.mjs cta.notifyForm)——政策只描述真实发生的数据处理;
+// 上述任一项将来启用时,把对应条目加回本页与事实源。
+// 「玄机问道」「QiCompass」一律不出现。
 import Base from "../../layouts/Base.astro";
 import { SITE, ogPath } from "../../data/site";
 
@@ -25,12 +30,12 @@ const path = "/en/privacy";
 
     <div class="policy">
       <h1 class="h1">Privacy Policy</h1>
-      <p class="caption">Effective date: to be set at publication. Questions: <a href="mailto:hello@knowfate.app">hello@knowfate.app</a></p>
+      <p class="caption">Effective date: 2026-12-17. Questions: <a href="mailto:hello@knowfate.app">hello@knowfate.app</a></p>
 
       <p>We build KnowFate on one principle: <strong>collect only what a feature needs to run, and tell you plainly where it goes.</strong> This policy covers what we collect, how it is used, where it is stored, how to delete it, and what we promise not to do.</p>
 
       <h2>1. What we collect</h2>
-      <p>The app works fully without an account. Signing in (Sign in with Apple / Google) is optional and only restores your charts and purchases across devices. To cast and read a chart you provide:</p>
+      <p>The app works fully without an account. Signing in with Apple is optional and only restores your charts and purchases across devices. To cast and read a chart you provide:</p>
       <ul>
         <li><strong>Birth information</strong> — date, time, sex, and birthplace (city, or longitude/time zone).</li>
         <li><strong>Ask-window content</strong> — the question you type and the preceding conversation.</li>
@@ -39,7 +44,7 @@ const path = "/en/privacy";
         <li><strong>Abuse prevention</strong> — free quotas and ask-trial counts are keyed the same way (IP digest only, raw IP never stored); count records are kept for 7 days.</li>
         <li><strong>Cache identifier</strong> — a content hash derived from the birth information (not the birth information itself).</li>
       </ul>
-      <p>If you sign in, the server additionally stores your user ID and email (returned by Apple on first sign-in / by Google on each sign-in) for account and purchase attribution.</p>
+      <p>If you sign in, the server additionally stores your user ID and email (returned by Apple on your first sign-in) for account and purchase attribution.</p>
       <p>Payments: in-app purchases are processed by Apple's App Store. We never see your card details — only the validation result of a purchase receipt.</p>
 
       <h2>2. How information is used, and where it goes</h2>
@@ -49,8 +54,6 @@ const path = "/en/privacy";
         <li><strong>Daily-fortune artwork (when enabled by configuration)</strong> — produced by a third-party image service from day-pillar and Ten-God imagery passed through a fixed lookup; it never includes birth time, sex, or birthplace as entered.</li>
         <li><strong>Cache</strong> — readings are stored in a server cache keyed by their content hash so they re-open instantly. <strong>The cache has no expiry and is kept indefinitely</strong>; deletion is described in §4. The hash does not directly contain your birth information, but if the birthplace were known to be one of the cities in our database, exhaustive matching cannot be fully ruled out (a space on the order of hundreds of billions).</li>
         <li><strong>Cloud sync (signed-in users only)</strong> — chart archives are uploaded to our server so a new device can restore them; after signing out, new data is not uploaded. After you edit your birth details, the server also stores one “old chart replaced by new chart” record (content hashes only) so other devices drop the old chart; it is cleared with “Delete account”.</li>
-        <li><strong>Anonymous statistics</strong> — we use TelemetryDeck for anonymous usage statistics (event names and enum parameters, random session IDs). It never contains birth information, reading text, or questions, and does not track across apps. This website uses the same provider's cookieless web analytics — page views, which link was tapped, and mailing-list form submissions; no cookies are set.</li>
-        <li><strong>Website mailing list</strong> — the launch-notification form on this website collects the email address you enter, used solely to send the one launch notice. It is handled by Buttondown, our newsletter provider; you can unsubscribe at any time, and unsubscribing removes the address from the list.</li>
         <li><strong>Server operation logs</strong> — the server keeps short-lived access logs that contain request time and the raw IP address, rotated automatically by size. They are used only for troubleshooting and abuse prevention and are not linked to your account.</li>
         <li><strong>On-device data</strong> — chart archives, reading history and ask-session records live on your device.</li>
       </ul>
@@ -59,7 +62,7 @@ const path = "/en/privacy";
       <ul>
         <li>We do <strong>not sell</strong> data to anyone.</li>
         <li>We do <strong>not run ad tracking</strong> and integrate no ad networks.</li>
-        <li>We do <strong>not build user profiles</strong>; anonymous statistics are never linked to identity.</li>
+        <li>We do <strong>not build user profiles</strong>.</li>
         <li>We do <strong>not use</strong> your information for anything unrelated to the product's features.</li>
       </ul>
 
