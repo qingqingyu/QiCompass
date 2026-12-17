@@ -55,25 +55,27 @@ def copy_dist(tmp: Path, name: str = "dist") -> Path:
     return d
 
 
-def copy_fonts_with_sc_word(tmp: Path, name: str) -> Path:
-    """字体目录副本:SC 条目码位补上 WORD 各字(sha256 与 woff2 不动,规则 1 仍过)。
+def copy_fonts_with_codepoints(tmp: Path, name: str, font_file: str, word: str) -> Path:
+    """字体目录副本:指定字体条目的码位补上 word 各字(sha256 与 woff2 不动,规则 1 仍过)。
 
-    只为 en 腿用例服务:en 页 CJK ⊆ SC(规则 2),而当前 SC 子集没有这两个
-    zh-hant 专用字——不补会让规则 2 缺字抢跑,测不到「规则 7 不查 en 页」。
+    字体子集按真实用字构建:测试往页面里注入的词只要站点正文没用到,它的字就不在子集里,
+    规则 2(缺字)会抢在规则 7 前面报错,测不到规则 7 的作用域。注入哪个腿就补哪个腿:
+    en 页 CJK ⊆ SC(knowfate-sc.woff2);繁中页 ⊆ TC ∪ SC,但注入的词只补 TC 腿
+    (knowfate-tc.woff2)——补 SC 会让「伙」同时进 en 腿的覆盖面,与 en 页用例的前提混淆。
     """
     d = tmp / name
     shutil.copytree(FONTS, d)
     cov_path = d / "coverage.json"
     cov = json.loads(cov_path.read_text(encoding="utf-8"))
-    extra = sorted({ord(ch) for ch in WORD})
+    extra = sorted({ord(ch) for ch in word})
     patched = 0
     for entry in cov.get("fonts", []):
-        if entry.get("file") == "knowfate-sc.woff2":
+        if entry.get("file") == font_file:
             cps = set(entry["codepoints"]) | set(extra)
             entry["codepoints"] = sorted(cps)
             patched += 1
     if patched != 1:
-        raise RuntimeError(f"coverage.json 里 knowfate-sc.woff2 条目数异常:{patched}")
+        raise RuntimeError(f"coverage.json 里 {font_file} 条目数异常:{patched}")
     cov_path.write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     return d
 
@@ -142,14 +144,17 @@ def main() -> int:
 
         # 3 边界:data-q(检索键,不显示,有意排除)写「伙伴」→ 仍 PASS
         # (?=[ >]) 锚定真 <p> 标签,防误中 SVG <path(test_glyphs_visible_attrs 同款)
+        # TC 腿码位夹具内补「伙」:TASK-29 把全站 伙伴 改成 夥伴后,TC 子集不再含「伙」,
+        # 不补则规则 2 缺字抢跑(2026-12-17 TASK-39 验收时发现本用例在 main 上就是红的)
         d = copy_dist(tmp, "dist-dataq")
+        fonts = copy_fonts_with_codepoints(tmp, "fonts-dataq", "knowfate-tc.woff2", WORD)
         target = d / "zh-hant.html"
         text = target.read_text(encoding="utf-8")
         injected = text.replace("<p>", f'<p data-q="{WORD}">', 1)
         injected = injected if injected != text else text.replace("<p ", f'<p data-q="{WORD}" ', 1)
         if injected != text:
             target.write_text(injected, encoding="utf-8")
-            proc = run_checker(d)
+            proc = run_checker(d, fonts=fonts)
             record(
                 "边界:data-q 检索键写「伙伴」→ 仍 PASS(不显示,有意排除)",
                 proc.returncode == 0,
@@ -162,14 +167,15 @@ def main() -> int:
                 "注入失败:zh-hant.html 里没有真 <p> 标签",
             )
 
-        # 4 边界:「伙食」(繁体正确写法)→ 仍 PASS(按词匹配,不误伤)
+        # 4 边界:「伙食」(繁体正确写法)→ 仍 PASS(按词匹配,不误伤);TC 腿码位同上补「伙」
         d = copy_dist(tmp, "dist-huoshi")
+        fonts = copy_fonts_with_codepoints(tmp, "fonts-huoshi", "knowfate-tc.woff2", WORD_OK)
         target = d / "zh-hant.html"
         text = target.read_text(encoding="utf-8")
         injected = inject_before_close_p(text, WORD_OK)
         if injected != text:
             target.write_text(injected, encoding="utf-8")
-            proc = run_checker(d)
+            proc = run_checker(d, fonts=fonts)
             record(
                 "边界:「伙食」→ 仍 PASS(按词匹配不按单字,不误伤繁体正确写法)",
                 proc.returncode == 0,
@@ -184,7 +190,7 @@ def main() -> int:
 
         # 5 边界:en 页写「伙伴」→ 仍 PASS(规则 7 只管繁中页;SC 码位夹具内补齐)
         d = copy_dist(tmp, "dist-en")
-        fonts = copy_fonts_with_sc_word(tmp, "fonts-en")
+        fonts = copy_fonts_with_codepoints(tmp, "fonts-en", "knowfate-sc.woff2", WORD)
         en_page = d / "en.html"
         if not en_page.is_file():
             record("边界:en 页写「伙伴」→ 仍 PASS", False, f"en.html 不存在({en_page})")
