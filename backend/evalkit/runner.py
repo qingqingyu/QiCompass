@@ -388,6 +388,9 @@ async def run_chain_for_case(
             gender=case["gender"],
             longitude=case["longitude"],
             zi_hour_rule=case["zi_hour_rule"],
+            # 20 盘用例匿名化后只保留 +08:00 偏移、无出生地(TASK-40.1 起必填);
+            # 取偏移一致的真实时区,不参与 expected_strength 断言
+            birth_timezone="Asia/Shanghai",
         )
         chart_json = _build_chart_json(engine_result)
         (case_dir / "chart.json").write_text(chart_json, encoding="utf-8")

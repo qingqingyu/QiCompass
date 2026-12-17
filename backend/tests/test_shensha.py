@@ -229,6 +229,8 @@ def test_shensha_6_cases(case, fixed_now):
     result = engine.calculate(
         birth=birth, gender=case["gender"],
         longitude=case["longitude"], zi_hour_rule=case["zi_hour_rule"],
+        # 夹具只记 +08:00 偏移、无出生地(TASK-40.1 起必填);取偏移一致的真实时区
+        birth_timezone="Asia/Shanghai",
     )
     actual = [(s["name"], s["position"]) for s in result["shensha"]]
     expected = case["expected_shensha"]

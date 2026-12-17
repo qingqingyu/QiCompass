@@ -425,6 +425,8 @@ def _sample_engine() -> dict:
     return BaziEngine().calculate(
         birth=birth, gender="male", longitude=116.41,
         zi_hour_rule="zi_next_day",
+        # birth 直挂 +08:00 固定偏移(TASK-40.1 起必填);取偏移一致的真实时区
+        birth_timezone="Asia/Shanghai",
     )
 
 

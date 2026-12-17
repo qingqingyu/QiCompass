@@ -700,6 +700,7 @@ def test_dst_flags_unknown_value_raises_loudly():
             gender="male",
             longitude=116.4074,
             zi_hour_rule="zi_next_day",
+            birth_timezone="Asia/Shanghai",
             dst_flags=frozenset({"dst_bogus"}),
         )
 

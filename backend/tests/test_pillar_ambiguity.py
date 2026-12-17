@@ -488,6 +488,7 @@ def test_content_hash_marker_participation_unit():
     """歧义标记参与 hash(隔离验证:其余输入全同,仅标记不同 → hash 不同)。"""
     b = datetime(1990, 2, 4, 12, 0, tzinfo=TZ8)
     h_no = compute_content_hash(b, "male", 116.4074, "zi_next_day",
+                                  timezone_name="Asia/Shanghai",
                                 hour_known=False, late_night=False,
                                 pillar_ambiguity=NO_AMB)
     variants = [
@@ -496,10 +497,12 @@ def test_content_hash_marker_participation_unit():
         {"year": False, "month": False, "day": True},
     ]
     assert len({h_no, *(compute_content_hash(
-        b, "male", 116.4074, "zi_next_day", hour_known=False,
+        b, "male", 116.4074, "zi_next_day",
+        timezone_name="Asia/Shanghai", hour_known=False,
         late_night=False, pillar_ambiguity=v) for v in variants)}) == 4
     # 标记相同 → hash 稳定(确定性)
     assert h_no == compute_content_hash(b, "male", 116.4074, "zi_next_day",
+                                  timezone_name="Asia/Shanghai",
                                         hour_known=False, late_night=False,
                                         pillar_ambiguity=NO_AMB)
 
@@ -509,9 +512,11 @@ def test_content_hash_marker_contract_violations():
     b = datetime(1990, 2, 4, 12, 0, tzinfo=TZ8)
     with pytest.raises(ValueError, match="pillar_ambiguity"):
         compute_content_hash(b, "male", 116.4074, "zi_next_day",
+                                  timezone_name="Asia/Shanghai",
                              hour_known=False, late_night=False)
     with pytest.raises(ValueError, match="hour_known=true"):
         compute_content_hash(b, "male", 116.4074, "zi_next_day",
+                                  timezone_name="Asia/Shanghai",
                              hour_known=True, late_night=None,
                              pillar_ambiguity=NO_AMB)
 
@@ -542,7 +547,9 @@ def test_engine_level_detection_deterministic(fixed_now):
     engine = BaziEngine(now=fixed_now)
     kwargs = dict(gender="male", longitude=116.4074,
                   zi_hour_rule="zi_next_day", hour_known=False,
-                  late_night=False)
+                  late_night=False,
+                  # tz=ZoneInfo("Asia/Shanghai")(TASK-40.1 起必填,同盘同时区名)
+                  birth_timezone="Asia/Shanghai")
 
     r_lichun = engine.calculate(
         birth=datetime(1990, 2, 4, 12, 0, tzinfo=tz), **kwargs)

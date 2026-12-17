@@ -229,7 +229,9 @@ def test_engine_level_placeholder_normalization(fixed_now):
     engine = BaziEngine(now=fixed_now)
     kwargs = dict(gender="male", longitude=116.4074,
                   zi_hour_rule="zi_next_day", hour_known=False,
-                  late_night=False)
+                  late_night=False,
+                  # tz=ZoneInfo("Asia/Shanghai")(TASK-40.1 起必填,同盘同时区名)
+                  birth_timezone="Asia/Shanghai")
     r1 = engine.calculate(
         birth=datetime(1990, 3, 15, 23, 40, tzinfo=tz), **kwargs)
     r2 = engine.calculate(
@@ -306,27 +308,32 @@ def test_compute_content_hash_unit():
     no_amb = {"year": False, "month": False, "day": False}
 
     # true:墙钟分钟不同 → 不同 hash(v2:同时辰内不同分钟也不同)
-    assert compute_content_hash(b_0613, "male", 116.4074, "zi_next_day") != \
-        compute_content_hash(b_2340, "male", 116.4074, "zi_next_day")
+    assert compute_content_hash(b_0613, "male", 116.4074, "zi_next_day", timezone_name="Asia/Shanghai") != \
+        compute_content_hash(b_2340, "male", 116.4074, "zi_next_day", timezone_name="Asia/Shanghai")
     # false:时辰桶不参与 → 同日期同 hash
     assert compute_content_hash(b_0613, "male", 116.4074, "zi_next_day",
+                                timezone_name="Asia/Shanghai",
                                 hour_known=False, late_night=False,
                                 pillar_ambiguity=no_amb) == \
         compute_content_hash(b_2340, "male", 116.4074, "zi_next_day",
+                             timezone_name="Asia/Shanghai",
                              hour_known=False, late_night=False,
                              pillar_ambiguity=no_amb)
     # false:跨日期 → 不同 hash
     assert compute_content_hash(b_0613, "male", 116.4074, "zi_next_day",
+                                timezone_name="Asia/Shanghai",
                                 hour_known=False, late_night=False,
                                 pillar_ambiguity=no_amb) != \
         compute_content_hash(datetime(1990, 3, 16, 6, 13, tzinfo=TZ8),
                              "male", 116.4074, "zi_next_day",
+                             timezone_name="Asia/Shanghai",
                              hour_known=False, late_night=False,
                              pillar_ambiguity=no_amb)
     # false:late_night 三态分叉
     hashes = {
         compute_content_hash(
-            b_0613, "male", 116.4074, "zi_next_day", hour_known=False,
+            b_0613, "male", 116.4074, "zi_next_day",
+            timezone_name="Asia/Shanghai", hour_known=False,
             late_night=v,
             pillar_ambiguity={"year": False, "month": False,
                               "day": v is not False},

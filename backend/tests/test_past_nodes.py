@@ -187,7 +187,10 @@ _TZ = timezone(timedelta(hours=8))
 def _calculate(birth: datetime, **kwargs):
     eng = BaziEngine(now=datetime(2026, 10, 20, tzinfo=_TZ))
     body = eng.calculate(birth=birth, gender="male", longitude=116.4074,
-                         zi_hour_rule="zi_next_day", **kwargs)
+                         zi_hour_rule="zi_next_day",
+                         # 夹具直喂 aware 时刻只挂 +08:00 偏移(TASK-40.1 起必填);
+                         # 取偏移一致的真实时区
+                         birth_timezone="Asia/Shanghai", **kwargs)
     return BaziCalculateResponse(**body), body
 
 

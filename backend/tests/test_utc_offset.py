@@ -10,7 +10,7 @@ tzdata 修订历史数据,同一张盘的 hash 与命盘就会变。D2:首次排
 3. 偏移超出 ±18 小时 / 非整数 → 422(BaziCalculateRequest 与合盘的 PersonBInput 同口径)
 4. 引擎「当前时刻」按出生地时区换算:出生时偏移 ≠ 该时区现在偏移的盘,带不带偏移当前时柱一致
 5. 排盘响应带 utc_offset_seconds;合盘模式 B 按请求偏移排 B 盘
-6. 引擎的每个调用点都传 birth_timezone(None 只是直喂 aware 时刻的对盘夹具在用)
+6. 引擎的每个调用点都传 birth_timezone(TASK-40.1 起必填,无默认值)
 7. 解读 / 翻译 / 问事的出生信息必须带偏移(缺 → 422);首次排盘与合盘 person_b 保持可选
 """
 
@@ -197,15 +197,14 @@ def test_engine_now_follows_birth_place_zone_not_birth_offset():
         now.astimezone(timezone(timedelta(hours=-4))))
 
 
-def test_engine_without_birth_timezone_falls_back_to_birth_tzinfo():
-    """对盘夹具直喂 aware 时刻(birth_timezone=None):沿用 birth.tzinfo 换算「现在」。"""
+def test_engine_birth_timezone_is_required():
+    """birth_timezone 必填(TASK-40.1):它进 content_hash(v3)、换算「现在」,
+    没有可缺省的分支——漏传是调用点 bug,TypeError 立即暴露(错误显式传播)。"""
     now = datetime(2030, 1, 15, 7, 30, tzinfo=timezone.utc)
     birth = datetime(1990, 7, 1, 14, 30, tzinfo=timezone(timedelta(hours=-4)))
     kw = dict(gender="male", longitude=-74.0, zi_hour_rule="zi_next_day")
-    fallback = BaziEngine(now=now).calculate(birth=birth, birth_timezone=None, **kw)
-    assert fallback["current_hour_pillar"] == build_current_hour_pillar(
-        now.astimezone(timezone(timedelta(hours=-4))))
-    assert fallback["utc_offset_seconds"] == -4 * 3600
+    with pytest.raises(TypeError):
+        BaziEngine(now=now).calculate(birth=birth, **kw)
 
 
 def test_every_engine_calculate_call_site_passes_birth_timezone():

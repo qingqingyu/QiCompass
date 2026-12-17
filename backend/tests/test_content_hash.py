@@ -1,4 +1,5 @@
-"""contentHash 单测(hash v2,TASK-32.3 / D1:墙钟分钟 + 偏移秒,一个 hash 只对应一张盘)。"""
+"""contentHash 单测(v2 墙钟分钟 + 偏移秒,TASK-32.3 / D1;v3 加时区名,TASK-40.1——
+一个 hash 只对应一张盘;时区名用例见 test_content_hash_formula.py)。"""
 
 from __future__ import annotations
 
@@ -12,23 +13,23 @@ TZ8 = timezone(timedelta(hours=8))
 
 def test_hash_deterministic_same_input():
     b = datetime(1990, 3, 15, 14, 30, tzinfo=TZ8)
-    h1 = compute_content_hash(b, "male", 116.41, "zi_next_day")
-    h2 = compute_content_hash(b, "male", 116.41, "zi_next_day")
+    h1 = compute_content_hash(b, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
+    h2 = compute_content_hash(b, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     assert h1 == h2
     assert len(h1) == 64  # sha256 hex
 
 
 def test_hash_differs_by_longitude():
     b = datetime(1990, 3, 15, 14, 30, tzinfo=TZ8)
-    h1 = compute_content_hash(b, "male", 116.41, "zi_next_day")
-    h2 = compute_content_hash(b, "male", 121.47, "zi_next_day")
+    h1 = compute_content_hash(b, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
+    h2 = compute_content_hash(b, "male", 121.47, "zi_next_day", timezone_name="Asia/Shanghai")
     assert h1 != h2
 
 
 def test_hash_differs_by_gender():
     b = datetime(1990, 3, 15, 14, 30, tzinfo=TZ8)
-    h1 = compute_content_hash(b, "male", 116.41, "zi_next_day")
-    h2 = compute_content_hash(b, "female", 116.41, "zi_next_day")
+    h1 = compute_content_hash(b, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
+    h2 = compute_content_hash(b, "female", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     assert h1 != h2
 
 
@@ -41,7 +42,7 @@ def test_hash_differs_by_minute_within_same_shichen():
     b1 = datetime(1990, 3, 15, 13, 0, tzinfo=TZ8)
     b2 = datetime(1990, 3, 15, 13, 1, tzinfo=TZ8)
     b3 = datetime(1990, 3, 15, 14, 30, tzinfo=TZ8)
-    hashes = {compute_content_hash(b, "male", 116.41, "zi_next_day") for b in (b1, b2, b3)}
+    hashes = {compute_content_hash(b, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai") for b in (b1, b2, b3)}
     assert len(hashes) == 3
 
 
@@ -49,8 +50,8 @@ def test_hash_differs_for_late_zi_and_next_day_early_zi():
     """当日 23:30 与次日 00:30 是两个墙钟分钟 → 两个 hash(换日由引擎按 zi_hour_rule 处理)。"""
     late_zi = datetime(1990, 3, 15, 23, 30, tzinfo=TZ8)
     early_next_day_zi = datetime(1990, 3, 16, 0, 30, tzinfo=TZ8)
-    assert (compute_content_hash(late_zi, "male", 116.41, "zi_next_day")
-            != compute_content_hash(early_next_day_zi, "male", 116.41, "zi_next_day"))
+    assert (compute_content_hash(late_zi, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
+            != compute_content_hash(early_next_day_zi, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai"))
 
 
 def test_hash_differs_by_utcoffset_same_wall_clock():
@@ -61,8 +62,8 @@ def test_hash_differs_by_utcoffset_same_wall_clock():
     """
     wall_dst = datetime(1988, 7, 1, 12, 0, tzinfo=ZoneInfo("Asia/Shanghai"))  # +09:00
     wall_fixed = datetime(1988, 7, 1, 12, 0, tzinfo=ZoneInfo("Etc/GMT-8"))  # +08:00
-    h1 = compute_content_hash(wall_dst, "male", 116.4074, "zi_next_day")
-    h2 = compute_content_hash(wall_fixed, "male", 116.4074, "zi_next_day")
+    h1 = compute_content_hash(wall_dst, "male", 116.4074, "zi_next_day", timezone_name="Asia/Shanghai")
+    h2 = compute_content_hash(wall_fixed, "male", 116.4074, "zi_next_day", timezone_name="Asia/Shanghai")
     assert h1 != h2, "不同时区解释的同一墙钟必须分叉(S02 hash 碰撞修复)"
 
 
@@ -71,22 +72,22 @@ def test_offset_recorded_to_the_second():
     base = datetime(1900, 1, 1, 12, 0)
     odd = base.replace(tzinfo=timezone(timedelta(hours=5, minutes=30, seconds=17)))
     rounded = base.replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
-    assert compute_content_hash(odd, "male", 88.36, "zi_next_day") != \
-        compute_content_hash(rounded, "male", 88.36, "zi_next_day")
+    assert compute_content_hash(odd, "male", 88.36, "zi_next_day", timezone_name="Asia/Shanghai") != \
+        compute_content_hash(rounded, "male", 88.36, "zi_next_day", timezone_name="Asia/Shanghai")
 
 
 def test_hash_only_depends_on_wall_minute_and_offset():
     """同墙钟、同偏移,时区对象的来源不同(IANA 名 vs 固定偏移)→ 同一个 hash。"""
     via_zone = datetime(1990, 3, 15, 14, 30, tzinfo=ZoneInfo("Asia/Shanghai"))
     via_fixed = datetime(1990, 3, 15, 14, 30, tzinfo=TZ8)
-    assert compute_content_hash(via_zone, "male", 116.41, "zi_next_day") == \
-        compute_content_hash(via_fixed, "male", 116.41, "zi_next_day")
+    assert compute_content_hash(via_zone, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai") == \
+        compute_content_hash(via_fixed, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
 
 
 def test_hash_does_not_include_schema_version():
     """D1:contentHash 不含 schema_version(跨用户共享缓存)。"""
     b = datetime(1990, 3, 15, 14, 30, tzinfo=TZ8)
-    h = compute_content_hash(b, "male", 116.41, "zi_next_day")
+    h = compute_content_hash(b, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     assert isinstance(h, str) and len(h) == 64
 
 
@@ -96,9 +97,9 @@ def test_wall_minute_boundary_uses_wall_clock_not_utc():
     的另一个时刻——实现若先换成 UTC 再读分量,两者会同 hash。"""
     local = datetime(1990, 3, 16, 0, 10, tzinfo=TZ8)
     assert local.astimezone(timezone.utc).replace(tzinfo=None) == datetime(1990, 3, 15, 16, 10)
-    h_local = compute_content_hash(local, "male", 116.41, "zi_next_day")
+    h_local = compute_content_hash(local, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     utc_face = datetime(1990, 3, 15, 16, 10, tzinfo=TZ8)
-    assert h_local != compute_content_hash(utc_face, "male", 116.41, "zi_next_day")
+    assert h_local != compute_content_hash(utc_face, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
 
 
 def test_known_hour_hash_ignores_seconds_so_requests_must_reject_them():
@@ -106,11 +107,11 @@ def test_known_hour_hash_ignores_seconds_so_requests_must_reject_them():
     为什么必须有那道校验:带秒的出生时间能算出与整分钟相同的 hash,而命盘按精确到
     分钟的真太阳时排,放进来就又是一个 hash 对应两张盘。"""
     whole = datetime(1990, 3, 15, 14, 30, 0, tzinfo=TZ8)
-    h_whole = compute_content_hash(whole, "male", 116.41, "zi_next_day")
+    h_whole = compute_content_hash(whole, "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     assert h_whole == compute_content_hash(
-        whole.replace(second=30), "male", 116.41, "zi_next_day")
+        whole.replace(second=30), "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     assert h_whole == compute_content_hash(
-        whole.replace(microsecond=500000), "male", 116.41, "zi_next_day")
+        whole.replace(microsecond=500000), "male", 116.41, "zi_next_day", timezone_name="Asia/Shanghai")
     require_whole_minute(whole)
     for label, bad in (("秒", whole.replace(second=30)),
                        ("微秒", whole.replace(microsecond=500000))):

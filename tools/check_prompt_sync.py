@@ -114,9 +114,11 @@ def promo_runtime_keys() -> dict[str, set[str]] | None:
     birth_b = datetime(1992, 6, 20, 15, 0, tzinfo=tz)
     chart_a = engine.calculate(
         birth=birth_a, gender="male", longitude=116.41, zi_hour_rule="zi_next_day",
+        birth_timezone="Asia/Shanghai",
     )
     chart_b = engine.calculate(
         birth=birth_b, gender="female", longitude=121.47, zi_hour_rule="zi_next_day",
+        birth_timezone="Asia/Shanghai",
     )
 
     compat_resp = compute_compatibility(req=CompatibilityRequest(

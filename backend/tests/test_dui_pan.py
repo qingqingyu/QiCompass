@@ -95,6 +95,8 @@ def test_eightchar_pillars(case, fixed_now):
         gender=inp["gender"],
         longitude=inp["longitude"],
         zi_hour_rule=inp["zi_hour_rule"],
+            # 夹具只记 +08:00 偏移、无出生地(TASK-40.1 起必填);取偏移一致的真实时区
+            birth_timezone="Asia/Shanghai",
     )
     pillars = result["pillars"]
     expected = case["expected_pillars"]
@@ -121,6 +123,8 @@ def test_yun_first_luck_pillar(case, fixed_now):
         gender=inp["gender"],
         longitude=inp["longitude"],
         zi_hour_rule=inp["zi_hour_rule"],
+            # 夹具只记 +08:00 偏移、无出生地(TASK-40.1 起必填);取偏移一致的真实时区
+            birth_timezone="Asia/Shanghai",
     )
     luck = result["luck_pillars"]
     assert len(luck) > 0, f"{case['name']}: luck_pillars 为空"

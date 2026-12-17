@@ -22,9 +22,10 @@ hash 公式 / 排盘规则,仓库里的测试都提示不了——测试跑在�
 何时跑:只在发版步骤里跑(`docs/后端部署设计决策.md` §5),不接进服务启动
 (TASK-31 D3)。`tests/test_hash_selfcheck.py` 保证本命令自身可用。
 
-金样本的版本:hash v2(TASK-32.3 / D1,2026-12-13 重算)——墙钟时间精确到分钟 + 偏移
-(秒)+ 性别 + 经度 + 子时规则,一个 hash 只对应一张盘。改 hash 公式或引擎排盘规则时
-有意重算金样本,并在此处记一笔。
+金样本的版本:hash v3(TASK-40.1,2026-12-17 重算;上一版 v2 见 TASK-32.3 / D1,
+2026-12-13)——墙钟时间精确到分钟 + IANA 时区名 + 偏移(秒)+ 性别 + 经度 + 子时规则,
+一个 hash 只对应一张盘(时区名:当前时柱按出生地时区换算,只改时区名也算新盘)。
+改 hash 公式或引擎排盘规则时有意重算金样本,并在此处记一笔。
 """
 
 from __future__ import annotations
@@ -68,85 +69,85 @@ GOLDEN_CASES: tuple[GoldenCase, ...] = (
         name="cn_baseline", birth=datetime(1990, 3, 15, 14, 30),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=True, late_night=None,
-        expected_hash="71d243de3fba11094a5fdab81a19f6bda5663372ce8067f19d6036ee375593f5",
+        expected_hash="6b8fb6c044ebc84999ed84244f96d50a7a89df95937ee7c41de8230ecee3419e",
         expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_dst_1988", birth=datetime(1988, 7, 15, 10, 0),
         timezone="Asia/Shanghai", gender="female", longitude=121.47, latitude=31.23,
         hour_known=True, late_night=None,
-        expected_hash="d66f40625c95f55d9b6decbb5614933282da3b3099eaadd85d92626dafc6d335",
+        expected_hash="0e51323cc5c859ebe775d80eb0b458250067ab91684e41a919a3aeb2e23f2746",
         expected_utcoffset_seconds=32400),
     GoldenCase(
         name="cn_1940s", birth=datetime(1946, 6, 1, 8, 0),
         timezone="Asia/Shanghai", gender="male", longitude=121.47, latitude=31.23,
         hour_known=True, late_night=None,
-        expected_hash="6914d67895cf680d66fc0c6a88f67d4f551cba1aac7db68aa310be9a2f522e5d",
+        expected_hash="dba43492d7328637d2d35d529324c9ee43c9a576805441c6d1a99251e1eb21d5",
         expected_utcoffset_seconds=32400),
     GoldenCase(
         name="tw_dst_1975", birth=datetime(1975, 6, 1, 12, 0),
         timezone="Asia/Taipei", gender="female", longitude=121.56, latitude=25.03,
         hour_known=True, late_night=None,
-        expected_hash="0d29e7e890554977157867babd86077cf2b1505ddd75064db9c2f1841c5af345",
+        expected_hash="edba66b1debce306a8fc343bfc053c28211c07fb953df50fe432ade01f409d0d",
         expected_utcoffset_seconds=32400),
     GoldenCase(
         name="hk_1970", birth=datetime(1970, 6, 1, 12, 0),
         timezone="Asia/Hong_Kong", gender="male", longitude=114.17, latitude=22.32,
         hour_known=True, late_night=None,
-        expected_hash="0814bb9a2e09466427a956a68b44aceb8957494a34257250d180bff0cd01210e",
+        expected_hash="bac99b66107c1faccaaf01859921e3036f5fb7ff626671a7692a0dc1159481ad",
         expected_utcoffset_seconds=32400),
     GoldenCase(
         name="in_1945", birth=datetime(1945, 8, 15, 12, 0),
         timezone="Asia/Kolkata", gender="female", longitude=88.36, latitude=22.57,
         hour_known=True, late_night=None,
-        expected_hash="056b3fa59a064183f60ed3f1bac404ad4c20eb532e9c9b1afbc9cec95ee8427a",
+        expected_hash="6aa8a3057fd1cbb50819739c6565baacf4b3a6c6d756bbef200e1cff18801bc9",
         expected_utcoffset_seconds=23400),
     GoldenCase(
         name="uk_bst_1968", birth=datetime(1968, 11, 1, 12, 0),
         timezone="Europe/London", gender="male", longitude=-0.13, latitude=51.51,
         hour_known=True, late_night=None,
-        expected_hash="78222b4f8c48debf3524bac17d0acabc45a8f94eba82c705593ac7be7a12f1fc",
+        expected_hash="07b40c5c89442adda7608097e02110fae6afb1369fc4391503eeb7f5dc13b7bb",
         expected_utcoffset_seconds=3600),
     GoldenCase(
         name="us_gap_2021", birth=datetime(2021, 3, 14, 2, 30),   # 春令时跳过段
         timezone="America/New_York", gender="female", longitude=-74.01, latitude=40.71,
         hour_known=True, late_night=None,
-        expected_hash="d2dce03ab44d52a0bec7b56a0eae7cbf9081a4e06c32907280f0f75a2f2c2e0f",
+        expected_hash="a4faf29b0a771b032215b1edba639dfa15f01b6a04fce26d6ef2645bd06736fb",
         expected_utcoffset_seconds=-18000),
     GoldenCase(
         name="us_overlap_2021", birth=datetime(2021, 11, 7, 1, 30),  # 秋令时重复段
         timezone="America/New_York", gender="male", longitude=-74.01, latitude=40.71,
         hour_known=True, late_night=None,
-        expected_hash="2039719271eef98c63223bedb1047cdf48f1e65cc0b646025fa5ffeafe788719",
+        expected_hash="cd0d2b9ca7f2cab3f0aaad3df9647cdb07e5bc3db0c3e43bb7f9fd1299120fdd",
         expected_utcoffset_seconds=-14400),
     GoldenCase(
         name="br_dst_1995", birth=datetime(1995, 1, 15, 12, 0),
         timezone="America/Sao_Paulo", gender="female", longitude=-46.63, latitude=-23.55,
         hour_known=True, late_night=None,
-        expected_hash="d726f94548423964d0681b1af592123bdfa59069e6632ea57e2009c76eeb24ad",
+        expected_hash="11c181e88942bfc1f857a1cbb756e9e871eb1d3487ccf122ae1d975f85b2e61e",
         expected_utcoffset_seconds=-7200),
     GoldenCase(
         name="cn_unknown_hour", birth=datetime(1995, 5, 20, 12, 0),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=None,
-        expected_hash="9d569c8e842882a90f0a9352fb15687e9a45084970f2f12a971fb8ad1c71d3fd",
+        expected_hash="9c859b70a41b53ae8a91b4a1daa06d8cbfa2fc3cb173990912708733796a01bb",
         expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_unknown_lichun", birth=datetime(2000, 2, 4, 12, 0),  # 立春当日,三柱都有歧义
         timezone="Asia/Shanghai", gender="female", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=None,
-        expected_hash="fe9962cd82545d7d8e5ec3586910524c531d6ab4cb5760bb3886ee67e37229f5",
+        expected_hash="1459b74cdbd4ed339648af78e3b2a95094ef96cfdb568b0843428a26f73e3bb1",
         expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_unknown_latenight", birth=datetime(1992, 8, 8, 12, 0),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=True,
-        expected_hash="c76f9f88e459f6dd014d49fd82ea244d3a4fae10196d675b9819818ac4169cbb",
+        expected_hash="376e0f2e2f9e41b066b2d304c4cf8876cbe1f316e100331204006532355ff030",
         expected_utcoffset_seconds=28800),
     GoldenCase(
         name="cn_unknown_daytime", birth=datetime(1992, 8, 8, 12, 0),
         timezone="Asia/Shanghai", gender="male", longitude=116.40, latitude=39.90,
         hour_known=False, late_night=False,
-        expected_hash="d33507d45407ec33b277b03db062a09dab7ea2df4f6772c489a14f1a05b254ab",
+        expected_hash="62f762b976251c994e9a202fbbab9e140c57b4896a93d2122ccb35eac24e0ea6",
         expected_utcoffset_seconds=28800),
 )
 

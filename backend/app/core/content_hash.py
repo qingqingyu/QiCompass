@@ -1,10 +1,11 @@
-"""内容寻址 hash(hash v2,TASK-32.3 / D1,2026-12-13)。
+"""内容寻址 hash(hash v3,TASK-40.1,2026-12-17;v2 见下方历史说明)。
 
 定义:对下面这个 payload 做 `sha256(canonical JSON)`,**一个 hash 只对应一张盘**。
 
 时辰已知:
     {
         "birth_wall_minute": "1990-03-15T13:05",   # 出生地墙钟时间,精确到分钟
+        "timezone": "Asia/Shanghai",               # 出生地 IANA 时区名(TASK-40.1 起)
         "utcoffset_seconds": 28800,                # 出生时刻的 UTC 偏移(秒)
         "gender": "male",
         "longitude": 116.4,                        # 固定 6 位小数,避免浮点抖动
@@ -13,9 +14,17 @@
 时辰未知(2026-08-31 起;时辰部分无意义,钟面时间只取日期):
     {
         "hour_known": False, "birth_date": "1995-05-20", "late_night": ...,
-        "pillar_ambiguity": {...}, "utcoffset_seconds": ..., "gender": ..., ...
+        "pillar_ambiguity": {...}, "timezone": ..., "utcoffset_seconds": ...,
+        "gender": ..., ...
     }
 
+- **为什么时区名进 hash(v3)**:墙钟 + 偏移已能定位绝对时刻,本命四柱相同;但
+  「当前时柱」按出生地时区换算「现在」(引擎第 5 步,birth_timezone),同墙钟同偏移、
+  时区名不同(如 +8 的 Asia/Shanghai 与 Asia/Taipei)会排出不同的当前时柱——
+  v2 下它们共享一个 hash,一个 hash 仍对应两张盘。v3 起时区名原样入 payload,
+  只改时区名也算新盘(2026-12-17 用户拍板)。**不做别名归一**:iOS 存档原样回传
+  同一个字符串,已排的盘不受影响;归一要维护别名表,tzdata 改名时反而会动到
+  已有用户的 hash(`Asia/Calcutta` 与 `Asia/Kolkata` 算两张盘,接受)。
 - **为什么精确到分钟**:命盘按精确到分钟的真太阳时排。v1 的 hash 按「墙钟 2 小时时辰桶」
   算,而真太阳时与钟表时间差几十分钟是常态,几乎每个桶都跨两个时辰——同一个 hash 会
   对应时柱不同的两张盘(TASK-32 附录 A:北京 1990-03-15 全天 288 个样本只有 13 个
@@ -34,8 +43,8 @@
   「当日 23:30」与「次日 00:30」,换日由引擎按 zi_hour_rule 处理。
 
 同一输入永远同一输出 —— 满足 CLAUDE.md 确定性约束。
-v1(2 小时时辰桶)的 hash 值与 v2 完全不同;2026-12-13 之前排的盘全部需要重新排盘
-(上线前没有存量用户,不做兼容)。
+v1(2 小时时辰桶)、v2(不含时区名)的 hash 值与 v3 完全不同;2026-12-17 之前排的盘
+全部需要重新排盘(上线前没有存量用户,不做兼容)。
 """
 
 from __future__ import annotations
@@ -80,11 +89,13 @@ def require_whole_minute(wall: datetime, *, label: str = "birth_datetime") -> No
 
 def compute_content_hash(birth: datetime, gender: str, longitude: float,
                           zi_hour_rule: str,
+                          *,
+                          timezone_name: str,
                           hour_known: bool = True,
                           late_night: bool | None = None,
                           pillar_ambiguity: dict[str, bool] | None = None,
                           ) -> str:
-    """计算 contentHash(hash v2)。
+    """计算 contentHash(hash v3)。
 
     Args:
         birth: 出生时刻(timezone-aware;钟面分量即出生地墙钟时间)。hour_known=False
@@ -92,6 +103,9 @@ def compute_content_hash(birth: datetime, gender: str, longitude: float,
         gender: "male" | "female"
         longitude: 经度(东正西负)
         zi_hour_rule: 子时规则
+        timezone_name: 出生地 IANA 时区名(v3,TASK-40.1)。必填、原样入 payload,
+                    不做别名归一(见模块 docstring)。当前时柱按它换算,时区名不同
+                    即不同的盘
         hour_known: 是否知道出生时刻(docs/时辰未知设计决策.md)。True 时墙钟精确到
                     分钟参与(调用方须保证秒与微秒为 0);False 时钟面时间只取日期,
                     late_night 与歧义标记参与
@@ -104,9 +118,13 @@ def compute_content_hash(birth: datetime, gender: str, longitude: float,
         64 字符 hex sha256
 
     Raises:
-        ValueError: birth 非 offset-aware / hour_known 与 pillar_ambiguity 组合违反契约
-                    (显式报错不静默)
+        ValueError: birth 非 offset-aware / timezone_name 为空 / hour_known 与
+                    pillar_ambiguity 组合违反契约(显式报错不静默)
     """
+    if not timezone_name:
+        raise ValueError(
+            "compute_content_hash 要求非空的 timezone_name(时区名参与 hash;"
+            "当前时柱按出生地时区换算,缺了就不是「一个 hash 一张盘」)")
     offset_seconds = _utcoffset_seconds(birth)
     if hour_known and pillar_ambiguity is not None:
         raise ValueError(
@@ -118,6 +136,7 @@ def compute_content_hash(birth: datetime, gender: str, longitude: float,
     if hour_known:
         payload = {
             "birth_wall_minute": _wall_minute(birth),
+            "timezone": timezone_name,
             "utcoffset_seconds": offset_seconds,
             "gender": gender,
             # 经度固定 6 位小数,避免浮点抖动影响 hash 稳定性
@@ -126,7 +145,8 @@ def compute_content_hash(birth: datetime, gender: str, longitude: float,
         }
     else:
         # 时辰未知:钟面时间只取日期,late_night + 歧义标记参与。
-        # 偏移 / 经度仍参与:占位时刻的真太阳时解释随两者变化,可能落在不同日 / 节气;
+        # 偏移 / 经度 / 时区名仍参与:占位时刻的真太阳时解释随偏移 / 时区变化,
+        # 可能落在不同日 / 节气;当前时柱按时区名换算;
         # 歧义标记使「同日有 / 无歧义」不同 hash(降级输出不同,防缓存碰撞)
         payload = {
             "hour_known": False,
@@ -135,6 +155,7 @@ def compute_content_hash(birth: datetime, gender: str, longitude: float,
             ),
             "late_night": late_night,
             "pillar_ambiguity": dict(pillar_ambiguity),
+            "timezone": timezone_name,
             "utcoffset_seconds": offset_seconds,
             "gender": gender,
             "longitude": round(longitude, 6),

@@ -522,7 +522,12 @@ def _parse_birth_from_form(form) -> tuple[datetime, str, float]:
     naive = datetime.fromisoformat(f"{birth_date_str}T{birth_time_str}:00")
     tz = timezone(timedelta(hours=int(tz_offset_str)))
     birth = naive.replace(tzinfo=tz)
-    return birth, gender, float(longitude_str)
+    # 引擎 birth_timezone(hash v3,TASK-40.1 起必填):表单只有整数小时偏移,
+    # 没有城市时区(/bazi 表单无 city_tz 字段)——兜底 Asia/Shanghai。仅 +8 时
+    # 与偏移一致;其余偏移下当前时柱按上海时间算,是近似(promo 的 content_hash
+    # 不进权益,仅供缓存 / 日志,可接受;promo 页本就是物料预览工具)
+    tz_name = (form.get("city_tz") or "").strip() or "Asia/Shanghai"
+    return birth, gender, float(longitude_str), tz_name
 
 
 def _parse_length_tier(form) -> str:
@@ -738,7 +743,7 @@ async def bazi_handler(request: Request):
     """
     form = await request.form()
     try:
-        birth, gender, longitude = _parse_birth_from_form(form)
+        birth, gender, longitude, tz_name = _parse_birth_from_form(form)
         length_tier = _parse_length_tier(form)
     except (ValueError, TypeError) as e:
         logger.warning("bazi.form_parse_failed error=%s", e)
@@ -757,6 +762,7 @@ async def bazi_handler(request: Request):
             gender=gender,
             longitude=longitude,
             zi_hour_rule="zi_next_day",  # 产品默认(对齐 CLAUDE.md "强制 setSect(1)")
+            birth_timezone=tz_name,
         )
 
         # ② 拍平成 prompt context(转调 spike builder)
@@ -924,8 +930,8 @@ async def compat_handler(request: Request):
     """合盘主流程:两人出生信息 → BaziEngine × 2 → compute_compatibility → AI → markdown。"""
     form = await request.form()
     try:
-        birth_a, gender_a, longitude_a = _parse_birth_from_form_with_prefix(form, "a")
-        birth_b, gender_b, longitude_b = _parse_birth_from_form_with_prefix(form, "b")
+        birth_a, gender_a, longitude_a, tz_name_a = _parse_birth_from_form_with_prefix(form, "a")
+        birth_b, gender_b, longitude_b, tz_name_b = _parse_birth_from_form_with_prefix(form, "b")
         context_label_key = form.get("context_label", "general")
         length_tier = _parse_length_tier(form)
     except (ValueError, TypeError) as e:
@@ -1034,15 +1040,18 @@ async def compat_handler(request: Request):
         )
 
 
-def _calculate_two_charts(engine, birth_a, gender_a, longitude_a, birth_b, gender_b, longitude_b):
+def _calculate_two_charts(engine, birth_a, gender_a, longitude_a, tz_a,
+                          birth_b, gender_b, longitude_b, tz_b):
     """同步跑两人排盘(供 run_in_threadpool 调用,内部两次串行 calculate)。"""
     chart_a = engine.calculate(
         birth=birth_a, gender=gender_a,
         longitude=longitude_a, zi_hour_rule="zi_next_day",
+        birth_timezone=tz_a,
     )
     chart_b = engine.calculate(
         birth=birth_b, gender=gender_b,
         longitude=longitude_b, zi_hour_rule="zi_next_day",
+        birth_timezone=tz_b,
     )
     return chart_a, chart_b
 
@@ -1061,7 +1070,11 @@ def _parse_birth_from_form_with_prefix(form, prefix: str) -> tuple[datetime, str
     naive = datetime.fromisoformat(f"{birth_date_str}T{birth_time_str}:00")
     tz = timezone(timedelta(hours=int(tz_offset_str)))
     birth = naive.replace(tzinfo=tz)
-    return birth, gender, float(longitude_str)
+    # 引擎 birth_timezone(hash v3,TASK-40.1 起必填):/compat 表单无城市时区
+    # 字段,兜底 Asia/Shanghai(仅 +8 时与偏移一致,其余偏移下近似);
+    # promo 的 content_hash 不进权益
+    tz_name = (form.get(f"city_tz_{prefix}") or "").strip() or "Asia/Shanghai"
+    return birth, gender, float(longitude_str), tz_name
 
 
 # ---------- 每日运势(阶段 3) ----------
@@ -1083,7 +1096,7 @@ async def daily_handler(request: Request):
     """每日运势主流程:出生信息 → BaziEngine → compute_daily_fortune → AI → markdown。"""
     form = await request.form()
     try:
-        birth, gender, longitude = _parse_birth_from_form(form)
+        birth, gender, longitude, tz_name = _parse_birth_from_form(form)
         target_date_str = form.get("target_date")
         if not target_date_str:
             raise ValueError("target_date 必填")
@@ -1104,6 +1117,7 @@ async def daily_handler(request: Request):
             engine.calculate,
             birth=birth, gender=gender,
             longitude=longitude, zi_hour_rule="zi_next_day",
+            birth_timezone=tz_name,
         )
 
         # ② 转 ChartPayload 类型
@@ -1211,7 +1225,7 @@ async def ask_handler(request: Request):
     """
     form = await request.form()
     try:
-        birth, gender, longitude = _parse_birth_from_form(form)
+        birth, gender, longitude, tz_name = _parse_birth_from_form(form)
         question = (form.get("question") or "").strip()
         if not question:
             raise ValueError("问题不能为空")
@@ -1233,6 +1247,7 @@ async def ask_handler(request: Request):
             gender=gender,
             longitude=longitude,
             zi_hour_rule="zi_next_day",
+            birth_timezone=tz_name,
         )
         city = form.get("city") or None
         context = build_bazi_context(chart, birth, gender, longitude, city=city)
@@ -1758,7 +1773,7 @@ async def bazi_v1_handler(request: Request):
     """
     form = await request.form()
     try:
-        birth, gender, longitude = _parse_birth_from_form(form)
+        birth, gender, longitude, tz_name = _parse_birth_from_form(form)
         city = form.get("city") or None
         user_input = V1UserInput(
             m4_age=(form.get("m4_age") or "").strip(),
@@ -1783,6 +1798,7 @@ async def bazi_v1_handler(request: Request):
             gender=gender,
             longitude=longitude,
             zi_hour_rule="zi_next_day",
+            birth_timezone=tz_name,
         )
 
         # ② 选 AI client(网页填 key 优先,fallback env)
