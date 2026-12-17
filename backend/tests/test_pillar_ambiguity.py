@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import app.api.bazi as bazi_api
+import app.context_assembler as context_assembler
 from app.core.content_hash import compute_content_hash
 from app.core.true_solar_time import day_pillar_ambiguous
 from app.engine.bazi_engine import BaziEngine
@@ -78,7 +78,7 @@ async def _unknown(payload: dict, **overrides) -> dict:
 
 async def test_lichun_year_month_unknown_zodiac_null(fixed_now, monkeypatch):
     """立春日 + 时辰未知 → 年/月柱 null + 生肖系全 null + 大运置 unknown。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(LICHUN)
 
@@ -125,7 +125,7 @@ async def test_lichun_year_month_unknown_zodiac_null(fixed_now, monkeypatch):
 async def test_lichun_all_pillars_null_when_late_night_unknown(fixed_now,
                                                                monkeypatch):
     """立春日 + 半夜不确定 → 四柱全 null 的诚实表达(极端终态)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **LICHUN, "hour_known": False,
                         "late_night": None})
@@ -155,7 +155,7 @@ async def test_lichun_late_night_yes_year_month_determined(fixed_now,
     注意日柱仍歧义:offset ≈ −28.5min,[23:00,24:00)+offset 横跨真太阳时
     23:00 换日点(D3 区间测试,与本 slice 的年/月轴互不干涉)。
     """
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(LICHUN, late_night=True)
 
@@ -187,7 +187,7 @@ async def test_lichun_late_night_yes_year_month_determined(fixed_now,
 
 async def test_jie_late_night_yes_month_determined(fixed_now, monkeypatch):
     """惊蛰日 + late_night=是 → 月柱确定(节气 ≈04:16,候选区间整体在其后)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(JIE, late_night=True)
 
@@ -203,7 +203,7 @@ async def test_lichun_late_night_no_still_ambiguous(fixed_now, monkeypatch):
     防止「收窄探针」被过度实现成「不再检测」——否的候选区间 [00:00,23:00)
     真横跨 10:11 的立春,必须照旧命中。
     """
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(LICHUN, late_night=False)
 
@@ -217,7 +217,7 @@ async def test_lichun_late_night_no_still_ambiguous(fixed_now, monkeypatch):
 
 async def test_jie_boundary_month_unknown_luck_unknown(fixed_now, monkeypatch):
     """惊蛰日 + 时辰未知 → 月柱 null + 大运序列置 unknown,年柱/生肖照常。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(JIE)
 
@@ -247,7 +247,7 @@ async def test_jie_boundary_month_unknown_luck_unknown(fixed_now, monkeypatch):
 
 async def test_jie_boundary_known_hour_unaffected(fixed_now, monkeypatch):
     """同日已知时辰 → 永不触发比对:月柱确定(正午占位侧己卯),零歧义标记。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **JIE, "hour_known": True})
     assert body["pillars"]["month"]["gan_zhi"] == "己卯"
@@ -263,7 +263,7 @@ async def test_jie_boundary_known_hour_unaffected(fixed_now, monkeypatch):
 async def test_normal_day_no_ambiguity_matches_s01_baseline(fixed_now,
                                                             monkeypatch):
     """普通日 → 零歧义标记(全 False),年月日柱/大运与 S01 基础态一致。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(NORMAL)
     known = await _post({**BASE, **NORMAL, "hour_known": True})
@@ -283,7 +283,7 @@ async def test_east8_standard_longitude_day_determined(fixed_now,
     """防退化回归:东八区中部普通日(1990-03-15 offset ≈ −24)+ 否 → 日柱
     确定(误用 00:00/23:59 探针比日柱会让所有无时辰用户日柱 unknown,
     与 Parent D3 冲突;offset > 0 的东偏日才歧义,见下节四象限)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _unknown(NORMAL)
     assert body["pillar_ambiguity"]["day"] is False
@@ -335,7 +335,7 @@ async def test_west_offset_late_night_no_ambiguous_kashgar(fixed_now,
     """Asia/Shanghai + 喀什经度 + late_night=False → 真太阳时候选区间
     [前日20:54, 当日19:54) 横跨前日 23:00 换日点(墙钟 00:00-02:06 为前一日
     日柱)→ 日柱 unknown(区间测试命中)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **NORMAL, "hour_known": False,
                         "late_night": False, "longitude": KASHGAR_LON})
@@ -367,7 +367,7 @@ async def test_west_offset_late_night_yes_determined_kashgar(fixed_now,
     offset ≈ −185.7 → 真太阳时候选区间 [23:00,24:00)−185.7 = [20:04,21:04),
     不含 23:00 换日点 → 同日;占位 23:30 → 真太阳时 20:24 → 当日日柱,
     与正午已知盘对盘一致。防旧「答是即 unknown」过度降级回归(S01 遗留判据)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **NORMAL, "hour_known": False,
                         "late_night": True, "longitude": KASHGAR_LON})
@@ -394,7 +394,7 @@ async def test_west_offset_late_night_yes_determined_chengdu(fixed_now,
 
     真太阳时候选区间 [21:56,22:56) 不含 23:00 → 同日;占位 23:30 →
     真太阳时 22:26 → 当日日柱甲子,与正午已知盘对盘一致。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **DEC_NORMAL, "hour_known": False,
                         "late_night": True, "longitude": CHENGDU_LON})
@@ -417,7 +417,7 @@ async def test_east_offset_late_night_no_ambiguous_shanghai(fixed_now,
 
     真太阳时候选区间 [00:06,23:06) 内部含 23:00 换日点 → 墙钟 22:54-23:00
     落次日。旧单边 offset<−60 规则会漏报为「确定」并静默给错日柱(S02 遗留)。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **DEC_NORMAL, "hour_known": False,
                         "late_night": False, "longitude": SHANGHAI_LON})
@@ -437,7 +437,7 @@ async def test_east_offset_late_night_no_ambiguous_fuyuan(fixed_now,
     """抚远 134.3°E(1990-03-15 offset ≈ +47.6)+ 否 → 日柱歧义(场景表行)。
 
     真太阳时候选区间 [00:48,23:48) 内部含 23:00 → 墙钟 22:12-23:00 落次日。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **NORMAL, "hour_known": False,
                         "late_night": False, "longitude": FUYUAN_LON})
@@ -457,7 +457,7 @@ async def test_east_offset_late_night_yes_determined_next_day_shanghai(
     真太阳时候选区间 [23:06, 00:06) 不含 23:00 → 确定;占位取区间中点
     23:30,经 setSect(1) 落换日窗 → 次日日柱。对盘:与同日 23:40 已知盘
     (晚子时归次日)及次日正午已知盘一致,≠ 当日正午已知盘。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     body = await _post({**BASE, **DEC_NORMAL, "hour_known": False,
                         "late_night": True, "longitude": SHANGHAI_LON})
@@ -519,7 +519,7 @@ def test_content_hash_marker_contract_violations():
 async def test_ambiguity_forks_content_hash_api(fixed_now, monkeypatch):
     """API 级:同日有/无歧义(经度致 D3 区间测试命中与否)→ 不同 hash;
     快照歧义状态与响应一致。"""
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     east = await _unknown(NORMAL)                     # 东八区:无歧义
     west = await _post({**BASE, **NORMAL, "hour_known": False,
@@ -564,7 +564,7 @@ def test_engine_level_detection_deterministic(fixed_now):
 async def test_pillar_ambiguity_logged(fixed_now, monkeypatch, caplog):
     """歧义命中审计留痕(错误显式传播:不静默置 null)。"""
     import logging
-    monkeypatch.setattr(bazi_api, "BaziEngine",
+    monkeypatch.setattr(context_assembler, "BaziEngine",
                         partial(BaziEngine, now=fixed_now))
     with caplog.at_level(logging.INFO, logger="app.engine.bazi_engine"):
         await _unknown(JIE)

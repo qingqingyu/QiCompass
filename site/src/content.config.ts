@@ -7,6 +7,7 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 import terms from './data/terms.json';
+import { STEM_ORDER } from './lib/daymaster.mjs';
 
 const stemKeys = Object.keys(terms.groups.heavenlyStems) as [string, ...string[]];
 const branchKeys = Object.keys(terms.groups.earthlyBranches) as [string, ...string[]];
@@ -17,6 +18,14 @@ const elementKeys = Object.keys(terms.groups.fiveElements) as [string, ...string
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式 YYYY-MM-DD');
 const isoMoment = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, '时刻格式 YYYY-MM-DDTHH:mm(北京时间)');
 const urlSlug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug 格式:小写字母数字加连字符');
+
+// 双语腿 entry id(S07 批次一实测修):astro glob loader 的默认 id 优先取
+// frontmatter slug(generateIdDefault),而双腿 slug 天然同名(jia-wood 的
+// en/zh-hant 两腿都叫 jia-wood)→ 撞 id,字典序靠后的腿(zh-hant)静默覆盖
+// 靠前的(en 五页整批从 collection 消失、不进 dist,只留一条 WARN)。id 改用
+// 「语言目录/文件名」(entry = base 起的 posix 相对路径,如 en/jia-wood.md),
+// 语言内天然唯一;URL 仍由 frontmatter slug 承担,不受影响。
+const langLegId = ({ entry }: { entry: string }) => entry.replace(/\.md$/, '');
 
 // H2 章节约定(详见 CONTENT_GUIDE.md):正文用 `## 壹|人生主线` 形式,
 // 模板按 `{中文数字}|{标题}` 拆分渲染大写数字编号;不用 frontmatter sections 数组。
@@ -48,6 +57,8 @@ const base = z.object({
     .default(null),
   /** 本页自身的术语键(自动内链跳过;一般不需要手填——插件按页面 URL 自动跳过) */
   selfTermKeys: z.array(z.string()).default([]),
+  /** 竖排题签(hero 右侧装饰,如「参天之木」;可选,≤8 字) */
+  vtext: z.string().min(1).max(8).optional(),
 });
 
 function refineBase(data, ctx) {
@@ -82,7 +93,7 @@ function refineBase(data, ctx) {
 }
 
 const dayMaster = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/day-master' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/day-master', generateId: langLegId }),
   schema: base
     .extend({
       /** 日主天干(甲…癸;术语枚举来自 terms.json) */
@@ -96,7 +107,7 @@ const dayMaster = defineCollection({
 });
 
 const tenGods = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/ten-gods' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/ten-gods', generateId: langLegId }),
   schema: base
     .extend({
       /** 十神(比肩…偏印;偏官与七杀同页) */
@@ -106,7 +117,7 @@ const tenGods = defineCollection({
 });
 
 const fiveElements = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/five-elements' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/five-elements', generateId: langLegId }),
   schema: base
     .extend({
       /** 五行(木火土金水;规格 §3 一批含 5 个总览页,S07 产出) */
@@ -116,7 +127,7 @@ const fiveElements = defineCollection({
 });
 
 const stars = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/stars' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/stars', generateId: langLegId }),
   schema: base
     .extend({
       /** 神煞(天乙贵人…红艳,20 个) */
@@ -128,7 +139,7 @@ const stars = defineCollection({
 });
 
 const guides = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/guides' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/guides', generateId: langLegId }),
   schema: base
     .extend({
       /** 阅读时长(分钟;首页 Guides 列表展示) */
@@ -138,7 +149,7 @@ const guides = defineCollection({
 });
 
 const zodiac = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac', generateId: langLegId }),
   schema: base
     .extend({
       /** 生肖(地支与生肖合一,规格 §3) */
@@ -156,7 +167,7 @@ const zodiac = defineCollection({
 });
 
 const zodiacYear = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac-year' }),
+  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac-year', generateId: langLegId }),
   schema: base
     .extend({
       /** 年份(公历) */
@@ -170,12 +181,64 @@ const zodiacYear = defineCollection({
     .superRefine(refineBase),
 });
 
+// 分区总览页(ten-gods / five-elements / … 分区的 /{lang}/{section} 根路径):
+// slug = 分区名(路由段),URL 无集合段。页面层 pages/[lang]/{section}.astro 按
+// slug 硬映射(新分区须同步建页面文件);用 dynamic [lang] 换 getStaticPaths
+// 草稿门(published:false 不进 dist,同各 [slug].astro)。check_site_content.py
+// 对本集合做路由推导特例(/{lang}/{slug},无 /overview 段)。
+const overview = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/overview', generateId: langLegId }),
+  schema: base.superRefine(refineBase),
+});
+
+// 合盘配对页(TASK-37,S11「配对」类):55 对 × en / zh-hant。页面上的事实(十神、
+// 生克方向、合冲)从 src/data/compat-pairs.json 取(export_site_programmatic.py 导出),
+// md 正文只放叙述;frontmatter 只登记两个日主。slug 必须等于两干 slug 按天干顺序拼成
+// 的 {a}-and-{b}(含自配对 x-and-x)——与 gen-pair-redirects.mjs、check_site_content.py
+// 同一规则:配对页只按正序建页,反序网址只做 301。
+const stemSlugOf = (stem: string): string => {
+  const entry = (terms.groups.heavenlyStems as Record<string, { path: string | null }>)[stem];
+  if (!entry || !entry.path) throw new Error(`terms.json 缺 heavenlyStems.${stem} 的 path`);
+  return entry.path.replace(/\/+$/, '').split('/').pop() as string;
+};
+const compatibility = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/compatibility', generateId: langLegId }),
+  schema: base
+    .extend({
+      /** 配对的两个日主(甲…癸);A 按 STEM_ORDER 不晚于 B */
+      stemA: z.enum(stemKeys),
+      stemB: z.enum(stemKeys),
+    })
+    .superRefine((data, ctx) => {
+      refineBase(data, ctx);
+      const ia = STEM_ORDER.indexOf(data.stemA);
+      const ib = STEM_ORDER.indexOf(data.stemB);
+      if (ia > ib) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['stemB'],
+          message: `配对须按天干顺序:A(${data.stemA}) 应不晚于 B(${data.stemB})——反序网址只做 301,没有页面`,
+        });
+      }
+      const expected = `${stemSlugOf(data.stemA)}-and-${stemSlugOf(data.stemB)}`;
+      if (data.slug !== expected) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['slug'],
+          message: `slug 须等于两干 slug 按正序拼成的 ${expected}(当前 ${data.slug})`,
+        });
+      }
+    }),
+});
+
 export const collections = {
   'day-master': dayMaster,
+  compatibility,
   'ten-gods': tenGods,
   'five-elements': fiveElements,
   stars,
   guides,
   zodiac,
   'zodiac-year': zodiacYear,
+  overview,
 };

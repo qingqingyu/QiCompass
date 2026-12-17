@@ -138,8 +138,7 @@ def build_v1_chart(snapshot: dict[str, Any]) -> dict[str, Any]:
             "start_age": lp["start_age"],
             "stem": gz[0],
             "branch": gz[1],
-            # 运神:大运天干对日主的十神,确定性查表(2026-11-07 借鉴项①,
-            # 修「LLM 自推十神」概率翻车面;表已上移 pillars.SHISHEN_GAN)
+            # 运神:大运天干对日主的十神,确定性查表(不让 LLM 自推——有概率翻车)
             "ten_god": ten_god(day_gan, gz[0]),
         })
 
@@ -166,17 +165,14 @@ def build_v1_chart(snapshot: dict[str, Any]) -> dict[str, Any]:
             "start_age": start_age,
             "stem": gz[0],
             "branch": gz[1],
-            # 当前大运运神,确定性查表(旧注释「后端没现成工具算 gan-vs-gan
-            # 十神,留 None 让 LLM 自推」已过时:pillars.SHISHEN_GAN 即是表,
-            # 且 LLM 自推有概率翻车前科,见 prompts.py 证据纪律注释)
+            # 当前大运运神,确定性查表(同 luck_pillars.ten_god)
             "ten_god": ten_god(day_gan, gz[0]),
         }
 
     # ----- current_year(字符串 "丙午" → stem "丙" + branch "午") -----
-    # models/bazi.py:186 声明 current_year_pillar: str | None,引擎当前实现
-    # 总是返回非 None 字符串,但 model 类型允许 None(防御性)。None 时显式
-    # 抛 ValueError,而非 len(None) → TypeError(违反 build_v1_chart docstring
-    # 承诺的 ValueError 契约)
+    # models/bazi.py 的 BaziCalculateResponse.current_year_pillar 声明 str | None,引擎当前
+    # 实现总是返回非 None 字符串,但 model 类型允许 None(防御性)。None 时显式抛
+    # ValueError,而非 len(None) → TypeError(守住本函数 docstring 承诺的 ValueError 契约)
     cyp_str = snapshot["current_year_pillar"]
     if cyp_str is None:
         raise ValueError(
@@ -206,11 +202,10 @@ def build_v1_chart(snapshot: dict[str, Any]) -> dict[str, Any]:
         "luck_pillars": luck_pillars_v1,
         "current_luck": current_luck,
         "current_year": current_year,
-        # 四柱地支关系清单(2026-11-07 借鉴项②:三合局/三会方/六合/六冲/
-        # 相害/三刑+自刑,成化不判定——引擎有数据 deep 链没接的缺口补上)
+        # 四柱地支关系清单(三合局/三会方/六合/六冲/相害/三刑+自刑,成化不判定)
         "branch_relations": analyze_natal_branch_relations(pillars_dict),
-        # 喜用口径分层明细(2026-11-07 借鉴项③:扶抑/调候分列+闭集理由,
-        # 纯暴露不改规则;从格/时辰未知 → None,模板诚实降级条款接管)
+        # 喜用口径分层明细(扶抑/调候分列+闭集理由,纯暴露不改规则;
+        # 从格/时辰未知 → None,模板诚实降级条款接管)
         "xiji_detail": _xiji_detail_for_chart(
             pillars_dict, strength_label,
             list(snapshot["useful_god_candidates"])),
@@ -237,29 +232,27 @@ def lookup_current_luck_start_age(
     return None
 
 
-# ---------- v1 chart 运神注入(2026-11-07 借鉴项①,方案 B 后端注入)----------
+# ---------- v1 chart 运神注入(后端渲染前注入,不进 chart 镜像)----------
 
 def enrich_v1_chart_ten_gods(chart_json: str) -> str:
     """为 v1 chart 注入大运运神十神(luck_pillars / current_luck / current_year)。
 
-    背景:大运十神不在 token 绑定契约里——客户端 chart 不带该键、镜像不动
-    (动它 = iOS 锁步发版 + 旧 App 重排盘后新 token 与旧 chart 恒不匹配的
-    403 死锁)。渲染前由后端从 chart 自身数据确定性推导注入,所有已装 App
-    立即受益,且客户端永远无法伪造十神标签(安全边界仍是 token 验签,
-    本函数不是闸门)。
+    背景:大运十神不写进 chart 镜像(iOS 侧 chart 镜像不带该键),渲染前由后端从
+    chart 自身数据确定性推导注入——镜像不必为它改版,标签也永远来自服务端计算
+    (安全边界是服务端重算 + hash 对账,本函数不是闸门)。
 
     幂等:build_v1_chart 直出的 chart(已带值)再过本函数是字节级 no-op;
     已有**不等值** ten_god 显式抛 ValueError(该值按契约只可能来自服务端
     build_v1_chart,不等 = 表与 schema 漂移,代码 bug 不静默)。
 
-    脏数据语义(本函数运行在 token 验签**之前**——渲染先于验签是既有次序,
-    未验签 chart 可能含任意内容):
+    脏数据语义(chart 由服务端 build_v1_chart 产出,正常不含任意内容;
+    evalkit / 旧缓存行等旁路输入仍按下列口径防御):
     - chart 非合法 JSON → json.JSONDecodeError 原样上抛;顶层非对象 →
-      原样返回(两者均由调用方 defer-to-gate:zh 由验签 403,en 由
+      原样返回(调用方按渲染失败处理:zh 由 validate/render 报错,en 由
       _translate_chart_json 结构化 500)
-    - day_master 缺失 / stem 非十干 → 整体原样返回,不猜(篡改盘由验签
-      403 统一拒绝;时辰未知盘日主恒在,此分支纯防御)
-    - luck 条目 stem 非十干 → 该条目跳过不填(同上,交验签拒绝)
+    - day_master 缺失 / stem 非十干 → 整体原样返回,不猜(时辰未知盘日主
+      恒在,此分支纯防御)
+    - luck 条目 stem 非十干 → 该条目跳过不填(同上,纯防御)
 
     Returns:
         注入后的 chart JSON 字符串(ensure_ascii=False, indent=2,与
@@ -268,7 +261,7 @@ def enrich_v1_chart_ten_gods(chart_json: str) -> str:
     data = json.loads(chart_json)
     if not isinstance(data, dict):
         # 顶层非对象(如深嵌套数组——test_deeply_nested_chart 同款构造):
-        # 不是 v1 chart 语义,原样放行交 token 验签拒绝(defer-to-gate)
+        # 不是 v1 chart 语义,原样放行交调用方的渲染校验拒绝(defer-to-gate)
         return chart_json
     day_master = data.get("day_master")
     if not isinstance(day_master, dict):
@@ -309,16 +302,16 @@ def enrich_v1_chart_ten_gods(chart_json: str) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 def enrich_v1_chart_branch_relations(chart_json: str) -> str:
-    """为 v1 chart 注入四柱地支关系清单(branch_relations,借鉴项②)。
+    """为 v1 chart 注入四柱地支关系清单(branch_relations)。
 
-    与 enrich_v1_chart_ten_gods 同契约(2026-11-07 借鉴项①②共用注入基建):
-    - 地支关系不在 token 绑定契约里(客户端 chart 不带该键,镜像不动),
-      渲染前由后端从 chart 自身四柱地支确定性推导注入
+    与 enrich_v1_chart_ten_gods 同契约(两者共用注入基建):
+    - 地支关系不在 chart 镜像里(镜像字节不动),渲染前由后端从 chart
+      自身四柱地支确定性推导注入
     - 幂等:build_v1_chart 直出的 chart(已带值)再过本函数是字节级 no-op;
       已有**不等值** branch_relations 显式抛 ValueError(漂移=代码 bug)
     - defer-to-gate:顶层非对象 / pillars 缺失 / 无有效地支 → 原样返回,
       坏 JSON 上抛 json.JSONDecodeError(调用方 translate_context 统一放行
-      交验签/翻译闸门拒绝;脏 zhi 由分析器内部跳过)
+      交调用方的渲染校验/翻译闸门拒绝;脏 zhi 由分析器内部跳过)
 
     空关系盘(四柱无任何合冲刑害)注入空清单+注记——「无」也是事实,
       与「缺」(整键缺失)区分,对齐数据口径声明哲学。
@@ -342,7 +335,7 @@ def enrich_v1_chart_branch_relations(chart_json: str) -> str:
     data["branch_relations"] = expected
     return json.dumps(data, ensure_ascii=False, indent=2)
 
-# ---------- v1 chart 喜用口径分层注入(2026-11-07 借鉴项③)----------
+# ---------- v1 chart 喜用口径分层注入 ----------
 
 def _xiji_detail_for_chart(
     pillars_dict: dict[str, Any],
@@ -354,7 +347,7 @@ def _xiji_detail_for_chart(
     用引擎同一函数(compute_xiji + xiji_detail)从 chart 四柱重算——与
     calculate 时同代码路径,单部署内恒一致。两类降级(返回 None,不 raise):
     - 脏数据(字段缺失/未知干支/pydantic 校验失败):defer-to-gate,
-      篡改盘由 token 验签拒绝(注入不是安全边界)
+      服务端重算 + hash 对账把关(注入不是安全边界)
     - 重算与 chart 期望不一致(strength label / favorable 列表):引擎
       规则跨部署升级后老 chart 的前向兼容降级——老盘按旧口径渲染照常,
       warning 可观测(这是运维状态不是 bug,不 500 不 403)
@@ -370,7 +363,7 @@ def _xiji_detail_for_chart(
         )
         result = compute_xiji(pillars, compute_element_balance(pillars))
     except (ValueError, ValidationError, KeyError, TypeError) as e:
-        logger.debug("xiji_detail 跳过(chart 数据脏,交验签拒绝):%r", e)
+        logger.debug("xiji_detail 跳过(chart 数据脏,下游校验拒绝):%r", e)
         return None
     detail = xiji_detail(result, pillars)
     if detail is None:
@@ -388,12 +381,12 @@ def _xiji_detail_for_chart(
 
 
 def enrich_v1_chart_xiji_detail(chart_json: str) -> str:
-    """为 v1 chart 注入喜用口径分层明细(xiji_detail,借鉴项③)。
+    """为 v1 chart 注入喜用口径分层明细(xiji_detail)。
 
     与前两个注入器同契约(幂等/漂移 raise/defer-to-gate);差异点:
     引擎重算与 chart 期望不一致时**降级跳过**而非失败(前向兼容,
     见 _xiji_detail_for_chart)。useful_god_candidates 形状不动
-    (token 契约 + 老 App [String] 解码依赖),分层走新键。
+    (镜像字节契约 + 老 App [String] 解码依赖),分层走新键。
     """
     data = json.loads(chart_json)
     if not isinstance(data, dict):

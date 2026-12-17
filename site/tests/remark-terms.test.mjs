@@ -13,7 +13,11 @@ const terms = JSON.parse(
 );
 
 const processor = (opts = {}) =>
-  unified().use(remarkParse).use(remarkTermLinks, { terms, defs: { 比肩: "The stem equal to the Day Master." }, ...opts });
+  unified().use(remarkParse).use(remarkTermLinks, {
+    terms,
+    defs: { 比肩: { en: "The stem equal to the Day Master." } },
+    ...opts,
+  });
 
 async function transform(md, { path = "/proj/src/content/guides/en/some-guide.md", frontmatter = {} } = {}) {
   const vfile = new VFile({ value: md, path, data: { astro: { frontmatter } } });
@@ -91,7 +95,7 @@ test("selfTermKeys 也能屏蔽", async () => {
   assert.equal(termLinks(tree).length, 0);
 });
 
-test("data-zh / data-title / data-def 齐全;缺 def 时不带 data-def", async () => {
+test("en 页 data-zh / data-title / data-def 齐全;缺 def 时不带 data-def", async () => {
   const body = "The Companion is here.";
   const withDef = termLinks(await transform(body))[0];
   assert.equal(withDef.data.hProperties["data-zh"], "比肩");
@@ -102,6 +106,77 @@ test("data-zh / data-title / data-def 齐全;缺 def 时不带 data-def", async 
   const vfile = new VFile({ value: body, path: "/p/src/content/guides/en/x.md" });
   const noDef = termLinks(await noDefs.run(noDefs.parse(vfile), vfile))[0];
   assert.equal(noDef.data.hProperties["data-def"], undefined);
+});
+
+test("zh-hant 页 data-zh 取繁体、无 data-title、data-def 取 zhHant", async () => {
+  const body = "七殺在命盤裡出現。";
+  const hant = unified().use(remarkParse).use(remarkTermLinks, {
+    terms,
+    defs: { 七杀: { en: "Seven Killings — en def.", zhHant: "七殺——與日主同極性相剋之星,常讀作壓力與決斷。" } },
+  });
+  const vfile = new VFile({
+    value: body,
+    path: "/p/src/content/ten-gods/zh-hant/seven-killings-self.md",
+    data: { astro: { frontmatter: { lang: "zh-hant" } } },
+  });
+  const links = termLinks(await hant.run(hant.parse(vfile), vfile));
+  assert.equal(links.length, 1);
+  const p = links[0].data.hProperties;
+  assert.equal(p["data-zh"], "七殺", "data-zh 是 terms.json 的繁体字头,不是简体组键");
+  assert.equal(p["data-title"], undefined, "zh-hant 卡不输出标题,卡头只显示字头一次");
+  assert.equal(p["data-def"], "七殺——與日主同極性相剋之星,常讀作壓力與決斷。");
+});
+
+test("zh-hant 页 zhHant 缺省 → 无 data-def,任何属性不出现英文", async () => {
+  const body = "偏印在命盤裡出現。";
+  const hant = unified().use(remarkParse).use(remarkTermLinks, { terms, defs: {} });
+  const vfile = new VFile({
+    value: body,
+    path: "/p/src/content/guides/zh-hant/x.md",
+    data: { astro: { frontmatter: { lang: "zh-hant" } } },
+  });
+  const links = termLinks(await hant.run(hant.parse(vfile), vfile));
+  assert.equal(links.length, 1);
+  const p = links[0].data.hProperties;
+  assert.equal(p["data-def"], undefined, "zhHant 缺省 = 不带 data-def(卡不弹)");
+  assert.equal(p["data-title"], undefined);
+  assert.doesNotMatch(
+    (p["data-zh"] ?? "") + (p["data-title"] ?? "") + (p["data-def"] ?? ""),
+    /[A-Za-z]/,
+    "释义卡三属性(zh/title/def)不得回落英文",
+  );
+});
+
+test("term-defs 结构不符:值为字符串或缺 en → 抛错并点名该键", () => {
+  assert.throws(
+    () => remarkTermLinks({ terms, defs: { 比肩: "旧版字符串结构" } }),
+    /比肩/,
+    "旧版「键 → 字符串」必须抛错(静默当无释义会让 en 卡集体消失)",
+  );
+  assert.throws(
+    () => remarkTermLinks({ terms, defs: { 劫财: { zhHant: "劫財——…" } } }),
+    /劫财/,
+    "缺 en 一律抛错",
+  );
+  assert.throws(
+    () => remarkTermLinks({ terms, defs: { 正印: { en: "ok", zhHant: "" } } }),
+    /正印/,
+    "空串 zhHant 与缺省不同:缺省=不弹卡,空串是数据事故",
+  );
+});
+
+test("term-defs 孤儿键:不是 terms.json 任何组的组键 → 抛错并点名", () => {
+  assert.throws(
+    // 繁体「七殺」对组键「七杀」——拼错键渲染时永远 miss,卡片静默消失
+    () => remarkTermLinks({ terms, defs: { 七殺: { en: "typo key" } } }),
+    /七殺/,
+    "拼错的键必须构建期抛错",
+  );
+  // 非链接组(地支不参与自动内链)的合法组键不算孤儿,不得误伤
+  assert.doesNotThrow(
+    () => remarkTermLinks({ terms, defs: { 子: { en: "Zi — the first branch." } } }),
+    "任何组的合法组键都允许(def 挂在不链接的组上只是不渲染,不是数据事故)",
+  );
 });
 
 test("英文整词边界:companionship 不链", async () => {

@@ -71,9 +71,7 @@ final class CompatibilityDTOTests: XCTestCase {
             personBHash: "beta",
             chartPayloadA: payloadA,
             chartPayloadB: payloadB,
-            context: "general",
-            contextTokenA: "token-a",
-            contextTokenB: "token-b"
+            context: "general"
         )
         let data = try APICoder.encoder.encode(req)
         let decoded = try APICoder.decoder.decode(CompatibilityRequest.self, from: data)
@@ -99,8 +97,7 @@ final class CompatibilityDTOTests: XCTestCase {
             personAHash: "alpha",
             personB: personB,
             chartPayloadA: payloadA,
-            context: "business",
-            contextTokenA: "token-a"
+            context: "business"
         )
         let data = try APICoder.encoder.encode(req)
         let decoded = try APICoder.decoder.decode(CompatibilityRequest.self, from: data)

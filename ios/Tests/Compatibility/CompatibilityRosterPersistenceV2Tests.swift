@@ -96,6 +96,7 @@ final class CompatibilityRosterPersistenceV2Tests: XCTestCase {
             contentHash: hash,
             trueSolarTime: nil,
             trueSolarOffsetMinutes: 0,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(
                 year: pillar, month: pillar,
                 day: pillar,
@@ -482,5 +483,34 @@ final class CompatibilityRosterPersistenceV2Tests: XCTestCase {
         _ = try vm.addTempToRoster()
         XCTAssertEqual(CompatibilityRosterPersistence.loadV2()?.entries.count, 3,
                        "恢复后加人正常落盘")
+    }
+
+    // MARK: - TASK-36.3 埋点:partner_added(hour_known: true)
+
+    func testTASK36_新录入对方记一次partner_added_被拒的重复不记() throws {
+        var captured: [(name: String, params: [String: String])] = []
+        Analytics.replaceSinkForTesting { name, params in
+            captured.append((name, params))
+        }
+        defer { Analytics.resetSinkForTesting() }
+
+        let chartA = try insertChart(hash: "t36_a")
+        vm.archivedCharts = [chartA]
+        vm.tempBirthDate = Date(timeIntervalSince1970: 638_000_000)
+        vm.tempPlace = .city(Self.makePlace(displayName: "北京"))
+        vm.tempGender = "female"
+        vm.tempAlias = "小王"
+        _ = try vm.addTempToRoster()
+        // 同一人再录一次:去重守卫抛错,不算一次加入
+        XCTAssertThrowsError(try vm.addTempToRoster())
+        // 换个称呼再录一次:算第二次加入
+        vm.tempAlias = "Lisa"
+        XCTAssertNoThrow(try vm.addTempToRoster())
+
+        XCTAssertEqual(captured.count, 2, "两次成功录入各记一次,被拒的不记,实际 \(captured)")
+        for event in captured {
+            XCTAssertEqual(event.name, "partner_added")
+            XCTAssertEqual(event.params, ["hour_known": "true"])
+        }
     }
 }

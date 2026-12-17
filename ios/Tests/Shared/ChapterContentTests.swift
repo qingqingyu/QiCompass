@@ -944,12 +944,20 @@ final class ChapterContentTests: XCTestCase {
         guard case .section("我的十神主线是什么?", let mainChildren) = content.nodes[0] else {
             return XCTFail("首节点应为「我的十神主线是什么?」，实际:\(content.nodes[0])")
         }
-        guard case .headline(let mainHeadline)? = mainChildren.first,
-              case .lead(let mainBody)? = mainChildren.dropFirst().first else {
-            return XCTFail("主线应为 结论句→展开 两层，实际:\(mainChildren)")
+        // 2026-11-28 排版改版:结论句 → 十神分层格 → 展开(分层不再进据 fold)
+        guard mainChildren.count == 3,
+              case .headline(let mainHeadline) = mainChildren[0],
+              case .layers(let layers) = mainChildren[1],
+              case .lead(let mainBody) = mainChildren[2] else {
+            return XCTFail("主线应为 结论句→分层格→展开 三层，实际:\(mainChildren)")
         }
         XCTAssertTrue(mainHeadline.contains("压力推着你走"))
         XCTAssertTrue(mainBody.contains("七杀"))
+        XCTAssertEqual(layers, [
+            ChapterLayer(role: "主导", names: ["七杀", "劫财"], termKeys: ["七杀", "劫财"], tied: true),
+            ChapterLayer(role: "次要", names: ["正印"], termKeys: ["正印"], tied: false),
+            ChapterLayer(role: "潜伏", names: ["伤官", "偏财"], termKeys: ["伤官", "偏财"], tied: false),
+        ])
 
         guard case .section("哪两个十神形成核心循环结构?", let loopChildren) = content.nodes[1] else {
             return XCTFail("次节点应为「哪两个十神形成核心循环结构?」")
@@ -992,19 +1000,18 @@ final class ChapterContentTests: XCTestCase {
         XCTAssertTrue(capHeadline.contains("最强在"))
         XCTAssertTrue(capText.contains("烂摊子"))
 
-        // 据 fold 固定序:分层 → 起止 → 驱动 → 各节 evidence
+        // 据 fold 固定序:起止 → 驱动 → 各节 evidence(分层已上移为分层格,
+        // 据里不再重复)
         guard case .evidenceFold(let notes) = content.nodes[4] else {
             return XCTFail("末节点应为据折叠，实际:\(content.nodes[4])")
         }
-        XCTAssertEqual(notes.count, 6)
-        XCTAssertEqual(notes[0].label, "主线")
-        XCTAssertEqual(notes[0].text, "主导 七杀、劫财(并列最重) · 次要 正印 · 潜伏 伤官、偏财")
-        XCTAssertEqual(notes[1].label, "核心循环")
-        XCTAssertEqual(notes[1].text, "起点 七杀　终点 正印")
-        XCTAssertEqual(notes[2].label, "驱动")
-        XCTAssertEqual(notes[3].label, "主线", "evidence 段开始")
-        XCTAssertEqual(notes[4].label, "核心循环")
-        XCTAssertEqual(notes[5].label, "能力来源")
+        XCTAssertEqual(notes.count, 5)
+        XCTAssertEqual(notes[0].label, "核心循环")
+        XCTAssertEqual(notes[0].text, "起点 七杀　终点 正印")
+        XCTAssertEqual(notes[1].label, "驱动")
+        XCTAssertEqual(notes[2].label, "主线", "evidence 段开始")
+        XCTAssertEqual(notes[3].label, "核心循环")
+        XCTAssertEqual(notes[4].label, "能力来源")
     }
 
     func test_m0_v9FingerprintHidden() {
@@ -1054,8 +1061,8 @@ final class ChapterContentTests: XCTestCase {
         XCTAssertTrue(notes.contains { $0.text.contains("起点 七杀") })
     }
 
-    func test_m0_v9PartialLayersKeptInFoldLine() {
-        // 分层行:缺的层跳过,不写「主导 —」占位
+    func test_m0_v9PartialLayersSkipMissingColumn() {
+        // 分层格:缺的层跳过,不出「主导 —」空栏
         let json = """
         {
           "main_axis": { "headline": "机会推着你走。", "secondary": "食神", "latent": "比肩" },
@@ -1063,10 +1070,66 @@ final class ChapterContentTests: XCTestCase {
         }
         """
         guard let content = ChapterContent.parse(json, for: .m0),
-              case .evidenceFold(let notes)? = content.nodes.last else {
-            return XCTFail("应解析出据折叠")
+              case .section(_, let mainChildren)? = content.nodes.first,
+              case .layers(let layers)? = mainChildren.dropFirst().first else {
+            return XCTFail("应解析出分层格")
         }
-        XCTAssertEqual(notes.first?.text, "次要 食神 · 潜伏 比肩", "缺 dominant 不占位")
+        XCTAssertEqual(layers.map(\.role), ["次要", "潜伏"], "缺 dominant 不占位")
+        XCTAssertFalse(content.nodes.contains {
+            if case .evidenceFold = $0 { return true }
+            return false
+        }, "分层已成格且无其他据 → 不出空据折叠")
+    }
+
+    func test_m0_v9NonNameLayersFallBackToFoldLine() {
+        // 老缓存/违约:分层值是长句(非纯十神名)→ 不成格,照旧进据 fold 首行
+        // fixture 须含 core_loop:m0Nodes 入口 guard 要求 main_axis 与
+        // core_loop 都是对象才走特化路径(60f3a2e 写此用例时漏了,
+        // 缺它整条特化路径被 guard 拒绝、走通用渲染,断言必挂)。
+        // 真实契约(main_axis/core_loop 均为 REQUIRED)本就两者齐出。
+        let json = """
+        {
+          "main_axis": {
+            "headline": "压力推着你走。",
+            "body": "主导是七杀。",
+            "dominant": "七杀，权重最高，月干透出",
+            "secondary": "正印"
+          },
+          "core_loop": {
+            "headline": "看见 → 做出 → 再看。"
+          }
+        }
+        """
+        guard let content = ChapterContent.parse(json, for: .m0),
+              case .section(_, let mainChildren)? = content.nodes.first,
+              case .evidenceFold(let notes)? = content.nodes.last else {
+            return XCTFail("应解析出主线节 + 据折叠")
+        }
+        XCTAssertFalse(mainChildren.contains {
+            if case .layers = $0 { return true }
+            return false
+        }, "任一层不识别 → 整组不成格(不半格半句)")
+        XCTAssertEqual(notes.first?.text, "主导 七杀，权重最高，月干透出 · 次要 正印")
+    }
+
+    func test_parseLayer_tieMarkersAndLanguages() {
+        XCTAssertEqual(
+            ChapterContent.parseLayer(role: "主导", raw: "七杀、正官（并列最重）"),
+            ChapterLayer(role: "主导", names: ["七杀", "正官"], termKeys: ["七杀", "正官"], tied: true))
+        XCTAssertEqual(
+            ChapterContent.parseLayer(role: "主導", raw: "七殺、劫財（並列最重）"),
+            ChapterLayer(role: "主導", names: ["七殺", "劫財"], termKeys: ["七杀", "劫财"], tied: true),
+            "zh-hant 写法识别并映射到稳定 id")
+        XCTAssertEqual(
+            ChapterContent.parseLayer(role: "Dominant", raw: "Seven Killings, Rob Wealth (jointly heaviest)"),
+            ChapterLayer(role: "Dominant", names: ["Seven Killings", "Rob Wealth"],
+                         termKeys: ["七杀", "劫财"], tied: true),
+            "en 写法识别(大小写不敏感)")
+        XCTAssertEqual(
+            ChapterContent.parseLayer(role: "潜伏", raw: " 正财 "),
+            ChapterLayer(role: "潜伏", names: ["正财"], termKeys: ["正财"], tied: false))
+        XCTAssertNil(ChapterContent.parseLayer(role: "主导", raw: "七杀为主"), "非十神名 → nil")
+        XCTAssertNil(ChapterContent.parseLayer(role: "主导", raw: "（并列最重）"), "只有括注 → nil")
     }
 
     func test_m0_v9ExtraKeysNotSilentlyDropped() {
@@ -1115,6 +1178,77 @@ final class ChapterContentTests: XCTestCase {
         XCTAssertFalse(paragraphs.contains { $0.hasPrefix("　　") },
                        "不得出现全角空格首行缩进前缀")
         XCTAssertEqual(ChapterContent.leadParagraphs("  \n\n \n\t"), [])
+    }
+
+    // MARK: - TASK-38.8 空白结论句
+
+    /// 递归收集所有 `.headline` 节点的文字与所有 `.lead` 文字。
+    private func headlinesAndLeads(_ nodes: [ChapterNode]) -> (headlines: [String], leads: [String]) {
+        var headlines: [String] = []
+        var leads: [String] = []
+        func walk(_ list: [ChapterNode]) {
+            for node in list {
+                switch node {
+                case .headline(let text): headlines.append(text)
+                case .lead(let text): leads.append(text)
+                case .section(_, let children): walk(children)
+                default: break
+                }
+            }
+        }
+        walk(nodes)
+        return (headlines, leads)
+    }
+
+    func test_m0_v9BlankMainHeadlineMakesNoHeadlineNode_openingHeadlineNil() {
+        // TASK-38.8:main_axis.headline 是 "  " → 不生成 .headline 节点(否则付费墙上
+        // 是「你的主线:」后面空着,阅读页渲染一个空的大字结论);有 headline 键仍走 v9
+        let json = """
+        {
+          "main_axis": { "headline": "  ", "dominant": "七杀", "secondary": "正印",
+            "latent": "伤官", "body": "展开段。" },
+          "core_loop": { "headline": "扛压 → 沉淀。", "from": "七杀", "to": "正印", "flow": "流。" }
+        }
+        """
+        guard let content = ChapterContent.parse(json, for: .m0) else {
+            return XCTFail("有 headline 键的 v9 形态应特化解析成功")
+        }
+        XCTAssertNil(content.openingHeadline, "空白结论句 → 开篇结论句取不到")
+        guard case .section(_, let mainChildren)? = content.nodes.first else {
+            return XCTFail("首节应是 main_axis,实际 \(content.nodes)")
+        }
+        if case .headline? = mainChildren.first {
+            XCTFail("空白 headline 不得生成 .headline 节点,实际 \(mainChildren)")
+        }
+        // 其余内容不丢:分层格与展开段照常
+        XCTAssertTrue(mainChildren.contains { if case .layers = $0 { return true }; return false },
+                      "分层格照常产出,实际 \(mainChildren)")
+        let collected = headlinesAndLeads(content.nodes)
+        XCTAssertEqual(collected.headlines, ["扛压 → 沉淀。"], "只留下有字的结论句")
+        XCTAssertTrue(collected.leads.contains("展开段。"), "body 不因 headline 空白而丢失")
+    }
+
+    func test_m0_v9BlankHeadlinesEverywhereCreateNoHeadlineNode() {
+        // 四处会生成结论句的键全部空白 → 章内没有 .headline(containsHeadline=false,
+        // 阅读页按无结论句的老口径渲染),各节其余内容照旧
+        let json = """
+        {
+          "main_axis": { "headline": " ", "dominant": "七杀", "body": "主线展开。" },
+          "core_loop": { "headline": "\n", "from": "七杀", "to": "正印", "flow": "流。" },
+          "structure_type": { "name": "\t", "one_line": "一句。" },
+          "capability_source": { "headline": " \n ", "text": "能力展开。" }
+        }
+        """
+        guard let content = ChapterContent.parse(json, for: .m0) else {
+            return XCTFail("有 headline 键的 v9 形态应特化解析成功")
+        }
+        XCTAssertFalse(content.containsHeadline, "四处结论句都空白 → 章内无 .headline")
+        XCTAssertNil(content.openingHeadline)
+        let collected = headlinesAndLeads(content.nodes)
+        XCTAssertTrue(collected.headlines.isEmpty, "实际 \(collected.headlines)")
+        for text in ["主线展开。", "流。", "一句。", "能力展开。"] {
+            XCTAssertTrue(collected.leads.contains(text), "「\(text)」不得丢失")
+        }
     }
 
     func test_containsHeadline_falseForV7Cache_trueForV9() {

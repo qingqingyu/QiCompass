@@ -16,6 +16,11 @@ struct CompatibilityView: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var vm: CompatibilityViewModel?
     @State private var showPaywall = false
+    /// 付费墙的个人化内容(TASK-38.10):`onShowPaywall` 在 `showPaywall = true` **之前**
+    /// 算好存这里,sheet 闭包只读(原先在闭包里现算,父视图每刷新一次就把评估重算
+    /// 一遍并重打日志,而 `PaywallView` 只认第一次的 VM)。nil = 非 detail 态
+    /// (`paywallPersonalLines()` 自己返回 nil),付费墙退回静态预告行。
+    @State private var paywallPersonal: PaywallPersonalLines?
     /// 与 DailyFortuneView 同因:onboarding 覆盖层下 .task 在建盘前就跑过
     /// (0 存档 → .empty 错误引导);onboarding 完成时 flag 翻 true 重查存档(2026-08-16 修)。
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
@@ -59,11 +64,16 @@ struct CompatibilityView: View {
                             // S07:任一方无时辰 → 付费墙拦截态(判据 = 双方存档 payload;
                             // 拦截对正常进不了 detail,此处与 VM 阶段 2 守卫同源防御)
                             hourUnknownGate: vm?.currentDetailHourUnknownGate ?? .hourKnown,
+                            // TASK-35:两人的确定性评估(五行互补结论 / 日主关系方向 /
+                            // 快照里实际的三个年份);拿不到 → 退回静态预告行。
+                            // TASK-38.10:值在 onShowPaywall 里算好,这里只读
+                            personal: paywallPersonal,
                             onPurchaseSuccess: {
-                                // 购买成功 → dismiss + 重新调该对的解读(决策 D4 按对绑定);
+                                // 购买 / 恢复成功 → 立即重新调该对的解读(决策 D4 按对绑定);
                                 // 走引擎规则成门入口(2026-10-07 review):规则重算等待期
-                                // 购买完成时,旧标签不得写进已购正文并落 paid 缓存
-                                showPaywall = false
+                                // 购买完成时,旧标签不得写进已购正文并落 paid 缓存。
+                                // 2026-12-14 付费墙改版 D4:这里不再关 sheet,关闭由
+                                // PaywallView 按账号绑定态自己做(未绑定先提示绑定)
                                 vm?.generateInterpretationAfterPurchase()
                             }
                         )
@@ -81,8 +91,19 @@ struct CompatibilityView: View {
                         // 记 old→new 供 dismiss 后统一处理(refreshAfterAddHour);
                         // 此时 sheet 尚未关,vm(AddHourViewModel)仍持有老盘 hash
                         addHourRemap = (old: vm.snapshot.contentHash, new: response.contentHash)
-                    }
+                    },
+                    // TASK-36.2:补的是对方的盘 → sheet 里出「发消息问 TA」
+                    hourGap: addHourSheetHourGap
                 )
+            }
+            // TASK-32.8:当前盘在别的页面被新盘替换 → 按「自己盘补时辰」同款续接:
+            // 名单 remap,结果壳态下当前对强制重算(旧对子快照已随替换删除)
+            .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { note in
+                if let old = note.userInfo?["old"] as? String, let new = note.userInfo?["new"] as? String {
+                    addHourRemap = (old, new)
+                    addHourTarget = .selfChart
+                }
+                refreshAfterAddHour()
             }
             // P2/P3:换人 sheet(结果壳头部对方牌)。行点击 = 关 sheet + 原地换人;
             // 无时辰行 = 先关本 sheet,dismiss 时再开补时辰 sheet(串行呈现)。
@@ -151,6 +172,22 @@ struct CompatibilityView: View {
 
     // MARK: - S10 补时辰(装配 + 关闭刷新)
 
+    /// 补时辰 sheet 里要不要出「发消息问 TA」(TASK-36.2):目标是对方的盘、且缺的不是
+    /// 自己的时辰才出(判据走 `PairHourGap.resolve`,自己优先)。未开过 sheet → nil。
+    private var addHourSheetHourGap: PairHourGap? {
+        guard let target = addHourTarget, let vm else { return nil }
+        let isPartnerChart: Bool
+        if case .partnerChart = target {
+            isPartnerChart = true
+        } else {
+            isPartnerChart = false
+        }
+        return PairHourGap.resolve(
+            selfHourUnknown: vm.isSelfHourUnknown,
+            partnerHourUnknown: isPartnerChart
+        )
+    }
+
     /// 打开补时辰 sheet(目标 = 参数盘 hash:自己盘或他人盘;装配失败显式 alert)。
     /// 开 sheet 时记录目标盘(`addHourTarget`),dismiss 后据此续接选人(P1-1)。
     @MainActor
@@ -163,7 +200,8 @@ struct CompatibilityView: View {
                 snapshotHash: hash,
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
-                linkStore: env.userSnapshotLinkStore
+                linkStore: env.userSnapshotLinkStore,
+                replacement: env.syncManager
             )
         } catch {
             AppLogger.app.error(
@@ -278,7 +316,12 @@ struct CompatibilityView: View {
                             // STALE_SOURCE 降级链失败后的重试透传豁免,不转嫁配额;
                             // 正常路径 lastAttemptQuotaExempt=false 行为不变
                             onGenerateInterpret: { vm.retryInterpretation() },
-                            onShowPaywall: { showPaywall = true }
+                            // TASK-38.10:先算后开(同一个事务里两次 @State 写入,
+                            // sheet 内容在 body 重算时才求值,读到的已是新值)
+                            onShowPaywall: {
+                                paywallPersonal = vm.paywallPersonalLines()
+                                showPaywall = true
+                            }
                         )
                         // S4 换人动效:内容因对方变化(compatibilityHash 变)重建时
                         // ink-in(opacity 0→1 + blur 7→0);同对 interpretState 变化
@@ -462,7 +505,9 @@ extension CompatibilityView {
                             isRetrying: false,
                             onRetry: {},
                             onAddHour: vm.addHourTargetHash(forBlockedPair: summary)
-                                .map { hash in { openAddHourSheet(hash: hash) } }
+                                .map { hash in { openAddHourSheet(hash: hash) } },
+                            // 缺的是对方的时辰 → 卡上加「发消息问 TA」(TASK-36.2)
+                            isPartnerHourMissing: vm.hourGap(forBlockedPair: summary) == .partnerMissing
                         )
                     } else {
                         PairSummaryCard(

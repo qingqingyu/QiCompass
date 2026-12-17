@@ -27,11 +27,21 @@ from __future__ import annotations
 
 from app.ai.prompts import (
     _StrictFormatDict,
-    BAZI_DEEP_SPECIAL_PATTERN_SUFFIX,
     PROMPT_VERSIONS,
     _load_template,
     render_prompt,
     validate_context,
+)
+
+# bazi_deep_free / bazi_deep_paid 已从 backend 删除(TASK-30.6):模板/校验/
+# 渲染冻结到 legacy_prompts(基线 e760ec6),其余 module 仍走 backend 现役
+from legacy_prompts import (  # noqa: E402
+    FREE as LEGACY_FREE,
+    PAID as LEGACY_PAID,
+    SPECIAL_PATTERN_SUFFIX,
+    TEMPLATES as LEGACY_TEMPLATES,
+    render_legacy,
+    validate_legacy,
 )
 
 # 写作要求块在模板中的起始标记(老模板均以此开头,仅出现一次)
@@ -48,10 +58,11 @@ def _backend_template(module: str) -> str:
     """取 backend 模板原文(与 backend render_prompt 同一加载路径)。
 
     2026-08-22 对齐 main:i18n Slice 1 后模板按 (module, language, version)
-    寻址——daily_fortune 已外置 prompts/zh/*.md,其余 fallback _LEGACY_TEMPLATES。
-    promo 走 _load_template 而非直读注册表,后续 Slice 2/3/4 把
-    bazi_deep / compatibility 迁到 .md 文件时本文件无需再改。
+    寻址。bazi_deep_free/_paid 已从 backend 删除(TASK-30.6),这两个走
+    legacy_prompts 冻结副本;其余现役 module 仍走 backend _load_template。
     """
+    if module in LEGACY_TEMPLATES:
+        return LEGACY_TEMPLATES[module]
     return _load_template(module, "zh", PROMPT_VERSIONS[module])
 
 # length_tier 取值
@@ -251,9 +262,9 @@ DAILY_FORTUNE_PROMO_REQUIREMENTS = """写作要求（长文版，**总 400-600 �
 # v1 链 M0-M7 有自己的篇幅体系(1500-2500 字),不在此列)
 # `*_reality` 后缀 = promo 本地变体(表单带额外输入时用;HEADER/校验取去后缀的 base module)
 PROMO_REQUIREMENTS: dict[str, str] = {
-    "bazi_deep_free": BAZI_DEEP_FREE_PROMO_REQUIREMENTS,
-    "bazi_deep_paid": BAZI_DEEP_PAID_PROMO_REQUIREMENTS,
-    "bazi_deep_paid_reality": BAZI_DEEP_PAID_REALITY_PROMO_REQUIREMENTS,
+    LEGACY_FREE: BAZI_DEEP_FREE_PROMO_REQUIREMENTS,
+    LEGACY_PAID: BAZI_DEEP_PAID_PROMO_REQUIREMENTS,
+    f"{LEGACY_PAID}_reality": BAZI_DEEP_PAID_REALITY_PROMO_REQUIREMENTS,
     "compatibility_free": COMPATIBILITY_FREE_PROMO_REQUIREMENTS,
     "compatibility_paid": COMPATIBILITY_PAID_PROMO_REQUIREMENTS,
     "daily_fortune": DAILY_FORTUNE_PROMO_REQUIREMENTS,
@@ -284,6 +295,8 @@ def render_prompt_with_length(
         )
     base_module = module.removesuffix("_reality")
     if length_tier == LENGTH_TIER_APP:
+        if base_module in LEGACY_TEMPLATES:
+            return render_legacy(base_module, context)
         return render_prompt(base_module, context)
     if length_tier != LENGTH_TIER_PROMO:
         raise ValueError(
@@ -310,13 +323,17 @@ def render_prompt_with_length(
     promo_template = header + PROMO_REQUIREMENTS[module]
 
     # 与 backend render_prompt 同一套校验(base module 的必填字段)+ 渲染路径
-    validate_context(base_module, context)
+    if base_module in LEGACY_TEMPLATES:
+        validate_legacy(base_module, context)
+    else:
+        validate_context(base_module, context)
     rendered = promo_template.format_map(_StrictFormatDict(context))
 
-    # 从格诚实降级(与 backend render_prompt 的 bazi_deep 系列行为对齐)
-    if (base_module in ("bazi_deep", "bazi_deep_free", "bazi_deep_paid")
+    # 从格诚实降级(与基线 backend render_prompt 的 bazi_deep 系列行为对齐;
+    # 后缀冻结于 legacy_prompts——实测与基线常量 byte-identical)
+    if (base_module in LEGACY_TEMPLATES
             and context.get("day_master_strength") == "special_pattern"):
-        rendered += BAZI_DEEP_SPECIAL_PATTERN_SUFFIX
+        rendered += SPECIAL_PATTERN_SUFFIX
 
     return rendered
 
@@ -360,7 +377,7 @@ def render_chart_qa_prompt(context: dict, question: str) -> str:
     q = question.strip()
     if not q:
         raise ValueError("question 不能为空(空问题的回答没有价值,拒绝生成)")
-    template = _backend_template("bazi_deep_paid")
+    template = _backend_template(LEGACY_PAID)
     if template.count(_REQUIREMENTS_MARKER) != 1:
         # 与 render_prompt_with_length 同一收紧口径:锚点早现/重复 → split 取
         # 首次出现会切出残缺 HEADER,显式报错不静默劣化
@@ -370,7 +387,7 @@ def render_chart_qa_prompt(context: dict, question: str) -> str:
             "promo 换块机制失效,需同步检查 promo_prompts.py"
         )
     header = template.split(_REQUIREMENTS_MARKER, 1)[0]
-    validate_context("bazi_deep_paid", context)
+    validate_legacy(LEGACY_PAID, context)
     ctx = dict(context)
     ctx["question"] = q
     return (header + _CHART_QA_REQUIREMENTS).format_map(_StrictFormatDict(ctx))

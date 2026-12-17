@@ -16,9 +16,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
-from ..core.tz_resolution import validate_timezone
+from ..core.content_hash import require_whole_minute
+from ..core.tz_resolution import validate_timezone, validate_utc_offset_seconds
 from .bazi import BaziCalculateResponse, CalcRuleSnapshot
 from .daily_fortune import ChartPayload
 
@@ -56,7 +57,8 @@ class PersonBInput(BaseModel):
 
     birth_datetime: datetime = Field(
         ..., description="出生钟面时间(ISO 8601, naive 无 offset), "
-                         "例 1990-03-15T14:30:00;时区由 timezone 字段解释")
+                         "例 1990-03-15T14:30:00;时区由 timezone 字段解释;"
+                         "秒与微秒必须为 0(B 盘总是时辰已知,否则 422)")
     timezone: str = Field(
         ..., description="出生地 IANA 时区名, 例 Asia/Shanghai")
     gender: Literal["male", "female"]
@@ -70,14 +72,19 @@ class PersonBInput(BaseModel):
         None, description="GeoNames ID, 仅日志/诊断")
     zi_hour_rule: Literal["zi_next_day"] = Field(
         "zi_next_day", description="MVP 固定 zi_next_day, 内部 setSect(1)")
+    # 与 BaziCalculateRequest.utc_offset_seconds 同义(D2):B 盘存档后回传排盘响应里的偏移
+    utc_offset_seconds: StrictInt | None = Field(
+        None, description="B 盘出生时刻的 UTC 偏移(秒);首次排盘不传")
 
     @field_validator("birth_datetime")
     @classmethod
-    def must_be_naive(cls, v: datetime) -> datetime:
+    def must_be_naive_and_whole_minute(cls, v: datetime) -> datetime:
         if v.tzinfo is not None or v.utcoffset() is not None:
             raise ValueError(
                 "birth_datetime 必须为裸钟面时间(naive, 不带 offset);"
                 "时区走 timezone 字段(S02 契约)")
+        # B 盘总是时辰已知:秒和微秒必须为 0(hash v2 按墙钟分钟算,TASK-32.3 / D1)
+        require_whole_minute(v)
         return v
 
     @field_validator("timezone")
@@ -85,6 +92,11 @@ class PersonBInput(BaseModel):
     def timezone_must_be_iana(cls, v: str) -> str:
         validate_timezone(v)
         return v
+
+    @field_validator("utc_offset_seconds")
+    @classmethod
+    def utc_offset_within_range(cls, v: int | None) -> int | None:
+        return None if v is None else validate_utc_offset_seconds(v)
 
     @field_validator("longitude")
     @classmethod
@@ -117,18 +129,6 @@ class CompatibilityRequest(BaseModel):
     chart_payload_b: ChartPayload | None = Field(
         None, description="模式 A 必填; 模式 B 由后端现排后内部生成")
     context: Context = Field("general", description="合盘语境, 仅参与 hash + AI prompt")
-    # 2026-10-07 P0 收口:chart_payload 与 hash 单向不可逆,服务端无法复算——
-    # 携带排盘端点签发的 payload 族 per-chart token,端点做 token↔hash↔payload
-    # 三方对账后才签发合盘 token(否则「假 payload 换合法签发」循环信任)。
-    context_token_a: str | None = Field(
-        None, max_length=32768,
-        description="A 盘 per-chart token(/api/bazi/calculate 响应 "
-                    "context_tokens.payload);schema 可选,端点显式强制"
-                    "(缺失 → 403,让单测可直接构造本模型)")
-    context_token_b: str | None = Field(
-        None, max_length=32768,
-        description="模式 A: B 盘 per-chart token(模式 B 后端现排, 必须为 null)")
-
     @model_validator(mode="after")
     def person_b_mode_exclusive(self) -> "CompatibilityRequest":
         """person_b 与 person_b_hash 互斥且至少一个（不静默吞）。"""
@@ -146,19 +146,10 @@ class CompatibilityRequest(BaseModel):
 
     @model_validator(mode="after")
     def chart_payload_b_consistency(self) -> "CompatibilityRequest":
-        """模式 A (person_b_hash 给定) 下 chart_payload_b 必填（不静默）。
-
-        context_token_b 的模式约束:模式 A 允许、模式 B 必须为 null
-        (B 由后端现排无 token);「模式 A 必须带 token」不在 schema 层强制
-        (token 存在性由端点 403 把关,单测构造模型不必带)。
-        """
+        """模式 A (person_b_hash 给定) 下 chart_payload_b 必填（不静默）。"""
         if self.person_b_hash is not None and self.chart_payload_b is None:
             raise ValueError(
                 "模式 A (person_b_hash) 下 chart_payload_b 必填")
-        if self.person_b is not None and self.context_token_b is not None:
-            raise ValueError(
-                "模式 B (person_b) 下 context_token_b 必须为 null"
-                "(B 由后端现排, 无 per-chart token)")
         return self
 
 
@@ -219,7 +210,3 @@ class CompatibilityResponse(BaseModel):
             "确定性引擎规则版本(客户端快照据此判断是否须重算; "
             "不参与 compatibility_hash)"
         ))
-    # 2026-10-07 P0 收口:合盘 context 核心字段绑定 token(interpret/translate
-    # 验签;由已对账的 A/B payload token claims + 引擎定性评估派生)
-    context_token: str | None = Field(
-        None, description="compat 族 context_token(客户端存档随请求回传)")

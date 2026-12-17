@@ -665,9 +665,9 @@ enum L10n {
         /// zh: "这一条没能作答，稍后再试。";en: "That one couldn't be answered — try again in a moment."
         static let askReplyFailed = String(localized: "dailyfortune.ask.replyFailed")
 
-        /// 盘面凭证过期气泡(403 CONTEXT_TOKEN_*;自愈路径 = 回今日页下拉刷新)。
-        /// zh: "今天的盘面凭证已过期——请回今日页下拉刷新，再接着问。"
-        static let askReplyContextExpired = String(localized: "dailyfortune.ask.replyContextExpired")
+        /// 命盘信息不完整气泡(存档快照缺出生信息;恢复路径 = 重新排盘)。
+        /// zh: "命盘信息不完整——请重新排盘后再问。"
+        static let askReplyBirthUnavailable = String(localized: "dailyfortune.ask.replyBirthUnavailable")
 
         /// 余额签(问事窄条行内尾部 + 聊天页 header 副题;%ld = 试用+已购合计)。
         /// zh: "剩余 %ld 问";en 带复数变体(one "%ld question left" / other
@@ -935,6 +935,10 @@ enum L10n {
         /// en: "Reminders are off — tap to turn them back on"
         static let addHourSilentNote = String(localized: "profile.addHour.silentNote")
 
+        /// 「修改出生信息」入口行(TASK-32.8;有当前盘时显示)。
+        /// zh: "修改出生信息";en: "Edit birth details"
+        static let editBirthEntry = String(localized: "profile.editBirth.entry")
+
         // -- 重置命盘确认弹窗(D2,2026-11-06 从裸中文迁入)--
 
         /// 重置确认弹窗标题。
@@ -1123,10 +1127,10 @@ enum L10n {
             String(format: ctaFormat, price)
         }
 
-        /// 润金行尾注(消耗型,与「买断制」区隔)。zh: "消耗型 · 用完为止"
-        static let priceNote = String(localized: "paywall.askpack.priceNote")
+        // 「消耗型 · 用完为止」价格行尾注随价格块退役(2026-12-14 付费墙改版 D2),
+        // 消耗型语义由副题「用完为止」与下面的说明行承载。
 
-        /// 说明行:消耗型 + 退款扣回口径(与后端 webhook 行为一致的诚实告知)。
+        /// 说明行(按钮下小字):消耗型 + 退款扣回口径(与后端 webhook 行为一致的诚实告知)。
         /// zh: "次数包为消耗型项目，用完为止;退款按 Apple 政策处理，未用次数将被扣回。"
         static let note = String(localized: "paywall.askpack.note")
     }
@@ -1145,12 +1149,84 @@ enum L10n {
         /// zh: "使用条款";en: "Terms of Use (EULA)"
         static let terms = String(localized: "paywall.legal.terms")
 
-        /// D1-B(2026-11-22 拍板):购买前明示付费内容绑定出生信息——输错
-        /// 更正 = 新命盘 = 重新购买,付费前说清,消灭「没告知就二次扣费」
-        /// 的愤怒点(竞品「一点点抠钱」差评对症)。仅命盘绑定型付费墙消费
-        /// (问事次数包不绑命盘,不用)。
-        /// zh: "付费内容绑定这组出生信息,更正出生信息需重新购买"
+        /// 按钮下小字:买断 + 改绑承诺。原 D1-B(2026-11-22)「更正出生信息需
+        /// 重新购买」已被 TASK-32 改绑规则(2026-12-13,MONETIZATION.md §修改出生
+        /// 信息)推翻——每笔购买可免费改绑到更正后的命盘一次;2026-12-14 付费墙
+        /// 改版 P0 改成正面说法,从按钮上方移到按钮下方。不写时限,不逐项列不能
+        /// 转的情形(新盘时辰未知 / 已退款 / 合盘对方存档不在),由改绑确认框说明。
+        /// 仅命盘绑定型付费墙消费(问事次数包不绑命盘,不用)。
+        /// zh: "一次买断，不含订阅 · 出生信息填错可免费更正一次"
         static let bindingNotice = String(localized: "paywall.binding.notice")
+    }
+
+    // MARK: - 付费墙购买成功 / 恢复没找到(2026-12-14 付费墙改版 D4)
+
+    /// 登录移出付费墙后的两处绑定入口文案(消费方 PaywallView)。
+    /// 模块相关的标题与绑定理由在 `PaywallModule.unlockedTitle` / `bindingPitch`。
+    enum PaywallUnlocked {
+        /// 绑定完成后的确认行。zh: "已绑定，换手机登录同一账号即可找回"
+        static let bound = String(localized: "paywall.unlocked.bound")
+
+        /// 未绑定时的离开入口(不绑也能读)。zh: "先去读";en: "Start reading"
+        static let readFirst = String(localized: "paywall.unlocked.readFirst")
+
+        /// 绑定完成后的离开入口。zh: "去读";en: "Start reading"
+        static let read = String(localized: "paywall.unlocked.read")
+
+        /// 恢复购买没找到且未绑定账号:匿名购买换机 / 重装后只能靠账号取回。
+        /// zh: "这台设备上没有找到购买。在别的设备用账号买过？登录同一账号即可取回"
+        static let signInToRecover = String(localized: "paywall.restore.signInToRecover")
+    }
+
+    // MARK: - 付费墙个人化内容(TASK-35,付费墙改版 D1)
+
+    /// 主线桥接与每章「据」行的文案(消费方 `PaywallPersonalLines`)。
+    /// 「交付」行除壹 / 肆 的新句外沿用 `PaywallModule.chapterTeasers`。
+    /// 格式串的 `%@` 一律是**已是用户语言**的内容(模块文本、BaziTerms / BaziTermNotes
+    /// 的显示词、DayMasterRelationPhrase 的方向短语),这里不再做语言判断。
+    enum PaywallPersonal {
+        /// 桥接:M0 结论句。zh: "你的主线：%@";en: "Your through-line: %@"
+        static let bridgeHeadline = String(localized: "paywall.personal.bridge.headline")
+
+        /// 桥接小字。zh: "后面陆章都接着这条主线写";en: "The next six chapters build on it"
+        static let bridgeNote = String(localized: "paywall.personal.bridge.note")
+
+        /// 命盘事实:日主 · 旺衰 · 喜用(en 用 App 现有的「Favored」标签)。
+        static let bridgeFacts = String(localized: "paywall.personal.bridge.facts")
+
+        /// 命盘事实只写两段:从格(喜忌为空)写「日主 · 格局词」,不写「喜」;
+        /// 喜用为空的其它情形写「日主 · 旺衰」。
+        static let bridgeFactsTwoParts = String(localized: "paywall.personal.bridge.facts.twoParts")
+
+        /// 壹 据:M1 天赋与防御各自第一项的名字。
+        static let basisTalentDefense = String(localized: "paywall.personal.basis.talentDefense")
+
+        /// 贰 据:M0 主导十神(「名字 · 短释」)。
+        static let basisDominant = String(localized: "paywall.personal.basis.dominant")
+
+        /// 叁 据:静态,M4 会先问的两件事。
+        static let basisAskHealth = String(localized: "paywall.personal.basis.askHealth")
+
+        /// 肆 据:静态,M5 会先问的两件事。
+        static let basisAskWealth = String(localized: "paywall.personal.basis.askWealth")
+
+        /// 伍 据:M0 核心循环的起止十神。
+        static let basisCoreLoop = String(localized: "paywall.personal.basis.coreLoop")
+
+        /// 壹 交付(新句)。zh: "同一套结构，用好和用坏的两种样子"
+        static let deliveryHighLow = String(localized: "paywall.personal.delivery.highLow")
+
+        /// 肆 交付(新句)。zh: "稳健 / 平衡 / 进取三套做法"
+        static let deliveryWealth = String(localized: "paywall.personal.delivery.wealth")
+
+        /// 合盘 壹 据:五行互补的结论值。
+        static let compatBasisFiveElements = String(localized: "paywall.personal.compat.basis.fiveElements")
+
+        /// 合盘 贰 据:日主关系方向短语。
+        static let compatBasisRelation = String(localized: "paywall.personal.compat.basis.relation")
+
+        /// 合盘 肆 据:快照里的三个年份(起止两年,%lld)。
+        static let compatBasisYears = String(localized: "paywall.personal.compat.basis.years")
     }
 
     // MARK: - 付费墙时辰未知拦截态(S07,iOS 一期临时态)
@@ -1405,6 +1481,56 @@ enum L10n {
         /// zh: "点右上「选择对方」，挑一位开始合盘"
         /// en: "Tap \"Choose a partner\" at the top right to pick someone"
         static let p6Hint = String(localized: "hepan.partner.p6.hint")
+    }
+
+    // MARK: - 合盘分享卡(TASK-36.1,2026-12-14 情人节 D4)
+
+    /// 合盘分享卡文案(入口 chip / 预览 sheet / 卡面)。卡面文字全部经
+    /// `PairShareCardContent` 产出,这里只放词条常量。
+    /// 文案红线见 `docs/情人节合盘-plan.md` §5:不打分、不预设关系与性别(用 TA)、不造紧迫感。
+    enum PairCard {
+        /// TASK-36.2「发消息问 TA」:要发出的消息(不带链接——收消息的人不需要装 App,
+        /// 上架前也没有 App Store 链接)。
+        /// zh: "我在用观命看我们俩的合盘，还差你的出生时辰。你知道自己几点出生吗？不确定可以问问家里人。"
+        static let askMessage = String(localized: "hepan.paircard.askMessage")
+
+        /// 「发消息问 TA」按钮文字(zh-Hant 用台湾用语「發訊息」)。
+        /// zh: "发消息问 TA";en: "Ask them"
+        static let askCta = String(localized: "hepan.paircard.askCta")
+
+        /// 补时辰 sheet 里那一行(按钮左侧的说明)。
+        /// zh: "不知道 TA 的时辰？发消息问 TA";en: "Don't know their birth time? Ask them"
+        static let askPrompt = String(localized: "hepan.paircard.askPrompt")
+
+        /// 结果页底部入口 chip。
+        /// zh: "分享合盘卡";en: "Share pair card"
+        static let cta = String(localized: "hepan.paircard.cta")
+
+        /// 预览 sheet 标题。zh: "合盘卡";en: "Pair card"
+        static let title = String(localized: "hepan.paircard.title")
+
+        /// 「卡上显示称呼」开关(每次打开默认关,D5)。
+        /// zh: "卡上显示称呼";en: "Show names on the card"
+        static let showNames = String(localized: "hepan.paircard.showNames")
+
+        /// 分享按钮。zh: "分享";en: "Share"
+        static let share = String(localized: "hepan.paircard.share")
+
+        /// 卡面称呼行里发卡人一侧(卡是用户发出去的,收卡人读到的「我」就是发卡人;
+        /// 不用结果页的 selfDisplay「你」)。
+        /// zh: "我";en: "Me"
+        static let selfLabel = String(localized: "hepan.paircard.self")
+
+        /// 卡面五行区前缀。zh: "五行";en: "Elements"
+        static let elementsPrefix = String(localized: "hepan.paircard.elementsPrefix")
+
+        /// 卡面页脚(与 knowfate.app 同行)。
+        /// zh: "不打分 · 只讲清楚";en: "No scores — just clarity"
+        static let tagline = String(localized: "hepan.paircard.tagline")
+
+        /// 渲染失败(ImageRenderer 返回 nil)时 sheet 里的一行,不静默。
+        /// zh: "合盘卡生成失败，请重试";en: "Couldn't make the card. Please try again."
+        static let renderFailed = String(localized: "hepan.paircard.renderFailed")
     }
 
     // MARK: - 补时辰 sheet(S10,D7 补时辰升级闭环)
@@ -1724,13 +1850,25 @@ enum L10n {
         /// 次数与时刻,对两池都成立;倒计时各自按真实重置时刻显示。
         static let limitSubtitle = String(localized: "error.userFacing.limit.subtitle")
 
-        /// context_token 失效标题。zh: "解读凭证已失效";en: "Reading credential expired"
-        static let contextTokenTitle = String(localized: "error.userFacing.contextToken.title")
-        /// context_token 失效副标。zh: "请重新排盘后继续";en: "Recalculate your chart to continue"
-        static let contextTokenSubtitle = String(localized: "error.userFacing.contextToken.subtitle")
-        /// 「重新排盘」按钮(contextTokenExpired 态恢复出口,2026-10-08)。
+        /// 存档快照缺出生信息标题。zh: "命盘信息不完整";en: "Chart information incomplete"
+        static let birthInfoTitle = String(localized: "error.userFacing.birthInfo.title")
+        /// 存档快照缺出生信息副标。zh: "请重新排盘后继续";en: "Recalculate your chart to continue"
+        static let birthInfoSubtitle = String(localized: "error.userFacing.birthInfo.subtitle")
+        /// 「重新排盘」按钮(birthInfoUnavailable 态恢复出口,2026-10-08)。
         /// zh: "重新排盘";zh-Hant: "重新排盤";en: "Recalculate Chart"
-        static let contextTokenRecalculate = String(localized: "error.userFacing.contextToken.recalculate")
+        static let birthInfoRecalculate = String(localized: "error.userFacing.birthInfo.recalculate")
+        /// 请求被拒绝标题。zh: "请求未被接受";zh-Hant: "請求未被接受";en: "Request not accepted"
+        static let rejectedTitle = String(localized: "error.userFacing.rejected.title")
+        /// 请求被拒绝副标。zh: "请检查填写的内容是否合乎要求";zh-Hant: "請檢查填寫的內容是否合乎要求";
+        /// en: "Please review what you entered"
+        static let rejectedSubtitle = String(localized: "error.userFacing.rejected.subtitle")
+        /// 请求太频繁标题(TASK-32.7 限流)。zh: "请求太频繁，请稍后再试";
+        /// zh-Hant: "請求太頻繁，請稍後再試";en: "Too many requests — try again shortly"
+        static let rateLimitedTitle = String(localized: "error.userFacing.rateLimited.title")
+        /// 请求太频繁副标。zh: "短时间内请求较多，等几秒再试即可";
+        /// zh-Hant: "短時間內請求較多，等幾秒再試即可";
+        /// en: "Several requests in quick succession — wait a few seconds and try again"
+        static let rateLimitedSubtitle = String(localized: "error.userFacing.rateLimited.subtitle")
     }
 
     // MARK: - 盘面术语行脚手架(2026-09-27 展示层语言 U3)
@@ -2032,5 +2170,92 @@ enum L10n {
 
         /// 关闭按钮。zh: "关闭";zh-Hant: "關閉";en: "Close"
         static let close = String(localized: "chartBasis.close")
+    }
+
+    // MARK: - 修改出生信息(TASK-32.8)
+
+    enum EditBirth {
+        /// sheet 标题。zh: "修改出生信息";en: "Edit your birth details"
+        static let title = String(localized: "editbirth.sheet.title")
+
+        /// 副题(改完重排;旧解读删除;已购内容可转)。
+        static let subtitle = String(localized: "editbirth.sheet.subtitle")
+
+        /// 提交 CTA。zh: "保存并重排";en: "Save & recalculate"
+        static let cta = String(localized: "editbirth.sheet.cta")
+
+        /// 当前盘的出生信息读不出(存档缺失 / 缺原料)。
+        static let errorPrepare = String(localized: "editbirth.error.prepare")
+
+        /// 重排失败(网络 / 收集受影响购买失败)。
+        static let errorSubmit = String(localized: "editbirth.error.submit")
+
+        /// 服务端已定、本机没落地(再按一次确认重做本机这一步)。
+        static let errorFinish = String(localized: "editbirth.error.finish")
+
+        /// 装配失败 alert 标题。
+        static let errorAlertTitle = String(localized: "editbirth.error.alertTitle")
+
+        /// 当前盘有已购买的内容,不能改成「不知道出生时间」(TASK-33.1):表单上该选项置灰时的
+        /// 说明,也是强行提交时表单里的错误行。
+        /// zh: "这张命盘有已购买的内容，出生时间不能改成「不知道」"
+        /// en: "This chart has purchases, so the birth time can't be changed to unknown."
+        static let hourUnknownPurchased = String(localized: "editbirth.hourUnknown.purchased")
+    }
+
+    // MARK: - 换盘时的购买转移确认框(TASK-32.8)
+
+    enum Rebind {
+        static let title = String(localized: "rebind.sheet.title")
+        /// 预检在飞 / 本机判定前的占位。zh: "正在核对购买…"
+        static let checking = String(localized: "rebind.sheet.checking")
+        static let intro = String(localized: "rebind.sheet.intro")
+        static let moduleDeep = String(localized: "rebind.sheet.module.deep")
+        static let moduleCompatibility = String(localized: "rebind.sheet.module.compatibility")
+
+        /// 逐项状态文案。键是驼峰(`alreadyRebound`),与 `RebindStatus.rawValue` 的
+        /// 蛇形(`already_rebound`)不同——不能拿 rawValue 拼键(拼出来查不到,会把键名
+        /// 当文案显示给用户)。
+        static func status(_ status: RebindStatus) -> String {
+            let key: String = switch status {
+            case .movable: "rebind.sheet.status.movable"
+            case .revertible: "rebind.sheet.status.revertible"
+            case .alreadyRebound: "rebind.sheet.status.alreadyRebound"
+            case .rebound: "rebind.sheet.status.rebound"
+            case .notAvailable: "rebind.sheet.status.notAvailable"
+            case .sameChart: "rebind.sheet.status.sameChart"
+            case .targetEntitled: "rebind.sheet.status.targetEntitled"
+            }
+            return String(localized: String.LocalizationValue(key))
+        }
+
+        static func unavailable(_ reason: AffectedPurchase.UnavailableReason) -> String {
+            let key: String = switch reason {
+            case .newChartHourUnknown: "rebind.sheet.unavailable.newChartHourUnknown"
+            case .partnerBirthInfoMissing: "rebind.sheet.unavailable.partnerBirthInfoMissing"
+            case .partnerHourUnknown: "rebind.sheet.unavailable.partnerHourUnknown"
+            case .selfBirthInfoMissing: "rebind.sheet.unavailable.selfBirthInfoMissing"
+            case .selfHourUnknown: "rebind.sheet.unavailable.selfHourUnknown"
+            }
+            return String(localized: String.LocalizationValue(key))
+        }
+
+        /// 规则一:每笔只能转一次,转错可改回一次。
+        static let ruleOnce = String(localized: "rebind.sheet.rule.once")
+        /// 规则二:确认后旧解读删除。
+        static let ruleDeleteReadings = String(localized: "rebind.sheet.rule.deleteReadings")
+        /// 确认按钮(有可转的项 / 没有可转的项)。
+        static let actionConfirm = String(localized: "rebind.sheet.action.confirm")
+        static let actionConfirmNone = String(localized: "rebind.sheet.action.confirmNone")
+        static let committing = String(localized: "rebind.sheet.committing")
+        /// 预检 / 提交失败(网络、限流之外的错误)。
+        static let errorNetwork = String(localized: "rebind.error.network")
+        /// 服务端已定、本机没落地。
+        static let errorFinish = String(localized: "rebind.error.finish")
+        /// 请求被服务端拒绝(422):重试没用,要重新排盘。
+        static let errorRejected = String(localized: "rebind.error.rejected")
+        /// 修改对方失败后名单没能还原。
+        static let errorRestore = String(localized: "rebind.error.restore")
+        static let errorAlertTitle = String(localized: "rebind.error.alertTitle")
     }
 }

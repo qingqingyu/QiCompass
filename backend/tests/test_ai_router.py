@@ -14,6 +14,7 @@ import importlib
 import pytest
 
 from app.ai.router import AIClientRouter, resolve_ai_client
+from tests.fixtures.app_state import patched_app_state
 from tests.fixtures.mock_ai import MockAIClient
 
 
@@ -137,7 +138,6 @@ def test_config_valid_route_parses(monkeypatch):
 
 def _build_router(monkeypatch, routes):
     from app import main
-    from app.config import AIRouteConfig
     monkeypatch.setattr(main, "AI_ROUTES", routes)
     default = _mock("anthropic", "glm-5.3")
     return main._build_ai_router(default, metrics_store=object()), default
@@ -170,49 +170,41 @@ def test_build_router_empty_table_returns_default(monkeypatch):
 # ===== 端到端:双 Mock 路,身份与缓存行分路 =====
 
 async def test_e2e_routed_module_identity_and_cache_row(
-        raw_interpret_client, monkeypatch):
+        interpret_client):
     """m0 走路由 B、默认路不被触碰;响应身份与缓存行 provider/model=B。"""
     import json as _json
 
     from app.main import app
-    from app.context_binding import _build_v1_chart_mirror, build_chart_tokens
-    from tests.test_context_binding import _calculate_result
+    from tests.test_interpret_server_context import BIRTH_A, _hash
 
     route_b = _mock("openai", "deepseek-chat")
     route_b.set_response(_json.dumps(
         {"structure_fingerprint": "fp-routed", "main_axis": "印",
          "core_loop": "印→比"}, ensure_ascii=False))
     default_a = _mock("anthropic", "glm-5.3")
-    monkeypatch.setattr(
-        app.state, "ai_client",
-        AIClientRouter(default=default_a, routes={"m0_structure": route_b}),
-        raising=False)
-
-    result = _calculate_result()
-    canonical = _json.dumps(_build_v1_chart_mirror(result), ensure_ascii=False)
-    resp = await raw_interpret_client.post("/api/interpret", json={
-        "content_hash": result["content_hash"], "module": "m0_structure",
-        "context": {"chart": canonical}, "target_date": None,
-        "context_token": build_chart_tokens(result)["v1"],
-    })
-    assert resp.status_code == 200, resp.json()
-    assert resp.json()["provider"] == "openai"
-    assert resp.json()["model"] == "deepseek-chat"
+    router = AIClientRouter(
+        default=default_a, routes={"m0_structure": route_b})
+    with patched_app_state(ai_client=router):
+        resp = await interpret_client.post("/api/interpret", json={
+            "content_hash": _hash(BIRTH_A), "module": "m0_structure",
+            "birth": BIRTH_A, "target_date": None})
+        assert resp.status_code == 200, resp.json()
+        assert resp.json()["provider"] == "openai"
+        assert resp.json()["model"] == "deepseek-chat"
     assert route_b.call_count == 1
     assert default_a.call_count == 0
     rows = app.state.cache.get_module_rows(
-        result["content_hash"], "m0_structure", "zh")
+        _hash(BIRTH_A), "m0_structure", "zh")
     assert rows and rows[0][0].provider == "openai"
     assert rows[0][0].model == "deepseek-chat"
 
 
 async def test_e2e_translate_routes_by_source_module(
-        interpret_client, monkeypatch):
+        interpret_client):
     """红线锁定:translate 按源模块路由——zh 生成与 zh-hant 翻译同走
     路由 client,译后缓存行 provider/model = 路由身份(D10.1 键对齐)。"""
     from app.main import app
     from tests.test_interpret_translate import (
-        M0_CHART,
         M0_HANT_JSON,
         M0_ZH_JSON,
         _m0_translate_payload,
@@ -221,42 +213,41 @@ async def test_e2e_translate_routes_by_source_module(
     route_b = _mock("openai", "deepseek-chat")
     route_b.set_response(M0_HANT_JSON)  # 翻译档位应答
     default_a = _mock("anthropic", "glm-5.3")
-    monkeypatch.setattr(
-        app.state, "ai_client",
-        AIClientRouter(default=default_a, routes={"m0_structure": route_b}),
-        raising=False)
+    router = AIClientRouter(
+        default=default_a, routes={"m0_structure": route_b})
 
-    payload = _m0_translate_payload()
-    gen = {
-        "content_hash": payload["content_hash"], "module": "m0_structure",
-        "context": payload["context"], "target_date": None,
-    }
-    # 1. zh 正常生成(m0 被路由 → route_b)——顺带为防伪落 source 行
-    route_b.set_response(M0_ZH_JSON)
-    resp = await interpret_client.post("/api/interpret", json=gen)
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["provider"] == "openai"
-    assert default_a.call_count == 0
+    with patched_app_state(ai_client=router):
+        payload = _m0_translate_payload()
+        gen = {
+            "content_hash": payload["content_hash"], "module": "m0_structure",
+            "context": payload["context"], "target_date": None,
+        }
+        # 1. zh 正常生成(m0 被路由 → route_b)——顺带为防伪落 source 行
+        route_b.set_response(M0_ZH_JSON)
+        resp = await interpret_client.post("/api/interpret", json=gen)
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["provider"] == "openai"
+        assert default_a.call_count == 0
 
-    # 2. 翻译到 zh-hant:同模块 → 同一路由 client(剥 translate: 前缀语义)
-    route_b.set_response(M0_HANT_JSON)
-    resp = await interpret_client.post(
-        "/api/interpret/translate", json=payload,
-        headers={"X-QiCompass-Lang": "zh-hant"},
-    )
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["language"] == "zh-hant"
-    assert body["provider"] == "openai"
-    assert body["model"] == "deepseek-chat"
-    assert route_b.call_count == 2  # 生成 1 + 翻译 1,全在路由路
-    assert default_a.call_count == 0
+        # 2. 翻译到 zh-hant:同模块 → 同一路由 client(剥 translate: 前缀语义)
+        route_b.set_response(M0_HANT_JSON)
+        resp = await interpret_client.post(
+            "/api/interpret/translate", json=payload,
+            headers={"X-QiCompass-Lang": "zh-hant"},
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["language"] == "zh-hant"
+        assert body["provider"] == "openai"
+        assert body["model"] == "deepseek-chat"
+        assert route_b.call_count == 2  # 生成 1 + 翻译 1,全在路由路
+        assert default_a.call_count == 0
 
-    # 3. 译后缓存行身份 = 路由 client(缓存键 provider/model 维分路)
-    rows = app.state.cache.get_module_rows(
-        payload["content_hash"], "m0_structure", "zh-hant")
-    assert rows and rows[0][0].provider == "openai"
-    assert rows[0][0].model == "deepseek-chat"
+        # 3. 译后缓存行身份 = 路由 client(缓存键 provider/model 维分路)
+        rows = app.state.cache.get_module_rows(
+            payload["content_hash"], "m0_structure", "zh-hant")
+        assert rows and rows[0][0].provider == "openai"
+        assert rows[0][0].model == "deepseek-chat"
 
 
 async def test_health_llm_routes_shape(tmp_path, monkeypatch):

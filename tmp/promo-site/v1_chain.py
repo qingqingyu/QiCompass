@@ -1,6 +1,6 @@
 """v1 prompt 系统(M0-M7 链式调用)— promo-site runner。
 
-复用 backend/spikes/prompt_validation/run_v1_chain_spike.py 的 helper:
+复用 spike_helpers.py(从 backend/spikes/ 原样冻结,TASK-30.4)的 helper:
 - `_call_module` 单 module 调用(render_prompt → AI → parse → validate,不写文件)
 - `_build_chart_json` 构造 chart JSON(M0 输入)
 
@@ -41,10 +41,7 @@ if str(_BACKEND_ROOT) not in sys.path:
 if not os.environ.get("JWT_SECRET_KEY"):
     os.environ["JWT_SECRET_KEY"] = "promo-site-dev-not-used"
 
-from spikes.prompt_validation.run_v1_chain_spike import (  # noqa: E402
-    _build_chart_json,
-    _call_module,
-)
+from spike_helpers import _build_chart_json, _call_module  # noqa: E402
 
 logger = logging.getLogger("promo-site.v1_chain")
 

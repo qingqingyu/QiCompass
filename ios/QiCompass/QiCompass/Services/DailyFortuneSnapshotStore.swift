@@ -59,7 +59,6 @@ final class DailyFortuneSnapshotStore {
             // 旧来源,避免出现“空文本 + 旧 provider/model”的伪 provenance。
             snapshot.interpretationProvider = nil
             snapshot.interpretationModel = nil
-            snapshot.contextToken = response.contextToken
             snapshot.generatedAt = .now
             snapshot.cachedUntil = cachedUntil
             try context.save()
@@ -83,7 +82,6 @@ final class DailyFortuneSnapshotStore {
                 huangliJi: response.huangliJi,
                 tomorrowPreview: tomorrowData,
                 interpretation: interpretation,
-                contextToken: response.contextToken,
                 cachedUntil: cachedUntil
             )
             context.insert(snapshot)
@@ -151,6 +149,34 @@ final class DailyFortuneSnapshotStore {
         }
     }
 
+    /// 该盘的每日快照行数(引用计数;丢弃未被引用的新盘时用,TASK-32.8)。
+    /// 错误显式传播:fetch 失败直接 throw。
+    func count(chartHash: String) throws -> Int {
+        let hash = chartHash
+        return try context.fetch(FetchDescriptor<DailyFortuneSnapshot>(
+            predicate: #Predicate { $0.chartHash == hash })).count
+    }
+
+    /// 删除某张盘在本机的**全部**每日快照(含解读与十二时辰条;替换本机命盘时清旧盘,
+    /// TASK-32.7)。与 `deleteExpired` 不同:不看日期,整盘清。返回删除的行数。
+    /// 错误显式传播:fetch / save 失败直接 throw。
+    func deleteAll(chartHash: String) throws -> Int {
+        let hash = chartHash
+        let desc = FetchDescriptor<DailyFortuneSnapshot>(
+            predicate: #Predicate { $0.chartHash == hash }
+        )
+        let rows = try context.fetch(desc)
+        guard !rows.isEmpty else { return 0 }
+        for row in rows {
+            context.delete(row)
+        }
+        try context.save()
+        AppLogger.persistence.info(
+            "op=dailyFortune.deleteAll hash=\(hash, privacy: .public) count=\(rows.count)"
+        )
+        return rows.count
+    }
+
     /// decode 12 时辰条(用于 View 展示)。
     func decodeHourPillars(from snapshot: DailyFortuneSnapshot) throws -> [HourPillarDTO] {
         do {
@@ -200,25 +226,6 @@ final class DailyFortuneSnapshotStore {
         snapshot.interpretationModel = model
         snapshot.interpretationLanguage = language
         try context.save()
-    }
-
-    /// 凭证失效自愈(2026-10-08 外评 #5):interpret/translate 403 时清本快照
-    /// 的 contextToken——复用判据(getCachedIfFresh)只看 `cachedUntil` + 上层
-    /// 「token 非空」,**token 在但已失效**(如 JWT_SECRET_KEY 轮换)的快照
-    /// 照样复用,重新排盘后当天余下时间每次进入都拿坏 token 再 403。清空即
-    /// 落回「无 token 视同 miss」路径:下次 runDeterministic 落穿后端,凭
-    /// chart 快照的 payload token 重签 daily token,upsert 覆盖自愈
-    /// (chart 快照也老 → 后端 403 → contextTokenExpired「重新排盘」出口,
-    /// 语义与既有 nil-token 补丁一致,见 DailyFortuneOrchestrator 同款注释)。
-    func clearContextToken(chartHash: String, targetDate: Date) throws {
-        guard let snapshot = try get(chartHash: chartHash, targetDate: targetDate)
-        else { return }
-        guard snapshot.contextToken != nil else { return }
-        snapshot.contextToken = nil
-        try context.save()
-        AppLogger.persistence.warning(
-            "op=dailyFortune.clearContextToken hash=\(chartHash, privacy: .public) targetDate=\(targetDate, privacy: .public) — token 失效，清空落回重签路径"
-        )
     }
 }
 

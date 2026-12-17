@@ -6,8 +6,6 @@ import XCTest
 /// 覆盖:
 /// - `ChartPayloadDTO.compatibilityPayload`:luck_pillars + calc_rule_snapshot
 ///   必须随 payload 下发(「无运」根因:此前复用 daily 构造器两字段恒 nil)
-/// - `PromptContextBuilder.buildCompatibility`:name_a/name_b 进 context,
-///   synced 表用名字而非 A/B 代号
 /// - `CompatibilityChapterText.parse`:第X章/Chapter N 标题行解析 +
 ///   老散文本容错(nil 退整段)
 final class CompatibilityNamesAndChaptersTests: XCTestCase {
@@ -29,6 +27,7 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
             contentHash: "compat_payload_fix_001",
             trueSolarTime: nil,
             trueSolarOffsetMinutes: 0,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: pillar),
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),
@@ -74,6 +73,20 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
         XCTAssertNotNil(obj["calc_rule_snapshot"])
     }
 
+    /// 2026-12-05 拍板:对方称呼上限 20 字;TASK-31.6 起同时不超过后端 40 个码位
+    /// (Pydantic 按码位计),截断按字符簇、不切坏 emoji。
+    func test_对方称呼_超20字截断_短的原样() {
+        XCTAssertEqual(CompatibilityViewModel.partnerAliasMaxLength, 20)
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias("小丽"), "小丽")
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(""), "")
+        let long = String(repeating: "名", count: 45)
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(long).count, 20)
+        XCTAssertEqual(CompatibilityViewModel.partnerAliasMaxScalars, 40)
+        let emoji = String(repeating: "👨‍👩‍👧", count: 25)  // 每个 1 个字符簇、5 个码位
+        // 20 个字符 = 100 个码位,超后端上限:按码位上限截到 8 个(40 个码位),字符数用不满
+        XCTAssertEqual(CompatibilityViewModel.clampedPartnerAlias(emoji), String(repeating: "👨‍👩‍👧", count: 8))
+    }
+
     func test_daily路径from_不带扩展字段_行为不变() throws {
         // daily-fortune 主构造器语义不变(luck/calc 恒 nil,字段不编码)
         let payload = ChartPayloadDTO.from(baziResponse: makeBaziResponse())
@@ -85,35 +98,6 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
     }
 
     // MARK: - buildCompatibility 名字注入
-
-    func test_buildCompatibility_名字进context_流年表去AB代号() throws {
-        let chartA = PromptContextBuilder.chartContext(
-            from: makeBaziResponse(), gender: "male", cityDisplay: "北京")
-        let chartB = PromptContextBuilder.chartContext(
-            from: makeBaziResponse(), gender: "female", cityDisplay: "上海")
-        let synced = [
-            SyncedFortuneDTO(year: 2027, personA: "乙亥运 丁未年", personB: "丁卯运 丁未年", sync: "同步走强"),
-        ]
-
-        let context = PromptContextBuilder.buildCompatibility(
-            contextLabel: "通用",
-            chartA: chartA, chartB: chartB,
-            assessment: QualitativeAssessmentDTO(
-                fiveElements: "互补佳", dayMasterRelation: "相生",
-                zodiacMatch: "六合", branchHarmony: "多合少冲"),
-            syncedFortune: synced,
-            nameA: "你", nameB: "小林"
-        )
-
-        XCTAssertEqual(context["name_a"]?.value as? String, "你")
-        XCTAssertEqual(context["name_b"]?.value as? String, "小林")
-
-        let table = try XCTUnwrap(context["synced_fortune_table"]?.value as? String)
-        XCTAssertTrue(table.contains("你「乙亥运 丁未年」"), "流年表 A 侧用称呼，实际:\(table)")
-        XCTAssertTrue(table.contains("小林「丁卯运 丁未年」"), "流年表 B 侧用称呼")
-        XCTAssertFalse(table.contains("A「"), "不得残留 A 代号")
-        XCTAssertFalse(table.contains("B「"), "不得残留 B 代号")
-    }
 
     // MARK: - 章节标题行解析
 

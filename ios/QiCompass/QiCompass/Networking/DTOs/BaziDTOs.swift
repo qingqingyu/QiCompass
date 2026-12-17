@@ -28,6 +28,12 @@ struct BaziCalculateRequest: Codable, Sendable, Equatable {
     var hourKnown: Bool = true
     /// 「是否半夜出生」二值问题答案(D3);nil = 不确定(编码省略 key)
     var lateNight: Bool? = nil
+    /// 出生时刻的 UTC 偏移(秒,D2 / TASK-32.2)。**只来自服务端的排盘响应,永远不从表单来**:
+    /// - 首次排盘(新录入 / 修改出生信息 / 补时辰)不带(nil,编码省略 key),后端按 tzdata 解析
+    /// - 之后所有带出生信息的请求(解读 / 翻译 / 每日 / 问事 / 合盘 B 盘)带上排盘响应里的
+    ///   `utc_offset_seconds`——同一张盘的 hash 与命盘不再随服务端 tzdata 修订而变
+    /// iOS 只回传,不自己算(「客户端不做历法计算」红线);nil 用 encodeIfPresent 不传。
+    var utcOffsetSeconds: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case birthDatetime = "birth_datetime"
@@ -40,6 +46,7 @@ struct BaziCalculateRequest: Codable, Sendable, Equatable {
         case ziHourRule = "zi_hour_rule"
         case hourKnown = "hour_known"
         case lateNight = "late_night"
+        case utcOffsetSeconds = "utc_offset_seconds"
     }
 }
 
@@ -262,6 +269,11 @@ struct BaziResponse: Codable, Sendable {
     /// 老 payload 恒有值(decodeIfPresent 兼容)。
     let trueSolarTime: Date?
     let trueSolarOffsetMinutes: Double
+    /// 本次排盘实际使用的出生时刻 UTC 偏移(秒;D2 / TASK-32.2)。后端必有;随 payload 原样
+    /// 存进快照,之后带出生信息的请求原样回传(`ChartSnapshotStore.rebuiltBirthRequest`)。
+    /// 不给默认值、解码必须存在:缺 key 说明是旧快照(hash 公式已变,对不上任何盘),
+    /// 解码失败走「请重新排盘」出口——用 0 兜底会静默算出别的 hash。
+    let utcOffsetSeconds: Int
     let pillars: PillarsDTO
     let mingGong: GanZhiNaYinDTO
     let shenGong: GanZhiNaYinDTO
@@ -340,14 +352,10 @@ struct BaziResponse: Codable, Sendable {
     /// 由 `ChartSnapshotStore.setHourUnknownAccepted` 写入存档 payload(后端响应
     /// 不回显此字段,与 lateNight 同款注入路径);老 payload 缺 key → nil(decodeIfPresent)。
     var hourUnknownAccepted: Bool? = nil
-    /// context_token 三族(2026-10-07 P0 收口):deep / payload(/v1 可用时有)。
-    /// interpret/translate 验签用——context 盘身必须与 token 一致。
-    /// 老快照缺 key → nil(消费方触发重排盘补取,无孤儿化)。存档进 payload。
-    var contextTokens: [String: String]? = nil
     /// 排盘入参存档(G 条 2026-10-08 拍板「只补存字段,行为不变」):
     /// 钟面 birth_datetime 原生请求字符串 + geoname_id。后端响应不回显,由
-    /// `ChartSnapshotStore.upsert` 从 request 注入 payload——为未来「自动重签」
-    /// 囤原料(钟面时间不可从真太阳时逆推:DST 边界/时辰未知盘不可靠,doc G)。
+    /// `ChartSnapshotStore.upsert` 从 request 注入 payload——为重建出生信息请求
+    /// (D4 B1)的原料(钟面时间不可从真太阳时逆推:DST 边界/时辰未知盘不可靠,doc G)。
     /// 老 payload 缺 key → nil(decodeIfPresent,2026-08-15 keyNotFound 教训);
     /// key 带 archived_ 前缀,与未来可能的后端回显字段隔离。
     var archivedBirthDatetime: String? = nil
@@ -377,6 +385,7 @@ struct BaziResponse: Codable, Sendable {
         case contentHash = "content_hash"
         case trueSolarTime = "true_solar_time"
         case trueSolarOffsetMinutes = "true_solar_offset_minutes"
+        case utcOffsetSeconds = "utc_offset_seconds"
         case pillars
         case mingGong = "ming_gong"
         case shenGong = "shen_gong"
@@ -410,7 +419,6 @@ struct BaziResponse: Codable, Sendable {
         case shenshaIncomplete = "shensha_incomplete"
         case pillarAmbiguity = "pillar_ambiguity"
         case hourUnknownAccepted = "hour_unknown_accepted"
-        case contextTokens = "context_tokens"
         case archivedBirthDatetime = "archived_birth_datetime"
         case archivedGeonameId = "archived_geoname_id"
         case clockTimePillars = "clock_time_pillars"
@@ -430,6 +438,8 @@ struct BaziResponse: Codable, Sendable {
         // 时辰未知(S01)→ 后端显式 null(占位一致性验收);老 payload 恒有值
         trueSolarTime = try c.decodeIfPresent(Date.self, forKey: .trueSolarTime)
         trueSolarOffsetMinutes = try c.decode(Double.self, forKey: .trueSolarOffsetMinutes)
+        // D2:严格解码,缺 key 即解码失败(旧快照,不做兼容——见属性注释)
+        utcOffsetSeconds = try c.decode(Int.self, forKey: .utcOffsetSeconds)
         pillars = try c.decode(PillarsDTO.self, forKey: .pillars)
         mingGong = try c.decode(GanZhiNaYinDTO.self, forKey: .mingGong)
         shenGong = try c.decode(GanZhiNaYinDTO.self, forKey: .shenGong)
@@ -516,9 +526,6 @@ struct BaziResponse: Codable, Sendable {
         // S10 静默态 flag(后端不回显,仅 ChartSnapshotStore.setHourUnknownAccepted 注入;
         // 老 payload 缺 key → nil 不 crash,2026-08-15 keyNotFound 教训)
         hourUnknownAccepted = try c.decodeIfPresent(Bool.self, forKey: .hourUnknownAccepted)
-        // 2026-10-07 P0 收口:context_token 三族(老响应/老快照缺 key → nil)
-        contextTokens = try c.decodeIfPresent(
-            [String: String].self, forKey: .contextTokens)
         // 排盘入参存档(G 条 2026-10-08;后端不回显,仅 upsert 注入;老 payload 缺 key → nil)
         archivedBirthDatetime = try c.decodeIfPresent(
             String.self, forKey: .archivedBirthDatetime)
@@ -537,6 +544,7 @@ struct BaziResponse: Codable, Sendable {
         contentHash: String,
         trueSolarTime: Date?,
         trueSolarOffsetMinutes: Double,
+        utcOffsetSeconds: Int,
         pillars: PillarsDTO,
         mingGong: GanZhiNaYinDTO,
         shenGong: GanZhiNaYinDTO,
@@ -567,7 +575,6 @@ struct BaziResponse: Codable, Sendable {
         shenshaIncomplete: Bool = false,
         pillarAmbiguity: PillarAmbiguityDTO? = nil,
         hourUnknownAccepted: Bool? = nil,
-        contextTokens: [String: String]? = nil,
         archivedBirthDatetime: String? = nil,
         archivedGeonameId: Int? = nil,
         pastNode: PastNodeDTO? = nil,
@@ -579,6 +586,7 @@ struct BaziResponse: Codable, Sendable {
         self.contentHash = contentHash
         self.trueSolarTime = trueSolarTime
         self.trueSolarOffsetMinutes = trueSolarOffsetMinutes
+        self.utcOffsetSeconds = utcOffsetSeconds
         self.pillars = pillars
         self.mingGong = mingGong
         self.shenGong = shenGong
@@ -609,7 +617,6 @@ struct BaziResponse: Codable, Sendable {
         self.shenshaIncomplete = shenshaIncomplete
         self.pillarAmbiguity = pillarAmbiguity
         self.hourUnknownAccepted = hourUnknownAccepted
-        self.contextTokens = contextTokens
         self.archivedBirthDatetime = archivedBirthDatetime
         self.archivedGeonameId = archivedGeonameId
         self.pastNode = pastNode
@@ -651,25 +658,6 @@ extension BaziResponse {
         if !isHourKnown { return .hourUnknownDayDetermined }
         return .hourKnown
     }
-
-    /// interpret module → context_token(2026-10-07 P0 收口,单一事实源)。
-    ///
-    /// bazi_deep 家族(含 alias/free/paid)用 "deep" 族;m0-m7 用 "v1" 族
-    /// (m7_manual 无 chart 字段,后端做签名级校验,同 v1 族取件)。
-    /// 合盘/每日模块不经此取(各自从 CompatibilityResponse.contextToken /
-    /// DailyFortuneResponse.contextToken 取,内容 hash 维度不同)。
-    /// 老快照无 token → nil(后端 403 CONTEXT_TOKEN_REQUIRED 显式暴露,重新排盘即恢复)。
-    func contextToken(forModule module: String) -> String? {
-        switch module {
-        case "bazi_deep", "bazi_deep_free", "bazi_deep_paid":
-            return contextTokens?["deep"]
-        default:
-            return contextTokens?["v1"]
-        }
-    }
-
-    /// 合盘/每日端点对账用 per-chart token(payload 族)。
-    var payloadContextToken: String? { contextTokens?["payload"] }
 }
 
 // MARK: - Error

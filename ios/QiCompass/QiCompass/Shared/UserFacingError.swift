@@ -21,9 +21,17 @@ enum UserFacingError: Error, Equatable, LocalizedError {
     /// 与登录无关)——达限文案据此决定是否引导登录(仅服务端池 + 未登录
     /// 时提示「登录后可获得独立额度」,本地池引导属误导)。
     case dailyLimitReached(nextReset: Date, serverPool: Bool)
-    /// context_token 缺失/失效(2026-10-07 P0 收口):老快照无 token 或
-    /// secret 已轮换,须重新排盘取新 token。
-    case contextTokenExpired
+    /// 出生信息缺料(D4 B1):存档快照重建不出出生信息(早于 3695b6a 的老
+    /// 快照),须重新排盘。
+    case birthInfoUnavailable
+    /// 请求被服务端拒绝(422 INVALID_INPUT,2026-12-05 拍板):请求本身不合契约,同一
+    /// 请求重试必再失败——终态失败,不显示重试按钮(技术细节在后端 message,
+    /// 进日志不进正文)。
+    case requestRejected
+    /// 请求太频繁(429 RATE_LIMITED,TASK-32.7):应用内令牌桶限流——「这一会儿太快了」,
+    /// 稍后重试即可;与 `dailyLimitReached`(今天用完了,等重置)是两回事。带重试按钮。
+    /// retryAfterSeconds:服务端建议至少等多少秒(向上取整;头缺失 → nil)。
+    case rateLimited(retryAfterSeconds: Int?)
     /// 兜底。
     case generic(message: String)
 
@@ -49,10 +57,27 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return .networkUnavailable
         }
 
-        // context_token 缺失/失效(老快照无 token / secret 已轮换)→ 须重新
-        // 排盘,任何 stage 都不可当通用失败(否则用户不知要重新录入出生信息)
-        if APIError.isContextTokenError(error) {
-            return .contextTokenExpired
+        // 存档快照缺出生信息(D4 B1 服务端组装的原料;早于 3695b6a 的老快照)→
+        // 须重新排盘,任何 stage 都不可当通用失败(否则用户不知要重新录入出生信息)
+        if error is ChartSnapshotStore.BirthRequestError {
+            return .birthInfoUnavailable
+        }
+        // 出生信息重算 hash 与 content_hash 不符(BIRTH_HASH_MISMATCH):同上走重新排盘
+        if APIError.isBirthHashMismatch(error) {
+            return .birthInfoUnavailable
+        }
+        // 其余 422:请求不合契约,重试必再失败 → 终态(任何 stage)
+        if APIError.isRequestRejected(error) {
+            return .requestRejected
+        }
+
+        // 应用内限流 429(RATE_LIMITED,TASK-32.7):任何 stage 都映射到「请求太频繁」——
+        // 带 Retry-After;排盘 / 合盘确定性部分 / 改绑由调用方给重试按钮,生成类请求由
+        // GenerationRetryScheduler 按 Retry-After 自动重试。先于 QUOTA_EXCEEDED 判定
+        // (两者同为 429,但语义不同:这里不是今天用完了)。
+        if APIError.isRateLimited(error) {
+            return .rateLimited(
+                retryAfterSeconds: APIError.rateLimitRetryAfterSeconds(error))
         }
 
         // 服务端免费配额 429(QUOTA_EXCEEDED)→ 达限态(禁重试 + 倒计时,
@@ -146,8 +171,12 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.interpretTitle
         case .dailyLimitReached:
             return L10n.Errors.limitTitle
-        case .contextTokenExpired:
-            return L10n.Errors.contextTokenTitle
+        case .birthInfoUnavailable:
+            return L10n.Errors.birthInfoTitle
+        case .requestRejected:
+            return L10n.Errors.rejectedTitle
+        case .rateLimited:
+            return L10n.Errors.rateLimitedTitle
         case .generic(let m):
             return m
         }
@@ -164,8 +193,12 @@ enum UserFacingError: Error, Equatable, LocalizedError {
             return L10n.Errors.interpretSubtitle
         case .dailyLimitReached:
             return L10n.Errors.limitSubtitle
-        case .contextTokenExpired:
-            return L10n.Errors.contextTokenSubtitle
+        case .birthInfoUnavailable:
+            return L10n.Errors.birthInfoSubtitle
+        case .requestRejected:
+            return L10n.Errors.rejectedSubtitle
+        case .rateLimited:
+            return L10n.Errors.rateLimitedSubtitle
         case .generic(let m):
             return m
         }

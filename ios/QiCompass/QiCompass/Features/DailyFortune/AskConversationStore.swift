@@ -53,7 +53,7 @@ struct AskConversationSummary: Identifiable, Equatable {
 ///   对抗审查 F3);反之 23:00 滚日窗口页面日**超前**墙钟日,新线踩前移后
 ///   的新盘必须可聊——所以判「早于」不判「不等」,2026-11-06 双 review R1;
 /// - 只管簿记,不碰作答上下文——answerer/开场白/候选仍由宿主 makeAskModel
-///   组装(同日同盘的所有会话共享同一作答上下文,后端本就按今天的盘签凭证)。
+///   组装(同日同盘的所有会话共享同一作答上下文,后端按今天的日期与盘核验)。
 @Observable
 @MainActor
 final class AskConversationStore {

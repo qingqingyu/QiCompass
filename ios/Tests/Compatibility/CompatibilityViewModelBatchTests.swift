@@ -1605,11 +1605,12 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         await drainDetailBackgroundTasks()
     }
 
-    func testOpenDetail_24h缓存命中_自动链零消耗() async throws {
+    /// D1(2026-12-05 拍板):预查改读现役键——24h 内的免费层行 × 未付费 → 瞬显
+    /// `.okFree(cached: true)`,零请求、零净消耗(此前读已退役的 alias 键永不命中,
+    /// 靠自动起链「先扣再退」兜底)。
+    func testOpenDetail_24h缓存命中_预查瞬显_零请求零消耗() async throws {
         let summary = try makeAutoGenFixture(tag: "cached")
-        // 预置 24h 内缓存行(identity 对齐 MockAPIClient.health:anthropic / mock-anthropic-model;
-        // openDetail 预查用 alias module 查不到 → 自动起链 → runInterpretation 内部
-        // 缓存检查按真实 module 命中 → cached=true + refund,零净消耗)
+        // 预置 24h 内缓存行(identity 对齐 MockAPIClient.health:anthropic / mock-anthropic-model)
         try interpretStore.upsert(
             contentHash: summary.compatibilityHash,
             module: "compatibility_free",
@@ -1629,11 +1630,104 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
             if case .okFree(_, true) = state { return true }
             return false
         }
-        XCTAssertTrue(ok, "24h 缓存行应经自动链以 cached=true 呈现，实际:\(vm.state)")
-        XCTAssertEqual(vm.remainingReads, readsBefore, "缓存命中零净消耗(tryConsume 后 refund)")
+        XCTAssertTrue(ok, "24h 缓存行应由预查瞬显为 cached=true，实际:\(vm.state)")
+        XCTAssertTrue(apiClient.recordedInterpretRequests.isEmpty,
+                      "预查命中不起链:不得发任何 interpret 请求,实际发了 \(apiClient.recordedInterpretRequests.map(\.module))")
+        XCTAssertEqual(vm.remainingReads, readsBefore, "零净消耗(连 tryConsume / refund 都不发生)")
         await drainDetailBackgroundTasks()
+        XCTAssertTrue(apiClient.recordedInterpretRequests.isEmpty, "后台任务落定后同样零请求")
     }
 
+    /// D1 层级口径(镜像跨语言分支):免费层行 × 已付费 → 不把免费 2 章固化成终态,
+    /// 落到自动起链按付费层生成;付费层行 × 已付费 → 瞬显 .okPaid。
+    func testOpenDetail_预查层级口径_免费行已购不固化_付费行瞬显() async throws {
+        // 场景 1:只有免费层行 + 已付费 → 起链生成付费层
+        let s1 = try makeAutoGenFixture(tag: "d1_free_ent")
+        try entitlementStore.upsert(
+            transactionId: "tx-d1-\(s1.compatibilityHash.prefix(6))",
+            productId: AppleProductID.compatibilitySingle,
+            contentHash: s1.compatibilityHash,
+            module: EntitlementModule.compatibility,
+            userLocalId: UserIdentity.userLocalId,
+            purchasedAt: .now, originalPurchaseDate: .now
+        )
+        try interpretStore.upsert(
+            contentHash: s1.compatibilityHash, module: "compatibility_free",
+            promptVersion: 1, targetDate: nil, language: AppLanguage.currentWire,
+            provider: "anthropic", model: "mock-anthropic-model",
+            interpretation: "第一章 基础相处模式\n免费层正文。", generatedAt: .now
+        )
+        vm.openDetail(s1)
+        let paid = await waitForInterpretState { state in
+            if case .okPaid = state { return true }
+            return false
+        }
+        XCTAssertTrue(paid, "已付费应落到付费层(免费行不固化),实际:\(vm.state)")
+        await drainDetailBackgroundTasks()
+        XCTAssertTrue(
+            apiClient.recordedInterpretRequests.map(\.module).contains("compatibility_paid"),
+            "应自动生成付费层,实际请求:\(apiClient.recordedInterpretRequests.map(\.module))")
+        // 场景 2:付费层行 × 已付费 → 瞬显 .okPaid,零请求
+        let s2 = try makeAutoGenFixture(tag: "d1_paid_ent")
+        try entitlementStore.upsert(
+            transactionId: "tx-d1-\(s2.compatibilityHash.prefix(6))",
+            productId: AppleProductID.compatibilitySingle,
+            contentHash: s2.compatibilityHash,
+            module: EntitlementModule.compatibility,
+            userLocalId: UserIdentity.userLocalId,
+            purchasedAt: .now, originalPurchaseDate: .now
+        )
+        try interpretStore.upsert(
+            contentHash: s2.compatibilityHash, module: "compatibility_paid",
+            promptVersion: 1, targetDate: nil, language: AppLanguage.currentWire,
+            provider: "anthropic", model: "mock-anthropic-model",
+            interpretation: "第一章 基础相处模式\\n小丽。\\n\\n第二章 互补与冲突总览\\n付费层正文。",
+            generatedAt: .now
+        )
+        let requestsBefore = apiClient.recordedInterpretRequests.count
+        vm.openDetail(s2)
+        var instant = false
+        for _ in 0..<40 {
+            if case .detail(_, _, .okPaid(_, true)) = vm.state { instant = true; break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertTrue(instant, "付费层行应由预查瞬显为 .okPaid(cached: true),实际:\(vm.state)")
+        let after = apiClient.recordedInterpretRequests.dropFirst(requestsBefore).map(\.module)
+        XCTAssertTrue(after.isEmpty, "付费层预查命中不起链,实际:\(after)")
+        await drainDetailBackgroundTasks()
+        let afterSettled = apiClient.recordedInterpretRequests.dropFirst(requestsBefore).map(\.module)
+        XCTAssertTrue(afterSettled.isEmpty, "后台任务落定后同样零请求,实际:\(afterSettled)")
+    }
+
+    /// 2026-12-05 拍板:其余 422(INVALID_INPUT,如称呼超长)→ 终态 .rejected:同一请求重试
+    /// 必再失败——不排 65 分钟自动重试、失败退次数、后台任务落定后同请求只发过一次。
+    func testOpenDetail_自动链422_落终态rejected_不排65分钟_同请求只发一次() async throws {
+        defer { GenerationRetryScheduler.shared.clear(.compatibility) }
+        GenerationRetryScheduler.shared.clear(.compatibility)
+        let summary = try makeAutoGenFixture(tag: "rejected422")
+        apiClient.interpretResponder = { _ in
+            throw APIError.backendError(
+                code: "INVALID_INPUT", message: "body.name_b: too long", requestId: nil)
+        }
+        let readsBefore = vm.remainingReads
+
+        vm.openDetail(summary)
+        let rejected = await waitForInterpretState { state in
+            if case .rejected = state { return true }
+            return false
+        }
+        XCTAssertTrue(rejected, "422 必须落终态 .rejected，实际:\(vm.state)")
+        XCTAssertEqual(vm.remainingReads, readsBefore, "失败退次数(422 未到 LLM,不得净扣)")
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.compatibility),
+                     "终态被拒不得排 65 分钟自动重试")
+        await drainDetailBackgroundTasks()
+        let modules = apiClient.recordedInterpretRequests.map(\.module)
+        XCTAssertEqual(modules.count, 1, "同请求只发一次,实际:\(modules)")
+        if case .detail(_, _, let interpret) = vm.state {
+            guard case .rejected = interpret else { return XCTFail("落定后须保持 .rejected:\(interpret)") }
+        }
+        apiClient.interpretResponder = nil
+    }
     // MARK: - 503/429 长周期自动重试(2026-11-26 Compat 接入)
 
     /// 构造带期望引擎规则版本的 detail 态 response(镜像 makeAutoGenFixture
@@ -2269,6 +2363,33 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         await drainDetailBackgroundTasks()
     }
 
+    /// D4 B1:任一盘存档缺出生信息原料(早于 3695b6a 的老快照,无
+    /// archived_birth_datetime)→ 自动生成链落「请重新排盘」态:零 interpret 请求,
+    /// 不排 65 分钟自动重试(重试必再缺料)。
+    func test出生信息缺料_落重新排盘态_零请求() async throws {
+        let summary = try makeAutoGenFixture(tag: "birthMissing")
+        // B 盘剥掉 archived_birth_datetime(upsert 注入存档 payload 的键)
+        let chartB = try XCTUnwrap(vm.archivedCharts.last)
+        let stored = try XCTUnwrap(chartStore.get(contentHash: chartB.snapshotHash))
+        var root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: stored.payload) as? [String: Any])
+        XCTAssertNotNil(
+            root.removeValue(forKey: "archived_birth_datetime"), "前置:新档确有该字段")
+        stored.payload = try JSONSerialization.data(withJSONObject: root)
+        try container.mainContext.save()
+
+        vm.openDetail(summary)
+        let expired = await waitForInterpretState { state in
+            if case .birthInfoUnavailable = state { return true }
+            return false
+        }
+        XCTAssertTrue(expired, "出生信息缺料必须落「重新排盘」态，实际:\(vm.state)")
+        XCTAssertTrue(
+            apiClient.recordedInterpretRequests.isEmpty,
+            "缺料请求不得发出(后端无法重算绑定)")
+        await drainDetailBackgroundTasks()
+    }
+
     /// 🟠#2:引擎规则门——重算失败(离线)时不得起自动生成(旧标签会随
     /// prompt 写进正文并落双层缓存,重算成功后正文滞后 24h 与评估卡矛盾);
     /// 门未过在 .idle 形态下显式失败给重试入口(不写失败 =「推演中」死转圈)。
@@ -2468,17 +2589,11 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertTrue(ok, "重算过门后购买回调必须落地生成，实际:\(vm.state)")
         XCTAssertEqual(apiClient.recordedInterpretRequests.count, 1, "恰好一次 interpret 请求")
         if let req = apiClient.recordedInterpretRequests.first {
-            let contextJSON = try String(
-                decoding: JSONEncoder().encode(req.context), as: UTF8.self
-            )
-            XCTAssertTrue(
-                contextJSON.contains("互补佳"),
-                "prompt 必须携带重算后的新标签，实际:\(contextJSON)"
-            )
-            XCTAssertFalse(
-                contextJSON.contains("旧版五行"),
-                "旧标签不得进已购生成 prompt，实际:\(contextJSON)"
-            )
+            // D4 B1:标签由服务端从两盘出生信息重算(引擎确定性),客户端不再组装 prompt——
+            // 这里锁「请求携带两盘出生信息 + 语境」,标签正确性由后端 test_context_assembler 锁定
+            XCTAssertNotNil(req.birthB, "合盘请求须携带 B 盘出生信息")
+            XCTAssertNotNil(req.compatContext, "合盘请求须携带语境")
+            XCTAssertFalse(req.contentHash.isEmpty, "content_hash = 重算后的 compatibility_hash")
         }
         XCTAssertEqual(vm.remainingReads, readsBefore - 1, "购买回调生成消耗 1 次全局池配额")
         await drainDetailBackgroundTasks()
@@ -2565,17 +2680,11 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         )
         // 放行链生成的 prompt 必须携带重算后的服务端标签(镜像 gateP2 断言)
         if let req = apiClient.recordedInterpretRequests.first {
-            let contextJSON = try String(
-                decoding: JSONEncoder().encode(req.context), as: UTF8.self
-            )
-            XCTAssertTrue(
-                contextJSON.contains("倒挂新版五行"),
-                "版本落后放行时 prompt 必须携带重算后的服务端当前标签(state 已原位刷新)，实际:\(contextJSON)"
-            )
-            XCTAssertFalse(
-                contextJSON.contains("旧版五行"),
-                "旧本地标签不得进放行链 prompt，实际:\(contextJSON)"
-            )
+            // D4 B1:标签由服务端从两盘出生信息重算(引擎确定性),客户端不再组装 prompt——
+            // 这里锁「请求携带两盘出生信息 + 语境」,标签正确性由后端 test_context_assembler 锁定
+            XCTAssertNotNil(req.birthB, "合盘请求须携带 B 盘出生信息")
+            XCTAssertNotNil(req.compatContext, "合盘请求须携带语境")
+            XCTAssertFalse(req.contentHash.isEmpty, "content_hash = 重算后的 compatibility_hash")
         }
         // 评估卡同样随重算原位刷新(卡与正文同源,不再 24h 错配)
         if case .detail(_, let response, _) = vm.state {
@@ -2736,17 +2845,11 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertTrue(ok, "网络恢复后重试必须自愈过门生成，实际:\(vm.state)")
         XCTAssertEqual(apiClient.recordedInterpretRequests.count, 1, "恰好一次 interpret 请求")
         if let req = apiClient.recordedInterpretRequests.first {
-            let contextJSON = try String(
-                decoding: JSONEncoder().encode(req.context), as: UTF8.self
-            )
-            XCTAssertTrue(
-                contextJSON.contains("互补佳"),
-                "重试生成必须携带重算后的新标签，实际:\(contextJSON)"
-            )
-            XCTAssertFalse(
-                contextJSON.contains("旧版五行"),
-                "旧标签不得进重试生成 prompt，实际:\(contextJSON)"
-            )
+            // D4 B1:标签由服务端从两盘出生信息重算(引擎确定性),客户端不再组装 prompt——
+            // 这里锁「请求携带两盘出生信息 + 语境」,标签正确性由后端 test_context_assembler 锁定
+            XCTAssertNotNil(req.birthB, "合盘请求须携带 B 盘出生信息")
+            XCTAssertNotNil(req.compatContext, "合盘请求须携带语境")
+            XCTAssertFalse(req.contentHash.isEmpty, "content_hash = 重算后的 compatibility_hash")
         }
         XCTAssertEqual(vm.remainingReads, readsBefore - 1, "重试生成消耗 1 次全局池配额(非豁免来源)")
         await drainDetailBackgroundTasks()
@@ -3198,6 +3301,7 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
             contentHash: hash,
             trueSolarTime: nil,
             trueSolarOffsetMinutes: 0,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(
                 year: pillar, month: pillar,
                 day: dayPresent ? pillar : nil,

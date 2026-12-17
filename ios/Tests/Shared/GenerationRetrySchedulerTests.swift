@@ -193,7 +193,7 @@ final class GenerationRetrySchedulerTests: XCTestCase {
             APIError.backendError(code: "STALE_SOURCE", message: "m", requestId: nil)
         ))
         XCTAssertFalse(APIError.isRetryable503Or429(
-            APIError.backendError(code: "CONTEXT_TOKEN_INVALID", message: "m", requestId: nil)
+            APIError.backendError(code: "INVALID_INPUT", message: "m", requestId: nil)
         ))
         XCTAssertFalse(APIError.isRetryable503Or429(
             APIError.backendError(code: "ASK_CREDITS_REQUIRED", message: "m", requestId: nil)

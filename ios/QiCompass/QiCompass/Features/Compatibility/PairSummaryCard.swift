@@ -19,6 +19,9 @@ struct PairSummaryCard: View {
     let onRetry: () -> Void
     /// S10:拦截态卡片的补时辰回调(被拦侧的盘;nil = 临时对方无 hash → CTA 不渲染)。
     var onAddHour: (() -> Void)? = nil
+    /// TASK-36.2:这一对缺的是**对方**的时辰(自己有)→ 拦截说明下方出「发消息问 TA」。
+    /// 自己缺时辰时为 false(不出现)。`HourUnknownGateNotice` 本身不改(四处共用)。
+    var isPartnerHourMissing: Bool = false
 
     var body: some View {
         switch summary.status {
@@ -50,6 +53,11 @@ struct PairSummaryCard: View {
                 reason: L10n.PaywallGate.compatibilityReason,
                 onAddHour: onAddHour
             )
+
+            // 发消息问 TA(TASK-36.2):缺的是对方时才出,样式与上方补时辰 CTA 相同
+            if isPartnerHourMissing {
+                PartnerHourAskLink()
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

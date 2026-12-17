@@ -38,11 +38,7 @@ final class CompatibilityOrchestrator {
         self.interpretationReader = interpretationReader
     }
 
-    /// 存档 decode 入口(合盘取 payloadContextToken 前统一经此)。原
-    /// 加载期 ensure 重签入口已删(2026-10-10 核实不可达:token 上线
-    /// 早于补存排盘入参,「有入参却缺 token」的快照不存在)——老快照
-    /// 缺 token 由后端 403 显式暴露,走既有「重新排盘」出口;合盘失效期
-    /// 重签仍为 follow-up(见老盘自动重签落地记录)。
+    /// 存档 decode 入口(合盘组 chart_payload 前统一经此);decode 失败上抛。
     func decodeChartResponse(snapshot: ChartSnapshot) throws -> BaziResponse {
         try chartStore.decodeResponse(from: snapshot)
     }
@@ -94,17 +90,9 @@ final class CompatibilityOrchestrator {
                 throw CompatibilityError.modeBMissingPersonBInput
             }
             personBHashFinal = bResponse.contentHash
-            // S04:PersonBInput 已迁 S02 契约(裸钟面+timezone+物理真值),直传存档
-            let bRequest = BaziCalculateRequest(
-                birthDatetime: personB.birthDatetime,
-                timezone: personB.timezone,
-                gender: personB.gender,
-                longitude: personB.longitude,
-                latitude: personB.latitude,
-                placeName: personB.placeName,
-                geonameId: personB.geonameId,
-                ziHourRule: personB.ziHourRule
-            )
+            // S04:PersonBInput 已迁 S02 契约(裸钟面+timezone+物理真值),直传存档。
+            // D2(TASK-32.7):名单里已解析过的对方带着偏移来,存档请求同样带上
+            let bRequest = BaziCalculateRequest.archiveRequest(for: personB)
             _ = try chartStore.upsert(response: bResponse, request: bRequest)
             AppLogger.persistence.info(
                 "op=compatibility.bImplicitArchive b_content_hash=\(bResponse.contentHash, privacy: .public) user_link=false"
@@ -151,25 +139,26 @@ final class CompatibilityOrchestrator {
     /// 禁词扫描(D10):命中即拦截,**不展示原文**,抛 `CompatibilityError.forbiddenWordsHit`,
     /// 由 VM 转 interpretState = .failed。AI 失败不影响已成功的定性结果。
     ///
-    /// - Parameter module: `compatibility` / `compatibility_free` / `compatibility_paid`
-    ///   (M4 拆分 _free/_paid,VM 按 entitlement 状态传入)
+    /// - Parameter birthA/birthB: 两盘出生信息(与 /api/bazi/calculate 同一输入,
+    ///   D4 B1:prompt context 由服务端重算组装——定性评估 / 流年同步由引擎确定性
+    ///   算出,客户端不再随请求发送;重算 compatibility_hash 不等 → 后端 422)
+    /// - Parameter context: 合盘语境(general / marriage / business)
+    /// - Parameter module: `compatibility_free` / `compatibility_paid`(必填,VM 按
+    ///   entitlement 状态传入;后端已不接受旧 alias `compatibility`)
     /// - Parameter nameA/nameB: 两人称呼(2026-09-27 A/B 代号修复,A 恒「你/you」,
-    ///   B 为对方 alias/兜底名;进 prompt context 供后端 v4 模板称呼全文)
-    /// - Parameter quotaExempt: R3(2026-10-02 review):STALE_SOURCE 降级重生成
-    ///   豁免——语言切换引起,非用户过错(与深度解析 L4 同口径);豁免路径
-    ///   无消费故同样跳过 refund(退未消费的额度 = 白送配额)。
+    ///   B 为对方 alias/兜底名;随请求发给服务端组装 prompt,供后端 v4 模板称呼全文)
+    /// - Parameter quotaExempt: STALE_SOURCE 降级重生成豁免——语言切换引起,非用户
+    ///   过错(与深度解析同口径);豁免路径无消费故同样跳过 refund(退未消费的额度
+    ///   = 白送配额)。
     func runInterpretation(
         compatibilityHash: String,
-        chartA: ChartPromptContext,
-        chartB: ChartPromptContext,
-        assessment: QualitativeAssessmentDTO,
-        syncedFortune: [SyncedFortuneDTO],
+        birthA: BaziCalculateRequest,
+        birthB: BaziCalculateRequest,
         context: String,
         nameA: String,
         nameB: String,
-        module: String = "compatibility",
-        quotaExempt: Bool = false,
-        contextToken: String? = nil
+        module: String,
+        quotaExempt: Bool = false
     ) async throws -> InterpretResponse {
         // 规则 2:函数入口日志
         AppLogger.app.info("compat.runInterpretation.start compatibilityHash=\(compatibilityHash, privacy: .public) context=\(context, privacy: .public) module=\(module, privacy: .public)")
@@ -226,28 +215,22 @@ final class CompatibilityOrchestrator {
         try ledger.consume(quotaExempt: quotaExempt, logLabel: "compat.runInterpretation")
 
         do {
-            let contextLabel = PromptContextBuilder.contextLabel(context)
-            let promptContext = PromptContextBuilder.buildCompatibility(
-                contextLabel: contextLabel,
-                chartA: chartA,
-                chartB: chartB,
-                assessment: assessment,
-                syncedFortune: syncedFortune,
-                nameA: nameA,
-                nameB: nameB
-            )
+            // D4 B1:prompt context 由服务端从两盘出生信息重算组装(定性评估 / 流年同步
+            // 由引擎确定性算出);compatibility_hash 须与后端重算结果相等(不等 422)
             let req = InterpretRequest(
                 contentHash: compatibilityHash,
                 module: module,
-                context: promptContext,
+                birth: birthA,
                 targetDate: nil,
                 question: nil,
                 // 2026-08-23:compatibility_paid 进后端 PAID_MODULES 后 user_local_id
                 // 必填(entitlement 查询维度);免费 module 统一传无副作用,
                 // 对齐 DeepAnalysisOrchestrator 的做法
                 userLocalId: UserIdentity.userLocalId,
-                // 2026-10-07 P0 收口:合盘 context 盘身验签(CompatibilityResponse 签发)
-                contextToken: contextToken
+                birthB: birthB,
+                compatContext: context,
+                nameA: nameA,
+                nameB: nameB
             )
             let resp = try await AppLogger.measure(
                 AppLogger.networking,
@@ -346,20 +329,26 @@ final class CompatibilityOrchestrator {
         counter.nextResetDate()
     }
 
-    /// 查询本地 24h AI 缓存,命中时同步长期 CompatibilitySnapshot 后返回。
+    /// 查询本地 24h AI 缓存(现役写键 compatibility_paid / compatibility_free,先 paid 后
+    /// free;2026-12-05 D1 拍板——此前读已退役的 alias 键 "compatibility",永远不命中,
+    /// 瞬显等于没有,每次都靠自动起链「先扣次数再退还」兜底)。命中时同步长期
+    /// CompatibilitySnapshot 后返回,并带上命中的 module 供 VM 按 entitlement 定层级。
     /// 用于阶段 1 完成后立即显示已缓存解读。
     ///
     /// 同步失败必须上抛给 VM 转成解读错误态,避免 UI 显示“缓存成功”但长期命书
     /// 没有实际落地。缓存读取本身(`interpretStore.getLatest`)失败也上抛。
     func cachedInterpretationIfFresh(
         compatibilityHash: String
-    ) async throws -> (text: String, promptVersion: Int)? {
-        let module = "compatibility"
-        guard let cached = try await interpretationReader.read(
+    ) async throws -> (module: String, text: String, promptVersion: Int)? {
+        // readAll 单次批量(identity 只 resolve 一次);模块顺序即偏好序(paid 先)
+        let hits = try await interpretationReader.readAll(
             contentHash: compatibilityHash,
-            module: module,
+            modules: ["compatibility_paid", "compatibility_free"],
+            language: AppLanguage.currentWire,
             maxAge: 24 * 3600
-        ) else {
+        )
+        let module = hits["compatibility_paid"] != nil ? "compatibility_paid" : "compatibility_free"
+        guard let cached = hits[module] else {
             return nil
         }
         // reader 契约:provider/model 非 legacy nil(同上 cache_hit 分支)。降级空串仅为防崩溃。
@@ -370,7 +359,7 @@ final class CompatibilityOrchestrator {
             provider: cached.provider ?? "",
             model: cached.model ?? ""
         )
-        return (cached.interpretation, cached.promptVersion)
+        return (module, cached.interpretation, cached.promptVersion)
     }
 
     // MARK: - 跨语言翻译(D10.4/D10.5,S7)
@@ -378,15 +367,13 @@ final class CompatibilityOrchestrator {
     /// 跨语言查 24h AI 缓存:当前语言 miss 时探测其它语言的既有解读。
     ///
     /// 探测 `compatibility_paid` / `compatibility_free` 两键(现役生成写键;
-    /// alias `compatibility` 是老 App 兼容路径不投入,与 cachedInterpretationIfFresh
-    /// 的 legacy 读键不同源是有意的),先 paid 后 free——与 VM 按 entitlement
-    /// 选 module 的顺序一致,命中的 module 即翻译请求该用的 module。
+    /// alias `compatibility` 是老 App 兼容路径不投入),先 paid 后 free——与 VM 按
+    /// entitlement 选 module 的顺序一致,命中的 module 即翻译请求该用的 module。
     ///
     /// 前置守卫:目标语言 free/paid 任一键已有行时**不跨语言**(返回 nil)——
-    /// VM 的当前语言检查走 `cachedInterpretationIfFresh`(只读 legacy alias 键,
-    /// 看不到现役写键),若不在此拦,用户以目标语言生成过之后重开 detail,
-    /// 会命中**旧语言的行**并展示过期原文 + 多余的翻译提议(译文其实已在
-    /// 缓存;点翻译经「先查后译」秒回,但展示事实是错的)。
+    /// 历史背景:`cachedInterpretationIfFresh` 曾只读 legacy alias 键、看不到现役写键
+    /// (D1,2026-12-05 起同读现役键),本守卫保留作纵深:跨语言探测不得越过当前
+    /// 语言已有行。
     func cachedCrossLanguageInterpretationIfFresh(
         compatibilityHash: String
     ) async throws -> (module: String, language: String, text: String, promptVersion: Int)? {
@@ -420,26 +407,24 @@ final class CompatibilityOrchestrator {
 
     /// 翻译合盘解读(D10.4/D10.5):原文 → 目标语言,译文写入目标语言缓存键。
     ///
-    /// 与 `runInterpretation` 共享请求构建口径(`PromptContextBuilder
-    /// .buildCompatibility`,入参签名一致)——D10.1 缓存键对齐:译文落键后
+    /// 与 `runInterpretation` 共享请求构建口径(同一份 `InterpretRequest`
+    /// (birth + birth_b + compat_context + 称呼),入参签名一致;D4 B1 起 context
+    /// 由服务端组装)——D10.1 缓存键对齐:译文落键后
     /// 任何设备以目标语言正常生成都会命中。**不消耗每日次数**(D10.1 翻译
     /// 不另收费;本地 counter 是生成配额,翻译绕过,无 refund 语义)。
     /// 失败显式抛错:409 STALE_SOURCE(原文版本过期,走正常重新生成)/
     /// 503 保真校验失败(可重试),不回退原文、不静默改走生成。
     func translateInterpretation(
         compatibilityHash: String,
-        chartA: ChartPromptContext,
-        chartB: ChartPromptContext,
-        assessment: QualitativeAssessmentDTO,
-        syncedFortune: [SyncedFortuneDTO],
+        birthA: BaziCalculateRequest,
+        birthB: BaziCalculateRequest,
         context: String,
         nameA: String,
         nameB: String,
         module: String,
         sourceLanguage: String,
         sourcePromptVersion: Int,
-        sourceInterpretation: String,
-        contextToken: String? = nil
+        sourceInterpretation: String
     ) async throws -> InterpretResponse {
         // 先查后译(D10.1):目标语言已有缓存(他设备生成/先前翻译)直接返回
         if let cached = try await interpretationReader.read(
@@ -461,25 +446,19 @@ final class CompatibilityOrchestrator {
             )
         }
 
-        let contextLabel = PromptContextBuilder.contextLabel(context)
-        let promptContext = PromptContextBuilder.buildCompatibility(
-            contextLabel: contextLabel,
-            chartA: chartA,
-            chartB: chartB,
-            assessment: assessment,
-            syncedFortune: syncedFortune,
-            nameA: nameA,
-            nameB: nameB
-        )
+        // D4 B1:prompt context 由服务端从两盘出生信息重算组装(定性评估 / 流年同步
+        // 由引擎确定性算出);compatibility_hash 须与后端重算结果相等(不等 422)
         let req = InterpretRequest(
             contentHash: compatibilityHash,
             module: module,
-            context: promptContext,
+            birth: birthA,
             targetDate: nil,
             question: nil,
             userLocalId: UserIdentity.userLocalId,
-            // 2026-10-07 P0 收口:翻译同闸(译文落跨用户共享键,盘身须与 token 一致)
-            contextToken: contextToken
+            birthB: birthB,
+            compatContext: context,
+            nameA: nameA,
+            nameB: nameB
         )
         let translateReq = TranslateRequest(
             base: req,
@@ -587,16 +566,14 @@ enum CompatibilityError: Error, LocalizedError {
 
 // MARK: - ForbiddenWords(D10 禁忌词守卫)
 
-/// 禁词集中管理(D6 风险 #6:抽到独立文件,演化时同步后端 prompt)。
+/// 禁词集中管理(与本文件同住,演化时同步后端 ai/forbidden_words.py)。
 ///
-/// 设计理由(D10):**不做文本替换**,替换会掩盖 AI 故障,违反"错误显式传播"。
+/// 设计理由:**不做文本替换**,替换会掩盖 AI 故障,违反"错误显式传播"。
 /// 命中即拦截 + 日志 + 错误态,定性卡片本身不含禁词风险。
 enum ForbiddenWords {
     /// 禁词清单:绝对结论类。LLM 必须用"倾向 / 较易 / 较难"等模糊叙事。
-    /// T9(2026-11-22 竞品差评对照):补繁体形(zh-Hant 输出的「一定會/絕對」等
-    /// 此前不拦截)。review 发现任务书「其余词简繁同形」前提对 必破财 不成立
-    /// (繁体作「必破財」),按任务意图一并补列(与后端 forbidden_words.py 同步;
-    /// 缓存全量扫描 0 命中,零翻转风险);拍板(2026-11-22)补「註定」台湾异写。
+    /// 简繁分别列(「必破财」繁体作「必破財」,简繁不同形),含「註定」台湾异写;
+    /// 与后端 forbidden_words.py 保持同步。
     static let absoluteConclusions: [String] = [
         "必成", "必分", "必破财", "必定", "一定会", "一定不会",
         "必然", "绝对", "百分之百", "铁定", "注定",

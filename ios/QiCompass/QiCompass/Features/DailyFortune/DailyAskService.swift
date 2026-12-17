@@ -26,17 +26,18 @@ struct LiveDailyAskAnswerer: DailyAskAnswering {
     let context: DailyAskContext
 
     func reply(to question: String, history: [DailyAskTurn]) async throws -> DailyAskReply {
-        let clampedQuestion = String(question.prefix(200))
-        if clampedQuestion.count < question.count {
+        // 字符数与码位数同上限:后端 Pydantic 按码位计,String.prefix 按字符计(TASK-31.6)
+        let clampedQuestion = question.clampedForServer(maxCharacters: 200, maxScalars: 200)
+        if clampedQuestion != question {
             AppLogger.app.info("op=dailyAsk.questionClamped raw_len=\(question.count, privacy: .public) -> 200")
         }
         let clampedHistory = history.suffix(20).map { turn in
-            DailyAskTurn(role: turn.role, text: String(turn.text.prefix(2000)))
+            DailyAskTurn(role: turn.role,
+                         text: turn.text.clampedForServer(maxCharacters: 2000, maxScalars: 2000))
         }
         let request = DailyAskRequest(
             contentHash: context.contentHash,
-            context: context.context,
-            contextToken: context.contextToken,
+            birth: context.birth,
             targetDate: context.targetDate,
             userLocalId: UserIdentity.userLocalId,
             question: clampedQuestion,
@@ -59,17 +60,15 @@ struct LiveDailyAskAnswerer: DailyAskAnswering {
 
 // MARK: - 请求上下文快照(make 时点组装,随 askModel 重建)
 
-/// 一次问事对话所需的全部请求上下文(命盘 + 今日 + token + 解读正文)。
+/// 一次问事对话所需的全部请求上下文(出生信息 + 今日 + 解读正文)。
 /// 值快照而非 provider 闭包:pristine 重建语义(syncAskModel)下,解读态
 /// 变化即换新快照;开口后对话保留 = 旧快照随行——作答须与用户开口时所见
 /// 一致,追新反而错位。
 struct DailyAskContext: Sendable {
     let contentHash: String
-    /// daily_fortune 同契约 17 字段(PromptContextBuilder.buildDailyFortune 产出,
-    /// 核心字段须与 context_token 绑定集一致)
-    let context: [String: AnyCodableJSON]
-    /// daily 族 token(daily-fortune 响应签发,当日有效)
-    let contextToken: String
+    /// 本命盘出生信息(D4 B1:盘面上下文由服务端重算组装,与 daily_fortune
+    /// 解读请求同一份;重算 hash 须等于 content_hash)
+    let birth: BaziCalculateRequest
     let targetDate: Date
     /// 回传客户端已渲染的五段解读正文(≤4096,构造时已 clamp)
     let dailyInterpretation: String
@@ -81,8 +80,8 @@ struct DailyAskContext: Sendable {
     ///   同款重连(= 降级态屏上正文)
     /// - offlineLegacy(v3 散文):parse nil → 原文透传(散文没有五段可拆)
     /// - 其余未就绪态(idle/fetching/failed/lockedPaid/dailyLimitReached/
-    ///   contextTokenExpired):引擎模板同款重连(降级态屏上渲染的就是它)
-    /// - 统一 prefix(4096) clamp + 日志(服务端 max_length=4096)
+    ///   birthInfoUnavailable/rejected):引擎模板同款重连(降级态屏上渲染的就是它)
+    /// - 统一 clamp 到 4096 字符且 4096 码位 + 日志(服务端 max_length=4096 按码位计)
     static func interpretationText(for state: InterpretState, relation: String) -> String {
         let joined: String
         switch state {
@@ -98,12 +97,16 @@ struct DailyAskContext: Sendable {
             } else {
                 joined = text  // v3 散文快照:原文即屏上正文
             }
-        case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .contextTokenExpired:
+        case .idle, .fetching, .failed, .lockedPaid, .dailyLimitReached, .birthInfoUnavailable,
+             .rejected:
             joined = Self.joined(EngineReadingTemplates.insight(for: relation))
         }
-        guard joined.count > 4096 else { return joined }
+        // 字符数与码位数同上限(TASK-31.6):字符数不超但码位数超(多码位 emoji)同样要截,
+        // 否则后端 422。截断条件只在 clampedForServer 里判一次,这里只看结果有没有变
+        let clamped = joined.clampedForServer(maxCharacters: 4096, maxScalars: 4096)
+        guard clamped != joined else { return joined }
         AppLogger.app.info("op=dailyAsk.interpretationClamped raw_len=\(joined.count, privacy: .public) -> 4096")
-        return String(joined.prefix(4096))
+        return clamped
     }
 
     /// 五段正文重连:parse 成功用真值,失败回落引擎模板(与屏上降级同路)。
@@ -169,15 +172,19 @@ final class AskWalletModel {
             apply(response.balance)
             AppLogger.app.info("op=askWallet.refresh ok balance=\(response.balance, privacy: .public)")
         } catch {
-            // 显式传播:错误进日志;请求已达后端(铸造已发生或已被拒)则置
+            // 显式传播:错误进日志;请求已达后端**的端点**(铸造已发生或已被拒)则置
             // flag;未出网(networkError/encodingError/未知错误)保留 flag
             // 未置,下次 refresh 再带 token——重送 token 后端幂等,归错类
-            // 才会永久丢铸造锚点
+            // 才会永久丢铸造锚点。
+            // 限流(TASK-32.7 的 RATE_LIMITED)与未出网同类:限流依赖排在端点之前,
+            // 被限流的请求没进端点、铸造没发生——置了 flag 就再也不会带 token 来铸,
+            // 正是这里要防的「永久丢铸造锚点」。(/api/ask/balance 本轮没挂限流,
+            // 归在这里是为了归类正确,不依赖那条路由永远不挂。)
             let reachedBackend: Bool
             switch error as? APIError {
             case .backendError, .httpError, .decodingError:
                 reachedBackend = true
-            case .networkError, .encodingError, nil:
+            case .networkError, .encodingError, .rateLimited, nil:
                 reachedBackend = false
             }
             if !attempted && reachedBackend {

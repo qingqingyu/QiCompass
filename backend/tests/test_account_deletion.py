@@ -31,6 +31,7 @@ from app.auth.apple_revocation import (
 )
 from app.auth.jwt_service import create_access_token
 from app.main import app
+from tests.fixtures.app_state import patched_app_state
 
 
 # ---------- 夹具:一个共享 tmp 库,全部 store schema 就位 ----------
@@ -89,6 +90,15 @@ def _seed_full_account(db: str, user_id: str, local_id: str = "ulid-A") -> None:
         (str(uuid.uuid4()), other_user, "hash-other-1", "他", 1, now, "female",
          1.0, "Europe/London", "zi_next_day", "{}", "{}", now, now))
 
+    # 同步替换记录(TASK-32.5):本账号两行 + 他人一行。hash-me-gone 是只靠替换记录
+    # 连到本账号的旧盘(不在同步表、不在权益 / 改绑记录里)
+    conn.executemany(
+        "INSERT INTO user_chart_replacement (user_id, old_hash, new_hash, "
+        "              replaced_at) VALUES (?,?,?,?)",
+        [(user_id, "hash-me-0", "hash-me-1", now),
+         (user_id, "hash-me-gone", "hash-me-1", now),
+         (other_user, "hash-other-0", "hash-other-1", now)])
+
     # entitlement:user_id 轨 + legacy NULL 轨(本账号 local_id)+ 他人行
     conn.execute(
         "INSERT INTO entitlement (transaction_id, product_id, content_hash,"
@@ -108,6 +118,16 @@ def _seed_full_account(db: str, user_id: str, local_id: str = "ulid-A") -> None:
         " is_active, user_id) VALUES (?,?,?,?,?,?,?,?,?)",
         ("tx-other", "deep.single", "hash-other-1", "bazi_deep", "ulid-other",
          now, now, 1, other_user))
+
+    # entitlement_rebind(TASK-32.4):本账号两轨各一行 + 他人一行
+    conn.executemany(
+        "INSERT INTO entitlement_rebind (transaction_id, from_hash, to_hash, "
+        "              rebound_at, reverted_at) VALUES (?,?,?,?,?)",
+        [
+            ("tx-me-1", "hash-me-0", "hash-me-1", now, None),
+            ("tx-me-legacy", "hash-me-9", "hash-me-1", now, now),
+            ("tx-other", "hash-other-0", "hash-other-1", now, None),
+        ])
 
     # ask 台账
     owner = f"user:{user_id}"
@@ -161,9 +181,16 @@ def _seed_full_account(db: str, user_id: str, local_id: str = "ulid-A") -> None:
     # 注:真实生产里合盘行的 content_hash 是 compute_compatibility_hash
     # 组合哈希(已购=经 entitlement 覆盖;免费组合哈希无账号联动,是已知
     # 拍板项,见 review 记录)。此处种子用个体盘哈希 = 模拟「已购联动」形态。
-    _cache("hash-me-1", "compatibility", "")            # 合盘(含称呼)→ 删
+    _cache("hash-me-1", "compatibility_paid", "")      # 合盘(含称呼)→ 删
     _cache("hash-other-1", "m4_health", "uih-999")     # 他人 → 保留
     _cache("hash-other-1", "m0_structure", "")         # 他人 → 保留
+    # 改绑前的旧盘(tx-me-1 的 from_hash = hash-me-0):权益行已换成 hash-me-1,
+    # 旧盘与本账号的连线只剩改绑记录——含输入行也要删,纯盘面行保留
+    _cache("hash-me-0", "m4_health", "uih-old")        # 改绑前旧盘含输入 → 删
+    _cache("hash-me-0", "m0_structure", "")            # 改绑前旧盘纯盘面 → 保留
+    # 被同步替换下云的旧盘:与账号的连线只剩替换记录——含输入行删,纯盘面行保留
+    _cache("hash-me-gone", "m4_health", "uih-gone")     # 同步替换前旧盘含输入 → 删
+    _cache("hash-me-gone", "m0_structure", "")          # 同步替换前旧盘纯盘面 → 保留
 
     # 免费 LLM 配额
     conn.execute(
@@ -198,13 +225,26 @@ def test_delete_user_data_full_scope(shared_db):
 
     assert stats["qicompass_user"] == 1
     assert stats["user_chart_sync"] == 1
+    assert stats["user_chart_replacement"] == 2  # 本账号的替换记录整行删,他人行保留
     assert stats["entitlement"] == 2  # user_id 轨 + legacy local_id 轨
+    assert stats["entitlement_rebind"] == 2  # 同两轨的改绑记录被匿名化
     assert stats["ask_purchases"] == 1
     assert stats["ask_wallet"] == 1
     assert stats["ask_history"] == 1
     assert stats["ask_answer_cache"] == 1  # 他人同问行保留
-    assert stats["interpretation_cache"] == 2  # 含输入 + 合盘;纯盘面保留
+    assert stats["interpretation_cache"] == 4  # 含输入 + 合盘 + 改绑前 / 同步替换前旧盘的含输入行
     assert stats["free_llm_quota"] == 1  # IP 桶保留
+
+    # 改绑记录匿名化:from / to hash 都可穷举还原出生信息,与权益行同款抹掉;
+    # 他人行不动
+    rebind_rows = _table_rows(
+        shared_db, "entitlement_rebind",
+        "transaction_id IN ('tx-me-1','tx-me-legacy','tx-other')")
+    assert {(r[0], r[1], r[2]) for r in rebind_rows} == {
+        ("tx-me-1", "deleted", "deleted"),
+        ("tx-me-legacy", "deleted", "deleted"),
+        ("tx-other", "hash-other-0", "hash-other-1"),
+    }
 
     # 台词匿名化形状
     rows = _table_rows(shared_db, "entitlement",
@@ -234,6 +274,22 @@ def test_delete_user_data_full_scope(shared_db):
     assert len(_table_rows(
         shared_db, "interpretation_cache",
         "content_hash='hash-me-1' AND module='m0_structure'")) == 1
+    # 改绑前旧盘:含输入行靠改绑记录的 from_hash 找到并删掉;纯盘面行(跨用户共享)保留
+    assert len(_table_rows(
+        shared_db, "interpretation_cache", "content_hash='hash-me-0'")) == 1
+    assert len(_table_rows(
+        shared_db, "interpretation_cache",
+        "content_hash='hash-me-0' AND module='m4_health'")) == 0
+    # 被同步替换下云的旧盘(hash-me-gone):只靠替换记录连到本账号,口径相同
+    assert len(_table_rows(
+        shared_db, "interpretation_cache",
+        "content_hash='hash-me-gone' AND user_input_hash=''")) == 1
+    assert len(_table_rows(
+        shared_db, "interpretation_cache",
+        "content_hash='hash-me-gone' AND user_input_hash!=''")) == 0
+    # 替换记录:本账号两行整行删,他人的原样
+    assert [(r[1], r[2]) for r in _table_rows(
+        shared_db, "user_chart_replacement")] == [("hash-other-0", "hash-other-1")]
     # IP 配额桶保留
     assert len(_table_rows(shared_db, "free_llm_quota",
                            "bucket='ip:9.9.9.9'")) == 1
@@ -250,6 +306,7 @@ def test_delete_user_data_nonexistent_rolls_back(shared_db):
     # 回滚:旁观者数据原样
     assert len(_table_rows(shared_db, "qicompass_user")) == 2
     assert len(_table_rows(shared_db, "user_chart_sync")) == 2
+    assert len(_table_rows(shared_db, "user_chart_replacement")) == 3
 
 
 def test_compat_module_names_match_prompts():
@@ -619,7 +676,7 @@ async def test_lifespan_no_warning_when_apple_auth_configured(
 
 
 async def test_require_authenticated_user_rejects_missing_user_store(
-    auth_client, monkeypatch,
+    auth_client,
 ):
     """TASK-16:user_store 缺失 = 配置错误 → 500 且不放行(fail-closed)。
 
@@ -630,10 +687,10 @@ async def test_require_authenticated_user_rejects_missing_user_store(
     ac, store = auth_client
     user = _make_user(store)
     token = create_access_token(user.id)
-    monkeypatch.setattr(app.state, "user_store", None)
-    resp = await ac.request(
-        "DELETE", "/api/auth/account",
-        headers={"Authorization": f"Bearer {token}"}, json={},
-    )
-    assert resp.status_code == 500
-    assert "user_store" in resp.json()["error"]["message"]
+    with patched_app_state(user_store=None):
+        resp = await ac.request(
+            "DELETE", "/api/auth/account",
+            headers={"Authorization": f"Bearer {token}"}, json={},
+        )
+        assert resp.status_code == 500
+        assert "user_store" in resp.json()["error"]["message"]

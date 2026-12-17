@@ -109,8 +109,8 @@ def _authorize_llm_health(request: Request) -> None:
     if not provided:
         raise HTTPException(status_code=401, detail="Unauthorized")
     # 非 ASCII bearer(经 latin-1 头解码可达)会让 compare_digest 抛
-    # TypeError → 500;畸形输入只配 401(对齐 context_binding.verify_token
-    # 的既有收口与回归测试,2026-10-07 review 实测同类)。
+    # TypeError → 500;畸形输入只配 401(对齐既有收口与回归测试,
+    # 2026-10-07 review 实测同类)。
     try:
         matched = secrets.compare_digest(provided, LLM_HEALTH_TOKEN)
     except TypeError:

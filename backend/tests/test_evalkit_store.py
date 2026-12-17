@@ -260,7 +260,9 @@ def test_diff_identity_diff_reported(tmp_path):
 
 
 _VALID_RESPONSES = {
-    # v9 形态:四条结论句齐全(L2 v9-1「结论层缺失」判据)
+    # v9 形态:四条结论句齐全(L2 v9-1「结论层缺失」判据)。
+    # 链字段非空(TASK-32.1 / D6):写回走线上同一条 validate_chain_fields,
+    # 空容器在线上是 503,评测机不再兜底——夹具必须是线上能成功的形状。
     "m0_structure": {
         "main_axis": {"headline": "压力推着你走,测试结论。"},
         "core_loop": {"headline": "扛压 → 沉淀 → 扛更大的压。"},
@@ -268,13 +270,16 @@ _VALID_RESPONSES = {
         "capability_source": {"headline": "最强在测试的时候。"},
         "structure_fingerprint": "伤官生财测试指纹",
     },
-    "m1_talent": {"innate": [], "trained": [], "defensive": [],
+    "m1_talent": {"innate": [{"name": "n1", "behavior": "b1"}],
+                  "trained": [], "defensive": [{"name": "n2", "looks_like": "x"}],
                   "one_leverage": "创造力"},
-    "m2_high_low": {"high_config": {}, "low_config": {}, "threshold": {},
+    "m2_high_low": {"high_config": {}, "low_config": {},
+                    "threshold": {"environment": {"enables": "e", "suppresses": "s"}},
                     "early_warnings": ["a", "b", "c"],
                     "switch_actions": ["a", "b", "c"]},
     "m3_system": {"operating_mode": {}, "failure_environments": [],
-                  "ideal_life_structure": {}, "stability_vs_volatility": {},
+                  "ideal_life_structure": {"mode": "小步快跑"},
+                  "stability_vs_volatility": {},
                   "environment_checklist": ["q1", "q2", "q3", "q4", "q5"]},
     "m4_health": {"battery_type": {}, "imbalance_risks": ["a", "b", "c"],
                   "recovery_levers": ["a", "b", "c"],
@@ -284,7 +289,7 @@ _VALID_RESPONSES = {
                                    for i in range(1, 7)],
                   "leaks": [], "strategies": {},
                   "asset_ideas": ["a", "b", "c"], "disclaimer": "x"},
-    "m6_dynamics": {"energy_path": {}, "leverage": {},
+    "m6_dynamics": {"energy_path": {}, "leverage": {"point": "p"},
                     "vulnerability": {}, "upgrade_path": {}},
     "m7_manual": {"true_leverage": {}, "use_cases": ["a", "b", "c"],
                   "next_90_days": {}, "falsification_signals": ["a", "b"]},
@@ -420,22 +425,22 @@ async def test_run_dir_reuse_rejected(tmp_path):
 def test_module_deps_cover_chain_field_producers():
     """MODULE_DEPS(依赖图第四处镜像)不变量锁(2026-10-11 双 review 修复)。
 
-    MODULE_DEPS 与 REQUIRED_FIELDS / interpret._V1_SOURCE_WALK_DEPS /
+    MODULE_DEPS 与 REQUIRED_FIELDS / interpret._CHAPTER_UPSTREAMS /
     iOS ModuleID.dependencies 平行存在,不锁会在链字段加厚时漏更新
     (L1 加粗链条 m3/m4 实踩:漏更新让「m3 缺 m1/m2 的子集」过 CLI
     校验后在渲染层才炸 InvalidInputError,违背 fail-fast 契约)。
     不变量:每个模块 REQUIRED 链字段的**全部产出模块**
-    (V1_CHAIN_PRODUCER)都须出现在它的 MODULE_DEPS 里;允许超集
+    (CHAPTER_CHAIN_PRODUCER)都须出现在它的 MODULE_DEPS 里;允许超集
     (m0/m7 的 chart 供给语义)。
     """
-    from app.ai.prompts import REQUIRED_FIELDS, V1_CHAIN_PRODUCER
+    from app.ai.prompts import REQUIRED_FIELDS, CHAPTER_CHAIN_PRODUCER
     from evalkit.runner import MODULE_DEPS
 
     for module, deps in MODULE_DEPS.items():
         producers = {
-            V1_CHAIN_PRODUCER[field]
+            CHAPTER_CHAIN_PRODUCER[field]
             for field in REQUIRED_FIELDS[module]
-            if field in V1_CHAIN_PRODUCER
+            if field in CHAPTER_CHAIN_PRODUCER
         }
         missing = producers - set(deps)
         assert not missing, (

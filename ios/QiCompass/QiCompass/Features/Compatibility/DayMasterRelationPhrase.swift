@@ -51,6 +51,13 @@ enum DayMasterRelationPhrase {
         "fire": "metal", "metal": "wood",
     ]
 
+    /// 五行 key 的展示词(中文界面单字「木」/ 英文界面「Wood」;未知 key 原样)。
+    /// 中轴短语与合盘分享卡(TASK-36.1)的日主行共用同一取法,勿各写一份。
+    static func elementLabel(_ key: String, language: AppLanguage) -> String {
+        ElementColors.from(key)
+            .map { language.isChinese ? $0.label : $0.englishLabel } ?? key
+    }
+
     /// 派生日主关系短语(方向:生成/克方在前)。
     /// - Parameters:
     ///   - ganA/elementA:A 侧日干与五行英文 key(DualPillarSource 日柱 gan/ganElement)
@@ -102,10 +109,8 @@ enum DayMasterRelationPhrase {
         }
 
         // 方向短语(五行标签随 UI 语言:zh 单字 / en 词)
-        let isChinese = AppLanguage.current.isChinese
         func elemLabel(_ key: String) -> String {
-            ElementColors.from(key)
-                .map { isChinese ? $0.label : $0.englishLabel } ?? key
+            Self.elementLabel(key, language: AppLanguage.current)
         }
 
         switch derived {

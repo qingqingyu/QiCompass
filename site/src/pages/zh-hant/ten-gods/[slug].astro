@@ -1,0 +1,17 @@
+---
+// 十神页 zh-hant 腿。草稿(published:false)不进 dist;SITE_PREVIEW_DRAFTS=1
+// 仅用于本地预览构建(构建后须重跑默认 build 再过 check_site_content.py)。
+import { getCollection } from "astro:content";
+import TenGodsPage from "../../../components/TenGodsPage.astro";
+
+export async function getStaticPaths() {
+  const all = await getCollection("ten-gods");
+  const preview = process.env.SITE_PREVIEW_DRAFTS === "1";
+  return all
+    .filter((e) => e.data.lang === "zh-hant" && (preview || e.data.published))
+    .map((entry) => ({ params: { slug: entry.data.slug }, props: { entry } }));
+}
+const { entry } = Astro.props;
+---
+
+<TenGodsPage {entry} />

@@ -10,18 +10,24 @@ AI 八字命理 iOS App:深度解析 / 合盘 / 每日运势 三模块。Python 
 
 ```
 backend/                     # FastAPI + lunar_python 排盘 + 双 AI provider 代理
-  app/                       # 应用代码(api/engine/models)
-  tests/                     # pytest 测试
-  requirements.txt
-  pytest.ini
-ios/QiCompass/               # SwiftUI App
+  app/                       # 应用代码(api/engine/models/auth/sync/ai)
+  tests/                     # pytest 测试(1621 用例)
+  evalkit/                   # prompt 回归评测机(dry-run / 真实 run)
+  spikes/                    # 冻结的历史实验脚本,现役代码不 import 它
+ios/QiCompass/               # SwiftUI App(iOS 17.2+)
   QiCompass.xcodeproj
-  QiCompass/                 # 源码(App / Features/{Compatibility,DailyFortune,DeepAnalysis})
+  QiCompass/                 # 源码(App / Features / Services / Models / Persistence)
+site/                        # 官网 knowfate.app(Astro 内容站 + 构建链检查)
+tools/                       # 检查 / 构建 / 导出脚本(统一入口 check.py;字体 / 术语 / 日历类脚本
+                             #   依赖 backend venv,经 tools/backend_python.py 自动切换)
+docs/                        # 全部设计决策文档 + adr/ + tasks/ 任务书归档
 archive/                     # 旧"玄机问道"卷轴方案归档(参考,不复用)
+tmp/                         # gitignore 整体忽略;promo-site/ 等子目录文件已被跟踪
 bazi-app-design-doc.md       # 主设计文档
 命理引擎设计决策.md            # 命理层决策记录
-docs/                        # CI/CD + TestFlight 操作指南
 ```
+
+新人从 `docs/ONBOARDING.md` 开始读。
 
 ---
 
@@ -47,7 +53,7 @@ OPENAI_API_KEY=...
 OPENAI_MODEL=gpt-5.5
 ```
 
-`AI_PROVIDER` 只接受 `anthropic` 或 `openai`,非法值会阻止应用启动。所选 provider 缺少 key 时,排盘与 health 等非 AI 路由仍可用,`POST /api/interpret` 明确返回 503;不会使用另一家的 key 自动 fallback。两家当前统一使用 15 秒超时和最多 1024 个输出 token。
+`AI_PROVIDER` 只接受 `anthropic` 或 `openai`,非法值会阻止应用启动。所选 provider 缺少 key 时,排盘与 health 等非 AI 路由仍可用,`POST /api/interpret` 明确返回 503;不会使用另一家的 key 自动 fallback。超时与输出上限以 `backend/app/config.py` 为准(当前 `AI_TIMEOUT_SECONDS = 150.0`、`AI_MAX_OUTPUT_TOKENS = 16384`);另可用 `AI_ROUTE_{N}_*` 把指定模块精确映射到另一路模型,未配置的模块走默认路由。
 
 `GET /api/health` 返回当前 `ai_provider` / `ai_model` 并设置 `Cache-Control: no-store`。iOS 在读取本地 AI 缓存前先解析该身份;客户端与后端缓存都按 `provider + model` 隔离,部署切换后不会误用另一供应商或另一模型生成的内容。
 

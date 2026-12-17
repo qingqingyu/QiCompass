@@ -7,7 +7,10 @@ import Enso from "./Enso.astro";
 import Seal from "./Seal.astro";
 import Numeral from "./Numeral.astro";
 import Brush from "./Brush.astro";
+import TermLink from "./TermLink.astro";
 import { SITE, type Lang } from "../data/site";
+import { numerals as numeralsOf } from "../data/numerals.mjs";
+import { BUTTONDOWN_ACTION } from "../config.mjs";
 
 interface Props {
   lang: Lang;
@@ -128,9 +131,8 @@ const swatches: Array<{ varName: string; hex: string; label: string }> = [
 
 // 大写数字按语言腿:en 页走 SC 腿用简体大写;zh-hant 页走 TC 腿,贰/叁/陆 非 Big5
 // (TC 子集无此三字形,会系统回退混排),用 Big5 内的 貳/參/陸。
-const numerals = en
-  ? ["壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌"]
-  : ["壹", "貳", "參", "肆", "伍", "陸", "柒", "捌"];
+// 单一事实源 data/numerals.mjs(TASK-24 起组件不再自带副本)。
+const numerals = numeralsOf(en ? "en" : "zh-hant");
 ---
 
 <style>
@@ -264,8 +266,12 @@ const numerals = en
         <p>{L.answerText}</p>
       </div>
       <p>
-        <a class="term" href="#" data-title="Day Master" data-zh="日主" data-def="The Heavenly Stem of your day pillar.">Day Master</a>
-        {" — term links get dotted underlines and (later slices) hover cards."}
+        {en ? (
+          <TermLink title="Day Master" zh="日主" def="The Heavenly Stem of your day pillar." href="#">Day Master</TermLink>
+        ) : (
+          <TermLink zh="日主" def="日柱的天干。命盤中其餘七字都相對它而讀。" href="#">日主</TermLink>
+        )}
+        {" — term links get dotted underlines and hover cards."}
       </p>
       <div class="cta-inline">
         <span class="numeral">{numerals[0]}</span>
@@ -282,7 +288,7 @@ const numerals = en
       </div>
       <div class="cta-panel" style="margin-top:24px">
         <p class="h3" style="margin:0">{L.ctaPanelTitle}</p>
-        <form class="notify" action="https://buttondown.com/api/emails/embed-subscribe/qicompass" method="post">
+        <form class="notify" action={BUTTONDOWN_ACTION} method="post">
           <label for="ks-n" class="sr-only">Email</label>
           <input class="input" id="ks-n" type="email" name="email" placeholder="you@example.com" required />
           <button class="btn" type="submit">{L.notifyBtn}</button>

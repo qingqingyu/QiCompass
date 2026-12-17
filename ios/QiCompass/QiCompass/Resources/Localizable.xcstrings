@@ -320,6 +320,54 @@
         }
       }
     },
+    "下一章" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next chapter"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一章"
+          }
+        }
+      }
+    },
+    "回到目录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to contents"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到目錄"
+          }
+        }
+      }
+    },
+    "并列最重" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jointly heaviest"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並列最重"
+          }
+        }
+      }
+    },
     "日主%@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -377,6 +425,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "• %@"
+          }
+        }
+      }
+    },
+    "读完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've reached the end"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀完了"
           }
         }
       }
@@ -834,7 +898,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 登錄未完成，請重試"
+            "value" : "Apple 登入未完成，請重試"
           }
         }
       }
@@ -3433,7 +3497,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄後可獲得獨立額度"
+            "value" : "登入後可獲得獨立額度"
           }
         }
       }
@@ -4025,25 +4089,25 @@
         }
       }
     },
-    "dailyfortune.ask.replyContextExpired" : {
+    "dailyfortune.ask.replyBirthUnavailable" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Today's chart pass has expired — pull to refresh on Today, then ask again."
+            "value" : "Chart information is incomplete — recalculate your chart, then ask again."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天的盘面凭证已过期——请回今日页下拉刷新，再接着问。"
+            "value" : "命盘信息不完整——请重新排盘后再问。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天的盤面憑證已過期——請回今日頁下拉刷新，再接著問。"
+            "value" : "命盤資訊不完整——請重新排盤後再問。"
           }
         }
       }
@@ -9614,6 +9678,190 @@
         }
       }
     },
+    "editbirth.hourUnknown.purchased" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chart has purchases, so the birth time can't be changed to unknown."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张命盘有已购买的内容，出生时间不能改成「不知道」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張命盤有已購買的內容，出生時間不能改成「不知道」"
+          }
+        }
+      }
+    },
+    "editbirth.sheet.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit your birth details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改出生信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改出生資訊"
+          }
+        }
+      }
+    },
+    "editbirth.sheet.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your chart is recalculated with the new details. Old readings are removed, and purchases can move to the new chart."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改完会按新的出生信息重新排盘。原来的解读会删除，已购内容可以转到新盘。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改完會按新的出生資訊重新排盤。原來的解讀會刪除，已購內容可以轉到新盤。"
+          }
+        }
+      }
+    },
+    "editbirth.sheet.cta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save & recalculate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存并重排"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存並重排"
+          }
+        }
+      }
+    },
+    "editbirth.error.prepare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the birth record — can't edit it right now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取出生信息失败，暂时无法修改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取出生資訊失敗，暫時無法修改"
+          }
+        }
+      }
+    },
+    "editbirth.error.submit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recalculation didn't finish — please retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新排盘未完成，请重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新排盤未完成，請重試"
+          }
+        }
+      }
+    },
+    "editbirth.error.finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The change didn't finish saving — tap confirm again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机数据没有更新完，请再按一次确认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機資料沒有更新完，請再按一次確認"
+          }
+        }
+      }
+    },
+    "editbirth.error.alertTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't edit birth details right now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法修改出生信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫時無法修改出生資訊"
+          }
+        }
+      }
+    },
     "error.userFacing.chart.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9816,7 +10064,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄失敗"
+            "value" : "Google 登入失敗"
           }
         }
       }
@@ -9839,7 +10087,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄失敗:%@"
+            "value" : "Google 登入失敗:%@"
           }
         }
       }
@@ -9862,7 +10110,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄成功但未返回 ID Token，請重試"
+            "value" : "Google 登入成功但未返回 ID Token，請重試"
           }
         }
       }
@@ -9885,7 +10133,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄未配置"
+            "value" : "Google 登入未配置"
           }
         }
       }
@@ -9908,7 +10156,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄未配置(GoogleService-Info.plist 缺失 CLIENT_ID)，請先用 Apple 登錄"
+            "value" : "Google 登入未配置(GoogleService-Info.plist 缺失 CLIENT_ID)，請先用 Apple 登入"
           }
         }
       }
@@ -9931,7 +10179,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登錄窗口未就緒，請重試"
+            "value" : "Google 登入窗口未就緒，請重試"
           }
         }
       }
@@ -10730,6 +10978,259 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
+          }
+        }
+      }
+    },
+    "hepan.paircard.askCta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask them"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发消息问 TA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發訊息問 TA"
+          }
+        }
+      }
+    },
+    "hepan.paircard.askMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm using KnowFate to read our pair and still need your birth time. Do you know what time you were born? If not, your family might."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在用观命看我们俩的合盘，还差你的出生时辰。你知道自己几点出生吗？不确定可以问问家里人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在用觀命看我們兩個的合盤，還差你的出生時辰。你知道自己幾點出生嗎？不確定可以問問家裡人。"
+          }
+        }
+      }
+    },
+    "hepan.paircard.askPrompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't know their birth time? Ask them"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不知道 TA 的时辰？发消息问 TA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不知道 TA 的時辰？發訊息問 TA"
+          }
+        }
+      }
+    },
+    "hepan.paircard.cta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share pair card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享合盘卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享合盤卡"
+          }
+        }
+      }
+    },
+    "hepan.paircard.elementsPrefix" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elements"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "五行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "五行"
+          }
+        }
+      }
+    },
+    "hepan.paircard.renderFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't make the card. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合盘卡生成失败，请重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合盤卡生成失敗，請重試"
+          }
+        }
+      }
+    },
+    "hepan.paircard.self" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我"
+          }
+        }
+      }
+    },
+    "hepan.paircard.share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        }
+      }
+    },
+    "hepan.paircard.showNames" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show names on the card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡上显示称呼"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡上顯示稱呼"
+          }
+        }
+      }
+    },
+    "hepan.paircard.tagline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No scores — just clarity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不打分 · 只讲清楚"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不打分 · 只講清楚"
+          }
+        }
+      }
+    },
+    "hepan.paircard.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合盘卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合盤卡"
           }
         }
       }
@@ -12683,19 +13184,571 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This purchase is tied to the birth details you entered. Correcting them later means buying again."
+            "value" : "One-time purchase, no subscription · Wrong birth details? Correct them once, free"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "付费内容绑定这组出生信息，更正出生信息需重新购买"
+            "value" : "一次买断，不含订阅 · 出生信息填错可免费更正一次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "付費內容綁定這組出生資訊，更正出生資訊需重新購買"
+            "value" : "一次買斷，不含訂閱 · 出生資訊填錯可免費更正一次"
+          }
+        }
+      }
+    },
+    "paywall.header.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the remaining six chapters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁余下陆章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖餘下陸章"
+          }
+        }
+      }
+    },
+    "paywall.header.compat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the remaining four chapters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁余下肆章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖餘下肆章"
+          }
+        }
+      }
+    },
+    "paywall.personal.bridge.headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your through-line: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主线：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主線：%@"
+          }
+        }
+      }
+    },
+    "paywall.personal.bridge.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The next six chapters build on it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后面陆章都接着这条主线写"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後面陸章都接著這條主線寫"
+          }
+        }
+      }
+    },
+    "paywall.personal.bridge.facts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day Master %1$@ · %2$@ · Favored %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主 %1$@ · %2$@ · 喜 %3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主 %1$@ · %2$@ · 喜 %3$@"
+          }
+        }
+      }
+    },
+    "paywall.personal.bridge.facts.twoParts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day Master %1$@ · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主 %1$@ · %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主 %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "paywall.personal.basis.talentDefense" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your talent “%1$@” and your defense “%2$@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "据 · 天赋「%1$@」/ 防御「%2$@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "據 · 天賦「%1$@」/ 防禦「%2$@」"
+          }
+        }
+      }
+    },
+    "paywall.personal.basis.dominant" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built on your dominant Ten God: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "据 · 主导十神 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "據 · 主導十神 %@"
+          }
+        }
+      }
+    },
+    "paywall.personal.basis.askHealth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks you two things first: your age and what's bothering you most"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会先问你两件事：年龄、眼下最困扰的事"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會先問你兩件事：年齡、眼下最困擾的事"
+          }
+        }
+      }
+    },
+    "paywall.personal.basis.askWealth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks you two things first: your assets and income, and your risk appetite"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会先问你两件事：资产 / 收入概况、风险偏好"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會先問你兩件事：資產 / 收入概況、風險偏好"
+          }
+        }
+      }
+    },
+    "paywall.personal.basis.coreLoop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built on your core loop: %1$@ → %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "据 · 核心循环 %1$@ → %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "據 · 核心循環 %1$@ → %2$@"
+          }
+        }
+      }
+    },
+    "paywall.personal.delivery.highLow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same structure, used well and used badly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一套结构，用好和用坏的两种样子"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一套結構，用好和用壞的兩種樣子"
+          }
+        }
+      }
+    },
+    "paywall.personal.delivery.wealth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three plans: steady, balanced, bold"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稳健 / 平衡 / 进取三套做法"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "穩健 / 平衡 / 進取三套做法"
+          }
+        }
+      }
+    },
+    "paywall.personal.compat.basis.fiveElements" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your element balance: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "据 · 五行互补：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "據 · 五行互補：%@"
+          }
+        }
+      }
+    },
+    "paywall.personal.compat.basis.relation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built on your Day Master relation: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "据 · %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "據 · %@"
+          }
+        }
+      }
+    },
+    "paywall.personal.compat.basis.years" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Across %1$lld–%2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "据 · %1$lld–%2$lld 三年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "據 · %1$lld–%2$lld 三年"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.title.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All six chapters unlocked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陆章已解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陸章已解鎖"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.title.compat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All four chapters unlocked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肆章已解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肆章已解鎖"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.pitch.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link an account to keep this reading on a new phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绑定账号，换手机也能找回这份命书"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綁定帳號，換手機也能找回這份命書"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.pitch.compat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link an account to keep this pairing reading on a new phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绑定账号，换手机也能找回这对合盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綁定帳號，換手機也能找回這對合盤"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.bound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked. Sign in with the same account on a new phone to get it back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已绑定，换手机登录同一账号即可找回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已綁定，換手機登入同一帳號即可找回"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.readFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先去读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先去讀"
+          }
+        }
+      }
+    },
+    "paywall.unlocked.read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去讀"
+          }
+        }
+      }
+    },
+    "paywall.restore.signInToRecover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchase found on this device. Bought it on another device with an account? Sign in to the same account to get it back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备上没有找到购买。在别的设备用账号买过？登录同一账号即可取回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置上沒有找到購買。在別的裝置用帳號買過？登入同一帳號即可取回"
           }
         }
       }
@@ -13018,29 +14071,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次數包為消耗型項目，用完為止;退款按 Apple 政策處理，未用次數將被扣回。"
-          }
-        }
-      }
-    },
-    "paywall.askpack.priceNote" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consumable · use till gone"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消耗型 · 用完为止"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消耗型 · 用完為止"
           }
         }
       }
@@ -13379,6 +14409,650 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KNOWFATE"
+          }
+        }
+      }
+    },
+    "profile.editBirth.entry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit birth details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改出生信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改出生資訊"
+          }
+        }
+      }
+    },
+    "rebind.error.rejected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The move was rejected — recalculate your chart and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能完成转移：请求未被接受，请重新排盘后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒能完成轉移：請求未被接受，請重新排盤後再試。"
+          }
+        }
+      }
+    },
+    "rebind.error.restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list couldn't be restored — reopen it to check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名单没能还原，请重新打开名单确认。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名單沒能還原，請重新打開名單確認。"
+          }
+        }
+      }
+    },
+    "rebind.sheet.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move your purchases"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转移已购内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉移已購內容"
+          }
+        }
+      }
+    },
+    "rebind.sheet.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking your purchases…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核对购买…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核對購買…"
+          }
+        }
+      }
+    },
+    "rebind.sheet.intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These were bought under the previous birth details:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下内容是在原来的出生信息下购买的："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下內容是在原來的出生資訊下購買的："
+          }
+        }
+      }
+    },
+    "rebind.sheet.module.deep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full deep-analysis reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深度解析完整命书"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深度解析完整命書"
+          }
+        }
+      }
+    },
+    "rebind.sheet.module.compatibility" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatibility reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合盘解读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合盤解讀"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.movable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can move to the new chart"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以转到新盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以轉到新盤"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.revertible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can move back to the original birth details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以改回最初的出生信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以改回最初的出生資訊"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.alreadyRebound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already moved once — it can't move again; buy again for the new chart"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经转移过一次，不能再转；新盘需要重新购买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經轉移過一次，不能再轉；新盤需要重新購買"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.rebound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on the new chart"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经转到新盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經轉到新盤"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.notAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No longer valid — can't be moved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这笔购买已失效，不能转移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這筆購買已失效，不能轉移"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.sameChart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on this chart — nothing to move"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "购买就在这张盘上，无需转移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購買就在這張盤上，無需轉移"
+          }
+        }
+      }
+    },
+    "rebind.sheet.status.targetEntitled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new chart already has a purchase — nothing to move"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新盘上已有有效购买，无需转移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新盤上已有有效購買，無需轉移"
+          }
+        }
+      }
+    },
+    "rebind.sheet.unavailable.newChartHourUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't move: the new chart has no birth hour"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法转移：新盘时辰未知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法轉移：新盤時辰未知"
+          }
+        }
+      }
+    },
+    "rebind.sheet.unavailable.partnerBirthInfoMissing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't move: the other person's birth details are missing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法转移：缺少对方的出生信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法轉移：缺少對方的出生資訊"
+          }
+        }
+      }
+    },
+    "rebind.sheet.unavailable.partnerHourUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't move: the other person's birth hour is unknown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法转移：对方时辰未知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法轉移：對方時辰未知"
+          }
+        }
+      }
+    },
+    "rebind.sheet.unavailable.selfBirthInfoMissing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't move: your own birth details are missing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法转移：缺少自己的出生信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法轉移：缺少自己的出生資訊"
+          }
+        }
+      }
+    },
+    "rebind.sheet.rule.once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each purchase can move once. If you change your mind, you can move it back to the original birth details once — after that it can't move again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每笔购买只能转移一次；转错了可以改回原来的出生信息一次，改回后不能再转。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每筆購買只能轉移一次；轉錯了可以改回原來的出生資訊一次，改回後不能再轉。"
+          }
+        }
+      }
+    },
+    "rebind.sheet.rule.deleteReadings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you confirm, readings generated under the previous birth details are deleted."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认后，原来出生信息下已生成的解读会删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認後，原來出生資訊下已生成的解讀會刪除。"
+          }
+        }
+      }
+    },
+    "rebind.sheet.action.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm move"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认转移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認轉移"
+          }
+        }
+      }
+    },
+    "rebind.sheet.action.confirmNone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認"
+          }
+        }
+      }
+    },
+    "rebind.sheet.committing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转移中…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉移中…"
+          }
+        }
+      }
+    },
+    "rebind.error.network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The move didn't finish — check your connection and retry."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能完成转移，请检查网络后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒能完成轉移，請檢查網絡後重試。"
+          }
+        }
+      }
+    },
+    "rebind.error.finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The change didn't finish saving — tap confirm again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机数据没有更新完，请再按一次确认。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機資料沒有更新完，請再按一次確認。"
+          }
+        }
+      }
+    },
+    "rebind.error.alertTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The move didn't finish"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能完成转移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒能完成轉移"
+          }
+        }
+      }
+    },
+    "rebind.sheet.unavailable.selfHourUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't move: your own birth hour is unknown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法转移：自己的时辰未知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法轉移：自己的時辰未知"
           }
         }
       }
@@ -14105,22 +15779,6 @@
         }
       }
     },
-    "买断制 · 不含订阅" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One-time purchase · no subscription"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "買斷制 · 不含訂閱"
-          }
-        }
-      }
-    },
     "五行" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14412,22 +16070,6 @@
         }
       }
     },
-    "价格 %@，买断制，不含订阅" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · one-time purchase, no subscription"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "價格 %@，買斷制，不含訂閱"
-          }
-        }
-      }
-    },
     "低耗" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14508,7 +16150,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 Apple 登錄"
+            "value" : "使用 Apple 登入"
           }
         }
       }
@@ -14811,7 +16453,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "憑 App Store 賬號"
+            "value" : "憑 App Store 帳號"
           }
         }
       }
@@ -15772,7 +17414,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "命盤與已購跨設備同步 · 不收集出生信息之外的任何資料"
+            "value" : "命盤與已購跨裝置同步 · 不收集出生資訊之外的任何資料"
           }
         }
       }
@@ -17561,7 +19203,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登錄狀態、語言與子時設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
+            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登入狀態、語言與子時設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
           }
         }
       }
@@ -17608,29 +19250,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "流年同步"
-          }
-        }
-      }
-    },
-    "润金" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Price"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "润金"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "潤金"
           }
         }
       }
@@ -18007,7 +19626,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄資訊保存失敗，請重試"
+            "value" : "登入資訊保存失敗，請重試"
           }
         }
       }
@@ -18030,7 +19649,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄憑證讀取失敗，請重試"
+            "value" : "登入憑證讀取失敗，請重試"
           }
         }
       }
@@ -18053,7 +19672,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄失敗"
+            "value" : "登入失敗"
           }
         }
       }
@@ -18076,7 +19695,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄態寫入 Keychain 失敗:%@"
+            "value" : "登入態寫入 Keychain 失敗:%@"
           }
         }
       }
@@ -18493,30 +20112,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "綁定中 · 正在完成登錄…"
-          }
-        }
-      }
-    },
-    "绑定账号 · 已购内容跨设备同步" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link an account · Sync purchases across devices"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绑定账号 · 已购内容跨设备同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "綁定賬號 · 已購內容跨設備同步"
+            "value" : "綁定中 · 正在完成登入…"
           }
         }
       }
@@ -18928,25 +20524,25 @@
         }
       }
     },
-    "解读凭证已失效，请重新排盘" : {
+    "命盘信息不完整，请重新排盘" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reading credential expired — recalculate your chart"
+            "value" : "Chart information is incomplete — recalculate your chart"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解读凭证已失效，请重新排盘"
+            "value" : "命盘信息不完整，请重新排盘"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解讀憑證已失效，請重新排盤"
+            "value" : "命盤資訊不完整，請重新排盤"
           }
         }
       }
@@ -18993,22 +20589,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解鎖%1$@(%2$@)"
-          }
-        }
-      }
-    },
-    "解锁余下%@章" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock the remaining %@ chapters"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解鎖餘下%@章"
           }
         }
       }
@@ -19330,7 +20910,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號憑證異常，請重新登錄後再試"
+            "value" : "帳號憑證異常，請重新登入後再試"
           }
         }
       }
@@ -19353,7 +20933,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步失敗，請重新登錄重試"
+            "value" : "帳號同步失敗，請重新登入重試"
           }
         }
       }
@@ -19376,7 +20956,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步未完成，請重新登錄"
+            "value" : "帳號同步未完成，請重新登入"
           }
         }
       }
@@ -19399,7 +20979,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步未就緒，請重新登錄"
+            "value" : "帳號同步未就緒，請重新登入"
           }
         }
       }
@@ -19422,7 +21002,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "賬號同步返回異常，請重新登錄重試"
+            "value" : "帳號同步返回異常，請重新登入重試"
           }
         }
       }
@@ -19461,7 +21041,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購買已成功，本地記錄保存失敗，請退出登錄後重新登錄恢復"
+            "value" : "購買已成功，本地記錄保存失敗，請登出後重新登入恢復"
           }
         }
       }
@@ -19656,7 +21236,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出登錄"
+            "value" : "登出"
           }
         }
       }
@@ -19961,7 +21541,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鈐印為憑 · 登錄"
+            "value" : "鈐印為憑 · 登入"
           }
         }
       }
@@ -20342,30 +21922,30 @@
         }
       }
     },
-    "error.userFacing.contextToken.title" : {
+    "error.userFacing.birthInfo.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解读凭证已失效"
+            "value" : "命盘信息不完整"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解讀憑證已失效"
+            "value" : "命盤資訊不完整"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reading credential expired"
+            "value" : "Chart information incomplete"
           }
         }
       }
     },
-    "error.userFacing.contextToken.subtitle" : {
+    "error.userFacing.birthInfo.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -20388,7 +21968,7 @@
         }
       }
     },
-    "error.userFacing.contextToken.recalculate" : {
+    "error.userFacing.birthInfo.recalculate" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -20407,6 +21987,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recalculate Chart"
+          }
+        }
+      }
+    },
+    "error.userFacing.rateLimited.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several requests in quick succession — wait a few seconds and try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短时间内请求较多，等几秒再试即可"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短時間內請求較多，等幾秒再試即可"
+          }
+        }
+      }
+    },
+    "error.userFacing.rateLimited.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests — try again shortly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求太频繁，请稍后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求太頻繁，請稍後再試"
+          }
+        }
+      }
+    },
+    "error.userFacing.rejected.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please review what you entered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查填写的内容是否合乎要求"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查填寫的內容是否合乎要求"
+          }
+        }
+      }
+    },
+    "error.userFacing.rejected.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request not accepted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求未被接受"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求未被接受"
           }
         }
       }
@@ -20843,7 +22515,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登錄狀態、語言設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
+            "value" : "此操作不可恢復。所有命盤、合盤記錄(含名單)與解讀緩存都會被清空;登入狀態、語言設置、購買記錄不受影響——同一生辰重新排盤後，已購內容自動恢復。"
           }
         }
       }
@@ -20912,7 +22584,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登錄信息讀寫失敗，請重試"
+            "value" : "登入資訊讀寫失敗，請重試"
           }
         }
       }

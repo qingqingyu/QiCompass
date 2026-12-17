@@ -16,10 +16,10 @@ struct TranslateHintBar: View {
         case failure(sourceLanguage: String, failureText: String)
         /// 离线:联网后回前台自动译(无按钮)。
         case offline(targetLanguage: String)
-        /// 凭证失效(doc E,2026-10-08):老快照盘翻译 403 CONTEXT_TOKEN_*,
-        /// 重试必再 403——不渲染重试按钮,指引文案对齐生成路径
-        /// ContextTokenExpiredView 的「重新排盘」出口语义(不引入新 VM 态)。
-        case tokenExpired(sourceLanguage: String)
+        /// 出生信息缺料(D4 B1):存档快照重建不出出生信息,重试必再失败——
+        /// 不渲染重试按钮,指引文案对齐生成路径
+        /// BirthInfoUnavailableView 的「重新排盘」出口语义(不引入新 VM 态)。
+        case birthInfoUnavailable(sourceLanguage: String)
     }
 
     let mode: Mode
@@ -54,13 +54,13 @@ struct TranslateHintBar: View {
                 ))
                 .font(BaziFont.caption(size: 11))
                 .foregroundStyle(BaziTheme.inkMuted)
-            case .tokenExpired(let sourceLanguage):
-                // doc E(2026-10-08):重试按钮对本态是死循环入口(403 恒复现),
-                // 不渲染;原文已保留显示,指引走「重新排盘」。
+            case .birthInfoUnavailable(let sourceLanguage):
+                // 重试按钮对本态是死循环入口(缺料补不出),不渲染;
+                // 原文已保留显示,指引走「重新排盘」。
                 Text(String(
                     format: String(localized: "此报告以%@生成 · %@"),
                     AppLanguage.displayName(forWire: sourceLanguage),
-                    String(localized: "解读凭证已失效，请重新排盘")
+                    String(localized: "命盘信息不完整，请重新排盘")
                 ))
                 .font(BaziFont.caption(size: 11))
                 .foregroundStyle(BaziTheme.inkMuted)

@@ -16,7 +16,7 @@ import SwiftUI
 ///   路径(点选即收起 sheet,半夜三态问 D3 在表单展开);D1「单一入口系统分流」
 ///   精神不变——入口比原 toggle 方案更单一,且不引入「猜/接受不准」元选择
 /// - 出生地 = CityPickerField 下划线变体(城市搜索引擎与排序不动)
-/// - CTA 换 PrimaryCTAButton(inkDeep 底 + onInkDeep 字 + 朱色菱形印点,radius 5)
+/// - CTA 换 PrimaryCTAButton(inkDeep 底 + onInkDeep 字,radius 5;尾端朱色菱形 2026-12-14 全局退役)
 ///
 /// 语义不变(重排不是重构):字段绑定 / 校验逻辑 / 时辰快捷选(取时辰中点)/
 /// setSect(1) 子时归子规则全部保留。
@@ -25,6 +25,16 @@ import SwiftUI
 struct BirthFormView: View {
     @Bindable var vm: DeepAnalysisViewModel
     let onSubmit: () -> Void
+    /// 是否显示命盘别名输入(TASK-32.8:「修改出生信息」不改名,默认显示)。
+    var showsAlias = true
+    /// CTA 文案(nil = 排盘表单默认「开始排盘」)。
+    var ctaTitle: String?
+    /// 排盘中置灰的覆盖值(nil = 跟随 `vm.isCalculating`;复用表单但不走 `vm.calculate()` 的
+    /// 调用方——如修改出生信息——传自己的在飞标记)。
+    var isLoading: Bool?
+    /// 「不知道出生时间」不可选时显示的说明(TASK-33.1:这张盘有已购内容,改成时辰未知购买
+    /// 就悬空了);非 nil → 时刻 sheet 里该模式 chip 置灰 + 下方显示这行字。nil = 行为不变。
+    var hourUnknownDisabledReason: String?
 
     /// 键盘聚焦域(仅别名是真键盘输入框;聚焦下划线转朱红)。
     private enum Field: Hashable {
@@ -47,11 +57,16 @@ struct BirthFormView: View {
     /// 的诚实表达。开 sheet 时重置为 `vm.birthTimePicked`(已选直达表盘)。
     @State private var timeWheelRevealed = false
 
+    /// 表单是否在飞(排盘中 / 宿主自定义的在飞标记)。
+    private var busy: Bool { isLoading ?? vm.isCalculating }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BaziTheme.Spacing.lg) {
-                aliasSection
-                    .riseIn(delay: 0.10)
+                if showsAlias {
+                    aliasSection
+                        .riseIn(delay: 0.10)
+                }
                 dateSection
                     .riseIn(delay: 0.18)
                 genderSection
@@ -62,11 +77,11 @@ struct BirthFormView: View {
                 formErrorBlock
 
                 PrimaryCTAButton(
-                    title: L10n.BirthForm.ctaStart,
+                    title: ctaTitle ?? L10n.BirthForm.ctaStart,
                     loadingTitle: L10n.BirthForm.ctaLoading,
                     // 排盘中置灰防双发(2026-09-08 收起态:排盘后台继续,CTA 不可再点;
                     // 未收起时表单不显示,该值恒 false 无行为变化)
-                    isLoading: vm.isCalculating,
+                    isLoading: busy,
                     action: onSubmit
                 )
                 .padding(.top, BaziTheme.Spacing.md)
@@ -79,7 +94,7 @@ struct BirthFormView: View {
             // 时表单不显示,该值恒 false 无行为变化。
             // 挂点在内层 VStack 而非 ScrollView:disabled 禁的是表单控件的 interaction,
             // 滚动手势必须保留——收起态顶部多一条横幅,小屏表单超屏依赖滚动可达底部。
-            .disabled(vm.isCalculating)
+            .disabled(busy)
             .padding(.horizontal, BaziTheme.Spacing.xxl)
             .padding(.vertical, BaziTheme.Spacing.lg)
         }
@@ -319,6 +334,16 @@ struct BirthFormView: View {
                 modeChip(L10n.BirthForm.timeModeShichen, mode: .shichen)
                 modeChip(L10n.BirthForm.timeModeUnknown, mode: .unknown)
             }
+            // 置灰的「不知道」要说清为什么(常驻在 chip 行下,不只在 unknown 模式显示:
+            // 该模式选不中,用户永远停在 unknown 模式的话反而看不到)
+            if let hourUnknownDisabledReason {
+                Text(hourUnknownDisabledReason)
+                    .font(BaziFont.caption(size: 11))
+                    .tracking(AppLanguage.current.isChinese ? 1 : 0)
+                    .foregroundStyle(BaziTheme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, BaziTheme.Spacing.xs)
+            }
             switch timeMode {
             case .exact:
                 if vm.birthTimePicked || timeWheelRevealed {
@@ -393,6 +418,9 @@ struct BirthFormView: View {
     /// 模式 chip(GenderChipRow 同款 hairline/墨底样式;三枚等宽)。
     private func modeChip(_ title: String, mode: TimeMode) -> some View {
         let isSelected = timeMode == mode
+        // 「不知道」被锁(TASK-33.1):dashed hairline 锁框 + 弱墨字(DESIGN.md:dashed 专用于
+        // 锁框 / 不可选),不可点、VoiceOver 读得出原因
+        let isLocked = mode == .unknown && hourUnknownDisabledReason != nil
         return Button {
             HapticEngine.light()
             selectTimeMode(mode)
@@ -401,26 +429,33 @@ struct BirthFormView: View {
                 .font(BaziFont.body(size: 14))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .foregroundStyle(isSelected ? BaziTheme.paper : BaziTheme.inkMuted)
+                .foregroundStyle(isSelected ? BaziTheme.paper : (isLocked ? BaziTheme.inkMutedSecondary : BaziTheme.inkMuted))
                 .background(
                     RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
                         .fill(isSelected ? BaziTheme.ink : Color.clear)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
-                        .stroke(BaziTheme.ink.opacity(isSelected ? 0 : 0.3), lineWidth: 1)
+                        .stroke(
+                            isLocked ? BaziTheme.hairlineDashed : BaziTheme.ink.opacity(isSelected ? 0 : 0.3),
+                            style: StrokeStyle(lineWidth: 1, dash: isLocked ? [4, 3] : [])
+                        )
                 )
         }
         .buttonStyle(.plain)
+        .disabled(isLocked)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityHint(isLocked ? hourUnknownDisabledReason ?? "" : "")
     }
 
     /// 模式切换语义(单一职责在 VM 既有 API 上):
     /// - 选「不知道」→ setHourKnown(false)(三态问表单展开)+ 收起 sheet
     /// - 从不知道切回精确/时辰 → setHourKnown(true)(三态答案重置,既有语义)
     /// - sheet 内停留展示对应选择器,「确定」= 收起
+    /// 「不知道」被锁时 chip 已 disabled;这里的守卫是第二道(不依赖按钮的 disabled 状态)
     private func selectTimeMode(_ mode: TimeMode) {
         if mode == .unknown {
+            guard hourUnknownDisabledReason == nil else { return }
             if vm.hourKnown {
                 withAnimation(.easeOut(duration: 0.25)) {
                     vm.setHourKnown(false)

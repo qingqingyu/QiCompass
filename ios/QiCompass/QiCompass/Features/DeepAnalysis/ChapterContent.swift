@@ -41,6 +41,22 @@ enum ChapterNode: Equatable {
     case loopFromTo(from: String, to: String)
     /// 章末「据」折叠区(M0 专用):各小节的 evidence 收拢,默认收起。
     case evidenceFold([ChapterNote])
+    /// 十神分层格(M0 v9+ 主线节专用,2026-11-28 排版改版「结论即标题 +
+    /// 三栏十神」):主导/次要/潜伏从「据」折叠里拆出,结论句之下、展开段
+    /// 之上一眼扫完。仅当各层值全部识别为十神名时产出,否则照旧进据 fold。
+    case layers([ChapterLayer])
+}
+
+/// 十神分层格的一栏(主导 / 次要 / 潜伏)。
+struct ChapterLayer: Equatable {
+    /// 层名(已本地化:主导/次要/潜伏)。
+    let role: String
+    /// 模型输出的十神名(原样,已是用户语言;并列时多个)。
+    let names: [String]
+    /// 对应的稳定术语 id(BaziTerms zh 键),供释义查表;与 names 一一对应。
+    let termKeys: [String]
+    /// 是否标注了「并列最重」。
+    let tied: Bool
 }
 
 /// 折叠区里的单条注(M0 evidence 收拢用)。
@@ -123,6 +139,55 @@ struct ChapterContent: Equatable {
             }
         }
         return has(nodes)
+    }
+
+    /// 开篇结论句(M0 v9+:`main_axis.headline`,阅读页那句 28pt 的字)。
+    ///
+    /// 判定与阅读页把首节升为开篇**完全同一条**(2026-12-15 收口为单一实现,
+    /// TASK-35 起付费墙的主线桥接也从这里取):首节的首个子节点是 `.headline`,
+    /// 且章内确实含结论句。漏写 headline 的首节不算,照常小标渲染 → nil。
+    /// 结论句去首尾空白后为空(TASK-38.8)也 → nil,
+    /// 作第二道防线:付费墙不出「你的主线:」后面空着的桥接。
+    var openingHeadline: String? {
+        guard containsHeadline, case .section(_, let children)? = nodes.first,
+              case .headline(let text)? = children.first,
+              Self.hasVisibleText(text) else { return nil }
+        return text
+    }
+
+    /// 去首尾空白后还有字。
+    private static func hasVisibleText(_ text: String) -> Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 结论句节点(TASK-38.8):`text` 去首尾空白后为空 → 不生成 `.headline` 节点,
+    /// 留一条 warning(空字符串会渲染成一个空的大字结论,付费墙上是「你的主线:」
+    /// 后面什么都没有);其余原样。`path` 只进日志(main_axis / core_loop / …)。
+    private static func headlineNode(_ text: String, path: String) -> ChapterNode? {
+        guard hasVisibleText(text) else {
+            AppLogger.app.warning(
+                "op=chapter.headlineBlank path=\(path, privacy: .public) — 空白结论句不生成 headline 节点")
+            return nil
+        }
+        return .headline(text)
+    }
+
+    /// 主导十神(M0 v9+ 三栏十神格里层名为「主导」的那一栏)。阅读页只在三层
+    /// **全部**识别为十神名时才产出 `.layers`,这里同一规则:产不出 → nil
+    /// (调用方不显示)。按 `role` 取而不是取第一栏——`dominant` 键缺失而次要 /
+    /// 潜伏各自成栏时格仍会产出,此时第一栏是次要,不能当主导写进付费墙。
+    /// 并列最重时 `names` 有多个,由调用方决定怎么连接。
+    var dominantLayer: ChapterLayer? {
+        let dominantRole = Self.label("dominant")
+        for node in nodes {
+            guard case .section(_, let children) = node else { continue }
+            for child in children {
+                if case .layers(let layers) = child {
+                    return layers.first { $0.role == dominantRole }
+                }
+            }
+        }
+        return nil
     }
 
     /// 内容是否「像 JSON」:剥围栏 + 去首尾空白后以 `{` 或 `[` 开头。
@@ -422,24 +487,38 @@ struct ChapterContent: Equatable {
         var mainChildren: [ChapterNode] = []
         var layerLine: ChapterNote?
         if let h = m0String(mainAxis, "headline") {
+            // 有 headline 键就走 v9 的判定不在这里(见 m0Nodes);键在但内容空白 →
+            // 只消费不生成节点(内容空白,没有可渲染的东西),见 headlineNode
             mainConsumed.insert("headline")
-            mainChildren.append(.headline(h))
+            if let node = headlineNode(h, path: "main_axis") { mainChildren.append(node) }
         }
-        if let body = m0String(mainAxis, "body") {
-            mainConsumed.insert("body")
-            mainChildren.append(.lead(body))
-        }
+        // 分层(2026-11-28 排版改版):全部识别为十神名 → 结论句之下的
+        // 三栏分层格(.layers),据 fold 不再重复;任一层不是纯十神名
+        // (老缓存长句 / 违约形态)→ 照旧拼成据 fold 首行,内容不丢。
         var layerParts: [String] = []
+        var parsedLayers: [ChapterLayer] = []
+        var allLayersParsed = true
         for key in ["dominant", "secondary", "latent"] {
             if let s = m0String(mainAxis, key) {
                 mainConsumed.insert(key)
                 layerParts.append("\(label(key)) \(s)")
+                if let layer = parseLayer(role: label(key), raw: s) {
+                    parsedLayers.append(layer)
+                } else {
+                    allLayersParsed = false
+                }
             }
         }
-        if !layerParts.isEmpty {
+        if allLayersParsed, !parsedLayers.isEmpty {
+            mainChildren.append(.layers(parsedLayers))
+        } else if !layerParts.isEmpty {
             layerLine = ChapterNote(
                 label: label("main_axis"),
                 text: layerParts.joined(separator: " · "))
+        }
+        if let body = m0String(mainAxis, "body") {
+            mainConsumed.insert("body")
+            mainChildren.append(.lead(body))
         }
         if let ev = m0String(mainAxis, "evidence") {
             mainConsumed.insert("evidence")
@@ -456,7 +535,7 @@ struct ChapterContent: Equatable {
         var driverNote: ChapterNote?
         if let h = m0String(coreLoop, "headline") {
             loopConsumed.insert("headline")
-            loopChildren.append(.headline(h))
+            if let node = headlineNode(h, path: "core_loop") { loopChildren.append(node) }
         }
         for key in ["flow", "leak"] {
             if let s = m0String(coreLoop, key) {
@@ -488,7 +567,9 @@ struct ChapterContent: Equatable {
             var typeConsumed: Set<String> = []
             if let name = m0String(structureType, "name") {
                 typeConsumed.insert("name")
-                typeChildren.append(.headline(name))
+                if let node = headlineNode(name, path: "structure_type.name") {
+                    typeChildren.append(node)
+                }
             }
             if let line = m0String(structureType, "one_line") {
                 typeConsumed.insert("one_line")
@@ -505,7 +586,9 @@ struct ChapterContent: Equatable {
             var capConsumed: Set<String> = []
             if let h = m0String(capability, "headline") {
                 capConsumed.insert("headline")
-                capabilityChildren.append(.headline(h))
+                if let node = headlineNode(h, path: "capability_source") {
+                    capabilityChildren.append(node)
+                }
             }
             if let text = m0String(capability, "text") {
                 capConsumed.insert("text")
@@ -557,6 +640,40 @@ struct ChapterContent: Equatable {
         return nodes.isEmpty ? nil : nodes
     }
 
+    /// 分层值解析:「七杀」/「七杀、劫财（并列最重）」/「Seven Killings, Rob
+    /// Wealth (jointly heaviest)」→ ChapterLayer。去掉末尾括注(含「并列 /
+    /// 並列 / jointly」即记为并列),按「、 , ，」切分,每个名字必须是
+    /// BaziTerms 十神表里任一语言的写法;任一不识别 → nil(调用方回落据 fold)。
+    static func parseLayer(role: String, raw: String) -> ChapterLayer? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var tied = false
+        for (open, close) in [("（", "）"), ("(", ")")] where text.hasSuffix(close) {
+            guard let openRange = text.range(of: open, options: .backwards) else { continue }
+            let note = String(text[openRange.upperBound..<text.index(before: text.endIndex)])
+            if note.contains("并列") || note.contains("並列")
+                || note.lowercased().contains("jointly") || note.lowercased().contains("tied") {
+                tied = true
+            }
+            text = String(text[..<openRange.lowerBound])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            break
+        }
+        let names = text
+            .components(separatedBy: CharacterSet(charactersIn: "、,，"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !names.isEmpty else { return nil }
+        var keys: [String] = []
+        for name in names {
+            guard let term = BaziTerms.tenGods.first(where: {
+                $0.zh == name || $0.zhHant == name
+                    || $0.en.caseInsensitiveCompare(name) == .orderedSame
+            }) else { return nil }
+            keys.append(term.zh)
+        }
+        return ChapterLayer(role: role, names: names, termKeys: keys, tied: tied)
+    }
+
     /// m0 特化键取值:顶层对象(非对象形态返回 nil,交由通用渲染不丢内容)。
     private static func m0Object(
         _ pairs: [(String, JSONValue)], _ key: String
@@ -566,6 +683,36 @@ struct ChapterContent: Equatable {
             return nil
         }
         return nil
+    }
+
+    // MARK: - 付费墙「据」行的取数(TASK-35;与渲染共用同一套解析,不另写 JSON 解析)
+
+    /// M0 核心循环的起止(`core_loop.from` / `core_loop.to`,两个十神名,阅读页
+    /// 「核心循环」那行小字的同一来源)。任一缺失 → nil(调用方不显示「据」行)。
+    /// v9 起起止收进据 fold,不再单独成 `.loopFromTo` 节点,所以从原始对象取。
+    static func coreLoopEnds(ofM0 text: String) -> (from: String, to: String)? {
+        guard let root = OrderedJSONParser.parse(OrderedJSONParser.stripCodeFences(text)),
+              case .object(let pairs) = root,
+              let loop = m0Object(pairs, "core_loop"),
+              let from = m0String(loop, "from"),
+              let to = m0String(loop, "to") else { return nil }
+        return (from, to)
+    }
+
+    /// M1 天赋与防御各自第一项的名字(`innate[0].name` / `defensive[0].name`,
+    /// 两个列表的调用处由此知道「据」行写谁)。某一项取不到 → 该项为 nil。
+    static func m1FirstNames(of text: String) -> (innate: String?, defensive: String?) {
+        guard let root = OrderedJSONParser.parse(OrderedJSONParser.stripCodeFences(text)),
+              case .object(let pairs) = root else { return (nil, nil) }
+        func first(_ key: String) -> String? {
+            for (k, v) in pairs where k == key {
+                guard case .array(let items) = v, case .object(let fields)? = items.first,
+                      let name = m0String(fields, "name") else { return nil }
+                return name
+            }
+            return nil
+        }
+        return (first("innate"), first("defensive"))
     }
 
     /// m0 特化键取值:对象内字符串(非字符串形态返回 nil,交由通用渲染)。

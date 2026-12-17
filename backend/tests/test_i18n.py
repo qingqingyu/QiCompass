@@ -17,11 +17,8 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-import tempfile
-import os
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import Request
@@ -29,7 +26,6 @@ from fastapi import Request
 from app.ai.cache import InterpretationCache, _EXPECTED_COLUMNS
 from app.ai.cache_key import CacheKey
 from app.ai.prompts import (
-    BAZI_DEEP_SPECIAL_PATTERN_SUFFIX,
     PROMPT_VERSIONS,
     _load_template,
     render_prompt,
@@ -411,20 +407,21 @@ class TestRenderPromptI18n:
         assert zh_prompt != en_prompt
 
     def test_en_missing_for_other_modules_raises(self):
-        """其他 module(bazi_deep)无英文模板 → 显式抛 FileNotFoundError。"""
-        with pytest.raises(FileNotFoundError, match="bazi_deep"):
+        """module 无对应语言模板文件 → 显式抛 FileNotFoundError。"""
+        with pytest.raises(FileNotFoundError):
+            # 已删除的遗留模块名(永不文件化)作为稳定反例
             _load_template("bazi_deep", "en", 2)
 
-    def test_zh_fallback_to_legacy_templates(self):
-        """zh 模板文件缺失时 fallback 到 _LEGACY_TEMPLATES(Slice 1 过渡)。"""
-        # bazi_deep 还没文件化,zh 应 fallback 到硬编码
-        template = _load_template("bazi_deep", "zh", 2)
-        assert "你是一位精通中国传统四柱八字命理的大师" in template
+    def test_zh_missing_file_also_raises(self):
+        """zh 文件缺失同样显式抛错(TASK-30.6 起内联回落已随遗留模块删除)。"""
+        with pytest.raises(FileNotFoundError):
+            _load_template("daily_fortune", "zh", 999)
 
     def test_lru_cache_works(self, daily_fortune_context):
         """lru_cache 缓存生效(同 key 返回同对象)。"""
-        t1 = _load_template("daily_fortune", "en", 2)
-        t2 = _load_template("daily_fortune", "en", 2)
+        v = PROMPT_VERSIONS["daily_fortune"]
+        t1 = _load_template("daily_fortune", "en", v)
+        t2 = _load_template("daily_fortune", "en", v)
         # lru_cache 应返回同一对象(基于 id)
         assert id(t1) == id(t2)
 
@@ -625,11 +622,11 @@ class TestTranslateContext:
         assert result["unfavorable_elements"] == "Metal Water"
 
     def test_en_element_list_wire_format_with_separator(self):
-        """en 翻译真实 wire 格式喜忌列表(iOS 用 ", " join,非连写)。
+        """en 翻译真实 wire 格式喜忌列表(", " join,非连写)。
 
         回归锚点:旧实现对 "木, 水" 整体判 _TRANSLATION_FAILED → en prompt
-        静默留中文;夹具必须覆盖带分隔符格式(PromptContextBuilder.swift:79
-        `favorableElements.joined(separator: ", ")`)。
+        静默留中文;夹具必须覆盖带分隔符格式(context_assembler 的喜忌格式化,
+        沿用原 iOS `favorableElements.joined(separator: ", ")` 口径)。
         """
         ctx = {"favorable_elements": "木, 水", "unfavorable_elements": "土、金"}
         result = translate_context(ctx, "en", "daily_fortune")
@@ -662,9 +659,9 @@ class TestTranslateContext:
         assert daily_fortune_context["day_master"] == original_day_master
 
     def test_unimplemented_module_returns_original(self):
-        """未实现翻译规则的 module(bazi_deep)→ 返回原 context(Slice 2/3/4 跟进)。"""
+        """未实现翻译规则的 module → 返回原 context(防御分支)。"""
         ctx = {"day_master": "甲"}
-        result = translate_context(ctx, "en", "bazi_deep")
+        result = translate_context(ctx, "en", "no_such_module")
         assert result == ctx  # 原样返回
 
     def test_non_string_fields_preserved(self):
@@ -774,47 +771,27 @@ class TestDailyRealWireShapes:
     def test_mirror_output_translates_for_all_languages(self):
         """绑定镜像真实输出喂翻译层,三语全通过(防 wire 形态再次漂移)。
 
-        用真实引擎排盘 + 真实今日运势,取 context_binding.daily_fields
+        用真实引擎排盘 + 真实今日运势,取 context_assembler.daily_engine_fields
         (= iOS buildDailyFortune 的绑定镜像)的输出直接喂 translate_context。
         F1 修复前,en/zh-hant 在 day_master_element 处必抛 KeyError。
         """
         from datetime import date as _date
 
-        from app.context_binding import build_chart_tokens, daily_fields, verify_token
-        from app.engine.bazi_engine import BaziEngine
-        from app.engine.daily_fortune import compute_daily_fortune
-        from app.models.daily_fortune import ChartPayload, PillarRef
+        from app.context_assembler import compute_chart, daily_context
+        from app.models.bazi import BaziCalculateRequest
 
-        birth = datetime(1990, 5, 15, 10, 30,
-                          tzinfo=ZoneInfo("Asia/Shanghai"))
-        result = BaziEngine().calculate(
-            birth=birth, gender="male", longitude=121.47,
-            zi_hour_rule="zi_next_day", birth_timezone="Asia/Shanghai")
-        payload = ChartPayload(
-            day_master=result["pillars"]["day"]["gan"],
-            day_master_element=result["pillars"]["day"]["gan_element"],
-            day_master_strength=result["day_master_strength"],
-            favorable_elements=result["favorable_elements"],
-            unfavorable_elements=result["unfavorable_elements"],
-            four_pillars={
-                pos: PillarRef(gan=p["gan"], zhi=p["zhi"])
-                for pos, p in result["pillars"].items()})
-        claims = verify_token(
-            build_chart_tokens(result)["payload"],
-            content_hash=result["content_hash"], family="payload")["fields"]
+        result = compute_chart(BaziCalculateRequest(
+            birth_datetime=datetime(1990, 5, 15, 10, 30), timezone="Asia/Shanghai",
+            gender="male", longitude=121.47, latitude=31.23,
+            zi_hour_rule="zi_next_day", hour_known=True))
 
-        # 多取几天覆盖 day_chong 的裸地支与拼接串两种命中形态
-        # (确定性引擎:两选日实测 11-23 裸「未」/ 12-04 拼接「午(冲年支午)」;
-        # 断言钉住覆盖不丢——历法/选日漂移让某形态消失时,此测试要重审选日)
+        # 取两天覆盖 day_chong 的裸地支与拼接串两种命中形态(确定性引擎:实测
+        # 11-23 裸「未」/ 12-04 拼接「午(冲年支午)」;历法/选日漂移让某形态消失时,
+        # 此测试要重审选日)
         chong_forms = set()
         for target in (_date(2026, 11, 23), _date(2026, 12, 4)):
-            fortune = compute_daily_fortune(
-                chart_hash=result["content_hash"],
-                target_date=target, chart_payload=payload)
-            fields = daily_fields(
-                claims=claims, response=fortune,
-                target_date_iso=target.isoformat())
-            # 断言 wire 形态假设仍然成立(镜像变了此测试要跟着重审)
+            fields = daily_context(result=result, target_date=target)
+        # 断言 wire 形态假设仍然成立(镜像变了此测试要跟着重审)
             assert fields["day_master_element"] in (
                 "wood", "fire", "earth", "metal", "water")
             raw_chong = fields["day_chong"]
@@ -1065,21 +1042,6 @@ class TestCompatEnTranslation:
             assert not _UNFILLED_PLACEHOLDER.search(prompt)
 
 
-class TestSpecialPatternSuffixFiles:
-    """T1c:suffix 文件化(zh byte-identical + en 新译,替换原非 zh raise)。"""
-
-    @pytest.mark.parametrize("version", [3, 6])
-    def test_zh_suffix_files_byte_identical(self, version: int):
-        assert _load_template(
-            "_special_pattern_suffix", "zh", version
-        ) == BAZI_DEEP_SPECIAL_PATTERN_SUFFIX
-
-    @pytest.mark.parametrize("version", [3, 6])
-    def test_en_suffix_files_exist(self, version: int):
-        suffix = _load_template("_special_pattern_suffix", "en", version)
-        assert "special-pattern" in suffix
-        assert "must not give any definitive" in suffix
-
 
 # ---------- S2(i18n-zh-hant-plan.md):zh-Hant context 翻译 + 渲染 + 模板 parity ----------
 
@@ -1241,18 +1203,15 @@ class TestZhHantTemplateFileParity:
     """S2 守护栏:现役模块当前版本的 zh-hant / en 模板文件必须存在。
 
     防「bump PROMPT_VERSION 时只补 zh/en 忘补 zh-hant」——那会让 zh-hant
-    用户在版本切换后直接 FileNotFoundError → 500。alias 4 个
-    (_LEGACY_TEMPLATES)与 daily_fortune_image(prompt 由代码拼装)不在
-    文件化范围。
+    用户在版本切换后直接 FileNotFoundError → 500。daily_fortune_image
+    (prompt 由代码拼装)不在文件化范围;遗留 alias 模块已删除(TASK-30.6)。
     """
 
     def test_current_version_templates_exist_for_zh_hant_and_en(self):
-        from pathlib import Path
 
-        from app.ai.prompts import PROMPTS_DIR, _LEGACY_TEMPLATES
+        from app.ai.prompts import PROMPTS_DIR
         file_modules = [
-            m for m in PROMPT_VERSIONS
-            if m not in _LEGACY_TEMPLATES and m != "daily_fortune_image"
+            m for m in PROMPT_VERSIONS if m != "daily_fortune_image"
         ]
         assert len(file_modules) >= 11  # m0-m7 + compat free/paid + daily
         for module in file_modules:
@@ -1262,24 +1221,18 @@ class TestZhHantTemplateFileParity:
                 assert path.exists(), (
                     f"{lang} 缺 {module} 当前版本模板 {path}"
                     f"(bump 版本须三语同步建文件)")
-        # daily 降级变体 + 从格 suffix(bazi_deep 家族版本号 3/6)
+        # daily 降级变体(与主模板共用版本号;从格 suffix 已随遗留模块删除)
         version = PROMPT_VERSIONS["daily_fortune"]
         for lang in ("zh", "zh-hant", "en"):
             assert (Path(PROMPTS_DIR) / lang
                     / f"daily_fortune_unknown_hour_v{version}.md").exists()
-            for suffix_version in (3, 6):
-                assert (Path(PROMPTS_DIR) / lang
-                        / f"_special_pattern_suffix_v{suffix_version}.md"
-                        ).exists()
 
     def test_zh_hant_templates_have_traditional_output_instruction(self):
         """D5:每个 zh-hant 模板必须显式写明繁体输出指令(防转繁漏指令)。"""
-        from pathlib import Path
 
-        from app.ai.prompts import PROMPTS_DIR, _LEGACY_TEMPLATES
+        from app.ai.prompts import PROMPTS_DIR
         file_modules = [
-            m for m in PROMPT_VERSIONS
-            if m not in _LEGACY_TEMPLATES and m != "daily_fortune_image"
+            m for m in PROMPT_VERSIONS if m != "daily_fortune_image"
         ]
         for module in file_modules:
             version = PROMPT_VERSIONS[module]

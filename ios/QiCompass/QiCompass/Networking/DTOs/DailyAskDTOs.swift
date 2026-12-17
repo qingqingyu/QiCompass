@@ -38,11 +38,9 @@ struct DailyAskTurn: Codable, Sendable, Equatable {
 /// 分量的字符串,APICoder 全局 `.iso8601` 会带时分秒 → 422。
 struct DailyAskRequest: Codable, Sendable {
     let contentHash: String
-    /// 盘面上下文(daily_fortune 同契约 15 字段,PromptContextBuilder.
-    /// buildDailyFortune 产出;核心字段须与 context_token 一致)
-    let context: [String: AnyCodableJSON]
-    /// daily 族 context_token(daily-fortune 响应签发,当日有效)
-    var contextToken: String?
+    /// 本命盘出生信息(D4 B1:盘面上下文由服务端重算组装,与 /api/interpret 的
+    /// daily_fortune 同一份;重算 hash 须等于 content_hash,不等 → 422)
+    let birth: BaziCalculateRequest
     let targetDate: Date
     /// 钱包 owner(匿名必填;登录时 Bearer 由 LiveAPIClient 注入,后端 user_id 优先)
     let userLocalId: String?
@@ -58,8 +56,7 @@ struct DailyAskRequest: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case contentHash = "content_hash"
-        case context
-        case contextToken = "context_token"
+        case birth
         case targetDate = "target_date"
         case userLocalId = "user_local_id"
         case question
@@ -81,8 +78,7 @@ struct DailyAskRequest: Codable, Sendable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(contentHash, forKey: .contentHash)
-        try c.encode(context, forKey: .context)
-        try c.encodeIfPresent(contextToken, forKey: .contextToken)
+        try c.encode(birth, forKey: .birth)
         try c.encode(Self.isoDateFormatter.string(from: targetDate), forKey: .targetDate)
         try c.encodeIfPresent(userLocalId, forKey: .userLocalId)
         try c.encode(question, forKey: .question)
@@ -94,8 +90,7 @@ struct DailyAskRequest: Codable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         contentHash = try c.decode(String.self, forKey: .contentHash)
-        context = try c.decode([String: AnyCodableJSON].self, forKey: .context)
-        contextToken = try c.decodeIfPresent(String.self, forKey: .contextToken)
+        birth = try c.decode(BaziCalculateRequest.self, forKey: .birth)
         let dateStr = try c.decode(String.self, forKey: .targetDate)
         guard let parsed = Self.isoDateFormatter.date(from: dateStr) else {
             throw DecodingError.dataCorruptedError(
@@ -113,8 +108,7 @@ struct DailyAskRequest: Codable, Sendable {
 
     init(
         contentHash: String,
-        context: [String: AnyCodableJSON],
-        contextToken: String?,
+        birth: BaziCalculateRequest,
         targetDate: Date,
         userLocalId: String?,
         question: String,
@@ -123,8 +117,7 @@ struct DailyAskRequest: Codable, Sendable {
         deviceToken: String? = nil
     ) {
         self.contentHash = contentHash
-        self.context = context
-        self.contextToken = contextToken
+        self.birth = birth
         self.targetDate = targetDate
         self.userLocalId = userLocalId
         self.question = question

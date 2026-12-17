@@ -44,7 +44,7 @@ if str(_BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(_BACKEND_ROOT))
 
 # ---------- JWT_SECRET_KEY 占位符(必须在任何 backend import 之前) ----------
-# 原因:backend/app/config.py:127 在 import 时强制检查 JWT_SECRET_KEY,
+# 原因:backend/app/config.py 在 import 时强制检查 JWT_SECRET_KEY 必填,
 # 而 app.ai.client → app.ai.anthropic_client 间接 import config。
 # promo-site 不用 JWT(无用户系统),设一个 dev 占位符通过 import 守卫。
 # 用户 shell 已设则不覆盖。
@@ -87,6 +87,7 @@ from v1_chain import (  # noqa: E402
     run_v1_chain,
 )
 
+import legacy_prompts
 from promo_prompts import (  # noqa: E402
     CHART_QA_MAX_OUTPUT_TOKENS,
     CHART_QA_TIMEOUT_SECONDS,
@@ -477,7 +478,7 @@ async def ai_test(request: Request):
 
 # ---------- 深度解析(阶段 2) ----------
 
-# element 英文 → 中文(与 spike run_spike.py:61 _ELEMENT_ZH 对齐)
+# element 英文 → 中文(与 backend/spikes/prompt_validation/run_spike.py 的 _ELEMENT_ZH 表对齐)
 _ELEMENT_ZH = {"wood": "木", "fire": "火", "earth": "土", "metal": "金", "water": "水"}
 
 _STRENGTH_LABEL_ZH = {
@@ -611,7 +612,7 @@ async def _interpret_with_tier(client: Any, prompt: str, length_tier: str) -> st
 
 
 def _strip_code_fences(text: str) -> str:
-    """剥 LLM 违约附加的 ```json 围栏(镜像 backend/app/api/interpret.py
+    """剥 LLM 违约附加的 ```json 围栏(镜像 backend/app/api/interpret/output_contracts.py
     `_strip_code_fences`,后者又镜像 iOS OrderedJSONParser.stripCodeFences,
     三处算法必须逐字符对齐——口径:容忍围栏,prompt 已禁只是防御)。
     不直接 import backend 那份:它是 api 层的下划线私有函数,跨层引用会把
@@ -770,7 +771,7 @@ async def bazi_handler(request: Request):
         module = f"bazi_deep_{module_tier}"
         # 现实对照变体(2026-08-15 方案 A+C):付费+加长版 且 填了现状 → 第七阶段
         reality = (form.get("reality_summary") or "").strip()
-        if reality and module == "bazi_deep_paid" and length_tier == LENGTH_TIER_PROMO:
+        if reality and module == legacy_prompts.PAID and length_tier == LENGTH_TIER_PROMO:
             module = "bazi_deep_paid_reality"
             context["reality_summary"] = reality
         prompt = render_prompt_with_length(module, context, length_tier)

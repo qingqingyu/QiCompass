@@ -17,7 +17,7 @@ import hashlib
 import logging
 from datetime import datetime, timezone
 
-from ..core.tz_resolution import resolve_wall_time
+from ..core.tz_resolution import resolve_birth_instant
 from ..engine.bazi_engine import BaziEngine
 from ..engine.pillars import (
     GAN_ELEMENT, ZHI_ELEMENT,
@@ -366,10 +366,12 @@ def compute_compatibility(
             b_payload = req.chart_payload_b
             b_hash = req.person_b_hash
         else:
-            # 模式 B: 后端现排 B(S02 契约:钟面 + timezone 由 zoneinfo 解释)
+            # 模式 B: 后端现排 B(S02 契约:钟面 + timezone 由 zoneinfo 解释;
+            # 请求带 utc_offset_seconds 时按该偏移、不查 tzdata——与排盘端点同一入口)
             assert req.person_b is not None  # model_validator 已校验
             pb = req.person_b
-            resolved_b = resolve_wall_time(pb.birth_datetime, pb.timezone)
+            resolved_b = resolve_birth_instant(
+                pb.birth_datetime, pb.timezone, pb.utc_offset_seconds)
 
             engine = BaziEngine(now=now)
             b_result = engine.calculate(
@@ -377,10 +379,8 @@ def compute_compatibility(
                 longitude=pb.longitude, zi_hour_rule=pb.zi_hour_rule,
                 dst_flags=resolved_b.dst_flags, birth_timezone=pb.timezone,
             )
-            # BaziEngine.calculate 返回 dict, 转为 BaziCalculateResponse。
-            # context_tokens 签发在 API 层(api/compatibility.py,与
-            # /api/bazi/calculate 同款)——引擎保持纯计算,不掺签名
-            # (2026-10-07 review 分层修复;此前 3f9e343 在此签发)。
+            # BaziEngine.calculate 返回 dict, 转为 BaziCalculateResponse
+            # (引擎保持纯计算)。
             b_full_response = BaziCalculateResponse(**b_result)
             # 把 B 排盘结果转为 ChartPayload(供后续评估用)
             b_payload = ChartPayload(

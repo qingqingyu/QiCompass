@@ -71,7 +71,7 @@ from app.ai.prompts import PROMPT_VERSIONS, render_prompt
 from app.ai.router import resolve_ai_client
 from app.api.daily_ask import (_FRESH_NOTES, _build_conversation,
                                 _parse_daily_ask_output)
-from app.api.interpret import _strip_code_fences
+from app.api.interpret.output_contracts import _strip_code_fences
 from app.engine.bazi_engine import BaziEngine
 from app.engine.daily_fortune import compute_daily_fortune
 from app.engine.term_translations import translate_context

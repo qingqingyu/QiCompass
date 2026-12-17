@@ -1,0 +1,20 @@
+---
+// 十神分区总览(/{lang}/ten-gods 根路径)。走 dynamic [lang] 是为了拿
+// getStaticPaths 的草稿门(published:false 不进 dist,同各 [slug].astro);
+// build.format:'file' 产出扁平 {lang}.html——en/ten-gods.html,canonical/
+// sitemap/pair-redirects 与单体页同口径。路由由 overview 集合 slug="ten-gods"
+// 驱动;lang 段与 en/ zh-hant/ 字面目录共存(Astro 静态段优先,无路由冲突)。
+import { getCollection } from "astro:content";
+import TenGodsOverviewPage from "../../components/TenGodsOverviewPage.astro";
+
+export async function getStaticPaths() {
+  const all = await getCollection("overview");
+  const preview = process.env.SITE_PREVIEW_DRAFTS === "1";
+  return all
+    .filter((e) => e.data.slug === "ten-gods" && (preview || e.data.published))
+    .map((entry) => ({ params: { lang: entry.data.lang }, props: { entry } }));
+}
+const { entry } = Astro.props;
+---
+
+<TenGodsOverviewPage {entry} />

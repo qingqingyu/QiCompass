@@ -8,11 +8,14 @@ class BaziError(Exception):
     http_status = 500
 
     def __init__(self, message: str, *, request_id: str | None = None,
-                 content_hash: str | None = None):
+                 content_hash: str | None = None,
+                 headers: dict[str, str] | None = None):
         super().__init__(message)
         self.message = message
         self.request_id = request_id
         self.content_hash = content_hash
+        # 随错误响应一并下发的 HTTP 头(如限流的 Retry-After);None = 不加
+        self.headers = headers
 
 
 class InvalidInputError(BaziError):
@@ -23,6 +26,18 @@ class InvalidInputError(BaziError):
     """
 
     code = "INVALID_INPUT"
+    http_status = 422
+
+
+class BirthHashMismatchError(InvalidInputError):
+    """出生信息重算出的 hash 与请求声明的 content_hash 不符(D4 B1「hash 即绑定」)。
+
+    独立错误码(2026-12-05 拍板):同一请求重试必再失败,客户端须走「重新排盘」出口,
+    不能当通用失败给重试按钮。常见成因:服务端时区库 / 引擎规则演化后,老存档的出生
+    信息重算出不同的 hash。
+    """
+
+    code = "BIRTH_HASH_MISMATCH"
     http_status = 422
 
 
@@ -123,6 +138,20 @@ class EntitlementNotFoundError(BaziError):
     http_status = 403
 
 
+class RebindConflictError(BaziError):
+    """权益改绑整批未写入(TASK-32.4 / D1 补充):有一项不可转。
+
+    409 而不是 403:改绑是批量、全有或全无,响应体只有 code / message / request_id
+    (bazi_error_handler 统一格式,**不带**逐项状态);客户端收到后重新 dry_run 刷新确认框
+    (逐项状态只在 200 响应里给,含 dry_run=true 的不可转项)。
+    「交易不存在或不属于本人」也归到这里——不比 dry_run 多暴露「交易存不存在」,
+    也避免 iOS 把它当成兑换失败的 403 处理。
+    """
+
+    code = "REBIND_CONFLICT"
+    http_status = 409
+
+
 class AppleVerificationError(BaziError):
     """Apple App Store Server API 验证失败(网络/签名无效/transaction 不存在)。
 
@@ -146,32 +175,6 @@ class DailyImageLimitError(BaziError):
 
     code = "DAILY_IMAGE_LIMIT"
     http_status = 429
-
-
-# ---------- context_token 验签(2026-10-07 P0 安全收口)----------
-
-
-class ContextTokenRequiredError(BaziError):
-    """interpret/translate 请求未携带 context_token(403)。
-
-    一刀切强制(免费+付费,2026-10-07 用户拍板无存量外部 build):
-    token 由排盘端点签发,客户端从 ChartSnapshot 取;缺失即拒。
-    """
-
-    code = "CONTEXT_TOKEN_REQUIRED"
-    http_status = 403
-
-
-class ContextTokenInvalidError(BaziError):
-    """context_token 验签失败:伪造 / 篡改 / 属于其他命盘 / secret 已轮换。
-
-    P0 收口主闸:context 核心字段(四柱/喜忌/日主强度等盘身)必须与
-    排盘端点签发的 token 一致——买一次盘给任意命盘生成付费内容的通道
-    在此关闭。403 语义同 EntitlementNotFoundError:「知道你是谁,但内容对不上」。
-    """
-
-    code = "CONTEXT_TOKEN_INVALID"
-    http_status = 403
 
 
 class AskCreditsRequiredError(BaziError):
@@ -203,3 +206,27 @@ class QuotaExceededError(BaziError):
 
     code = "QUOTA_EXCEEDED"
     http_status = 429
+
+
+class RateLimitedError(BaziError):
+    """应用内令牌桶限流触发(D4 拍板,TASK-32.6)。
+
+    与 QuotaExceededError 同为 429 但错误码不同:每日额度是「今天用完了」(iOS 映射到
+    达限态,等 UTC 零点);限流是「这一会儿太快了」,客户端应当作「稍后再试」并自动重试,
+    不当终态。Retry-After 头与 retry_after_seconds 都是「建议至少等多少秒」(向上取整)。
+    """
+
+    code = "RATE_LIMITED"
+    http_status = 429
+
+    def __init__(self, message: str, *, retry_after_seconds: int,
+                 request_id: str | None = None, content_hash: str | None = None):
+        if not isinstance(retry_after_seconds, int) or retry_after_seconds < 1:
+            # 只收整数:调用方先向上取整(require_rate_limit 的 math.ceil);传小数进来
+            # 再 int() 会把等待时间悄悄截短
+            raise ValueError(
+                f"retry_after_seconds 必须是 ≥ 1 的整数(收到 {retry_after_seconds!r})")
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__(
+            message, request_id=request_id, content_hash=content_hash,
+            headers={"Retry-After": str(self.retry_after_seconds)})

@@ -207,6 +207,38 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertEqual(request.longitude, 117.3, accuracy: 1e-9)
     }
 
+    func testBuildRequestWallClockIsWholeMinuteAndCarriesNoOffset() throws {
+        // D1(TASK-32.3):hash 按墙钟分钟算,时辰已知时秒必须为 0,否则后端 422。
+        // 时刻 picker 即使带着非零秒,合成时也归零(combinedBirthDate second: 0)。
+        let birth = Date(timeIntervalSince1970: 580_262_437)  // 末尾 37 秒
+        vm.birthDate = birth
+        vm.birthTime = birth
+        vm.selectedPlace = .city(Self.beijing)
+
+        let request = try vm.buildRequest()
+
+        XCTAssertTrue(request.birthDatetime.hasSuffix(":00"),
+                      "秒必须为 0:\(request.birthDatetime)")
+        // 首次排盘不带偏移(D2):偏移只来自服务端响应,不从表单来
+        XCTAssertNil(request.utcOffsetSeconds)
+    }
+
+    func testHourUnknownRequestIgnoresClockSeconds() throws {
+        // 时辰未知:钟面只取日期(12:00 占位),秒无所谓——后端对时辰未知不校验秒
+        let birth = Date(timeIntervalSince1970: 580_262_437)
+        vm.birthDate = birth
+        vm.setHourKnown(false)
+        vm.lateNightChoice = .no
+        vm.selectedPlace = .city(Self.beijing)
+
+        let request = try vm.buildRequest()
+
+        XCTAssertFalse(request.hourKnown)
+        XCTAssertNil(request.utcOffsetSeconds)
+        XCTAssertTrue(request.birthDatetime.hasSuffix("T12:00:00"),
+                      "时辰未知走 12:00 占位钟面,不带表盘上的秒:\(request.birthDatetime)")
+    }
+
     func testPlaceCalendarUsesCustomPlaceTimezone() {
         // WYSIWYG 同源:自定义地点表盘 = 其显式时区(与 buildRequest 的 timezone 一致)
         vm.selectedPlace = .custom(longitude: 87.62, timezone: "Asia/Urumqi")
@@ -363,7 +395,8 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             snapshotHash: response.contentHash,
             orchestrator: orchestrator,
             chartStore: chartStore,
-            linkStore: linkStore
+            linkStore: linkStore,
+            replacement: StubReplacementReporting(context: container.mainContext)
         )
         XCTAssertFalse(addHourVM.birthTimePicked, "初始态必须未选(锚点只是表盘位置)")
 
@@ -580,6 +613,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             "content_hash": "s05_hour_unknown",
             "true_solar_time": NSNull(),  // S01:占位真太阳时不漏响应
             "true_solar_offset_minutes": -14.4,
+            "utc_offset_seconds": 28800,
             "pillars": pillars,
             "ming_gong": ["gan_zhi": "甲子", "nayin": "海中金"],
             "shen_gong": ["gan_zhi": "甲子", "nayin": "海中金"],
@@ -679,7 +713,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertEqual(decoded.yearBranchClash, "Horse")
     }
 
-    // MARK: - S05 PromptContextBuilder unknown 分支
+    // MARK: - S05 存档形状夹具(unknown 分支)
 
     private static let fixturePillar = PillarDTO(
         ganZhi: "甲子", gan: "甲", zhi: "子",
@@ -701,6 +735,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             contentHash: "s05_ctx",
             trueSolarTime: trueSolarTime,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: 28800,
             pillars: pillars,
             mingGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),
             shenGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),
@@ -740,111 +775,6 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         geonameId: nil,
         ziHourRule: "zi_next_day"
     )
-
-    func testPromptContextBuilderHourUnknownPlaceholders() throws {
-        // hour_known=false:全部 7 个 hour_* key(含 hour_nayin)走占位,
-        // key 只增不删(REQUIRED ⊆ builder keys 校验恒 PASS)
-        let response = Self.makeResponse(pillars: PillarsDTO(
-            year: Self.fixturePillar, month: Self.fixturePillar,
-            day: Self.fixturePillar, hour: nil
-        ), trueSolarTime: nil, hourKnown: false)
-        let context = PromptContextBuilder.build(response: response, request: Self.fixtureRequest)
-
-        let hourKeys = ["hour_gan", "hour_zhi", "hour_gan_element", "hour_zhi_element",
-                        "hour_shishen_gan", "hour_hide_gan", "hour_nayin"]
-        for key in hourKeys {
-            let value = try XCTUnwrap(context[key], "hour_known=false 时 \(key) 必须仍在(只增不删)")
-            XCTAssertEqual(value.value as? String, PromptContextBuilder.hourUnknownPlaceholder,
-                           "\(key) 缺时柱 → 占位值")
-        }
-        XCTAssertEqual(context["true_solar_time"]?.value as? String,
-                       PromptContextBuilder.hourUnknownPlaceholder,
-                       "真太阳时 null → 占位(不漏 12:00 假精度)")
-        // 未歧义柱照常
-        XCTAssertEqual(context["day_gan"]?.value as? String, "甲")
-    }
-
-    func testPromptContextBuilderDayAndYearAmbiguityPlaceholders() throws {
-        // S02 歧义:day null → day_* 占位;year null → year_* 占位(同理不猜)
-        let response = Self.makeResponse(pillars: PillarsDTO(
-            year: nil, month: Self.fixturePillar,
-            day: nil, hour: Self.fixturePillar
-        ), dayMasterStrength: "unknown_hour", hourKnown: false)
-        let context = PromptContextBuilder.build(response: response, request: Self.fixtureRequest)
-
-        for key in ["day_gan", "day_zhi", "day_gan_element", "day_shishen_zhi",
-                    "day_hide_gan", "day_nayin"] {
-            XCTAssertEqual(context[key]?.value as? String,
-                           PromptContextBuilder.hourUnknownPlaceholder, "\(key) 日柱歧义 → 占位")
-        }
-        for key in ["year_gan", "year_zhi", "year_gan_element", "year_zhi_element",
-                    "year_shishen_gan", "year_hide_gan", "year_nayin"] {
-            XCTAssertEqual(context[key]?.value as? String,
-                           PromptContextBuilder.hourUnknownPlaceholder, "\(key) 年柱歧义 → 占位")
-        }
-    }
-
-    func testPromptContextBuilderFullPillarsUnchanged() throws {
-        // 老盘(四柱齐全)context 输出与现状一致(值不走占位)
-        let response = Self.makeResponse(pillars: PillarsDTO(
-            year: Self.fixturePillar, month: Self.fixturePillar,
-            day: Self.fixturePillar, hour: Self.fixturePillar
-        ))
-        let context = PromptContextBuilder.build(response: response, request: Self.fixtureRequest)
-        XCTAssertEqual(context["hour_gan"]?.value as? String, "甲")
-        XCTAssertEqual(context["hour_nayin"]?.value as? String, "海中金")
-        XCTAssertEqual(context["day_gan_element"]?.value as? String, "木")
-        XCTAssertNotEqual(context["true_solar_time"]?.value as? String,
-                          PromptContextBuilder.hourUnknownPlaceholder)
-    }
-
-    func testBuildV1ChartJSONHourUnknownEmitsNulls() throws {
-        // 时柱缺失 → v1 chart 的 pillars.hour / ten_gods.hour_* 为 JSON null;
-        // unknown_hour → strength_label「时辰未知」(S06 模板定稿前的诚实标注)
-        let meta = MetaBlockDTO(
-            locale: "zh-CN", gender: "male",
-            birthLocal: "1988-05-15T12:00:00+08:00",
-            trueSolarTime: "1988-05-15T11:45:00",
-            lateZishiRule: "day_change_at_23", solarTermBoundary: "立夏后"
-        )
-        let response = Self.makeResponse(
-            pillars: PillarsDTO(year: Self.fixturePillar, month: Self.fixturePillar,
-                                day: Self.fixturePillar, hour: nil),
-            dayMasterStrength: "unknown_hour",
-            meta: meta, hourKnown: false
-        )
-        let jsonString = try PromptContextBuilder.buildV1ChartJSON(response: response)
-        let chart = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: Data(jsonString.utf8)) as? [String: Any]
-        )
-        let pillarsJSON = try XCTUnwrap(chart["pillars"] as? [String: Any])
-        XCTAssertTrue(pillarsJSON["hour"] is NSNull, "pillars.hour → JSON null(不猜干支)")
-        XCTAssertFalse(pillarsJSON["day"] is NSNull, "日柱在(仅时柱缺)")
-        let tenGods = try XCTUnwrap(chart["ten_gods"] as? [String: Any])
-        XCTAssertTrue(tenGods["hour_stem"] is NSNull)
-        let dayMaster = try XCTUnwrap(chart["day_master"] as? [String: Any])
-        XCTAssertEqual(dayMaster["strength_label"] as? String, "时辰未知")
-    }
-
-    func testBuildV1ChartJSONDayAmbiguousThrowsExplicitly() throws {
-        // 日柱歧义 → 无日主不编造 day_master 轴心字段,显式抛错
-        // (S07 付费墙拦在内容页之前;走到这里 = 上游拦截缺口)
-        let meta = MetaBlockDTO(
-            locale: "zh-CN", gender: "male",
-            birthLocal: "1988-05-15T12:00:00+08:00",
-            trueSolarTime: "1988-05-15T11:45:00",
-            lateZishiRule: "day_change_at_23", solarTermBoundary: "立夏后"
-        )
-        let response = Self.makeResponse(
-            pillars: PillarsDTO(year: Self.fixturePillar, month: Self.fixturePillar,
-                                day: nil, hour: nil),
-            dayMasterStrength: "unknown_hour",
-            meta: meta, hourKnown: false
-        )
-        XCTAssertThrowsError(try PromptContextBuilder.buildV1ChartJSON(response: response)) { error in
-            XCTAssertTrue(error is PromptContextError, "显式错误类型，实际: \(error)")
-        }
-    }
 
     // MARK: - S05 表格渲染分支(PillarSlotModel / DualPillarSource 纯数据)
 
@@ -1048,6 +978,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
             contentHash: "legacy",
             trueSolarTime: nil,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: 28800,
             pillars: pillars,
             mingGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),
             shenGong: GanZhiNaYinDTO(ganZhi: "甲子", nayin: "海中金"),

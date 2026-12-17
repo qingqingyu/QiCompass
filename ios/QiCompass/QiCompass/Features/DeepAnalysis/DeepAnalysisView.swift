@@ -37,6 +37,13 @@ struct DeepAnalysisView: View {
     @State private var path: [ModuleID] = []
     /// 付费墙 sheet(挂根上:阅读页 push 中也能从翻章/锁态触发)。
     @State private var showPaywall = false
+    /// 付费墙的个人化内容(TASK-38.10):`openPaywall()` 在 `showPaywall = true` **之前**
+    /// 算好存这里,sheet 闭包只读。原先写在闭包里现算,父视图每刷新一次就重解析一遍
+    /// M0 / M1 并重打日志,而 `PaywallView` 只认第一次的 VM,后面算的都白算。
+    /// 不用 `.onChange(of: showPaywall)` 补算:sheet 内容可能在 onChange 之前求值,
+    /// 第一次的 VM 会停在 nil(静态预告行)。nil = 打开时不在 .ready 态(sheet 自己会
+    /// 记 `state_not_ready`),`PaywallView` 按没有个人内容处理。
+    @State private var paywallPersonal: PaywallPersonalLines?
 
     /// 排盘等待页可收起(2026-09-08):收起 = 回表单 + 顶部横幅,排盘后台继续。
     /// state 离开 .calculating(成功/失败/取消)自动复位,下次提交从全屏等待页起步。
@@ -57,7 +64,7 @@ struct DeepAnalysisView: View {
                         vm: vm,
                         module: module,
                         response: response,
-                        onShowPaywall: { showPaywall = true },
+                        onShowPaywall: { openPaywall() },
                         onNavigate: { target in path = [target] },
                         // 重新排盘出口(2026-10-08 外评 #7):用户已在深度 tab,
                         // switchTab 无可见效果——清阅读页导航 + reset 回排盘表单
@@ -87,15 +94,20 @@ struct DeepAnalysisView: View {
                             hourUnknownGate: response.hourUnknownGate,
                             // S10:静默态 → 墙内拦截文案降中性
                             hourUnknownSilenced: response.isHourSilenced,
+                            // TASK-35:每章露出已有的个人内容(M0 结论句 / 命盘事实 +
+                            // 该章 prompt 真正用到的 M0 / M1 字段)。TASK-38.10:值在
+                            // `openPaywall()` 里算好,这里只读
+                            personal: paywallPersonal,
                             // D7 触点 3:关付费墙 → 开补时辰 sheet
                             onAddHour: {
                                 showPaywall = false
                                 openAddHourSheet(hash: response.contentHash)
                             },
                             onPurchaseSuccess: {
-                                showPaywall = false
-                                // 购买成功 → 重跑 .locked 模块(守卫重查 entitlement 放行);
-                                // 阅读页若正开在锁章上,状态流自动翻 fetching/ok,不 pop
+                                // 购买 / 恢复成功 → 立即重跑 .locked 模块(守卫重查 entitlement
+                                // 放行);阅读页若正开在锁章上,状态流自动翻 fetching/ok,不 pop。
+                                // 2026-12-14 付费墙改版 D4:这里不再关 sheet——未绑定账号的用户
+                                // 买完要先看到「已解锁 + 绑定账号」,关闭由 PaywallView 自己做
                                 vm.retryLockedV1Modules()
                             }
                         )
@@ -114,6 +126,11 @@ struct DeepAnalysisView: View {
                     onCancel: { addHourVM = nil },
                     onRecalculated: { _ in }
                 )
+            }
+            // TASK-32.8:当前盘在别的页面被新盘替换(「我的」页修改出生信息 / 启动重放)
+            // → 与补时辰 sheet 关闭同款重解析
+            .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { _ in
+                refreshAfterAddHour()
             }
             .alert(
                 L10n.AddHour.errorAlertTitle,
@@ -232,10 +249,8 @@ struct DeepAnalysisView: View {
                 vm.state = .chartFailed(.generic(message: String(localized: "命盘存档读取失败，请重新排盘")))
                 return
             }
-            // 老盘自动重签·加载期入口已删(2026-10-10:「有入参却缺 token」
-            // 的快照不存在,ensure 重签分支不可达):直接 decode 进页;token
-            // 失效由生成链 403 摄入点静默重签(DeepAnalysisViewModel
-            // .recoverFromContextTokenExpiry),重签不可用走既有「重新排盘」出口
+            // 直接 decode 进页;存档缺出生信息原料(D4 B1,老快照)由生成链 /
+            // 翻译链落「重新排盘」出口
             let response = try env.chartSnapshotStore.decodeResponse(from: snapshot)
             vm.loadArchivedChart(response: response, request: snapshot.archivedDisplayRequest)
         } catch {
@@ -261,6 +276,31 @@ struct DeepAnalysisView: View {
 
     // MARK: - S10 补时辰(装配 + 关闭刷新)
 
+    /// 已落定模块的文本(`.ok` 里的 text);其余状态(未生成 / 失败 / 锁定)→ nil。
+    /// TASK-35:付费墙的主线桥接与「据」行只用**已生成**的免费章内容。
+    private static func moduleText(_ state: ModuleState?) -> String? {
+        if case .ok(let text, _)? = state { return text }
+        return nil
+    }
+
+    /// 打开付费墙(TASK-38.10):两处 `onShowPaywall`(阅读页锁章 / 主页 CTA)都走这里。
+    /// 个人化内容只在这一处算一次,先写 `paywallPersonal` 再置 `showPaywall`,sheet 闭包
+    /// 里不再现算。模块文本是用户当前语言的(切语言后 VM 已翻译),直接用;不在 .ready
+    /// 态时个人内容留 nil,`showPaywall` 照置(该路径理论不可达,sheet 内记 error)。
+    @MainActor
+    private func openPaywall() {
+        if let vm, case .ready(let response, _) = vm.state {
+            paywallPersonal = PaywallPersonalLines.deep(
+                response: response,
+                m0: Self.moduleText(vm.moduleStates[.m0]),
+                m1: Self.moduleText(vm.moduleStates[.m1]),
+                module: .deepAnalysis)
+        } else {
+            paywallPersonal = nil
+        }
+        showPaywall = true
+    }
+
     /// 打开补时辰 sheet(装配失败显式 alert,不静默不开)。
     @MainActor
     private func openAddHourSheet(hash: String) {
@@ -269,7 +309,8 @@ struct DeepAnalysisView: View {
                 snapshotHash: hash,
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
-                linkStore: env.userSnapshotLinkStore
+                linkStore: env.userSnapshotLinkStore,
+                replacement: env.syncManager
             )
         } catch {
             AppLogger.app.error(
@@ -349,7 +390,7 @@ struct DeepAnalysisView: View {
                         request: request,
                         onAddHour: { openAddHourSheet(hash: response.contentHash) },
                         onOpenChapter: { module in path = [module] },
-                        onShowPaywall: { showPaywall = true }
+                        onShowPaywall: { openPaywall() }
                     )
                     // 换盘守卫(three-check R2):补时辰重算/存档切换 → 新 hash 时
                     // VM 已清洗 moduleStates,旧阅读页若还压在栈里会拿到清洗后的

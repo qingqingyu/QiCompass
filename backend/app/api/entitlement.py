@@ -1,4 +1,6 @@
-"""POST /api/entitlement/redeem — iOS 购买完成后同步 entitlement 到后端(M2b)。
+"""权益接口:/api/entitlement/redeem(购买后同步)与 /api/entitlement/rebind(改绑,TASK-32.4)。
+
+ redeem — iOS 购买完成后同步 entitlement 到后端(M2b)。
 
 **鉴权可选**(2026-09-27 匿名购买改造):无 JWT → 匿名 redeem,行落
 user_id NULL(user_local_id 维度兜底查询);带 JWT → 绑账号维度。
@@ -17,7 +19,7 @@ backfill(登录时点)够不到的竞态行。恶意/坏 token 仍然 401。
 5. 写表(INSERT OR IGNORE,极小概率并发 redeem)
 6. 返回 entitled=true + 时间戳
 
-错误显式传播(对齐 backend/app/api/interpret.py):
+错误显式传播(对齐 backend/app/api/interpret/):
 - Apple 调用失败不吞,抛 AppleVerificationError
 - DB 失败不吞,抛 InterpretationCacheError(复用 500 体系)
 - product_id 不匹配不静默接受,抛 AppleVerificationError
@@ -33,19 +35,29 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
+from ..context_assembler import compute_chart
+from ..engine.compatibility import compute_compatibility_hash
 from ..entitlement import AppleServerAPI, EntitlementStore
+from ..entitlement.rebind import COMMITTABLE, RebindOwner
 from ..errors import (
     AppleVerificationError,
+    BaziError,
     EntitlementError,
     InterpretationCacheError,
+    RebindConflictError,
 )
 from ..auth.dependencies import get_current_user_id, require_authenticated_user
+from .rate_limit import require_rate_limit
 from ..models.entitlement import (
     PRODUCT_MODULE_MAP,
     EntitlementListItem,
     EntitlementListResponse,
     EntitlementRedeemRequest,
+    EntitlementRebindRequest,
+    EntitlementRebindResponse,
     EntitlementRedeemResponse,
+    RebindItem,
+    RebindItemResult,
 )
 
 router = APIRouter()
@@ -247,6 +259,137 @@ async def redeem(
         purchased_at=now_utc,
         original_purchase_date=apple_info.original_purchase_date,
     )
+
+
+def _rebind_targets(items: list[RebindItem]) -> list[dict[str, str]]:
+    """按每项的新出生信息重算目标盘 hash(同步 CPU;调用方放线程池,一次算完所有项)。
+
+    目标盘 hash 只认服务端算出来的:hash 即绑定,客户端给的值不作数。
+    深度解析 = 新盘的 content_hash;合盘 = 按新 A / B 盘和语境算出的
+    compatibility_hash。排盘 / 时区解析的异常原样上抛(不转成「不可转」)。
+    """
+    targets: list[dict[str, str]] = []
+    for item in items:
+        hash_a = compute_chart(item.birth)["content_hash"]
+        if item.module == "bazi_deep":
+            target_hash = hash_a
+        elif item.birth_b is not None and item.compat_context is not None:
+            hash_b = compute_chart(item.birth_b)["content_hash"]
+            target_hash = compute_compatibility_hash(
+                hash_a, hash_b, item.compat_context)
+        else:
+            # schema 的 model_validator 已按 module 校验字段形状,正常到不了这里。
+            # 不用 assert(python -O 下被剥掉):显式报错,不静默算出错的 hash
+            raise EntitlementError(
+                f"改绑项 {item.transaction_id} 的 module={item.module} 与出生信息"
+                f"字段不符(合盘需 birth_b 与 compat_context;深度解析不得带)")
+        targets.append({
+            "transaction_id": item.transaction_id,
+            "module": item.module,
+            "target_hash": target_hash,
+        })
+    return targets
+
+
+async def _rebind_rate_limit(
+    request: Request,
+    req: EntitlementRebindRequest,
+    current_user_id: str | None = Depends(get_current_user_id),
+) -> None:
+    """改绑的限流依赖(TASK-32.6):按项数扣令牌。
+
+    一项要排 1–2 次盘(合盘排 A、B 两张),单请求最多 10 项 ≈ 20 次排盘;按 1 个令牌
+    计会让一次改绑顶得上几十次普通请求。请求体在这里和端点各解析一次(校验很便宜),
+    与端点共用同一个 get_current_user_id 结果(每请求只验一次 JWT)。
+    """
+    await require_rate_limit(request, cost=len(req.items), current_user_id=current_user_id)
+
+
+@router.post("/api/entitlement/rebind", response_model=EntitlementRebindResponse,
+             dependencies=[Depends(_rebind_rate_limit)])  # TASK-32.6 限流
+async def rebind(
+    req: EntitlementRebindRequest, request: Request,
+    current_user_id: str | None = Depends(get_current_user_id),
+) -> EntitlementRebindResponse:
+    """付费后修改出生信息:把购买改绑到新盘(D1 补充,TASK-32.4)。
+
+    鉴权与 redeem 同款(可选 JWT):登录用户按账号核对本人,匿名按 user_local_id。
+    每笔购买只能改绑一次;转错了可改回最初那张盘一次,改回后整笔冻结。
+
+    流程:
+    1. 按每项的新出生信息重算目标盘 hash(服务端算,不信任客户端)
+    2. 事务内(BEGIN IMMEDIATE)重新判定每一项;dry_run 只返回状态
+    3. dry_run=false 且全部可提交 → 写库,每项返回 rebound;
+       有一项不可转 → 整批不写,409 REBIND_CONFLICT(含 not_available:不比 dry_run
+       多暴露「交易存不存在」,也避免 iOS 当成兑换失败的 403)
+    """
+    request_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
+    start = time.perf_counter()
+
+    store: EntitlementStore = request.app.state.entitlement_store
+    owner = RebindOwner(user_id=current_user_id, user_local_id=req.user_local_id)
+    # user_local_id 脱敏只留前 8 位(同 redeem:全文进日志 = 泄露即可冒用购买记录)
+    log_ctx = {
+        "request_id": request_id,
+        "dry_run": req.dry_run,
+        "user_local_id": req.user_local_id[:8],
+        "items": len(req.items),
+    }
+    logger.info("entitlement.rebind.start %s", log_ctx)
+
+    # 1. 目标盘 hash(排盘是同步 CPU,放线程池)
+    try:
+        targets = await run_in_threadpool(_rebind_targets, req.items)
+    except BaziError:
+        raise  # 排盘 / 时区解析的业务错误(422 / 500)按本来语义上抛
+    except Exception as e:
+        logger.exception("entitlement.rebind.chart_failed %s error=%r", log_ctx, e)
+        raise InterpretationCacheError(
+            f"目标盘排盘失败({type(e).__name__}): {e}", request_id=request_id,
+        ) from e
+
+    # 2. 事务内判定(+ 写)
+    now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    try:
+        results = await run_in_threadpool(
+            store.rebind, targets,
+            dry_run=req.dry_run, owner=owner, now_iso=now_iso)
+    except RebindConflictError as e:
+        # 判定后状态又变(并发改绑 / 退款):store 已整批回滚。钱的归属被并发顶掉
+        # 是要能追查的事件——留一条 warning(只记脱敏上下文 log_ctx)
+        logger.warning("entitlement.rebind.stale_conflict %s reason=%s", log_ctx, e)
+        raise
+    except Exception as e:
+        logger.exception("entitlement.rebind.store_failed %s error=%r", log_ctx, e)
+        raise InterpretationCacheError(
+            f"entitlement 改绑失败({type(e).__name__}): {e}",
+            request_id=request_id,
+        ) from e
+
+    items = [RebindItemResult(**r) for r in results]
+    for r in results:
+        # hash 只记前 12 位(可穷举还原出生信息)
+        logger.info(
+            "entitlement.rebind.item transaction_id=%s module=%s status=%s "
+            "from=%s to=%s",
+            r["transaction_id"], r["module"], r["status"],
+            (r["current_hash"] or "")[:12], r["to_hash"][:12])
+
+    blocked = [i for i in items if i.status not in COMMITTABLE]
+    if blocked and not req.dry_run:
+        logger.warning(
+            "entitlement.rebind.conflict %s blocked=%s",
+            log_ctx, [(i.transaction_id, i.status) for i in blocked])
+        raise RebindConflictError(
+            "部分购买无法转移到新盘,整批未写入;请重新预检后确认",
+            request_id=request_id,
+        )
+
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    logger.info(
+        "entitlement.rebind.ok elapsed_ms=%.1f %s committed=%s",
+        elapsed_ms, log_ctx, not req.dry_run)
+    return EntitlementRebindResponse(dry_run=req.dry_run, items=items)
 
 
 @router.get("/api/entitlement/list", response_model=EntitlementListResponse)

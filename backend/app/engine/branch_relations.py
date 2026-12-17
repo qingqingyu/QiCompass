@@ -132,7 +132,7 @@ def analyze_natal_branch_relations(pillars: dict) -> dict | None:
     """单盘四柱地支关系清单(v1 deep chart 注入数据,确定性纯函数)。
 
     输入 chart pillars 形状 {year: {"zhi": …}|None, …}。pillar 缺失/非
-    dict/zhi 非地支 → 该柱跳过(未验签 chart 的脏数据交 token 验签拒绝,
+    dict/zhi 非地支 → 该柱跳过(脏 chart 由上游重算对账拒绝,
     本函数不是安全边界;时辰未知盘 hour 缺失属常态)。
 
     清单口径(docs/prompt对比-徐子平skill-20261107.md 借鉴项②拍板):

@@ -540,9 +540,9 @@ final class DailyAskTests: XCTestCase {
     }
 
     @MainActor
-    func test对话流_403上下文过期_专用气泡引导刷新() async {
+    func test对话流_命盘信息不完整_专用气泡引导重新排盘() async {
         let answerer = FakeAnswerer(
-            error: APIError.backendError(code: "CONTEXT_TOKEN_INVALID", message: "凭证失效", requestId: "t")
+            error: ChartSnapshotStore.BirthRequestError.unavailable(contentHash: "h")
         )
         let model = makeChatModel(answerer: answerer)
 
@@ -551,8 +551,8 @@ final class DailyAskTests: XCTestCase {
 
         XCTAssertEqual(
             model.messages.last?.text,
-            L10n.DailyFortune.askReplyContextExpired,
-            "context_token 过期 → 引导回今日页下拉刷新的专用气泡(非通用失败)"
+            L10n.DailyFortune.askReplyBirthUnavailable,
+            "存档快照缺出生信息 → 引导重新排盘的专用气泡(非通用失败)"
         )
         XCTAssertFalse(model.creditsExhausted)
     }

@@ -4,7 +4,6 @@
 validate_v1_module_output(单一事实源),本文件主要测:
 - check_deterministic 包装层(签名 / 未知 module raise)
 - 各模块正例 / 缺字段 / 数组长度 / fingerprint / 双层禁词
-- 与 spike 的委托关系(同输入同输出)
 """
 
 from __future__ import annotations
@@ -15,10 +14,6 @@ from evalkit.checks.deterministic import (
     check_deterministic,
     validate_v1_module_output,
 )
-from spikes.prompt_validation.run_v1_chain_spike import (
-    validate_v1_module_output as spike_validate,
-)
-
 _ENGINE_RESULT = {
     "favorable_elements": ["metal", "water"],
     "unfavorable_elements": ["fire", "earth"],
@@ -68,11 +63,6 @@ def test_check_deterministic_unknown_module_raises():
     """未知 module → raise,不静默返回空(新模块悄悄失去 L1 保护不可接受)。"""
     with pytest.raises(ValueError, match="未知 module"):
         check_deterministic("m9_nonexistent", {"x": 1}, _ENGINE_RESULT)
-
-
-def test_single_source_with_spike():
-    """单一事实源:spike 的 validator 与 evalkit 的是同一函数对象。"""
-    assert spike_validate is validate_v1_module_output
 
 
 # ===== 必填字段 =====

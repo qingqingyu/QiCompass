@@ -47,6 +47,10 @@ struct DailyFortuneView: View {
                     onRecalculated: { _ in }
                 )
             }
+            // TASK-32.8:当前盘在别的页面被新盘替换 → hash 变化触发全量重载
+            .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { _ in
+                refreshAfterAddHour()
+            }
             .alert(
                 L10n.AddHour.errorAlertTitle,
                 isPresented: Binding(
@@ -224,7 +228,8 @@ struct DailyFortuneView: View {
                 snapshotHash: hash,
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
-                linkStore: env.userSnapshotLinkStore
+                linkStore: env.userSnapshotLinkStore,
+                replacement: env.syncManager
             )
         } catch {
             AppLogger.app.error(

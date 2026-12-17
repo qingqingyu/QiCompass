@@ -45,6 +45,9 @@ final class AppEnvironment: ObservableObject {
     // v2 PR3.2 新增:跨设备命盘同步
     let syncManager: SyncManager
 
+    // TASK-32.8:换盘时的购买改绑(「修改出生信息」/ 修改合盘对方 + 启动重放)
+    let entitlementRebindService: EntitlementRebindService
+
     init(modelContainer: ModelContainer, apiClient: APIClient, useMockClient: Bool) {
         // 规则 2:函数入口日志。AppEnvironment 装配是启动关键路径,失败会让整个 App 不可用。
         AppLogger.app.info("AppEnvironment.init 开始 useMockClient=\(useMockClient, privacy: .public)")
@@ -127,10 +130,17 @@ final class AppEnvironment: ObservableObject {
         // PR3.2:装配 SyncManager + 登录后触发 pull
         let syncManager = SyncManager(
             apiClient: apiClient,
-            accountManager: accountManager,
+            auth: accountManager,
             modelContext: context
         )
         self.syncManager = syncManager
+        // TASK-32.8 装配:购买改绑服务(共享 mainContext 查 / 改本机权益记录)
+        self.entitlementRebindService = EntitlementRebindService(
+            apiClient: apiClient,
+            chartStore: chartStore,
+            compatibilityStore: compatibilityStore,
+            modelContext: context
+        )
         accountManager.onSignedIn = { [weak syncManager, weak entitlementStore] in
             // Slice 6:登录成功后链式同步:
             // 1. pull:拉云端所有命盘到本地(SyncManager 内部触发 backfillLocalLinks 迁移老 link)

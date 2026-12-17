@@ -23,6 +23,8 @@ final class AddHourFlowTests: XCTestCase {
     private var chartStore: ChartSnapshotStore!
     private var linkStore: UserSnapshotLinkStore!
     private var orchestrator: DeepAnalysisOrchestrator!
+    /// TASK-32.7:补时辰走共用的「替换本机命盘」例程;云端上报由替身录制。
+    private var replacement: StubReplacementReporting!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -46,12 +48,14 @@ final class AddHourFlowTests: XCTestCase {
             interpretationReader: reader,
             userLinkStore: linkStore
         )
+        replacement = StubReplacementReporting(context: context)
         // roster 持久化走 UserDefaults.standard(进程级),测试间清干净防串扰
         CompatibilityRosterPersistence.clear()
     }
 
     override func tearDownWithError() throws {
         CompatibilityRosterPersistence.clear()
+        replacement = nil
         orchestrator = nil
         linkStore = nil
         chartStore = nil
@@ -113,6 +117,7 @@ final class AddHourFlowTests: XCTestCase {
             contentHash: contentHash,
             trueSolarTime: trueSolarTime,
             trueSolarOffsetMinutes: -14.4,
+            utcOffsetSeconds: 28800,
             pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: hourPillar),
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),
@@ -159,8 +164,60 @@ final class AddHourFlowTests: XCTestCase {
             snapshotHash: hash,
             orchestrator: orchestrator,
             chartStore: chartStore,
-            linkStore: linkStore
+            linkStore: linkStore,
+            replacement: replacement
         )
+    }
+
+    // MARK: - 替换本机命盘 + 云端上报(TASK-32.7)
+
+    func testAddHourSubmitDeletesOldReadingsAndReportsReplacement() async throws {
+        let old = try archiveOldChart()  // 老盘有 link(编辑场景)
+        let context = container.mainContext
+        context.insert(InterpretationCache(
+            contentHash: old.contentHash, module: "daily_fortune", promptVersion: 1,
+            language: "zh", provider: "anthropic", model: "m",
+            interpretation: "旧盘解读", generatedAt: .now))
+        context.insert(DailyFortuneSnapshot(
+            chartHash: old.contentHash, targetDate: .now, dayPillar: "甲子", dayRelation: "比肩",
+            hourPillars: Data(), huangliYi: [], huangliJi: [], cachedUntil: .now))
+        try context.save()
+        let vm = try makeVM(hash: old.contentHash)
+        vm.setShichenHour(14)
+        let oldHash = old.contentHash
+
+        let submitted = await vm.submit()
+        let response = try XCTUnwrap(submitted)
+        let newHash = response.contentHash
+
+        // 关联改到新盘(alias 继承),老盘 link 没了
+        let links = try context.fetch(FetchDescriptor<UserSnapshotLink>())
+        XCTAssertEqual(links.map(\.snapshotHash), [newHash])
+        XCTAssertEqual(links.first?.alias, "我自己")
+        // 旧盘的本机解读(章节 / 每日)删除;旧快照仍归档
+        let oldReadings = try context.fetch(FetchDescriptor<InterpretationCache>(
+            predicate: #Predicate { $0.contentHash == oldHash }))
+        let oldDaily = try context.fetch(FetchDescriptor<DailyFortuneSnapshot>(
+            predicate: #Predicate { $0.chartHash == oldHash }))
+        XCTAssertTrue(oldReadings.isEmpty)
+        XCTAssertTrue(oldDaily.isEmpty)
+        XCTAssertNotNil(try chartStore.get(contentHash: old.contentHash))
+        // 向云端上报替换放后台(登录时先 push 再 replace;未登录入队、登录后补报)
+        for _ in 0..<50 where replacement.reported.isEmpty {
+            await Task.yield()  // MainActor 上的后台 Task,让出执行权后即落地
+        }
+        XCTAssertEqual(replacement.reported.map(\.oldHash), [old.contentHash])
+        XCTAssertEqual(replacement.reported.map(\.newHash), [newHash])
+    }
+
+    func testAddHourRequestCarriesNoUtcOffset() async throws {
+        // 补时辰是首次排盘:不带偏移(此前那张是时辰未知盘,占位时刻的偏移对新盘无意义)
+        let old = try archiveOldChart(alias: nil)
+        let snapshot = try XCTUnwrap(chartStore.get(contentHash: old.contentHash))
+        let request = try XCTUnwrap(snapshot.addHourRequest(hour: 14, minute: 30))
+        XCTAssertNil(request.utcOffsetSeconds)
+        XCTAssertNotNil(try chartStore.birthRequest(contentHash: old.contentHash)?.utcOffsetSeconds,
+                       "解读 / 每日 / 问事用的重建请求带偏移(来自排盘响应)")
     }
 
     // MARK: - hash 重建 + 编辑场景隔离
@@ -263,7 +320,7 @@ final class AddHourFlowTests: XCTestCase {
     }
 
     func testRunCalculation_SameHash_UpdatesAliasKeepsSingleLink() async throws {
-        // 同盘重排(contextToken 失效恢复出口常见路径):hash 相同 → 原位更新
+        // 同盘重排(出生信息缺料「重新排盘」出口常见路径):hash 相同 → 原位更新
         // alias,不删不重建
         let first = try await orchestrator.runCalculation(request: Self.oldRequest(), alias: "我自己")
         let second = try await orchestrator.runCalculation(request: Self.oldRequest(), alias: "阿宇")
@@ -472,6 +529,8 @@ final class AddHourFlowTests: XCTestCase {
         let pairOther = blockedSummary(entry: .archived(snapshotHash: otherSnapshot.contentHash),
                                        personBHash: otherSnapshot.contentHash)
         XCTAssertEqual(compatVM.addHourTargetHash(forBlockedPair: pairOther), selfOld.contentHash)
+        // TASK-36.2:自己缺时辰 → 「发消息问 TA」不出(自己优先)
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairOther), .selfMissing)
 
         // ② A 盘正常 → 他人存档盘无时辰 → 路由到对方盘(personBHash)
         let knownUpset = try chartStore.upsert(
@@ -491,6 +550,8 @@ final class AddHourFlowTests: XCTestCase {
         XCTAssertFalse(compatVM.isSelfHourUnknown)
         XCTAssertEqual(compatVM.addHourTargetHash(forBlockedPair: pairOther),
                        otherSnapshot.contentHash, "他人盘无时辰 → 该对路由到对方盘")
+        // TASK-36.2:路由到对方盘 → 缺的是对方,出「发消息问 TA」
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairOther), .partnerMissing)
 
         // ③ 临时对方(personBHash 空串)→ nil(CTA 不渲染)
         let tempEntry: RosterEntry = .temp(
@@ -504,6 +565,8 @@ final class AddHourFlowTests: XCTestCase {
         let pairTemp = blockedSummary(entry: tempEntry, personBHash: "")
         XCTAssertNil(compatVM.addHourTargetHash(forBlockedPair: pairTemp),
                      "临时对方无存档 hash → 无路由(CTA 不渲染)")
+        XCTAssertEqual(compatVM.hourGap(forBlockedPair: pairTemp), .bothKnown,
+                       "临时对方不涉及(36.2b 等用户确认)")
     }
 
     func testDailyFortune_RefreshHourFlags_ReadsSilenceFlag() throws {
@@ -555,6 +618,66 @@ final class AddHourFlowTests: XCTestCase {
             vm: vm, onCancel: {}, onRecalculated: { _ in }
         ))
         XCTAssertGreaterThan(vc2.view.sizeThatFits(CGSize(width: 390, height: 844)).height, 0)
+    }
+
+    func testAddHourSheetAskPartnerRowVariantsRenderWithoutCrash() throws {
+        // TASK-36.2:缺的是对方时辰(`.partnerMissing`)时多一行「不知道 TA 的
+        // 时辰？发消息问 TA」(ShareLink)。出不出由 `PairHourGap.resolve` 决定(自有单测);
+        // sheet 是 ScrollView,sizeThatFits 恒等于提议尺寸,量不出行高,这里只做渲染冒烟——
+        // 三种取值的分支都能求值不 crash
+        let old = try archiveOldChart()
+        let vm = try makeVM(hash: old.contentHash)
+        // 首项是可选的 nil(深度解析 / 「我的」页不传),不是 `PairHourGap` 的某个 case
+        for hourGap in [PairHourGap?.none, .some(.bothKnown), .some(.selfMissing), .some(.partnerMissing)] {
+            let vc = UIHostingController(rootView: AddHourSheet(
+                vm: vm, onCancel: {}, onRecalculated: { _ in }, hourGap: hourGap
+            ))
+            XCTAssertGreaterThan(
+                vc.view.sizeThatFits(CGSize(width: 390, height: 844)).height, 0,
+                "hourGap=\(String(describing: hourGap)) 分支须可渲染(不 crash)")
+        }
+        let link = UIHostingController(rootView: PartnerHourAskLink(message: "测试消息"))
+        XCTAssertGreaterThan(link.view.sizeThatFits(CGSize(width: 390, height: 100)).height, 0,
+                             "「发消息问 TA」chip 须可渲染")
+    }
+
+    func test发消息问TA_显不显示_只看对方缺不看是否已接受不知道() {
+        // TASK-38.6:partnerMissing × 是否已接受「不知道」四种组合——只有对方缺时辰才显示,
+        // 与 `hourUnknownAccepted` 无关(点「我确实不知道」后 / 老盘本来就标过「不知道」都还在)
+        XCTAssertTrue(
+            AddHourSheet.showsAskPartnerRow(hourGap: .partnerMissing, hourUnknownAccepted: false),
+            "对方缺 + 未接受「不知道」→ 显示")
+        XCTAssertTrue(
+            AddHourSheet.showsAskPartnerRow(hourGap: .partnerMissing, hourUnknownAccepted: true),
+            "对方缺 + 已接受「不知道」→ 仍显示(最需要问对方的人)")
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: .selfMissing, hourUnknownAccepted: false),
+            "自己缺 → 不显示(该问家里人,不是 TA)")
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: .selfMissing, hourUnknownAccepted: true))
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: nil, hourUnknownAccepted: false),
+            "深度解析 / 「我的」页调用处不传 → 不显示")
+        XCTAssertFalse(
+            AddHourSheet.showsAskPartnerRow(hourGap: nil, hourUnknownAccepted: true))
+    }
+
+    func testAddHourSheetAskPartnerRow_已接受不知道_静默态分支也可渲染() throws {
+        // TASK-38.6:行挪出 `timeSection` 后,时刻区收起(已接受「不知道」)的分支也要能求值
+        let old = try archiveOldChart()
+        let vm = try makeVM(hash: old.contentHash)
+        vm.setHourUnknownAccepted(true)
+        XCTAssertTrue(vm.hourUnknownAccepted)
+        XCTAssertTrue(
+            AddHourSheet.showsAskPartnerRow(
+                hourGap: .partnerMissing, hourUnknownAccepted: vm.hourUnknownAccepted),
+            "已接受「不知道」的对方盘,这一行仍应显示")
+        let vc = UIHostingController(rootView: AddHourSheet(
+            vm: vm, onCancel: {}, onRecalculated: { _ in }, hourGap: .partnerMissing
+        ))
+        XCTAssertGreaterThan(
+            vc.view.sizeThatFits(CGSize(width: 390, height: 844)).height, 0,
+            "静默态 + 对方缺时辰 分支须可渲染(不 crash)")
     }
 
     func testGateNoticeRendersWithWiredCTA() {
@@ -609,228 +732,6 @@ final class AddHourFlowTests: XCTestCase {
         let legacy = try APICoder.decoder.decode(BaziResponse.self, from: strippedData)
         XCTAssertNil(legacy.archivedBirthDatetime, "老 payload 缺 key → nil(不得 keyNotFound)")
         XCTAssertNil(legacy.archivedGeonameId)
-    }
-
-    // MARK: - 老盘自动重签(附八拍板②:静默重排 + hash 断言)
-
-    /// 重签测试共用:入参齐全的存档请求(与 G 条存档测试同款)。
-    private static func reSignArchiveRequest(
-        birthDatetime: String = "1990-03-15T14:30:00"
-    ) -> BaziCalculateRequest {
-        BaziCalculateRequest(
-            birthDatetime: birthDatetime,
-            timezone: "Asia/Shanghai",
-            gender: "male",
-            longitude: 116.4,
-            latitude: 39.9,
-            placeName: "北京",
-            geonameId: 1816670,
-            ziHourRule: "zi_next_day",
-            hourKnown: true,
-            lateNight: nil
-        )
-    }
-
-    /// 无原料(更老快照,archived_* 缺失)→ refresh 返回 nil,零网络
-    /// (该人群维持既有「重新排盘」出口,静默重签帮不了)。
-    /// 注:加载期 ensure 入口已删(2026-10-10:「有入参却缺 token」的快照
-    /// 不存在,token 上线早于补存入参),本组用例改钉失效期 refresh 语义。
-    func testRefreshContextTokens_无原料_返回nil零网络() async throws {
-        let request = Self.reSignArchiveRequest()
-        let response = Self.knownResponse(contentHash: "resign_no_materials")
-        _ = try chartStore.upsert(response: response, request: request)
-        guard let snapshot = try chartStore.get(contentHash: "resign_no_materials") else {
-            return XCTFail("快照应已存档")
-        }
-        // 剥掉 archived_*(模拟 3695b6a 之前的老快照形状)
-        let json = try JSONSerialization.jsonObject(with: snapshot.payload)
-        guard var dict = json as? [String: Any] else {
-            return XCTFail("payload 应为 JSON 对象")
-        }
-        dict.removeValue(forKey: "archived_birth_datetime")
-        dict.removeValue(forKey: "archived_geoname_id")
-        snapshot.payload = try JSONSerialization.data(withJSONObject: dict)
-        try container.mainContext.save()
-
-        apiClient.calculateResponder = { _ in
-            XCTFail("无原料不得触发排盘")
-            throw UserFacingError.generic(message: "unreachable")
-        }
-        let refreshed = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertNil(refreshed, "无原料 → nil(调用方维持既有 403 出口)")
-        XCTAssertTrue(apiClient.recordedCalculateRequests.isEmpty)
-    }
-
-    /// 重排同 hash 带新 token → 接受并落档:返回值/存档 payload 都有
-    /// token;后端不回显的存档侧字段(lateNight / hourUnknownAccepted)
-    /// 在覆盖后不丢。
-    func testRefreshContextTokens_重签成功_落档且存档侧字段不丢() async throws {
-        let request = Self.reSignArchiveRequest()
-        var old = Self.knownResponse(contentHash: "resign_ok")
-        old.hourUnknownAccepted = true  // S10 静默偏好(仅 payload,后端不回显)
-        _ = try chartStore.upsert(response: old, request: request)
-        guard let snapshot = try chartStore.get(contentHash: "resign_ok") else {
-            return XCTFail("快照应已存档")
-        }
-
-        var fresh = Self.knownResponse(contentHash: "resign_ok")  // 同 hash
-        fresh.contextTokens = ["deep": "nd", "v1": "nv", "payload": "np"]
-        apiClient.calculateResponder = { req in
-            // 重签请求必须用存档的原钟面,不是真太阳时近似
-            XCTAssertEqual(req.birthDatetime, "1990-03-15T14:30:00")
-            XCTAssertEqual(req.geonameId, 1816670)
-            return fresh
-        }
-        let refreshed = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertEqual(refreshed?.contextTokens?["v1"], "nv")
-        XCTAssertEqual(apiClient.recordedCalculateRequests.count, 1)
-
-        // 落档断言:重 decode 快照(引用已被 upsert 原位覆盖)
-        let persisted = try chartStore.decodeResponse(from: snapshot)
-        XCTAssertEqual(persisted.contextTokens?["payload"], "np")
-        XCTAssertEqual(persisted.hourUnknownAccepted, true,
-                       "S10 静默偏好随重签覆盖保留(后端不回显，须显式带)")
-        XCTAssertEqual(persisted.archivedBirthDatetime, "1990-03-15T14:30:00",
-                       "重签落档后原料自续(后续失效期重签仍可用)")
-    }
-
-    /// G 条断言保险:重排 hash 不一致(后端规则演化/原料损坏)→ 不接受
-    /// 新 token、不落档,返回 nil(调用方维持既有 403 出口)。
-    func testRefreshContextTokens_hash不一致_不接受不落档() async throws {
-        let request = Self.reSignArchiveRequest()
-        let old = Self.knownResponse(contentHash: "resign_mismatch")
-        _ = try chartStore.upsert(response: old, request: request)
-        guard let snapshot = try chartStore.get(contentHash: "resign_mismatch") else {
-            return XCTFail("快照应已存档")
-        }
-
-        var stranger = Self.knownResponse(contentHash: "resign_mismatch_NEW")
-        stranger.contextTokens = ["deep": "x"]
-        apiClient.calculateResponder = { _ in stranger }
-        let refreshed = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertNil(refreshed, "hash 不一致 → nil，不张冠李戴")
-        let persisted = try chartStore.decodeResponse(from: snapshot)
-        XCTAssertNil(persisted.contextTokens, "存档不得被「另一张盘」的 token 覆盖")
-        XCTAssertEqual(apiClient.recordedCalculateRequests.count, 1)
-    }
-
-    /// 失效期入口(refresh):排盘失败(离线等)→ nil(调用方维持既有
-    /// 403 出口);成功 → 带 token 的新 response。
-    func testRefreshContextTokens_排盘失败返回nil_成功返回新token() async throws {
-        let request = Self.reSignArchiveRequest()
-        let old = Self.knownResponse(contentHash: "resign_refresh")
-        _ = try chartStore.upsert(response: old, request: request)
-        guard let snapshot = try chartStore.get(contentHash: "resign_refresh") else {
-            return XCTFail("快照应已存档")
-        }
-
-        apiClient.calculateResponder = { _ in
-            throw APIError.httpError(statusCode: 503, body: nil)  // 任意网络/后端失败
-        }
-        let failed = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertNil(failed, "排盘失败 → nil，不是旧 response(调用方判 nil 走既有出口)")
-
-        var fresh = Self.knownResponse(contentHash: "resign_refresh")
-        fresh.contextTokens = ["v1": "again"]
-        apiClient.calculateResponder = { _ in fresh }
-        let ok = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertEqual(ok?.contextTokens?["v1"], "again")
-    }
-
-    /// 同 hash 并发重签去重(2026-10-10 接线补强):深度 403 摄入点与每日
-    /// 403 重试对同一张盘并发触发 refresh 时只发一次 /calculate,后到者搭车
-    /// 等同一结果(mock calculateBazi 内建 300ms 挂起,去重缺位时必 2 次)。
-    func testRefreshContextTokens_并发同hash_去重只发一次排盘() async throws {
-        let request = Self.reSignArchiveRequest()
-        let old = Self.knownResponse(contentHash: "resign_dedup")
-        _ = try chartStore.upsert(response: old, request: request)
-        let snapshot = try XCTUnwrap(chartStore.get(contentHash: "resign_dedup"))
-
-        var fresh = Self.knownResponse(contentHash: "resign_dedup")
-        fresh.contextTokens = ["v1": "dedup-v1"]
-        apiClient.calculateResponder = { _ in fresh }
-
-        async let a = chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        async let b = chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        let (first, second) = try await (a, b)
-
-        XCTAssertEqual(first?.contextTokens?["v1"], "dedup-v1")
-        XCTAssertEqual(second?.contextTokens?["v1"], "dedup-v1")
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count, 1,
-            "同 hash 在飞重签必须合并为一次 /calculate"
-        )
-    }
-
-    /// 会话级注定失败记忆(2026-10-10):hash 不一致一次判负后,本会话内
-    /// 再次 refresh 不再重发注定失败的重签(每日 403 重试路径无 VM 层
-    /// 「一次/盘/会话」预算,不记忆则每次进今日页白发一次);网络类失败
-    /// 不记忆(由 testRefreshContextTokens_排盘失败返回nil_成功返回新token 锁定)。
-    func testRefreshContextTokens_hash不一致_本会话不再重发() async throws {
-        let request = Self.reSignArchiveRequest()
-        let old = Self.knownResponse(contentHash: "resign_hopeless")
-        _ = try chartStore.upsert(response: old, request: request)
-        let snapshot = try XCTUnwrap(chartStore.get(contentHash: "resign_hopeless"))
-
-        var stranger = Self.knownResponse(contentHash: "resign_hopeless_NEW")
-        stranger.contextTokens = ["v1": "x"]
-        apiClient.calculateResponder = { _ in stranger }
-
-        _ = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertEqual(apiClient.recordedCalculateRequests.count, 1)
-
-        _ = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count, 1,
-            "注定失败(hash 不一致)本会话记忆，不重发"
-        )
-    }
-
-    /// hopeless 判定随落新档作废(第二十轮外评 #5):hash 不一致判负后,用户
-    /// 手动重新排盘(购买后重算/补时辰等同款 upsert 同 hash 新档)= 服务端
-    /// 已重新签发该盘,老判定基于旧快照——不清除会让手动重排盘后的本会话
-    /// 自动重签继续失效(入参这次已在档,重签本可成功)。修复前 hopeless 集
-    /// 只进不出,判负终身有效。
-    func testRefreshContextTokens_落新档后hopeless判定作废() async throws {
-        let request = Self.reSignArchiveRequest()
-        let old = Self.knownResponse(contentHash: "resign_hopeless_revive")
-        _ = try chartStore.upsert(response: old, request: request)
-        let snapshot = try XCTUnwrap(chartStore.get(contentHash: "resign_hopeless_revive"))
-
-        var stranger = Self.knownResponse(contentHash: "resign_hopeless_revive_NEW")
-        stranger.contextTokens = ["v1": "x"]
-        apiClient.calculateResponder = { _ in stranger }
-        _ = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertEqual(apiClient.recordedCalculateRequests.count, 1)
-
-        // 用户手动重新排盘:同 hash 落新档(带新 token,判负依据的旧快照被覆盖)
-        var renewed = Self.knownResponse(contentHash: "resign_hopeless_revive")
-        renewed.contextTokens = ["v1": "manual-v1"]
-        _ = try chartStore.upsert(response: renewed, request: request)
-
-        var fresh = Self.knownResponse(contentHash: "resign_hopeless_revive")
-        fresh.contextTokens = ["v1": "resigned-v1"]
-        apiClient.calculateResponder = { _ in fresh }
-        let ok = try await chartStore.refreshContextTokens(
-            snapshot: snapshot, apiClient: apiClient)
-        XCTAssertEqual(
-            ok?.contextTokens?["v1"], "resigned-v1",
-            "落新档后 hopeless 判定必须作废，本会话自动重签恢复可用"
-        )
-        XCTAssertEqual(
-            apiClient.recordedCalculateRequests.count, 2,
-            "判负作废后重签必须真发排盘(修复前被 hopeless 短路，停在 1)"
-        )
     }
 
     private func XCTUnwrapAsync<T>(_ expression: @autoclosure () async throws -> T?,

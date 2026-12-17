@@ -1,4 +1,5 @@
-"""v1 链式 spike 辅助函数单元测试(Stage 6)。
+"""evalkit LLM JSON 解析与 L1 确定性校验的单元测试(原自 v1 链式 spike 提炼,TASK-30.4 起
+spike 已冻结,这里直接测 evalkit 的现役实现)。
 
 跑这些测试不需要 AI key,只校验:
 - parse_llm_json:LLM 文本 → dict(去 markdown fence + json.loads)
@@ -9,10 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from spikes.prompt_validation.run_v1_chain_spike import (
-    parse_llm_json,
-    validate_v1_module_output,
-)
+from evalkit.checks.deterministic import validate_v1_module_output
+from evalkit.llm_json import parse_llm_json
 
 
 # ===== parse_llm_json =====
@@ -207,44 +206,3 @@ def test_unknown_module_returns_empty_failures():
 
 # ===== _run_one_module 返回值契约(回归 P0 bug:status dict 必须含 parsed) =====
 
-
-def test_run_one_module_status_dict_has_parsed_key():
-    """_run_one_module 返回的 status dict 必须含 parsed 字段。
-
-    回归:此前 _run_one_module 只返回 has_parsed(布尔),run_chain_for_case
-    却查 status["parsed"] / status.get("parsed"),real API 模式链路 broken
-    (dry-run 不触发,无人发现)。
-    """
-    import asyncio
-    from pathlib import Path
-    from tempfile import TemporaryDirectory
-
-    from spikes.prompt_validation.run_v1_chain_spike import _run_one_module
-
-    class _StubClient:
-        provider = "stub"
-        model = "stub-model"
-
-        async def interpret(self, prompt: str, *, temperature: float = 0.0) -> str:
-            # 返回 M0 合规 JSON
-            return '{"main_axis": {}, "core_loop": {}, "structure_type": {}, "capability_source": {}, "structure_fingerprint": "合规指纹"}'
-
-    with TemporaryDirectory() as tmp:
-        case_dir = Path(tmp) / "case_xx"
-        case_dir.mkdir()
-
-        status = asyncio.run(_run_one_module(
-            module="m0_structure",
-            context={"chart": "{}"},
-            case_dir=case_dir,
-            ai_client=_StubClient(),
-            dry_run=False,
-        ))
-
-    # 关键断言:status 必须含 parsed 字段(run_chain_for_case 依赖它)
-    assert "parsed" in status, (
-        "status dict 缺 parsed 字段,run_chain_for_case 的链式注入会失败"
-    )
-    assert isinstance(status["parsed"], dict)
-    assert status["parsed"]["structure_fingerprint"] == "合规指纹"
-    assert status["ok"] is True

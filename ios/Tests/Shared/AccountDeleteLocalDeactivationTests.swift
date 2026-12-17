@@ -111,36 +111,56 @@ final class AccountDeleteLocalDeactivationTests: XCTestCase {
         // 是 save 时静默 upsert(已实测不抛),不能用作注入。
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("task16-ro-\(UUID().uuidString).store")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let wContainer = try ModelContainer(
-            for: Entitlement.self,
-            configurations: ModelConfiguration(url: url))
-        let wContext = ModelContext(wContainer)
-        wContext.insert(Entitlement(
-            transactionId: "ro-tx-task16",
-            productId: AppleProductID.deepAnalysisSingle,
-            contentHash: "hash-task16",
-            module: EntitlementModule.baziDeep,
-            userLocalId: "l4", userId: "u4",
-            purchasedAt: .now, originalPurchaseDate: .now))
-        try wContext.save()
-        let roContainer = try ModelContainer(
-            for: Entitlement.self,
-            configurations: ModelConfiguration(url: url, allowsSave: false))
-        let roStore = EntitlementStore(
-            modelContext: ModelContext(roContainer))
-        // 先锚注入机制本身:save 必须真抛(不抛 = 注入失效,本用例失真)
-        XCTAssertThrowsError(
-            try roStore.deactivateTransactionIds(["ro-tx-task16"]),
-            "allowsSave=false 容器上 save 必须抛错(throws 语义锚)")
-        UserDefaults.standard.set(
-            ["userId": "u4", "userLocalId": "l4", "txIds": ["ro-tx-task16"]],
-            forKey: EntitlementStore.pendingLocalEntitlementDeactivationKey)
-        roStore.retryPendingLocalDeactivation()
-        XCTAssertNotNil(
-            UserDefaults.standard.dictionary(
-                forKey: EntitlementStore.pendingLocalEntitlementDeactivationKey),
-            "重试失败必须保留标记(清除后无下次补偿,错误状态永久留存)")
+        defer {
+            // 清理失败显式失败(错误显式传播,不 try? 吞;defer 内不能 throw,
+            // 用 XCTFail 表达——TASK-25 全局约束)
+            do {
+                try FileManager.default.removeItem(at: url)
+            } catch {
+                XCTFail("临时库清理失败 url=\(url.path) error=\(error)")
+            }
+        }
+        // TASK-25 容器生命周期:库文件删除(defer,于方法退出时执行)前必须
+        // 先释放容器——实测 defer 先于局部变量释放执行,容器若活到 defer
+        // 就会带开着的 SQLite 句柄删文件,撞「save failed」权限日志。
+        // do 作用域保证断言跑完(含失败路径)容器已全部释放。
+        do {
+            let wContainer = try ModelContainer(
+                for: Entitlement.self,
+                configurations: ModelConfiguration(url: url))
+            let wContext = ModelContext(wContainer)
+            // 关 autosave:本用例全部走显式 save;注入失败留下的脏状态
+            // 不能靠 autosave 反复重试——dirty 只读容器会被 SwiftData
+            // autosave 注册表持有到测试结束之后,期间反复「save failed」
+            // 刷日志(2026-11-30 全量实测,TASK-25 容器生命周期)。
+            wContext.autosaveEnabled = false
+            wContext.insert(Entitlement(
+                transactionId: "ro-tx-task16",
+                productId: AppleProductID.deepAnalysisSingle,
+                contentHash: "hash-task16",
+                module: EntitlementModule.baziDeep,
+                userLocalId: "l4", userId: "u4",
+                purchasedAt: .now, originalPurchaseDate: .now))
+            try wContext.save()
+            let roContainer = try ModelContainer(
+                for: Entitlement.self,
+                configurations: ModelConfiguration(url: url, allowsSave: false))
+            let roContext = ModelContext(roContainer)
+            roContext.autosaveEnabled = false
+            let roStore = EntitlementStore(modelContext: roContext)
+            // 先锚注入机制本身:save 必须真抛(不抛 = 注入失效,本用例失真)
+            XCTAssertThrowsError(
+                try roStore.deactivateTransactionIds(["ro-tx-task16"]),
+                "allowsSave=false 容器上 save 必须抛错(throws 语义锚)")
+            UserDefaults.standard.set(
+                ["userId": "u4", "userLocalId": "l4", "txIds": ["ro-tx-task16"]],
+                forKey: EntitlementStore.pendingLocalEntitlementDeactivationKey)
+            roStore.retryPendingLocalDeactivation()
+            XCTAssertNotNil(
+                UserDefaults.standard.dictionary(
+                    forKey: EntitlementStore.pendingLocalEntitlementDeactivationKey),
+                "重试失败必须保留标记(清除后无下次补偿,错误状态永久留存)")
+        }
     }
 
     func test_mark_then_retry_roundtrip() throws {

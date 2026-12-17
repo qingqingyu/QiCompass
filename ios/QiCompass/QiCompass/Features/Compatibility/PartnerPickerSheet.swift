@@ -34,6 +34,19 @@ struct PartnerPickerSheet: View {
     @State private var tempRemovalCandidate: RosterEntry?
     @State private var path: [PartnerPickerRoute] = []
 
+    @EnvironmentObject private var env: AppEnvironment
+
+    // MARK: 修改对方触发的购买转移(TASK-32.8;PartnerEditRebindCoordinator)
+
+    /// 改绑协调器(首次需要时按 env 装配)。
+    @State private var rebind: PartnerEditRebindCoordinator?
+    /// 排新 B 盘 + 预检在飞(表单页盖进度层,防重复保存)。
+    @State private var isPreparingRebind = false
+    /// 确认框在等用户。
+    @State private var isConfirmingRebind = false
+    /// 改绑流程出错的人话提示。
+    @State private var rebindError: String?
+
     private var isFull: Bool { vm.roster.count >= CompatibilityViewModel.rosterMax }
 
     var body: some View {
@@ -83,6 +96,43 @@ struct PartnerPickerSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // TASK-32.8:改绑流程在飞(排新 B 盘 / 预检 / 确认框挂着)不许下滑关闭——宿主一没,
+        // 确认框挂不出来、名单停在改后的样子,购买留在旧对子上且再无入口触发转移
+        .interactiveDismissDisabled(isPreparingRebind || isConfirmingRebind)
+        // TASK-32.8:修改对方触发的购买转移确认框(与「修改出生信息」共用同一张)
+        .sheet(isPresented: $isConfirmingRebind) {
+            if let model = rebind?.confirmation {
+                RebindConfirmSheet(
+                    model: model,
+                    onConfirm: { await rebind?.confirm() },
+                    onCancel: { await rebind?.cancel() }
+                )
+            }
+        }
+        .alert(
+            L10n.Rebind.errorAlertTitle,
+            isPresented: Binding(
+                get: { rebindError != nil },
+                set: { if !$0 { rebindError = nil } }
+            )
+        ) {
+            Button(L10n.Common.ok, role: .cancel) {}
+        } message: {
+            Text(rebindError ?? "")
+        }
+        .overlay {
+            if isPreparingRebind {
+                ZStack {
+                    BaziTheme.cardSurface.opacity(0.85).ignoresSafeArea()
+                    VStack(spacing: BaziTheme.Spacing.sm) {
+                        ProgressView()
+                        Text(L10n.Rebind.checking)
+                            .font(BaziFont.caption(size: 12))
+                            .foregroundStyle(BaziTheme.inkMuted)
+                    }
+                }
+            }
+        }
         // 「移出」= 移出名单确认(需再填表单才能回来;沿用配置页时代文案)
         .confirmationDialog(
             L10n.CompatibilityPartner.removeConfirmTitle,
@@ -178,6 +228,9 @@ struct PartnerPickerSheet: View {
             onTap: {
                 guard !vm.isSelfHourUnknown else { return }
                 if row.isBlockedHour {
+                    // TASK-36.3:点了缺时辰的存档行 = 一次「想加但缺时辰」的尝试,每点一次
+                    // 记一次(不去重;selected 已有时辰的存档行不记——切换对象会反复进出名单)
+                    Analytics.partnerAdded(hourKnown: false)
                     // S10 优先直达补时辰;无宿主退回 S11 轻提示(不弹 sheet 不可选)
                     HapticEngine.light()
                     if let onAddHour, case .archived(let hash) = row.entry {
@@ -253,6 +306,36 @@ struct PartnerPickerSheet: View {
     /// 修改成功:改的是**当前对方**且输入变了 → force 重算(绕过同人 no-op);
     /// 非当前对方 / 输入未变 → 只回列表(不重算)。
     private func handleUpdated(old: RosterEntry, new: RosterEntry) {
+        guard new.id != old.id, old.resolvedContentHash != nil else {
+            finishPartnerUpdate(old: old, new: new)
+            return
+        }
+        // TASK-32.8:旧对方的盘已解析 —— 先看「A + 旧对方」上有没有合盘购买,有就先转移
+        isPreparingRebind = true
+        Task { @MainActor in
+            defer { isPreparingRebind = false }
+            let coordinator = rebind ?? makeRebindCoordinator()
+            rebind = coordinator
+            do {
+                if try await coordinator.prepare(old: old, new: new) {
+                    isConfirmingRebind = true
+                    return
+                }
+            } catch {
+                AppLogger.app.error(
+                    "op=partnerEdit.prepare failed error=\(String(describing: error), privacy: .public)"
+                )
+                coordinator.abort(old: old, new: new)
+                rebindError = (error as? LocalizedError)?.errorDescription ?? L10n.Rebind.errorNetwork
+                path.removeAll()
+                return
+            }
+            finishPartnerUpdate(old: old, new: new)
+        }
+    }
+
+    /// 修改对方之后的既有收尾:改的是**当前对方**且输入变了 → force 重算;否则回列表。
+    private func finishPartnerUpdate(old: RosterEntry, new: RosterEntry) {
         let wasCurrent = vm.selectedEntryIds.contains(new.id)
         if wasCurrent && new.id != old.id {
             vm.selectPartner(new, force: true)
@@ -260,6 +343,34 @@ struct PartnerPickerSheet: View {
         } else {
             path.removeAll()
         }
+    }
+
+    /// 装配改绑协调器并接上三条回调(提交完成 → 既有收尾;取消 → 回列表;出错 → alert)。
+    /// 回调里的 `self` 是值拷贝:`vm` / `onClose` / `@State` 存储都是引用语义,写得到同一个地方。
+    private func makeRebindCoordinator() -> PartnerEditRebindCoordinator {
+        let coordinator = PartnerEditRebindCoordinator(
+            vm: vm,
+            apiClient: env.apiClient,
+            chartStore: env.chartSnapshotStore,
+            linkStore: env.userSnapshotLinkStore,
+            interpretStore: env.interpretationCacheStore,
+            dailyStore: env.dailyFortuneSnapshotStore,
+            compatibilityStore: env.compatibilitySnapshotStore,
+            rebind: env.entitlementRebindService
+        )
+        coordinator.onCommitted = { old, new in
+            isConfirmingRebind = false
+            finishPartnerUpdate(old: old, new: new)
+        }
+        coordinator.onCancelled = {
+            isConfirmingRebind = false
+            path.removeAll()
+        }
+        coordinator.onFailure = { message in
+            isConfirmingRebind = false
+            rebindError = message
+        }
+        return coordinator
     }
 
     /// 移出名单:当前对方被移出 → 勾选随清(removeRosterEntry)+ 切出 detail 态

@@ -9,7 +9,10 @@ import Foundation
 ///
 /// 键集合与后端 `backend/app/engine/term_translations.py` 逐字对齐
 /// (十神 11 含「偏官/七杀」同义 / 五行 5 / 纳音 30 / 长生 12 / 旺衰 6 /
-/// 神煞 20 + 干支 22 供转写),由 `tools/check_term_sync.py` 强制同步;
+/// 神煞 20 + 干支 22 供转写)。**生成区**(`// BEGIN GENERATED` … `// END GENERATED`)由
+/// `tools/gen_swift_contracts.py` 从后端表写回——改词在后端改,再跑该脚本写回,
+/// `tools/check_term_sync.py` / `tools/check.py` 的 swift-contracts 项校验无 diff;
+/// 手写区(旺衰 UI 词汇 / 柱位标签 / xijiMethods / romanization)仍人工维护。
 /// 神煞 en 译名按 handoff §5 提案,**待用户术语 QA 终审(U6 HITL),勿静默改词**。
 ///
 /// 显式注册哲学(对齐后端 TERM_TRANSLATIONS):zh 列显式写出(不做「缺失即原文」
@@ -28,6 +31,7 @@ enum BaziTerms {
     // MARK: - 天干(10;三语汉字为主,拉丁转写见 romanization)
 
     static let heavenlyStems: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): heavenlyStems
         .init(zh: "甲", zhHant: "甲", en: "甲"),
         .init(zh: "乙", zhHant: "乙", en: "乙"),
         .init(zh: "丙", zhHant: "丙", en: "丙"),
@@ -37,12 +41,14 @@ enum BaziTerms {
         .init(zh: "庚", zhHant: "庚", en: "庚"),
         .init(zh: "辛", zhHant: "辛", en: "辛"),
         .init(zh: "壬", zhHant: "壬", en: "壬"),
-        .init(zh: "癸", zhHant: "癸", en: "癸"),
+        .init(zh: "癸", zhHant: "癸", en: "癸")
+        // END GENERATED
     ]
 
     // MARK: - 地支(12;三语汉字为主,拉丁转写见 romanization)
 
     static let earthlyBranches: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): earthlyBranches
         .init(zh: "子", zhHant: "子", en: "子"),
         .init(zh: "丑", zhHant: "丑", en: "丑"),
         .init(zh: "寅", zhHant: "寅", en: "寅"),
@@ -54,17 +60,20 @@ enum BaziTerms {
         .init(zh: "申", zhHant: "申", en: "申"),
         .init(zh: "酉", zhHant: "酉", en: "酉"),
         .init(zh: "戌", zhHant: "戌", en: "戌"),
-        .init(zh: "亥", zhHant: "亥", en: "亥"),
+        .init(zh: "亥", zhHant: "亥", en: "亥")
+        // END GENERATED
     ]
 
     // MARK: - 五行(5;en 意译,对齐后端 FIVE_ELEMENTS_EN)
 
     static let fiveElements: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): fiveElements
         .init(zh: "木", zhHant: "木", en: "Wood"),
         .init(zh: "火", zhHant: "火", en: "Fire"),
         .init(zh: "土", zhHant: "土", en: "Earth"),
         .init(zh: "金", zhHant: "金", en: "Metal"),
-        .init(zh: "水", zhHant: "水", en: "Water"),
+        .init(zh: "水", zhHant: "水", en: "Water")
+        // END GENERATED
     ]
 
     // MARK: - 十神(11 含偏官/七杀同义;en 对齐后端 TEN_GODS_EN,Joey Yap 体系。
@@ -72,6 +81,7 @@ enum BaziTerms {
     // 推翻(英文八字圈通用叫法是 Rob Wealth,交流/搜索友好),改回,后端同步)
 
     static let tenGods: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): tenGods
         .init(zh: "比肩", zhHant: "比肩", en: "Companion"),
         .init(zh: "劫财", zhHant: "劫財", en: "Rob Wealth"),
         .init(zh: "食神", zhHant: "食神", en: "Eating God"),
@@ -82,19 +92,23 @@ enum BaziTerms {
         .init(zh: "七杀", zhHant: "七殺", en: "Seven Killings"),
         .init(zh: "偏官", zhHant: "偏官", en: "Seven Killings"),
         .init(zh: "正印", zhHant: "正印", en: "Direct Resource"),
-        .init(zh: "偏印", zhHant: "偏印", en: "Indirect Resource"),
+        .init(zh: "偏印", zhHant: "偏印", en: "Indirect Resource")
+        // END GENERATED
     ]
 
     // MARK: - 日主(对齐后端 MISC_TERMS_EN;日柱十神位显示)
 
     static let misc: [Term] = [
-        .init(zh: "日主", zhHant: "日主", en: "Day Master"),
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): misc
+        .init(zh: "日主", zhHant: "日主", en: "Day Master")
+        // END GENERATED
     ]
 
     // MARK: - 神煞(20 = 11 吉 + 9 凶;键序对齐后端 shensha.py SHENSHA_NAMES,
     // en 对齐 SHENSHA_EN——译名提案待用户终审,勿改词)
 
     static let shensha: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): shensha
         // 吉神 11
         .init(zh: "天乙贵人", zhHant: "天乙貴人", en: "Nobleman"),
         .init(zh: "太极贵人", zhHant: "太極貴人", en: "Supreme Nobleman"),
@@ -116,12 +130,14 @@ enum BaziTerms {
         .init(zh: "元辰", zhHant: "元辰", en: "Grievance Star"),
         .init(zh: "灾煞", zhHant: "災煞", en: "Calamity Star"),
         .init(zh: "天罗地网", zhHant: "天羅地網", en: "Heaven Net, Earth Snare"),
-        .init(zh: "红艳", zhHant: "紅艷", en: "Red Beauty"),
+        .init(zh: "红艳", zhHant: "紅艷", en: "Red Beauty")
+        // END GENERATED
     ]
 
     // MARK: - 纳音(30;en 对齐后端 NAYIN_EN,组合式意译)
 
     static let nayin: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): nayin
         .init(zh: "海中金", zhHant: "海中金", en: "Sea Metal"),
         .init(zh: "炉中火", zhHant: "爐中火", en: "Furnace Fire"),
         .init(zh: "大林木", zhHant: "大林木", en: "Great Forest Wood"),
@@ -151,12 +167,14 @@ enum BaziTerms {
         .init(zh: "沙中土", zhHant: "沙中土", en: "Sand Earth"),
         .init(zh: "天上火", zhHant: "天上火", en: "Sky Fire"),
         .init(zh: "石榴木", zhHant: "石榴木", en: "Pomegranate Wood"),
-        .init(zh: "大海水", zhHant: "大海水", en: "Great Sea Water"),
+        .init(zh: "大海水", zhHant: "大海水", en: "Great Sea Water")
+        // END GENERATED
     ]
 
     // MARK: - 十二长生(12;en 对齐后端 TWELVE_STAGES_EN)
 
     static let twelveStages: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): twelveStages
         .init(zh: "长生", zhHant: "長生", en: "Growth"),
         .init(zh: "沐浴", zhHant: "沐浴", en: "Bathing"),
         .init(zh: "冠带", zhHant: "冠帶", en: "Crowning"),
@@ -168,7 +186,8 @@ enum BaziTerms {
         .init(zh: "墓", zhHant: "墓", en: "Grave"),
         .init(zh: "绝", zhHant: "絕", en: "Extinction"),
         .init(zh: "胎", zhHant: "胎", en: "Womb"),
-        .init(zh: "养", zhHant: "養", en: "Nurture"),
+        .init(zh: "养", zhHant: "養", en: "Nurture")
+        // END GENERATED
     ]
 
     // MARK: - 旺衰标签(两套 zh 词汇并蓄:UI 词汇 身强/身弱/中和/从格 +
@@ -179,14 +198,16 @@ enum BaziTerms {
         // UI 词汇(hero 旁注 / 喜忌节小注,由 raw key 映射而来)
         .init(zh: "身强", zhHant: "身強", en: "Strong"),
         .init(zh: "身弱", zhHant: "身弱", en: "Weak"),
-        .init(zh: "中和", zhHant: "中和", en: "Balanced"),
-        .init(zh: "从格", zhHant: "從格", en: "Special Pattern"),
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): strengthLabels
         // chart 词汇(v1 chart strength_label / XijiCard 特征)
         .init(zh: "偏旺", zhHant: "偏旺", en: "Slightly Strong"),
         .init(zh: "偏弱", zhHant: "偏弱", en: "Slightly Weak"),
+        .init(zh: "中和", zhHant: "中和", en: "Balanced"),
         .init(zh: "从格特征", zhHant: "從格特徵", en: "Special Pattern"),
         .init(zh: "时辰未知", zhHant: "時辰未知", en: "Hour Unknown"),
         .init(zh: "未判定", zhHant: "未判定", en: "Undetermined"),
+        // END GENERATED
+        .init(zh: "从格", zhHant: "從格", en: "Special Pattern"),
         // 从格检测 D3 的两个亚型提示之一(专旺;另一亚型 从格 已在 UI 词汇)
         .init(zh: "专旺", zhHant: "專旺", en: "Dominant Structure"),
     ]
@@ -219,6 +240,7 @@ enum BaziTerms {
     // COMPAT_TERMS_EN——AssessmentCardGrid 评估值 / DualPillarsTable 等展示消费)
 
     static let compatTerms: [Term] = [
+        // BEGIN GENERATED (tools/gen_swift_contracts.py): compatTerms
         // five_elements_assessment
         .init(zh: "互补佳", zhHant: "互補佳", en: "Strongly complementary"),
         .init(zh: "有一定互补", zhHant: "有一定互補", en: "Somewhat complementary"),
@@ -245,7 +267,8 @@ enum BaziTerms {
         // context_label(小写:en 句内联)
         .init(zh: "通用", zhHant: "通用", en: "general"),
         .init(zh: "婚姻", zhHant: "婚姻", en: "marriage"),
-        .init(zh: "事业", zhHant: "事業", en: "career"),
+        .init(zh: "事业", zhHant: "事業", en: "career")
+        // END GENERATED
     ]
 
     // MARK: - 干支拉丁转写(带调拼音,首字母大写;§3:只在 chip 主标/首次出现加)

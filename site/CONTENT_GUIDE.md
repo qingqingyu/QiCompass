@@ -15,7 +15,7 @@ python3 tools/check_site_content.py --dir site/tests/fixtures/content   # fixtur
 动 `backend/app/engine/term_translations.py` 或 `site/src/data/terms.json` 另须跑:
 
 ```bash
-arch -arm64 backend/.venv/bin/python tools/check_term_sync.py
+python3 tools/check_term_sync.py
 ```
 
 **渲染缓存陷阱**:Astro content layer 把条目渲染结果缓存在 `node_modules/.astro/`,
@@ -56,6 +56,15 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
 - 从格/专旺诚实降级:写 "Special pattern — preferences left open",**不猜喜忌**。
 - 生肖措辞沿用 App 口径:「好朋友 / 需磨合」;不用「不和谐 / 相克 / 犯太岁化解」。
 
+## 繁中用字(TASK-29,2026-11-30)
+
+- 繁中页用字以**台湾教育部标准字形**为准,不是简体字的繁化。例:「夥伴 / 合夥」
+  (「伙」用在「伙食」「伙房」才是繁体正确写法)。
+- 误写词表在 `tools/check_site_glyphs.py` 的 `ZH_HANT_WORD_DENYLIST`(键 = 不得
+  出现的写法,值 = 标准写法;构建链按词匹配繁中页可见文字,命中即 FAIL 并给出
+  上下文片段)。发现新的误写就加进去,并在词表注释里注明来源(哪次复核、
+  哪个页面)。
+
 ## H2 骨架(抄规格 README §4.3,保证每页独有内容)
 
 | 类型 | H2 骨架 |
@@ -72,17 +81,28 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
 
 ## 内链规则(校验强制)
 
-- 每页正文站内链接 **≥ 8 条**,全部指向存在的路由(死链 FAIL;固定路由表在
-  `tools/check_site_content.py` 的 `KNOWN_STATIC_ROUTES`,与 Header/Footer 同步)。
+- 每页正文站内链接 **≥ 8 条**(计数只算 Markdown 语法),全部指向存在的路由
+  (死链 FAIL;固定路由表在 `tools/check_site_content.py` 的
+  `KNOWN_STATIC_ROUTES`,与 Header/Footer 同步)。
+- **正文手写 HTML(`<a href="/…">`)与 Markdown 链接同一条规则**(TASK-27):
+  死链、`"future"` 豁免、规划路由、合盘正序校验对两种语法同等生效——不可达的
+  HTML 链接同样要写 `title="future"`,拼错的目标同样 FAIL。
 - 术语自动内链:`src/plugins/remark-term-links.mjs` 会把正文里
   **十神 / 神煞 / 五行(en 页)** 与 **十神 / 神煞(zh-hant 页)** 术语的首次出现
   包成术语链接(标题、已有链接、代码、本页自身除外)。
   干支单字不自动链:en 里 "Wu" 同时是 戊(天干)与 午(地支),裸拼音必误链;
   zh 里五行单字必然误切复合词(甲木/木火通明)。日主 / 地支 / 纳音 / 长生的链接
   由正文手写(描述性锚文本,如 "Jia Wood Day Master",不用 "click here")。
-- 术语释义卡:`src/data/term-defs.json`(术语键 → 一句英文定义)。写新页时给
-  新出现的术语补 def;只写「是什么」,不写判断。
+- 术语释义卡:`src/data/term-defs.json`(术语键 → `{ en, zhHant? }` 双语对象)。
+  en 页取 `en`;zh-hant 页取 `zhHant`,**缺省 = 繁中页不弹卡**,禁止为让卡片
+  出现而填英文或简体兜底。繁中释义与正文一样要用户过目:草稿先交用户确认,
+  通过后才写入 `zhHant`。写新页时给新出现的术语补 def;只写「是什么」,
+  不写判断。
 - 手写链接指向术语页 = 消耗该术语的首次出现(同术语本页只链一次)。
+- 合盘链接**必须正序**(TASK-27,S11):`/{lang}/compatibility/{a}-and-{b}`
+  里 a 按天干顺序排在 b 之前(含自配对 x-and-x);配对页只有无序 55 页,
+  反序网址只做 301,写反序 = 目标页不存在、上线后永远灰链(checker FAIL
+  并给出正序网址)。
 
 ## 事实来源与禁止事项
 

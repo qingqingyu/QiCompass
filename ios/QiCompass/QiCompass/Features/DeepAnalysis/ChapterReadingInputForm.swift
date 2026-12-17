@@ -230,9 +230,11 @@ struct ChapterReadingInputForm: View {
                 .lineLimit(1...3)
                 .focused($assetsFocused)
                 .onChange(of: assets) { _, newValue in
-                    // backend max_length=500,iOS 硬截断
-                    if newValue.count > 500 {
-                        assets = String(newValue.prefix(500))
+                    // backend max_length=500(按码位计),iOS 截断同时满足字符数与码位数
+                    // (TASK-31.6)
+                    let clamped = newValue.clampedForServer(maxCharacters: 500, maxScalars: 500)
+                    if clamped != newValue {
+                        assets = clamped
                     }
                 }
                 .padding(.vertical, 6)

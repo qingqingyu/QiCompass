@@ -9,9 +9,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+from pydantic import (
+    BaseModel, ConfigDict, Field, StrictInt, field_serializer, field_validator, model_validator,
+)
 
-from ..core.tz_resolution import validate_timezone
+from ..core.content_hash import require_whole_minute
+from ..core.tz_resolution import validate_timezone, validate_utc_offset_seconds
 
 
 # ---------- Request ----------
@@ -31,7 +34,9 @@ class BaziCalculateRequest(BaseModel):
 
     birth_datetime: datetime = Field(
         ..., description="出生钟面时间(ISO 8601,naive 无 offset),"
-                         "例 1988-05-05T02:30:00;时区由 timezone 字段解释")
+                         "例 1988-05-05T02:30:00;时区由 timezone 字段解释。"
+                         "hour_known=true 时秒与微秒必须为 0(content_hash 按墙钟分钟算,"
+                         "否则 422);hour_known=false 时只取日期")
     timezone: str = Field(
         ..., description="出生地 IANA 时区名,例 Asia/Shanghai;"
                          "1986-91 中国夏令时等历史规则由后端 zoneinfo 套用")
@@ -63,6 +68,14 @@ class BaziCalculateRequest(BaseModel):
         "day_pillar_ambiguous 场景表:西偏答「是」确定,东偏答「否」歧义)。"
         "歧义 → 日柱置 null(不猜);确定 → 占位中点落在该确定日柱区间内")
 
+    # ---- UTC 偏移(D2,TASK-32.2)----
+    # 首次排盘不传(服务端按 tzdata 解析,并在响应里返回实际用的偏移);之后所有带
+    # 出生信息的请求都从存档快照里取那个值原样回传,服务端不再查 tzdata——同一张盘
+    # 的 hash 与命盘不随服务端 tzdata 修订而变。偏移永远来自服务端响应,不从表单来。
+    utc_offset_seconds: StrictInt | None = Field(
+        None, description="出生时刻的 UTC 偏移(秒)。首次排盘不传;之后取排盘响应里的"
+        "utc_offset_seconds 原样回传")
+
     @field_validator("birth_datetime")
     @classmethod
     def must_be_naive(cls, v: datetime) -> datetime:
@@ -71,6 +84,11 @@ class BaziCalculateRequest(BaseModel):
                 "birth_datetime 必须为裸钟面时间(naive,不带 offset);"
                 "时区走 timezone 字段(S02 契约)")
         return v
+
+    @field_validator("utc_offset_seconds")
+    @classmethod
+    def utc_offset_within_range(cls, v: int | None) -> int | None:
+        return None if v is None else validate_utc_offset_seconds(v)
 
     @field_validator("timezone")
     @classmethod
@@ -91,6 +109,14 @@ class BaziCalculateRequest(BaseModel):
         if v is not None and not (-90.0 <= v <= 90.0):
             raise ValueError("latitude 必须在 [-90, 90] 区间")
         return v
+
+    @model_validator(mode="after")
+    def whole_minute_when_hour_known(self) -> "BaziCalculateRequest":
+        """时辰已知时秒和微秒必须为 0(hash v2 按墙钟分钟算,TASK-32.3 / D1);
+        时辰未知时钟面时间只取日期,不校验。"""
+        if self.hour_known:
+            require_whole_minute(self.birth_datetime)
+        return self
 
 
 # ---------- Pillar ----------
@@ -195,7 +221,7 @@ class LunarNewYearYear(BaseModel):
 
     大众生肖网站按农历新年换年,八字按立春换年——仅当两口径年柱不同时
     由引擎透出(相同 → None 无事可说;年柱歧义 → None 不猜)。仅展示
-    对照用:不参与 content_hash / calc_rule_snapshot / 任何判断与 token。
+    对照用:不参与 content_hash / calc_rule_snapshot / 任何判断。
     """
     gan_zhi: str
     zodiac: str  # 英文生肖名(pillars.ZODIAC_NAME 同值域)
@@ -257,6 +283,12 @@ class BaziCalculateResponse(BaseModel):
     """POST /api/bazi/calculate 响应。"""
 
     content_hash: str
+    # 本次排盘实际使用的出生时刻 UTC 偏移(秒):来自请求回传的 utc_offset_seconds,
+    # 没传则是服务端 tzdata 给出的值。客户端存进快照,之后的请求原样回传(D2)。
+    # 时辰未知盘同样返回(占位时刻的偏移),客户端照常回传
+    utc_offset_seconds: int = Field(
+        ..., description="出生时刻的 UTC 偏移(秒)。存进快照,之后带出生信息的请求"
+        "原样回传 utc_offset_seconds")
     # 时辰未知时为 null:真太阳时含时辰信息,基于 12:00 占位的值属假精度,
     # 不漏到响应(占位一致性验收);偏移量本身只由日期+经度+时区决定,保留
     true_solar_time: datetime | None = None
@@ -318,7 +350,7 @@ class BaziCalculateResponse(BaseModel):
     # hash;老响应缺 key → None(客户端 decodeIfPresent 不猜)
     lunar_new_year_year: LunarNewYearYear | None = None
     # T17(2026-11-23 竞品差评对照):出生在其公历年的立春之前(年柱属上一
-    # 公历年)。年柱歧义 → None。仅展示用,不进 hash / token;老响应缺 key
+    # 公历年)。年柱歧义 → None。仅展示用,不进 hash;老响应缺 key
     # → None(客户端 decodeIfPresent 不猜)
     born_before_lichun: bool | None = None
     # 2026-10-20 生肖屏节点句:过去命局节点(四规则取最强 1 个,冷读排除窗后
@@ -347,10 +379,6 @@ class BaziCalculateResponse(BaseModel):
     # dst_transition),供客户端本地化;与 boundary_warning 中的中文描述
     # 一一对应。缺省空列表,老客户端无感
     dst_flags: list[str] = Field(default_factory=list)
-    # 2026-10-07 P0 收口:deep / payload(/v1 可用时有)三族 context_token,
-    # interpret/translate 验签用(老客户端 decodeIfPresent 缺省 None → 403,
-    # 重排盘即可重取,无孤儿化)
-    context_tokens: dict[str, str] | None = None
 
 
 # ---------- Error ----------

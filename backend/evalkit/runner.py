@@ -59,7 +59,12 @@ from app.config import (
     resolve_temperature,
 )
 from app.engine.bazi_engine import BaziEngine
-from app.engine.chart_builder import build_v1_chart
+from app.api.interpret.output_contracts import (
+    canonical_chain_value,
+    chain_fields_produced_by,
+    validate_chain_fields,
+)
+from app.context_assembler import chapter_chart_json
 
 from .cases import CASES, CASES_HASH, parse_birth
 from .checks.deterministic import check_deterministic
@@ -85,7 +90,7 @@ from .store import (
 
 logger = logging.getLogger("evalkit.runner")
 
-V1_MODULES: tuple[str, ...] = (
+CHAPTER_MODULES: tuple[str, ...] = (
     "m0_structure", "m1_talent", "m2_high_low", "m3_system",
     "m4_health", "m5_wealth", "m6_dynamics", "m7_manual",
 )
@@ -93,7 +98,7 @@ V1_MODULES: tuple[str, ...] = (
 # 链式依赖(上游模块粒度)。--modules 子集漏了任一上游 → 显式报错,
 # 不静默注入空值(空 fingerprint 会让下游 prompt 渲染出无意义内容)。
 # v3(2026-10-10 L1 加粗链条)起 m3/m4 注入集加厚,本表是依赖图第四处
-# 镜像(REQUIRED_FIELDS / interpret._V1_SOURCE_WALK_DEPS / iOS
+# 镜像(REQUIRED_FIELDS / interpret._CHAPTER_UPSTREAMS / iOS
 # ModuleID.dependencies 之外),m3 消费 m1 的 innate + m2 的 threshold、
 # m4 消费 m1 的 innate——漏更新会让「m3/m4 缺上游的子集」过 CLI 校验后
 # 在渲染层才炸(InvalidInputError),违背上方 fail-fast 契约。
@@ -156,11 +161,11 @@ def resolve_selected_modules(spec: list[str] | None) -> list[str]:
         ValueError: 未知 module / 重复 / 缺上游(CLI 层转退出码 2)
     """
     if not spec:
-        return list(V1_MODULES)
-    unknown = [m for m in spec if m not in V1_MODULES]
+        return list(CHAPTER_MODULES)
+    unknown = [m for m in spec if m not in CHAPTER_MODULES]
     if unknown:
         raise ValueError(
-            f"未知 module: {unknown}(合法值: {list(V1_MODULES)})"
+            f"未知 module: {unknown}(合法值: {list(CHAPTER_MODULES)})"
         )
     if len(set(spec)) != len(spec):
         raise ValueError(f"--modules 有重复: {spec}")
@@ -171,15 +176,18 @@ def resolve_selected_modules(spec: list[str] | None) -> list[str]:
             f"(被选模块的上游必须一起跑,不静默注入空值)"
         )
     # 按链式顺序(M0 → M7)排列
-    return [m for m in V1_MODULES if m in set(spec)]
+    return [m for m in CHAPTER_MODULES if m in set(spec)]
 
 
 # ---------- 链式调用编排 ----------
 
 def _build_chart_json(engine_result: dict[str, Any]) -> str:
-    """build_v1_chart + json.dumps(ensure_ascii=False, indent=2)。"""
-    chart_dict = build_v1_chart(engine_result)
-    return json.dumps(chart_dict, ensure_ascii=False, indent=2)
+    """章节命盘 JSON:与线上同一实现(`context_assembler.chapter_chart_json`,D6)。
+
+    完整性检查(缺柱 / 缺 meta 或流年 → InvalidInputError → 该盘各模块记 error)
+    与序列化都由那一个函数负责;本包装保留调用点形状。
+    """
+    return chapter_chart_json(engine_result)
 
 
 async def _call_module(
@@ -403,7 +411,7 @@ async def run_chain_for_case(
     # 已完成模块的 parsed 输出(L2 链式一致性需要上游结论做 ground truth)
     chain_outputs: dict[str, dict[str, Any]] = {}
 
-    for module in V1_MODULES:
+    for module in CHAPTER_MODULES:
         if module not in selected_modules:
             continue
 
@@ -486,9 +494,11 @@ async def run_chain_for_case(
         # 证据纪律类)也当断链,LLM 输出波动被放大成下游全链 error 条目
         # (评测假红,case_05 m1/ case_09 m2 实证)。链字段可用性由 parsed
         # 保证(解析失败 parsed=None,结构性缺失由 L1 判据单独报)。
+        writeback_error: str | None = None
         if not dry_run and parsed is not None:
-            _write_back_chain_ctx(chain_ctx, module, parsed)
-            chain_outputs[module] = parsed
+            writeback_error = _write_back_chain_ctx(chain_ctx, module, parsed)
+            if writeback_error is None:
+                chain_outputs[module] = parsed
         elif (module == "m0_structure" and not dry_run
               and parsed is None):
             # not dry_run:dry-run 的 parsed 恒 None,不看 dry_run 会把
@@ -496,6 +506,13 @@ async def run_chain_for_case(
             # 双 review 修复,--dry-run 冒烟当时退出码 1;回归锁 =
             # test_dry_run_smoke_renders_all_modules)
             chain_broken = True
+        if writeback_error is not None:
+            # 链字段违约:条目已在上方 append(写回在条目落盘之后,保持
+            # chain_outputs 不含本模块输出的既有 L2 语义),就地把它改记
+            # error——线上同场景是 503,评测不能装成功(D6)
+            entries[-1]["error"] = entries[-1]["error"] or writeback_error
+            entries[-1]["verdict"] = compute_verdict(
+                l1=l1, l2=l2, error=entries[-1]["error"], judge_enabled=False)
 
     # L3 接线:只裁判 L1/L2 都过的条目(verdict=="pass" 的生成条目;
     # L2 fail / error 的裁判是浪费);同盘各模块并发(信号量限流在
@@ -537,35 +554,23 @@ async def run_chain_for_case(
 
 def _write_back_chain_ctx(
     chain_ctx: dict[str, Any], module: str, parsed: dict[str, Any],
-) -> None:
-    """把上游模块输出写回 chain_ctx(依赖图见模块 docstring)。"""
-    if module == "m0_structure":
-        chain_ctx["structure_fingerprint"] = parsed.get(
-            "structure_fingerprint", "")
-        chain_ctx["main_axis"] = json.dumps(
-            parsed.get("main_axis", {}), ensure_ascii=False)
-        chain_ctx["core_loop"] = json.dumps(
-            parsed.get("core_loop", {}), ensure_ascii=False)
-    elif module == "m1_talent":
-        chain_ctx["innate"] = json.dumps(
-            parsed.get("innate", []), ensure_ascii=False)
-        chain_ctx["defensive"] = json.dumps(
-            parsed.get("defensive", []), ensure_ascii=False)
-        chain_ctx["one_leverage"] = parsed.get("one_leverage", "")
-    elif module == "m2_high_low":
-        chain_ctx["threshold"] = json.dumps(
-            parsed.get("threshold", {}), ensure_ascii=False)
-        chain_ctx["switch_actions"] = json.dumps(
-            parsed.get("switch_actions", []), ensure_ascii=False)
-    elif module == "m3_system":
-        chain_ctx["ideal_life_structure"] = json.dumps(
-            parsed.get("ideal_life_structure", {}), ensure_ascii=False)
-        chain_ctx["environment_checklist"] = json.dumps(
-            parsed.get("environment_checklist", []), ensure_ascii=False)
-    elif module == "m6_dynamics":
-        chain_ctx["leverage"] = json.dumps(
-            parsed.get("leverage", {}), ensure_ascii=False)
-    # m4_health / m5_wealth / m7_manual:输出不写回(无下游)
+) -> str | None:
+    """把上游模块输出写回 chain_ctx;返回 None = 已写回,str = 违约文案(不写回)。
+
+    D6:线上生成侧对链字段违约返回 503(`validate_chain_fields`),评测机不再用
+    `{}` / `[]` 兜底继续跑下游——那会让「线上本来就会失败」的输出在评测里装成功。
+    校验用与线上同一个函数;写回值也用线上同一条规范化(`canonical_chain_value`),
+    保证下游渲染的 prompt 与线上一致。
+    """
+    if module in ("m4_health", "m5_wealth", "m7_manual"):
+        return None  # 输出不写回(无下游)
+    try:
+        validate_chain_fields(module, parsed)
+    except AIProviderError as e:
+        return f"链字段违约,线上会 503: {e}"
+    for name in chain_fields_produced_by(module):
+        chain_ctx[name] = canonical_chain_value(parsed[name])
+    return None
 
 
 # ---------- 主流程 ----------

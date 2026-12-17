@@ -41,7 +41,7 @@ final class CachedInterpretationReader {
     /// 读 AI 缓存。
     /// - Parameters:
     ///   - contentHash: `ChartSnapshot.contentHash` 或 `CompatibilitySnapshot.compatibilityHash`
-    ///   - module: `"bazi_deep"` / `"compatibility"` / `"daily_fortune"`,以及
+    ///   - module: `"compatibility_free"` / `"compatibility_paid"` / `"daily_fortune"`,以及
     ///     M0-M7 模块名(`ModuleID.rawValue`,走 `purgeIfPoisoned` 中毒自愈)
     ///   - targetDate: 每日运势传 date,其他传 nil(默认)
     ///   - maxAge: 新鲜度上限,`nil` = 不过期(`DeepAnalysis` 瞬时显示用);其他传 `24 * 3600`
@@ -144,12 +144,12 @@ final class CachedInterpretationReader {
     /// (如 M0)单侧 bump 后,下游旧版本行照常命中 → 命书新旧混拼 + 这些章
     /// 翻译恒 409(服务端链走查按新上游重建键)。守卫只切断缺行模块的
     /// **传递依赖方**(`ModuleID.transitiveDependents`,镜像后端
-    /// `_V1_SOURCE_WALK_DEPS` 的血统含 m0——M1-M7 的 parent_fingerprint
+    /// `server_context._CHAPTER_UPSTREAMS` 的血统含 m0——M1-M7 的 parent_fingerprint
     /// 恒取自 M0,m7 声明依赖虽不含 m0 也在传递闭包内):旧「列表序前缀
     /// 一刀切」会误伤不依赖缺失章的下游(如 M4 缺行时 M5-M7 全被跳过
     /// ——M4 不在任何模块的依赖里,本不必断;离线可读/跨语言可译的行白丢)。
     /// 缺行判定含**不在本次清单里的上游**(十七轮 #3):上游可能处于
-    /// .dailyLimitReached / .contextTokenExpired / .fetching / .pending 等
+    /// .dailyLimitReached / .birthInfoUnavailable / .fetching / .pending 等
     /// 不可回填态而不进清单,但「不在清单」≠「有当前版本行」——只看清单
     /// 内模块时,M0 升版重生成 429 达限后重进页面,M1-M7 旧行会被恢复成
     /// 旧链(混拼 + 翻译 409)。对「清单内模块的依赖 ∪ {m0} − 清单」逐一

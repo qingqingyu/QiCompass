@@ -125,6 +125,24 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
         )
     }
 
+    /// 2026-12-05 拍板:终态被拒章(422)没有可续读内容,CTA 跳过它指向下一个未读章。
+    func test_cta_skipsRejectedChapter() {
+        let states: [ModuleID: ModuleState] = [
+            .m0: .ok(text: "a", cached: true),
+            .m1: .rejected,
+        ]
+        // 未付费:m2 起是锁章 → 解印全本(不是「续读 · m1」)
+        XCTAssertEqual(
+            HomeCTAModel.resolve(moduleStates: states, remainingReads: 2, hasEntitlement: false),
+            .unlockAll
+        )
+        // 已付费:续读指向 m2,不卡在被拒的 m1
+        XCTAssertEqual(
+            HomeCTAModel.resolve(moduleStates: states, remainingReads: 0, hasEntitlement: true),
+            .resume(.m2)
+        )
+    }
+
     func test_cta_freeExhausted_noEntitlement_isUnlockAll() {
         // 免费两章已读,无 entitlement:下一可读章不存在(付费全锁)→ 解印
         let states: [ModuleID: ModuleState] = [
@@ -304,7 +322,7 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
     // MARK: - A1(2026-11-06):真太阳时按出生地时区渲染
 
     /// 北京出生盘的钟面必须按 +08 渲染,与设备时区无关(美东设备此前
-    /// 会把钟面/日期错位)。两消费点共用同款出生地时区语义。
+    /// 会把钟面/日期错位)。
     func test_trueSolarTimeText_按出生地时区渲染() throws {
         var beijing = Calendar(identifier: .gregorian)
         beijing.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
@@ -317,14 +335,8 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
             "1993-05-21 02:30",
             "真太阳时钟面按出生地时区(+08)渲染，设备时区无关"
         )
-        // 合盘 prompt 出生串消费点(PromptContextBuilder.chartContext)
-        XCTAssertEqual(
-            PromptContextBuilder.birthClockText(instant, timezoneID: "Asia/Shanghai"),
-            "1993-05-21 02:30"
-        )
         // 老快照 tzID nil:兜底设备时区(与既有行为一致,只断言可渲染)
         XCTAssertFalse(ChartHeaderView.trueSolarTimeText(instant, timezoneID: nil).isEmpty)
-        XCTAssertFalse(PromptContextBuilder.birthClockText(instant, timezoneID: nil).isEmpty)
         // 非法标识符同兜底,不崩
         XCTAssertFalse(ChartHeaderView.trueSolarTimeText(instant, timezoneID: "Not/AZone").isEmpty)
     }

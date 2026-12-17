@@ -29,7 +29,7 @@ class CacheKey:
 
     Attributes:
         content_hash: ChartSnapshot hash 或 compatibility_hash
-        module: "bazi_deep" / "compatibility" / "daily_fortune" /
+        module: "daily_fortune" / "daily_ask" /
             v1 新增 "m0_structure" ~ "m7_manual"
         prompt_version: 后端 PROMPT_VERSIONS 配置(改 prompt → +1 → 老缓存自然失效)
         target_date: daily_fortune 用 ISO date 字符串,其他传 None(内部转空串)
@@ -38,7 +38,7 @@ class CacheKey:
         model: AI model 身份(claude-sonnet-4-6 / gpt-5.5)
         parent_hash: v1 链式调用 — M0 structure_fingerprint 的 sha256。
             M0 自身无 parent → 空串;M1-M7 必填(否则同 chart 不同 M0 输出会污染)。
-            老模块(bazi_deep/compatibility/daily_fortune)留空串,行为不变。
+            老模块(daily_fortune/daily_ask)留空串,行为不变。
         user_input_hash: v1 按需模块 — M4/M5 用户输入的 sha256。
             M4 = age + current_concern;M5 = assets_summary + preference。
             非按需模块留空串。

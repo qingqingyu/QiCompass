@@ -15,12 +15,19 @@ import XCTest
 /// 不变量:内容理想高度若超出 .medium 内容区,层级里必须有 UIScrollView
 /// 兜底(ScrollView 顶部锚定,永不居中裁切);未来内容变矮到放得下时,
 /// 没有 ScrollView 也合法(断言按 if 分支,不锁死实现)。
+///
+/// 2026-12-14 付费墙改版:按钮 + 小字 + 恢复 + 条款移进固定底栏
+/// (`PaywallPurchaseFooter`,safeAreaInset),清单在上方滚动——按钮在 .medium 下
+/// 始终可见由结构保证;本文件另守底栏高度预算(底栏太高会把清单挤没)。
 @MainActor
 final class PaywallLayoutTests: XCTestCase {
     /// iPhone 16 Pro(393×852)上 .medium detent 的内容区近似高度
     /// (852 / 2 - 底部安全区 34 ≈ 392)。
     private static let mediumContentHeight: CGFloat = 392
     private static let phoneWidth: CGFloat = 393
+    /// 固定底栏(空闲态)高度上限:.medium 392pt 里至少给印章头 + 两章清单
+    /// (约 60 + 2 × 54)留出位置。中文约 160pt、英文小字折两行约 175pt。
+    private static let footerHeightBudget: CGFloat = 200
 
     private var container: ModelContainer!
 
@@ -44,12 +51,41 @@ final class PaywallLayoutTests: XCTestCase {
         try assertMediumDetentNeverClips(module: .compatibility)
     }
 
+    /// 没有个人化内容(宿主没传)的回退形态:清单更矮,同样不能裁切。
+    func test_paywallWithoutPersonalLines_mediumDetentNeverClips() throws {
+        for module in [PaywallModule.deepAnalysis, .compatibility] {
+            let host = try installPaywallInWindow(module: module, personal: nil)
+            defer { host.view.removeFromSuperview() }
+            let ideal = host.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
+            if ideal.height > Self.mediumContentHeight {
+                XCTAssertTrue(Self.containsScrollView(host.view), "回退形态超出 .medium 时也必须可滚动")
+            }
+        }
+    }
+
+    /// 个人化内容让清单更高:必须仍在滚动区里(顶部不会被 sheet 裁掉),且不改变
+    /// 固定底栏的高度(底栏预算用例另测)。
+    func test_personalLinesMakeTheListTallerButStayScrollable() throws {
+        let withPersonal = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
+        defer { withPersonal.view.removeFromSuperview() }
+        let plain = try installPaywallInWindow(module: .deepAnalysis, personal: nil)
+        defer { plain.view.removeFromSuperview() }
+        let size = CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude)
+        let tall = withPersonal.sizeThatFits(in: size).height
+        let short = plain.sizeThatFits(in: size).height
+        XCTAssertGreaterThan(tall, short, "桥接 + 每章多一行「据」应让清单更高")
+        XCTAssertTrue(Self.containsScrollView(withPersonal.view), "带个人化内容的付费墙必须可滚动")
+        XCTAssertGreaterThan(tall - short, 60, "至少多出桥接块与六行「据」")
+    }
+
     // MARK: - 布局诊断快照(视觉证据)
 
     /// 在 .medium 高度约束下渲染深度解析付费墙,快照落盘 + 附到 xcresult。
     /// 布局回归时肉眼核对「壹·命盘」是否可见、内容是否顶部锚定。
     func test_deepAnalysisPaywall_mediumSnapshotForVisualInspection() throws {
-        let host = try installPaywallInWindow(module: .deepAnalysis)
+        let host = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
         defer { host.view.removeFromSuperview() }
 
         let png = try XCTUnwrap(snapshotPng(host.view), "快照渲染失败")
@@ -63,7 +99,8 @@ final class PaywallLayoutTests: XCTestCase {
 
     /// 未登录付费墙**暗色**快照(夜宣纸走查,B 章回分段 2026-09-06)。
     func test_deepAnalysisPaywall_mediumDarkSnapshot() throws {
-        let host = try installPaywallInWindow(module: .deepAnalysis, interfaceStyle: .dark)
+        let host = try installPaywallInWindow(
+            module: .deepAnalysis, interfaceStyle: .dark, personal: Self.personalFixture(for: .deepAnalysis))
         defer { host.view.removeFromSuperview() }
 
         let png = try XCTUnwrap(snapshotPng(host.view), "快照渲染失败")
@@ -75,14 +112,14 @@ final class PaywallLayoutTests: XCTestCase {
         add(attachment)
     }
 
-    /// 未登录付费墙**全高**快照(走查用:.medium 只露出上半段,登录区/
-    /// 法律注在 ScrollView 下方;本快照按内容理想高撑满窗口渲染整页)。
+    /// 付费墙**全高**快照(走查用:.medium 只露出清单上半段;本快照按内容理想高
+    /// 撑满窗口渲染整页,清单全部 + 固定底栏)。
     func test_deepAnalysisPaywall_fullHeightSnapshot() throws {
-        let host = try installPaywallInWindow(module: .deepAnalysis)
+        let host = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
         defer { host.view.removeFromSuperview() }
 
-        // B 章回分段后未登录内容理想高 ~880pt,固定窗口(挂载默认 .medium 高)
-        // 顶锚下会裁掉登录区/法律注——恰是本快照要走查的区域。按 sizeThatFits
+        // 固定窗口(挂载默认 .medium 高)下清单只露出上半段。按 sizeThatFits
         // 无条件把 window 撑到内容理想高再重排(内容更矮时收缩到 ideal 同样无害;
         // 改 frame 不涉 trait 重解析,暗色陷阱只针对 overrideUserInterfaceStyle)。
         // window 用 XCTUnwrap:挂载不变量若被破坏,宁可测试失败也不静默产错误快照。
@@ -102,50 +139,65 @@ final class PaywallLayoutTests: XCTestCase {
         add(attachment)
     }
 
-    /// 润金块双形态 + 章节预告行状态矩阵快照(2026-09-27 匿名购买重构走查;
-    /// stepper 已随「登录中置」设计移除)。AccountManager 的 state/exchangeState
-    /// 是 private(set),登录态注入不进真实链路,故直接渲染组件矩阵。
-    func test_pricePlateAndChapterTeaserMatrixSnapshot() throws {
-        let deepTeasers = PaywallModule.deepAnalysis
-        let matrix = VStack(alignment: .leading, spacing: 30) {
-            // 大写主视觉(有「壹佰贰拾捌圆整」时不并显数字价)
-            PricePlate(upperPrice: ChineseUpperPrice.priceString(from: "¥128.00"), rawPrice: "¥128.00")
-            // 无大写降级(en 区/角分价 → 数字主视觉)
-            PricePlate(upperPrice: nil, rawPrice: "$17.99")
-            // 章节行(章名 + 静态预告行,付费墙清单新形态)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(deepTeasers.paidChapters.enumerated()), id: \.element) { idx, chapter in
-                    HStack(spacing: 12) {
-                        NumeralBadge(index: idx + 1, locked: true, size: 28)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(chapter)
-                                .font(BaziFont.body(size: 14))
-                                .foregroundStyle(BaziTheme.ink)
-                            Text(deepTeasers.chapterTeasers[idx])
-                                .font(BaziFont.caption(size: 9.5))
-                                .foregroundStyle(BaziTheme.inkMutedSecondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(.vertical, 9)
-                    if idx < deepTeasers.paidChapters.count - 1 {
-                        Rectangle()
-                            .fill(BaziTheme.hairlineDashed)
-                            .frame(height: 0.5)
-                    }
-                }
-            }
+    /// 固定底栏高度预算(2026-12-14 付费墙改版)。底栏在 .medium 内容区里占得越多,
+    /// 上方章节清单可见的越少;只量空闲态(无错误行 / 无恢复结果行)。
+    func test_purchaseFooter_fitsMediumDetentBudget() throws {
+        for module in [PaywallModule.deepAnalysis, .compatibility] {
+            let env = makeEnvironment()
+            let viewModel = PaywallViewModel(
+                module: module,
+                contentHash: "layout-test",
+                purchaseManager: env.purchaseManager
+            )
+            let host = mountInWindow(
+                rootView: PaywallPurchaseFooter(viewModel: viewModel).environmentObject(env),
+                height: Self.mediumContentHeight
+            )
+            defer { host.view.removeFromSuperview() }
+
+            // 量底栏**内容**的高度,要扣掉测试窗口的安全区:在窗口里的 hosting controller
+            // `sizeThatFits` 会把安全区算进去(灵动岛机型顶部 54pt)。真实付费墙的底栏走
+            // `safeAreaInset(edge: .bottom)`,内容高度不含安全区。2026-12-15 实测:扣掉前
+            // 212.7pt 误报超预算,扣掉后 158.7pt;逐块之和 47.3 + 12.7 + 26.3 + 28.3 + 行距
+            // 24 + 上下内边距 20 = 158.7,对得上,中文没有任何一行折行
+            let ideal = host.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
+            let safeArea = host.view.safeAreaInsets
+            let contentHeight = ideal.height - safeArea.top - safeArea.bottom
+            XCTAssertLessThanOrEqual(
+                contentHeight, Self.footerHeightBudget,
+                "\(module.title) 固定底栏 \(Int(contentHeight))pt 超出预算 \(Int(Self.footerHeightBudget))pt,"
+                    + ".medium 下上方章节清单会被挤没"
+            )
         }
-        .padding(BaziTheme.Spacing.lg)
-        .frame(width: Self.phoneWidth - BaziTheme.Spacing.lg * 2, alignment: .leading)
+    }
+
+    /// 改版后两块新形态的快照走查:购买成功面板(未绑定 → Apple 登录 + 先去读)
+    /// 与固定底栏(按钮 + 买断 / 更正小字 + 恢复链接 + 条款)。AccountManager 的
+    /// state 是 private(set),登录态注入不进真实链路,面板按测试环境当时的登录态渲染。
+    func test_unlockedPanelAndFooterSnapshot() throws {
+        let env = makeEnvironment()
+        let viewModel = PaywallViewModel(
+            module: .deepAnalysis,
+            contentHash: "layout-test",
+            purchaseManager: env.purchaseManager
+        )
+        let matrix = VStack(spacing: 30) {
+            PaywallUnlockedPanel(module: .deepAnalysis, onRead: {})
+                .padding(.horizontal, BaziTheme.Spacing.lg)
+            PaywallPurchaseFooter(viewModel: viewModel)
+        }
+        .padding(.vertical, BaziTheme.Spacing.lg)
+        .frame(width: Self.phoneWidth)
+        .background(BaziTheme.cardSurface)
+        .environmentObject(env)
 
         let host = mountInWindow(rootView: matrix, height: 720)
         defer { host.view.removeFromSuperview() }
 
         let png = try XCTUnwrap(snapshotPng(host.view), "快照渲染失败")
         try png.write(to: URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("qicompass_paywall_plate_teaser_matrix.png"))
-        let attachment = XCTAttachment(uniformTypeIdentifier: "public.png", name: "paywall-plate-teaser-matrix.png",
+            .appendingPathComponent("qicompass_paywall_unlocked_footer.png"))
+        let attachment = XCTAttachment(uniformTypeIdentifier: "public.png", name: "paywall-unlocked-footer.png",
                                        payload: png, userInfo: nil)
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -154,7 +206,8 @@ final class PaywallLayoutTests: XCTestCase {
     // MARK: - 实现
 
     private func assertMediumDetentNeverClips(module: PaywallModule) throws {
-        let host = try installPaywallInWindow(module: module)
+        // 带个人化内容(清单最高的形态)验证不裁切
+        let host = try installPaywallInWindow(module: module, personal: Self.personalFixture(for: module))
         defer { host.view.removeFromSuperview() }
 
         let ideal = host.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
@@ -176,22 +229,67 @@ final class PaywallLayoutTests: XCTestCase {
     /// 调用方挂载后按 sizeThatFits 撑高 window(fullHeight 快照)。
     private func installPaywallInWindow(
         module: PaywallModule,
-        interfaceStyle: UIUserInterfaceStyle = .unspecified
+        interfaceStyle: UIUserInterfaceStyle = .unspecified,
+        personal: PaywallPersonalLines? = nil
     ) throws -> UIHostingController<some View> {
-        let env = AppEnvironment(
-            modelContainer: container,
-            apiClient: MockAPIClient(),
-            useMockClient: true
-        )
+        let env = makeEnvironment()
         let viewModel = PaywallViewModel(
             module: module,
             contentHash: "layout-test",
-            purchaseManager: env.purchaseManager
+            purchaseManager: env.purchaseManager,
+            personal: personal
         )
+        // 真实的 .medium sheet 顶边在屏幕中段,顶部安全区为 0;测试窗口贴着屏幕顶边,
+        // 灵动岛机型的 54pt 安全区会把内容整体往下推(2026-12-15 快照里标题上方多出一大块
+        // 空白),这里忽略顶部安全区,让快照与真机一致
         return mountInWindow(
-            rootView: PaywallView(viewModel: viewModel).environmentObject(env),
+            rootView: PaywallView(viewModel: viewModel)
+                .environmentObject(env)
+                .ignoresSafeArea(edges: .top),
             height: Self.mediumContentHeight,
             interfaceStyle: interfaceStyle
+        )
+    }
+
+    /// 带个人化内容的夹具(TASK-35):桥接 + 每章都有「据」行,是清单最高、最该被
+    /// 检查不裁切的形态。按模块各给一份(深度用 M0 结论句桥接;合盘没有桥接)。
+    static func personalFixture(for module: PaywallModule) -> PaywallPersonalLines {
+        if module == .compatibility {
+            let response = CompatibilityResponse(
+                compatibilityHash: "layout-pair", personAChart: nil, personBChart: nil,
+                qualitativeAssessment: QualitativeAssessmentDTO(
+                    fiveElements: "互补佳", dayMasterRelation: "相生",
+                    zodiacMatch: "三合", branchHarmony: "一冲一合"),
+                syncedFortune: (2031...2033).map {
+                    SyncedFortuneDTO(year: $0, personA: "甲", personB: "乙", sync: "同步走强")
+                },
+                calcRuleSnapshot: nil)
+            let pillars = [DualPillarSource(
+                position: L10n.Compatibility.dualDayPillar,
+                ganA: "甲", zhiA: nil, nayinA: nil, ganElementA: "wood", zhiElementA: nil,
+                ganB: "丁", zhiB: nil, nayinB: nil, ganElementB: "fire", zhiElementB: nil)]
+            return PaywallPersonalLines.compat(response: response, pillars: pillars, module: .compatibility)
+        }
+        return PaywallPersonalLines.deep(
+            response: TestCharts.response(contentHash: "layout-personal"),
+            m0: """
+            { "main_axis": { "headline": "压力推着你走，你靠「学规矩、攒资历」接住它。",
+                             "dominant": "七杀", "secondary": "正印", "latent": "伤官" },
+              "core_loop": { "from": "七杀", "to": "正印" } }
+            """,
+            m1: """
+            { "innate": [ { "name": "深度理解与转述" } ],
+              "defensive": [ { "name": "凡事亲力亲为" } ] }
+            """,
+            module: .deepAnalysis)
+    }
+
+    /// 真实 AppEnvironment(Mock 客户端 + 内存容器)。
+    private func makeEnvironment() -> AppEnvironment {
+        AppEnvironment(
+            modelContainer: container,
+            apiClient: MockAPIClient(),
+            useMockClient: true
         )
     }
 
@@ -221,6 +319,9 @@ final class PaywallLayoutTests: XCTestCase {
     }
 
     private func snapshotPng(_ view: UIView) -> Data? {
+        // 「解」印是落印动效:初始透明,0.15 / 0.45 秒后才出现(SealStamp)。挂载后立刻截图
+        // 拍不到印(2026-12-15 的四张快照都缺印);先让主循环转 1 秒等动效落定再截
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         let renderer = UIGraphicsImageRenderer(bounds: view.bounds)
         return renderer.image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)

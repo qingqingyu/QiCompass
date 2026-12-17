@@ -1,10 +1,13 @@
 import { defineConfig } from 'astro/config';
 import { readFileSync } from 'node:fs';
 import remarkTermLinks from './src/plugins/remark-term-links.mjs';
+import rehypeArticleHeadings from './src/plugins/rehype-article-headings.mjs';
+import { rehypeGrayLinks } from './src/plugins/rehype-gray-links.mjs';
 import { SITE } from './src/data/site';
 
 // 术语自动内链数据(S02):terms.json 由 tools/export_site_terms.py 生成(进 git);
-// defs = term-defs.json(释义卡文案,S03/S07 逐术语补,缺 → 链接无 data-def)
+// defs = term-defs.json(术语键 → { en, zhHant? } 双语释义,结构由插件校验:
+// S03/S07 逐术语补 en;zhHant 缺省 = 繁中页不弹卡,禁止英文/简体兜底)
 const terms = JSON.parse(readFileSync(new URL('./src/data/terms.json', import.meta.url), 'utf-8'));
 let termDefs = {};
 try {
@@ -31,5 +34,8 @@ export default defineConfig({
   build: { format: 'file' },
   markdown: {
     remarkPlugins: [[remarkTermLinks, { terms, defs: termDefs }]],
+    // `## 壹|标题` → 锚点 id + 大写数字圆(S03;Astro 内建 heading id 尊重已有 id)
+    // gray-links(S07):站内链接目标未发布/未上线 → 构建期降级灰 span,markdown 源不动
+    rehypePlugins: [rehypeArticleHeadings, rehypeGrayLinks],
   },
 });

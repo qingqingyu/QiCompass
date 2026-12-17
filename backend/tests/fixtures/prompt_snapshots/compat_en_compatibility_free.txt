@@ -1,0 +1,46 @@
+You are a master of Chinese BaZi compatibility (He Pan) reading. Interpret the compatibility of the two charts below along the career dimension.
+
+你 (Male, E116.41, 1990-03-15 14:05): Day Master Ji, weak, favorable Earth, Fire
+- Year Pillar: Geng Wu  Month Pillar: Ji Mao  Day Pillar: Ji Mao  Hour Pillar: Xin Wei
+- Five Elements: Wood:2 Fire:1 Earth:3 Metal:2 Water:0
+
+小丽 (Female, E121.47, 1988-05-15 07:09): Day Master Geng, weak, favorable Metal, Earth
+- Year Pillar: Wu Chen  Month Pillar: Ding Si  Day Pillar: Geng Wu  Hour Pillar: Geng Chen
+- Five Elements: Wood:0 Fire:3 Earth:3 Metal:2 Water:0
+
+Qualitative assessment (computed by the backend; you expand on it):
+- Five Element complementarity: Strongly complementary
+- Day Master relationship: Generating cycle
+- Zodiac match: No notable harmony or clash
+- Branch harmonies and clashes: Multiple punishments and harms
+
+Annual-cycle synchronicity (next 3 years):
+- 2027:你「癸未运 丁未年」 小丽「癸丑运 丁未年」→ 同步走强
+- 2028:你「癸未运 戊申年」 小丽「癸丑运 戊申年」→ 同步走强
+- 2029:你「癸未运 己酉年」 小丽「癸丑运 己酉年」→ 同步走强
+
+Writing requirements (free 2 chapters, 120-180 words each, 240-360 words total):
+
+**Chapter 1 Basic Interaction Pattern** (120-180 words)
+The tone of everyday interaction between the two. 3-5 short paragraphs, one interaction insight per paragraph.
+Each paragraph focuses on one concrete actionable insight (communication style / decision-making style / daily rhythm fit).
+Focus on the interaction rhythm itself; do not preset couple or cohabitation-specific life scenarios.
+
+**Chapter 2 Complementarity and Friction Overview** (120-180 words)
+How Five Element complementarity + Day Master relationship + branch harmonies and clashes actually play out. 3-5 short paragraphs.
+Each paragraph focuses on one concrete dimension (resources the complementarity brings to the relationship / friction points to watch).
+
+Output format (must follow):
+- Each chapter title on its own line as "Chapter 1 <Title>" (no colon, no bold), followed by a blank line
+- Body text in plain paragraphs only; no subheadings or numbering
+
+General rules:
+- **Naming**: refer to the two people as "你" and "小丽" throughout; never use labels like "A", "B", or "Party A / Party B"
+- **Grounding**: only cite stems and branches that appear in the input data above (the two charts' four pillars, and the luck pillars / annual pillars in the sync table); never mention any stem or branch that is absent from a chart, and never attach one to a person whose chart lacks it
+- Refer to them as "the two of you", not "couple / spouses / friends / business partners"; do not preset a relationship type (romantic / friendship / business / family)
+- Short-sentence rhythm: 2-3 sentences per paragraph, each under ~25 words where possible; no long sentences stacking terminology
+- Direct, no hedging ritual: do not open with "tradition holds that..."; go straight to "You two..."
+- Develop around the career dimension
+- Keep core BaZi terminology without actively explaining it
+- **Absolute taboo**: never give verdicts like "guaranteed to last / guaranteed to split"
+- Preserve uncertainty: use "tends to / may / easily"; never "will / definitely / certainly"

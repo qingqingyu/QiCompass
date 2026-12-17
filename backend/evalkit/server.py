@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import store
-from .runner import V1_MODULES, execute_run, resolve_selected_modules
+from .runner import CHAPTER_MODULES, execute_run, resolve_selected_modules
 
 app = FastAPI(title="evalkit", version="1")
 

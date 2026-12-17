@@ -1,0 +1,97 @@
+---
+// 文末上一篇/下一篇(设计稿 article.html .neighbors):两列,右列右对齐;
+// 目标与文案由页面传入(日主页 = 天干环形前驱/后继)。
+// 灰链(S07):目标不可达(未发布/分区未上线)→ 非链接灰显,口径与 markdown 侧
+// rehype-gray-links 相同(isReachable 单一事实源);上线后重建自动恢复。
+import { isReachable } from "../data/reachability.mjs";
+
+export interface NeighborLink {
+  href: string;
+  /** 中文字(干支大字) */
+  zh: string;
+  /** 五行色 class(el-wood …),可空 */
+  elClass?: string;
+  /** 组合名(Jia Wood / 甲木) */
+  name: string;
+  /** 方向小标(Previous / 上一篇) */
+  dirLabel: string;
+}
+interface Props {
+  label: string;
+  prev?: NeighborLink;
+  next?: NeighborLink;
+}
+const { label, prev, next } = Astro.props;
+const gray = (l: NeighborLink) => !isReachable(l.href);
+---
+
+<nav class="neighbors" aria-label={label}>
+  {
+    // prev/next 同构:右列多一个 r 修饰 class,内容标记单源(inner),
+    // 灰/非灰只差外层包裹(与 DayMasterPage rail 的 inner 惯用法一致)
+    (["", "r"] as const).map((side, i) => {
+      const l = i === 0 ? prev : next;
+      if (!l) return null;
+      const inner = (
+        <Fragment>
+          <span class="dir">{l.dirLabel}</span>
+          <span class={`nzh zh ${l.elClass ?? ""}`}>{l.zh}</span>
+          <span class="name">{l.name}</span>
+        </Fragment>
+      );
+      return gray(l) ? (
+        <span class={side ? `${side} not-launched` : "not-launched"}>{inner}</span>
+      ) : (
+        <a class={side || undefined} href={l.href}>{inner}</a>
+      );
+    })
+  }
+</nav>
+
+<style>
+  .neighbors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    margin: 0;
+  }
+  /* 灰链降级 span 与 a 同款网格(S07:未上线期导航灰显不失形) */
+  .neighbors a,
+  .neighbors span.not-launched {
+    display: grid;
+    gap: 6px;
+    padding: 22px 0;
+    text-decoration: none;
+  }
+  .neighbors a.r,
+  .neighbors span.not-launched.r {
+    border-left: 1px solid var(--hairline);
+    padding-left: 28px;
+    justify-items: end;
+    text-align: right;
+  }
+  .dir {
+    font: 500 11px/1 var(--f-sans);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .nzh {
+    font-size: 40px;
+    line-height: 1.1;
+  }
+  .name {
+    font: 400 15px/1.4 var(--f-serif);
+    color: var(--ink-muted);
+  }
+  .neighbors a:hover .name {
+    color: var(--ink);
+  }
+  @media (max-width: 640px) {
+    .neighbors a.r,
+    .neighbors span.not-launched.r {
+      padding-left: 18px;
+    }
+  }
+</style>

@@ -133,6 +133,9 @@ struct RootTabView: View {
             // synchronizeFromBackend 不会再跑,不补偿则错误状态永久留存;
             // 标记带失败瞬间 txIds 快照,精确失效不误伤删号后的新购买)。
             env.entitlementStore.retryPendingLocalDeactivation()
+            // TASK-32.8:上一次「修改出生信息」在改绑请求发出后没做完 → 重放
+            // (重新排盘 + 以同一目标重放改绑 + 完成本机替换;失败保留下次再试)
+            Task { await EditBirthRecovery.resumePending(environment: env) }
             // 首启 / 后续启动分流日志,便于定位"onboarding 没弹 / 反复弹"等异常
             AppLogger.app.info("RootTabView.onAppear hasSeenOnboarding=\(hasSeenOnboarding, privacy: .public) selectedTab=\(selectedTab.switchKey, privacy: .public)")
             // 2026-08-13:首启(未看过 onboarding)弹三屏 onboarding sheet。

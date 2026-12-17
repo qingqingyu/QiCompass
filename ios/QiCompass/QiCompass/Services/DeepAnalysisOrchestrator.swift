@@ -1,6 +1,6 @@
 import Foundation
 
-/// 深度解析编排器:组合 apiClient + store + counter + PromptContextBuilder。
+/// 深度解析编排器:组合 apiClient + store + counter。
 ///
 /// 分两阶段(方案 §三数据流):
 /// - 阶段 1 `runCalculation`:排盘 → 存档 ChartSnapshot。失败 throw → `.chartFailed`
@@ -139,112 +139,6 @@ final class DeepAnalysisOrchestrator {
         try await apiClient.chapterFeedback(request: request)
     }
 
-    // MARK: - 阶段 2:AI 命书
-
-    /// AI 命书:次数检查 → /api/interpret → 存本地缓存。
-    /// - 达上限抛 `DeepAnalysisError.dailyLimitReached`
-    /// - 其他失败抛原 error(AI 失败退款,重试不消耗)
-    ///
-    /// M3c 新增:`module` 参数让 DeepAnalysisViewModel 切 `bazi_deep_free` / `_paid`。
-    /// 默认 `bazi_deep` alias(向后兼容老调用方)。
-    /// counter 共享配额用基础名 `bazi_deep`,与 module 参数解耦。
-    func runInterpretation(
-        response: BaziResponse,
-        request: BaziCalculateRequest,
-        module: String = "bazi_deep"
-    ) async throws -> InterpretResponse {
-        // 规则 2:函数入口日志
-        AppLogger.app.info("deep.runInterpretation.start contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public)")
-        // 次数检查(全局池口径,固定基础名;_free / _paid 共享每日 10 次)
-        let counterModule = "bazi_deep"
-        guard counter.tryConsume(module: counterModule) else {
-            // 规则 1:抛错前打 warning(用户预期行为,非系统错误,但需要监控)
-            // 注意:OSLogMessage 的字符串插值是 lazy capture,instance property
-            // (counter.nextResetDate())必须先提到 local 变量
-            let nextReset = counter.nextResetDate()
-            AppLogger.app.warning("deep.runInterpretation.daily_limit_reached contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) nextReset=\(nextReset.description, privacy: .public)")
-            throw DeepAnalysisError.dailyLimitReached(
-                nextReset: nextReset,
-                remaining: 0
-            )
-        }
-
-        var shouldRefundOnFailure = true
-
-        do {
-            let context = PromptContextBuilder.build(response: response, request: request)
-            let req = InterpretRequest(
-                contentHash: response.contentHash,
-                module: module,
-                context: context,
-                targetDate: nil,
-                question: nil,
-                userLocalId: UserIdentity.userLocalId,
-                contextToken: response.contextToken(forModule: module)
-            )
-            let resp = try await AppLogger.measure(
-                AppLogger.networking,
-                operation: "interpret",
-                context: [
-                    "content_hash": response.contentHash,
-                    "module": module,
-                ]
-            ) {
-                try await self.apiClient.interpret(request: req)
-            }
-
-            AppLogger.app.info("interpret.ok contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) pv=\(resp.promptVersion) cached=\(resp.cached)")
-
-            // 命中后端缓存 → 退款(命中缓存不消耗每日次数)。
-            // 后续本地写失败不能再次退款,避免多还一次全局额度。
-            if resp.cached {
-                counter.refund(module: counterModule)
-                shouldRefundOnFailure = false
-            }
-
-            // 存本地缓存。失败必须传导到 UI,不能返回"命书成功但缓存失败"的假成功。
-            try await AppLogger.measure(
-                AppLogger.persistence,
-                operation: "interpretationCache.upsert",
-                context: [
-                    "content_hash": response.contentHash,
-                    "module": module,
-                    "prompt_version": String(resp.promptVersion),
-                ]
-            ) {
-                try interpretStore.upsert(
-                    contentHash: response.contentHash,
-                    module: module,
-                    promptVersion: resp.promptVersion,
-                    targetDate: nil,
-                    // i18n(2026-09-23 review P0-2):改存 resp.language(后端
-                    // 实际渲染语言),读写键与 restore 侧配对。注意:本路径的
-                    // bazi_deep 系列 en 模板未落地(prompts/en/ 只有 M0-M7+
-                    // compat+daily,en 请求在后端渲染层即 500,到不了此写入),
-                    // 今天 resp.language 恒 "zh";存 resp.language 是为 en 模板
-                    // 落地后写入口径即自动正确(对齐 v1/compat/daily)。
-                    language: resp.language,
-                    provider: resp.provider,
-                    model: resp.model,
-                    interpretation: resp.interpretation,
-                    generatedAt: resp.generatedAt
-                )
-            }
-
-            return resp
-        } catch let error as DeepAnalysisError {
-            // dailyLimitReached 不退款(没消耗成功)
-            throw error
-        } catch {
-            // AI / 本地缓存失败 → 退款(重试不消耗)
-            if shouldRefundOnFailure {
-                counter.refund(module: counterModule)
-            }
-            AppLogger.app.error("interpret.pipeline_failed contentHash=\(response.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)")
-            throw error
-        }
-    }
-
     /// 批量恢复 v1 模块本地缓存(2026-09-08 断点续跑:冷启动回填已完成章)。
     ///
     /// maxAge=nil 不过期(命书章文本确定性,与 D2「瞬时显示」口径一致)。
@@ -285,63 +179,7 @@ final class DeepAnalysisOrchestrator {
         )
     }
 
-    /// 读取当前存档 response(第二十轮外评 #3 预检口):403 摄入点先比对
-    /// 快照 token 是否已被别处翻新(每日 Tab 失效期重签 / 手动重新排盘),
-    /// 已翻新则直接复用,不烧一次/盘/会话重签额度、不多发 /calculate。
-    /// nil = 无快照 / 读失败 / decode 失败(均留痕;预检 best-effort,失败
-    /// 按未翻新处理,重签主路径自带的显式日志不受影响)。
-    func readArchivedResponse(contentHash: String) -> BaziResponse? {
-        do {
-            guard let snapshot = try chartStore.get(contentHash: contentHash) else {
-                AppLogger.persistence.warning(
-                    "op=deepOrchestrator.readArchivedResponse snapshot_missing hash=\(contentHash, privacy: .public) — 无存档可预检"
-                )
-                return nil
-            }
-            return try chartStore.decodeResponse(from: snapshot)
-        } catch {
-            AppLogger.persistence.error(
-                "op=deepOrchestrator.readArchivedResponse read_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 按未翻新处理"
-            )
-            return nil
-        }
-    }
-
-    /// 老盘 token 失效重签(附八拍板②,失效期入口):章节 403 落
-    /// `.contextTokenExpired` 时,VM 在 403 摄入点经此触发
-    /// `ChartSnapshotStore.refreshContextTokens`——静默重排换新 token,
-    /// hash 断言在 store 内。快照读失败 / decode 失败 / 排盘失败 →
-    /// **显式留痕后按 nil 返回**,不 throw(重签是 best-effort 恢复,
-    /// nil = 维持既有 403 出口;但 SwiftData/网络失败必须留日志——静默
-    /// 吞掉违反 CLAUDE.md 错误显式传播,快照写入坏了会无线索)。
-    func refreshChartContextTokens(contentHash: String) async -> BaziResponse? {
-        let snapshot: ChartSnapshot
-        do {
-            guard let found = try chartStore.get(contentHash: contentHash) else {
-                AppLogger.persistence.warning(
-                    "op=deepOrchestrator.refreshChartContextTokens snapshot_missing hash=\(contentHash, privacy: .public) — 理论不可达(response 在档必有快照)，维持既有 403 出口"
-                )
-                return nil
-            }
-            snapshot = found
-        } catch {
-            AppLogger.persistence.error(
-                "op=deepOrchestrator.refreshChartContextTokens snapshot_read_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
-            )
-            return nil
-        }
-        do {
-            return try await chartStore.refreshContextTokens(
-                snapshot: snapshot, apiClient: apiClient)
-        } catch {
-            AppLogger.app.error(
-                "op=deepOrchestrator.refreshChartContextTokens resign_failed hash=\(contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 维持既有 403 出口"
-            )
-            return nil
-        }
-    }
-
-    // MARK: - 阶段 2 v1:v1 prompt 系统模块化调用(Stage 7b)
+    // MARK: - 阶段 2:AI 命书(v1 prompt 系统 M0-M7 链式调用)
 
     /// v1 prompt 系统单模块调用入口(M0-M7 链式调用每次调一个 module)。
     ///
@@ -360,25 +198,21 @@ final class DeepAnalysisOrchestrator {
     /// 页内表单(ChapterReadingInputForm)收集后传入。
     ///
     /// - Parameters:
-    ///   - response:排盘响应(必须含 meta / tenGodWeights / usefulGodCandidates,
-    ///     即 Stage 1+ 后端完整 schema;gender 从 response.meta.gender 取,
-    ///     不再依赖 request 参数,与 backend chart_builder.build_v1_chart() 一致)
+    ///   - response:排盘响应(D4 B1 起只取 contentHash——命盘由后端从存档出生
+    ///     信息重算,客户端不再读 response 字段组装 chart JSON)
     ///   - module:v1 module 名(m0_structure ~ m7_manual)
     ///   - parentFingerprint:M0 输出的 structure_fingerprint;M1-M7 必填,M0 传 nil
     ///   - m4Input:M4 健康模块用户输入(age + concern);仅 m4_health 传非 nil
     ///   - m5Input:M5 财富模块用户输入(assets + preference);仅 m5_wealth 传非 nil
-    ///   - chainFields:本模块必带的链式字段(main_axis/core_loop/innate/…,
-    ///     值为上游模块 JSON 输出的序列化字符串)。VM 从 v1ChainFields 按
-    ///     `ModuleID.requiredChainFields` 取出传入;M0 传空。
-    ///     2026-09-25 接线:此前只发 structure_fingerprint,m1/m2/m5/m6/m7
-    ///     真机必 422"prompt 渲染缺字段"(backend REQUIRED_FIELDS 校验)。
+    ///   - chainFields 已删(D4 B1):链式字段由后端从自己的缓存行取,客户端只回传
+    ///     parentFingerprint 作链选择提示;VM 的 v1ChainFields 仍用于上游守卫与
+    ///     翻译链的 parentFingerprint(译后 M0 指纹),不再进请求体。
     func runV1Module(
         response: BaziResponse,
         module: String,
         parentFingerprint: String? = nil,
         m4Input: (age: Int, concern: String)? = nil,
         m5Input: (assets: String, preference: String)? = nil,
-        chainFields: [String: String] = [:],
         quotaExempt: Bool = false
     ) async throws -> InterpretResponse {
         // P1 #3 修复:入参契约前置校验(对齐 backend Pydantic model_validator)。
@@ -387,8 +221,7 @@ final class DeepAnalysisOrchestrator {
             module: module,
             parentFingerprint: parentFingerprint,
             m4Input: m4Input,
-            m5Input: m5Input,
-            chainFields: chainFields
+            m5Input: m5Input
         )
 
         AppLogger.app.info("deep.runV1Module.start contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) hasParent=\(parentFingerprint != nil, privacy: .public)")
@@ -405,13 +238,12 @@ final class DeepAnalysisOrchestrator {
         try ledger.consume(quotaExempt: quotaExempt, logLabel: "deep.runV1Module")
 
         do {
-            let req = try Self.buildV1Request(
+            let req = try buildV1Request(
                 response: response,
                 module: module,
                 parentFingerprint: parentFingerprint,
                 m4Input: m4Input,
-                m5Input: m5Input,
-                chainFields: chainFields
+                m5Input: m5Input
             )
 
             let resp = try await AppLogger.measure(
@@ -424,12 +256,8 @@ final class DeepAnalysisOrchestrator {
             ) {
                 try await self.apiClient.interpret(request: req)
             }
-            // TASK-06(2026-11-03 复核修复,拍板 A):deep 免费内容事件挂 m0
-            // 根章——m0 必先于其余章生成,一张盘一个信号,与合盘侧每盘一次
-            // 的口径对齐。原判 "bazi_deep_free" 是 v1 链化前的死串,无调用方
-            // 再传 → 条件永假,事件恒不发(静默漏报)。TASK-08 分支的 B 案
-            // (m0/m1 各报一次)已被用户否决,以本拍板 A 为准(2026-11-06 合
-            // 入 TASK-08~12 批时裁决)。
+            // deep 免费内容事件挂 m0 根章(TASK-06 拍板 A):m0 必先于其余章生成,
+            // 一张盘一个信号,与合盘侧每盘一次的口径对齐;m0/m1 各报一次的 B 案已否决。
             if module == ModuleID.m0.rawValue {
                 Analytics.freeChaptersGenerated(module: .deep)
             }
@@ -472,11 +300,6 @@ final class DeepAnalysisOrchestrator {
             }
 
             return resp
-        } catch let error as PromptContextError {
-            // chart 构建失败(meta 缺失 / gan_zhi 异常 / JSON 序列化失败)→ 退款 + 显式抛错
-            ledger.refundOnFailure()
-            AppLogger.app.error("interpret.v1.prompt_context_failed contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) error=\(String(describing: error), privacy: .public)")
-            throw error
         } catch {
             // AI / 本地缓存失败 → 退款(重试不消耗)
             ledger.refundOnFailure()
@@ -488,9 +311,9 @@ final class DeepAnalysisOrchestrator {
     /// 翻译单个 v1 模块(D10.4,S7):原文 → 目标语言,译文写入目标语言缓存键。
     ///
     /// 与 `runV1Module` 共享 `buildV1Request`(D10.1 缓存键对齐的关键:翻译
-    /// 请求的 context / parent_fingerprint / m4_* / m5_* 与目标语言下正常生成
-    /// 会发的**逐字段相等**——译文落键后任何设备以目标语言请求 /api/interpret
-    /// 都命中这份译文)。
+    /// 请求的 birth / parent_fingerprint / m4_* / m5_* 与目标语言下正常生成
+    /// 会发的**逐字段相等**——服务端按同一份出生信息组装目标语言 context,
+    /// 译文落键后任何设备以目标语言请求 /api/interpret 都命中这份译文)。
     ///
     /// 计费:翻译**不消耗每日次数、不 refund**(D10.1:翻译不另收费;本地
     /// counter 池语义是「生成」配额,翻译绕过)。付费 module 的 entitlement
@@ -504,7 +327,6 @@ final class DeepAnalysisOrchestrator {
         parentFingerprint: String? = nil,
         m4Input: (age: Int, concern: String)? = nil,
         m5Input: (assets: String, preference: String)? = nil,
-        chainFields: [String: String] = [:],
         sourceLanguage: String,
         sourcePromptVersion: Int,
         sourceInterpretation: String
@@ -513,16 +335,14 @@ final class DeepAnalysisOrchestrator {
             module: module,
             parentFingerprint: parentFingerprint,
             m4Input: m4Input,
-            m5Input: m5Input,
-            chainFields: chainFields
+            m5Input: m5Input
         )
-        let req = try Self.buildV1Request(
+        let req = try buildV1Request(
             response: response,
             module: module,
             parentFingerprint: parentFingerprint,
             m4Input: m4Input,
-            m5Input: m5Input,
-            chainFields: chainFields
+            m5Input: m5Input
         )
         let translateReq = TranslateRequest(
             base: req,
@@ -576,38 +396,25 @@ final class DeepAnalysisOrchestrator {
     ///
     /// D10.1「请求体 = 内容按目标语言请求 /api/interpret 时会发的那份」——
     /// 两个消费方跑同一构建器,禁止各自拼装(键漂移 = 译文缓存永不命中且不报错)。
-    /// chart JSON 按 v1 §1 schema(与 backend chart_builder.build_v1_chart 对齐);
-    /// 链式字段只合并不组装(VM 知道依赖图)。
-    private static func buildV1Request(
+    /// D4 B1:不再由客户端组装 context——出生信息从存档快照重建(ChartSnapshotStore
+    /// .birthRequest),后端重算命盘、核对 hash、从自己的缓存行取链式字段;本端只
+    /// 回传 parentFingerprint 作链选择提示。快照缺出生信息原料 → BirthRequestError
+    /// (映射「请重新排盘」态)。
+    private func buildV1Request(
         response: BaziResponse,
         module: String,
         parentFingerprint: String?,
         m4Input: (age: Int, concern: String)?,
-        m5Input: (assets: String, preference: String)?,
-        chainFields: [String: String]
+        m5Input: (assets: String, preference: String)?
     ) throws -> InterpretRequest {
-        let chartJSON = try PromptContextBuilder.buildV1ChartJSON(response: response)
-        var context: [String: AnyCodableJSON] = [
-            "chart": AnyCodableJSON(chartJSON),
-        ]
-        if let parentFingerprint {
-            context["structure_fingerprint"] = AnyCodableJSON(parentFingerprint)
-        }
-        if let m4Input {
-            context["age"] = AnyCodableJSON(m4Input.age)
-            context["current_concern"] = AnyCodableJSON(m4Input.concern)
-        }
-        if let m5Input {
-            context["assets_summary"] = AnyCodableJSON(m5Input.assets)
-            context["preference"] = AnyCodableJSON(m5Input.preference)
-        }
-        for (key, value) in chainFields {
-            context[key] = AnyCodableJSON(value)
+        guard let birth = try chartStore.birthRequest(contentHash: response.contentHash) else {
+            throw ChartSnapshotStore.BirthRequestError.unavailable(
+                contentHash: response.contentHash)
         }
         return InterpretRequest(
             contentHash: response.contentHash,
             module: module,
-            context: context,
+            birth: birth,
             targetDate: nil,
             question: nil,
             userLocalId: UserIdentity.userLocalId,
@@ -615,8 +422,7 @@ final class DeepAnalysisOrchestrator {
             m4Age: m4Input?.age,
             m4CurrentConcern: m4Input?.concern,
             m5AssetsSummary: m5Input?.assets,
-            m5Preference: m5Input?.preference,
-            contextToken: response.contextToken(forModule: module)
+            m5Preference: m5Input?.preference
         )
     }
 
@@ -631,8 +437,7 @@ final class DeepAnalysisOrchestrator {
         module: String,
         parentFingerprint: String?,
         m4Input: (age: Int, concern: String)?,
-        m5Input: (assets: String, preference: String)?,
-        chainFields: [String: String] = [:]
+        m5Input: (assets: String, preference: String)?
     ) throws {
         // parent_fingerprint 契约:M0 不需要,M1-M7 必填
         let isM0 = (module == "m0_structure")
@@ -642,17 +447,7 @@ final class DeepAnalysisOrchestrator {
             )
         }
 
-        // 链式字段契约(2026-09-25 对称补全):本模块必带字段(main_axis 等)
-        // 必须随 chainFields 传入。VM 守卫已拦 .pending,此处是纵深防御——
-        // 防未来非 VM 调用方/守卫回归时白发注定 422 的请求(对齐 P1 #3 前置校验)。
-        if let moduleID = ModuleID(rawValue: module) {
-            let missing = moduleID.requiredChainFields.filter { chainFields[$0] == nil }
-            if !missing.isEmpty {
-                throw DeepAnalysisError.invalidV1ModuleInput(
-                    "module=\(module) 缺链式字段 \(missing.joined(separator: ","))(应随 chainFields 传入，值来自上游模块输出)"
-                )
-            }
-        }
+        // 链式字段不再由客户端发送(D4 B1):后端从自己的缓存行取,此处无可校验。
 
         // M4 入参契约:必须传 m4Input,其他 module 不应传
         let isM4 = (module == "m4_health")

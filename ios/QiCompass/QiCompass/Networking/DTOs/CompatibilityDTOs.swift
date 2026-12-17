@@ -17,11 +17,6 @@ struct CompatibilityRequest: Codable, Sendable {
     let chartPayloadA: ChartPayloadDTO
     let chartPayloadB: ChartPayloadDTO?
     let context: String
-    /// per-chart token(2026-10-07 P0 收口):A/B 盘各自排盘响应的
-    /// contextTokens["payload"],后端对账 token↔hash↔payload 后才签发合盘
-    /// token(模式 B 后端现排 B,无需 B token)。
-    var contextTokenA: String
-    var contextTokenB: String?
 
     enum CodingKeys: String, CodingKey {
         case personAHash = "person_a_hash"
@@ -30,8 +25,6 @@ struct CompatibilityRequest: Codable, Sendable {
         case chartPayloadA = "chart_payload_a"
         case chartPayloadB = "chart_payload_b"
         case context
-        case contextTokenA = "context_token_a"
-        case contextTokenB = "context_token_b"
     }
 
     /// 模式 A:B 已存档。
@@ -40,9 +33,7 @@ struct CompatibilityRequest: Codable, Sendable {
         personBHash: String,
         chartPayloadA: ChartPayloadDTO,
         chartPayloadB: ChartPayloadDTO,
-        context: String,
-        contextTokenA: String,
-        contextTokenB: String
+        context: String
     ) {
         self.personAHash = personAHash
         self.personBHash = personBHash
@@ -50,8 +41,6 @@ struct CompatibilityRequest: Codable, Sendable {
         self.chartPayloadA = chartPayloadA
         self.chartPayloadB = chartPayloadB
         self.context = context
-        self.contextTokenA = contextTokenA
-        self.contextTokenB = contextTokenB
     }
 
     /// 模式 B:B 临时输入(后端现排)。
@@ -59,8 +48,7 @@ struct CompatibilityRequest: Codable, Sendable {
         personAHash: String,
         personB: PersonBInput,
         chartPayloadA: ChartPayloadDTO,
-        context: String,
-        contextTokenA: String
+        context: String
     ) {
         self.personAHash = personAHash
         self.personBHash = nil
@@ -68,8 +56,6 @@ struct CompatibilityRequest: Codable, Sendable {
         self.chartPayloadA = chartPayloadA
         self.chartPayloadB = nil
         self.context = context
-        self.contextTokenA = contextTokenA
-        self.contextTokenB = nil
     }
 
     /// 编码:跳过 nil 字段(避免传 `"person_b_hash": null` 干扰后端互斥校验)。
@@ -81,8 +67,6 @@ struct CompatibilityRequest: Codable, Sendable {
         try container.encode(chartPayloadA, forKey: .chartPayloadA)
         try container.encodeIfPresent(chartPayloadB, forKey: .chartPayloadB)
         try container.encode(context, forKey: .context)
-        try container.encode(contextTokenA, forKey: .contextTokenA)
-        try container.encodeIfPresent(contextTokenB, forKey: .contextTokenB)
     }
 }
 
@@ -100,6 +84,9 @@ struct PersonBInput: Codable, Sendable, Equatable {
     let placeName: String?
     let geonameId: Int?
     let ziHourRule: String
+    /// B 盘出生时刻的 UTC 偏移(秒;D2 / TASK-32.2,与 `BaziCalculateRequest.utcOffsetSeconds`
+    /// 同义):对方在名单里有已解析的盘时,从那张盘的排盘响应里取;首次排盘不带(nil 不编码)。
+    let utcOffsetSeconds: Int?
 
     enum CodingKeys: String, CodingKey {
         case birthDatetime = "birth_datetime"
@@ -110,6 +97,7 @@ struct PersonBInput: Codable, Sendable, Equatable {
         case placeName = "place_name"
         case geonameId = "geoname_id"
         case ziHourRule = "zi_hour_rule"
+        case utcOffsetSeconds = "utc_offset_seconds"
     }
 
     init(
@@ -120,7 +108,8 @@ struct PersonBInput: Codable, Sendable, Equatable {
         latitude: Double? = nil,
         placeName: String? = nil,
         geonameId: Int? = nil,
-        ziHourRule: String = "zi_next_day"
+        ziHourRule: String = "zi_next_day",
+        utcOffsetSeconds: Int? = nil
     ) {
         self.birthDatetime = birthDatetime
         self.timezone = timezone
@@ -130,6 +119,7 @@ struct PersonBInput: Codable, Sendable, Equatable {
         self.placeName = placeName
         self.geonameId = geonameId
         self.ziHourRule = ziHourRule
+        self.utcOffsetSeconds = utcOffsetSeconds
     }
 
     /// 编码:跳过 nil 字段(避免传 null 干扰后端互斥校验,对齐后端 extra=forbid)。
@@ -143,6 +133,23 @@ struct PersonBInput: Codable, Sendable, Equatable {
         try container.encodeIfPresent(placeName, forKey: .placeName)
         try container.encodeIfPresent(geonameId, forKey: .geonameId)
         try container.encode(ziHourRule, forKey: .ziHourRule)
+        try container.encodeIfPresent(utcOffsetSeconds, forKey: .utcOffsetSeconds)
+    }
+
+    /// 带上出生时刻的 UTC 偏移(秒;D2 / TASK-32.7)。偏移只来自服务端对同一份出生信息的
+    /// 排盘响应,调用方从那张盘的快照里取;其余字段原样。
+    func withUtcOffsetSeconds(_ seconds: Int) -> PersonBInput {
+        PersonBInput(
+            birthDatetime: birthDatetime,
+            timezone: timezone,
+            gender: gender,
+            longitude: longitude,
+            latitude: latitude,
+            placeName: placeName,
+            geonameId: geonameId,
+            ziHourRule: ziHourRule,
+            utcOffsetSeconds: seconds
+        )
     }
 
     /// 裸钟面字符串 → 展示格式(yyyy-MM-dd HH:mm,去秒)。
@@ -150,6 +157,24 @@ struct PersonBInput: Codable, Sendable, Equatable {
     /// 名单行 / 失败卡片兜底名共用,避免各处内联重复(S04 review)。
     var wallClockDisplay: String {
         String(birthDatetime.dropLast(3)).replacingOccurrences(of: "T", with: " ")
+    }
+}
+
+extension BaziCalculateRequest {
+    /// 模式 B 隐式落地 B 盘时的存档请求(与 /api/bazi/calculate 同一输入;带偏移与否跟随
+    /// `PersonBInput.utcOffsetSeconds`——首次排盘不带,已解析过的对方带)。
+    static func archiveRequest(for personB: PersonBInput) -> BaziCalculateRequest {
+        BaziCalculateRequest(
+            birthDatetime: personB.birthDatetime,
+            timezone: personB.timezone,
+            gender: personB.gender,
+            longitude: personB.longitude,
+            latitude: personB.latitude,
+            placeName: personB.placeName,
+            geonameId: personB.geonameId,
+            ziHourRule: personB.ziHourRule,
+            utcOffsetSeconds: personB.utcOffsetSeconds
+        )
     }
 }
 
@@ -172,9 +197,6 @@ struct CompatibilityResponse: Codable, Sendable {
     /// var + nil 默认:memberwise 才有默认值(let 可选无隐式默认,老构造点
     /// 会缺参);解码/显式传参照常覆盖
     var ruleVersion: Int? = nil
-    /// compat 族 context_token(2026-10-07 P0 收口):interpret/translate 验签;
-    /// 老后端缺字段 → nil(触发重算)。合成 Codable 的 decodeIfPresent。
-    var contextToken: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case compatibilityHash = "compatibility_hash"
@@ -184,7 +206,6 @@ struct CompatibilityResponse: Codable, Sendable {
         case syncedFortune = "synced_fortune"
         case calcRuleSnapshot = "calc_rule_snapshot"
         case ruleVersion = "rule_version"
-        case contextToken = "context_token"
     }
 }
 

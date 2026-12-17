@@ -54,7 +54,6 @@ final class CompatibilitySnapshotStore {
             snapshot.qualitativeAssessment = assessmentData
             snapshot.syncedFortune = syncedData
             snapshot.engineRuleVersion = response.ruleVersion
-            snapshot.contextToken = response.contextToken
             try self.context.save()
             AppLogger.persistence.info(
                 "op=compatibilitySnapshot.upsert hash=\(hash, privacy: .public) result=updated"
@@ -69,8 +68,7 @@ final class CompatibilitySnapshotStore {
                 qualitativeAssessment: assessmentData,
                 syncedFortune: syncedData,
                 interpretation: nil,
-                engineRuleVersion: response.ruleVersion,
-                contextToken: response.contextToken
+                engineRuleVersion: response.ruleVersion
             )
             self.context.insert(snapshot)
             try self.context.save()
@@ -90,23 +88,6 @@ final class CompatibilitySnapshotStore {
         return try context.fetch(desc).first
     }
 
-    /// 凭证失效自愈(2026-10-08 外评 #5,镜像 DailyFortuneSnapshotStore 同名
-    /// 方法):interpret/translate 403 时清本快照 contextToken——`isReusable`
-    /// 只查「token 非空」,**token 在但已失效**(如 JWT_SECRET_KEY 轮换)的
-    /// 快照照样被判可复用,重新排盘后每次打开该对都拿坏 token 再 403。清空
-    /// 即落穿 computePair 重算:凭(重排后的)chart payload token 重签 compat
-    /// token,upsertQualitative 覆盖自愈。
-    func clearContextToken(compatibilityHash: String) throws {
-        guard let snapshot = try get(compatibilityHash: compatibilityHash)
-        else { return }
-        guard snapshot.contextToken != nil else { return }
-        snapshot.contextToken = nil
-        try context.save()
-        AppLogger.persistence.warning(
-            "op=compatibilitySnapshot.clearContextToken hash=\(compatibilityHash, privacy: .public) — token 失效，清空落回重算重签路径"
-        )
-    }
-
     /// S05 新增:按 A hash + context 查询全部 CompatibilitySnapshot(createdAt DESC)。
     /// 供 S06 跨启动恢复使用(恢复列表 = list 结果 ∩ 持久化名单)。
     /// personAHash 是调用时 UI 顺序的 A(决策 D8:context 作用域;per-pair context 不做,v2)。
@@ -119,6 +100,64 @@ final class CompatibilitySnapshotStore {
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
         return try self.context.fetch(desc)
+    }
+
+    /// 把 `contentHash` 当作 A 盘或 B 盘的合盘快照行数(引用计数;丢弃未被引用的新盘时用)。
+    func count(referencing contentHash: String) throws -> Int {
+        let hash = contentHash
+        return try context.fetch(FetchDescriptor<CompatibilitySnapshot>(
+            predicate: #Predicate { $0.personAHash == hash || $0.personBHash == hash })).count
+    }
+
+    /// A 盘为 `personAHash` 的全部合盘快照,不限语境(TASK-32.8:修改出生信息时收集受影响的
+    /// 合盘购买——语境虽然固定 general,收集侧不依赖这个前提)。
+    func list(personAHash: String) throws -> [CompatibilitySnapshot] {
+        let pred = #Predicate<CompatibilitySnapshot> { $0.personAHash == personAHash }
+        let desc = FetchDescriptor<CompatibilitySnapshot>(
+            predicate: pred,
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return try context.fetch(desc)
+    }
+
+    /// 「A 盘 + B 盘」这一对在各个语境下的合盘快照(TASK-32.8:修改对方时收集)。
+    func list(personAHash: String, personBHash: String) throws -> [CompatibilitySnapshot] {
+        let pred = #Predicate<CompatibilitySnapshot> {
+            $0.personAHash == personAHash && $0.personBHash == personBHash
+        }
+        let desc = FetchDescriptor<CompatibilitySnapshot>(
+            predicate: pred,
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return try context.fetch(desc)
+    }
+
+    /// 删除单个合盘快照(连同其解读)。快照不存在 → 返回 false(幂等,非错误)。
+    /// 调用方保证该快照已不再被引用(修改对方成功改绑后删旧对子)。
+    func delete(compatibilityHash: String) throws -> Bool {
+        guard let snapshot = try get(compatibilityHash: compatibilityHash) else { return false }
+        context.delete(snapshot)
+        try context.save()
+        return true
+    }
+
+    /// 删除「A 盘 = personAHash」的全部合盘快照,**连同其解读**(替换本机命盘时清旧盘,
+    /// TASK-32.7;拍板「改绑 · 旧解读」)。A = 发起方 = 用户自己,所以用户换盘时
+    /// 以 TA 为 A 的对子全部失效。返回删除的行数。错误显式传播:fetch / save 失败 throw。
+    func deleteAll(personAHash: String) throws -> Int {
+        let hash = personAHash
+        let pred = #Predicate<CompatibilitySnapshot> { $0.personAHash == hash }
+        let desc = FetchDescriptor<CompatibilitySnapshot>(predicate: pred)
+        let rows = try context.fetch(desc)
+        guard !rows.isEmpty else { return 0 }
+        for row in rows {
+            context.delete(row)
+        }
+        try context.save()
+        AppLogger.persistence.info(
+            "op=compatibilitySnapshot.deleteAll personAHash=\(hash, privacy: .public) count=\(rows.count)"
+        )
+        return rows.count
     }
 
     /// 同步更新 AI 解读文本(长期命书)。
@@ -196,15 +235,10 @@ final class CompatibilitySnapshotStore {
         return version >= expectedEngineRuleVersion
     }
 
-    /// 快照是否可直接复用(2026-10-07 review 修复 #5):引擎规则新鲜 **且**
-    /// 持有 `contextToken`。P0 收口后 interpret/translate 一刀切验签,老快照
-    /// (security 收口前)无 token → 验签必 403;若规则版本新鲜(version >= 2),
-    /// 三个复用点(computePair 预查 / openDetail 后台重算 / 引擎规则门 store
-    /// 复验)都只查 `isFreshEngineRule` → 判「新鲜」不触发重算 → 这对永远
-    /// 403 死锁(重算自愈进不来)。token 缺失视同不可复用 → 落穿 compute 重算
-    /// 重签,`upsertQualitative` 覆盖自愈。
+    /// 快照是否可直接复用:引擎规则新鲜即可(解读请求的盘身由服务端从两盘出生
+    /// 信息重算对账,快照不再承载 token)。
     static func isReusable(_ snapshot: CompatibilitySnapshot) -> Bool {
-        return isFreshEngineRule(snapshot) && snapshot.contextToken != nil
+        isFreshEngineRule(snapshot)
     }
 
     /// 客户端 SHA-256 复刻后端 `compute_compatibility_hash`。

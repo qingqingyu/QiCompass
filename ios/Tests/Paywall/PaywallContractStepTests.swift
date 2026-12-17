@@ -3,9 +3,11 @@ import XCTest
 @testable import QiCompass
 
 /// 付费墙纯逻辑守护(2026-09-27 匿名购买重构后):
-/// - 章节清单/预告行/副题文案一致性(「日主」改名 + teaser 平行守护)
-/// - 人民币大写润金转换(壹佰贰拾捌圆整;宁缺毋错:解析不了 → nil)
+/// - 章节清单/预告行/副题/标题文案一致性(「日主」改名 + teaser 平行守护)
+/// - 购买成功后的账号绑定判据(2026-12-14 付费墙改版 D4,`PaywallBindingOffer`)
 /// - 恢复购买状态机(restore 状态转移 + 拦截态守卫)
+///
+/// 人民币大写润金(`ChineseUpperPrice`)随价格块退役删除(2026-12-14 D2,价格只在按钮上)。
 final class PaywallContractStepTests: XCTestCase {
 
     // MARK: - 章节清单(「日元」→「日主」改名 + teaser/副题一致性)
@@ -34,15 +36,81 @@ final class PaywallContractStepTests: XCTestCase {
         }
     }
 
+    func test_chapterTeasers_countMatchesPaidChapters_inAllLanguages() throws {
+        // TASK-38.9:逐语言核对编译产物里的译文表——每个预告键在 zh-Hans / zh-Hant / en
+        // 都有非空译文,条数与付费章数一致(缺译文时 NSLocalizedString 回落简中原文,
+        // 条数看着没少,英文界面上却是一行中文;`PaywallPersonalLines` 按下标取,越界会
+        // 记 `op=paywallPersonal.teaserMissing` 后显示空行)
+        for module in [PaywallModule.deepAnalysis, .compatibility] {
+            XCTAssertEqual(
+                module.chapterTeaserKeys.count, module.paidChapters.count,
+                "\(module.title) 预告键与付费章 count 不一致")
+            XCTAssertEqual(
+                module.chapterTeasers.count, module.paidChapters.count,
+                "\(module.title) 当前语言下预告条数与付费章 count 不一致")
+            for lang in ["zh-Hans", "zh-Hant", "en"] {
+                let path = try XCTUnwrap(
+                    Bundle.main.path(
+                        forResource: "Localizable", ofType: "strings",
+                        inDirectory: nil, forLocalization: lang),
+                    "\(lang).lproj/Localizable.strings 不在 app bundle")
+                let table = try XCTUnwrap(
+                    NSDictionary(contentsOfFile: path) as? [String: String],
+                    "\(lang) Localizable.strings 解析失败:\(path)")
+                for key in module.chapterTeaserKeys {
+                    let value = try XCTUnwrap(table[key], "\(lang) 缺预告词条「\(key)」")
+                    XCTAssertFalse(
+                        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        "\(lang) 预告词条「\(key)」译文为空")
+                }
+            }
+        }
+    }
+
     func test_chapterTeasers_nonEmpty_andShort() {
-        // 预告行是 caption 9.5pt 单行——空串或超长都会破版式;≤16 字
-        // (2026-11-24 捌章 teaser 换拍板原句:M2 副题/ M6 改写句各 16 字,
-        // 9.5pt 单行约 160pt 远小于可用宽度,版式安全——阈值随拍板对齐)
+        // 静态预告行是 caption 单行——空串或超长都会破版式;≤16 字
+        // (2026-11-24 捌章 teaser 换拍板原句:M2 副题/ M6 改写句各 16 字;
+        // 2026-12-14 字号 9.5 → 11 后单行约 176pt,仍小于 393 宽屏去掉边距、
+        // 徽章后的约 270pt——阈值随拍板对齐)。TASK-35 起这只管「没有个人化内容」
+        // 的回退形态;有个人化内容时的两行见下一个用例
         for module in [PaywallModule.deepAnalysis, .compatibility] {
             for teaser in module.chapterTeasers {
                 XCTAssertFalse(teaser.isEmpty, "teaser 不得为空")
                 XCTAssertLessThanOrEqual(teaser.count, 16, "teaser 过长:\(teaser)")
             }
+        }
+    }
+
+    /// TASK-35 新口径:每章两行——「交付」行 ≤16 字(caption 单行,同静态预告);
+    /// 「据」行是 12.5pt 浓墨,只约束**模板部分**(用户内容置空后)≤22 字——
+    /// 最长的是 M5 的两问「会先问你两件事:资产 / 收入概况、风险偏好」(22 字,
+    /// 12.5pt 下约 240pt,接近清单列约 270pt 的单行上限;再长就折行,视图用
+    /// fixedSize 兜住不截断)。用户内容(M1 名字 / 十神名 / 核心循环)是已生成内容
+    /// 的原样摘录,长度不由这里定。
+    func test_personalLines_deliveryShort_andBasisTemplateShort() {
+        let chart = TestCharts.response(contentHash: "contract-step")
+        let deep = PaywallPersonalLines.deep(response: chart, m0: nil, m1: nil, module: .deepAnalysis)
+        for chapter in deep.chapters {
+            XCTAssertFalse(chapter.delivery.isEmpty)
+            XCTAssertLessThanOrEqual(chapter.delivery.count, 16, "交付行过长:\(chapter.delivery)")
+        }
+        for chapter in PaywallModule.compatibility.chapterTeasers {
+            XCTAssertLessThanOrEqual(chapter.count, 16)
+        }
+        // 「据」行的模板部分(叁 / 肆 是整句静态文案,没有用户内容)
+        let empty = ""
+        let templates = [
+            String(format: L10n.PaywallPersonal.basisTalentDefense, empty, empty),
+            String(format: L10n.PaywallPersonal.basisDominant, empty),
+            L10n.PaywallPersonal.basisAskHealth,
+            L10n.PaywallPersonal.basisAskWealth,
+            String(format: L10n.PaywallPersonal.basisCoreLoop, empty, empty),
+            String(format: L10n.PaywallPersonal.compatBasisFiveElements, empty),
+            String(format: L10n.PaywallPersonal.compatBasisRelation, empty),
+            String(format: L10n.PaywallPersonal.compatBasisYears, 0, 0),
+        ]
+        for template in templates {
+            XCTAssertLessThanOrEqual(template.count, 22, "据行的模板部分过长:\(template)")
         }
     }
 
@@ -65,49 +133,64 @@ final class PaywallContractStepTests: XCTestCase {
             "副题章数必须与付费清单一致")
     }
 
-    // MARK: - 大写润金(整价照转)
+    // MARK: - 标题 / 购买成功页文案(2026-12-14 付费墙改版)
 
-    func test_upperPrice_integerCNY() {
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥128.00"), "壹佰贰拾捌圆整")
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥88"), "捌拾捌圆整")
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "CN¥128.00"), "壹佰贰拾捌圆整")
+    func test_headerAndUnlockedTitle_paidCountMatchesPaidChapters() {
+        // 标题与成功页标题按模块写整句(不再把大写数字插进句子——英文界面曾读作
+        // 「Unlock the remaining 陆 chapters」);章数必须与付费清单一致
+        for module in [PaywallModule.deepAnalysis, .compatibility] {
+            let numeral = NumeralBadge.numeral(module.paidChapters.count)
+            XCTAssertTrue(module.headerTitle.contains(numeral),
+                          "\(module.title) 标题章数必须与付费清单一致:\(module.headerTitle)")
+            XCTAssertTrue(module.unlockedTitle.contains(numeral),
+                          "\(module.title) 成功页标题章数必须与付费清单一致:\(module.unlockedTitle)")
+        }
     }
 
-    func test_upperPrice_zeroPaddingDigits() {
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥108"), "壹佰零捌圆整")
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥110"), "壹佰壹拾圆整")
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥10"), "壹拾圆整")
+    func test_bindingPitch_perModule_nonEmptyAndDistinct() {
+        // 词条漏录时 String(localized:) 原样返回键名——键名不得漏到界面上
+        let deep = PaywallModule.deepAnalysis.bindingPitch
+        let compat = PaywallModule.compatibility.bindingPitch
+        for pitch in [deep, compat] {
+            XCTAssertFalse(pitch.isEmpty)
+            XCTAssertFalse(pitch.hasPrefix("paywall."), "词条未落 xcstrings:\(pitch)")
+        }
+        XCTAssertNotEqual(deep, compat, "深度说「这份命书」、合盘说「这对合盘」,不能共用一句")
+        for text in [L10n.PaywallUnlocked.bound, L10n.PaywallUnlocked.readFirst,
+                     L10n.PaywallUnlocked.read, L10n.PaywallUnlocked.signInToRecover,
+                     L10n.PaywallLegal.bindingNotice,
+                     PaywallModule.deepAnalysis.headerTitle, PaywallModule.compatibility.headerTitle,
+                     PaywallModule.deepAnalysis.unlockedTitle, PaywallModule.compatibility.unlockedTitle] {
+            XCTAssertFalse(text.hasPrefix("paywall."), "词条未落 xcstrings:\(text)")
+        }
     }
 
-    func test_upperPrice_wanSegment() {
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥10008"), "壹萬零捌圆整")
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥10000"), "壹萬圆整")
-        XCTAssertEqual(ChineseUpperPrice.priceString(from: "¥99999"), "玖萬玖仟玖佰玖拾玖圆整")
+    func test_bindingNotice_promisesFreeCorrection_notRepurchase() {
+        // P0(2026-12-14):TASK-32 改绑规则下「更正出生信息需重新购买」是错的;
+        // 新口径 = 买断 + 可免费更正一次,不写时限
+        let notice = L10n.PaywallLegal.bindingNotice
+        XCTAssertFalse(notice.contains("重新购买"), "改绑已上线,不得再说更正需重新购买:\(notice)")
+        XCTAssertTrue(notice.contains("免费更正一次"), "按钮下小字须写明可免费更正一次:\(notice)")
+        XCTAssertFalse(notice.contains("7 天") || notice.contains("7天"), "改绑规则没有时限:\(notice)")
     }
 
-    // MARK: - 大写润金(抑制:宁缺毋错,不造假大写)
+    // MARK: - 购买成功后的账号绑定判据(PaywallBindingOffer,D4)
 
-    func test_upperPrice_suppressedForFractionalPrice() {
-        // 角分价(如 en 区 $19.99)无整数大写对应物
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "$19.99"))
-    }
-
-    func test_upperPrice_suppressedForThousandSeparator() {
-        // 无 locale 信息,分组符与小数符不可区分:出现逗号一律抑制(宁缺毋错)
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "1,280.00"))
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "1,280"))
-        // 全零分组段最危险:逗号被当小数符吞掉后三位会产出金额错误的大写
-        // (¥10,000 → 壹拾圆整),必须抑制而非错误转换
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "¥10,000"))
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "¥1,000.00"))
-    }
-
-    func test_upperPrice_suppressedForOutOfRangeZeroOrUnparseable() {
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "¥100000"))  // 越界(>99999)
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "¥0"))       // 零元无意义
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "¥.50"))     // 前导小数点:无整数位,吞成 50 会错百倍
-        XCTAssertNil(ChineseUpperPrice.priceString(from: ""))
-        XCTAssertNil(ChineseUpperPrice.priceString(from: "价格待定"))
+    func test_bindingOffer_neededOnlyWhenBindingControlsHaveAnAction() {
+        let user = AccountUser(
+            provider: .apple, providerUserId: "u1", email: nil, fullName: nil, identityToken: "t"
+        )
+        // 未登录 / 登录失败 → 要给绑定入口(买完原地提示;恢复没找到提示登录取回)
+        XCTAssertTrue(PaywallBindingOffer.isNeeded(accountState: .signedOut, exchangeState: .idle))
+        XCTAssertTrue(PaywallBindingOffer.isNeeded(accountState: .failed("x"), exchangeState: .idle))
+        // provider 已登录但还没换到自家账号(进行中 / 失败)→ 购买仍未绑账号,要给
+        XCTAssertTrue(PaywallBindingOffer.isNeeded(accountState: .signedIn(user), exchangeState: .inFlight))
+        XCTAssertTrue(PaywallBindingOffer.isNeeded(accountState: .signedIn(user), exchangeState: .failed("x")))
+        // 已绑定 → 买完直接关,不打扰
+        XCTAssertFalse(PaywallBindingOffer.isNeeded(accountState: .signedIn(user), exchangeState: .done))
+        // 启动恢复登录态中 / 不变量破坏(signedIn + idle)→ 不打扰(旧绑定行同样隐藏)
+        XCTAssertFalse(PaywallBindingOffer.isNeeded(accountState: .loading, exchangeState: .idle))
+        XCTAssertFalse(PaywallBindingOffer.isNeeded(accountState: .signedIn(user), exchangeState: .idle))
     }
 
     // MARK: - 恢复购买状态机(RestoreState 转移 + 拦截态守卫)

@@ -38,7 +38,7 @@ enum PaywallModule {
 
     /// 付费章节列表
     ///
-    /// 2026-09-30 S4:深度清单从老 bazi_deep_paid v5 的 8 类命名改为
+    /// 2026-09-30 S4:深度清单从旧单文本解读的 8 类命名改为
     /// 直接派生自 ModuleID 付费章(M2-M7,6 章)——付费墙展示与目录/阅读页
     /// 同一本书,消灭「墙上一本书、进屋另一本」的脱节(BP 评审 R8)。
     var paidChapters: [String] {
@@ -57,8 +57,16 @@ enum PaywallModule {
     /// 与 paidChapters 平行排列,count 一致性由测试守护
     /// (PaywallContractStepTests);2026-09-30 S4 对齐 M2-M7 新副标题口径,
     /// 短句(≤16 字,PaywallContractStepTests 守护;2026-11-24 捌章 teaser
-    /// 换拍板原句后 12→16)、不推销、不绝对化。
+    /// 换拍板原句后 12→16)、不推销、不绝对化。2026-12-14 付费墙改版:
+    /// 价格块退役后字号 9.5 → 11、色 inkMutedSecondary → inkMuted(原约 2:1 太淡)。
+    /// 键 = 简中原文(`chapterTeaserKeys`);三语译文齐全由测试按各语言
+    /// 的 `Localizable.strings` 守护(TASK-38.9)。
     var chapterTeasers: [String] {
+        chapterTeaserKeys.map { NSLocalizedString($0, value: $0, comment: "") }
+    }
+
+    /// `chapterTeasers` 的键(与 paidChapters 平行;单测据此逐语言查译文表)。
+    var chapterTeaserKeys: [String] {
         switch self {
         case .deepAnalysis: return [
             "如有神助和倒霉透顶，差的不是运气",
@@ -67,23 +75,50 @@ enum PaywallModule {
             "怎么赚最顺，哪里易漏财",
             "在哪儿使一分力，能得到三分的效果",
             "押注一件事，90天行动",
-        ].map { NSLocalizedString($0, value: $0, comment: "") }
+        ]
         case .compatibility: return [
             "谁滋养谁，谁消耗谁",
             "共事契合与分工",
             "金钱观与共同财运",
             "未来三年的同频窗口",
-        ].map { NSLocalizedString($0, value: $0, comment: "") }
+        ]
         }
     }
 
     /// 标题副题:点名免费两章(消灭「余下」无上下文)+ 撤掉旧的
-    /// 「全设备同步」承诺(匿名购买语义下同步需绑定账号,绑定行承载该信息)。
+    /// 「全设备同步」承诺(匿名购买语义下同步需绑定账号,购买成功后的绑定提示承载)。
     /// 2026-09-30 S4:深度付费章数随清单重排 8 → 6(捌 → 陆),与目录一致。
     var freeChaptersHint: String {
         switch self {
         case .deepAnalysis: return String(localized: "人生主线与天赋本事两章已免费 · 余下陆章一次解锁")
         case .compatibility: return String(localized: "基础相处与互补总览两章已免费 · 余下肆章一次解锁")
+        }
+    }
+
+    /// 付费墙标题。2026-12-14 改为按模块的整句词条:原「解锁余下%@章」把
+    /// 大写数字插进句子,英文界面读作「Unlock the remaining 陆 chapters」。
+    /// 章数与 paidChapters 一致由测试守护(同 freeChaptersHint)。
+    var headerTitle: String {
+        switch self {
+        case .deepAnalysis: return String(localized: "paywall.header.deep")
+        case .compatibility: return String(localized: "paywall.header.compat")
+        }
+    }
+
+    /// 购买成功页标题(2026-12-14 付费墙改版 D4:未绑定账号的用户买完原地看到)。
+    var unlockedTitle: String {
+        switch self {
+        case .deepAnalysis: return String(localized: "paywall.unlocked.title.deep")
+        case .compatibility: return String(localized: "paywall.unlocked.title.compat")
+        }
+    }
+
+    /// 购买成功页的绑定理由:匿名购买只认这台设备,绑定账号后换手机也能找回
+    /// (登录时后端按安装 ID 把匿名购买补绑到账号,见 backend auth sign-in backfill)。
+    var bindingPitch: String {
+        switch self {
+        case .deepAnalysis: return String(localized: "paywall.unlocked.pitch.deep")
+        case .compatibility: return String(localized: "paywall.unlocked.pitch.compat")
         }
     }
 
@@ -101,7 +136,8 @@ enum PaywallModule {
 /// 流程:
 /// - idle → 用户点 CTA
 /// - purchasing → PurchaseManager.purchase() 进行中(CTA disabled + spinner)
-/// - success → 写入 entitlement 成功 → onPurchaseSuccess 触发(sheet dismiss + 重调 _paid)
+/// - success → 写入 entitlement 成功 → onPurchaseSuccess 触发(宿主立即开始生成付费章);
+///   sheet 去留由 PaywallView 按账号绑定态决定(`PaywallBindingOffer`,2026-12-14 D4)
 /// - failed(message) → 失败(message 显示给用户)
 ///
 /// M3a/c Mock 模式:PurchaseManager.purchase() 不真调 StoreKit,
@@ -143,6 +179,10 @@ final class PaywallViewModel {
     var productState: ProductState = .loading
 
     let module: PaywallModule
+    /// 个人化内容(TASK-35,付费墙改版 D1 = A+B):主线桥接 + 每章的「据 / 交付」。
+    /// 由宿主在弹出付费墙前用 `PaywallPersonalLines` 算好传入;nil(测试 / 拿不到
+    /// 命盘或模块文本)→ 付费墙退回静态预告行,行为与改版前一致。
+    let personal: PaywallPersonalLines?
     private let contentHash: String
     private let purchaseManager: PurchaseManager
 
@@ -161,7 +201,12 @@ final class PaywallViewModel {
     /// → CTA 不渲染(不可完成动作不展示按钮)。
     let onAddHour: (() -> Void)?
 
-    /// 购买成功回调(由调用方注入:dismiss sheet + 重新调 _paid)。
+    /// 购买 / 恢复成功回调(由调用方注入:解锁后**立即**开始生成付费内容)。
+    ///
+    /// 2026-12-14 付费墙改版(D4)起不再负责关 sheet:未绑定账号的用户买完要
+    /// 在原地看到「已解锁 + 绑定账号」,生成不能等用户关掉这一页才开始。
+    /// 关闭由 PaywallView 自己做(`@Environment(\.dismiss)`):已绑定账号 /
+    /// 恢复成功直接关,未绑定先显示绑定提示、点「先去读」再关。
     var onPurchaseSuccess: (() -> Void)?
 
     /// S07:付费墙是否处于拦截态(无时辰用户——不展示价格/不触发 purchase)。
@@ -177,10 +222,12 @@ final class PaywallViewModel {
         purchaseManager: PurchaseManager,
         hourUnknownGate: HourUnknownGate = .hourKnown,
         hourUnknownSilenced: Bool = false,
+        personal: PaywallPersonalLines? = nil,
         onAddHour: (() -> Void)? = nil,
         onPurchaseSuccess: (() -> Void)? = nil
     ) {
         self.module = module
+        self.personal = personal
         self.contentHash = contentHash
         self.purchaseManager = purchaseManager
         self.hourUnknownGate = hourUnknownGate
@@ -275,9 +322,9 @@ final class PaywallViewModel {
         String(format: String(localized: "解锁%@(%@)"), module.title, rawPriceText)
     }
 
-    /// 裸价格文案(落价块用,B 章回分段:价格未登录即完整可见)。
-    /// 价格解析单一事实源(loaded 真价 / loading+failed fallback),
-    /// displayPriceText 与 PricePlate 都从这里取值。
+    /// 裸价格文案(loaded 真价 / loading+failed fallback)。
+    /// 2026-12-14 付费墙改版(D2):价格块(润金)退役,价格只出现在按钮上,
+    /// 本属性只供 displayPriceText 取值。
     var rawPriceText: String {
         switch productState {
         case .loaded(let displayPrice):
@@ -285,12 +332,6 @@ final class PaywallViewModel {
         case .loading, .failed:
             return module.fallbackPrice
         }
-    }
-
-    /// 大写落价(「壹佰贰拾捌圆整」);解析不了(角分价/千分位/越界)返回 nil,
-    /// UI 只显本地化数字,不造假大写。
-    var chineseUpperPrice: String? {
-        ChineseUpperPrice.priceString(from: rawPriceText)
     }
 
     func purchase() async {
@@ -366,99 +407,32 @@ final class PaywallViewModel {
     }
 }
 
-// MARK: - 人民币大写落价
+// MARK: - 购买成功后的账号绑定提示(2026-12-14 付费墙改版 D4)
 
-/// displayPrice(本地化字符串)→ 中文大写合同式落价。
+/// 付费墙要不要给出「绑定账号」入口(购买成功后的去留 + 恢复没找到时的登录取回,同一判据)。
 ///
-/// 规则(2026-09-05 B 变体拍板「壹佰贰拾捌圆整」):
-/// - 只处理**整数元**价格:小数位非零(如 `$19.99`)→ nil,不造假大写;
-/// - 出现逗号即抑制(`1,280.00` / `¥10,000` / 逗号小数 locale 均 → nil):
-///   无 locale 信息下分组符与小数符不可区分,且「分组符后全零段」(¥10,000)
-///   会被当小数吞掉后三位产出金额错误的大写,宁缺毋错;
-/// - 支持 1...99999(玖萬玖仟玖佰玖拾玖),越界 → nil;
-/// - 解析失败 → nil,UI 只显本地化数字(en 区无大写对应物,同一规则自然降级)。
-enum ChineseUpperPrice {
-    private static let digits = ["零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖"]
-
-    /// "¥128.00" → "壹佰贰拾捌圆整";"$19.99" → nil;"¥10,000" → nil;"" → nil。
-    static func priceString(from displayPrice: String) -> String? {
-        guard let parsed = parse(displayPrice),
-              !parsed.fractionNonZero,   // 角分价 → 无整数大写对应物,抑制
-              let upper = convert(parsed.integer)
-        else { return nil }
-        return upper + "圆整"
-    }
-
-    /// 取首个连续数字段;仅 '.' 视为小数分隔符(其后数字为小数段,非零即抑制);
-    /// 逗号一律视为分组符 → 整体抑制(见类型注释,宁缺毋错)。
-    private static func parse(_ price: String) -> (integer: Int, fractionNonZero: Bool)? {
-        var integerDigits = [Character]()
-        var fractionDigits = [Character]()
-        var started = false
-        var inFraction = false
-
-        for ch in price {
-            if ch.isASCII, ch.isNumber {
-                if inFraction {
-                    fractionDigits.append(ch)
-                } else {
-                    integerDigits.append(ch)
-                    started = true
-                }
-            } else if started, ch == ",", !inFraction {
-                // 分组符与小数符不可区分,且误判会产出金额错误的大写 → 直接抑制
-                return nil
-            } else if ch == ".", !inFraction {
-                // 首个 '.' 视为小数点;前导 '.'("¥.50" 无整数位)吞成整数会金额错百倍 → 抑制
-                guard started else { return nil }
-                inFraction = true
-            } else if started {
-                break
+/// 登录不再出现在付费墙上(D4:匿名购买是 2026-09-27 拍板,登录不是前置):
+/// - 购买成功:需要 → 原地显示「已解锁 + 绑定账号」;不需要 → 直接关 sheet;
+/// - 恢复购买没找到:需要 → 提示「在别的设备用账号买过?登录同一账号即可取回」。
+///
+/// 「需要」= 账号绑定控件此刻有可做的动作:未登录、登录失败、换取自家账号进行中或失败。
+/// 已绑定(signedIn + done)不需要;启动恢复登录态中(loading)与 signedIn + idle
+/// (不变量破坏,旧绑定行同样隐藏)也不打扰——绑定入口在「我的」页常在。
+enum PaywallBindingOffer {
+    static func isNeeded(
+        accountState: AccountManager.State,
+        exchangeState: AccountManager.ExchangeState
+    ) -> Bool {
+        switch accountState {
+        case .signedOut, .failed:
+            return true
+        case .signedIn:
+            switch exchangeState {
+            case .inFlight, .failed: return true
+            case .done, .idle: return false
             }
+        case .loading:
+            return false
         }
-        guard started, let integer = Int(String(integerDigits)) else { return nil }
-        let fractionNonZero = fractionDigits.contains { $0 != "0" }
-        return (integer, fractionNonZero)
-    }
-
-    /// 1...99999 → 大写;0 / 越界 → nil。
-    private static func convert(_ value: Int) -> String? {
-        guard (1..<100_000).contains(value) else { return nil }
-
-        func fourDigits(_ n: Int) -> String {
-            // n: 1...9999,标准财务写法(含零占位:108 → 壹佰零捌)
-            let parts: [(digit: Int, unit: String)] = [
-                (n / 1000 % 10, "仟"),
-                (n / 100 % 10, "佰"),
-                (n / 10 % 10, "拾"),
-                (n % 10, "")
-            ]
-            var result = ""
-            var emitted = false
-            var zeroPending = false
-            for part in parts {
-                if part.digit == 0 {
-                    if emitted { zeroPending = true }
-                } else {
-                    if zeroPending { result += "零"; zeroPending = false }
-                    result += digits[part.digit] + part.unit
-                    emitted = true
-                }
-            }
-            return result
-        }
-
-        let wan = value / 10_000
-        let rest = value % 10_000
-        if wan > 0 {
-            var result = fourDigits(wan) + "萬"
-            if rest > 0 {
-                // 万段与个段间千位缺口补零(10008 → 壹萬零捌)
-                result += rest < 1000 ? "零" : ""
-                result += fourDigits(rest)
-            }
-            return result
-        }
-        return fourDigits(rest)
     }
 }
