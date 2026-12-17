@@ -18,10 +18,13 @@ inShort: "Geng Metal sees Ren Water as Eating God — the place where its hardne
 faq:
   - q: "Is Geng Metal compatible with Ren Water?"
     a: "The stems describe a current, not a conclusion. Metal generates Water: Geng gives and Ren carries. Geng experiences release, Ren experiences a firm bed underneath. How strong the spring runs depends on how much Metal and Water each chart holds."
+    id: geng-metal-compatible-ren-water
   - q: "Why does Ren Water see Geng Metal as Indirect Resource?"
     a: "Indirect Resource (偏印) is the feeder of the same polarity, and both Geng and Ren are yang. So Geng feeds Ren structurally rather than emotionally — the way a river is shaped by the rock it runs over without ever seeming to be fed by it."
+    id: ren-water-see-geng-metal-indirect-resource
   - q: "Do Geng and Ren combine or clash?"
     a: "Neither. Geng and Ren form no stem combination and no stem clash. Their only stem relation is Metal generating Water."
+    id: geng-ren-combine-clash
 ---
 
 ## 壹|Metal feeds the river: two directions

@@ -18,10 +18,13 @@ inShort: "Ren Water gives to Jia Wood as Eating God — the bank it shapes by fl
 faq:
   - q: "How do Jia Wood and Ren Water read each other?"
     a: "Ren Water sees Jia Wood as Eating God, the element it produces without effort; Jia Wood sees Ren Water as Indirect Resource, support that arrives in pulses rather than on request. Water feeds Wood, and the two stems neither combine nor clash."
+    id: jia-wood-ren-water-read-each-other
   - q: "Why does Jia Wood see Ren Water as Indirect Resource?"
     a: "Indirect Resource is the element that feeds the Day Master with the same polarity. Between two people it is real nourishment that comes in the giver's rhythm — generous, but not timed by the person receiving it."
+    id: jia-wood-see-ren-water-indirect-resource
   - q: "Does more Water always help a Wood Day Master in a pair?"
     a: "Not necessarily. A strong, well-rooted Jia takes a great deal of Water and stands; a thin Jia in an already damp chart can be loosened by it. The month and the rest of the chart decide which Jia is in front of you."
+    id: more-water-always-help-wood-day-master-pair
 ---
 
 ## 壹|The river and the tree on its bank

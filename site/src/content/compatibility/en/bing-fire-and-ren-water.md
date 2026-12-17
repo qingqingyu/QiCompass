@@ -18,10 +18,13 @@ inShort: "The sun and the river: Ren Water reads Bing Fire as light spread wide,
 faq:
   - q: "Is Bing Fire compatible with Ren Water?"
     a: "Bing and Ren clash as stems, and Water controls Fire. A clash in BaZi is a difference of tempo, not a verdict on the pair: the sun keeps a daily schedule while the river never stops. The rest of both charts decides how that feels."
+    id: bing-fire-compatible-ren-water
   - q: "What does a stem clash mean between two people?"
     a: "A clash is a difference in tempo. The sun rises and sets on schedule; the river runs through the night. Neither rhythm is wrong, and a pair with this clash often finds that the friction is about timing rather than about what they want from each other."
+    id: stem-clash-mean-two-people
   - q: "Why does Ren Water see Bing Fire as Indirect Wealth?"
     a: "Indirect Wealth (偏财) is the element a Day Master controls, in the same polarity — wealth held wide. To a river, the sun is what makes it visible: light across the whole surface, shared with every boat on it."
+    id: ren-water-see-bing-fire-indirect-wealth
 ---
 
 ## 壹|Sun and river: the two directions

@@ -18,10 +18,13 @@ inShort: "Jia Wood gives to Bing Fire as Eating God — the flame it feeds witho
 faq:
   - q: "Do Jia Wood and Bing Fire get along?"
     a: "The Day Master layer is a feeding relation: Wood produces Fire, and neither stem combines with nor clashes with the other. Whether that reads as warmth or as being burned through depends on how much Wood and Fire each chart already holds."
+    id: jia-wood-bing-fire-get-along
   - q: "What does it mean that Bing Fire sees Jia Wood as Indirect Resource?"
     a: "Indirect Resource is the element that feeds your Day Master with the same polarity. Between two people it reads as support that does not come in the expected form — useful, but on the giver's terms rather than the receiver's."
+    id: mean-bing-fire-sees-jia-wood-indirect-resource
   - q: "Is Wood feeding Fire a one-way relation?"
     a: "On the stem level, yes: Jia produces Bing and receives nothing back in the five-phase cycle. The return, if there is one, shows up in the branches, the rest of the chart and the luck pillars — which is what a complete pair reading compares."
+    id: wood-feeding-fire-one-way-relation
 ---
 
 ## 壹|The tree and the sun: who gives what

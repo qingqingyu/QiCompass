@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 丙: Yang Fire, the sun — open, warm and v
 faq:
   - q: "Is Bing Fire a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: bing-fire-good-day-master
   - q: "Which Day Master combines with Bing Fire?"
     a: "Xin Metal (辛). Bing and Xin form one of the five stem combinations (丙辛合)."
+    id: day-master-combines-bing-fire
   - q: "How do I know if I am a Bing Fire Day Master?"
     a: "Your day stem is the Heavenly Stem of your birth day. You only need the birth date — the time matters mainly when it is near 23:00, because the day changes at 23:00."
+    id: know-bing-fire-day-master
 ---
 
 ## 壹|What a Bing Fire Day Master describes

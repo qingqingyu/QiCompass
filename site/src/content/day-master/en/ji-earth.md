@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 己: Yin Earth, garden soil — practical an
 faq:
   - q: "Is Ji Earth a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: ji-earth-good-day-master
   - q: "Which Day Master combines with Ji Earth?"
     a: "Jia Wood (甲). Jia and Ji form one of the five stem combinations (甲己合)."
+    id: day-master-combines-ji-earth
   - q: "What is the difference between Wu and Ji Earth?"
     a: "Both are Earth. Wu is the Yang form — a mountain, thick and hard to shake. Ji is the Yin form — garden soil, soft and able to nurture. Same element, different style."
+    id: difference-wu-ji-earth
 ---
 
 ## 壹|What a Ji Earth Day Master describes

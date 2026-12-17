@@ -17,10 +17,13 @@ inShort: "Two Ren Waters stand as Companions: the same breadth, the same restles
 faq:
   - q: "Can two Ren Water Day Masters get along?"
     a: "Same-stem pairs are read like any other. Two Rens share scale and motion; the friction, when it comes, is over direction — where the water goes next. Their charts' balance sets the pace."
+    id: two-ren-water-day-masters-get-along
   - q: "What does Companion mean for two Ren Waters?"
     a: "Companion (比肩) is same element and same polarity. For two Rens it reads as two rivers: each knows the other's pull without being told, and each is used to choosing the course."
+    id: companion-mean-two-ren-waters
   - q: "Do two Ren Waters clash?"
     a: "Not on the stem layer — same element means no combination and no clash. Where tension appears it is in the branches below, or in both charts wanting the same banks."
+    id: two-ren-waters-clash
 ---
 
 ## 壹|Two of the same stem: likeness as a relation

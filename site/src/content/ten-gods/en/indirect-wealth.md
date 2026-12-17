@@ -16,10 +16,13 @@ inShort: "Indirect Wealth (偏财) is the wealth stem sharing your Day Master's 
 faq:
   - q: "Is Indirect Wealth 'easy money'?"
     a: "No — the classical phrase is 众人之财, wealth from many hands: enterprise, trade, side income. It is not money without work; it is money that arrives by many doors instead of one payroll."
+    id: indirect-wealth-easy-money
   - q: "How do I find my Indirect Wealth?"
     a: "Find your Day Master in the table above: the stem beside it is your Indirect Wealth. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-indirect-wealth
   - q: "What is the difference between Indirect and Direct Wealth?"
     a: "Both are the element your Day Master governs. They differ in polarity: Indirect Wealth shares your Day Master's polarity and reads as money in motion — many sources, quick turnover; Direct Wealth is the opposite polarity and reads as money at rest — the wage, the savings, the held sum."
+    id: difference-indirect-direct-wealth
 ---
 
 ## 壹|What Indirect Wealth is

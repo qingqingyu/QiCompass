@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 乙: Yin Wood, a climbing vine — adaptable
 faq:
   - q: "Is Yi Wood a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: yi-wood-good-day-master
   - q: "Which Day Master combines with Yi Wood?"
     a: "Geng Metal (庚). Yi and Geng form one of the five stem combinations (乙庚合)."
+    id: day-master-combines-yi-wood
   - q: "What is the difference between Jia and Yi Wood?"
     a: "Both are Wood. Jia is the Yang form — a tall tree, upright and slow to bend. Yi is the Yin form — a vine, flexible and quicker to adapt. Same element, different style."
+    id: difference-jia-yi-wood
 ---
 
 ## 壹|What a Yi Wood Day Master describes

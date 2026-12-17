@@ -16,10 +16,13 @@ inShort: "Companion (比肩) is the stem that shares your Day Master's element a
 faq:
   - q: "My Companion is the same stem as my Day Master — is that right?"
     a: "Yes — it is the only god whose table reads straight across. That is the point: peer energy means the self, met again — as a partner, a sibling, a colleague, or your own two feet."
+    id: companion-same-stem-day-master-right
   - q: "How do I find my Companion?"
     a: "Your Companion is your Day Master's own stem, wherever else it appears. Check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-companion
   - q: "What is the difference between the Companion and Rob Wealth?"
     a: "Both share your Day Master's element. They differ in polarity: the Companion matches your polarity and reads as the equal — partnership and self-reliance; Rob Wealth is the opposite polarity and reads as the rival — the sharer who keeps score."
+    id: difference-companion-rob-wealth
 ---
 
 ## 壹|What the Companion is

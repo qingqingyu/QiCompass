@@ -11,8 +11,10 @@ inShort: "Strength describes how much support a Day Master receives from the res
 faq:
   - q: "Does a weak Day Master mean a bad chart?"
     a: "No. Strength only describes how much support the Day Master has. Traditional reading treats a supported Day Master as steadier under pressure; a lighter one leans on flow and adaptability. Neither is better on its own."
+    id: weak-day-master-mean-bad-chart
   - q: "Can one strong element make the Day Master strong?"
     a: "Rarely by itself. The season usually matters more than any single count, because it colors every other character in the chart. A lone root outside the season carries less weight than it seems."
+    id: one-strong-element-make-day-master-strong
 ---
 
 ## 壹|What strength describes

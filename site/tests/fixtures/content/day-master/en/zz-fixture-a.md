@@ -12,8 +12,10 @@ reviewedBy:
 faq:
   - q: "What is a Day Master?"
     a: "The Heavenly Stem of your day pillar; every other character is read in relation to it."
+    id: day-master
   - q: "Does this describe fate?"
     a: "No. It describes tendencies in a chart, for self-reflection."
+    id: describe-fate
 stem: 甲
 element: 木
 polarity: yang

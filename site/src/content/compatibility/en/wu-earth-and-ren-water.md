@@ -18,10 +18,13 @@ inShort: "Wu Earth is the levee and Ren Water the river it holds. Wu reads Ren a
 faq:
   - q: "Is Wu Earth compatible with Ren Water?"
     a: "The Day Master layer shows Earth controlling Water: Wu reads Ren as Indirect Wealth, Ren reads Wu as Seven Killings. No stem combination and no clash sit between them. Whether the control reads as a safe bank or a wall depends on the firmness and fullness of both charts."
+    id: wu-earth-compatible-ren-water
   - q: "What does Seven Killings mean for a Ren Water person?"
     a: "Seven Killings (七杀) is the element that controls the Day Master, in the same polarity — authority that is felt rather than negotiated. For Ren Water, a Wu Earth beside them is a bank: it does not argue, and it is what keeps a river a river."
+    id: seven-killings-mean-ren-water-person
   - q: "Does Earth controlling Water mean Wu Earth limits Ren Water?"
     a: "Control is not the same as limit. A levee that holds a flood gives the river somewhere to be; a mud bank gives it nothing to push against. How the Ren experiences the Wu depends on how firm the Wu is and how full the Ren is."
+    id: earth-controlling-water-mean-wu-earth-limits-ren
 ---
 
 ## 壹|Levee and river: the two directions

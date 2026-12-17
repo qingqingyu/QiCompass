@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 甲: Yang Wood, a tall tree — upright and 
 faq:
   - q: "Is Jia Wood a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: jia-wood-good-day-master
   - q: "Which Day Master combines with Jia Wood?"
     a: "Ji Earth (己). Jia and Ji form one of the five stem combinations (甲己合)."
+    id: day-master-combines-jia-wood
   - q: "How do I know if I am a Jia Wood Day Master?"
     a: "Your day stem is the Heavenly Stem of your birth day. You only need the birth date — the time matters mainly when it is near 23:00, because the day changes at 23:00."
+    id: know-jia-wood-day-master
 ---
 
 ## 壹|What a Jia Wood Day Master describes

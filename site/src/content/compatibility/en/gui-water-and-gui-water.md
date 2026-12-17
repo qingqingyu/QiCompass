@@ -17,10 +17,13 @@ inShort: "Two Gui Waters are Companion to each other: two fine, even rains that 
 faq:
   - q: "Can two Gui Water Day Masters be together?"
     a: "A same-stem pair is read like any other. Two Gui Waters share element and polarity, so each sees the other as Companion — likeness, with no combination and no clash between the stems. The rest of both charts says what that likeness turns into."
+    id: two-gui-water-day-masters-together
   - q: "What does Companion mean between two Gui Waters?"
     a: "Companion (比肩) is the Ten God of same element and same polarity. For two Gui Waters it reads as a shared, indirect way of arriving: both listen more than they declare, both want to be understood without explaining, and neither is eager to go first."
+    id: companion-mean-two-gui-waters
   - q: "Is two much Water in a pair a problem?"
     a: "It depends on the ground. Two Gui Waters on charts already saturated with Water may want Fire and Earth more than each other's company; two on dry charts may be exactly what the other needed. Only the full charts show which is the case."
+    id: two-much-water-pair-problem
 ---
 
 ## 壹|Two quiet waters: likeness as a relation

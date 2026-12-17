@@ -56,8 +56,10 @@ inShort: "Test fixture for future link exemption in the content checker."
 faq:
   - q: "Fixture question?"
     a: "Fixture answer."
+    id: fixture-question
   - q: "Second fixture question?"
     a: "Second fixture answer."
+    id: second-fixture-question
 ---
 
 ## 壹|Fixture body

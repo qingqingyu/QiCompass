@@ -9,8 +9,10 @@ published: false
 faq:
   - q: "乙木比甲木弱嗎?"
     a: "陰陽描述性質,不描述強弱;旺衰由季節決定。"
+    id: yi-wood-weaker-jia-wood
   - q: "去哪裡讀更多?"
     a: "辭典把全部條目彙整在一處。"
+    id: read-more
 stem: 乙
 element: 木
 polarity: yin

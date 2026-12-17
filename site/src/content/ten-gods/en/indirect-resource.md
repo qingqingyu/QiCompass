@@ -16,10 +16,13 @@ inShort: "Indirect Resource (偏印) feeds your Day Master from the side — unc
 faq:
   - q: "Why is Indirect Resource sometimes called the Owl God (枭神)?"
     a: "The nickname applies when it crowds out the Eating God — the classical image 偏印夺食, the owl at the table. By itself it is simply the unconventional feeder: learning from unusual sources."
+    id: indirect-resource-sometimes-called-owl-god
   - q: "How do I find my Indirect Resource?"
     a: "Find your Day Master in the table above: the stem beside it is your Indirect Resource. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-indirect-resource
   - q: "What is the difference between Indirect and Direct Resource?"
     a: "Both are the element that produces your Day Master. They differ in polarity: Indirect Resource shares your Day Master's polarity and feeds sideways — unconventional, niche; Direct Resource is the opposite polarity and feeds straight — formal, mainstream."
+    id: difference-indirect-direct-resource
 ---
 
 ## 壹|What Indirect Resource is

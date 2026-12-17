@@ -18,10 +18,13 @@ inShort: "Bing Fire and Ding Fire read each other as Rob Wealth: the same elemen
 faq:
   - q: "Do Bing Fire and Ding Fire clash?"
     a: "Neither clash nor combination: both stems are Fire, with the polarity reversed, so each reads the other as Rob Wealth — a near-twin relation where the two want the same kind of room."
+    id: bing-fire-ding-fire-clash
   - q: "What is Rob Wealth between two people?"
     a: "Rob Wealth is the Ten God of the same element with opposite polarity. Between two people it reads as kinship together with rivalry: shared instincts, a shared prize, and a quiet question of who sets the pace."
+    id: rob-wealth-two-people
   - q: "Is a Bing–Ding pair too similar?"
     a: "The stems are close; the charts may not be. A Bing born in midwinter and a Ding born at summer noon are the same element in opposite situations, and the pair reads very differently from a noon-sun and a night lamp."
+    id: bing-ding-pair-similar
 ---
 
 ## 壹|Two kinds of light: Rob Wealth in both directions

@@ -17,10 +17,13 @@ inShort: "Two Ding Fires are Companion to each other: two small, steady flames t
 faq:
   - q: "Can two Ding Fire Day Masters be together?"
     a: "Same-stem pairs are read like any other, and this one is quiet at the stem level: no combination, no clash, nothing flowing between two identical stems. What the pair is like comes from the other seven characters of each chart."
+    id: two-ding-fire-day-masters-together
   - q: "What does Companion mean between two Ding Fires?"
     a: "Companion (比肩) is the Ten God of same element and same polarity. For two Ding Fires it shows up as a shared scale — neither one trying to light the whole room — and a shared blind spot: each assumes the other wants the same amount of closeness."
+    id: companion-mean-two-ding-fires
   - q: "Do two identical Day Masters get along?"
     a: "Identical stems do not say either way. They remove the stem-level differences and move the question to the full charts: how much Fire each one already has, what each lacks, and how the year branches meet."
+    id: two-identical-day-masters-get-along
 ---
 
 ## 壹|Two flames of the same size: likeness as a relation

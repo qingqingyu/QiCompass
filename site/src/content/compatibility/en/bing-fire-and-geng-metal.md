@@ -18,10 +18,13 @@ inShort: "Bing Fire treats Geng Metal as Indirect Wealth — ore it can work wit
 faq:
   - q: "How do Bing Fire and Geng Metal affect each other?"
     a: "Bing Fire sees Geng Metal as Indirect Wealth: something valuable it uses freely and does not guard. Geng Metal sees Bing Fire as Seven Killings: pressure that is felt rather than negotiated. Fire controls Metal, and the stems neither combine nor clash."
+    id: bing-fire-geng-metal-affect-each-other
   - q: "What does Seven Killings mean between two people?"
     a: "Seven Killings is the element that controls your Day Master with the same polarity — authority in the commander's register rather than the judge's. In a pairing it reads as intensity: the other person's presence sharpens you or wears on you, often both."
+    id: seven-killings-mean-two-people
   - q: "Is the weaker Metal always the one that loses out?"
     a: "There is no losing side on a list of lines. A Geng with Metal strong in its month takes the heat and gains an edge; a Geng that is thin or already softened finds the same heat harder to use. Only the full chart says which Geng is here."
+    id: weaker-metal-always-one-loses-out
 ---
 
 ## 壹|Heat and ore: the two directions

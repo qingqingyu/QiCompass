@@ -16,10 +16,13 @@ inShort: "Direct Officer (正官) is the stem that controls your Day Master with
 faq:
   - q: "Is Direct Officer a good thing to have?"
     a: "No ten god is good or bad on its own. A strong Direct Officer reads as an affinity for structure; a faint one as less pull toward formal ladders. Too much of it is traditionally read as rigidity — the whole chart sets the balance."
+    id: direct-officer-good-thing-have
   - q: "How do I find my Direct Officer?"
     a: "Find your Day Master in the table above: the stem beside it is your Direct Officer. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-direct-officer
   - q: "What is the difference between Direct Officer and Seven Killings?"
     a: "Both belong to the element that controls your Day Master. They differ in polarity: Direct Officer is the opposite polarity and controls fairly, like a judge; Seven Killings shares your polarity and controls bluntly, like a commander."
+    id: difference-direct-officer-seven-killings
 ---
 
 ## 壹|What Direct Officer is

@@ -18,10 +18,13 @@ inShort: "Jia Wood sees Xin Metal as Direct Officer — the careful hand that pr
 faq:
   - q: "Is Jia Wood compatible with Xin Metal?"
     a: "There is no yes or no at the stem level. Metal controls Wood, so Jia experiences Xin as a shaping constraint and Xin experiences Jia as material worth working on. Whether that reads as care or as pressure depends on the strength of both charts."
+    id: jia-wood-compatible-xin-metal
   - q: "Why does a small stem control such a large one?"
     a: "Control in the five phases is by element, not by size: Metal controls Wood. Jia is yang and thick, Xin is yin and fine, so the classical picture is slow pruning rather than felling — a process, not a single blow."
+    id: small-stem-control-large-one
   - q: "Do Jia and Xin clash?"
     a: "No. Jia and Xin form neither a stem combination nor a stem clash. The only relation between the stems is Metal controlling Wood, which leaves the year branches and the other pillars to do most of the shaping."
+    id: jia-xin-clash
 ---
 
 ## 壹|A blade beside a trunk: the two directions

@@ -18,10 +18,13 @@ inShort: "Ji Earth sees Xin Metal as Eating God — the small bright thing the g
 faq:
   - q: "Is Ji Earth compatible with Xin Metal?"
     a: "The stems describe a slow yield rather than an answer. Earth generates Metal: Ji gives gently and Xin receives obliquely. Ji may feel proud of something finer than itself; Xin may feel held by something it does not resemble. The full charts show whether that holds."
+    id: ji-earth-compatible-xin-metal
   - q: "Why is Ji Earth the Indirect Resource of Xin Metal?"
     a: "Indirect Resource (偏印) is the feeder of the same polarity. Ji and Xin are both yin, so Ji feeds Xin sideways — support that does not look like conventional care. A jewel is not grown by soil; it is kept and found there."
+    id: ji-earth-indirect-resource-xin-metal
   - q: "Do Ji and Xin combine or clash?"
     a: "Neither. Ji and Xin form no stem combination and no stem clash. Their only stem relation is Earth generating Metal, a quiet one at that, since both stems are yin."
+    id: ji-xin-combine-clash
 ---
 
 ## 壹|Soil yields something small and bright

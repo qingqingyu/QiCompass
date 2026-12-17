@@ -17,10 +17,13 @@ inShort: "Two Ji Earths stand as Companions: the same garden soil, the same habi
 faq:
   - q: "Can two Ji Earth Day Masters understand each other?"
     a: "Same-stem pairs read by the same method as any other. Two Ji Earths each see the other as Companion — same element, same polarity — so recognition comes fast: the same habits, the same worries, and often the same idea of what needs doing next."
+    id: two-ji-earth-day-masters-understand-each-other
   - q: "What does Companion mean between two people?"
     a: "Companion (比肩) is the Ten God of the same element and polarity. Between two people it is likeness: similar instincts, a similar sense of what is fair, and a similar blind spot — here, the wish to be the one tended rather than the one tending."
+    id: companion-mean-two-people
   - q: "Is a same-stem pair too alike?"
     a: "The stems are identical; the charts rarely are. One Ji Earth can be warm and loose while another is cold and heavy, and that difference decides whether the pair reads as two neighbours with the same weather or as complementary ground."
+    id: same-stem-pair-alike
 ---
 
 ## 壹|Two garden plots: likeness as a relation

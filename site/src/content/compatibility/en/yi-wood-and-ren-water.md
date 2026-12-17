@@ -18,10 +18,13 @@ inShort: "Yi Wood sees Ren Water as Direct Resource — the steady supply it gro
 faq:
   - q: "Is Yi Wood compatible with Ren Water?"
     a: "Not a yes-or-no pair. Ren Water feeds Yi Wood, so support flows from the river to the vine. Whether that feels like being tended or being swept along depends on the strength and season of each chart."
+    id: yi-wood-compatible-ren-water
   - q: "What does Direct Resource look like between two people?"
     a: "Direct Resource (正印) is support given openly, in order, by someone accountable. For Yi Wood, Ren Water is the river that keeps the bank moist — the person whose help arrives before it is asked for."
+    id: direct-resource-look-like-two-people
   - q: "Why does Ren Water see Yi Wood as Hurting Officer?"
     a: "Hurting Officer (伤官) is the element a Day Master produces with opposite polarity. A river that feeds a vine has produced something that climbs, spreads and is hard to contain — output with a mind of its own."
+    id: ren-water-see-yi-wood-hurting-officer
 ---
 
 ## 壹|How Yi Wood reads Ren Water — and how Ren Water reads Yi Wood

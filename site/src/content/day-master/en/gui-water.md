@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 癸: Yin Water, rain — quiet and perceptiv
 faq:
   - q: "Is Gui Water a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: gui-water-good-day-master
   - q: "Which Day Master combines with Gui Water?"
     a: "Wu Earth (戊). Wu and Gui form one of the five stem combinations (戊癸合)."
+    id: day-master-combines-gui-water
   - q: "How do I know if I am a Gui Water Day Master?"
     a: "Your day stem is the Heavenly Stem of your birth day. You only need the birth date — the time matters mainly when it is near 23:00, because the day changes at 23:00."
+    id: know-gui-water-day-master
 ---
 
 ## 壹|What a Gui Water Day Master describes

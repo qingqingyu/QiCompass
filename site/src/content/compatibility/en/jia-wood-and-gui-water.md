@@ -18,10 +18,13 @@ inShort: "Gui Water arrives as rain on Jia Wood — Direct Resource to the tree,
 faq:
   - q: "Is Jia Wood compatible with Gui Water?"
     a: "The two stems sit in a generating relation, Water producing Wood, with no combination and no clash. Jia feels supplied by Gui; Gui sees its own output in Jia. The rest of both charts decides how that balance sits."
+    id: jia-wood-compatible-gui-water
   - q: "What does Gui Water see in a Jia Wood person?"
     a: "Hurting Officer: the element Gui produces, with opposite polarity. To Gui, Jia is what its water turns into — the result of its own rain, standing up as something larger than itself."
+    id: gui-water-see-jia-wood-person
   - q: "Is Gui Water enough for a Jia Wood Day Master?"
     a: "Gui is small water — rain and dew — while Jia is a large tree. Whether it suffices depends on how much Water the Jia chart already holds and what month the Jia was born in."
+    id: gui-water-enough-jia-wood-day-master
 ---
 
 ## 壹|How Jia Wood reads Gui Water — and how Gui Water reads Jia Wood

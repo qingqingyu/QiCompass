@@ -18,10 +18,13 @@ inShort: "Bing Fire gives warmth and sees Wu Earth as Eating God — a surface t
 faq:
   - q: "Is Bing Fire compatible with Wu Earth?"
     a: "The stems describe a direction, not a verdict. Fire generates Earth, so Bing gives and Wu receives; Bing experiences Wu as steady output and Wu experiences Bing as warmth arriving from the side. How balanced that is depends on the rest of both charts."
+    id: bing-fire-compatible-wu-earth
   - q: "What is the difference between Eating God and Indirect Resource in a pair?"
     a: "They are the two ends of one generating relation. The giver sees the receiver as Eating God — what it produces with pleasure. The receiver sees the giver as Indirect Resource — support that does not come squarely or on demand."
+    id: difference-eating-god-indirect-resource-pair
   - q: "Do Bing and Wu combine or clash?"
     a: "Neither. There is no stem combination and no stem clash between Bing and Wu. The stems relate only by Fire generating Earth, so the branches and the other pillars carry most of the detail."
+    id: bing-wu-combine-clash
 ---
 
 ## 壹|The sun gives, the mountain receives: two different experiences

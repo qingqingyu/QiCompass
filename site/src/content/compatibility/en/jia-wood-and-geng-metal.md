@@ -18,10 +18,13 @@ inShort: "Jia Wood sees Geng Metal as Seven Killings — pressure that arrives f
 faq:
   - q: "Is Jia Wood compatible with Geng Metal?"
     a: "The pair has a definite shape rather than a yes or no. Metal controls Wood and the two stems clash, which in BaZi describes two different tempos rather than a verdict. How it feels day to day comes from the rest of both charts."
+    id: jia-wood-compatible-geng-metal
   - q: "What does the Jia–Geng clash mean?"
     a: "Clash (相冲) is one of the pairs of stems that sit opposite each other on the cycle. It marks a difference in pace and posture: the tree grows in one place over years, the blade moves in a stroke. Whether that reads as friction or as sharpening depends on each chart's strength and season."
+    id: jia-geng-clash-mean
   - q: "Where can I see the full reading for Jia Wood and Geng Metal?"
     a: "In the KnowFate app's compatibility reading. It compares two complete charts — element balance by each chart's favorable elements, zodiac branches and a three-year cycle — on top of the Day Master relation, and gives no score."
+    id: see-full-reading-jia-wood-geng-metal
 ---
 
 ## 壹|How Jia Wood reads Geng Metal — and how Geng Metal reads Jia Wood

@@ -9,8 +9,10 @@ published: false
 faq:
   - q: "Is Yi Wood weaker than Jia Wood?"
     a: "Yin and Yang describe flavor, not strength; season decides strength."
+    id: yi-wood-weaker-jia-wood
   - q: "Where do I read more?"
     a: "The library collects every entry in one place."
+    id: read-more
 stem: 乙
 element: 木
 polarity: yin

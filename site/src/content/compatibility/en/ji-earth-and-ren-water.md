@@ -18,10 +18,13 @@ inShort: "Ji Earth holds Ren Water as Direct Wealth — the river it draws from 
 faq:
   - q: "Do Ji Earth and Ren Water work well together?"
     a: "The Day Master layer is a controlling line with no combination and no clash: Earth controls Water. Ji Earth reads Ren Water as something it maintains and lives from; Ren Water reads Ji Earth as the course it runs against. Whether that is steady or wearing depends on the volume of Water and Earth in each chart."
+    id: ji-earth-ren-water-work-well-together
   - q: "Why does Ren Water see Ji Earth as Direct Officer?"
     a: "Direct Officer is the element that controls your Day Master with opposite polarity — order that is accepted because it is fair. To a river, a bank is exactly that: the thing that gives it direction, and the thing it butts against when it wants to spread."
+    id: ren-water-see-ji-earth-direct-officer
   - q: "Can soft earth really hold a river?"
     a: "On its own, rarely; reinforced, yes. A Ji Earth with Wu Earth or Fire in its chart is a levee rather than a mud bank. The full chart says how much holding this Ji can do."
+    id: soft-earth-really-hold-river
 ---
 
 ## 壹|The bank and the river: two directions of control

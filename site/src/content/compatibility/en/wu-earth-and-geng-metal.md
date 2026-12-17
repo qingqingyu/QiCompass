@@ -18,10 +18,13 @@ inShort: "Wu Earth sees Geng Metal as Eating God — something hard and useful c
 faq:
   - q: "Is Wu Earth compatible with Geng Metal?"
     a: "The stems show a slow, one-way flow: Earth generates Metal, so Wu yields and Geng is held. Whether Geng finds anything waiting depends on how much Metal it already has, and whether Wu's chart carries the Fire that tempers what it gives."
+    id: wu-earth-compatible-geng-metal
   - q: "Why does Geng Metal see Wu Earth as Indirect Resource rather than Direct Resource?"
     a: "Polarity decides the label. Wu and Geng are both yang, so Wu is the feeder of the same polarity — Indirect Resource. In practice it reads as support by mass rather than by personal attention: Geng is contained by Wu more than it is cared for by Wu."
+    id: geng-metal-see-wu-earth-indirect-resource-direct
   - q: "Do Wu and Geng combine or clash?"
     a: "Neither. Wu and Geng form no stem combination and no stem clash. The only relation between the stems is Earth generating Metal."
+    id: wu-geng-combine-clash
 ---
 
 ## 壹|A mountain yields its ore: the two directions

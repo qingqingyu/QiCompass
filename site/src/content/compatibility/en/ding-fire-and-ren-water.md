@@ -18,10 +18,13 @@ inShort: "Ding Fire sees Ren Water as Direct Officer — the river that sets the
 faq:
   - q: "Is Ding Fire compatible with Ren Water?"
     a: "This pair comes with a tie rather than an answer: the two stems combine, and Water controls Fire. A combination holds two people close and makes each aware of the other's weight. The full charts decide how that reads."
+    id: ding-fire-compatible-ren-water
   - q: "What does the Ding–Ren combination mean?"
     a: "Ding and Ren are one of the five stem combinations (丁壬合). Classical texts read it as an affinity between water and fire that would otherwise oppose each other — a pull that is mutual, not one-sided."
+    id: ding-ren-combination-mean
   - q: "Ding and Ren combine — does Water simply put out Fire?"
     a: "Water controls Fire in the five phases, but control is not extinguishing. A lamp beside a river is guided by it as much as limited by it. How much Water is in each chart decides which way the balance tips."
+    id: ding-ren-combine-water-simply-put-out-fire
 ---
 
 ## 壹|How Ding Fire reads Ren Water — and how Ren Water reads Ding Fire

@@ -18,10 +18,13 @@ inShort: "Jia Wood and Yi Wood see Rob Wealth in each other: the same element wi
 faq:
   - q: "Is Jia Wood compatible with Yi Wood?"
     a: "The pair has a shape rather than an answer. Jia and Yi are both Wood with opposite polarity, so each reads the other as Rob Wealth — a sharer of the same ground. How comfortable that is depends on how much Wood and Water each chart already holds."
+    id: jia-wood-compatible-yi-wood
   - q: "What does Rob Wealth mean between two people?"
     a: "Rob Wealth (劫财) is the Ten God of the same element and the opposite polarity. Between two people it reads as sharing with an edge: similar tastes, similar habits, and a quiet question about who is taking more from the common store."
+    id: rob-wealth-mean-two-people
   - q: "Do Jia and Yi combine or clash?"
     a: "Neither. There is no stem combination and no stem clash between Jia and Yi. The stem layer is same element only, which leaves the rest of the pair reading to the branches and the other pillars."
+    id: jia-yi-combine-clash
 ---
 
 ## 壹|The same element, opposite polarity: Rob Wealth in both directions

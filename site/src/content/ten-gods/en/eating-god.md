@@ -16,10 +16,13 @@ inShort: "Eating God (食神) is the stem your Day Master produces with the same
 faq:
   - q: "Is the Eating God literally about food?"
     a: "Only in origin: the name comes from 食禄, an official's stipend. In a chart it describes sustained, enjoyable output — cooking and hospitality often fit it, but so do craft, teaching and care."
+    id: eating-god-literally-about-food
   - q: "How do I find my Eating God?"
     a: "Find your Day Master in the table above: the stem beside it is your Eating God. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-eating-god
   - q: "What is the difference between Eating God and Hurting Officer?"
     a: "Both are the element your Day Master produces. They differ in polarity: Eating God shares your Day Master's polarity and flows evenly; Hurting Officer is the opposite polarity and comes out sharp and brilliant."
+    id: difference-eating-god-hurting-officer
 ---
 
 ## 壹|What Eating God is

@@ -18,10 +18,13 @@ inShort: "Geng Metal holds Yi Wood as Direct Wealth — the vine it tends and ke
 faq:
   - q: "What does the Yi–Geng combination mean between two people?"
     a: "Yi and Geng are one of the five stem combinations: an affinity that ties the two together. Because Metal also controls Wood, the tie and the shaping arrive together — the pair leans in and is held at the same time."
+    id: yi-geng-combination-mean-two-people
   - q: "Does Geng Metal controlling Yi Wood hurt the pair?"
     a: "Control in BaZi is a line, not a verdict. For a Yi Wood that wants shaping, Geng's shears are welcome; for a Yi that wants room, the same line feels like pruning too far. The month and the rest of each chart say which."
+    id: geng-metal-controlling-yi-wood-hurt-pair
   - q: "How is a combination different from a controlling relation?"
     a: "A combination is mutual pull; a controlling relation is one-way pressure. Yi–Geng has both. The combination adds persistence to the tie, and the control gives it direction."
+    id: combination-different-controlling-relation
 ---
 
 ## 壹|The vine and the blade: two different claims

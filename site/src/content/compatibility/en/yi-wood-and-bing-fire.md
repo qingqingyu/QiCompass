@@ -18,10 +18,13 @@ inShort: "Yi Wood sees Bing Fire as Hurting Officer — a stage to show off on. 
 faq:
   - q: "Is Yi Wood compatible with Bing Fire?"
     a: "There is no yes or no to give. Wood feeds Fire, so the flow between these two Day Masters runs from Yi toward Bing. Whether that reads as generous or as taken for granted depends on how much each chart already holds."
+    id: yi-wood-compatible-bing-fire
   - q: "What does Hurting Officer mean between two people?"
     a: "Hurting Officer (伤官) is output with an edge: quick, original, impatient with permission. When Yi Wood sees Bing Fire as Hurting Officer, the vine treats the sunlit space as somewhere to bloom extravagantly — and to say what it thinks."
+    id: hurting-officer-mean-two-people
   - q: "Does Bing Fire need Yi Wood?"
     a: "Direct Resource (正印) is the stem that feeds the Day Master in the open. The sun is the one Fire that shines without fuel, so a Bing may enjoy Yi's feeding without noticing it. The month and season decide how much that support matters."
+    id: bing-fire-need-yi-wood
 ---
 
 ## 壹|How Yi Wood reads Bing Fire — and how Bing Fire reads Yi Wood

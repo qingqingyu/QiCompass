@@ -16,10 +16,13 @@ inShort: "Direct Resource (正印) is the feeding stem of opposite polarity — 
 faq:
   - q: "Is Direct Resource only about study?"
     a: "Formal learning is its clearest modern face, but classical texts read it as feeding and protection generally — care, shelter, credentials, backing. Whatever sustains the Day Master openly reads through it."
+    id: direct-resource-only-about-study
   - q: "How do I find my Direct Resource?"
     a: "Find your Day Master in the table above: the stem beside it is your Direct Resource. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-direct-resource
   - q: "What is the difference between Direct and Indirect Resource?"
     a: "Both are the element that produces your Day Master. They differ in polarity: Direct Resource is the opposite polarity and feeds straight — formal, mainstream, accountable; Indirect Resource shares your polarity and feeds sideways — unconventional, niche, self-directed."
+    id: difference-direct-indirect-resource
 ---
 
 ## 壹|What Direct Resource is

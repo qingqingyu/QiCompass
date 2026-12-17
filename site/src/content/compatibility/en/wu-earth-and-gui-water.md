@@ -18,10 +18,13 @@ inShort: "Wu Earth holds Gui Water as Direct Wealth — the water a bank is for.
 faq:
   - q: "Is Wu Earth compatible with Gui Water?"
     a: "The pair has a controlling relation, Earth controls Water, and one of the five stem combinations. That reads as a bank and its water: held and holding. The rest of both charts decides how that feels."
+    id: wu-earth-compatible-gui-water
   - q: "What is the Wu–Gui combination?"
     a: "戊癸合: one of the five classical stem combinations, which the old texts attach to Fire. Between people it is a tie in both directions — closeness that also restrains."
+    id: wu-gui-combination
   - q: "Does the embankment drown the rain?"
     a: "A raindrop is not a river. Gui beside Wu can feel gathered and safe, or feel it has disappeared into the ground. Which it is depends on how much Water Gui's own chart has and how much Earth Wu's has."
+    id: embankment-drown-rain
 ---
 
 ## 壹|How Wu Earth reads Gui Water — and how Gui Water reads Wu Earth

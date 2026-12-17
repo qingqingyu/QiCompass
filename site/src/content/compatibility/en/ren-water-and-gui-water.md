@@ -18,10 +18,13 @@ inShort: "Ren Water and Gui Water read each other as Rob Wealth: the same elemen
 faq:
   - q: "Do Ren Water and Gui Water clash?"
     a: "No clash and no combination: both stems are Water, with opposite polarity, so each reads the other as Rob Wealth. The pair runs on the same element, and the reading turns on how much Water each chart holds and what else is mixed in."
+    id: ren-water-gui-water-clash
   - q: "What is Rob Wealth between two people?"
     a: "Rob Wealth is the same element with the polarity reversed — the near-twin relation. Between two people it reads as two speeds of one substance: shared wants, a shared prize, and a slow question of whose pace sets the agenda."
+    id: rob-wealth-two-people
   - q: "Is the river always the stronger one?"
     a: "Not by stem alone. A Gui Water with Water piled high, meeting a Ren Water in a dry season, can be the larger presence. Strength comes from the month and the rest of the chart, not from which Water is yang."
+    id: river-always-stronger-one
 ---
 
 ## 壹|River and rain: Rob Wealth in both directions

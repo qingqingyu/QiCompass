@@ -18,10 +18,13 @@ inShort: "Bing Fire sees Ji Earth as Hurting Officer — a garden where its ligh
 faq:
   - q: "Is Bing Fire compatible with Ji Earth?"
     a: "The stems give a direction rather than an answer. Fire generates Earth: Bing expresses and Ji absorbs, and Ji also gives Bing the care of a steady receiver. Whether the display lands well depends on season, strength and the branches of both charts."
+    id: bing-fire-compatible-ji-earth
   - q: "What does Hurting Officer mean between two people?"
     a: "Hurting Officer (伤官) is the output a Day Master produces with opposite polarity — brilliant and less conventional than the steady kind. Between two people it reads as performing for someone who responds, with a risk of overshooting if the other person is already full."
+    id: hurting-officer-mean-two-people
   - q: "Do Bing and Ji combine or clash?"
     a: "Neither. Bing and Ji form no stem combination and no stem clash. Their only stem relation is Fire generating Earth, so the rest of the pair reading rests on the branches and the other pillars."
+    id: bing-ji-combine-clash
 ---
 
 ## 壹|Brilliance meeting shelter: how each one sees the other

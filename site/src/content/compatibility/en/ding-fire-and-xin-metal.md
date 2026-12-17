@@ -18,10 +18,13 @@ inShort: "Ding Fire sees Xin Metal as Indirect Wealth — a jewel to bring into 
 faq:
   - q: "Is Ding Fire compatible with Xin Metal?"
     a: "There is a direction rather than a verdict: Fire controls Metal, and Xin reads that control as Seven Killings. Whether it feels like being polished or being worked over depends on how much Fire and Metal each full chart holds."
+    id: ding-fire-compatible-xin-metal
   - q: "What does Indirect Wealth mean between two people?"
     a: "Indirect Wealth (偏财) is the element the Day Master governs with the same polarity — wealth held wide, the market stall rather than the monthly wage. For a lamp, a jewel is the thing that catches the light and multiplies it."
+    id: indirect-wealth-mean-two-people
   - q: "Why does Xin Metal see Ding Fire as Seven Killings?"
     a: "Seven Killings (七杀) is control with the same polarity — the field commander rather than the fair judge. A jeweller's torch is small, focused and hot; for the jewel, the lamp's attention is the thing that could melt and recast it."
+    id: xin-metal-see-ding-fire-seven-killings
 ---
 
 ## 壹|How Ding Fire reads Xin Metal — and how Xin Metal reads Ding Fire

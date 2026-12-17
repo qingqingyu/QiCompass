@@ -18,10 +18,13 @@ inShort: "Bing Fire shines on Xin Metal as Direct Wealth — something to hold u
 faq:
   - q: "Is Bing Fire compatible with Xin Metal?"
     a: "The pair carries both a controlling relation — Fire controls Metal — and one of the five stem combinations. That reads as attraction with restraint. How comfortable it is depends on both whole charts."
+    id: bing-fire-compatible-xin-metal
   - q: "What is the Bing–Xin combination?"
     a: "丙辛合: one of the five classical stem combinations. Classical texts attach it to Water. Between two people it acts as a tie — closeness that also holds each to the other."
+    id: bing-xin-combination
   - q: "Does the sun damage the jewel?"
     a: "That depends on proportion. A Bing with a mild chart lights Xin up; a Bing at full strength in a hot month can overwhelm a Xin that has little Earth to shield it. The full charts show which."
+    id: sun-damage-jewel
 ---
 
 ## 壹|How Bing Fire reads Xin Metal — and how Xin Metal reads Bing Fire

@@ -17,10 +17,13 @@ inShort: "Two Xin Metals stand as Companions: the same fine finish, the same eye
 faq:
   - q: "Can two Xin Metal Day Masters get along?"
     a: "Same-stem pairs are read like any other. Two Xins share precision and tact; the difficulty, when there is one, is that each sees the other's flaws as clearly as their own. Their charts' balance decides how that lands."
+    id: two-xin-metal-day-masters-get-along
   - q: "What does Companion mean for two Xin Metals?"
     a: "Companion (比肩) is same element and same polarity. For two Xins it reads as mutual recognition of finish: the same taste, the same standards, and a shared wish to be the one handled gently."
+    id: companion-mean-two-xin-metals
   - q: "Do two Xin Metals clash?"
     a: "Not on the stem layer — same element means no combination and no clash. Any tension comes from below: the branches, or one chart running hot where the other runs cold."
+    id: two-xin-metals-clash
 ---
 
 ## 壹|Two of the same stem: likeness as a relation

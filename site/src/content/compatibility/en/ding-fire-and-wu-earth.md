@@ -18,10 +18,13 @@ inShort: "Ding Fire gives Wu Earth its Hurting Officer — a sharp, bright outpu
 faq:
   - q: "What is a Ding Fire and Wu Earth pair like on the Day Master level?"
     a: "Ding Fire reads Wu Earth as Hurting Officer: output with an edge, words and ideas that land on the other person and leave a mark. Wu Earth reads Ding Fire as Direct Resource: dependable, everyday support. Fire produces Earth, with no combination and no clash."
+    id: ding-fire-wu-earth-pair-like-day-master-level
   - q: "What does Hurting Officer mean between two people?"
     a: "Hurting Officer is the element your Day Master produces with opposite polarity — quick, original, allergic to waiting for permission. Next to someone you read this way, you say more, say it sharper, and want the other person to notice."
+    id: hurting-officer-mean-two-people
   - q: "Is a lamp too small for a mountain?"
     a: "Size is not the point of the line. A mountain in a cold season notices one lamp; a mountain in a bright, hot season barely does. What matters is whether the Wu Earth chart wants Fire, and how much Earth the Ding Fire chart can produce."
+    id: lamp-small-mountain
 ---
 
 ## 壹|A lamp and a mountain: output one way, support the other

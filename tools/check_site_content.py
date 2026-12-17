@@ -10,6 +10,11 @@
      en 140–160 字符、zh-hant 60–90 字 / inShort en ≤60 词或中文 ≤120 字 /
      faq 2–4)、lang 与目录一致、
      slug 与文件名一致且唯一、reviewedBy 非空才可 published: true
+  2b. faq id(TASK-39.1,页内锚点 faq-{id} 的依据):每条都有 id、格式合法(小写字母
+     数字加连字符,≤48 字符)、同页唯一;条目须是 q / a / id 三键形态(字符串列表项
+     同样 FAIL,不放过「这条没有 id」);en / zh-hant 双胞胎页按位置一一相等
+     (两种语言同一个锚点)。违反 → FAIL 并报文件与行号。缺 id 可跑
+     python3 tools/add_faq_ids.py 补齐(幂等,只插 id: 行)
   3. 内链:每页正文站内链接 ≥ 8 条(计数只算 Markdown 语法);published: true
      的页面逐条解析路由(内容页路由由 content/** 中 published: true 的文件推导,
      经 launch.json 上线开关过滤;固定路由 = 站点骨架页清单,同样过开关过滤);
@@ -61,6 +66,10 @@ COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zo
                # 事实从 compat-pairs.json 取,frontmatter 只有 stemA / stemB
                "compatibility")
 CJK_RE = re.compile(r"[　-鿿豈-﫿]")
+# faq 条目固定 id(TASK-39.1):与 content.config.ts 的 faqId 同一正则 / 上限;渲染锚点
+# faq-{id} 是页内 DOM id,同页唯一,双胞胎页按位置相等(两种语言同一个锚点)
+FAQ_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+FAQ_ID_MAX = 48
 
 
 def content_route(collection: str, lang: str, slug: str) -> str:
@@ -409,9 +418,20 @@ def _parse_scalar(raw: str, line_no: int):
 def parse_frontmatter(text: str) -> tuple[dict, str]:
     """解析 `--- … ---` frontmatter;返回 (数据, 正文)。
 
-    只支持指南约定形态:标量 / 一层嵌套 dict / 字符串列表 / 两键 dict 列表。
-    其他形态 → YamlError(调用方按内容 FAIL 报出)。
+    只支持指南约定形态:标量 / 一层嵌套 dict / 字符串列表 / dict 列表(faq 的
+    q / a / id 三键)。其他形态 → YamlError(调用方按内容 FAIL 报出)。
     """
+    data, body, _ = _parse_frontmatter(text)
+    return data, body
+
+
+def parse_frontmatter_with_lines(text: str) -> tuple[dict, str, dict[str, list[dict[str, int]]]]:
+    """同 parse_frontmatter,另返回 dict 列表各条目的键 → 行号(1 起;形如
+    {"faq": [{"q": 18, "a": 19, "id": 20}, …]})——报错定位用,只有 dict 列表的键有。"""
+    return _parse_frontmatter(text)
+
+
+def _parse_frontmatter(text: str) -> tuple[dict, str, dict[str, list[dict[str, int]]]]:
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         raise YamlError("第 1 行必须是 ---")
@@ -421,6 +441,7 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
         raise YamlError("frontmatter 未闭合(缺结束 ---)") from None
 
     data: dict = {}
+    item_lines: dict[str, list[dict[str, int]]] = {}
     i = 1
     while i < end:
         line = lines[i]
@@ -441,10 +462,12 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
             data[key] = _parse_scalar(inline, line_no)
             i += 1
             continue
-        # 块值:一层 dict / 字符串列表 / 两键 dict 列表
+        # 块值:一层 dict / 字符串列表 / dict 列表
         j = i + 1
         child: list | dict | None = None
         list_item: dict | None = None
+        list_item_lines: dict[str, int] | None = None
+        block_item_lines: list[dict[str, int]] = []
         while j < end:
             cl = lines[j]
             cstripped = cl.strip()
@@ -468,6 +491,8 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
                         raise YamlError(f"行 {cno}: 列表项键必须有行内值")
                     list_item = {km.group(1): _parse_scalar(km.group(2), cno)}
                     child.append(list_item)
+                    list_item_lines = {km.group(1): cno}
+                    block_item_lines.append(list_item_lines)
                 else:
                     if list_item is not None:
                         raise YamlError(f"行 {cno}: dict 列表与字符串列表混用")
@@ -479,9 +504,11 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
                 if isinstance(child, list):
                     if list_item is None:
                         raise YamlError(f"行 {cno}: 缩进键缺少 `- ` 列表引导")
+                    assert list_item_lines is not None  # 与 list_item 同时赋值
                     if not km.group(2):
                         raise YamlError(f"行 {cno}: 列表项键必须有行内值")
                     list_item[km.group(1)] = _parse_scalar(km.group(2), cno)
+                    list_item_lines[km.group(1)] = cno
                 else:
                     if child is None:
                         child = {}
@@ -492,9 +519,11 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
         if child is None:
             raise YamlError(f"行 {line_no}: 块值 {key}: 为空(直接写行内值或删除该键)")
         data[key] = child
+        if block_item_lines:
+            item_lines[key] = block_item_lines
         i = j
     body = "\n".join(lines[end + 1:])
-    return data, body
+    return data, body, item_lines
 
 
 # ---------- 各项检查 ----------
@@ -513,7 +542,11 @@ def _fm_published(path: Path) -> bool:
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                slugs_seen: dict, failures: list[str], draft_routes: set[str],
                all_content_routes: set[str], planned_routes: set[str],
-               pair_slugs: list[str]) -> None:
+               pair_slugs: list[str], faq_ids: dict) -> None:
+    """单个内容文件的全部规则;失败项追加到 failures。
+
+    faq_ids:跨文件共享,(collection, slug) → {lang: (相对路径, [(id, 行号), …])},
+    只登记 id 全部合法的页面,供 main() 做双胞胎页按位置比对。"""
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
 
@@ -538,7 +571,7 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         return ",".join(map(str, idx)) if idx else "?"
 
     try:
-        fm, body = parse_frontmatter(text)
+        fm, body, item_lines = parse_frontmatter_with_lines(text)
     except YamlError as e:
         failures.append(f"{path.relative_to(content_dir)}: frontmatter 解析失败: {e}")
         return
@@ -576,8 +609,44 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             failures.append(f"{rel}: inShort 英文超 60 词({len(in_short.split())})")
     if isinstance(faq, list) and not (2 <= len(faq) <= 4):
         failures.append(f"{rel}: faq 必须 2–4 条(实际 {len(faq)})")
+    elif "faq" in fm and not isinstance(faq, list):
+        # 行内标量(`faq: "x"` / `faq: # 注释` 被 mini-YAML 解析成字符串):下面 2b 以列表为前提,
+        # 不报就等于整段跳过;留到 zod 才报太晚
+        failures.append(f"{rel}: faq 必须是 q / a / id 条的列表(2–4 条),不是 {type(faq).__name__}")
     if published and not (isinstance(reviewed, dict) and reviewed.get("date") and reviewed.get("reviewer")):
         failures.append(f"{rel}: published: true 但 reviewedBy 缺失/不完整(人工过目是发布前置)")
+
+    # 2b. faq id(TASK-39.1):每条都有、格式合法、同页唯一;行号有 id 报 id 行、缺 id 报
+    #     该条 `- q:` 行;不是 q / a / id 三键形态的条目(如字符串列表项)同样 FAIL——
+    #     跳过它就等于放过「这条没有 id」。双胞胎页按位置比对是跨文件的事,放在 main()。
+    page_ids: list[tuple[str, int]] = []  # [(id, 行号)] 按位置;只在全部合法时登记
+    faq_lines = item_lines.get("faq", []) if isinstance(faq, list) else []
+    if isinstance(faq, list):
+        seen_ids: dict[str, int] = {}
+        dict_no = -1  # dict 条目的出现序(faq_lines 只登记 dict 条目,与 idx 不一定同步)
+        for idx, item in enumerate(faq):
+            if not isinstance(item, dict):
+                failures.append(f"{rel}: faq 第 {idx + 1} 条不是 q / a / id 三键形态(每条都要有 id)")
+                continue
+            dict_no += 1
+            key_lines = faq_lines[dict_no] if dict_no < len(faq_lines) else {}
+            where = f"{rel}:{key_lines.get('id') or key_lines.get('q', '?')}"
+            value = item.get("id")
+            if "id" not in item:
+                failures.append(
+                    f"{where}: faq 第 {idx + 1} 条缺 id(页内锚点 faq-{{id}} 的依据;"
+                    "跑 python3 tools/add_faq_ids.py 补齐)")
+                continue
+            if not isinstance(value, str) or len(value) > FAQ_ID_MAX or not FAQ_ID_RE.fullmatch(value):
+                failures.append(
+                    f"{where}: faq 第 {idx + 1} 条 id={value!r} 格式不合法"
+                    f"(小写字母数字加连字符,≤{FAQ_ID_MAX} 字符)")
+                continue
+            if value in seen_ids:
+                failures.append(f"{where}: faq id {value!r} 与第 {seen_ids[value] + 1} 条重复(同页唯一)")
+                continue
+            seen_ids[value] = idx
+            page_ids.append((value, key_lines.get("id", 0)))
 
     # 3. 目录/文件名一致性 + slug 唯一
     parts = rel.parts  # {collection}/{lang}/{file}
@@ -593,6 +662,9 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         if key in slugs_seen:
             failures.append(f"{rel}: slug 重复(同 {collection}/{dir_lang} 已有 {slugs_seen[key]})")
         slugs_seen[key] = rel
+        # 2b 的跨文件比对数据:本页 faq id 全部合法才登记(缺 / 不合法的已逐条 FAIL)
+        if isinstance(slug, str) and len(page_ids) == len(faq):
+            faq_ids.setdefault((collection, slug), {})[dir_lang] = (rel, page_ids)
         # 规则 8 的数据源:草稿路由登记(页面层 getStaticPaths 按 published 正向过滤,
         # 这里登记给 main() 对 dist 反向兜底)
         if not published and isinstance(slug, str) and isinstance(lang, str):
@@ -753,6 +825,28 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         )
 
 
+def faq_twin_failures(faq_ids: dict) -> list[str]:
+    """en / zh-hant 双胞胎页(同 collection + slug)的 faq id 按位置一一相等(规则 2b)。
+    条数不等或某位不同 → FAIL,两腿的文件与行号都报。只登记了一腿的不比(另一腿
+    没有文件,或它的 id 已逐条 FAIL 报过)。"""
+    out: list[str] = []
+    for (_, _), by_lang in sorted(faq_ids.items()):
+        if set(by_lang) != {"en", "zh-hant"}:
+            continue
+        (rel_en, ids_en), (rel_hant, ids_hant) = by_lang["en"], by_lang["zh-hant"]
+        if len(ids_en) != len(ids_hant):
+            out.append(
+                f"{rel_en} / {rel_hant}: faq 条数 {len(ids_en)} vs {len(ids_hant)},双胞胎页须一一对应"
+                "(繁中页的 id 按位置沿用英文页)")
+            continue
+        for pos, ((a, line_a), (b, line_b)) in enumerate(zip(ids_en, ids_hant)):
+            if a != b:
+                out.append(
+                    f"{rel_en}:{line_a} / {rel_hant}:{line_b}: 第 {pos + 1} 条 faq id 不一致"
+                    f"({a!r} vs {b!r};两种语言同一个锚点)")
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dir", default=str(CONTENT), help="内容目录(默认 site/src/content)")
@@ -817,9 +911,11 @@ def main() -> int:
     failures: list[str] = []
     slugs_seen: dict = {}
     draft_routes: set[str] = set()
+    faq_ids: dict = {}
     for path in files:
         check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
-                   all_content_routes, planned_routes, pair_slugs)
+                   all_content_routes, planned_routes, pair_slugs, faq_ids)
+    failures.extend(faq_twin_failures(faq_ids))
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27
     # TASK-18 修:此前 dist 路径按 content_dir 相对推导,--dir 指到 fixtures
@@ -890,7 +986,7 @@ def main() -> int:
     if not files:
         print("结果: PASS(空目录 —— S03 起才有真实内容页)")
         return 0
-    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/内链/术语取值/独有正文)")
+    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/faq id/内链/术语取值/独有正文)")
     return 0
 
 

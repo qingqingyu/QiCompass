@@ -17,10 +17,13 @@ inShort: "Two Wu Earths stand as Companions: the same mass, the same patience, t
 faq:
   - q: "Can two Wu Earth Day Masters get along?"
     a: "Same-stem pairs are read like any other. Two Wus share steadiness and a long view; the difficulty, if there is one, is that neither bends quickly. Their other branches and elements set the pace."
+    id: two-wu-earth-day-masters-get-along
   - q: "What does Companion mean for two Wu Earths?"
     a: "Companion (比肩) is same element and same polarity. Between two Wus it reads as two of the same rock: each understands the other's slowness without explanation, and each expects the other to be the one who shifts."
+    id: companion-mean-two-wu-earths
   - q: "Is a same-stem Wu pair too rigid?"
     a: "Rigid is a judgement. Two Wus can be a wall nothing moves, or two ranges with a valley of air between them. Which it is depends on how much Wood and Water each chart carries."
+    id: same-stem-wu-pair-rigid
 ---
 
 ## 壹|Two of the same stem: likeness as a relation

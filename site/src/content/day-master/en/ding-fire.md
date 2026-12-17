@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 丁: Yin Fire, a lamp — focused and attent
 faq:
   - q: "Is Ding Fire a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: ding-fire-good-day-master
   - q: "Which Day Master combines with Ding Fire?"
     a: "Ren Water (壬). Ding and Ren form one of the five stem combinations (丁壬合)."
+    id: day-master-combines-ding-fire
   - q: "How do I know if I am a Ding Fire Day Master?"
     a: "Your day stem is the Heavenly Stem of your birth day. You only need the birth date — the time matters mainly when it is near 23:00, because the day changes at 23:00."
+    id: know-ding-fire-day-master
 ---
 
 ## 壹|What a Ding Fire Day Master describes

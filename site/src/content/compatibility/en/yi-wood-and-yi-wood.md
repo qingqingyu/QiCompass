@@ -17,10 +17,13 @@ inShort: "Two Yi Woods read each other as Companion: the same flexibility, the s
 faq:
   - q: "Can two Yi Wood Day Masters get along?"
     a: "Same-stem pairs share a stance: here, flexibility and a habit of reading the room. Each reads the other as Companion (比肩). Whether that shared habit is restful or tiring depends on the strength of each chart and on the branches below."
+    id: two-yi-wood-day-masters-get-along
   - q: "What is different about a same-element pair?"
     a: "There is no stem combination and no clash, so the Day Master layer is flat. All of the shape comes from the rest of each chart — season, strength, favorable elements, year branch and luck pillars."
+    id: different-about-same-element-pair
   - q: "Do two Yi Woods compete?"
     a: "Companion is the peer relation. Peers often want the same kind of support and the same kind of room. That can look like competition, or like two people who simply need to say out loud who is holding the trellis."
+    id: two-yi-woods-compete
 ---
 
 ## 壹|Two vines, one trellis: likeness as a relation

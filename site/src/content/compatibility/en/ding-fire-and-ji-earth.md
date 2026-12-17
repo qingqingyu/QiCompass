@@ -18,10 +18,13 @@ inShort: "Ding Fire's warmth shows up in Ji Earth as Eating God — output that 
 faq:
   - q: "Is Ding Fire compatible with Ji Earth?"
     a: "Ding and Ji are linked by generation, Fire producing Earth, and carry neither a combination nor a clash. Ding experiences Ji as what it has made; Ji experiences Ding as warmth received indirectly. Both whole charts set the tone."
+    id: ding-fire-compatible-ji-earth
   - q: "What does Eating God mean between two people?"
     a: "Eating God (食神) is output with the same polarity: the work that flows out of a person without forcing — cooking, craft, care. Ding sees that in Ji: the result of its own steady heat."
+    id: eating-god-mean-two-people
   - q: "Why Indirect Resource for Ji?"
     a: "Indirect Resource (偏印) is support from the side, with the same polarity — help that does not come through the front door. For Ji, Ding is the stove whose warmth reaches the seedbed without anyone carrying it over."
+    id: indirect-resource-ji
 ---
 
 ## 壹|How Ding Fire reads Ji Earth — and how Ji Earth reads Ding Fire

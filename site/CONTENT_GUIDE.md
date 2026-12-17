@@ -10,6 +10,7 @@ python3 tools/check_site_content.py            # 内容校验(禁词/长度/fron
 cd site && npm run build                        # schema 校验(reviewedBy 缺审 = 构建失败;
                                                 # prebuild 自动失效渲染缓存,见下)
 python3 tools/check_site_content.py --dir site/tests/fixtures/content   # fixtures 回归
+python3 tools/add_faq_ids.py --check            # faq 都有 id(新页忘了跑生成脚本时红)
 ```
 
 动 `backend/app/engine/term_translations.py` 或 `site/src/data/terms.json` 另须跑:
@@ -32,6 +33,12 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
 - 必填:`title`(≤60 字符)、`description`(140–160 字符,一句完整回答,主词放最前)、
   `inShort`(答案框定义句:en ≤60 词 / 中文 ≤120 字)、`updated`("YYYY-MM-DD" **带引号**,
   不带引号会被 YAML 解析成 date 对象导致构建失败)、`faq`(2–4 条)、`slug`、`lang`。
+- `faq` 每条带固定 `id`(TASK-39.1;放在该条 `a:` 下一行,缩进同 `a:`,值不带引号):
+  小写字母数字加连字符,≤48 字符,同页唯一;en / zh-hant 双胞胎页按位置同 id
+  (两种语言同一个锚点 `#faq-{id}`)。**已发布问答的 id 永不改**——改写问题措辞时
+  保留原 id;删掉的问题,它的 id 不再在该页复用(外部链接和 AI 引用都靠它)。新页
+  写完跑 `python3 tools/add_faq_ids.py` 生成(按 en 问题文本取实词拼接,繁中页按位置
+  沿用;幂等,只插 `id:` 行);问题里没有 ASCII 词(纯中文)的条目要手写 id。
 - `published: true` 必须有 `reviewedBy: {date, reviewer}` —— 缺审构建直接失败。
   S07 的流程:AI 起草 → `published: false` 入库 → 用户过目 → 填 reviewedBy + 开 published。
 - 类型字段见 `site/src/content.config.ts` 注释。**禁手填**:`zodiac` 的 `friends/clash`

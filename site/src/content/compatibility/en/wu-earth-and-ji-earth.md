@@ -18,10 +18,13 @@ inShort: "Wu Earth and Ji Earth read each other as Rob Wealth: the same element,
 faq:
   - q: "How do Wu Earth and Ji Earth read each other?"
     a: "Both are Earth with the polarity reversed, so each reads the other as Rob Wealth: kinship with a contest attached. Wu sees loose, quick soil; Ji sees weight and patience. The stems neither combine nor clash."
+    id: wu-earth-ji-earth-read-each-other
   - q: "Why Rob Wealth when both stems are Earth?"
     a: "Rob Wealth is the same element with opposite polarity — yang beside yin. It is the near-twin relation: recognition, affection, and a quiet rivalry over the same ground. Companion would be the word if the two stems were identical."
+    id: rob-wealth-both-stems-earth
   - q: "Does the bigger Earth dominate the smaller one?"
     a: "Scale is in the chart, not in the stem. A Wu Earth light on Earth in a cold month may be the less substantial presence next to a Ji Earth heavy with Fire and Wood. The month and the rest of each chart decide who leans on whom."
+    id: bigger-earth-dominate-smaller-one
 ---
 
 ## 壹|Mountain and field: Rob Wealth both ways

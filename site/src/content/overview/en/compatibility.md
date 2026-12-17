@@ -17,10 +17,13 @@ inShort: "A BaZi pair reading compares two whole charts: Day Master relation, el
 faq:
   - q: "Which Day Masters go well together?"
     a: "No pair is simply good or bad. Each of the 55 pairs has its own texture — who feeds whom, where friction tends to show — and the rest of both charts decides how that plays out. Start from the two Day Masters below, then read the whole pair."
+    id: day-masters-go-well-together
   - q: "Is BaZi compatibility only for couples?"
     a: "No. The same method reads any two people: partners, friends, colleagues, family. These pages say “two people” throughout, because the frame does not assume a relationship type."
+    id: bazi-compatibility-only-couples
   - q: "Does a compatibility reading give a score?"
     a: "No. KnowFate's pair reading gives no index, percentage or stars. It describes four things — Day Master relation, element balance, zodiac branches and a three-year cycle — and leaves the judgment to you."
+    id: compatibility-reading-give-score
 ---
 
 ## 壹|What a pair reading looks at

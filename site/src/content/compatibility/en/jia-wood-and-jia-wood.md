@@ -17,10 +17,13 @@ inShort: "Two Jia Woods stand as Companions: the same element, the same upright 
 faq:
   - q: "Can two Jia Wood Day Masters be together?"
     a: "Same-stem pairs are common and read by the same method as any other. Two Jia Woods share a stance and a pace; whether that is comfortable depends on the strength of each chart and on the branches beneath."
+    id: two-jia-wood-day-masters-together
   - q: "What does Companion mean between two people?"
     a: "Companion (比肩) is the Ten God of the same element and the same polarity. Between two people it reads as likeness: similar instincts, a similar sense of what is fair, and a similar blind spot."
+    id: companion-mean-two-people
   - q: "Is a same-stem pair boring or balanced?"
     a: "Neither word fits. A pair reading describes tendencies — here, ease of understanding together with competition for the same kind of room. The rest of both charts decides how that plays out."
+    id: same-stem-pair-boring-balanced
 ---
 
 ## 壹|Two of the same stem: likeness as a relation

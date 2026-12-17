@@ -18,10 +18,13 @@ inShort: "Yi Wood reads Wu Earth as Direct Wealth — ground worth keeping. Wu E
 faq:
   - q: "Is Yi Wood compatible with Wu Earth?"
     a: "The Day Master layer shows Wood controlling Earth: Yi reads Wu as Direct Wealth, Wu reads Yi as Direct Officer. No stem combination and no clash sit between them. Whether the control reads as binding or as wearing comes from the rest of both charts."
+    id: yi-wood-compatible-wu-earth
   - q: "How is this different from Jia Wood and Wu Earth?"
     a: "Jia and Yi are both Wood, but the Ten Gods differ by polarity. Jia reads Wu as Indirect Wealth and is read by Wu as Seven Killings; Yi reads Wu as Direct Wealth and is read as Direct Officer — the same controlling relation in a softer register."
+    id: different-jia-wood-wu-earth
   - q: "What does Direct Officer feel like for a Wu Earth person?"
     a: "Direct Officer (正官) is control with the opposite polarity — the rule that binds because it is fair. Grass does not batter a mountain; its fine roots hold the topsoil. The Wu Earth person feels the Yi beside them as a quiet set of expectations that does not shout and is hard to ignore."
+    id: direct-officer-feel-like-wu-earth-person
 ---
 
 ## 壹|Moss on the mountain: the two directions

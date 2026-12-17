@@ -15,10 +15,13 @@ inShort: "The Ten Gods are the ten relationships between your Day Master and eve
 faq:
   - q: "Are the Ten Gods actual gods?"
     a: "No. The word names ten relationship labels, not deities. Classical texts use 神 for 'that which governs a relation' — a notation system, closer to grammar than to religion."
+    id: ten-gods-actual-gods
   - q: "Does a good chart show all ten?"
     a: "No. A chart has only so many positions, so most charts repeat some gods and skip others. A missing god is not damage — its theme is read through its family sibling, and counts always include hidden stems."
+    id: good-chart-show-all-ten
   - q: "How do I find my Ten Gods?"
     a: "Cast your chart with the free calculator: it labels the god for every stem, hidden stems included. Start from the day stem — that is the Day Master everything is measured against."
+    id: find-ten-gods
 ---
 
 ## 壹|What the Ten Gods are

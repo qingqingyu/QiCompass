@@ -16,10 +16,13 @@ inShort: "Seven Killings (七杀) is the stem that controls your Day Master with
 faq:
   - q: "Is Seven Killings a bad thing to have?"
     a: "No ten god is good or bad on its own. Classical texts read Seven Killings as concentrated pressure — with an outlet it reads as drive, without one as strain. The whole chart decides."
+    id: seven-killings-bad-thing-have
   - q: "How do I find my Seven Killings?"
     a: "Find your Day Master in the table above: the stem beside it is your Seven Killings. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-seven-killings
   - q: "What is the difference between Seven Killings and Direct Officer?"
     a: "Both belong to the element that controls your Day Master. They differ in polarity: Seven Killings shares your Day Master's polarity and controls bluntly; Direct Officer is the opposite polarity and controls fairly. Classical texts group them as the Officer family."
+    id: difference-seven-killings-direct-officer
 ---
 
 ## 壹|What Seven Killings is

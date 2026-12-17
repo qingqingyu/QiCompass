@@ -18,10 +18,13 @@ inShort: "To Yi Wood, Ji Earth is Indirect Wealth: a wide field, every patch a s
 faq:
   - q: "Is Yi Wood compatible with Ji Earth?"
     a: "The pair has a controlling relation — Wood controls Earth — and no combination or clash. Yi feels it spreads; Ji feels it is pushed. Which way it leans depends on the rest of both charts."
+    id: yi-wood-compatible-ji-earth
   - q: "Why does Ji Earth see Yi Wood as Seven Killings?"
     a: "Seven Killings is the stem that controls the Day Master, with the same polarity. For Ji Earth, Yi Wood is that: control that is felt rather than negotiated — many fine roots working through the topsoil."
+    id: ji-earth-see-yi-wood-seven-killings
   - q: "Is Seven Killings between two people a bad sign?"
     a: "It is a description of pressure, not a warning. The pressure can read as being pushed around or as being held in place — grass roots keep a bank from washing away. The charts decide which."
+    id: seven-killings-two-people-bad-sign
 ---
 
 ## 壹|How Yi Wood reads Ji Earth — and how Ji Earth reads Yi Wood

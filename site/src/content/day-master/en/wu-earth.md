@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 戊: Yang Earth, a mountain — steady, prot
 faq:
   - q: "Is Wu Earth a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: wu-earth-good-day-master
   - q: "Which Day Master combines with Wu Earth?"
     a: "Gui Water (癸). Wu and Gui form one of the five stem combinations (戊癸合)."
+    id: day-master-combines-wu-earth
   - q: "How do I know if I am a Wu Earth Day Master?"
     a: "Your day stem is the Heavenly Stem of your birth day. You only need the birth date — the time matters mainly when it is near 23:00, because the day changes at 23:00."
+    id: know-wu-earth-day-master
 ---
 
 ## 壹|What a Wu Earth Day Master describes

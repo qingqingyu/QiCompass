@@ -16,10 +16,13 @@ inShort: "Rob Wealth (劫财) shares your Day Master's element with opposite pol
 faq:
   - q: "Does Rob Wealth in a chart mean losing money?"
     a: "The name names the risk, not the outcome. Classical texts read it as money that moves — shared, contested, negotiated. Whether that reads as leakage or as leverage depends on strength, placement and the rest of the chart."
+    id: rob-wealth-chart-mean-losing-money
   - q: "How do I find my Rob Wealth?"
     a: "Find your Day Master in the table above: the stem beside it is your Rob Wealth — the same element, opposite polarity. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-rob-wealth
   - q: "What is the difference between Rob Wealth and the Companion?"
     a: "Both share your Day Master's element. They differ in polarity: the Companion matches your polarity and reads as the equal — partnership and plain self-reliance; Rob Wealth is the opposite polarity and reads as the rival — the sharer who keeps score."
+    id: difference-rob-wealth-companion
 ---
 
 ## 壹|What Rob Wealth is

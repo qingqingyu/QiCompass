@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 辛: Yin Metal, a jewel — refined and exac
 faq:
   - q: "Is Xin Metal a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: xin-metal-good-day-master
   - q: "Which Day Master combines with Xin Metal?"
     a: "Bing Fire (丙). Bing and Xin form one of the five stem combinations (丙辛合)."
+    id: day-master-combines-xin-metal
   - q: "What is the difference between Geng and Xin Metal?"
     a: "Both are Metal. Geng is the Yang form — raw ore, direct and decisive. Xin is the Yin form — a jewel, refined and exacting. Same element, different style."
+    id: difference-geng-xin-metal
 ---
 
 ## 壹|What a Xin Metal Day Master describes

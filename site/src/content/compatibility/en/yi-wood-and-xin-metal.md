@@ -18,10 +18,13 @@ inShort: "Yi Wood sees Xin Metal as Seven Killings — pressure that does not so
 faq:
   - q: "Is Yi Wood compatible with Xin Metal?"
     a: "The pair carries a stem clash, which describes two rhythms that do not naturally line up — not a conclusion about two people. Yi experiences Xin as pressure and Xin experiences Yi as opportunity; how loud the clash is depends on the rest of both charts."
+    id: yi-wood-compatible-xin-metal
   - q: "Is the Yi–Xin clash a bad sign?"
     a: "A clash is not a warning. Yi and Xin are one of the four stem clashes: one stem bends and returns, the other holds its line. In a full reading that shows up as adaptation meeting precision, which can be friction or a useful division of labour."
+    id: yi-xin-clash-bad-sign
   - q: "What does Seven Killings mean between two people?"
     a: "Seven Killings (七杀) is the Ten God of control with the same polarity — blunt rather than negotiated. Felt from the receiving side it is being shaped by someone who does not dress things up. A rooted, well-supported chart takes it as a haircut; a shallow one feels every snip."
+    id: seven-killings-mean-two-people
 ---
 
 ## 壹|Pressure from one side, opportunity from the other

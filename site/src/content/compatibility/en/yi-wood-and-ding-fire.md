@@ -18,10 +18,13 @@ inShort: "Yi Wood sees Ding Fire as Eating God — output that flows without for
 faq:
   - q: "Is Yi Wood compatible with Ding Fire?"
     a: "The pair is gentle on the surface: Wood feeds Fire and neither stem combines nor clashes. What the feeding feels like depends on how much Wood each chart already has and on the season each person was born into."
+    id: yi-wood-compatible-ding-fire
   - q: "What does Eating God mean between two people?"
     a: "Eating God (食神) is the element the Day Master produces with the same polarity — craft, care, work that flows out evenly. Yi Wood seeing Ding Fire as Eating God treats the lamp as something to tend steadily, without display."
+    id: eating-god-mean-two-people
   - q: "Why is Yi Wood Indirect Resource for Ding Fire?"
     a: "Indirect Resource (偏印) is support from the side, with the same polarity. A lamp is usually fed by proper timber; a vine is the unexpected fuel — it burns, but with a flicker, and it gives the flame a character of its own."
+    id: yi-wood-indirect-resource-ding-fire
 ---
 
 ## 壹|How Yi Wood reads Ding Fire — and how Ding Fire reads Yi Wood

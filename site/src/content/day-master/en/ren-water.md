@@ -18,10 +18,13 @@ inShort: "Your day pillar's stem is 壬: Yang Water, a river — expansive and r
 faq:
   - q: "Is Ren Water a good Day Master?"
     a: "No Day Master is better or worse. Balance in the whole chart matters more than which stem you have."
+    id: ren-water-good-day-master
   - q: "Which Day Master combines with Ren Water?"
     a: "Ding Fire (丁). Ding and Ren form one of the five stem combinations (丁壬合)."
+    id: day-master-combines-ren-water
   - q: "What is the difference between Ren and Gui Water?"
     a: "Both are Water. Ren is the Yang form — a river, expansive and restless. Gui is the Yin form — rain, quiet and perceptive. Same element, different style."
+    id: difference-ren-gui-water
 ---
 
 ## 壹|What a Ren Water Day Master describes

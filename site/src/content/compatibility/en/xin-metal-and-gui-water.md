@@ -18,10 +18,13 @@ inShort: "Xin Metal sees Gui Water as Eating God — the quiet craft of letting 
 faq:
   - q: "Is Xin Metal compatible with Gui Water?"
     a: "Not a yes or no. Metal produces Water, so the flow runs from Xin toward Gui, in the same polarity — fine rain from a polished surface. How it feels depends on the rest of both charts."
+    id: xin-metal-compatible-gui-water
   - q: "What does Eating God mean between two people?"
     a: "Eating God (食神) is the element the Day Master produces with the same polarity — even, unforced output. For a jewel, rain is what shows the polish: the beads that form and roll off. Xin gives to Gui without effort or display."
+    id: eating-god-mean-two-people
   - q: "Why does Gui Water see Xin Metal as Indirect Resource?"
     a: "Indirect Resource (偏印) is support from the side, same polarity. Dew does not fall from the sky onto a jewel; it forms on the cool surface. For Gui, Xin is where it gathers — an unusual source, not the accredited one."
+    id: gui-water-see-xin-metal-indirect-resource
 ---
 
 ## 壹|How Xin Metal reads Gui Water — and how Gui Water reads Xin Metal

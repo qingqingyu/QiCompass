@@ -18,10 +18,13 @@ inShort: "Wu Earth sees Xin Metal as Hurting Officer — a jewel it produced tha
 faq:
   - q: "Is Wu Earth compatible with Xin Metal?"
     a: "Not a yes or no. Earth produces Metal, so the flow runs from Wu toward Xin. The mountain is steady and the jewel is exacting; how that feels depends on the strength of each chart and the branches underneath."
+    id: wu-earth-compatible-xin-metal
   - q: "What does Hurting Officer mean between two people?"
     a: "Hurting Officer (伤官) is the element a Day Master produces with opposite polarity — output that comes out sharp. For the mountain, the jewel is a product that catches more attention than the rock it came from, and that is not shy about it."
+    id: hurting-officer-mean-two-people
   - q: "Why does Xin Metal see Wu Earth as Direct Resource?"
     a: "Direct Resource (正印) is the element that feeds the Day Master with opposite polarity — the accredited source. A jewel's provenance is its mountain: Wu is where Xin says it is from, the certificate it points to."
+    id: xin-metal-see-wu-earth-direct-resource
 ---
 
 ## 壹|How Wu Earth reads Xin Metal — and how Xin Metal reads Wu Earth

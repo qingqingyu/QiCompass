@@ -16,10 +16,13 @@ inShort: "Hurting Officer (伤官) is the stem your Day Master produces with the
 faq:
   - q: "Is Hurting Officer bad?"
     a: "No. The name sounds alarming, but 'hurting' refers to its relationship to Direct Officer — the god it controls — not to harming anyone. It describes brilliance with an edge; the whole chart decides where the edge points."
+    id: hurting-officer-bad
   - q: "How do I find my Hurting Officer?"
     a: "Find your Day Master in the table above: the stem beside it is your Hurting Officer. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-hurting-officer
   - q: "What does 伤官见官 actually mean?"
     a: "Literally 'Hurting Officer meets Direct Officer' — sharp, rule-questioning expression colliding with formal structure. Classical texts read the meeting as friction; a fuller reading weighs strength and placement before concluding anything."
+    id: hurting-officer-meets-direct-officer
 ---
 
 ## 壹|What Hurting Officer is

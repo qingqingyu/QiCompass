@@ -18,10 +18,13 @@ inShort: "A lamp and the night rain: Gui Water turns what Ding Fire gives into g
 faq:
   - q: "Is Ding Fire compatible with Gui Water?"
     a: "The two stems clash, and Water controls Fire. In BaZi a clash is a difference of tempo: the lamp flickers and the drizzle keeps one pace. What that feels like day to day comes from the strength and season of both charts."
+    id: ding-fire-compatible-gui-water
   - q: "What does it mean that Gui Water sees Ding Fire as Indirect Wealth?"
     a: "Indirect Wealth (偏财) is wealth held wide — the element the Day Master controls, same polarity. To rain, a lamp is what turns a wet street into something worth looking at: every drop a small light, none of them owned."
+    id: mean-gui-water-sees-ding-fire-indirect-wealth
   - q: "Does a Ding–Gui clash make the pair a poor one?"
     a: "No word that simple fits. The clash describes two rhythms; the charts say how loud they are. A well-wicked lamp shrugs off a drizzle, and a dry-season drizzle is only a few drops. The full pair reading is where that gets weighed."
+    id: ding-gui-clash-make-pair-poor-one
 ---
 
 ## 壹|Lamp in the rain: the two directions

@@ -18,10 +18,13 @@ inShort: "Xin Metal is the needle and Ren Water the river it falls into. Xin rea
 faq:
   - q: "Is Xin Metal compatible with Ren Water?"
     a: "The Day Master relation is generating: Metal feeds Water. Xin reads Ren as Hurting Officer, Ren reads Xin as Direct Resource. There is no stem combination and no clash. How the feeding reads depends on how strong the Xin is and how much Water the Ren already holds."
+    id: xin-metal-compatible-ren-water
   - q: "What does Hurting Officer mean between two people?"
     a: "Hurting Officer (伤官) is output with an edge — the element the Day Master produces, opposite polarity. Between two people it can read as remarks that land, critique that moves things, a sharpness that is glad to find an outlet."
+    id: hurting-officer-mean-two-people
   - q: "Why does Ren Water see Xin Metal as Direct Resource?"
     a: "Direct Resource (正印) is the element that feeds the Day Master, opposite polarity — the accredited source. A river starts in mineral rock; for a Ren person, a Xin beside them is where the clarity comes from."
+    id: ren-water-see-xin-metal-direct-resource
 ---
 
 ## 壹|Needle in the river: the two directions

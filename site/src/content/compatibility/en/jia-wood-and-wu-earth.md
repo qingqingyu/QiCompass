@@ -18,10 +18,13 @@ inShort: "Jia Wood treats Wu Earth as open range rather than fenced ground; Wu E
 faq:
   - q: "Is Jia Wood compatible with Wu Earth?"
     a: "The Day Master layer shows Wood controlling Earth: Jia reads Wu as Indirect Wealth, Wu reads Jia as Seven Killings. There is no stem combination and no clash between them. Whether the control reads as steady or as strain comes from the rest of both charts."
+    id: jia-wood-compatible-wu-earth
   - q: "What does it mean that Wu Earth sees Jia Wood as Seven Killings?"
     a: "Seven Killings (七杀) is control from the same polarity: authority that is felt rather than negotiated. For a Wu Earth person, a Jia Wood beside them is a force that does not ask first — which can read as pressure or as a spur, depending on the Wu chart's own strength."
+    id: mean-wu-earth-sees-jia-wood-seven-killings
   - q: "Jia Wood and Wu Earth have no combination — does that matter?"
     a: "Not on its own. Of the fifty-five Day Master pairs, only some carry a stem combination or a clash; this one carries neither, so the reading leans on the five-phase relation and on the full charts."
+    id: jia-wood-wu-earth-have-combination-matter
 ---
 
 ## 壹|A tree on a mountain: the two directions

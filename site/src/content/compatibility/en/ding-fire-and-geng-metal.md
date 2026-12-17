@@ -18,10 +18,13 @@ inShort: "Ding Fire is the forge flame and Geng Metal the raw ore. Ding sees in 
 faq:
   - q: "Is Ding Fire compatible with Geng Metal?"
     a: "The Day Master layer shows Fire controlling Metal: Ding reads Geng as Direct Wealth, Geng reads Ding as Direct Officer. There is no stem combination and no clash. Whether the shaping reads as craft or as pressure depends on the heat in each full chart."
+    id: ding-fire-compatible-geng-metal
   - q: "Why does Geng Metal see Ding Fire as Direct Officer?"
     a: "Direct Officer (正官) is control with the opposite polarity — the rule that shapes because it is fair. Ore does not mind the forge; without heat it stays a rock. For a Geng person, a Ding beside them is the discipline that gives them an edge."
+    id: geng-metal-see-ding-fire-direct-officer
   - q: "Is Ding Fire too small to work Geng Metal?"
     a: "It depends on fuel. A Ding with Wood feeding it in its own chart is a long, steady heat that can forge hard stock for years; a Ding with little fuel flares and goes out. The month and the rest of the chart say which Ding is in the room."
+    id: ding-fire-small-work-geng-metal
 ---
 
 ## 壹|Flame and ore: the two directions

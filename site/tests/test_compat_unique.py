@@ -32,8 +32,10 @@ def page(slug: str, stem_a: str, stem_b: str, lang: str, body: str,
          title: str = "Fixture pair page for the site checker tests") -> str:
     desc_en = "Fixture pair page used only by the site checker tests to confirm that programmatic pages carry unique body text on every page instead of one shared template."
     desc_hant = "合盤配對夾具頁:只給站點檢查器測試使用,用來確認程序化頁面每一頁都帶有獨有的正文,而不是同一篇模板換個日主名字而已,長度需符合檢查器的規定。"
-    faq_en = 'faq:\n  - q: "Fixture question?"\n    a: "Fixture answer for tests."\n  - q: "Second?"\n    a: "Second answer."\n'
-    faq_hant = 'faq:\n  - q: "夾具問題?"\n    a: "夾具回答。"\n  - q: "第二個?"\n    a: "第二個回答。"\n'
+    faq_en = ('faq:\n  - q: "Fixture question?"\n    a: "Fixture answer for tests."\n    id: fixture-question\n'
+              '  - q: "Second?"\n    a: "Second answer."\n    id: second\n')
+    faq_hant = ('faq:\n  - q: "夾具問題?"\n    a: "夾具回答。"\n    id: fixture-question\n'
+                '  - q: "第二個?"\n    a: "第二個回答。"\n    id: second\n')
     return (
         "---\n"
         f'title: "{title}"\n'

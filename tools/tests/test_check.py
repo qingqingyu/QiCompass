@@ -335,11 +335,21 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site/src/data/reachability.mjs", by_id("site-launch"))
         self.assertIn("site/tests/test_content_future.py", by_id("site-future"))
         # 端到端:只改这几个文件,对应检查被选中
+        self.assertIn("tools/add_faq_ids.py", by_id("site-faq-ids"))
+        self.assertIn("site/tests/test_faq_ids.py", by_id("site-faq-ids"))
+        # faq id 的正则 / 上限 TS 与 Python 各一份,content.config.ts 改了要跑 parity 锁;
+        # 首页 / 排盘器页 / 支持页的问答 id 手写在 .astro 里,改了要跑双胞胎一致用例
+        self.assertIn("site/src/content.config.ts", by_id("site-faq-ids"))
+        self.assertIn("site/src/pages/*.astro", by_id("site-faq-ids"))
         for path, check_id in [
             ("site/tests/test_s06.py", "site-seo-tests"),
             ("site/tests/test_launch.py", "site-launch"),
             ("site/src/data/reachability.mjs", "site-launch"),
             ("site/tests/test_content_future.py", "site-future"),
+            ("tools/add_faq_ids.py", "site-faq-ids"),
+            ("site/tests/test_faq_ids.py", "site-faq-ids"),
+            ("site/src/content.config.ts", "site-faq-ids"),
+            ("site/src/pages/en/index.astro", "site-faq-ids"),
         ]:
             with self.subTest(path=path):
                 self.assertIn(check_id, check_mod.select_check_ids([path], check_mod.CHECKS))

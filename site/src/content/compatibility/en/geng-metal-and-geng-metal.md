@@ -17,10 +17,13 @@ inShort: "Two Geng Metals read each other as Companion: the same hardness, the s
 faq:
   - q: "Can two Geng Metal Day Masters get along?"
     a: "Same-stem pairs share a stance: here, bluntness and a taste for directness. Each reads the other as Companion (比肩). Whether two edges sit well together depends on the Fire and Water in each chart and on the branches below."
+    id: two-geng-metal-day-masters-get-along
   - q: "What is Companion, between two Geng Metals?"
     a: "Companion is the Ten God of same element and same polarity. Between two Gengs it reads as likeness — the same hardness, the same short sentence — and as a quiet contest over who is the tool and who is the stone."
+    id: companion-two-geng-metals
   - q: "Do two Geng Metals dull each other?"
     a: "Only the charts say. Two Gengs with Fire nearby have both been forged and know what heat is for; two with no Fire are strong and unformed. Water sharpens them. A same-stem pair is read by the same method as any other."
+    id: two-geng-metals-dull-each-other
 ---
 
 ## 壹|Two blades, one whetstone: likeness as a relation

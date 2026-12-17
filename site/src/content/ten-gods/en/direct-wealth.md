@@ -16,10 +16,13 @@ inShort: "Direct Wealth (正财) is the wealth stem of opposite polarity — ste
 faq:
   - q: "Does a strong Direct Wealth mean being rich?"
     a: "No — the god describes how wealth relates to you, not how much of it there is. Held, counted and arrived at by the honest road is the reading; the balance depends on strength, placement and the rest of the chart."
+    id: strong-direct-wealth-mean-rich
   - q: "How do I find my Direct Wealth?"
     a: "Find your Day Master in the table above: the stem beside it is your Direct Wealth — the same element your Day Master governs, opposite polarity. Then check which of your eight characters carry it — the free calculator marks every god, hidden ones included."
+    id: find-direct-wealth
   - q: "What is the difference between Direct and Indirect Wealth?"
     a: "Both are the element your Day Master governs. They differ in polarity: Direct Wealth is the opposite polarity and reads as money at rest — the wage, the savings, the held sum; Indirect Wealth shares your polarity and reads as money in motion — many sources, quick turnover."
+    id: difference-direct-indirect-wealth
 ---
 
 ## 壹|What Direct Wealth is

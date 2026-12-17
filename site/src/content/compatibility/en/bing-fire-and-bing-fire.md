@@ -17,10 +17,13 @@ inShort: "Two Bing Fires are Companions: the same open warmth, the same need to 
 faq:
   - q: "Can two Bing Fire Day Masters get along?"
     a: "Same-stem pairs are read like any other. Two Bings share warmth and directness; the friction, when there is any, is over attention — who is being looked at. Each chart's strength sets the tone."
+    id: two-bing-fire-day-masters-get-along
   - q: "What does Companion mean for two Bing Fires?"
     a: "Companion (比肩) is the Ten God of same element and same polarity. Between two Bings it shows up as instant recognition: the same instincts, the same jokes, the same blind spot about taking up space."
+    id: companion-mean-two-bing-fires
   - q: "Is a same-stem pair too alike?"
     a: "Alike is a description, not a verdict. Two Bings may crowd each other for attention or may simply be twice as bright together. The branches and the element balance of both charts say which."
+    id: same-stem-pair-alike
 ---
 
 ## 壹|Two of the same stem: likeness as a relation

@@ -18,10 +18,13 @@ inShort: "Gui Water arrives like night dew — support from an unexpected quarte
 faq:
   - q: "Is Yi Wood compatible with Gui Water?"
     a: "The Day Master relation is generating: Gui Water feeds Yi Wood. Yi reads Gui as Indirect Resource, Gui reads Yi as Eating God. There is no stem combination and no clash. How the feeding lands depends on how much Water and Wood each chart already holds."
+    id: yi-wood-compatible-gui-water
   - q: "What does Indirect Resource mean between two people?"
     a: "Indirect Resource (偏印) is support that comes from the side rather than through the official channel. In a pair, the Gui Water person may turn up with help the Yi Wood person never asked for — a book, a contact, a nudge — at hours nobody scheduled."
+    id: indirect-resource-mean-two-people
   - q: "Does Gui Water overwhelm Yi Wood?"
     a: "Rain helps or hinders by amount. A Yi Wood in a dry season is glad of every drop; the same plant in a sodden month would rather have sun. Only the full chart says which season the Yi is in."
+    id: gui-water-overwhelm-yi-wood
 ---
 
 ## 壹|Dew and blossom: the two directions

@@ -18,10 +18,13 @@ inShort: "Bing Fire sees Gui Water as Direct Officer — a fair limit on a hot d
 faq:
   - q: "Is Bing Fire compatible with Gui Water?"
     a: "The pair has a clear direction rather than an answer: Gui Water controls Bing Fire. A light rain on a hot day is welcome; the same rain on a weak sun is not. Which it resembles is decided by the rest of both charts."
+    id: bing-fire-compatible-gui-water
   - q: "What does Direct Officer mean between two people?"
     a: "Direct Officer (正官) is the element that controls the Day Master with opposite polarity — the fair judge. For Bing Fire, Gui Water is the rain that ends a scorching afternoon: a rule accepted because it brings relief."
+    id: direct-officer-mean-two-people
   - q: "Why does Gui Water see Bing Fire as Direct Wealth?"
     a: "Direct Wealth (正财) is the element the Day Master governs, with opposite polarity — what is held and counted. Rain works on heat; for Gui Water, Bing Fire is the steady thing it acts on and measures itself against."
+    id: gui-water-see-bing-fire-direct-wealth
 ---
 
 ## 壹|How Bing Fire reads Gui Water — and how Gui Water reads Bing Fire

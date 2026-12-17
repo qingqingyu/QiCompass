@@ -18,10 +18,13 @@ inShort: "Jia Wood pours itself into Ding Fire as its own output — Hurting Off
 faq:
   - q: "Is Jia Wood compatible with Ding Fire?"
     a: "Jia and Ding sit in a generating relation: Wood feeds Fire, and neither combination nor clash applies. Jia experiences Ding as output, Ding experiences Jia as supply. How that feels day to day depends on the strength of each chart."
+    id: jia-wood-compatible-ding-fire
   - q: "What does it mean that Ding Fire sees Jia Wood as Direct Resource?"
     a: "Direct Resource is the stem that produces the Day Master, with opposite polarity. For a Ding Fire person, a Jia Wood person reads as steady backing: support that turns up without being asked for."
+    id: mean-ding-fire-sees-jia-wood-direct-resource
   - q: "Does a Jia Wood person lose something next to a Ding Fire person?"
     a: "The Hurting Officer role describes output, not loss. Whether the Jia feels emptied or fulfilled by giving depends on how much Fire the Jia chart already carries, and on what the rest of both charts supply."
+    id: jia-wood-person-lose-something-next-ding-fire
 ---
 
 ## 壹|How Jia Wood reads Ding Fire — and how Ding Fire reads Jia Wood

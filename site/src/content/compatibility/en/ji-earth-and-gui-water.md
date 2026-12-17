@@ -18,10 +18,13 @@ inShort: "To Ji Earth, Gui Water is Indirect Wealth: many small showers, each a 
 faq:
   - q: "Is Ji Earth compatible with Gui Water?"
     a: "The pair carries a controlling relation, Earth controls Water, with no combination or clash. Ji feels enriched; Gui feels absorbed. How that sits depends on the rest of both charts."
+    id: ji-earth-compatible-gui-water
   - q: "Why does Gui Water see Ji Earth as Seven Killings?"
     a: "Seven Killings is the stem that controls the Day Master, with the same polarity. For Gui, Ji is that: soil that soaks up every drop without discussion. It can feel like being swallowed, or like landing somewhere that will use you."
+    id: gui-water-see-ji-earth-seven-killings
   - q: "Is Ji Earth and Gui Water a difficult pair?"
     a: "Not by stem alone. A field needs rain and rain needs a field. The friction, where there is any, is about volume — how much Water the Gui brings and how much the Ji can hold."
+    id: ji-earth-gui-water-difficult-pair
 ---
 
 ## 壹|How Ji Earth reads Gui Water — and how Gui Water reads Ji Earth

@@ -18,10 +18,13 @@ inShort: "Ji Earth sees Geng Metal as Hurting Officer — something it produced 
 faq:
   - q: "Is Ji Earth compatible with Geng Metal?"
     a: "The stems describe a flow, not a verdict. Earth generates Metal: Ji gives and Geng receives. Ji experiences Geng as output with an edge, Geng experiences Ji as the place it was formed. How that feels depends on how much Earth and Metal each chart carries."
+    id: ji-earth-compatible-geng-metal
   - q: "Why does Ji Earth see Geng Metal as Hurting Officer?"
     a: "Hurting Officer (伤官) is the output a Day Master produces with the same polarity. Ji is yin Earth and Geng is yang Metal, so Geng is the output that looks least like its source — blunt where Ji is fine. The name refers to sharpness of expression, not to anyone being harmed."
+    id: ji-earth-see-geng-metal-hurting-officer
   - q: "Do Ji and Geng combine or clash?"
     a: "Neither. Ji and Geng form no stem combination and no stem clash. Their only stem relation is Earth generating Metal, so the branches and other pillars carry the detail."
+    id: ji-geng-combine-clash
 ---
 
 ## 壹|The field gives, the ore is fed: two directions

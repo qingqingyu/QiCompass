@@ -495,6 +495,12 @@ def run_site_compat_data() -> Result:
     return run_cmd([sys.executable, "tools/export_site_programmatic.py", "--check"])
 
 
+def run_site_faq_ids() -> Result:
+    # faq 固定 id(TASK-39.1):checker 规则 2b 的负向夹具 + 生成脚本的幂等 / 报错用例
+    # (纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_faq_ids.py"])
+
+
 def run_site_seo_tests() -> Result:
     # test_s06.py 在 dist 不存在时打印 SKIP 后以 0 退出(它也会被单独调用,该行为保留);
     # 这里什么都没跑,不能算通过
@@ -721,6 +727,13 @@ CHECKS: tuple[Check, ...] = (
     Check("site-future", ("site/src/content/**", "tools/check_site_content.py",
                           "site/tests/test_content_future.py"),
           source="官网内容(规划路由)"),
+    Check("site-faq-ids", ("tools/add_faq_ids.py", "site/tests/test_faq_ids.py",
+                           "tools/check_site_content.py",
+                           # faq id 的正则 / 上限在 content.config.ts / checker / 生成脚本各有一份,
+                           # test_faq_ids.py 锁三份相等 + 页面代码里手写 id 的双胞胎一致
+                           # (首页 / 排盘器页 / 支持页的 faq 数组写在 .astro 里)
+                           "site/src/content.config.ts", "site/src/pages/*.astro"),
+          source="官网内容(faq 固定 id:规则 2b 负向夹具 + 生成脚本 + TS/Python 口径锁)"),
     Check("site-compat-unique", (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
         "site/tests/test_compat_unique.py",
@@ -795,6 +808,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-build": lambda: run_site_build(),
         "site-launch": lambda: run_site_launch(),
         "site-future": lambda: run_site_future(),
+        "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
         "site-compat-data": lambda: run_site_compat_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),

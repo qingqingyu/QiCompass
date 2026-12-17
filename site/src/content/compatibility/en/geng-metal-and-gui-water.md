@@ -18,10 +18,13 @@ inShort: "Geng Metal gives Gui Water its Hurting Officer — brilliance that run
 faq:
   - q: "How do Geng Metal and Gui Water read each other?"
     a: "Geng Metal sees Gui Water as Hurting Officer: the sharp, quick output that runs off a blade. Gui Water sees Geng Metal as Direct Resource: solid, dependable support. Metal produces Water, and the stems neither combine nor clash."
+    id: geng-metal-gui-water-read-each-other
   - q: "Why is Gui Water a Hurting Officer for Geng Metal?"
     a: "Hurting Officer is the element a Day Master produces with opposite polarity — yang producing yin. Geng is raw strength; Gui is what that strength looks like when it turns into words, judgement or wit. Between two people, Geng shines by way of Gui."
+    id: gui-water-hurting-officer-geng-metal
   - q: "Does a small amount of Water matter for a Metal Day Master?"
     a: "It can matter a great deal. Gui Water is rain and dew rather than a river: quiet, but it reaches the places big water cannot. A Geng that wants softening may find a little Gui is enough; a Geng that wants to stay hard finds the same amount a slow dissolving."
+    id: small-amount-water-matter-metal-day-master
 ---
 
 ## 壹|Blade and dew: brilliance one way, nourishment the other

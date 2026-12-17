@@ -18,10 +18,13 @@ inShort: "Jia Wood reads Ji Earth as Direct Wealth — something to shape and ke
 faq:
   - q: "Is Jia Wood compatible with Ji Earth?"
     a: "The pair has a clear shape rather than a yes or no answer. Jia Wood and Ji Earth are one of the five stem combinations, and Wood controls Earth. Whether that reads as steady or as pressure depends on the rest of both charts."
+    id: jia-wood-compatible-ji-earth
   - q: "What does the Jia–Ji combination mean?"
     a: "Classical texts list Jia and Ji as one of the five stem combinations: an affinity that ties the two together. Affinity comes with pull in both directions — it can hold a pair close, and it can make each feel the other's weight."
+    id: jia-ji-combination-mean
   - q: "Where do I see the full reading for this pair?"
     a: "In the KnowFate app's compatibility reading, which compares both complete charts: element balance, zodiac branches and a three-year cycle on top of the Day Master relation. No score is given."
+    id: see-full-reading-pair
 ---
 
 ## 壹|How Jia Wood reads Ji Earth — and how Ji Earth reads Jia Wood

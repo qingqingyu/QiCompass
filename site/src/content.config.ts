@@ -18,6 +18,13 @@ const elementKeys = Object.keys(terms.groups.fiveElements) as [string, ...string
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式 YYYY-MM-DD');
 const isoMoment = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, '时刻格式 YYYY-MM-DDTHH:mm(北京时间)');
 const urlSlug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug 格式:小写字母数字加连字符');
+// FAQ 条目固定 id(TASK-39.1):页内锚点 `faq-{id}`(FaqList / FaqBlock / 首页)与 FAQPage
+// 结构化数据的 Question.url 都靠它,外部链接与 AI 引用一旦出现就永不改(规则见
+// CONTENT_GUIDE.md)。格式同 slug,≤48 字符;渲染时带 faq- 前缀,与章节锚点(不得以
+// faq- 开头)、答案框 in-short 互不冲突,生成时不必避让。生成:python3 tools/add_faq_ids.py
+const faqId = z.string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'faq id 格式:小写字母数字加连字符')
+  .max(48, 'faq id ≤48 字符');
 
 // 双语腿 entry id(S07 批次一实测修):astro glob loader 的默认 id 优先取
 // frontmatter slug(generateIdDefault),而双腿 slug 天然同名(jia-wood 的
@@ -48,8 +55,9 @@ const base = z.object({
   updated: dateStr,
   /** 发布开关;true 必须有 reviewedBy(人工过目) */
   published: z.boolean().default(false),
-  /** FAQ 2–4 条,与 FAQPage JSON-LD 一一对应(S03 模板落) */
-  faq: z.array(z.object({ q: z.string().min(1), a: z.string().min(1) })).min(2).max(4),
+  /** FAQ 2–4 条,与 FAQPage JSON-LD 一一对应(S03 模板落);每条带固定 id(锚点 faq-{id},
+   *  TASK-39.1),同页唯一(refineBase);en / zh-hant 双胞胎页按位置同 id(tools/check_site_content.py) */
+  faq: z.array(z.object({ q: z.string().min(1), a: z.string().min(1), id: faqId })).min(2).max(4),
   /** 人工过目记录;published: true 时非空(refineBase 强制) */
   reviewedBy: z
     .object({ date: dateStr, reviewer: z.string().min(1) })
@@ -89,6 +97,11 @@ function refineBase(data, ctx) {
     }
   } else if (data.inShort.trim().split(/\s+/).length > 60) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['inShort'], message: 'inShort 英文 ≤60 词(答案框定义句)' });
+  }
+  // faq id 同页唯一(锚点 faq-{id} 是页内 DOM id,重复 = 浏览器只滚到第一条)
+  const dup = data.faq.find((f, i) => data.faq.findIndex((g) => g.id === f.id) !== i);
+  if (dup) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['faq'], message: `faq id "${dup.id}" 同页重复` });
   }
 }
 

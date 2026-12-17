@@ -18,10 +18,13 @@ inShort: "Geng Metal and Xin Metal each see the other as Rob Wealth — the near
 faq:
   - q: "Is Geng Metal compatible with Xin Metal?"
     a: "Same element, opposite polarity: each reads the other as Rob Wealth. That describes likeness with a rivalry in it. How comfortable it is depends on each chart's strength, season and branches."
+    id: geng-metal-compatible-xin-metal
   - q: "What does Rob Wealth mean between two people?"
     a: "Rob Wealth (劫财) is the peer with the polarity flipped — the cousin who races you to the same prize, affectionate and keeping score. Two Metals meet as near-twins who want the same things and go about them differently."
+    id: rob-wealth-mean-two-people
   - q: "Geng and Xin share an element — what sets the pair apart?"
     a: "They share an element and nothing else. Geng is raw ore, blunt and direct; Xin is a jewel, refined and exacting. The Day Master layer is flat; everything that makes the pair distinct sits in the rest of both charts."
+    id: geng-xin-share-element-sets-pair-apart
 ---
 
 ## 壹|How Geng Metal reads Xin Metal — and how Xin Metal reads Geng Metal

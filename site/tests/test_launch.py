@@ -62,8 +62,10 @@ reviewedBy:
 faq:
   - q: "Why does this page exist?"
     a: "It backs the draft dead-link flip test for the content checker."
+    id: page-exist
   - q: "Is it shipped to the site?"
     a: "No. It lives only under site/tests/fixtures and stays a draft."
+    id: shipped-site
 ---
 
 {DRAFT_C_BODY}"""
@@ -87,8 +89,10 @@ inShort: "Wood is the element of growth: initiative, development, outward moveme
 faq:
   - q: "What does Wood mean in BaZi?"
     a: "It is the phase of growth and outward movement — initiative and development."
+    id: wood-mean-bazi
   - q: "Is a strong Wood element good?"
     a: "Strength is not a verdict. The chart is read as a balance, not a score."
+    id: strong-wood-element-good
 ---
 
 ## 壹|Fixture body

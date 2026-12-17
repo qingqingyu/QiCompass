@@ -12,8 +12,10 @@ reviewedBy:
 faq:
   - q: "什麼是日主?"
     a: "日柱的天干,命盤裡其他七個字都以它為參照。"
+    id: day-master
   - q: "這是宿命論嗎?"
     a: "不是。它描述命局傾向,供自我認識參考。"
+    id: describe-fate
 stem: 甲
 element: 木
 polarity: yang
