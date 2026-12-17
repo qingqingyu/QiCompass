@@ -1,6 +1,9 @@
-// 渐进增强(全部可关):内容在静态 HTML 里,这里只做 header 滚动线 / 移动菜单 / 滚动揭示 / 落印。
+// 渐进增强(全部可关):内容在静态 HTML 里,这里只做 header 滚动线 / 移动菜单 / 滚动揭示 / 落印 /
+// 目录 scrollspy / 问答锚点展开与地址栏同步 / 术语释义卡 / 转化事件 / 移动端吸底条。
 // `.js` 类由 BaseHead 里的 inline 一行尽早加上,保证 reveal 初始隐藏不会闪烁。
 // 无 JS 时:菜单按钮不可用(移动端导航待后续 slice 增强)、内容全部可见。
+
+import { FAQ_ANCHOR_PREFIX } from "../lib/faq-anchor.mjs";
 
 (function () {
   "use strict";
@@ -98,6 +101,45 @@
     window.addEventListener("scroll", onTocScroll, { passive: true });
     onTocScroll();
   }
+
+  /* ---- FAQ anchors (TASK-39): open the targeted <details>, keep the address bar in sync ----
+     页面加载 / hashchange 时,地址里的锚点指向某个 <details>(或其内部元素)→ 展开并滚到
+     可见位置。滚动自己来而不全靠浏览器原生行为:目标是内部元素时原生滚动发生在展开之前
+     (当时没有盒子);页面刚载入、原生平滑滚动还在进行时又改锚点,Chromium 会略过这次
+     滚动(2026-12-17 实测)。已在位时 scrollIntoView 不动页面(html 有 scroll-padding-top,
+     不会被吸顶页头盖住);系统开「减少动态效果」时瞬时滚动。
+     用户点开某条问答 → replaceState 把地址栏改成 #faq-{id}:页面不跳动、不新增历史记录,
+     复制地址栏就能分享这条问答;收起时不改地址。
+     无 JS 时浏览器照常滚到该问答(保持折叠),是可接受的退化。 */
+  const instantScroll = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function openFaqFromHash(): void {
+    if (window.location.hash.length < 2) return;
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (!target) return;
+    const details = target instanceof HTMLDetailsElement
+      ? target
+      : target.closest<HTMLDetailsElement>("details");
+    if (!details) return;
+    details.open = true; // 已展开时再赋 true 不触发 toggle
+    details.scrollIntoView({ block: "start", behavior: instantScroll ? "auto" : "smooth" });
+  }
+  window.addEventListener("hashchange", openFaqFromHash);
+  openFaqFromHash();
+  // 前缀取 faq-anchor.mjs 的常量(锚点 id 的唯一实现),渲染处改前缀时这里跟着走,
+  // 不会悄悄对不上而让地址栏同步静默失效
+  document.querySelectorAll<HTMLDetailsElement>(`details[id^='${FAQ_ANCHOR_PREFIX}']`).forEach((d) => {
+    // toggle 不冒泡,逐个挂;只认带 faq- 锚点的问答(组件演示页的 <details> 不算)。
+    // 解析器给 <details open>(首页默认展开的第一条)置属性时同样会排一个 toggle:通常在
+    // 本脚本执行前就已派发,但先后由任务队列决定、规范不保证——落在之后的话,首页无锚点
+    // 打开也会被「同步」出 #faq-…。所以只认相对初始状态的真变化。
+    let wasOpen = d.open;
+    d.addEventListener("toggle", function () {
+      const isOpen = d.open;
+      const changed = isOpen !== wasOpen;
+      wasOpen = isOpen;
+      if (isOpen && changed) window.history.replaceState(null, "", "#" + d.id);
+    });
+  });
 
   /* ---- glossary term popovers, hover devices only (S03) ----
      无 JS 时 .term 仍是真实链接(有 href)或纯下划线词(无 href),正确退化。 */
