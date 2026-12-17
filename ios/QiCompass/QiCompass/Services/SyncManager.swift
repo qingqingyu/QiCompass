@@ -36,6 +36,10 @@ final class SyncManager {
     private let apiClient: APIClient
     private let auth: any SyncAuthentication
     private let modelContext: ModelContext
+    /// 当前账号(已登录 = `UserIdentity.currentUserId`,即后端 user id;只在
+    /// `auth.isLoggedIn` 时读取)。TASK-40.2:待上报替换按账号隔离,补报只报
+    /// 属于当前账号的项。闭包注入,测试替身拨账号(Keychain 单测构造不出来)。
+    private let currentAccountId: () -> String?
 
     /// 「替换本机命盘」例程(TASK-32.7):补时辰 / 改出生信息换盘时调用;pull 拉到
     /// 云端替换记录时也在本机执行同一步(不再上报)。
@@ -47,11 +51,13 @@ final class SyncManager {
         apiClient: APIClient,
         auth: any SyncAuthentication,
         modelContext: ModelContext,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        currentAccountId: @escaping () -> String? = { UserIdentity.currentUserId }
     ) {
         self.apiClient = apiClient
         self.auth = auth
         self.modelContext = modelContext
+        self.currentAccountId = currentAccountId
         // 同一个 ModelContext 建四个 store 封装(与 AppEnvironment 的装配同款:
         // store 只是 context 的薄封装,共享 context 即共享同一份持久化)
         self.chartReplacement = ChartReplacementService(
@@ -81,7 +87,11 @@ final class SyncManager {
     /// `Task { await ... }` 放后台跑。
     func reportReplacement(oldHash: String, newHash: String) async {
         do {
-            try outbox.enqueue(oldHash: oldHash, newHash: newHash)
+            // 入队时记下账号(TASK-40.2):已登录记当前账号,未登录记 nil
+            // (报给下一个登录的账号)
+            try outbox.enqueue(
+                oldHash: oldHash, newHash: newHash,
+                accountId: auth.isLoggedIn ? currentAccountId() : nil)
         } catch {
             AppLogger.persistence.error(
                 "sync.replace.enqueue_failed oldHash=\(oldHash.prefix(8), privacy: .public) newHash=\(newHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
@@ -113,7 +123,7 @@ final class SyncManager {
     }
 
     /// 在飞的补报(pull / push / reportReplacement 可能并发进入)。同一时刻只跑一个
-    /// `drainOutbox`:两个 drain 并发会各自读到同一条队首、都上报成功后各移除一次队首,
+    /// `drainOutbox`:两个 drain 并发会各自读到同一条待报项、都上报成功后各移除一次,
     /// **第二条没发就被移除**(旧盘永远留在云端)。后到的不跳过而是**等它跑完**——drain
     /// 每轮重读队列,后到者入队的替换会被它一并报上去;跳过的话 `reportReplacement` 会在
     /// 自己那条还没报出去时就当补报完了(它据此决定要不要补传「改回原盘」的新盘)。
@@ -121,9 +131,11 @@ final class SyncManager {
     /// 一个已经跑完、却没带上它那条的 drain。
     private var inFlightFlush: Task<Void, Never>?
 
-    /// 补报待上报的替换(先入先出;遇失败停下,余下的保持原序等下次)。
-    /// 先入先出是必须的:先 X→Y 后 Y→Z 才折得出 X→Z;倒序补报会让服务端把
-    /// Y→Z 当「改回来」删掉。返回 = 队列已清空,或在某一条上失败停下。
+    /// 补报待上报的替换(只报属于当前账号的项,保持它们在队列里的原顺序;
+    /// 遇失败停下,余下的保持原序等下次)。
+    /// 顺序是必须的:先 X→Y 后 Y→Z 才折得出 X→Z;倒序补报会让服务端把
+    /// Y→Z 当「改回来」删掉。返回 = 队列已清空(或只剩别的账号的项),
+    /// 或在某一条上失败停下。
     func flushPending() async {
         if let running = inFlightFlush {
             AppLogger.app.info("sync.replace.flush.wait reason=already_flushing")
@@ -141,11 +153,18 @@ final class SyncManager {
     private func drainOutbox() async {
         defer { inFlightFlush = nil }
         while true {
-            // 每轮重读队首:队列可能在上一次上报期间被追加
-            let first: ChartReplacementOutbox.Pending
+            // 未登录不补报(现有行为;账号也无法确定,连 nil 项都不报)
+            guard auth.isLoggedIn else { return }
+            // 每轮重读:队列可能在上一次上报期间被追加。只挑属于当前账号的项
+            // (accountId == 当前账号),以及未登录时入队的 nil 项——它们报给
+            // 「下一个登录的账号」,即当前这个。其他账号的项保持原位
+            let item: ChartReplacementOutbox.Pending
             do {
-                guard let head = try outbox.pending().first else { return }
-                first = head
+                let account = currentAccountId()
+                guard let next = try outbox.pending().first(where: {
+                    $0.accountId == nil || $0.accountId == account
+                }) else { return }
+                item = next
             } catch {
                 AppLogger.persistence.error(
                     "sync.replace.outbox_read_failed error=\(String(describing: error), privacy: .public)"
@@ -154,25 +173,26 @@ final class SyncManager {
             }
             do {
                 _ = try await apiClient.syncReplace(
-                    request: SyncReplaceRequest(oldHash: first.oldHash, newHash: first.newHash))
+                    request: SyncReplaceRequest(oldHash: item.oldHash, newHash: item.newHash))
             } catch {
                 AppLogger.app.error(
-                    "sync.replace.failed oldHash=\(first.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 留在待上报队列,下次 pull / push 前补报"
+                    "sync.replace.failed oldHash=\(item.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 留在待上报队列,下次 pull / push 前补报"
                 )
                 return
             }
-            // 上报已成功;移除队首失败(存储故障)时这一条留在队列,下次重发——
+            // 上报已成功;按值移除(TASK-40.2:队列里混着其他账号的项,不能按位
+            // 删队首)。移除失败(存储故障)时这一条留在队列,下次重发——
             // 服务端对同一请求幂等
             do {
-                try outbox.removeFirst()
+                try outbox.remove(item)
             } catch {
                 AppLogger.persistence.error(
-                    "sync.replace.outbox_remove_failed oldHash=\(first.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 服务端已记下这一条,本机队列未清,下次重发"
+                    "sync.replace.outbox_remove_failed oldHash=\(item.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 服务端已记下这一条,本机队列未清,下次重发"
                 )
                 return
             }
             AppLogger.app.info(
-                "sync.replace.ok oldHash=\(first.oldHash.prefix(8), privacy: .public) newHash=\(first.newHash.prefix(8), privacy: .public)"
+                "sync.replace.ok oldHash=\(item.oldHash.prefix(8), privacy: .public) newHash=\(item.newHash.prefix(8), privacy: .public)"
             )
         }
     }

@@ -1186,6 +1186,18 @@ struct ProfileView: View {
             )
         }
         env.accountManager.signOut()
+        // TASK-40.2:删号后清掉该账号在待上报队列里的替换记录(nil 项保留——
+        // 未登录时入队的替换与账号无关,报给下一个登录的账号)。失败只记日志,
+        // 不做补偿标记:云端账号已删,残留项只是本机 UserDefaults 里几条永远
+        // 报不出去的 JSON,不会报错账号也不构成资损(对比上面的 entitlement
+        // 清理要打 pending 标记,是因为 entitlement 关联真金白银)
+        do {
+            try ChartReplacementOutbox().removeAll(accountId: userId)
+        } catch {
+            AppLogger.persistence.error(
+                "op=profile.deleteAccount.outbox_clean_failed userId=\(userId.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+        }
         Analytics.accountDeleted()
 
         // 4. 成功提示(一帧延迟,对齐 resetError 的 iOS 17 alert workaround;

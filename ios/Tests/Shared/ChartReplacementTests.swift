@@ -157,12 +157,17 @@ final class ChartReplacementTests: XCTestCase {
     // MARK: - 云端上报 / 待上报队列
 
     private func makeSyncManager(
-        loggedIn: Bool, client: SyncRecordingAPIClient
+        loggedIn: Bool, client: SyncRecordingAPIClient, account: String? = nil,
+        defaults shared: UserDefaults? = nil
     ) -> (SyncManager, UserDefaults) {
-        let defaults = TestCharts.isolatedDefaults()
+        // 多账号用例传同一个 suite:两个 manager 共享同一份队列,才能模拟「换账号」
+        let defaults = shared ?? TestCharts.isolatedDefaults()
         let manager = SyncManager(
             apiClient: client, auth: SyncAuthStub(isLoggedIn: loggedIn),
-            modelContext: context, defaults: defaults)
+            modelContext: context, defaults: defaults,
+            // 账号由测试拨(Keychain 单测构造不出来);闭包模拟「已登录时的
+            // UserIdentity.currentUserId」
+            currentAccountId: { account })
         return (manager, defaults)
     }
 
@@ -236,12 +241,15 @@ final class ChartReplacementTests: XCTestCase {
         let defaults = TestCharts.isolatedDefaults()
         let manager = SyncManager(
             apiClient: client, auth: SyncAuthStub(isLoggedIn: true),
-            modelContext: context, defaults: defaults)
+            modelContext: context, defaults: defaults,
+            // 拨账号为 nil(替代身):本用例只关心队列语义,与账号隔离正交
+            currentAccountId: { nil })
 
         await manager.reportReplacement(oldHash: old, newHash: newer)
 
         let pending = try ChartReplacementOutbox(defaults: defaults).pending()
-        XCTAssertEqual(pending, [.init(oldHash: old, newHash: newer)], "失败留在待上报队列")
+        XCTAssertEqual(pending, [.init(oldHash: old, newHash: newer, accountId: nil)],
+                       "失败留在待上报队列")
 
         await client.setReplaceError(nil)
         await manager.flushPending()
@@ -494,8 +502,10 @@ final class ChartReplacementTests: XCTestCase {
         try outbox.enqueue(oldHash: old, newHash: newer)
         try outbox.enqueue(oldHash: old, newHash: newer)
         XCTAssertEqual(try outbox.pending(), [.init(oldHash: old, newHash: newer)])
-        try outbox.removeFirst()
+        try outbox.remove(.init(oldHash: old, newHash: newer))
         XCTAssertTrue(try outbox.pending().isEmpty)
+        // 要移除的项不在队列里 → 显式抛错(漏删会重复上报、队列永不清空)
+        XCTAssertThrowsError(try outbox.remove(.init(oldHash: other, newHash: old)))
 
         // 「重置命盘」整队清空:不留一条对应用户已抹掉的换盘;坏数据也照常清掉
         try outbox.enqueue(oldHash: old, newHash: newer)
@@ -577,6 +587,130 @@ final class ChartReplacementTests: XCTestCase {
         let due = scheduler.nextRetryAt(.deepModule)
         XCTAssertNotNil(due)
         XCTAssertLessThan(abs(due!.timeIntervalSinceNow - 3), 1.5)
+    }
+
+    // MARK: - 待上报队列按账号隔离(TASK-40.2)
+
+    func testReplacementEnqueuedUnderAccountAIsNotReportedToAccountB() async throws {
+        // A 登录时入队(网络失败留在队列)→ 换 B 登录:补报只报属于当前账号的项,
+        // A 的项留在原位,不把 A 的替换写进 B 的云端
+        let client = SyncRecordingAPIClient()
+        let defaults = TestCharts.isolatedDefaults()
+        await client.setReplaceError(APIError.networkError(URLError(.notConnectedToInternet)))
+        let asA = makeSyncManager(loggedIn: true, client: client, account: "A",
+                                  defaults: defaults)
+        await asA.0.reportReplacement(oldHash: old, newHash: newer)
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: "A")],
+                       "入队记下当时的账号 A(补报失败留在队列)")
+
+        // 切到 B,push / pull 都不碰 A 的项(共享同一份队列)
+        let asB = makeSyncManager(loggedIn: true, client: client, account: "B",
+                                  defaults: defaults)
+        await asB.0.push()
+        await asB.0.pull()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 0),
+                               .replace(oldHash: old, newHash: newer),
+                               .push(charts: 0), .pull],
+                       "A 那次上传 + 一次失败的 replace(替身在 throw 前录事件);B 的 push / pull 不再补报")
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: "A")],
+                       "A 的项留在队列原位")
+    }
+
+    func testReplacementQueuedWhileSignedOutIsReportedToTheNextSignedInAccount() async throws {
+        // 未登录入队(accountId = nil)→ 谁登录就报给谁
+        let defaults = TestCharts.isolatedDefaults()
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        let client = SyncRecordingAPIClient()
+        let asB = makeSyncManager(loggedIn: true, client: client, account: "B",
+                                  defaults: defaults)
+        await asB.0.flushPending()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.replace(oldHash: old, newHash: newer)],
+                       "nil 项报给下一个登录的账号")
+        XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty,
+                      "nil 项上报成功后删除,不需要先改写成当前账号")
+    }
+
+    func testDrainReportsOnlyCurrentAccountsItemsInQueueOrderAndKeepsOthersInPlace() async throws {
+        // 队列 [A1, B1, A2],当前 A:按 A1、A2 的顺序上报,B1 留在原位
+        let client = SyncRecordingAPIClient()
+        let defaults = TestCharts.isolatedDefaults()
+        let outbox = ChartReplacementOutbox(defaults: defaults)
+        let a1 = ChartReplacementOutbox.Pending(oldHash: "a1old", newHash: "a1new", accountId: "A")
+        let b1 = ChartReplacementOutbox.Pending(oldHash: "b1old", newHash: "b1new", accountId: "B")
+        let a2 = ChartReplacementOutbox.Pending(oldHash: "a2old", newHash: "a2new", accountId: "A")
+        try outbox.enqueue(oldHash: a1.oldHash, newHash: a1.newHash, accountId: "A")
+        try outbox.enqueue(oldHash: b1.oldHash, newHash: b1.newHash, accountId: "B")
+        try outbox.enqueue(oldHash: a2.oldHash, newHash: a2.newHash, accountId: "A")
+
+        let asA = SyncManager(
+            apiClient: client, auth: SyncAuthStub(isLoggedIn: true),
+            modelContext: context, defaults: defaults, currentAccountId: { "A" })
+        await asA.flushPending()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.replace(oldHash: "a1old", newHash: "a1new"),
+                               .replace(oldHash: "a2old", newHash: "a2new")],
+                       "只报 A 的项,保持队列原顺序")
+        XCTAssertEqual(try outbox.pending(), [b1], "B 的项留在原位")
+    }
+
+    func testLegacyOutboxDataWithoutAccountIdDecodesAsNil() async throws {
+        // 旧格式(Pending 无 accountId 字段)能解码,视为 nil——App 未上线,
+        // 只是保护开发机上的旧队列不被解码失败清掉
+        let defaults = TestCharts.isolatedDefaults()
+        let legacyJSON = """
+        [{"oldHash":"\(old)","newHash":"\(newer)"}]
+        """
+        defaults.set(Data(legacyJSON.utf8), forKey: ChartReplacementOutbox.defaultsKey)
+        let outbox = ChartReplacementOutbox(defaults: defaults)
+        XCTAssertEqual(try outbox.pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: nil)])
+
+        // nil 项照常补报
+        let client = SyncRecordingAPIClient()
+        let manager = SyncManager(
+            apiClient: client, auth: SyncAuthStub(isLoggedIn: true),
+            modelContext: context, defaults: defaults, currentAccountId: { "A" })
+        await manager.flushPending()
+        let events = await client.events
+        XCTAssertEqual(events, [.replace(oldHash: old, newHash: newer)])
+        XCTAssertTrue(try outbox.pending().isEmpty)
+    }
+
+    func testRemoveAllForAccountKeepsNilItems() throws {
+        // 删号:该账号的项删除,nil 项(未登录入队)保留
+        let defaults = TestCharts.isolatedDefaults()
+        let outbox = ChartReplacementOutbox(defaults: defaults)
+        try outbox.enqueue(oldHash: "a_old", newHash: "a_new", accountId: "A")
+        try outbox.enqueue(oldHash: old, newHash: newer, accountId: nil)
+        try outbox.enqueue(oldHash: "a2_old", newHash: "a2_new", accountId: "A")
+        try outbox.enqueue(oldHash: "b_old", newHash: "b_new", accountId: "B")
+
+        try outbox.removeAll(accountId: "A")
+
+        XCTAssertEqual(try outbox.pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: nil),
+                        .init(oldHash: "b_old", newHash: "b_new", accountId: "B")],
+                       "A 的两条删除,nil 项与别的账号的项保留")
+    }
+
+    func testEnqueueDeduplicatesOnAllThreeFields() throws {
+        let defaults = TestCharts.isolatedDefaults()
+        let outbox = ChartReplacementOutbox(defaults: defaults)
+        try outbox.enqueue(oldHash: old, newHash: newer, accountId: "A")
+        try outbox.enqueue(oldHash: old, newHash: newer, accountId: "A")
+        XCTAssertEqual(try outbox.pending().count, 1, "同一账号同一对不重复")
+        try outbox.enqueue(oldHash: old, newHash: newer, accountId: "B")
+        try outbox.enqueue(oldHash: old, newHash: newer, accountId: nil)
+        XCTAssertEqual(try outbox.pending().count, 3,
+                       "同设备换账号后,同一对替换在不同账号 / 未登录下各算一条")
     }
 
     func testLiveClientMapsRateLimitedWithRetryAfterHeader() {

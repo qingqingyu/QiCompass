@@ -10,6 +10,16 @@ struct ChartReplacementOutbox: Equatable {
     struct Pending: Codable, Equatable {
         let oldHash: String
         let newHash: String
+        /// 入队时已登录的账号(`UserIdentity.currentUserId`;nil = 未登录时入队,
+        /// 报给下一个登录的账号)。TASK-40.2 账号隔离:补报只报给同一账号,
+        /// 不再把 A 账号的替换写进 B 账号的云端。旧数据(无此字段)解码为 nil。
+        let accountId: String?
+
+        init(oldHash: String, newHash: String, accountId: String? = nil) {
+            self.oldHash = oldHash
+            self.newHash = newHash
+            self.accountId = accountId
+        }
     }
 
     static let defaultsKey = "sync.pendingChartReplacements"
@@ -40,20 +50,38 @@ struct ChartReplacementOutbox: Equatable {
         }
     }
 
-    /// 追加一条(同一对已在队列里则不重复)。
-    func enqueue(oldHash: String, newHash: String) throws {
+    /// 追加一条(同一对已在队列里则不重复;去重按 oldHash + newHash + accountId
+    /// 三个字段——同设备换账号后,同一对替换在两个账号下各算一条)。
+    func enqueue(oldHash: String, newHash: String, accountId: String? = nil) throws {
         var items = try pending()
-        let item = Pending(oldHash: oldHash, newHash: newHash)
+        let item = Pending(oldHash: oldHash, newHash: newHash, accountId: accountId)
         guard !items.contains(item) else { return }
         items.append(item)
         try save(items)
     }
 
-    /// 移除队首(补报成功后调用;只认队首——顺序上报,链条才折得对)。
-    func removeFirst() throws {
+    /// 移除第一个相等的元素(补报成功后按值调用;队列里混着其他账号的项,
+    /// 不能再按位删队首——TASK-40.2)。找不到相等的元素算编程错误,显式抛错
+    /// (要删的这条上报已成功,漏删会导致重复上报;服务端幂等,但队列永不清空)。
+    func remove(_ item: Pending) throws {
         var items = try pending()
-        guard !items.isEmpty else { return }
-        items.removeFirst()
+        guard let index = items.firstIndex(of: item) else {
+            throw ChartReplacementOutboxError.corrupted(
+                NSError(
+                    domain: String(describing: ChartReplacementOutbox.self),
+                    code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: "待上报队列里找不到要移除的替换记录"]
+                ))
+        }
+        items.remove(at: index)
+        try save(items)
+    }
+
+    /// 删号后清掉该账号的项,`accountId == nil` 的项保留(未登录时入队的替换
+    /// 与账号无关,报给下一个登录的账号——TASK-40.2)。
+    func removeAll(accountId: String) throws {
+        var items = try pending()
+        items.removeAll { $0.accountId == accountId }
         try save(items)
     }
 
