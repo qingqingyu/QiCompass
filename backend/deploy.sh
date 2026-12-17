@@ -156,10 +156,12 @@ check_env() (
   need() { [[ -n "${!1:-}" ]] || missing+=("$1"); }
   for k in JWT_SECRET_KEY APP_STORE_BUNDLE_ID APP_STORE_KEY_ID APP_STORE_ISSUER_ID \
            APP_STORE_PRIVATE_KEY APP_STORE_APP_APPLE_ID APPLE_AUTH_TEAM_ID APPLE_AUTH_KEY_ID \
-           APPLE_AUTH_PRIVATE_KEY GOOGLE_SIGN_IN_CLIENT_ID IMAGE_API_BASE_URL IMAGE_API_KEY \
+           APPLE_AUTH_PRIVATE_KEY IMAGE_API_BASE_URL IMAGE_API_KEY \
            QICOMPASS_LLM_HEALTH_TOKEN; do
     need "$k"
   done
+  # GOOGLE_SIGN_IN_CLIENT_ID 不在必填清单:Google 登录 UI 2026-09-27 起已整体移除
+  # (休眠链路,App 内无入口),后端 Google exchange 不会被触发
   case "${AI_PROVIDER:-}" in
     anthropic) need ANTHROPIC_API_KEY ;;
     openai) need OPENAI_API_KEY ;;
