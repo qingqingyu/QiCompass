@@ -50,3 +50,15 @@
 | `L3-jade-ink.png` | 白玉凸起 + 凹池盛墨 | 60px 清楚,40px 可辨;玉纹在小尺寸成为噪点 |
 
 待定:选定后需缩边(主体约 62%,避开 iOS 圆角裁切)、统一到 1024×1024、校色;3D / 材质质感需用户批准 `DESIGN.md`「纯色 only」的图标例外。
+
+## 2026-12-17 定稿:「混沌与清晰」(无字),已替换 AppIcon
+
+`chaos-clarity/` 为定稿事实源,**`AppIcon-1024.png` 已替换**(与 `chaos-clarity/icon-1024.png` 逐字节相同,1024×1024 RGB 无 alpha)。
+
+- 构图:暖灰纸底 `#E6E3DC`;上半为颗粒墨雾(混沌),下半为锐边实心墨半圆(清晰),同一圆心、同一半径;墨为暖焦墨 `#1C1912`。喻「观命 = 拨云见日」。无字、无朱红
+- 生成:`node docs/design-ref/app-icon-guan/chaos-clarity/render.js`(Playwright 渲染 `icon.html` 里的 canvas,无新依赖)。全部参数在 `icon.html` 的 `P` 对象里;随机数为种子固定的 mulberry32,两次渲染 sha1 一致
+- 来历:用户提供四张参考图 → 按原图色调去字重做(O1–O4)→ 用户选 O2「Confusion / Clarity」→ 因 O2 由他人作品改图而来,不能直接当图标,改为程序重绘原创版 V1–V6 → 用户认可 V4(近白底)、V5(暖灰底)→ 三种壁纸对比(`candidates/board-V4-V7-V5.png`)后定 V5;V5 原为 Pillow 原型,定稿时移植为 Playwright canvas 以免引入新依赖,墨雾浓度曲线微调(gamma 1.6→1.35)以贴近 V5 观感
+- `candidates/`:`O2-ai-reference.png`(AI 改图参考,**不可商用**,仅记录方向)、`V4-white.png`、`V5-warm.png`、三壁纸对比板
+- 主屏结论(`board-final.png`,iOS 圆角,纯白 / 浅灰 / 深色壁纸 × 180 / 60 / 40px):三种壁纸边界都成立;60 / 40px 上虚下实可辨
+- 与品牌印的关系:图标无字;App 内品牌印仍是朱印「观」(繁体界面「觀」),两者分离。DESIGN.md 已记图标例外(允许颗粒纹理,仅限图标)
+- 之前的候选(`png/` 宋体「观」、`seal-20261128/`、`shortlist-20261129/`)保留存档,不再使用

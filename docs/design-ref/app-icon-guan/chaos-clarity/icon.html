@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- 观命 App 图标「混沌与清晰」渲染模板(2026-12-17 定稿)。由 render.js 驱动,也可浏览器直接打开预览。
+     构图:上半为颗粒墨雾(混沌),下半为边缘锐利的实心墨半圆(清晰),同一圆心、同一半径。
+     全部参数在 P 里;随机数为种子固定的 mulberry32,同一参数永远产出同一张图。 -->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="1024" height="1024"></canvas>
+<script>
+const P = {
+  N: 1024,
+  r: 0.34,          // 圆半径(占边长)
+  cy: 0.52,         // 圆心 / 分界线高度(占边长,自上而下)
+  blur: 0.10,       // 墨雾扩散:高斯模糊标准差(占边长)
+  gamma: 1.35,      // 墨雾浓度曲线,越大越虚
+  paper: [230, 227, 220], // 纸底(暖灰)
+  ink: [28, 25, 18],      // 墨(暖焦墨)
+  paperGrain: 7,    // 纸面颗粒标准差
+  inkGrain: 6,      // 墨面颗粒标准差
+  seed: 20261217,
+};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = mulberry32(P.seed);
+function gauss(){let u=0,v=0;while(u===0)u=rnd();v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const N = P.N, cx = N/2, cyPx = P.cy*N, R = P.r*N;
+// 墨雾密度场 = 圆盘的高斯模糊
+const f = document.createElement('canvas'); f.width = f.height = N;
+const fx = f.getContext('2d', {willReadFrequently: true});
+fx.fillStyle = '#000'; fx.fillRect(0, 0, N, N);
+fx.filter = `blur(${P.blur*N}px)`;
+fx.fillStyle = '#fff'; fx.beginPath(); fx.arc(cx, cyPx, R, 0, Math.PI*2); fx.fill();
+const fog = fx.getImageData(0, 0, N, N).data;
+const c = document.getElementById('c').getContext('2d');
+const img = c.createImageData(N, N), d = img.data;
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  const i = (y*N + x)*4, py = y + 0.5, px = x + 0.5;
+  let dark;
+  if (py < cyPx) dark = rnd() < Math.pow(fog[i]/255, P.gamma) ? 1 : 0;          // 上:颗粒墨雾
+  else { const dd = Math.hypot(px-cx, py-cyPx) - R; dark = Math.min(1, Math.max(0, 0.5 - dd)); } // 下:锐边半圆(1px 抗锯齿)
+  const gp = gauss()*P.paperGrain, gi = gauss()*P.inkGrain;
+  for (let k = 0; k < 3; k++) d[i+k] = Math.round((P.paper[k]+gp)*(1-dark) + (P.ink[k]+gi)*dark);
+  d[i+3] = 255;
+}
+c.putImageData(img, 0, 0);
+document.title = 'done';
+</script>
