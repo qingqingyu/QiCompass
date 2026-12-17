@@ -10,7 +10,7 @@
   6  og:image:引用存在、PNG、1200×630(尺寸读 IHDR,不依赖 Pillow)
   7  sitemap:index + shard 都在;shard loc ↔ indexable dist 页互为镜像;
      shard 内 xhtml:link 与页面 hreflang 一致;noindex 页不得进 sitemap
-  8  robots.txt(含 Sitemap 行)/ llms.txt / 404.html 在位
+  8  robots.txt(含 Sitemap 行)/ llms.txt / llms-full.txt / 404.html 在位
   9  内链无 404:所有 dist 页(含 noindex 页与 404.html)的站内链接(去
      query/fragment,相对路径按引用页目录归一)能落到 dist 文件
  10  pair 重定向:gen-pair-redirects.mjs 生成段的目标页存在(带 :// 或 * 的
@@ -31,6 +31,9 @@
      Question.url = 规范网址 + #faq-…,且该锚点在页面上存在;有 FAQPage 的页,可见
      问答的锚点集合 = Question 的锚点集合(一一对应);有 Article 结构化数据的页恰好
      一个 id="in-short"(答案框),任何页不得超过一个
+ 16  llms.txt / llms-full.txt(TASK-39.4;site/scripts/gen-llms.mjs 按产物生成):两个文件里
+     的每个网址都是可收录页的规范绝对网址 https://knowfate.app/…(不得列 noindex 页),
+     带锚点的网址锚点在该页存在;每个可收录页都出现在两个文件里
 
 FAIL 语义:任何一项不过 exit 1 并列出全部问题(不静默、不截断)。
 用法(仓库根):python3 tools/check_site_seo.py [--dist <dir>]
@@ -185,6 +188,50 @@ def faq_anchor_errors(rel: str, raw: str, canonical: str | None, jsonld: list) -
         out.append(f"{rel}: id=\"{IN_SHORT_ID}\" 出现 {in_short} 次(答案框全页只能一个)")
     elif in_short == 0 and any("Article" in as_list(n.get("@type")) for n in nodes):
         out.append(f"{rel}: 文章页缺答案框锚点 id=\"{IN_SHORT_ID}\"(AnswerBox 没渲染或 id 被改)")
+    return out
+
+
+# llms 文件里的站内网址:到空白 / 括号 / 引号 / 反引号为止(markdown 链接 `(url)`、
+# `URL: url` 行、行内 `url)` 三种写法都覆盖)。协议可缺、http / https 都先抓进来,再在下面要求
+# 规范形态——只认 `https://knowfate.app` 前缀的话,`http://knowfate.app/…` 这类网址就成了
+# 规则看不见的盲区(2026-12-17 双 review 轮 1)。主机名取自 DOMAIN,不在正则里另抄一份
+LLMS_URL_RE = re.compile(rf"(?:https?:)?//{re.escape(DOMAIN.split('://', 1)[1])}[^\s<>\"'`)\]]*")
+
+
+def llms_errors(indexable: dict, files: tuple) -> list[str]:
+    """规则 16:两个 llms 文件里的每个网址 = 可收录页的规范绝对网址(不得列 noindex 页),带锚点时
+    锚点存在;每个可收录页都出现在两个文件里。指向 llms 文件自身的网址只要求文件在 dist。"""
+    out: list[str] = []
+    live_by_url = {i["canonical"].rstrip("/"): i["live"] for i in indexable.values()}
+    rel_by_url = {i["canonical"].rstrip("/"): p.relative_to(DIST).as_posix() for p, i in indexable.items()}
+    self_urls = {f"{DOMAIN}/{f.name}" for f in files}
+    # 锚点存在性逐条查,但同一页的 id 集合只扫一次:几百条问答锚点落在同一批页上,
+    # 每条都重扫整页占掉 checker 约四分之一的耗时(2026-12-17 双 review 轮 1 实测 0.4s)
+    id_sets: dict[str, set[str]] = {}
+    for f in files:
+        if not f.is_file():
+            continue  # 在位检查已报
+        listed: set[str] = set()
+        for url in LLMS_URL_RE.findall(f.read_text(encoding="utf-8")):
+            if not url.startswith(f"{DOMAIN}/"):
+                out.append(f"{f.name}: 网址 {url} 不是规范绝对网址(须以 {DOMAIN}/ 开头)")
+                continue
+            base, _, frag = url.partition("#")
+            if base in self_urls:
+                if not (DIST / base.rsplit("/", 1)[-1]).is_file():
+                    out.append(f"{f.name}: 指向的 {base} 不在 dist")
+                continue
+            if base not in live_by_url:
+                out.append(f"{f.name}: 网址 {base} 不是 dist 里的可收录页(死链或 noindex 页)")
+                continue
+            if frag:
+                if base not in id_sets:
+                    id_sets[base] = set(page_ids(live_by_url[base]))
+                if frag not in id_sets[base]:
+                    out.append(f"{f.name}: {url} 的锚点 #{frag} 在 {rel_by_url[base]} 不存在")
+            listed.add(base)
+        for u in sorted(set(live_by_url) - listed):
+            out.append(f"{f.name}: 可收录页 {u} 未列出({rel_by_url[u]})")
     return out
 
 
@@ -379,8 +426,10 @@ def main() -> int:
     idx = DIST / "sitemap-index.xml"
     robots_txt = DIST / "robots.txt"
     llms = DIST / "llms.txt"
+    llms_full = DIST / "llms-full.txt"
     f404 = DIST / "404.html"
-    for f, what in ((idx, "sitemap-index.xml"), (robots_txt, "robots.txt"), (llms, "llms.txt"), (f404, "404.html")):
+    for f, what in ((idx, "sitemap-index.xml"), (robots_txt, "robots.txt"), (llms, "llms.txt"),
+                    (llms_full, "llms-full.txt"), (f404, "404.html")):
         if not f.is_file():
             errors.append(f"dist 缺 {what}")
     if errors:
@@ -435,6 +484,9 @@ def main() -> int:
             errors.append(f"{p.relative_to(DIST).as_posix()}: shard alternates 与页面 hreflang 不一致")
 
     # ---- 8 已并入上节(robots/llms/404 在位)----
+
+    # ---- 16 llms.txt / llms-full.txt ↔ dist 可收录页(TASK-39.4)----
+    errors.extend(llms_errors(indexable, (llms, llms_full)))
 
     # ---- 9 内链无 404 ----
     def resolve(url: str, page_rel: str = "") -> Path | None:

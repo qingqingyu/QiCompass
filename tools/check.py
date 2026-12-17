@@ -748,7 +748,8 @@ CHECKS: tuple[Check, ...] = (
     ), source="官网数据(compat-pairs.json 与 backend 重算一致)"),
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
-        "site/public/robots.txt", "site/public/llms.txt", "site/src/data/site.ts",
+        "site/scripts/gen-llms.mjs", "site/src/lib/sections.mjs",  # llms.txt / llms-full.txt 构建时生成(TASK-39.4)
+        "site/public/robots.txt", "site/src/data/site.ts",
         # 官网 SEO 守护栏:动了上述任一须 test_s06.py 全绿;只改 test_s06.py 自己
         # 也要跑它(此前只被 site-build 兜底,而 site-build 并不跑它;TASK-38 总 review)
         "site/tests/test_s06.py",

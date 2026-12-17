@@ -18,6 +18,11 @@
      data-xxx-id="…" 不算 id;HTML 注释里的标记不算;FAQPage / Article 的 @type 数组
      形态、mainEntity 单对象形态(schema.org 合法写法)照常检查;mainEntity 为空而
      页面有可见问答 → 须报
+  8  llms(TASK-39.4,规则 16 + gen-llms.mjs):llms.txt 死链 / 漏列可收录页 / 列了 noindex 页 /
+     非规范(http://)网址、llms-full.txt 锚点不存在 → FAIL;gen-llms 在 dist 副本上连跑两次,
+     与真实 dist 的两个文件逐字节相同(确定性);产物里问答缺锚点 / 文章页缺 In short /
+     未登记的命名实体 / 非法数值实体 / 缺 canonical / 页面缺 <title> / 未登记的分区 / 撞原型链的
+     语言段 → gen-llms 非零退出并点名页面;一个分区都没有可收录页时简介那句不残缺、构建照常通过
 
 源文件变更(terms.json / site.ts)均 finally 原文回写;dist 变更全部在临时
 副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d)
@@ -39,6 +44,7 @@ SITE = REPO / "site"
 DIST = SITE / "dist"
 CHECKER = REPO / "tools" / "check_site_seo.py"
 GEN_PAIR = SITE / "scripts" / "gen-pair-redirects.mjs"
+GEN_LLMS = SITE / "scripts" / "gen-llms.mjs"
 
 passed: list[str] = []
 failed: list[str] = []
@@ -425,6 +431,158 @@ def main() -> int:
         record("pair_redirects_compat_index_skipped",
                r.returncode == 0 and "generated: pair canonicalization" not in body,
                f"rc={r.returncode} stderr={r.stderr.strip()[:120]}")
+
+    # 8a llms.txt 死链(规则 16):一个内容页网址改成不存在的路径
+    with tempfile.TemporaryDirectory(prefix="kf-s06-llms-") as td:
+        tmp = Path(td)
+        d = copy_dist(tmp / "dead")
+        p = d / "llms.txt"
+        assert "https://knowfate.app/en/day-master/jia-wood)" in read(p), "fixture: llms.txt 没列 jia-wood"
+        write(p, read(p).replace("https://knowfate.app/en/day-master/jia-wood)",
+                                 "https://knowfate.app/en/day-master/zz-dead)", 1))
+        r = checker(d)
+        record("llms_dead_link_fail",
+               r.returncode == 1 and "llms.txt: 网址 https://knowfate.app/en/day-master/zz-dead 不是 dist 里的可收录页" in r.stdout,
+               f"rc={r.returncode}")
+
+        # 8b 漏列可收录页(规则 16):删掉 yi-wood 那一行
+        d = copy_dist(tmp / "missing")
+        p = d / "llms.txt"
+        lines = read(p).split("\n")
+        kept = [ln for ln in lines if "https://knowfate.app/en/day-master/yi-wood)" not in ln]
+        assert len(kept) != len(lines), "fixture: llms.txt 没列 yi-wood"
+        write(p, "\n".join(kept))
+        r = checker(d)
+        record("llms_missing_page_fail",
+               r.returncode == 1 and "llms.txt: 可收录页 https://knowfate.app/en/day-master/yi-wood 未列出" in r.stdout,
+               f"rc={r.returncode}")
+
+        # 8c 列了 noindex 页(规则 16):追加一行指向组件演示页
+        d = copy_dist(tmp / "noindex")
+        p = d / "llms.txt"
+        write(p, read(p) + "\n- [demo](https://knowfate.app/en/kitchen-sink): noindex\n")
+        r = checker(d)
+        record("llms_noindex_listed_fail",
+               r.returncode == 1 and "llms.txt: 网址 https://knowfate.app/en/kitchen-sink 不是 dist 里的可收录页" in r.stdout,
+               f"rc={r.returncode}")
+
+        # 8d llms-full.txt 锚点不存在(规则 16)
+        d = copy_dist(tmp / "anchor")
+        p = d / "llms-full.txt"
+        assert "#faq-find-seven-killings" in read(p), "fixture: llms-full.txt 没有 #faq-find-seven-killings"
+        write(p, read(p).replace("#faq-find-seven-killings", "#faq-nope", 1))
+        r = checker(d)
+        record("llms_anchor_missing_fail",
+               r.returncode == 1 and "#faq-nope 的锚点 #faq-nope 在 en/ten-gods/seven-killings.html 不存在" in r.stdout,
+               f"rc={r.returncode}")
+
+        # 8e gen-llms 确定性:dist 副本上连跑两次,两个文件逐字节相同,且与真实 dist 的一致
+        d = copy_dist(tmp / "determinism")
+        r1 = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+        first = {n: read(d / n) for n in ("llms.txt", "llms-full.txt")}
+        r2 = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+        same = (r1.returncode == 0 and r2.returncode == 0
+                and all(read(d / n) == t for n, t in first.items())
+                and all(read(DIST / n) == t for n, t in first.items()))
+        # 失败时点名是哪个文件、与谁不一致(两次运行之间 / 与真实 dist 之间);只报 rc 的话
+        # rc=0/0 的失败无从判断(gen-llms 改了没重建 dist 也会落到这里)
+        drift = [f"{n}(第二次运行)" for n, t in first.items() if read(d / n) != t] + \
+                [f"{n}(与真实 dist)" for n, t in first.items() if read(DIST / n) != t]
+        record("gen_llms_deterministic_matches_dist", same,
+               f"rc={r1.returncode}/{r2.returncode}" + (f" 逐字节不一致:{', '.join(drift)}" if drift else ""))
+
+        # 8f gen-llms 报错退出(不静默跳过):问答缺锚点 / 文章页缺 In short / 未登记的命名实体 /
+        #    撞原型链的实体名 / 非法数值实体 / 缺 canonical(都是「数据形态变了就终止构建」的契约,报错须点名页面)
+        for label, slug, rel, old, new, needle in (
+            ("问答缺锚点", "err-details", "en/support.html", '<details id="faq-refund">', "<details>", "缺 id="),
+            ("文章页缺 In short", "err-inshort", "en/day-master/jia-wood.html", ' id="in-short"', "", "缺 In short"),
+            ("未登记的 HTML 实体", "err-entity", "en/support.html", 'class="ans">', 'class="ans">&mdash;',
+             "未登记的 HTML 实体 &mdash;"),
+            # 实体名撞上原型链(constructor):普通对象下标查找会绕过 undefined 判断,
+            # 把函数源码当解码结果写进文件——须与未登记实体同样报错
+            ("撞原型链的实体名", "err-entity-proto", "en/support.html", 'class="ans">', 'class="ans">&constructor;',
+             "未登记的 HTML 实体 &constructor;"),
+            ("非法数值实体", "err-numentity", "en/support.html", 'class="ans">', 'class="ans">&#99999999;',
+             "非法数值实体 &#99999999;"),
+            ("缺 canonical", "err-canonical", "en/about.html",
+             '<link rel="canonical" href="https://knowfate.app/en/about">', "", "无 canonical"),
+        ):
+            d = copy_dist(tmp / slug)
+            p = d / rel
+            assert old in read(p), f"fixture: {rel} 里找不到 {old!r}"
+            write(p, read(p).replace(old, new, 1))
+            r = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+            record(f"gen_llms_{label}_throws",
+                   r.returncode != 0 and needle in r.stderr and rel in r.stderr,
+                   f"rc={r.returncode} stderr={r.stderr.strip()[-160:]}")
+
+        # 8g gen-llms 报错退出:页面缺 <title> → 抛错,不静默写出 `- [](网址)`
+        #    (此前只报缺 canonical / In short / 问答 id,缺标题照样落盘坏行;2026-12-17 双 review 轮 1)
+        d = copy_dist(tmp / "err-title")
+        p = d / "en" / "about.html"
+        src = read(p)
+        assert re.search(r"<title>.*?</title>", src, re.S), "fixture: about.html 无 <title>"
+        write(p, re.sub(r"<title>.*?</title>", "", src, count=1, flags=re.S))
+        r = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+        record("gen_llms_missing_title_throws",
+               r.returncode != 0 and "<title> 为空" in r.stderr and "en/about.html" in r.stderr,
+               f"rc={r.returncode} stderr={r.stderr.strip()[-160:]}")
+
+        # 8h 非规范网址形态(规则 16):llms.txt 里一个网址改成 http:// ——只认 https 前缀的
+        #    正则看不见它(列错页 / 列 noindex 页都发现不了);须报「不是规范绝对网址」,
+        #    且该页随之算「未列出」
+        d = copy_dist(tmp / "scheme")
+        p = d / "llms.txt"
+        assert "https://knowfate.app/en/about)" in read(p), "fixture: llms.txt 没列 about"
+        write(p, read(p).replace("https://knowfate.app/en/about)", "http://knowfate.app/en/about)", 1))
+        r = checker(d)
+        record("llms_non_canonical_scheme_fail",
+               r.returncode == 1
+               and "llms.txt: 网址 http://knowfate.app/en/about 不是规范绝对网址" in r.stdout
+               and "llms.txt: 可收录页 https://knowfate.app/en/about 未列出" in r.stdout,
+               f"rc={r.returncode}")
+
+        # 8i 未登记的分区页 → gen-llms 抛错(新分区有页却没在 src/lib/sections.mjs 登记:
+        #    没有分区名,目录与简介那句都无从生成;不许静默漏列)
+        d = copy_dist(tmp / "err-section")
+        (d / "en" / "guides").mkdir(parents=True)
+        write(d / "en" / "guides" / "x.html",
+              '<html><head><title>Guide x | KnowFate</title>'
+              '<link rel="canonical" href="https://knowfate.app/en/guides/x">'
+              '<meta name="description" content="d"></head><body></body></html>')
+        r = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+        record("gen_llms_unregistered_section_throws",
+               r.returncode != 0 and "未登记的内容分区 /en/guides/x" in r.stderr and "en/guides/x.html" in r.stderr,
+               f"rc={r.returncode} stderr={r.stderr.strip()[-160:]}")
+
+        # 8j 语言段撞原型链:canonical 的语言段是 constructor 时,`lang in BRAND_SUFFIX` 会放行
+        #    (in 走原型链),须按「语言段未登记」报错,而不是带着 Object 函数往下走到 TypeError
+        d = copy_dist(tmp / "err-lang-proto")
+        (d / "constructor").mkdir(parents=True)
+        write(d / "constructor" / "x.html",
+              '<html><head><title>x | KnowFate</title>'
+              '<link rel="canonical" href="https://knowfate.app/constructor/x">'
+              '<meta name="description" content="d"></head><body></body></html>')
+        r = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+        record("gen_llms_lang_on_prototype_chain_throws",
+               r.returncode != 0 and "语言段 constructor 未登记" in r.stderr and "constructor/x.html" in r.stderr,
+               f"rc={r.returncode} stderr={r.stderr.strip()[-160:]}")
+
+        # 8k 一个分区都没有可收录页:简介那句「of …」整个不写(joinEn([]) 的空串直接拼进去
+        #    会得到「knowledge library of .」),构建照常通过
+        d = copy_dist(tmp / "no-section")
+        for lang in ("en", "zh-hant"):
+            for sec in ("day-master", "ten-gods", "compatibility"):
+                shutil.rmtree(d / lang / sec, ignore_errors=True)
+                (d / lang / f"{sec}.html").unlink(missing_ok=True)
+        r = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+        short = read(d / "llms.txt") if r.returncode == 0 else ""
+        # 只看简介那一行:站务页的 meta description 里本来就有「plain-English library of …」
+        intro = next((ln for ln in short.split("\n") if ln.startswith("> ")), "")
+        record("gen_llms_no_live_section_intro_stays_grammatical",
+               r.returncode == 0 and "plus a plain-language knowledge library. No predictions" in intro
+               and "library of " not in intro,
+               f"rc={r.returncode}")
 
     # 5 OG 枚举双源漂移(site.ts 塞假类型 → checker 报漂移;真实 dist,源级检查)
     ts = SITE / "src" / "data" / "site.ts"
