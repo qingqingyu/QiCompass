@@ -405,15 +405,27 @@ final class SyncManager {
 
     // MARK: - push
 
-    /// 上传本地所有命盘到云端(全量 UPSERT)。push 之前先补报待上报的替换(本机已
-    /// 替换的旧盘不该再被推回云端)。
+    /// 上传本地所有命盘到云端(全量 UPSERT),**先上传、后补报**(TASK-40.3)。
+    ///
+    /// 顺序理由:旧顺序(先补报再上传)在「补报成功、上传失败」时,服务端已把旧盘
+    /// 下云而新盘没传上去——云端短暂新旧两张盘都没有,期间新设备登录拉不到这张盘。
+    /// 新顺序:①上传失败直接返回、不补报(云端至少保有现有盘,旧盘也不会在
+    /// 新盘缺位时被单独下云);②上传成功才补报;③被服务端 `skipped_replaced` 跳过
+    /// 的盘可能是刚改回的原盘(它的墓碑要等 ② 的替换记录上报后才清除),补报后
+    /// 再上传一次——与 `reportReplacement` 处理「改回原盘」的方式一致(TASK-40 口径 6)。
     func push() async {
         guard auth.isLoggedIn else {
             AppLogger.app.info("sync.push.skip reason=not_logged_in")
             return
         }
+        guard let skipped = await uploadLocalCharts() else {
+            // 上传失败:不补报。本机已替换的旧盘仍留在待上报队列,下次 push 成功后报
+            return
+        }
         await flushPending()
-        await uploadLocalCharts()
+        if !skipped.isEmpty {
+            _ = await uploadLocalCharts()
+        }
     }
 
     /// 只做上传,不补报(`push` 的后半段;`reportReplacement` 在「刚入队的替换要等

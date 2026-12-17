@@ -3,7 +3,8 @@ import Foundation
 /// 待上报的「旧盘 → 新盘」替换(TASK-32.7)。
 ///
 /// 本机替换做完后要告诉服务端(`/api/sync/replace`,让旧盘下云)。网络失败 / 未登录时
-/// 不丢:记进 UserDefaults,下次 pull / push 之前先补报(SyncManager.flushPending)。
+/// 不丢:记进 UserDefaults,下次 pull 之前、push 上传之后先补报
+/// (SyncManager.flushPending;push 的顺序见 SyncManager.push 文档,TASK-40.3)。
 /// 读取时数据损坏、编码失败都显式抛错,不当成「没有待上报」——丢了旧盘就永远留在
 /// 云端。(`UserDefaults.set` 本身不报错,落盘失败无从探测,不在承诺之内。)
 struct ChartReplacementOutbox: Equatable {
@@ -61,8 +62,10 @@ struct ChartReplacementOutbox: Equatable {
     }
 
     /// 移除第一个相等的元素(补报成功后按值调用;队列里混着其他账号的项,
-    /// 不能再按位删队首——TASK-40.2)。找不到相等的元素算编程错误,显式抛错
-    /// (要删的这条上报已成功,漏删会导致重复上报;服务端幂等,但队列永不清空)。
+    /// 不能再按位删队首——TASK-40.2)。找不到相等的元素显式抛错(要删的这条
+    /// 上报已成功,漏删会导致重复上报;服务端幂等,但队列永不清空)。除编程
+    /// 错误外,上报飞行期间队列被并发 `clear()` / `removeAll(accountId:)` 有意
+    /// 清掉也会走到这里——属正常竞态,调用方记日志返回即可,不算故障。
     func remove(_ item: Pending) throws {
         var items = try pending()
         guard let index = items.firstIndex(of: item) else {

@@ -281,8 +281,8 @@ final class ChartReplacementTests: XCTestCase {
 
         let events = await client.events
         XCTAssertEqual(events, [.push(charts: 1),                                  // 上报时失败的那次
-                               .replace(oldHash: old, newHash: newer),            // push 前先补报
-                               .push(charts: 1)])                                  // 再上传
+                               .push(charts: 1),                                  // 恢复后的 push 先上传
+                               .replace(oldHash: old, newHash: newer)])            // 上传成功才补报
         XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty)
     }
 
@@ -479,7 +479,9 @@ final class ChartReplacementTests: XCTestCase {
         XCTAssertEqual(try readingCounts(old).interp, 1)
     }
 
-    func testPushFlushesPendingAndToleratesSkippedReplaced() async throws {
+    func testPushUploadsFirstThenFlushesAndReuploadsSkippedReplaced() async throws {
+        // TASK-40.3:push 先上传、后补报;被 skipped_replaced 跳过的盘(可能是刚改回
+        // 的原盘,墓碑要等替换记录上报后才清除)在补报后再上传一次
         let client = SyncRecordingAPIClient()
         await client.setPushResponse(SyncPushResponse(
             userId: "u", upsertedCount: 0, totalCount: 0, skippedReplaced: [old]))
@@ -489,9 +491,60 @@ final class ChartReplacementTests: XCTestCase {
         await manager.push()
 
         let events = await client.events
-        XCTAssertEqual(events.first, .replace(oldHash: old, newHash: newer), "push 之前先补报")
-        XCTAssertEqual(events.last, .push(charts: 0))
+        XCTAssertEqual(events, [.push(charts: 0),                              // ① 先上传
+                               .replace(oldHash: old, newHash: newer),        // ② 再补报
+                               .push(charts: 0)],                              // ③ 补传被跳过的盘
+                       "先上传后补报;skipped_replaced 非空 → 补报后再上传一次")
+        XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty)
         if case .ok = manager.state {} else { XCTFail("跳过的旧盘只记日志,push 仍成功: \(manager.state)") }
+    }
+
+    func testPushUploadsExactlyOnceWhenNothingWasSkipped() async throws {
+        // skipped_replaced 为空 → 只上传一次(不空跑第二遍)
+        let client = SyncRecordingAPIClient()
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        await manager.push()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 0), .replace(oldHash: old, newHash: newer)],
+                       "上传 → 补报;没有跳过的盘就不补传")
+        XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty)
+    }
+
+    func testPushDoesNotFlushWhenUploadFails() async throws {
+        // 上传失败 → 不发 replace,队列不变(旧盘不在新盘缺位时被单独下云)
+        let client = SyncRecordingAPIClient()
+        await client.setPushError(APIError.networkError(URLError(.notConnectedToInternet)))
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        await manager.push()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 0)], "只发了一次上传,没有 replace")
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: nil)],
+                       "队列不变,等下次 push")
+    }
+
+    func testPushKeepsQueueAndUploadStateWhenFlushFails() async throws {
+        // 上传成功、补报失败 → 队列保留,state 保持上传成功的状态
+        let client = SyncRecordingAPIClient()
+        await client.setReplaceError(APIError.networkError(URLError(.timedOut)))
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        await manager.push()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 0), .replace(oldHash: old, newHash: newer)],
+                       "上传成功后仍尝试补报(那次失败)")
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: nil)],
+                       "补报失败,队列保留")
+        if case .ok = manager.state {} else { XCTFail("state 保持上传成功的状态: \(manager.state)") }
     }
 
     // MARK: - 待上报队列的持久化
