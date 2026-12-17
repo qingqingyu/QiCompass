@@ -1,13 +1,13 @@
-# TASK-39 hash 加入时区名 / 待上报队列按账号隔离 / push 先上传后补报
+# TASK-40 hash 加入时区名 / 待上报队列按账号隔离 / push 先上传后补报
 
 > 来源:TASK-32 实施记录末尾的 5 项取舍,用户 2026-12-17 逐题拍板(记录见 `TASK-32-decision-followups.done.md`「取舍拍板」)。其中 3 项要改代码,写成本任务:
-> - hash 加入 IANA 时区名(39.1,后端,Linux 即可)
-> - 待上报队列按账号隔离(39.2,iOS,需 macOS + Xcode)
-> - `push()` 改成先上传、后补报(39.3,iOS,需 macOS + Xcode)
+> - hash 加入 IANA 时区名(40.1,后端,Linux 即可)
+> - 待上报队列按账号隔离(40.2,iOS,需 macOS + Xcode)
+> - `push()` 改成先上传、后补报(40.3,iOS,需 macOS + Xcode)
 >
 > 另外两项(删号多清的两处、`CLAUDE.md` 限流守护栏)已接受、不改代码。
 
-**优先级**:App 上线前必须做完。39.1 改 hash 公式,做完要再清一次开发数据(U1),建议在后端部署 S4 之前做。
+**优先级**:App 上线前必须做完。40.1 改 hash 公式,做完要再清一次开发数据(U1),建议在后端部署 S4 之前做。
 
 ---
 
@@ -15,9 +15,9 @@
 
 | 编号 | 决定 | 落在 |
 |---|---|---|
-| 1 | hash 加入 IANA 时区名。一个 hash 对应一张完整的盘,包括「当前时柱」。用户只改时区名、偏移没变时,也算新盘,要走改绑 | 39.1 |
-| 2 | 待上报队列按账号隔离:入队时记下当时的账号,只报给同一账号;未登录时入队的,报给下一个登录的账号 | 39.2 |
-| 3 | `push()` 改成先上传、后补报;上传失败就不补报,云端至少保有一张盘 | 39.3 |
+| 1 | hash 加入 IANA 时区名。一个 hash 对应一张完整的盘,包括「当前时柱」。用户只改时区名、偏移没变时,也算新盘,要走改绑 | 40.1 |
+| 2 | 待上报队列按账号隔离:入队时记下当时的账号,只报给同一账号;未登录时入队的,报给下一个登录的账号 | 40.2 |
+| 3 | `push()` 改成先上传、后补报;上传失败就不补报,云端至少保有一张盘 | 40.3 |
 
 ### 本任务书定的实现口径(不是用户拍板)
 
@@ -26,9 +26,9 @@
 1. 时区名按请求里通过 `validate_timezone` 的字符串原样进 hash,不做别名归一(`Asia/Calcutta` 与 `Asia/Kolkata` 算两张盘)。理由:iOS 存档会原样回传同一个字符串,已排的盘不受影响;归一要维护别名表,tzdata 改名时反而会动到已有用户的 hash。
 2. 时辰已知、时辰未知两条分支都加时区名。
 3. 引擎的 `birth_timezone` 改为必填。所有生产调用点今天已经都传了;测试和对盘 fixture 里不传的调用点补上真实时区名,不允许给 hash 留「没有时区名」的分支。
-4. 39.2 的账号用 iOS `UserIdentity.currentUserId` 在**已登录**时的值(即后端 user id);未登录时入队的记为 `nil`。
-5. 39.2 队列仍然整体先入先出,但补报时只挑属于当前账号(或 `nil`)的项,按原顺序报;别的账号的项留在原位。
-6. 39.3 之后,`push()` 与 `reportReplacement` 处理「改回原盘」的方式一致:补报之后,如果第一次上传有被服务端以 `skipped_replaced` 跳过的盘,再上传一次。
+4. 40.2 的账号用 iOS `UserIdentity.currentUserId` 在**已登录**时的值(即后端 user id);未登录时入队的记为 `nil`。
+5. 40.2 队列仍然整体先入先出,但补报时只挑属于当前账号(或 `nil`)的项,按原顺序报;别的账号的项留在原位。
+6. 40.3 之后,`push()` 与 `reportReplacement` 处理「改回原盘」的方式一致:补报之后,如果第一次上传有被服务端以 `skipped_replaced` 跳过的盘,再上传一次。
 
 ### 不做
 
@@ -42,13 +42,13 @@
 
 - 每个子任务单独一个 commit,commit 正文按 `CLAUDE.md` 写 Why / What / Impact。
 - 提交前跑 `python3 tools/check.py`,不能有 FAIL 或 NOT-RUN(NOT-RUN 是环境没装的,装好再跑)。
-- 39.2、39.3 需要 macOS + Xcode:跑 `QiCompassTests` 全量,全绿才算完成。在 Linux 上只能写代码、不能验收,不要标记完成。
+- 40.2、40.3 需要 macOS + Xcode:跑 `QiCompassTests` 全量,全绿才算完成。在 Linux 上只能写代码、不能验收,不要标记完成。
 - 停止条件:发现要改服务端同步接口、要改合盘 hash 公式、要加新依赖,或口径 1–6 与代码现状冲突,停下来写进实施记录,不要自行扩大范围。
-- 做完把本文件改名为 `TASK-39-hash-tz-and-sync-outbox.done.md`,文末补「实施记录」(每个子任务的验收证据、与任务书的偏离、未处理项),并更新 `docs/tasks/README-2026-11-27.md` 的状态。
+- 做完把本文件改名为 `TASK-40-hash-tz-and-sync-outbox.done.md`,文末补「实施记录」(每个子任务的验收证据、与任务书的偏离、未处理项),并更新 `docs/tasks/README-2026-11-27.md` 的状态。
 
 ---
 
-## 39.1 hash 加入 IANA 时区名(后端)
+## 40.1 hash 加入 IANA 时区名(后端)
 
 **现状**:
 
@@ -62,12 +62,12 @@
 1. `compute_content_hash` 加必填关键字参数 `timezone_name: str`,两条分支的 payload 都加 `"timezone": timezone_name`。空串 → `ValueError`(显式报错)。
 2. 引擎 `calculate` 的 `birth_timezone` 改为必填(去掉默认值 `None` 和「退回 `birth.tzinfo`」的分支),并传给 `compute_content_hash`。
 3. 所有调用点补上时区名:`evalkit/runner.py`,以及 `tests/` 下直接调 `calculate(...)` 的文件(`grep -rn "\.calculate(" backend/tests backend/evalkit`)。对盘 fixture 用 fixture 自己的出生地时区;没有出生地的,用与它的偏移一致的真实时区(如 +8 → `Asia/Shanghai`),并在测试里注明。
-4. `app/hash_selfcheck.py`:14 个金样本按新公式重算并写回,文件里记一笔「hash v3(TASK-39.1,2026-12-xx):加入 IANA 时区名」。
+4. `app/hash_selfcheck.py`:14 个金样本按新公式重算并写回,文件里记一笔「hash v3(TASK-40.1,2026-12-xx):加入 IANA 时区名」。
 5. 文档:
    - `content_hash.py` 模块 docstring:改为 hash v3,说明时区名为什么进 hash(当前时柱)、为什么不做别名归一。
    - `CLAUDE.md`「hash 金样本与部署前自检」那条:「现行 hash 为 v2」改为 v3,组成加时区名。
    - `命理引擎设计决策.md` 决策 3 的 hash 说明、`MONETIZATION.md`「命盘的识别」:同步改成 v3。
-   - TASK-32 done 文档「已知边界」第 1 条加一句「已由 TASK-39.1 修掉」。
+   - TASK-32 done 文档「已知边界」第 1 条加一句「已由 TASK-40.1 修掉」。
 6. 测试(加在 `tests/test_hash_v2.py`,可改名为 `test_content_hash_formula.py`):
    - 同墙钟、同偏移、同经度,`Asia/Shanghai` 与 `Asia/Taipei`(或 `Asia/Hong_Kong`)→ hash 不同。两条分支各一条。
    - 同一输入跑两次 → hash 相同(确定性)。
@@ -81,7 +81,7 @@
 
 ---
 
-## 39.2 待上报队列按账号隔离(iOS)
+## 40.2 待上报队列按账号隔离(iOS)
 
 **现状**:
 
@@ -109,7 +109,7 @@
 
 ---
 
-## 39.3 push 改成先上传、后补报(iOS)
+## 40.3 push 改成先上传、后补报(iOS)
 
 **现状**:`SyncManager.push()` 先 `flushPending()` 再 `uploadLocalCharts()`。补报成功、上传失败时(例如网络恰好断了),服务端已经把旧盘下云,新盘又没传上去,云端短暂新旧两张盘都没有;这段时间在新设备登录会拉不到这张盘。`reportReplacement` 已经是先上传后补报。
 
@@ -132,7 +132,7 @@
 
 ## 需要用户做的事
 
-- **U1 清开发数据**(39.1 后所有 hash 又变了):删除后端开发库(`DB_PATH` 指向的 SQLite 文件)并重启;开发机与 TestFlight 上的 App 删除重装。
+- **U1 清开发数据**(40.1 后所有 hash 又变了):删除后端开发库(`DB_PATH` 指向的 SQLite 文件)并重启;开发机与 TestFlight 上的 App 删除重装。
 - **U2 沙盒走查补一步**(并入 TASK-32 的 U3):「修改出生信息」只改城市、换到同偏移的另一个时区 → 应弹出改绑确认框;换设备登录同一账号走一遍,确认不会把 A 账号的替换报到 B。
 
 ---
@@ -141,5 +141,5 @@
 
 - `python3 tools/check.py` 全部 PASS。
 - `cd backend && python -m app.hash_selfcheck` 退出码 0。
-- Xcode `QiCompassTests` 全量全绿(39.2、39.3)。
+- Xcode `QiCompassTests` 全量全绿(40.2、40.3)。
 - 文档里不再有「现行 hash 为 v2」的说法(`grep -rn "hash v2" --include=*.md . | grep -v docs/tasks/` 只剩历史说明)。
