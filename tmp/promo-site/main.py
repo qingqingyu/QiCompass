@@ -503,7 +503,7 @@ def _render_markdown_to_html(text: str) -> str:
     )
 
 
-def _parse_birth_from_form(form) -> tuple[datetime, str, float]:
+def _parse_birth_from_form(form) -> tuple[datetime, str, float, str]:
     """从表单数据构造 birth datetime / gender / longitude。
 
     表单字段:birth_date(YYYY-MM-DD)/ birth_time(HH:MM)/ tz_offset(整数小时) /
@@ -1056,7 +1056,7 @@ def _calculate_two_charts(engine, birth_a, gender_a, longitude_a, tz_a,
     return chart_a, chart_b
 
 
-def _parse_birth_from_form_with_prefix(form, prefix: str) -> tuple[datetime, str, float]:
+def _parse_birth_from_form_with_prefix(form, prefix: str) -> tuple[datetime, str, float, str]:
     """带前缀的表单解析(prefix='a' 读 birth_date_a / birth_time_a / ...)。"""
     birth_date_str = form.get(f"birth_date_{prefix}")
     birth_time_str = form.get(f"birth_time_{prefix}")
