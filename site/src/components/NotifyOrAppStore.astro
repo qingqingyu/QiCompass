@@ -1,11 +1,12 @@
 ---
 // 两态转化组件(规格 README §7;config.mjs 的 cta.state 切换,S05):
-// prelaunch = Buttondown 邮箱表单(原生 POST,关 JS 可提交;隐藏字段记录来源页);
+// prelaunch = Buttondown 邮箱表单(原生 POST,关 JS 可提交;隐藏字段记录来源页;
+//   cta.notifyForm=false 时换成静态「即将上线」文案,见下);
 // live = App Store 徽章链接(appStoreUrl)。供首页 #notify 锚点与排盘器锁框等
 // 独立 CTA 位使用;文末面板的同类两态在 CtaPanel(带标题槽位),表单端点
 // 两处共用 config.mjs 的 BUTTONDOWN_ACTION,不复制第二份 URL。
-import { BUTTONDOWN_ACTION, CONFIG } from "../config.mjs";
-import { type Lang } from "../data/site";
+import { BUTTONDOWN_ACTION, CONFIG, NOTIFY_FORM } from "../config.mjs";
+import { type Lang, UI } from "../data/site";
 
 interface Props {
   lang: Lang;
@@ -33,6 +34,8 @@ const COPY = {
 } as const;
 const c = COPY[lang];
 const live = CONFIG.cta.state === "live";
+// NOTIFY_FORM=false(prelaunch 且 notifyForm=false):表单位置渲染静态「即将上线」,
+// 文案取 UI.comingSoonCta(与 CtaPanel 同一份)
 const inputId = `notify-email-${source}`;
 ---
 
@@ -42,6 +45,8 @@ const inputId = `notify-email-${source}`;
       <small>{lang === "en" ? "Download on the" : "下載於"}</small>
       <b>App Store</b>
     </a>
+  ) : !NOTIFY_FORM ? (
+    <p class="caption notify-cap">{UI[lang].comingSoonCta}</p>
   ) : (
     <>
       <form class="notify" method="post" action={BUTTONDOWN_ACTION}>

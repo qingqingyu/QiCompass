@@ -7,8 +7,11 @@ export const CONFIG = {
   /** 排盘器页:一期 'off'(页内 CTA 目标改 Library,排盘器页是锁框版);
    *  S09-S12 落地后翻 'on'(CTA 直指 /bazi-calculator)。 */
   features: { calculator: "off" }, // 'off' | 'on'
-  /** 转化两态:'prelaunch' = Buttondown 邮箱表单;'live' = App Store / 排盘 CTA。 */
-  cta: { state: "prelaunch" }, // 'prelaunch' | 'live'
+  /** 转化两态:'prelaunch' = 上架前;'live' = App Store / 排盘 CTA。
+   *  notifyForm 只管 prelaunch 态:true = Buttondown 邮箱表单;false = 表单位置
+   *  渲染「即将上线」静态文案,页头按钮改指 /app(2026-12-17 拍板:Buttondown 列表
+   *  未建、提交端点 404,公开站不带坏表单上线;列表建好后翻回 true)。live 态忽略。 */
+  cta: { state: "prelaunch", notifyForm: false }, // state: 'prelaunch' | 'live';notifyForm: boolean
   /** cta.state = 'live' 时必填(运营提供正式 App Store 链接);prelaunch 下留空。 */
   appStoreUrl: "",
   /** Buttondown 邮件列表名(HITL,S05:用户注册后替换成真实 list 名)。 */
@@ -36,3 +39,10 @@ if (!["off", "on"].includes(CONFIG.features.calculator)) {
 if (!["prelaunch", "live"].includes(CONFIG.cta.state)) {
   throw new Error(`config.mjs: cta.state 取值非法 ${CONFIG.cta.state}`);
 }
+if (typeof CONFIG.cta.notifyForm !== "boolean") {
+  throw new Error(`config.mjs: cta.notifyForm 须为布尔值,当前 ${JSON.stringify(CONFIG.cta.notifyForm)}`);
+}
+
+// 站点是否渲染邮箱表单(prelaunch ∧ notifyForm;live 态恒 false——live 不看 notifyForm)。
+// 组件只读这一个派生值(NotifyOrAppStore / CtaPanel / Header / KitchenSink),不各自再写一遍判断。
+export const NOTIFY_FORM = CONFIG.cta.state !== "live" && CONFIG.cta.notifyForm;

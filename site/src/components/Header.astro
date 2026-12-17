@@ -1,7 +1,7 @@
 ---
 // 页头:品牌字按语言(规格 README §13)+ 主导航 + 语言切换 + 移动端菜单按钮。
 // 当前页朱点 = aria-current="page" 的 ::after 菱形(global.css §6,DESIGN 允许的当前时辰点级朱红)。
-import { CONFIG } from "../config.mjs";
+import { CONFIG, NOTIFY_FORM } from "../config.mjs";
 import { SITE, UI, NAV, langPath, stripLang, zhFamily, type Lang } from "../data/site";
 import { isReachable } from "../data/reachability.mjs";
 
@@ -17,11 +17,20 @@ const brand = SITE.brand[lang];
 const { rest } = stripLang(path);
 
 const currentPath = path.replace(/\/+$/, "");
-// 右上按钮只随 cta.state 切(TASK-19,规格 §7 两态 CTA),不再读 /app 上线开关——
-// 上架前渲染「上架通知我」锚到首页邮箱表单;上架后「取得 App」直链 App Store。
-// 两态都是可点的 <a>,不再出现灰色 aria-disabled 假按钮。
+// 右上按钮随 cta.state 与 cta.notifyForm 切(TASK-19,规格 §7 两态 CTA);目标不随 /app 上线开关变——
+// 上架后「取得 App」直链 App Store;上架前默认「上架通知我」锚到首页邮箱表单,
+// cta.notifyForm=false(邮箱表单下线,config.mjs)时改指 /app 页并用导航里的 App 标签——
+// 「上架通知我」指向一个没有表单的锚点是误导。
+// 三态都是可点的 <a>,不再出现灰色 aria-disabled 假按钮。
+// 改指 /app 的前提是 /app 可出链(TASK-22:出链统一走页面级可达 isReachable)——
+// app 分区关着却让页头按钮指过去 = 静默坏链,宁可构建期炸(与 config.mjs 同一态度)。
 const ctaLive = CONFIG.cta.state === "live";
-const ctaHref = ctaLive ? CONFIG.appStoreUrl : langPath(lang, "/") + "#notify";
+const appHref = langPath(lang, "/app");
+if (!ctaLive && !NOTIFY_FORM && !isReachable(appHref)) {
+  throw new Error(`Header: 邮箱表单已下线(cta.notifyForm=false),页头按钮须指 /app,但该页不可达(launch.json 的 app 分区未开或页面不存在):${appHref}`);
+}
+const ctaHref = ctaLive ? CONFIG.appStoreUrl : NOTIFY_FORM ? langPath(lang, "/") + "#notify" : appHref;
+const ctaLabel = ctaLive ? t.getTheApp : NOTIFY_FORM ? t.notifyMe : t.nav.app;
 ---
 
 <header class="site-header">
@@ -65,7 +74,7 @@ const ctaHref = ctaLive ? CONFIG.appStoreUrl : langPath(lang, "/") + "#notify";
           {lang === "en" ? t.langSwitch.other : t.langSwitch.current}
         </a>
       </div>
-      <a class="btn btn-sm" href={ctaHref} rel={ctaLive ? "noopener" : undefined}>{ctaLive ? t.getTheApp : t.notifyMe}<span class="seal-dot" aria-hidden="true"></span></a>
+      <a class="btn btn-sm" href={ctaHref} rel={ctaLive ? "noopener" : undefined}>{ctaLabel}<span class="seal-dot" aria-hidden="true"></span></a>
       <button class="menu-btn" aria-controls="nav" aria-expanded="false" aria-label={t.menuLabel}><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 7h16M3 15h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
     </div>
   </div>

@@ -54,10 +54,14 @@ export function ogPath(type: OgType, lang: Lang): string {
 type UiStrings = {
   nav: { calculator: string; library: string; guides: string; today: string; app: string };
   getTheApp: string;
-  /** 页头按钮 prelaunch 态(TASK-19):锚到首页 #notify 表单 */
+  /** 页头按钮 prelaunch 态且 cta.notifyForm=true 时(TASK-19):锚到首页 #notify 表单;
+   *  notifyForm=false 时页头改用 nav.app 指向 /app */
   notifyMe: string;
   /** 未上线灰显占位的悬停提示(Header 导航) */
   comingSoon: string;
+  /** cta.notifyForm=false(prelaunch 且邮箱表单下线)时,表单位置的静态文案;
+   *  NotifyOrAppStore / CtaPanel 共用这一份(CJK 用词 ⊂ comingSoon,不引入新字形) */
+  comingSoonCta: string;
   /** 主导航 aria-label(Header <nav>) */
   navAria: string;
   skipToContent: string;
@@ -81,6 +85,7 @@ export const UI: Record<Lang, UiStrings> = {
     getTheApp: 'Get the app',
     notifyMe: 'Notify me',
     comingSoon: 'Coming soon',
+    comingSoonCta: 'Coming soon to the App Store.',
     navAria: 'Primary',
     skipToContent: 'Skip to content',
     langSwitch: { current: 'EN', other: '繁' },
@@ -101,6 +106,7 @@ export const UI: Record<Lang, UiStrings> = {
     getTheApp: '取得 App',
     notifyMe: '上架通知我',
     comingSoon: '即將上線',
+    comingSoonCta: '即將上線 App Store。',
     navAria: '主選單',
     skipToContent: '跳到主要內容',
     langSwitch: { current: '繁', other: 'EN' },

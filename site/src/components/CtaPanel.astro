@@ -1,9 +1,10 @@
 ---
 // 文末转化面板(§7):prelaunch = Buttondown 邮箱表单(原生 POST,关 JS 可提交,
-// 隐藏字段记录来源页);live = 排盘 CTA + App 按钮。两态由 config.mjs 切,
+// 隐藏字段记录来源页;cta.notifyForm=false 时换成静态「即将上线」文案,见下);
+// live = 排盘 CTA + App 按钮。两态由 config.mjs 切,
 // 全站同步;文案由页面传入(模板不写死内容)。
-import { BUTTONDOWN_ACTION, CONFIG } from "../config.mjs";
-import { langPath, type Lang } from "../data/site";
+import { BUTTONDOWN_ACTION, CONFIG, NOTIFY_FORM } from "../config.mjs";
+import { langPath, type Lang, UI } from "../data/site";
 
 interface Props {
   lang: Lang;
@@ -28,6 +29,8 @@ const { lang, type, slug, kicker, title, bodyLive, buttonLive,
         emailPlaceholder, formButton, formCaption, buttonApp } = Astro.props;
 
 const live = CONFIG.cta.state === "live";
+// NOTIFY_FORM=false(prelaunch 且 notifyForm=false):表单位置渲染静态「即将上线」,
+// 文案取 UI.comingSoonCta(与 NotifyOrAppStore 同一份)
 // 文末面板槽位固定 end(不设 slot prop:Astro 里 slot 是保留属性)
 const ct = (name: string) => `${langPath(lang, name)}?ct=${type}-${slug}-end`;
 ---
@@ -49,6 +52,8 @@ const ct = (name: string) => `${langPath(lang, name)}?ct=${type}-${slug}-end`;
           {buttonApp && <a class="btn btn-ghost" href={ct("/app")}>{buttonApp}</a>}
         </div>
       </>
+    ) : !NOTIFY_FORM ? (
+      <p class="caption form-cap">{UI[lang].comingSoonCta}</p>
     ) : (
       <>
         <form class="notify" method="post" action={BUTTONDOWN_ACTION}>

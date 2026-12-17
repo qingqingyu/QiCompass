@@ -175,7 +175,7 @@ JSON-LD:`Article`(含 `dateModified`、`citation`)+ `BreadcrumbList` + `FAQPage`
 | 右栏 | 日主查询 + App 卡 | 10 秒小工具 → 排盘器 → App |
 | 排盘结果 | 虚线锁框捌章 | 「This is the structure. The app reads it to you」 |
 
-- **两态 CTA**:`state=prelaunch` 显示邮箱表单(Buttondown,双重确认),`state=live` 显示 App Store 徽章;桌面端可加二维码(参考 ElevenLabs)。一个全局配置项切换
+- **两态 CTA**:`state=prelaunch` 显示邮箱表单(Buttondown,双重确认),`state=live` 显示 App Store 徽章;桌面端可加二维码(参考 ElevenLabs)。一个全局配置项切换。**2026-12-17 实施修订**:prelaunch 态另有 `cta.notifyForm` 布尔开关(`site/src/config.mjs`)——Buttondown 列表未建(提交端点 404)时置 `false`,表单位置改渲染「即將上線 / Coming soon to the App Store.」静态文案,页头按钮改指 `/app`;列表建好后翻回 `true`,不必等 `live`
 - 从网页到 App 的出生信息带入:Universal Link `https://knowfate.app/open?d=…&t=…&c=…` → App 预填出生表单(需要 iOS 侧配合,单独立项)
 - 目标:知识页 → 排盘器点击率 ≥ 15%,排盘器 → App 点击 ≥ 10%(对标案例的 10%)
 

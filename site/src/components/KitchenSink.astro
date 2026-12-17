@@ -10,7 +10,7 @@ import Brush from "./Brush.astro";
 import TermLink from "./TermLink.astro";
 import { SITE, type Lang } from "../data/site";
 import { numerals as numeralsOf } from "../data/numerals.mjs";
-import { BUTTONDOWN_ACTION } from "../config.mjs";
+import { BUTTONDOWN_ACTION, NOTIFY_FORM } from "../config.mjs";
 
 interface Props {
   lang: Lang;
@@ -288,10 +288,12 @@ const numerals = numeralsOf(en ? "en" : "zh-hant");
       </div>
       <div class="cta-panel" style="margin-top:24px">
         <p class="h3" style="margin:0">{L.ctaPanelTitle}</p>
-        <form class="notify" action={BUTTONDOWN_ACTION} method="post">
+        <!-- 站点未渲染邮箱表单时(NOTIFY_FORM=false)保留样式样本,但去掉提交端点并禁用按钮:
+             noindex 演示页同样不留指向 404 端点的可提交表单 -->
+        <form class="notify" action={NOTIFY_FORM ? BUTTONDOWN_ACTION : undefined} method={NOTIFY_FORM ? "post" : undefined}>
           <label for="ks-n" class="sr-only">Email</label>
           <input class="input" id="ks-n" type="email" name="email" placeholder="you@example.com" required />
-          <button class="btn" type="submit">{L.notifyBtn}</button>
+          <button class="btn" type="submit" disabled={!NOTIFY_FORM}>{L.notifyBtn}</button>
         </form>
         <p class="caption" style="margin:0">{L.notifyCap}</p>
       </div>
