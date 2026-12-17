@@ -729,11 +729,13 @@ CHECKS: tuple[Check, ...] = (
           source="官网内容(规划路由)"),
     Check("site-faq-ids", ("tools/add_faq_ids.py", "site/tests/test_faq_ids.py",
                            "tools/check_site_content.py",
-                           # faq id 的正则 / 上限在 content.config.ts / checker / 生成脚本各有一份,
-                           # test_faq_ids.py 锁三份相等 + 页面代码里手写 id 的双胞胎一致
-                           # (首页 / 排盘器页 / 支持页的 faq 数组写在 .astro 里)
-                           "site/src/content.config.ts", "site/src/pages/*.astro"),
-          source="官网内容(faq 固定 id:规则 2b 负向夹具 + 生成脚本 + TS/Python 口径锁)"),
+                           # faq id 的正则 / 上限在 content.config.ts / checker / 生成脚本 /
+                           # 渲染前校验 lib/faq-anchor.mjs 各有一份,test_faq_ids.py 锁四份相等
+                           # + 页面代码里手写 id 的双胞胎一致(首页 / 排盘器页 / 支持页的
+                           # faq 数组写在 .astro 里)
+                           "site/src/content.config.ts", "site/src/lib/faq-anchor.mjs",
+                           "site/src/pages/*.astro"),
+          source="官网内容(faq 固定 id:规则 2b 负向夹具 + 生成脚本 + TS/Python/MJS 口径锁)"),
     Check("site-compat-unique", (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
         "site/tests/test_compat_unique.py",

@@ -24,6 +24,13 @@
      唯一入链是语言兄弟,搜索引擎只能从 sitemap 发现,规格 §5 内链网状
      结构失效)。以后关分区前须先把该分区已发布页改回 published:false,
      否则本检查拦下(上线手册已写明)
+ 14  重复 id(TASK-39.2):任一 dist 页(含 noindex 页与 404)出现重复的 id 属性 → FAIL
+     (通用规则,同时兜住问答锚点 faq-{id} 与答案框 in-short:同页重复 = 浏览器只滚到
+     第一个,链接从此指错)
+ 15  FAQ 锚点(TASK-39.2,可收录页):每个 <details> 都带 id="faq-…";FAQPage 里每个
+     Question.url = 规范网址 + #faq-…,且该锚点在页面上存在;有 FAQPage 的页,可见
+     问答的锚点集合 = Question 的锚点集合(一一对应);有 Article 结构化数据的页恰好
+     一个 id="in-short"(答案框),任何页不得超过一个
 
 FAIL 语义:任何一项不过 exit 1 并列出全部问题(不静默、不截断)。
 用法(仓库根):python3 tools/check_site_seo.py [--dist <dir>]
@@ -85,6 +92,102 @@ def is_nofollow(html: str) -> bool:
     return bool(c and "nofollow" in c)
 
 
+# id 属性:前面不能是单词字符或连字符——`\bid=` 会把 data-xxx-id="…" 一并当成 id
+# (规则 14 误报重复、规则 15 把锚点误判为存在)。Astro 产物的属性一律双引号。
+ID_ATTR_RE = re.compile(r'(?<![\w-])id="([^"]*)"')
+DETAILS_TAG_RE = re.compile(r"<details\b([^>]*)>")
+# HTML 注释不是 DOM:作者注释掉的旧标记(<!-- <details id="faq-x"> -->)不算 id、不算可见
+# 问答。注释原样进 dist(404.html / library 页都有);代码块里展示的 <!-- 已转义成 &lt;!--,
+# 不会被误剥
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+# 与 site/src/lib/faq-anchor.mjs 的 FAQ_ANCHOR_PREFIX / IN_SHORT_ID 同值(纯 stdlib 脚本不能
+# import mjs;两边漂移 = 全站问答锚点检查红,不会静默放行)
+IN_SHORT_ID = "in-short"
+FAQ_ANCHOR_PREFIX = "faq-"
+
+
+def live_markup(raw: str) -> str:
+    """去掉 HTML 注释的标记(规则 14 / 15 只看真正进 DOM 的部分)。"""
+    return HTML_COMMENT_RE.sub("", raw)
+
+
+def page_ids(raw: str) -> list[str]:
+    """页面全部 id 属性值(按出现顺序;规则 14 的重复检测与规则 15 的锚点存在性共用)。
+    参数名避开 html 模块(同 main 的约定)。"""
+    return ID_ATTR_RE.findall(raw)
+
+
+def details_ids(raw: str) -> list[str | None]:
+    """每个 <details> 的 id(缺 id 为 None)。"""
+    out: list[str | None] = []
+    for attrs in DETAILS_TAG_RE.findall(raw):
+        m = ID_ATTR_RE.search(attrs)
+        out.append(m.group(1) if m else None)
+    return out
+
+
+def as_list(value) -> list:
+    """schema.org 的 @type / mainEntity 单值与数组两种写法都合法,统一成列表再看
+    (只认数组形态 = `@type: ["WebPage", "FAQPage"]` 的页整段静默不查)。"""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def jsonld_nodes(data) -> list[dict]:
+    """一段**已解析**的 JSON-LD 里的全部节点对象(顶层数组 / @graph 展开;非 dict 项跳过)。"""
+    if isinstance(data, dict):
+        graph = data.get("@graph")
+        return [n for n in (graph if isinstance(graph, list) else [data]) if isinstance(n, dict)]
+    return [n for n in data if isinstance(n, dict)] if isinstance(data, list) else []
+
+
+def faq_anchor_errors(rel: str, raw: str, canonical: str | None, jsonld: list) -> list[str]:
+    """规则 15(逐页):details 锚点 / Question.url / 可见问答与 FAQPage 一一对应 / 答案框
+    in-short。raw = 去掉 HTML 注释的页面标记(live_markup);jsonld = 本页**解析成功**的
+    JSON-LD 段,解析失败的段由规则 5 点名,不在这里重复报,也不能让它把其余问题带崩
+    (2026-12-17 双 review 轮 1:此前这里对每段再 json.loads 一遍,坏段直接 traceback 退出,
+    「列出全部问题」的约定失效)。"""
+    out: list[str] = []
+    ids = page_ids(raw)
+    anchors = set(ids)
+    d_ids = details_ids(raw)
+    for d in d_ids:
+        if d is None or not d.startswith(FAQ_ANCHOR_PREFIX):
+            out.append(f"{rel}: <details> 缺 id=\"{FAQ_ANCHOR_PREFIX}…\" 锚点(每条问答都要能被单独链接)")
+    visible = {d for d in d_ids if d}
+    nodes = [n for data in jsonld for n in jsonld_nodes(data)]
+    faq_pages = [n for n in nodes if "FAQPage" in as_list(n.get("@type"))]
+    questions = [q for n in faq_pages for q in as_list(n.get("mainEntity")) if isinstance(q, dict)]
+    declared: set[str] = set()
+    for q in questions:
+        url = q.get("url")
+        frag = url.rsplit("#", 1)[1] if isinstance(url, str) and "#" in url else None
+        well_formed = (canonical is not None and frag is not None
+                       and url == f"{canonical}#{frag}" and frag.startswith(FAQ_ANCHOR_PREFIX))
+        if not well_formed:
+            out.append(f"{rel}: FAQPage 的 Question.url {url!r} 须为 规范网址#{FAQ_ANCHOR_PREFIX}{{id}}"
+                       f"(规范网址 {canonical})")
+            continue
+        if frag in declared:
+            out.append(f"{rel}: FAQPage 的 Question.url 重复:{url}")
+            continue
+        declared.add(frag)  # 形态合法就计入声明集(锚点在不在是下一句的事),集合比对才有意义
+        if frag not in anchors:
+            out.append(f"{rel}: FAQPage 的 Question.url 指向不存在的锚点 #{frag}")
+    # 门是「本页有 FAQPage 节点」而不是「questions 非空」:mainEntity 为空而页面有可见问答,
+    # 同样是一一对应被破坏(按 questions 取门会静默放行)
+    if faq_pages and visible != declared:
+        out.append(f"{rel}: 可见问答锚点与 FAQPage 不一一对应"
+                   f"(页面 {sorted(visible)} vs 结构化数据 {sorted(declared)})")
+    in_short = ids.count(IN_SHORT_ID)
+    if in_short > 1:
+        out.append(f"{rel}: id=\"{IN_SHORT_ID}\" 出现 {in_short} 次(答案框全页只能一个)")
+    elif in_short == 0 and any("Article" in as_list(n.get("@type")) for n in nodes):
+        out.append(f"{rel}: 文章页缺答案框锚点 id=\"{IN_SHORT_ID}\"(AnswerBox 没渲染或 id 被改)")
+    return out
+
+
 def main() -> int:
     global DIST
     ap = argparse.ArgumentParser()
@@ -108,6 +211,8 @@ def main() -> int:
         raw = p.read_text(encoding="utf-8")
         info = {
             "html": raw,
+            # 去 HTML 注释的标记:规则 14 / 15 只看进 DOM 的部分(注释里的 id / details 不算)
+            "live": live_markup(raw),
             "indexable": is_indexable(raw),
             # nofollow 来源页标记(规则 13 入链来源排除;TASK-28)
             "nofollow": is_nofollow(raw),
@@ -123,6 +228,15 @@ def main() -> int:
     indexable = {p: i for p, i in pages.items() if i["indexable"]}
     if not indexable:
         die(["dist 中没有任何 indexable 页"])
+
+    # ---- 14 重复 id(全部页面,含 noindex 页与 404;TASK-39.2)----
+    for p, i in sorted(pages.items()):
+        seen: dict[str, int] = {}
+        for value in page_ids(i["live"]):
+            seen[value] = seen.get(value, 0) + 1
+        for value, count in seen.items():
+            if count > 1:
+                errors.append(f"{p.relative_to(DIST).as_posix()}: id \"{value}\" 重复出现 {count} 次(同页 id 须唯一)")
 
     # ---- 1/2/3/5/6:逐页 ----
     seen_titles: dict[str, str] = {}
@@ -163,11 +277,17 @@ def main() -> int:
             if can.rstrip("/") != expect.rstrip("/"):
                 errors.append(f"{rel}: canonical({can})与自身 URL({expect})不一致")
 
+        # 解析一次、结果留给规则 15:失败的段在此点名后不进 jsonld(规则 15 只看解析得出的
+        # 节点,其余问题照常列全——不能让一段坏 JSON 把整个 checker 带崩)
+        jsonld: list = []
         for n, blob in enumerate(i["jsonld"]):
             try:
-                json.loads(blob)
+                jsonld.append(json.loads(blob))
             except json.JSONDecodeError as exc:
                 errors.append(f"{rel}: JSON-LD #{n + 1} 解析失败:{exc}")
+
+        # ---- 15 FAQ 锚点 / 答案框(TASK-39.2)----
+        errors.extend(faq_anchor_errors(rel, i["live"], can, jsonld))
 
         og = i["og"]
         if not og:
@@ -447,8 +567,9 @@ def main() -> int:
 
     if errors:
         die(errors)
+    faq_anchors = sum(1 for i in indexable.values() for d in details_ids(i["live"]) if d)
     print(f"check_site_seo: PASS({len(indexable)} indexable 页 / {len(sitemap_urls)} sitemap URL / "
-          f"{len(shard_locs)} shard / {len(indexable)} og:image 全 1200x630)")
+          f"{len(shard_locs)} shard / {len(indexable)} og:image 全 1200x630 / {faq_anchors} 条问答锚点)")
     return 0
 
 

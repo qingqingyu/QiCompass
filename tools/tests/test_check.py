@@ -338,8 +338,10 @@ class MappingTest(unittest.TestCase):
         self.assertIn("tools/add_faq_ids.py", by_id("site-faq-ids"))
         self.assertIn("site/tests/test_faq_ids.py", by_id("site-faq-ids"))
         # faq id 的正则 / 上限 TS 与 Python 各一份,content.config.ts 改了要跑 parity 锁;
+        # 渲染前校验 site/src/lib/faq-anchor.mjs 是第四份(TASK-39.2),改了同样要跑;
         # 首页 / 排盘器页 / 支持页的问答 id 手写在 .astro 里,改了要跑双胞胎一致用例
         self.assertIn("site/src/content.config.ts", by_id("site-faq-ids"))
+        self.assertIn("site/src/lib/faq-anchor.mjs", by_id("site-faq-ids"))
         self.assertIn("site/src/pages/*.astro", by_id("site-faq-ids"))
         for path, check_id in [
             ("site/tests/test_s06.py", "site-seo-tests"),
@@ -349,6 +351,7 @@ class MappingTest(unittest.TestCase):
             ("tools/add_faq_ids.py", "site-faq-ids"),
             ("site/tests/test_faq_ids.py", "site-faq-ids"),
             ("site/src/content.config.ts", "site-faq-ids"),
+            ("site/src/lib/faq-anchor.mjs", "site-faq-ids"),
             ("site/src/pages/en/index.astro", "site-faq-ids"),
         ]:
             with self.subTest(path=path):

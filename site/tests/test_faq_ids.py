@@ -26,8 +26,9 @@
   口径锁:
     L 页面代码里的问答(pages/{en,zh-hant}/{index,bazi-calculator,support}.astro 手写 id):
       每条都有、格式合法、同页唯一、en / zh-hant 按位置相等
-    M faq id 的正则与上限三份实现相等:content.config.ts 的 faqId = checker 的
-      FAQ_ID_RE / FAQ_ID_MAX = 生成脚本的 MAX_LEN(纯标准库脚本不 import checker,只能锁)
+    M faq id 的正则与上限四份实现相等:content.config.ts 的 faqId = checker 的
+      FAQ_ID_RE / FAQ_ID_MAX = 生成脚本的 MAX_LEN = 渲染前校验 src/lib/faq-anchor.mjs 的
+      FAQ_ID_RE / FAQ_ID_MAX(纯标准库脚本不 import checker、组件不 import zod schema,只能锁)
 """
 import importlib.util
 import re
@@ -398,8 +399,9 @@ def page_code_cases() -> None:
 
 
 def ts_contract_cases() -> None:
-    # M 三份实现的口径锁:content.config.ts 的 faqId、checker 的 FAQ_ID_RE / FAQ_ID_MAX、
-    #   生成脚本的 MAX_LEN(算法只保证长度 ≤ MAX_LEN,词元全是 [a-z0-9])
+    # M 四份实现的口径锁:content.config.ts 的 faqId、checker 的 FAQ_ID_RE / FAQ_ID_MAX、
+    #   生成脚本的 MAX_LEN(算法只保证长度 ≤ MAX_LEN,词元全是 [a-z0-9])、渲染前校验
+    #   site/src/lib/faq-anchor.mjs 的 FAQ_ID_RE / FAQ_ID_MAX(TASK-39.2)
     checker = load_checker()
     src = (REPO / "site" / "src" / "content.config.ts").read_text(encoding="utf-8")
     m = re.search(r"const faqId = z\.string\(\)\s*\.regex\(/\^(.+?)\$/, '[^']*'\)\s*\.max\((\d+),", src)
@@ -414,6 +416,18 @@ def ts_contract_cases() -> None:
     # 生成脚本的 MAX_LEN 是同一上限的第三份拷贝(脚本纯标准库,不 import checker)
     expect("M faq id 上限:add_faq_ids.py MAX_LEN = checker",
            load_gen().MAX_LEN == checker.FAQ_ID_MAX, f"gen={load_gen().MAX_LEN} py={checker.FAQ_ID_MAX}")
+    # 第四份:页面代码里的问答没有 schema,渲染前由 faq-anchor.mjs 校验(Astro 组件不能
+    # import content.config.ts 的 zod schema);同 TS 一样静态提取写法(测试不依赖 node)
+    mjs = (REPO / "site" / "src" / "lib" / "faq-anchor.mjs").read_text(encoding="utf-8")
+    mm = re.search(r"^export const FAQ_ID_RE = /\^(.+)\$/;$", mjs, re.M)
+    mm_max = re.search(r"^export const FAQ_ID_MAX = (\d+);$", mjs, re.M)
+    assert mm is not None and mm_max is not None, \
+        "夹具自检失败:faq-anchor.mjs 的 FAQ_ID_RE / FAQ_ID_MAX 形态变了,测试同步改"
+    expect("M faq id 正则:faq-anchor.mjs = checker",
+           "^" + mm.group(1) + "$" == checker.FAQ_ID_RE.pattern,
+           f"mjs=^{mm.group(1)}$ py={checker.FAQ_ID_RE.pattern}")
+    expect("M faq id 上限:faq-anchor.mjs FAQ_ID_MAX = checker",
+           int(mm_max.group(1)) == checker.FAQ_ID_MAX, f"mjs={mm_max.group(1)} py={checker.FAQ_ID_MAX}")
 
 
 def main() -> int:

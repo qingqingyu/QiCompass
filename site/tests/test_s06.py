@@ -9,6 +9,15 @@
      反序文件存在才出规则,用户访问 b-and-a 直接 404)
   4  gen-pair-redirects:未知天干(terms.json 有、STEM_ORDER 没有)→ 抛错退出
   5  OG 枚举双源:site.ts OG_TYPES 塞假类型 → checker 必须报漂移
+  6  FAQ 锚点(TASK-39.2,规则 14 / 15):重复 id / details 缺 faq- 锚点 / Question.url
+     指向不存在的锚点 / 可见问答与 FAQPage 不一一对应 / 文章页缺 in-short / 两个
+     in-short —— 注入后必须 FAIL 并点名(拒绝而非静默通过);规则 14 的范围含 noindex
+     页与 404;一段坏 JSON-LD 只点名那一段,不许把 checker 带崩(「列出全部问题」);
+     注释掉的标记不是 DOM,两条规则都不误报(反向对照:注入后仍 PASS)
+  7  规则 14 / 15 的解析函数直调(不依赖 dist,2026-12-17 双 review 轮 1 补):
+     data-xxx-id="…" 不算 id;HTML 注释里的标记不算;FAQPage / Article 的 @type 数组
+     形态、mainEntity 单对象形态(schema.org 合法写法)照常检查;mainEntity 为空而
+     页面有可见问答 → 须报
 
 源文件变更(terms.json / site.ts)均 finally 原文回写;dist 变更全部在临时
 副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d)
@@ -16,6 +25,7 @@
 测试在预览构建(SITE_PREVIEW_DRAFTS=1)与默认构建的 dist 上结果一致(TASK-38.3)。
 用法(仓库根):python3 -I site/tests/test_s06.py
 """
+import importlib.util
 import json
 import re
 import shutil
@@ -94,6 +104,63 @@ def checker(dist: Path | None = None) -> subprocess.CompletedProcess:
     return run(cmd)
 
 
+def load_seo():
+    """进程内导入 checker(规则 14 / 15 的解析函数直调;test_faq_ids.py 的 load_checker 同款)。"""
+    spec = importlib.util.spec_from_file_location("check_site_seo", CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def rule14_15_unit_cases() -> None:
+    # 7 解析函数直调:三种形态在真实 dist 里都不出现(模板写法固定),注入 dist 的夹具
+    #   造不出来,只能直调——此前 @type 数组 / mainEntity 单对象整段静默不查(2026-12-17
+    #   双 review 轮 1 实测:去掉全部 Question.url 照样 PASS)
+    seo = load_seo()
+    can = "https://knowfate.app/en/x"
+    page = '<details id="faq-a"><summary>q</summary><div class="ans">a</div></details>'
+
+    def graph(*nodes: object) -> list:
+        return [{"@context": "https://schema.org", "@graph": list(nodes)}]
+
+    def question(**extra):
+        return {"@type": "Question", "name": "q", **extra}
+
+    def errs(html: str, *nodes: object) -> list[str]:
+        return seo.faq_anchor_errors("en/x.html", html, can, graph(*nodes))
+
+    record("unit_page_ids_ignores_data_suffix_id",
+           seo.page_ids('<span data-term-id="a"></span><p id="a" data-x-id="a"></p>') == ["a"])
+    record("unit_details_ids_reads_own_id",
+           seo.details_ids('<details data-q-id="zz" id="faq-a"><details open>') == ["faq-a", None])
+    record("unit_rule15_ok_when_well_formed",
+           errs(page, {"@type": "FAQPage", "mainEntity": [question(url=can + "#faq-a")]}) == [])
+    record("unit_rule15_type_array_url_missing_named",
+           any("Question.url None" in e for e in
+               errs(page, {"@type": ["WebPage", "FAQPage"], "mainEntity": [question()]})))
+    record("unit_rule15_main_entity_single_object_checked",
+           any("指向不存在的锚点 #faq-nope" in e for e in
+               errs(page, {"@type": "FAQPage", "mainEntity": question(url=can + "#faq-nope")})))
+    record("unit_rule15_empty_main_entity_with_visible_faq_named",
+           any("不一一对应" in e for e in errs(page, {"@type": "FAQPage", "mainEntity": []})))
+    record("unit_rule15_no_faqpage_no_set_compare",
+           errs(page, {"@type": "WebPage"}) == [])
+    record("unit_rule15_article_type_array_missing_in_short_named",
+           any("缺答案框锚点" in e for e in errs(page, {"@type": ["WebPage", "Article"]})))
+    record("unit_rule15_article_with_single_in_short_ok",
+           errs('<div id="in-short"></div>' + page,
+                {"@type": "Article"}, {"@type": "FAQPage", "mainEntity": [question(url=can + "#faq-a")]}) == [])
+    # HTML 注释不是 DOM:注释掉的重复 id / 无锚点 details 不算(注释原样进 dist,见 6h)
+    commented = page + '<!-- <span id="faq-a"></span><details></details> --><div id="in-short"></div>'
+    record("unit_html_comment_is_not_dom",
+           seo.live_markup('<div id="a"></div><!-- <p id="a"></p> -->') == '<div id="a"></div>'
+           and seo.page_ids(seo.live_markup(commented)) == ["faq-a", "in-short"]
+           and seo.details_ids(seo.live_markup(commented)) == ["faq-a"]
+           and errs(seo.live_markup(commented),
+                    {"@type": "Article"}, {"@type": "FAQPage", "mainEntity": [question(url=can + "#faq-a")]}) == [])
+
+
 def main() -> int:
     if not DIST.is_dir():
         print(f"SKIP: dist 不存在({DIST})——先 cd site && npm run build")
@@ -102,6 +169,9 @@ def main() -> int:
     # 1 checker 正向
     r = checker()
     record("checker_pass_real_dist", r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else "")
+
+    # 7 规则 14 / 15 解析函数直调(只读 checker 源码,不碰 dist)
+    rule14_15_unit_cases()
 
     with tempfile.TemporaryDirectory(prefix="kf-s06-") as td:
         tmp = Path(td)
@@ -190,6 +260,99 @@ def main() -> int:
         record("checker_orphan_nofollow_source_fail",
                r.returncode == 1 and "en/about.html: 孤页" in r.stdout,
                f"rc={r.returncode} stripped_pages={stripped}")
+
+        # 6a 重复 id(规则 14):about 页尾部塞一个与 <main id="main"> 同 id 的元素
+        d = copy_dist(tmp / "faq-dup")
+        p = d / "en" / "about.html"
+        write(p, read(p).replace("</body>", '<div id="main"></div></body>', 1))
+        r = checker(d)
+        record("checker_duplicate_id_fail", r.returncode == 1 and 'en/about.html: id "main" 重复出现 2 次' in r.stdout,
+               f"rc={r.returncode}")
+
+        # 6b <details> 缺 faq- 锚点(规则 15):support 页去掉一条问答的 id
+        d = copy_dist(tmp / "faq-noid")
+        p = d / "en" / "support.html"
+        assert 'id="faq-refund"' in read(p), "fixture: support.html 没有 id=faq-refund 的问答(页面代码变了?)"
+        write(p, read(p).replace('<details id="faq-refund">', "<details>", 1))
+        r = checker(d)
+        record("checker_details_without_faq_anchor_fail",
+               r.returncode == 1 and "en/support.html: <details> 缺 id=\"faq-…\" 锚点" in r.stdout, f"rc={r.returncode}")
+
+        # 6c Question.url 指向不存在的锚点 + 6d 可见问答与 FAQPage 不一一对应(规则 15):
+        #    排盘器页把一条 Question.url 改成不存在的锚点,再删掉另一条可见问答
+        d = copy_dist(tmp / "faq-url")
+        p = d / "en" / "bazi-calculator.html"
+        src = read(p)
+        assert '#faq-calculator-open"' in src and 'id="faq-calculator-show"' in src, \
+            "fixture: bazi-calculator.html 的问答 id 变了(页面代码改了?)"
+        src = src.replace('#faq-calculator-open"', '#faq-nope"', 1)
+        src = re.sub(r'<details id="faq-calculator-show">.*?</details>', "", src, count=1, flags=re.S)
+        write(p, src)
+        r = checker(d)
+        record("checker_question_url_anchor_missing_fail",
+               r.returncode == 1 and "Question.url 指向不存在的锚点 #faq-nope" in r.stdout, f"rc={r.returncode}")
+        record("checker_visible_faq_vs_jsonld_mismatch_fail",
+               r.returncode == 1 and "可见问答锚点与 FAQPage 不一一对应" in r.stdout
+               and "'faq-calculator-show'" in r.stdout, f"rc={r.returncode}")
+
+        # 6e 文章页缺答案框锚点 in-short(规则 15)
+        d = copy_dist(tmp / "faq-inshort")
+        p = d / "en" / "day-master" / "jia-wood.html"
+        assert ' id="in-short"' in read(p), "fixture: jia-wood.html 没有答案框 id=in-short"
+        write(p, read(p).replace(' id="in-short"', "", 1))
+        r = checker(d)
+        record("checker_article_missing_in_short_fail",
+               r.returncode == 1 and '文章页缺答案框锚点 id="in-short"' in r.stdout, f"rc={r.returncode}")
+
+        # 6f 两个 in-short(规则 15;同时被规则 14 的重复 id 兜住)
+        d = copy_dist(tmp / "faq-inshort2")
+        p = d / "en" / "day-master" / "yi-wood.html"
+        write(p, read(p).replace(' id="in-short" data-sticky-trigger>',
+                                 ' id="in-short" data-sticky-trigger><span id="in-short"></span>', 1))
+        r = checker(d)
+        record("checker_two_in_short_fail",
+               r.returncode == 1 and 'id="in-short" 出现 2 次' in r.stdout, f"rc={r.returncode}")
+
+        # 6g 规则 14 的范围含 noindex 页与 404(规格原文);且一段坏 JSON-LD 只点名那一段,
+        #    不许把 checker 带崩(2026-12-17 双 review 轮 1 实测:规则 15 对每段再 json.loads
+        #    一遍,坏段直接 traceback 退出,「列出全部问题」失效)。同一副本注入四处,跑一次:
+        #    404(noindex, nofollow)与 kitchen-sink(noindex)各一对重复 id;about 的 JSON-LD
+        #    段尾截掉 → 解析失败;support(在逐页循环里排在 about 之后)去掉一条问答的 id
+        d = copy_dist(tmp / "faq-scope")
+        for rel in ("404.html", "en/kitchen-sink.html"):
+            p = d / rel
+            assert "</body>" in read(p), f"fixture: {rel} 没有 </body>(页面变了?)"
+            write(p, read(p).replace("</body>", '<i id="zz-dup"></i><i id="zz-dup"></i></body>', 1))
+        p = d / "en" / "about.html"
+        src = read(p)
+        m = re.search(r'(<script type="application/ld\+json"[^>]*>)(.*?)(</script>)', src, re.S)
+        assert m is not None, "fixture: about.html 没有 JSON-LD 段(页面变了?)"
+        blob = m.group(2).rstrip()
+        assert len(blob) > 12, "fixture: about.html 的 JSON-LD 段太短,截尾夹具不成立"
+        write(p, src[:m.start(2)] + blob[:-12] + src[m.end(2):])  # 段尾截掉 12 个非空白字符 → JSON 不完整
+        p = d / "en" / "support.html"
+        assert 'id="faq-refund">' in read(p), "fixture: support.html 没有 id=faq-refund 的问答(页面代码变了?)"
+        write(p, read(p).replace('<details id="faq-refund">', "<details>", 1))
+        r = checker(d)
+        record("checker_duplicate_id_covers_noindex_and_404",
+               r.returncode == 1 and all(f'{rel}: id "zz-dup" 重复出现 2 次' in r.stdout
+                                         for rel in ("404.html", "en/kitchen-sink.html")),
+               f"rc={r.returncode}")
+        record("checker_broken_jsonld_named_not_crash",
+               r.returncode == 1 and "en/about.html: JSON-LD #1 解析失败" in r.stdout
+               and "Traceback" not in r.stderr, f"rc={r.returncode} {r.stderr[-200:]}")
+        record("checker_broken_jsonld_still_lists_later_pages",
+               r.returncode == 1 and 'en/support.html: <details> 缺 id="faq-…" 锚点' in r.stdout,
+               f"rc={r.returncode}")
+
+        # 6h 注释掉的标记不是 DOM(规则 14 / 15 不误报):about 页塞一段 HTML 注释,里面是
+        #    重复的 <main id="main"> 与一个无锚点的 <details> —— 不剥注释两条规则都会误报
+        d = copy_dist(tmp / "faq-comment")
+        p = d / "en" / "about.html"
+        assert "</body>" in read(p), "fixture: about.html 没有 </body>(页面变了?)"
+        write(p, read(p).replace("</body>", '<!-- <div id="main"></div><details></details> --></body>', 1))
+        r = checker(d)
+        record("checker_commented_out_markup_not_counted", r.returncode == 0, f"rc={r.returncode}")
 
         # 3 正序 pair 页产出反序别名规则(slug 取 terms.json 真实值,不自带第二份表)
         dm = read(SITE / "src" / "lib" / "daymaster.mjs")

@@ -2,19 +2,26 @@
 // FAQ 区(模板渲染 h2 + details;global.css 已有 .faq 形态)。
 // 答案是纯文本——要内链时由批量 review 时人工改 markdown 详页;JSON-LD
 // FAQPage 与这里的条目一一对应(同源 frontmatter faq)。
+// 每条 <details> 带页内锚点 id="faq-{id}"(TASK-39.2),结构化数据的 Question.url 指向
+// 同一个锚点(ArticleLayout)。打开锚点即展开是 TASK-39.3 的事(enhance.ts),尚未实施:
+// 现在没有 JS 时浏览器照常滚到该条、保持折叠。
+import { FAQ_SECTION_ID, assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
+
 interface Props {
   /** 编号(正文节数 + 1,超出壹–捌由 ArticleLayout 抛错) */
   numeral: string;
   heading: string;
-  items: { q: string; a: string }[];
+  /** frontmatter faq;id 已由 content.config.ts 校验,这里再过同一规则(直接复用组件时不漏) */
+  items: { q: string; a: string; id: string }[];
 }
 const { numeral, heading, items } = Astro.props;
+assertFaqItems(items, "FaqList");
 ---
 
 <section class="faq">
-  <h2 id="faq"><span class="numeral">{numeral}</span>{heading}</h2>
+  <h2 id={FAQ_SECTION_ID}><span class="numeral">{numeral}</span>{heading}</h2>
   {items.map((it) => (
-    <details>
+    <details id={faqAnchor(it.id)}>
       <summary>{it.q}</summary>
       <div class="ans">{it.a}</div>
     </details>

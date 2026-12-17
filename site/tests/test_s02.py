@@ -154,6 +154,32 @@ def test_missing_reviewed_by_breaks_build() -> None:
         run(["npm", "run", "build"], cwd=str(SITE))  # 恢复绿色构建产物
 
 
+def test_reserved_anchor_breaks_build() -> None:
+    """TASK-39.2:章节锚点撞上保留锚点(FAQ 区 faq / 问答 faq-… / 答案框 in-short)→ Astro
+    构建失败并点名(ArticleLayout 抛错)。用 fixture A 的副本,把第一章标题改成会生成
+    锚点 in-short 的写法。"""
+    bad = SITE / "src" / "content" / "day-master" / "en" / "zz-test-reserved-anchor.md"
+    source = (FIXTURES / "day-master" / "en" / "zz-fixture-a.md").read_text(encoding="utf-8")
+    source = source.replace("slug: zz-fixture-a", "slug: zz-test-reserved-anchor", 1)
+    assert source.count("## 壹|What it describes") == 1, "fixture: 找不到第一章标题(模板变了?)"
+    source = source.replace("## 壹|What it describes", "## 壹|In short", 1)
+    bad.parent.mkdir(parents=True, exist_ok=True)
+    bad.write_text(source, encoding="utf-8")
+    try:
+        r = run(["npm", "run", "build"], cwd=str(SITE))
+        err = r.stdout + r.stderr
+        record(
+            "章节锚点撞保留锚点 → Astro 构建失败(非警告)",
+            r.returncode != 0 and "保留锚点" in err and "in-short" in err,
+            "" if r.returncode != 0 and "保留锚点" in err else f"exit={r.returncode} {err[-300:]}",
+        )
+    finally:
+        bad.unlink(missing_ok=True)
+        if bad.parent.is_dir() and not any(bad.parent.iterdir()):
+            bad.parent.rmdir()
+        run(["npm", "run", "build"], cwd=str(SITE))  # 恢复绿色构建产物
+
+
 def test_term_sync_negative() -> None:
     # check_term_sync.py 自带 venv 定位(tools/backend_python.py),venv 缺失时它自身
     # 解析失败;这里先探测 resolve_venv_python(),失败才 SKIP(原因带原始错误)
@@ -189,6 +215,7 @@ def main() -> int:
     test_dead_link_fail()
     test_zodiac_friends_mismatch_fail()
     test_missing_reviewed_by_breaks_build()
+    test_reserved_anchor_breaks_build()
     test_term_sync_negative()
     print(f"=== {len(passed)} 过 / {len(failed)} 败 / {len(skipped)} 跳过 ===")
     return 1 if failed else 0

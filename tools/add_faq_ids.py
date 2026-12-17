@@ -38,8 +38,9 @@ CONTENT = ROOT / "site" / "src" / "content"
 LANGS = ("en", "zh-hant")
 SOURCE_LANG = "en"  # id 从这一腿的问题文本生成,另一腿按位置沿用
 
-# id 长度上限:与 tools/check_site_content.py 的 FAQ_ID_MAX、content.config.ts 的 faqId
-# 同一个数(三份实现,site/tests/test_faq_ids.py 锁相等——本脚本纯标准库,不 import checker)
+# id 长度上限:与 tools/check_site_content.py 的 FAQ_ID_MAX、content.config.ts 的 faqId、
+# site/src/lib/faq-anchor.mjs 的 FAQ_ID_MAX 同一个数(四份实现,site/tests/test_faq_ids.py
+# 锁相等——本脚本纯标准库,不 import checker)
 MAX_LEN = 48
 # 英文虚词:只去这一表里的词,其余(含 one / two / same / have 这类可作实词的)一律保留
 STOPWORDS = frozenset("""

@@ -16,6 +16,7 @@ import { numerals } from "../../data/numerals.mjs";
 import DayMasterGrid from "../../components/DayMasterGrid.astro";
 import { todayEntry, shortDateEn, longDateEn, weekdayEn, lunarMonthEn, lunarDayEn } from "../../data/calendar";
 import { SITE, ogPath, type Lang } from "../../data/site";
+import { assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
 
 const lang: Lang = "en";
 const today = todayEntry();
@@ -48,6 +49,8 @@ const faq = [
     id: "store-birth-data",
   },
 ];
+assertFaqItems(faq, "首页 FAQ");
+const canonical = SITE.domain + "/en"; // FAQPage 的 Question.url = 规范网址 + 页内锚点(TASK-39.2)
 
 // JSON-LD:WebSite + Organization + FAQPage(镜像页面可见 FAQ;无 WebApplication,
 // 排盘器一期为锁框版,不虚构软件交互)
@@ -73,6 +76,7 @@ const jsonld = [
     mainEntity: faq.map((f) => ({
       "@type": "Question",
       name: f.q,
+      url: `${canonical}#${faqAnchor(f.id)}`,
       acceptedAnswer: { "@type": "Answer", text: f.a },
     })),
   },
@@ -254,11 +258,11 @@ const guides = [
       <div style="display:flex;gap:14px;align-items:center;margin-bottom:20px"><Numeral char={N[4]} /><span class="kicker">Questions</span></div>
       <h2 class="h2" style="margin-bottom:36px">Frequently asked</h2>
       <div class="faq">
-        <details open><summary><Numeral char={N[0]} />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
-        <details><summary><Numeral char={N[1]} />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
-        <details><summary><Numeral char={N[2]} />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
-        <details><summary><Numeral char={N[3]} />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
-        <details><summary><Numeral char={N[4]} />{faq[4].q}</summary><div class="ans">The web calculator doesn't keep your birth details after the chart is drawn. See <a href="/en/privacy">Privacy</a>, or write to <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>.</div></details>
+        <details open id={faqAnchor(faq[0].id)}><summary><Numeral char={N[0]} />{faq[0].q}</summary><div class="ans">{faq[0].a}</div></details>
+        <details id={faqAnchor(faq[1].id)}><summary><Numeral char={N[1]} />{faq[1].q}</summary><div class="ans">{faq[1].a}</div></details>
+        <details id={faqAnchor(faq[2].id)}><summary><Numeral char={N[2]} />{faq[2].q}</summary><div class="ans">{faq[2].a}</div></details>
+        <details id={faqAnchor(faq[3].id)}><summary><Numeral char={N[3]} />{faq[3].q}</summary><div class="ans">{faq[3].a}</div></details>
+        <details id={faqAnchor(faq[4].id)}><summary><Numeral char={N[4]} />{faq[4].q}</summary><div class="ans">The web calculator doesn't keep your birth details after the chart is drawn. See <a href="/en/privacy">Privacy</a>, or write to <a href="mailto:hello@knowfate.app">hello@knowfate.app</a>.</div></details>
       </div>
     </div>
   </section>

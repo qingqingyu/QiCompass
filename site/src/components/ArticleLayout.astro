@@ -23,6 +23,7 @@ import CtaPanel from "./CtaPanel.astro";
 import StickyCta from "./StickyCta.astro";
 import NeighborsNav, { type NeighborLink } from "./NeighborsNav.astro";
 import { SITE, langPath, ogPath, OG_TYPES, type Lang, type OgType } from "../data/site";
+import { faqAnchor, isReservedAnchor } from "../lib/faq-anchor.mjs";
 
 interface Props {
   lang: Lang;
@@ -41,7 +42,9 @@ interface Props {
   /** 更新日期 YYYY-MM-DD(JSON-LD dateModified / byline) */
   updated: string;
   inShort: string;
-  faq: { q: string; a: string }[];
+  /** frontmatter faq(id 由 content.config.ts 校验);每条渲染成锚点 faq-{id},
+   *  FAQPage 结构化数据的 Question.url 指向它(TASK-39.2) */
+  faq: { q: string; a: string; id: string }[];
   /** 正文渲染后的 HTML(entry.rendered.html) */
   html: string;
   /** 目录(页面用 lib/headings.mjs 从 raw body 推导,与 rehype id 同源) */
@@ -128,9 +131,14 @@ if (toc.length > 7) {
     `ArticleLayout(${collection}/${slug}): 正文 ${toc.length} 节 + FAQ,超出壹–捌编号上限;超过 7 节请拆页`
   );
 }
-if (toc.some((s) => s.id === "faq")) {
+// 保留锚点:FAQ 区标题 "faq"、问答条目 "faq-…"(FaqList / FaqBlock)、答案框 "in-short"
+// (AnswerBox)——判定在 lib/faq-anchor.mjs 的 isReservedAnchor(三个分支各有用例)。
+// 章节锚点由标题 slug 而来,撞上就是同页重复 id——浏览器只滚到第一个,问答 / 答案框的
+// 链接从此指错(FAQ 条目的 id 自带 faq- 前缀,不必另行避让)
+const reservedHit = toc.find((s) => isReservedAnchor(s.id));
+if (reservedHit) {
   throw new Error(
-    `ArticleLayout(${collection}/${slug}): 章节锚点 "faq" 与 FAQ 区固定 id 冲突,请改该章标题`
+    `ArticleLayout(${collection}/${slug}): 章节锚点 "${reservedHit.id}" 与保留锚点冲突(faq / faq-… / in-short),请改该章标题`
   );
 }
 const faqNumeral = NUMS[toc.length] ?? NUMS[NUMS.length - 1];
@@ -184,9 +192,11 @@ const jsonld = {
     },
     {
       "@type": "FAQPage",
+      // 每个问题带自己的地址(规范网址 + 页内锚点),AI / 搜索引擎才能单独引用(TASK-39.2)
       mainEntity: faq.map((f) => ({
         "@type": "Question",
         name: f.q,
+        url: `${canonical}#${faqAnchor(f.id)}`,
         acceptedAnswer: { "@type": "Answer", text: f.a },
       })),
     },

@@ -3,16 +3,21 @@
 // 编号按语言腿取表(SC 腿 贰/叁/陆,TC 腿 貳/參/陸;单一事实源 data/numerals.mjs,
 // TASK-24 起组件不再自带副本)。超出壹–捌显式抛错(与 ArticleLayout 同一
 // 约定),禁止静默丢编号。
+// 条目来自页面代码(faq 数组),没有 schema:每条的 id 在这里校验,渲染成页内锚点
+// id="faq-{id}"(TASK-39.2)。
 import { type Lang } from "../data/site";
 import { numerals } from "../data/numerals.mjs";
+import { assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
 
 interface Props {
   lang: Lang;
-  items: readonly { q: string; a: string }[];
+  items: readonly { q: string; a: string; id: string }[];
 }
 
 const { lang, items } = Astro.props;
 const NUMS = numerals(lang);
+// 先校验条目形态再取 length:非数组入参也报校验信息,而不是 TypeError
+assertFaqItems(items, "FaqBlock");
 if (items.length > NUMS.length) {
   throw new Error(`FaqBlock: ${items.length} 条 FAQ 超出壹–捌编号上限`);
 }
@@ -20,7 +25,7 @@ if (items.length > NUMS.length) {
 
 <div class="faq">
   {items.map((f, i) => (
-    <details>
+    <details id={faqAnchor(f.id)}>
       <summary><span class="numeral" aria-hidden="true">{NUMS[i]}</span>{f.q}</summary>
       <div class="ans">{f.a}</div>
     </details>

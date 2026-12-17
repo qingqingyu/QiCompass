@@ -2,7 +2,9 @@
 // In short 答案框(§4.3 红线:≤60 词的完整定义句,无营销语)。
 // data-sticky-trigger:吸底条在该元素滚出视口后才出现(site.js 同名约定;
 // 无 JS 时不出现吸底条 = 正确退化)。
+// id="in-short":全页最适合被单独引用的那句定义,给外部链接与 AI 引用留地址(TASK-39.2)。
 import Kicker from "./Kicker.astro";
+import { IN_SHORT_ID } from "../lib/faq-anchor.mjs";
 
 interface Props {
   /** kicker 文案(en「In short」/ zh-hant「簡答」) */
@@ -12,7 +14,7 @@ interface Props {
 const { label, text } = Astro.props;
 ---
 
-<div class="answer" data-sticky-trigger>
+<div class="answer" id={IN_SHORT_ID} data-sticky-trigger>
   <Kicker text={label} />
   <p>{text}</p>
 </div>

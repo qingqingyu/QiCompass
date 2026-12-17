@@ -5,6 +5,7 @@ import Base from "../../layouts/Base.astro";
 import FaqBlock from "../../components/FaqBlock.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
 import { SITE, ogPath, type Lang } from "../../data/site";
+import { assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
 
 const lang: Lang = "zh-hant";
 const path = "/zh-hant/bazi-calculator";
@@ -27,6 +28,9 @@ const faq = [
     id: "calculator-show",
   },
 ];
+// 页面代码里的问答没有 schema:在拼 JSON-LD 之前先校验(faqAnchor 对不合法 id 只报 id 本身,
+// 这里的报错才带「第几条」;FaqBlock 里还有同一道,直接复用组件时不漏)
+assertFaqItems(faq, "排盘器页 FAQ");
 
 const jsonld = {
   "@context": "https://schema.org",
@@ -43,6 +47,7 @@ const jsonld = {
       mainEntity: faq.map((f) => ({
         "@type": "Question",
         name: f.q,
+        url: `${canonical}#${faqAnchor(f.id)}`, // 规范网址 + 页内锚点(TASK-39.2)
         acceptedAnswer: { "@type": "Answer", text: f.a },
       })),
     },
