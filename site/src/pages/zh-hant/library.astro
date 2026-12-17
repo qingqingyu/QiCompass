@@ -11,6 +11,7 @@ import { todayEntry } from "../../data/calendar";
 import { SITE, langPath, ogPath, type Lang } from "../../data/site";
 import { isReachable } from "../../data/reachability.mjs";
 import { libraryLinks } from "../../lib/library-links.mjs";
+import { libraryDescription, definedTermSetNode } from "../../lib/library-jsonld.mjs";
 import terms from "../../data/terms.json";
 
 const lang: Lang = "zh-hant";
@@ -115,14 +116,35 @@ for (const g of GLOSS) {
   else GLOSS_GROUPS.push({ letter: g.letter, items: [g] });
 }
 
-// CollectionPage only(已上線詞條暫不出 DefinedTermSet,待詞條面擴齊後補;不虛構 URL)
+// 描述按已上線分區生成(TASK-39.5,library-jsonld.mjs;JSON-LD 與 meta 用同一句)。
+// 詞條 = 頁面渲染已在用的陣列整理成 { name, alternateName, href },只有 isReachable 的列出;
+// 繁中主名 + 英文次名(日主的英文全名由 terms.json 的 en 拼出,頁面陣列不帶)。
+const description = libraryDescription("zh-hant");
+const stemEn = (ch) => terms.groups.heavenlyStems[ch]?.en ?? "";
+const elementEnOf = (el) => {
+  const ch = ELS.find((e) => e.el === el)?.ch ?? "";
+  return terms.groups.fiveElements[ch]?.en ?? "";
+};
+const termEntries = [
+  ...DMS.map((d) => ({ name: d.nm, alternateName: `${stemEn(d.ch)} ${elementEnOf(d.el)}`.trim(), href: langPath(lang, LK.stem(d.ch)) })),
+  ...FAMS.flatMap((f) => f.gods.map((g) => ({ name: g.nm, alternateName: g.en, href: langPath(lang, LK.god(g.en)) }))),
+  ...ELS.map((e) => ({ name: `${e.ch}行`, alternateName: e.en, href: langPath(lang, LK.element(e.ch)) })),
+  ...[...JI, ...SHA].map((st) => ({ name: st.nm, alternateName: st.en, href: langPath(lang, LK.star(st.en)) })),
+];
+const setUrl = SITE.domain + langPath(lang, "/library");
+const libraryTitle = "八字知識庫"; // CollectionPage 與 DefinedTermSet 同一個標題(單一字面量)
 const jsonld = {
   "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "八字知識庫",
-  url: "https://knowfate.app/zh-hant/library",
-  inLanguage: "zh-Hant",
-  description: "命盤裡的每一個字與每一個術語,平實解釋:十天干日主、十神、五行、20 顆神煞與六十甲子。",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      name: libraryTitle,
+      url: setUrl,
+      inLanguage: "zh-Hant",
+      description,
+    },
+    definedTermSetNode("zh-hant", { domain: SITE.domain, setUrl, name: libraryTitle }, termEntries),
+  ],
 };
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 
@@ -139,7 +161,7 @@ const SUBNAV = [
 <Base
   {lang}
   title="八字知識庫——日主、十神、五行、神煞"
-  description="命盤裡的每一個字、每一個術語,用平實的話解釋:十天干日主的性格底色、十神、五行、20 顆神煞,以及六十甲子日柱,持續增補。"
+  description={description}
   path="/zh-hant/library"
   ogImage={SITE.domain + ogPath("library", lang)}
 >

@@ -12,6 +12,7 @@ import { todayEntry } from "../../data/calendar";
 import { SITE, langPath, ogPath, type Lang } from "../../data/site";
 import { isReachable } from "../../data/reachability.mjs";
 import { libraryLinks } from "../../lib/library-links.mjs";
+import { libraryDescription, definedTermSetNode } from "../../lib/library-jsonld.mjs";
 import terms from "../../data/terms.json";
 
 const lang: Lang = "en";
@@ -117,15 +118,30 @@ for (const g of GLOSS) {
   else GLOSS_GROUPS.push({ letter: g.letter, items: [g] });
 }
 
-// CollectionPage only:已上线词条(day-master/ten-gods)暂不出 DefinedTermSet
-// ——该 JSON-LD 要求词条级定义 URL 一一登记,待词条面扩齐后随 S08 后续补(不虚构 URL)
+// 描述按已上线分区生成(TASK-39.5,library-jsonld.mjs;JSON-LD 与 meta 用同一句)。
+// 词条 = 页面渲染已在用的数组整理成 { name, alternateName, href },只有 isReachable 的列出。
+const description = libraryDescription("en");
+const elCharOf = (el) => ELS.find((e) => e.el === el)?.ch ?? "";
+const termEntries = [
+  ...DMS.map((d) => ({ name: d.en, alternateName: `${d.ch}${elCharOf(d.el)}`, href: langPath(lang, LK.stem(d.ch)) })),
+  ...FAMS.flatMap((f) => f.gods.map((g) => ({ name: g.en, alternateName: g.zh, href: langPath(lang, LK.god(g.en)) }))),
+  ...ELS.map((e) => ({ name: e.en, alternateName: e.ch, href: langPath(lang, LK.element(e.ch)) })),
+  ...[...JI, ...SHA].map((st) => ({ name: st.en, alternateName: st.zh, href: langPath(lang, LK.star(st.en)) })),
+];
+const setUrl = SITE.domain + langPath(lang, "/library");
+const libraryTitle = "The BaZi Library"; // CollectionPage 与 DefinedTermSet 同一个标题(单一字面量)
 const jsonld = {
   "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "The BaZi Library",
-  url: "https://knowfate.app/en/library",
-  inLanguage: "en",
-  description: "Every term in a BaZi chart, explained plainly: the ten Day Masters, the Ten Gods, the Five Elements, 20 symbolic stars and all 60 day pillars (Jia Zi to Gui Hai).",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      name: libraryTitle,
+      url: setUrl,
+      inLanguage: "en",
+      description,
+    },
+    definedTermSetNode("en", { domain: SITE.domain, setUrl, name: libraryTitle }, termEntries),
+  ],
 };
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 
@@ -142,7 +158,7 @@ const SUBNAV = [
 <Base
   {lang}
   title="The BaZi Library — Day Masters, Ten Gods, Five Elements"
-  description="Every term in a BaZi chart, explained plainly: ten Day Masters, the Ten Gods, the Five Elements, 20 symbolic stars and all 60 day pillars (Jia Zi to Gui Hai)."
+  description={description}
   path="/en/library"
   ogImage={SITE.domain + ogPath("library", lang)}
 >
