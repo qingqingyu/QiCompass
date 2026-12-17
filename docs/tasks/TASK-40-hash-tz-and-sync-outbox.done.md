@@ -143,3 +143,68 @@
 - `cd backend && python -m app.hash_selfcheck` 退出码 0。
 - Xcode `QiCompassTests` 全量全绿(40.2、40.3)。
 - 文档里不再有「现行 hash 为 v2」的说法(`grep -rn "hash v2" --include=*.md . | grep -v docs/tasks/` 只剩历史说明)。
+
+---
+
+## 实施记录(2026-12-17,zirenwu worktree)
+
+三个子任务各一个 commit,各过一轮 review;总双 review 见文末。分支 commit:
+`6125c94`(40.1)→ `ca35567`(40.2)→ `88c31ba`(40.3)→ `0838387`(review 修正)。
+
+### 40.1 hash v3(commit 6125c94)
+
+**验收**:
+- backend pytest 全量 **1881 passed**(改动前基线 1875;新增用例净增 6)
+- `python -m app.hash_selfcheck` 退出码 0(本机 tzdata 2026f-rearguard,与金样本生成环境一致;带偏移 / 不带偏移两条路径都验)
+- `tools/check.py` 全 PASS;`tools/check_prompt_sync.py` PASS
+- 新用例 6 个:`test_content_hash_formula.py`(由 `test_hash_v2.py` git mv 改名,任务书允许)——时区名分叉两条分支(先断言偏移相同再断言 hash 不同)、确定性、空串 ValueError、引擎必填 TypeError、合盘 B 盘只改时区名 compatibility_hash 分叉
+
+**与任务书的偏离 / 补充**:
+1. 任务书列的调用点之外,`tools/check_prompt_sync.py` 的自检盘(两处)与 `tmp/promo-site/main.py`(六处)也补了 `birth_timezone`——`check_prompt_sync` 实跑拦出来的,属「所有调用点」口径的一部分。promo 表单只有整数小时偏移、无城市时区字段,兜底 `Asia/Shanghai`(优先用表单 city_tz);仅 +8 时与偏移一致,其余偏移下 promo 页当前时柱按上海时间算——近似,promo 的 content_hash 不进权益,注释已写明(review P2 修正过措辞)。
+2. 引擎「不传 birth_timezone → TypeError」用例同时落在 `test_content_hash_formula.py` 与 `test_utc_offset.py`(后者是原「退回 birth.tzinfo」回退用例的位置,就地替换)。review 判为无害冗余,保留。
+3. `tests/test_content_hash.py`、`test_pillar_ambiguity.py`、`test_hour_unknown.py` 的 `compute_content_hash` 直调补 `timezone_name="Asia/Shanghai"`(夹具只记 +08:00 偏移、无出生地,取偏移一致的真实时区,与任务书第 3 条同口径)。
+4. review 确认的已知边界(不改):纯空白串 `" "` 能过 `compute_content_hash` 的空串校验——HTTP 边界 `validate_timezone` 会 422、引擎 `ZoneInfo()` 显式抛,不会静默产出错盘;`CalcRuleSnapshot.birth_timezone` 保持可选(审计字段,老快照缺省)。
+
+**review 结论**:P0 / P1 零发现;P2 两条均在 promo-site,注释措辞已修正并 amend 进 commit。
+
+### 40.2 待上报队列按账号隔离(commit ca35567)
+
+**验收**:
+- `ChartReplacementTests` 子集 30/30 → 最终 33/33 全绿(见 40.3)
+- 全量 `QiCompassTests` 见文末总验收
+
+**与任务书的偏离 / 补充**:
+1. 账号注入:`SyncManager` 加 `currentAccountId: () -> String?` 闭参(默认读 `UserIdentity.currentUserId`);测试闭包拨账号(Keychain 单测构造不出来),多账号用例经 `makeSyncManager(defaults:)` 共享同一份 UserDefaults。
+2. `remove(_ item:)` 找不到项显式抛错(任务书未规定;漏删 = 重复上报且队列永不清空,错误显式传播)。review 修正(commit 0838387):独立 `itemNotFound` case,drain 按它区分「并发 clear()/removeAll() 清掉的合法竞态」(info 级日志)与存储故障(error 级)。
+3. 删号清理位置:`ProfileView.performAccountDeletion`,成功删除 + signOut 之后、`Analytics.accountDeleted()` 之前;失败只记日志、不做补偿标记(云端账号已删,残留只是本机报不出去的 JSON,不构成资损;对比 entitlement 清理要打 pending 标记是因为关联真金白银)。
+4. review 确认的记录项:`auth.isLoggedIn`(AccountManager.state)与账号值(Keychain)是两个来源,出现「state 已 signedIn 但 Keychain 未写回」窗口时 accountId 会记成 userLocalId——enqueue 与 drain 用同一个函数读,隔离语义自洽;将来改 `UserIdentity` fallback 逻辑时须意识到它是队列的账号键。
+
+**review 结论**:P0 / P1 零发现;P2 三条已处理或记录如上。
+
+### 40.3 push 先上传后补报(commit 88c31ba)
+
+**验收**:
+- `ChartReplacementTests` 子集 **33/33** 全绿(改写 2 个用例 + 新增 3 个 + push 失败恢复段按新顺序改写)
+- 全量 `QiCompassTests` 见文末总验收
+
+**review 结论**:P0 零发现。三个分支逐一推演通过;第二次补传失败可安全忽略(墓碑已清,下次 push 自愈,与 reportReplacement 同款)。
+
+**review 移交的已知边界(任务书范围外,未改)**:
+- **pull 路径仍保留同类空窗**:`pull()` 仍是先 `flushPending()` 再 `syncPull()`。未登录时入队、或 reportReplacement 上传失败留在队列的替换(X→Y、Y 未上云),下次登录 pull 会先补报(旧盘 X 下云)再拉空——云端短暂没有任何盘,且 push 只在创建 / 修改命盘时触发,该空窗无自然愈合点。任务书口径明说「不改服务端同步接口」、40.3 范围只写 push,故未动。**建议后续任务**:pull 的 flush 之后补一次 push,或把「入队但未上云的替换」与 pull 解耦。
+- 内容级测试缺口:push 的第三次补传只锁了调用顺序(charts: 0),没锁「真的把被跳过的盘传上去」;机制本身由 reportReplacement 的同款用例证明。任务书只要求锁顺序,接受。
+
+### 总验收
+
+- backend:`tools/check.py` 全 PASS(backend-tests 1881 / prompt-sync / evalkit-dry / rule-version / pbxproj / commit-format);`hash_selfcheck` 退出码 0
+- iOS:全量 `QiCompassTests` **1073 passed / 0 failed / 0 skipped**(基线 1056;+17 来自新增用例)
+- 文档 `grep -rn "hash v2" --include=*.md`(排除 docs/tasks/):仅剩历史说明(CHANGELOG、决策文档的编年记录),无「现行 hash 为 v2」表述
+
+### 未处理项(用户动作)
+
+- **U1 清开发数据**:40.1 后所有 hash 又变了——删后端开发库(DB_PATH 的 SQLite)并重启;开发机与 TestFlight 上的 App 删除重装。
+- **U2 沙盒走查补一步**(并入 TASK-32 的 U3):「修改出生信息」只改城市、换到同偏移的另一个时区 → 应弹改绑确认框;换设备登录同一账号走一遍,确认不会把 A 账号的替换报到 B。
+- 40.1 建议在后端部署 S4 之前完成(已满足:本任务先于 S4 落地)。
+
+### 总双 review(2026-12-17,dual-review-loop)
+
+3 轮收敛:R1 Three Check 1 个 P3(test_dui_pan.py 注释缩进,修 `37a2955`)+ code-review-expert 0;R2 Three Check 0 + code-review-expert 1 个 P2(promo `_parse_birth_from_form` 返回注解仍是 3 元组,修 `d5ef4e2`,纯注解);R3 双零收敛。两笔修复零行为变化;backend 1881 全绿(`check.py` 全 PASS),iOS 零改动、维持批次基线 1073 passed。已知接受边界全部维持原判,未重开。
