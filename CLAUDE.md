@@ -15,7 +15,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新,12-13 增补 §3.1 应用内限流;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
 - `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;S1 组装器 `backend/app/context_assembler.py`、S2 `backend/app/api/interpret/server_context.py`、S3 iOS 切 birth、S4 拆旧路径(含 D5 `v1_` → `chapter_` 改名,2026-12-04)已落地——**birth 是唯一路径,context_token 机制整体删除**;S5 文档收口;实施记录见该文档 §6)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
-- `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 图标与品牌印「观」/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
+- `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 品牌印「观」(图标 2026-12-17 改为无字「混沌与清晰」,见 DESIGN.md)/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
 
 ## 全局约束（继承 ~/.claude/CLAUDE.md）
 
