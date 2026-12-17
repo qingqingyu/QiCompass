@@ -62,19 +62,15 @@ struct ChartReplacementOutbox: Equatable {
     }
 
     /// 移除第一个相等的元素(补报成功后按值调用;队列里混着其他账号的项,
-    /// 不能再按位删队首——TASK-40.2)。找不到相等的元素显式抛错(要删的这条
-    /// 上报已成功,漏删会导致重复上报;服务端幂等,但队列永不清空)。除编程
-    /// 错误外,上报飞行期间队列被并发 `clear()` / `removeAll(accountId:)` 有意
-    /// 清掉也会走到这里——属正常竞态,调用方记日志返回即可,不算故障。
+    /// 不能再按位删队首——TASK-40.2)。找不到相等的元素抛 `itemNotFound`
+    /// (要删的这条上报已成功,漏删会导致重复上报;服务端幂等,但队列永不清空)。
+    /// 除编程错误外,上报飞行期间队列被并发 `clear()` / `removeAll(accountId:)`
+    /// 有意清掉也会走到这里——属正常竞态,调用方按 `itemNotFound` 识别并以
+    /// info 级记日志返回。
     func remove(_ item: Pending) throws {
         var items = try pending()
         guard let index = items.firstIndex(of: item) else {
-            throw ChartReplacementOutboxError.corrupted(
-                NSError(
-                    domain: String(describing: ChartReplacementOutbox.self),
-                    code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "待上报队列里找不到要移除的替换记录"]
-                ))
+            throw ChartReplacementOutboxError.itemNotFound(item)
         }
         items.remove(at: index)
         try save(items)
@@ -108,6 +104,9 @@ struct ChartReplacementOutbox: Equatable {
 enum ChartReplacementOutboxError: Error, LocalizedError {
     case corrupted(Error)
     case writeFailed(Error)
+    /// 要移除的替换记录不在队列里。除编程错误外,上报飞行期间队列被并发
+    /// `clear()` / `removeAll(accountId:)` 有意清掉也会走到这里(正常竞态)
+    case itemNotFound(ChartReplacementOutbox.Pending)
 
     var errorDescription: String? {
         switch self {
@@ -115,6 +114,8 @@ enum ChartReplacementOutboxError: Error, LocalizedError {
             return "待上报的命盘替换记录损坏,无法读取(\(error.localizedDescription))"
         case .writeFailed(let error):
             return "待上报的命盘替换记录写入失败(\(error.localizedDescription))"
+        case .itemNotFound(let item):
+            return "待上报队列里找不到要移除的替换记录(\(item.oldHash.prefix(8)) → \(item.newHash.prefix(8)))"
         }
     }
 }

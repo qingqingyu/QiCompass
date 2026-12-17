@@ -185,6 +185,13 @@ final class SyncManager {
             // 服务端对同一请求幂等
             do {
                 try outbox.remove(item)
+            } catch ChartReplacementOutboxError.itemNotFound(let missed) {
+                // 上报飞行期间队列被并发 clear()(重置命盘)/ removeAll(accountId:)
+                // (删号)有意清掉:那条已上报成功、项已被有意丢弃,不再补
+                AppLogger.app.info(
+                    "sync.replace.outbox_remove_skipped reason=cleared_concurrently oldHash=\(missed.oldHash.prefix(8), privacy: .public)"
+                )
+                return
             } catch {
                 AppLogger.persistence.error(
                     "sync.replace.outbox_remove_failed oldHash=\(item.oldHash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public) — 服务端已记下这一条,本机队列未清,下次重发"
@@ -413,6 +420,8 @@ final class SyncManager {
     /// 新盘缺位时被单独下云);②上传成功才补报;③被服务端 `skipped_replaced` 跳过
     /// 的盘可能是刚改回的原盘(它的墓碑要等 ② 的替换记录上报后才清除),补报后
     /// 再上传一次——与 `reportReplacement` 处理「改回原盘」的方式一致(TASK-40 口径 6)。
+    /// 注意:③ 的补传失败会把 state 覆写成 .failed(尽管 ①② 都成功了)——诚实信号,
+    /// 重试即愈,与 `reportReplacement` 的行为一致。
     func push() async {
         guard auth.isLoggedIn else {
             AppLogger.app.info("sync.push.skip reason=not_logged_in")
