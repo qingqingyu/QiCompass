@@ -33,7 +33,7 @@ bazi-app-design-doc.md       # 主设计文档
 
 ## 开发环境
 
-- **后端**:Python 3.11+ · `pip install -r backend/requirements.txt` · `cd backend && pytest -q`
+- **后端**:Python 3.12+ · `pip install -r backend/requirements.txt` · `cd backend && pytest -q`
 - **iOS**:Xcode 15+ · Swift 5.9+ · iOS 17.2+ 部署目标 · 打开 `ios/QiCompass/QiCompass.xcodeproj`
 - **排盘对盘**:`lunar_python` 测试套件(主)+ 问真八字 App 抽样(辅)
 

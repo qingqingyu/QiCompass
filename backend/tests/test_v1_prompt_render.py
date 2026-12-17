@@ -700,8 +700,13 @@ def test_prepare_path_prompt_contains_ten_god():
 
 def test_enrich_noop_on_non_dict_top_level():
     """顶层非对象(深嵌套数组构造)原样返回——defer-to-gate:注入层不是
-    安全边界,坏 chart 交下游(en _translate_chart_json 结构化 500)。"""
-    deep = "[" * 1200 + "]" * 1200
+    安全边界,坏 chart 交下游(en _translate_chart_json 结构化 500)。
+
+    深度取 200 而非 1200:Python 3.11 的 json 解码器按 sys.getrecursionlimit()
+    (默认 1000)计 C 递归,1200 层在 json.loads 就抛 RecursionError,根本到不了
+    被测分支(CI runner 是 3.11,开发 venv / 生产镜像是 3.12——后者 C 层另有更高的
+    独立上限,所以本地绿、CI 红,2026-12-17 实测);200 层在两版都低于上限。"""
+    deep = "[" * 200 + "]" * 200
     assert enrich_v1_chart_ten_gods(deep) == deep
 
 
