@@ -900,6 +900,24 @@ enum L10n {
         /// zh: "隐私与数据";en: "Privacy & data"
         static let aboutPrivacyTitle = String(localized: "profile.about.privacyTitle")
 
+        /// 意见反馈行(mailto 公开邮箱,自动附版本 / 系统 / 语言,不附生辰)。
+        /// zh: "意见反馈";en: "Send Feedback"
+        static let aboutFeedback = String(localized: "profile.about.feedback")
+
+        /// 反馈邮件主题。
+        /// zh: "观命 意见反馈";en: "KnowFate Feedback"
+        static let feedbackMailSubject = String(localized: "profile.about.feedbackSubject")
+
+        /// 无邮件账户时的提示标题。
+        /// zh: "无法打开邮件";en: "Can't Open Mail"
+        static let feedbackMailFailedTitle = String(localized: "profile.about.feedbackMailFailedTitle")
+
+        /// 无邮件账户时的提示正文(%@ = 公开邮箱)。
+        /// zh: "请发送邮件至 %@";en: "Please email us at %@"
+        static func feedbackMailFailedBody(_ email: String) -> String {
+            String(format: String(localized: "profile.about.feedbackMailFailedBody"), email)
+        }
+
         /// 隐私 1(T11 改错:登录后命盘会同步到服务器,旧「只在你手机上」不实)。
         /// zh: "不登录也能使用全部功能；登录后，命盘会同步到我们的服务器，换手机也能恢复。"
         /// en: "Everything works without an account. If you sign in, your charts sync to our servers…"
@@ -1148,6 +1166,10 @@ enum L10n {
         /// 使用条款(EULA)链接标题,跳 Apple 标准许可协议页。
         /// zh: "使用条款";en: "Terms of Use (EULA)"
         static let terms = String(localized: "paywall.legal.terms")
+
+        /// 隐私政策链接标题(付费墙 footer 与「我的 · 关于」共用,跳官网 /privacy)。
+        /// zh: "隐私政策";en: "Privacy Policy"
+        static let privacy = String(localized: "paywall.legal.privacy")
 
         /// 按钮下小字:买断 + 改绑承诺。原 D1-B(2026-11-22)「更正出生信息需
         /// 重新购买」已被 TASK-32 改绑规则(2026-12-13,MONETIZATION.md §修改出生

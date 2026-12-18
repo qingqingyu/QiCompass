@@ -330,7 +330,6 @@ struct PaywallPurchaseFooter: View {
             restoreSection
 
             // 法律免责 + 使用条款(EULA)链接(TASK-04:审核要求付费条款可见)。
-            // 「隐私政策」链接等官网 /privacy 上线后在 PaywallLegalFooter 追加。
             PaywallLegalFooter()
         }
         .padding(.horizontal, BaziTheme.Spacing.lg)
@@ -568,20 +567,35 @@ struct HourUnknownGateNotice: View {
     }
 }
 
-/// 付费墙法律注(TASK-04,PaywallView / AskPaywallView 共用):
-/// 免责一行 + 使用条款(EULA)链接。样式遵循 DESIGN.md——10.5pt 次级
-/// 文字、居中、非 CTA、不用朱红;链接用 inkMuted + 下划线示意可点。
-/// 2026-12-14 起固定字号(原 .caption2 跟随系统字号,大字号设置下比上方内容大一截)。
-///
-/// 「隐私政策」链接位预留:待公开邮箱定稿、真实 URL 就绪后在本组件内
-/// 追加(与使用条款同排),不放占位假链、不写假 URL。
-struct PaywallLegalFooter: View {
+/// 对外法律 / 联系入口的唯一来源(付费墙 footer 与「我的 · 关于」共用,
+/// Apple 5.1.1(i) 要求 App 内可直达隐私政策)。
+/// 字面量 URL 合法性由构造保证;若未来改成拼接来源,须改为可失败
+/// 初始化并显式处理(禁止 force unwrap 扩散)。
+enum LegalLinks {
     /// Apple 标准最终用户许可协议(App Store 惯例条款页)。
-    /// 字面量 URL 合法性由构造保证;若未来改成拼接来源,须改为可失败
-    /// 初始化并显式处理(禁止 force unwrap 扩散)。
-    private static let eulaURL = URL(
+    static let eulaURL = URL(
         string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
+    /// 官网隐私政策。官网只有 en / zh-hant 两种语言:简体界面落繁中页
+    /// (同为中文,优于英文页);新增官网语言时在这里加分支。
+    static var privacyURL: URL {
+        switch AppLanguage.current {
+        case .en:
+            return URL(string: "https://knowfate.app/en/privacy")!
+        case .zh, .zhHant:
+            return URL(string: "https://knowfate.app/zh-hant/privacy")!
+        }
+    }
+
+    /// 公开联系邮箱(与官网隐私政策 / 支持页同一个)。
+    static let supportEmail = "hello@knowfate.app"
+}
+
+/// 付费墙法律注(TASK-04,PaywallView / AskPaywallView 共用):
+/// 免责一行 + 使用条款(EULA)· 隐私政策两条链接。样式遵循 DESIGN.md——10.5pt 次级
+/// 文字、居中、非 CTA、不用朱红;链接用 inkMuted + 下划线示意可点。
+/// 2026-12-14 起固定字号(原 .caption2 跟随系统字号,大字号设置下比上方内容大一截)。
+struct PaywallLegalFooter: View {
     var body: some View {
         VStack(spacing: 3) {
             Text(L10n.PaywallLegal.disclaimer)
@@ -589,13 +603,23 @@ struct PaywallLegalFooter: View {
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
                 .multilineTextAlignment(.center)
                 .tracking(1)
-            Link(destination: Self.eulaURL) {
-                Text(L10n.PaywallLegal.terms)
+            HStack(spacing: 6) {
+                legalLink(L10n.PaywallLegal.terms, LegalLinks.eulaURL)
+                Text("·")
                     .font(BaziFont.caption(size: 10.5))
-                    .foregroundStyle(BaziTheme.inkMuted)
-                    .tracking(1)
-                    .underline()
+                    .foregroundStyle(BaziTheme.inkMutedSecondary)
+                legalLink(L10n.PaywallLegal.privacy, LegalLinks.privacyURL)
             }
+        }
+    }
+
+    private func legalLink(_ title: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            Text(title)
+                .font(BaziFont.caption(size: 10.5))
+                .foregroundStyle(BaziTheme.inkMuted)
+                .tracking(1)
+                .underline()
         }
     }
 }
