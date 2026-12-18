@@ -13,6 +13,7 @@
 | `privacy-policy.md` | 隐私政策可发布正文 | v0.4(2026-12-17 定稿:生效日期 2026-12-17、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 待 S08 部署) |
 | `review-compliance.md` | 审核合规要点(命理类话术边界/隐私/IAP) | 草稿 v0.1 |
 | `screenshots-plan.md` | 截图与预览视频规划 | 草稿 v0.1(规划完,图未做) |
+| `review-notes.md` | App Review 备注(测试步骤 / 4.3 差异说明 / AI 授权位置) | 草稿 v0.1(2026-12-18) |
 
 ## 上架流程清单(中国区优先,美区随后)
 

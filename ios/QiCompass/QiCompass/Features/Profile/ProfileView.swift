@@ -79,6 +79,9 @@ struct ProfileView: View {
 
     /// 关于节「隐私与数据」折叠态(默认收起,立场三行常驻)。
     @State private var showPrivacy = false
+    /// 意见反馈 mailto 打不开(设备未配置邮件账户)时的提示开关。
+    @State private var showFeedbackMailFailed = false
+    @Environment(\.openURL) private var openURL
 
     /// 语言覆盖(D6:四档 system/zh/zh-hant/en;key 与 AppLanguage.overrideDefaultsKey
     /// 同字面量)。@AppStorage 直写 UserDefaults 存「用户选了什么」;生效语言读
@@ -904,6 +907,29 @@ struct ProfileView: View {
                 .padding(.bottom, 8)
             }
 
+            // 隐私政策 / 使用条款 / 意见反馈(2026-12-18 上架前补:Apple 5.1.1(i)
+            // 要求 App 内可直达隐私政策;URL 与付费墙 footer 同源 LegalLinks)。
+            // 行样式对齐上方「隐私与数据」折叠行(caption 11 inkMuted)。
+            Link(destination: LegalLinks.privacyURL) {
+                aboutLinkRow(L10n.PaywallLegal.privacy)
+            }
+            .buttonStyle(.plain)
+            Link(destination: LegalLinks.eulaURL) {
+                aboutLinkRow(L10n.PaywallLegal.terms)
+            }
+            .buttonStyle(.plain)
+            Button {
+                openFeedbackMail()
+            } label: {
+                aboutLinkRow(L10n.Profile.aboutFeedback)
+            }
+            .buttonStyle(.plain)
+            .alert(L10n.Profile.feedbackMailFailedTitle, isPresented: $showFeedbackMailFailed) {
+                Button(String(localized: "好")) {}
+            } message: {
+                Text(L10n.Profile.feedbackMailFailedBody(LegalLinks.supportEmail))
+            }
+
             HStack {
                 Text("版本")
                 Spacer()
@@ -1052,6 +1078,53 @@ struct ProfileView: View {
     }
 
     // MARK: - Helpers
+
+    /// 关于节的外链行:标题左,› 右,样式同「隐私与数据」折叠行。
+    private func aboutLinkRow(_ title: String) -> some View {
+        HStack {
+            Text(title)
+                .font(BaziFont.caption(size: 11))
+                .foregroundStyle(BaziTheme.inkMuted)
+            Spacer()
+            Text("›")
+                .font(BaziFont.caption(size: 11))
+                .foregroundStyle(BaziTheme.inkMutedSecondary)
+        }
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+    }
+
+    /// 打开系统邮件写反馈:自动附版本 / 系统 / 语言,**不附任何出生信息**
+    /// (2026-10-28 上架清单 #9)。打不开(未配置邮件账户)→ 弹窗给出邮箱,
+    /// 不静默失败。
+    private func openFeedbackMail() {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = LegalLinks.supportEmail
+        let diagnostics = """
+
+
+        ---
+        App: \(appVersion) (\(buildNumber))
+        iOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
+        Language: \(AppLanguage.currentWire)
+        """
+        components.queryItems = [
+            URLQueryItem(name: "subject", value: L10n.Profile.feedbackMailSubject),
+            URLQueryItem(name: "body", value: diagnostics),
+        ]
+        guard let url = components.url else {
+            AppLogger.app.error("op=profile.feedbackMail build_url_failed")
+            showFeedbackMailFailed = true
+            return
+        }
+        openURL(url) { accepted in
+            if !accepted {
+                AppLogger.app.info("op=profile.feedbackMail open_rejected -> show address")
+                showFeedbackMailFailed = true
+            }
+        }
+    }
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
