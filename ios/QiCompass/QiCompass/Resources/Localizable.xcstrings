@@ -14196,19 +14196,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We collect anonymous usage stats only, never your birth details or readings. No cross-app tracking, and we never sell data."
+            "value" : "We don't track you or sell your data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只做匿名使用统计，不包含出生信息和解读内容；不跨 App 跟踪，不卖数据。"
+            "value" : "我们不跟踪你，不卖数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只做匿名使用統計，不包含出生資訊和解讀內容；不跨 App 追蹤，不賣資料。"
+            "value" : "我們不追蹤你，不賣資料。"
           }
         }
       }

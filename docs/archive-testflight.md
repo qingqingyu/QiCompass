@@ -66,12 +66,12 @@ Organizer 里选刚生成的 archive → 右上 **Distribute App** → 选 **App
 ## 5. 验证(TestFlight 可见)
 
 1. App Store Connect → App → **TestFlight** 标签页 → 左侧 **iOS** → 看新 build 是否出现,状态是否 "Available"
-2. **首次上传**会被要求填 **App Privacy**(数据采集声明):App Store Connect → App → App 隐私 → 按实际填。如实申报清单(2026-10-28 拍板,与 `MONETIZATION.md` 及 app 内 `PrivacyInfo.xcprivacy` 口径一致;**隐私政策正文与审核描述以 `tmp/app-store-launch/privacy-policy.md` v0.2(2026-11-23 T20 纠错)为准**——出生信息发后端与第三方 AI、问事原文/合盘称呼发 AI、TelemetryDeck 埋点、后端缓存与问事记录无 TTL 持久保留等均已在政策正文如实披露):
+2. **首次上传**会被要求填 **App Privacy**(数据采集声明):App Store Connect → App → App 隐私 → 按实际填。如实申报清单(2026-10-28 拍板,与 `MONETIZATION.md` 及 app 内 `PrivacyInfo.xcprivacy` 口径一致(Product Interaction 一项例外,见该条);**隐私政策正文与审核描述以 `tmp/app-store-launch/privacy-policy.md` v0.4(2026-12-17 定稿)为准**——出生信息发后端与第三方 AI、问事原文/合盘称呼发 AI、后端缓存与问事记录无 TTL 持久保留等均已在政策正文如实披露;匿名统计自 v0.4 起不再申报,见下方 Product Interaction 一条):
    - **Other User Content** — 出生信息:发往后端排盘与 LLM 生成解读;登录后 `SyncManager.push` 上传命盘到后端
    - **User ID** — Sign in with Apple 用户 ID
-   - **Email Address** — 仅登录用户(Apple 首次登录返回 / Google 每次返回,含 Apple 私密转发地址——后者亦属此项);后端 user 表 email 列落库,fullName 不上后端(仅本机 Keychain)故不申报 Name
+   - **Email Address** — 仅登录用户(Apple 首次登录返回,含 Apple 私密转发地址——后者亦属此项);后端 user 表 email 列落库,fullName 不上后端(仅本机 Keychain)故不申报 Name
    - **Purchase History** — entitlement / ask_credits 购买记录
-   - **Product Interaction**(TASK-06)— TelemetryDeck 匿名埋点(随机会话 ID,不关联身份);用途 Analytics、Linked=否、不追踪
+   - **Product Interaction** — **2026-12-17 起不申报**:`TELEMETRYDECK_APP_ID` 为空,TelemetryDeck 实际不上报,隐私政策 v0.4 已删去匿名统计披露。将来填入 App ID 时须同时:加回此项申报、加回政策 §2 的匿名统计条、改回关于页 `profile.about.privacy3`。注:app 内 `PrivacyInfo.xcprivacy` 仍保留 `NSPrivacyCollectedDataTypeProductInteraction` 声明(未随本条删除,属多报;填入 App ID 时不必再改它)
    - 其余三项用途均为 App Functionality;登录后与身份关联(Linked=是);**全部不用于追踪**(NSPrivacyTracking=false,无追踪域名)
 3. 首次 external tester build 需 **beta review**(~1 天);内部测试组免 review
 

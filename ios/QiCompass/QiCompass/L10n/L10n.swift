@@ -913,10 +913,13 @@ enum L10n {
         /// en: "Charts are calculated on our servers. Readings are written by third-party AI services (Z.ai and DeepSeek), which receive…"
         static let aboutPrivacy2 = String(localized: "profile.about.privacy2")
 
-        /// 隐私 3(T11 改错:接了 TelemetryDeck 匿名统计,旧「没有跟踪」
-        /// 不完整;事件参数只有 enum/bool,出生信息与解读内容类型层进不来)。
-        /// zh: "只做匿名使用统计，不包含出生信息和解读内容；不跨 App 跟踪，不卖数据。"
-        /// en: "We collect anonymous usage stats only, never your birth details or readings. No cross-app tracking…"
+        /// 隐私 3(2026-12-17 改回「不跟踪」口径:TelemetryDeck 的 App ID 一直是空值、
+        /// 实际不上报,网站隐私政策 v0.4 已删去匿名统计披露,关于页与之同口径;
+        /// 口径与数据授权文案(确认排盘复选框 birthConfirm.dataConsent / 老用户补授权
+        /// sheet dataConsent.body)末句一致(en 逐字相同)。将来填入
+        /// TELEMETRYDECK_APP_ID 时须同时改回本条并加回政策的匿名统计条)。
+        /// zh: "我们不跟踪你，不卖数据。"
+        /// en: "We don't track you or sell your data."
         static let aboutPrivacy3 = String(localized: "profile.about.privacy3")
 
         /// 隐私 4(T11 新增:合盘称呼与问事原文也发给 AI——对齐 Apple 5.1.2(i)

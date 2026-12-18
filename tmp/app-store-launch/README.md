@@ -10,7 +10,7 @@
 |---|---|---|
 | `listing-zh.md` | 商店元数据:名称/副标题/关键词/推广文本/描述/新功能 | 草稿 v0.1 |
 | `iap-listing.md` | IAP 商品文案(显示名称/描述/审核备注) | 草稿 v0.1(2026-08-15 补) |
-| `privacy-policy.md` | 隐私政策可发布正文 | v0.1(2026-08-15 补;待填生效日期/邮箱,待部署 URL) |
+| `privacy-policy.md` | 隐私政策可发布正文 | v0.4(2026-12-17 定稿:生效日期 2026-12-17、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 待 S08 部署) |
 | `review-compliance.md` | 审核合规要点(命理类话术边界/隐私/IAP) | 草稿 v0.1 |
 | `screenshots-plan.md` | 截图与预览视频规划 | 草稿 v0.1(规划完,图未做) |
 
@@ -19,7 +19,7 @@
 - [ ] 1. 定稿 `listing-zh.md` + `iap-listing.md` 全部文案(用户拍板)
 - [ ] 2. Apple Developer 账号确认 + App Store Connect 建 App(_bundle id / SKU_)
 - [ ] 3. 截图制作(按 `screenshots-plan.md`,可用 promo-site 生成内容 + 模拟器截图)
-- [ ] 4. 隐私政策部署为公开 URL(正文已完成,见 `privacy-policy.md`;填生效日期/邮箱后部署)
+- [ ] 4. 隐私政策部署为公开 URL(正文已定稿 v0.4,见 `privacy-policy.md`;随官网 S08 部署到 knowfate.app/en/privacy 与 /zh-hant/privacy)
 - [ ] 5. 技术支持 URL(最简:一个邮箱或 GitHub Issues 页)
 - [ ] 6. IAP 商品配置:深度解析 $17.99 / 合盘 $11.99(消耗型,MONETIZATION.md 口径)
 - [ ] 7. 年龄分级问卷(按 `review-compliance.md` §年龄分级作答)
