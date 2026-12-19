@@ -393,10 +393,12 @@ struct AddHourSheet: View {
             .labelsHidden()
             // WYSIWYG:表盘按出生城市时区(换算责任在后端 zoneinfo)
             .environment(\.calendar, vm.placeCalendar)
-            // 去预填感(镜像 BirthFormView 时刻 sheet 的 dateUnselectedHint):系统
-            // wheel 无法空白表盘,锚点只是位置非值——本 sheet 无表单行可显灰占位,
-            // 未拨动/未点圆格时在表盘下明示「未选择」,否则 wheel 形似已选值,
-            // 用户直到提交才被拦截文案兜头(主表单 a50d13e 已修的预填感在此复发)。
+            // 去预填感(文案沿用 2026-09-19 的 dateUnselectedHint;主表单日期弹层
+            // 2026-12-19 起点确定即确认表盘所见,已不再显示它;本页没有「确定」步,
+            // 不拨就是不选,故保留):系统 wheel 无法空白表盘,锚点只是位置非值——
+            // 本 sheet 无表单行可显灰占位,未拨动/未点圆格时在表盘下明示「未选择」,
+            // 否则 wheel 形似已选值,用户直到提交才被拦截文案兜头(主表单 a50d13e
+            // 已修的预填感在此复发)。
             if !vm.birthTimePicked {
                 Text(L10n.BirthForm.dateUnselectedHint)
                     .font(BaziFont.caption(size: 10))
