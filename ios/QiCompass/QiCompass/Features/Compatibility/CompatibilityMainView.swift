@@ -24,7 +24,9 @@ struct CompatibilityMainView: View {
 
     var body: some View {
         let dualPillars = makeDualPillars()
-        let shareCardInput = shareCardInput(dualPillars: dualPillars)
+        // 评估卡的确定性点名(生肖「鼠 · 蛇」等):结果页评估卡与分享卡同一份派生
+        let relationDetail = dualPillars.map { CompatibilityRelationDetailBuilder.make(pillars: $0) }
+        let shareCardInput = shareCardInput(dualPillars: dualPillars, detail: relationDetail)
         return ScrollView {
             VStack(spacing: BaziTheme.Spacing.lg) {
                 // 双盘对比(D6;S4 中轴带日主方向短语,后端关系标签作守卫回退)
@@ -42,7 +44,7 @@ struct CompatibilityMainView: View {
                 // 双盘源缺失时仍给枚举值 + 解释,不空屏)
                 AssessmentCardGrid(
                     assessment: response.qualitativeAssessment,
-                    detail: dualPillars.map { CompatibilityRelationDetailBuilder.make(pillars: $0) }
+                    detail: relationDetail
                 )
 
                 // 五行分布(BP #4:让「互补」有盘面事实可查;需双盘源,缺失时整段不渲染)
@@ -80,9 +82,9 @@ struct CompatibilityMainView: View {
                 }
 
                 // 分享合盘卡(TASK-36.1,情人节 D4):次级 hairline chip 入口,只在两边日柱
-                // 都读得到时出现(读不到不放占位,见 shareCardInput(dualPillars:))。
+                // 都读得到时出现(读不到不放占位,见 shareCardInput(dualPillars:detail:))。
                 // 主行动仍是付费解锁——不用 PrimaryCTAButton、不用朱红。
-                if let shareCardInput {
+                if shareCardInput != nil {
                     Button {
                         // 先记埋点(TASK-36.3;ShareLink 拿不到是否真的发出,别当发送量)
                         Analytics.shareCardTapped(module: .compat)
@@ -108,7 +110,9 @@ struct CompatibilityMainView: View {
     /// 分享卡输入(TASK-36.1):两边日柱都读得到(双盘表非 nil 且日柱 `gan` /
     /// `ganElement` 四个值齐全)才给;读不到 → nil(入口不出现),记一条日志。
     /// 称呼只用用户自己填的(VM `currentDetailPartnerAlias`),兜底名含出生日期不进卡。
-    private func shareCardInput(dualPillars: [DualPillarSource]?) -> PairShareCardContent.Input? {
+    private func shareCardInput(
+        dualPillars: [DualPillarSource]?, detail: CompatibilityRelationDetail?
+    ) -> PairShareCardContent.Input? {
         guard let day = dualPillars?.first(where: { $0.position == L10n.Compatibility.dualDayPillar })
         else {
             // 双盘表本身解码失败已由 makeDualPillars 记 error;这里只兜「有表但没有日柱行」
@@ -131,7 +135,11 @@ struct CompatibilityMainView: View {
             ganA: ganA, elementA: elementA, ganB: ganB, elementB: elementB,
             dayMasterRelation: response.qualitativeAssessment.dayMasterRelation,
             fiveElements: response.qualitativeAssessment.fiveElements,
+            pillars: dualPillars,
             partnerAlias: vm.currentDetailPartnerAlias,
+            zodiacMatch: response.qualitativeAssessment.zodiacMatch,
+            branchHarmony: response.qualitativeAssessment.branchHarmony,
+            zodiacDetail: detail?.zodiac,
             language: AppLanguage.current
         )
     }

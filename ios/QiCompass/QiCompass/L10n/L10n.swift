@@ -1548,9 +1548,6 @@ enum L10n {
         /// zh: "我";en: "Me"
         static let selfLabel = String(localized: "hepan.paircard.self")
 
-        /// 卡面五行区前缀。zh: "五行";en: "Elements"
-        static let elementsPrefix = String(localized: "hepan.paircard.elementsPrefix")
-
         /// 卡面页脚(与 knowfate.app 同行)。
         /// zh: "不打分 · 只讲清楚";en: "No scores — just clarity"
         static let tagline = String(localized: "hepan.paircard.tagline")

@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// 合盘分享卡预览 sheet(TASK-36.1,2026-12-14 情人节 D4)。
+/// 合盘分享卡预览 sheet(TASK-36.1,2026-12-14 情人节 D4;2026-12-19 改版 P1)。
 ///
 /// 上面是卡片缩略预览(同一个视图按比例缩小),中间是「卡上显示称呼」开关
 /// (每次打开都默认关,不记忆——D5;对方没有用户自己填的称呼时不显示开关),
 /// 下面是 `ShareLink`(SwiftUI `Image` 是 Transferable,带 `SharePreview`)。
 /// 拨动开关后重新渲染。
 ///
-/// 渲染:`ImageRenderer` 只在主线程用(同 `Shared/TabIcons.swift`),`scale = 3`
-/// → 1080×1920px;内容强制亮色,深色模式下分享出去的图也是宣纸底。
+/// 渲染:`ImageRenderer` 只在主线程用(同 `Shared/TabIcons.swift`),`scale = 3`。
+/// 画布宽恒 360pt:中文 / 繁中 360×640(1080×1920px);英文文案更长,按内容加高
+/// (`proposedSize` 高度给 nil),预览随之按高度封顶缩放。内容强制亮色,深色模式下
+/// 分享出去的图也是宣纸底。
 /// 渲染失败(`renderer.uiImage == nil`)不静默:记日志 + sheet 里一行「合盘卡生成失败,
 /// 请重试」,不给分享按钮(没有图可分享)。
 struct PairShareSheet: View {
@@ -20,10 +22,19 @@ struct PairShareSheet: View {
     @State private var rendered: UIImage?
     @State private var renderFailed = false
 
-    /// 输出像素倍率:360×640pt × 3 = 1080×1920px。
+    /// 输出像素倍率:360×640pt × 3 = 1080×1920px(简 / 繁);英文卡面按内容加高,宽仍 1080px。
     private static let renderScale: CGFloat = 3
-    /// 预览缩放(216×384pt,375pt 屏宽的 sheet 里放得下)。
-    private static let previewScale: CGFloat = 0.6
+    /// 预览缩放上限(216×384pt,375pt 屏宽的 sheet 里放得下)。
+    private static let previewScaleLimit: CGFloat = 0.6
+    /// 预览高度上限(pt):英文卡面更高时改按高度封顶,保持等比。
+    private static let previewMaxHeight: CGFloat = 384
+    /// 预览用:卡面自然高度(中文 / 繁中 640;英文按内容加高)。nil = 尚未量到,先按 640 占位。
+    @State private var previewCanvasHeight: CGFloat?
+
+    /// 实际预览缩放:中文 / 繁中取上限;英文卡面更高时按高度封顶。
+    private var previewScale: CGFloat {
+        min(Self.previewScaleLimit, Self.previewMaxHeight / (previewCanvasHeight ?? PairShareCardView.canvasMinHeight))
+    }
 
     /// 对方有没有用户自己填的称呼(兜底名不算);没有就不显示开关。
     private var canShowNames: Bool {
@@ -84,29 +95,37 @@ struct PairShareSheet: View {
 
     // MARK: - 预览
 
-    /// 缩略预览:同一个卡面视图,强制亮色,等比缩小。
+    /// 缩略预览:同一个卡面视图,强制亮色,等比缩小。高度取卡面的自然高度
+    /// (`fixedSize` 竖向 + GeometryReader 回传),中文 / 繁中即 640,英文更高时整张等比缩小。
     private var preview: some View {
         let canvas = PairShareCardView.canvasSize
+        let height = previewCanvasHeight ?? canvas.height
+        let scale = previewScale
         return PairShareCardView(content: content)
             .shareCardLightScheme()
-            .frame(width: canvas.width, height: canvas.height)
-            .scaleEffect(Self.previewScale)
-            .frame(
-                width: canvas.width * Self.previewScale,
-                height: canvas.height * Self.previewScale
+            .fixedSize(horizontal: false, vertical: true)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: PairCardCanvasHeightKey.self, value: proxy.size.height)
+                }
             )
+            .onPreferenceChange(PairCardCanvasHeightKey.self) { previewCanvasHeight = $0 }
+            .scaleEffect(scale)
+            .frame(width: canvas.width * scale, height: height * scale)
+            // 预览是一张图的缩略:整体一个 VoiceOver 元素(卡面里四柱 / 小字 / 评估卡几十个
+            // Text 不逐个成焦点——label 加在非元素容器上会下发到每个子元素,逐格读「合盘卡」)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.PairCard.title)
     }
 
     // MARK: - 渲染
 
-    /// 同步渲染卡面(主线程;画布 360×640pt)。失败记日志并显式落到失败态。
+    /// 同步渲染卡面(主线程;画布宽 360pt,高度按内容——中文 / 繁中 640)。失败记日志并显式落到失败态。
     @MainActor
     private func render() {
-        let canvas = PairShareCardView.canvasSize
         let renderer = ImageRenderer(
             content: PairShareCardView(content: content).shareCardLightScheme())
-        renderer.proposedSize = ProposedViewSize(width: canvas.width, height: canvas.height)
+        renderer.proposedSize = ProposedViewSize(width: PairShareCardView.canvasWidth, height: nil)
         renderer.scale = Self.renderScale
         guard let image = renderer.uiImage else {
             AppLogger.app.error(
@@ -117,6 +136,15 @@ struct PairShareSheet: View {
         }
         renderFailed = false
         rendered = image
+    }
+}
+
+// MARK: - 卡面自然高度(预览缩放用)
+
+private struct PairCardCanvasHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

@@ -11074,29 +11074,6 @@
         }
       }
     },
-    "hepan.paircard.elementsPrefix" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elements"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "五行"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "五行"
-          }
-        }
-      }
-    },
     "hepan.paircard.renderFailed" : {
       "extractionState" : "manual",
       "localizations" : {
