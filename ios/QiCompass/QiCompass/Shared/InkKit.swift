@@ -367,15 +367,18 @@ struct PaidTag: View {
 
 /// 日期/时刻 wheel sheet 头部:标题居左 + 「确定」居右(2026-09-07 弹窗显式收起入口)。
 ///
-/// 用于 live WYSIWYG 绑定的 wheel sheet(拨动即写回):「确定」只负责收起,
-/// 不承担二次提交;下滑手势同样保留已选值。标题由调用方传入——生辰表单
-/// (BirthFormView)传 L10n key,合盘 PartnerBirthForm 表单键亦走 L10n
+/// 用于 live WYSIWYG 绑定的 wheel sheet(拨动即写回):「确定」的语义由调用方的
+/// `confirm` 决定——生辰表单的日期 / 时刻弹层与合盘对方表单的日期弹层自 2026-12-19
+/// 起是「确认表盘当前显示的值」(没拨动也能选上,见
+/// DeepAnalysisViewModel.confirmDateWheelSelection);合盘对方表单的时刻弹层仍只是
+/// 收起。本组件不碰选择状态,只负责触发回调。下滑手势不经这里。标题由调用方传入——
+/// 生辰表单(BirthFormView)传 L10n key,合盘 PartnerBirthForm 表单键亦走 L10n
 /// (2026-09-29 S2 收编);「确定」文案走 L10n 单一事实源(与生辰表单共用)。
 /// 确定按钮无 accessibilityLabel——label 已是同一 Text,SwiftUI 自动派生。
 struct WheelSheetHeader: View {
     let title: String
-    /// 可选副题(2026-09-19 去预填感):日期弹层表盘种子锚点只是位置非值,
-    /// 未选择时由头部副题明示;nil 不渲染,既有调用点零改动。
+    /// 可选副题(2026-09-19 去预填感):日期弹层表盘种子锚点在确认前只是位置,
+    /// 未选择时由头部副题提示;nil 不渲染,既有调用点零改动。
     var subtitle: String? = nil
     let confirm: () -> Void
 

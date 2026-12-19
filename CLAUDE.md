@@ -12,9 +12,10 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `USER_STORIES.md` — 用户故事 + 验收标准 + 旅程地图(review 依据)
 - `i18n-implementation-plan.md` — i18n 战略与执行决策(2026-08-12,v1 中英)
 - `i18n-zh-hant-plan.md` — 繁体 + App 内语言切换方案(2026-09-07,D1-D10 决策 + S1-S7 slice,修订 08-12 plan 两项;10-01 增补 D9 单一语言开关 + D10 切语言翻译原文)
-- `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新,12-13 增补 §3.1 应用内限流;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;S1-S2 已落地,S4 服务器实操待采购)
+- `docs/后端部署设计决策.md` — 后端生产部署方案(2026-09-30 草案,10-10 更新,12-13 增补 §3.1 应用内限流;D1-D6 已拍板 2026-11-15:Vultr 东京 2c2g / Docker Compose / knowfate.app / R2;**S1–S3 已落地(S3 剩厂商控制台月度上限),S4 的服务器 / 域名 / 证书 / 发版脚本已落地并于 2026-12-17 部署到生产 `api.knowfate.app`**(备份 cron 核对 / 恢复演练 / 服务器加固未做,见 §7),发版 = `REMOTE_DIR=/srv/qicompass/backend backend/deploy.sh <user@host>`,见 §5)
 - `docs/服务端上下文与章节链设计决策.md` — 由服务端组装 prompt 上下文的设计决策(2026-12-03 D4 / D4a 拍板:**B1 服务端重算 + 组装**,D4b 409 让手机重生成;S1 组装器 `backend/app/context_assembler.py`、S2 `backend/app/api/interpret/server_context.py`、S3 iOS 切 birth、S4 拆旧路径(含 D5 `v1_` → `chapter_` 改名,2026-12-04)已落地——**birth 是唯一路径,context_token 机制整体删除**;S5 文档收口;实施记录见该文档 §6)
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
+- `docs/官网-上线操作手册.md` — 官网已上线(2026-12-18,`https://knowfate.app`;Cloudflare Pages 项目 `knowfate-site`,本机构建直传、不连 GitHub):现状 / **发版流程**(`cd site && npm run build` 后 `npx -y wrangler@3 pages deploy dist …`;本机必须用 `wrangler@3`,v4 在 Node v23.5 上崩)/ 报错处理 / 已知缺口(首页「今日」条不自动换日)/ 待做的 Search Console。官网改完要重新部署时照这里
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 品牌印「观」(图标 2026-12-17 改为无字「混沌与清晰」,见 DESIGN.md)/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
 
 ## 全局约束（继承 ~/.claude/CLAUDE.md）
@@ -171,9 +172,10 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ## 当前阶段(2026-12)
 
 - 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1875 用例、iOS QiCompassTests 1056 用例(2026-12-15 TASK-34~37 合并批后)。
-- 官网 knowfate.app 一期内容站已落地(S01–S08,astro + SEO / OG / 字体全链检查);二期排盘器(S09–S12)未开工。
+- 官网 knowfate.app 一期内容站(S01–S08,astro + SEO / OG / 字体全链检查)**已于 2026-12-18 上线**(Cloudflare Pages 本机直传,发版见 `docs/官网-上线操作手册.md`);二期排盘器(S09–S12)未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
-- 待办:后端生产部署(D1–D6 已拍板,S4 服务器实操待采购,见 `docs/后端部署设计决策.md`)、TASK-17 真人步骤(Apple 吊销密钥 + 真机删号走查)、App Store 提审。**App 未上线**。
+- 后端已于 2026-12-17 部署到生产(`https://api.knowfate.app`,发版见 `docs/后端部署设计决策.md` §5)。
+- 待办:官网首页「今日」条换日(`docs/官网-上线操作手册.md`「已知缺口」)+ Search Console / Bing、后端 S4 收尾(备份 cron 核对 / 恢复演练 / 服务器加固)、TASK-17 真机删号走查(Apple 吊销密钥 12-17 已配)、App Store 提审。**App 未上线**。
 
 ## Design System
 

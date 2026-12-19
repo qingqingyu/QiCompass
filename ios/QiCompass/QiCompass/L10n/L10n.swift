@@ -301,8 +301,10 @@ enum L10n {
         /// zh: "选择出生时刻";en: "Birth time"
         static let datePickerTitleTime = String(localized: "birthform.datePicker.title.time")
 
-        /// 日期/时刻 wheel sheet 的「确定」按钮(2026-09-07:弹窗缺显式收起入口,
-        /// 拨动即写回的 live 绑定下 确定=收起,下滑手势仍可用且同样保留已选值)。
+        /// 日期/时刻 wheel sheet 的「确定」按钮(2026-09-07:弹窗缺显式收起入口而加;
+        /// 拨动即写回的 live 绑定,下滑手势同样保留已拨动的值。2026-12-19 起生辰表单
+        /// 日期 / 时刻弹层与合盘日期弹层的确定不再只是收起——确认表盘当前显示的值,
+        /// 见 DeepAnalysisViewModel.confirmDateWheelSelection;其余弹层仍只收起)。
         /// zh: "确定";en: "Done"
         static let pickerConfirm = String(localized: "birthform.picker.confirm")
 
