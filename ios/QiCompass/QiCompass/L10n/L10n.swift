@@ -559,18 +559,13 @@ enum L10n {
         /// 解读区标题 + CTA 按钮标题(zh="今日解读", en="Today's Reading")
         static let interpretTitle = String(localized: "dailyfortune.interpret.title")
 
-        // -- 数字对开 + 气泡场 + 时辰谱/明日栏(2026-11-21 改版,
-        //    docs/design-ref/wuxing-styles/11-merged.html;旧今日五行条 L10n
-        //    常量随 DailyElementStrengthSection 退役移除)--
+        // -- 今日五行细条 + 时辰谱/明日栏(2026-12-19 改版,
+        //    docs/design-ref/today-v2/today-redesign.html;2026-11-21 数字对开 /
+        //    气泡场的三个 field.* 常量随 TodayDuelSection / TodayBubbleFieldSection
+        //    退役移除)--
 
-        /// 气泡场区标(zh="五行力量 · 能量场", en="Elemental Field")
-        static let fieldTitle = String(localized: "dailyfortune.field.title")
-
-        /// 气泡场图例(zh="圆 = 力量", en="circle = strength")
-        static let fieldLegend = String(localized: "dailyfortune.field.legend")
-
-        /// 气泡场小注(图例说明,越大气泡越活跃;喜用指向)
-        static let fieldCaption = String(localized: "dailyfortune.field.caption")
+        /// 今日五行区标(zh="今日五行", en="Today's elements")
+        static let barsTitle = String(localized: "dailyfortune.bars.title")
 
         /// 底部第三栏标题(zh="明日", en="Tomorrow")
         static let tomorrowTitle = String(localized: "dailyfortune.tomorrow.title")

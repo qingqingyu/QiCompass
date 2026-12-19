@@ -291,31 +291,6 @@ struct DailyFortuneMainView: View {
                 .padding(.top, 6)
                 .inkIn()
 
-                // ===== 数字对开 + 纸上气泡场(2026-11-21 改版,11-merged.html
-                // .duel/.field):确定性力量分布(后端 day_element_strength,纯
-                // 历法推算)+ 喜/忌小标(day_signal 规则引擎产物)。老后端/老
-                // 快照缺键 → duel nil → 对开与气泡场一起隐藏(2026-08-15 教训:
-                // payload 加字段必须可缺省)。=====
-                if let strength = response.dayElementStrength,
-                   !strength.isEmpty,
-                   let duel = TodayStrengthDuel.make(strength: strength, daySignal: response.daySignal) {
-                    TodayDuelSection(
-                        duel: duel,
-                        dayPillar: response.dayPillar,
-                        dayRelation: response.dayRelationToDayMaster,
-                    )
-                    .padding(.horizontal, 24)
-                    .padding(.top, 34)
-                    .inkIn(delay: 0.08)
-
-                    TodayBubbleFieldSection(
-                        bubbles: TodayBubbleLayout.make(strength: strength, daySignal: response.daySignal),
-                    )
-                    .padding(.horizontal, 24)
-                    .padding(.top, 30)
-                    .inkIn(delay: 0.12)
-                }
-
                 // AI 解读(D5 定稿:无卡片底直接排纸面,页边距 24、hero 下 40
                 // (2026-10-18 S3 纵向节奏,原 24);
                 // S6 结构化今日洞察:v4 JSON 五段 + 确定性今日信号;2026-09-07 起
@@ -335,6 +310,22 @@ struct DailyFortuneMainView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 40)
                 .inkIn(delay: 0.16)
+
+                // ===== 今日五行细条(2026-12-19 改版,today-v2/today-redesign.html
+                // .wx):确定性力量分布(后端 day_element_strength,最高项已归一到
+                // 100)+ 喜/忌小标(day_signal 规则引擎产物)。老后端/老快照缺键,
+                // 或分布没有可比(有效键 <2 / 最高值 ≤0 / 全相等)→ nil,整块隐藏
+                // (2026-08-15 教训:payload 加字段必须可缺省)。=====
+                if let strength = response.dayElementStrength,
+                   let bars = TodayElementBars.make(strength: strength, daySignal: response.daySignal) {
+                    TodayElementBarsSection(
+                        bars: bars,
+                        dayRelation: response.dayRelationToDayMaster,
+                    )
+                    .padding(.horizontal, 24)
+                    .padding(.top, 28)
+                    .inkIn(delay: 0.17)
+                }
 
                 // ===== 编辑导语下半(2026-11-21 改版,11-merged.html 下半):
                 // 信号双栏 → 十二时辰谱 → 宜/忌/明日三栏。day_signal 空
