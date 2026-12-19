@@ -3,9 +3,11 @@ import SwiftUI
 // MARK: - 章末「准 / 不准」反馈控件(2026-11-15 拍板:B6 极简 × B9 三拍退场)
 
 /// 定稿动线(HTML 对比稿 tmp/chapter-feedback-compare/ 的 C1/C2,用户拍板):
-/// - 静默态:章末落款行左侧只放「准 · 不准」两词(无问句),与「批」印同一行
+/// - 静默态:章末 closing hairline 下只放「准 · 不准」两词(无问句),靠左
+///   (定稿时右侧还有「批」印;2026-12-19 印退役,见
+///   ChapterReadingView.chapterClosing)
 /// - 点「准」:准字浓墨停一拍(0.4s) → 词组位置换「收到」小字(ink-in 淡入)
-///   → 停约一秒整组消失,章末回到批印独处——不留常驻回执
+///   → 停约一秒整组消失,章末只剩那条 hairline——不留常驻回执
 /// - 点「不准」:展开小节 chip(单选、无提示词、无确认按钮);选中一枚先呈
 ///   选中态停一拍(0.45s) → 收起 chips 并显示「收到」→ 消失
 /// - 展开态再点「不准」= 不选小节只记总评,同走「收到」;点「准」= 改选准
@@ -13,8 +15,8 @@ import SwiftUI
 ///
 /// 反馈一次性:控件只问一次,决定即上报(fire-and-forget)+ 本地标记
 /// (ChapterFeedbackStore),此后本章不再显示;选后不可改(不留回执的必然
-/// 代价,拍板接受)。仅挂正常成文态——与 chapterSeal 同生命周期(异常 /
-/// 失败 / 布算中态不盖章也不挂反馈)。
+/// 代价,拍板接受)。仅挂正常成文态——与 chapterClosing 同生命周期(异常 /
+/// 失败 / 布算中态不收笔也不挂反馈)。
 ///
 /// 上报的 prompt_version / provider / model 由后端从 interpretation_cache
 /// 同 (content_hash, module) 最新行 best-effort 反查(见端点注释),客户端

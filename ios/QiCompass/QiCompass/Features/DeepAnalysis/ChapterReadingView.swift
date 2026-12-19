@@ -13,10 +13,11 @@ import SwiftUI
 /// 修订 09-01 §Body 古籍行距口径;2026-10-21 A′ 修订段首不缩进):章题 30 ·
 /// 副题 13 · 小节题 20(M0 结论句章降 12.5pt 小标,见 ChapterContentView)·
 /// 值 16 · 行距 ~1.65×(收疏朗 2.15×)· 不缩进,
-/// 按换行拆段、段间距 16;章末 hairline + 朱批印。
+/// 按换行拆段、段间距 16;章末 closing hairline(「批」印 2026-12-19 退役,
+/// 见 chapterClosing)。
 ///
 /// 四态(同一页原地切换,不 pop):
-/// - .ok:正文 + 章末「批」印(JSON 形态但解析失败 → 显式异常态 + 重生成 CTA,不裸奔)
+/// - .ok:正文 + 章末收笔线(JSON 形态但解析失败 → 显式异常态 + 重生成 CTA,不裸奔)
 /// - .fetching / .pending:三墨点 breathe + 竖排「布算中」+ 小注(reduce-motion 静态)
 /// - .failed:人话错误 + 原地重试 CTA + 「重试不消耗今日次数」
 /// - .needsInput:M4/M5 页内两问表单(ChapterReadingInputForm,原地作答)
@@ -192,7 +193,7 @@ struct ChapterReadingView: View {
     ///   见 ChapterContentView),副题不显示(问句接替其「进门」作用)
     /// - 其余章:副题作章首引子(朱红短聚焦线 + 13.5pt 墨灰),再接正文
     /// 正文 = 模块 JSON → ChapterContentView 结构化排版;散文退回 16/~1.65×
-    /// 按换行拆段不缩进;JSON 形态但解析失败 → 显式异常态;+ 章末批印。
+    /// 按换行拆段不缩进;JSON 形态但解析失败 → 显式异常态;+ 章末收笔线。
     /// 右上淡墨章号水印(4% 墨,breathe;DESIGN.md 动效「常驻元素微呼吸
     /// (墨圆/水印)」)垫底,不参与布局、读屏隐藏。
     private func chapterBody(text: String) -> some View {
@@ -254,11 +255,11 @@ struct ChapterReadingView: View {
                 ChapterContentView(content: content)
                     .padding(.top, opensWithHeadline ? 0 : 28)
                     .padding(.bottom, 18)
-                chapterSeal
+                chapterClosing
             } else if ChapterContent.looksLikeJSON(text) {
                 // 读缓存层自愈(CachedInterpretationReader.purgeIfPoisoned)已在冷启动
                 // 拦截存量中毒行;到达此处 = 新破损绕过了上游校验,error 级留痕。
-                // 异常态不挂章末「批」印(印 = 章成落款,与 .failed 态同口径不盖章)。
+                // 异常态不挂章末收笔线(线 = 章成落款,与 .failed 态同口径不收笔)。
                 let _ = AppLogger.app.error(
                     "chapterReading.contentUnrenderableJSON module=\(module.rawValue, privacy: .public) len=\(text.count) — 显示异常态，不裸奔 JSON"
                 )
@@ -287,7 +288,7 @@ struct ChapterReadingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 28)
                 .padding(.bottom, 18)
-                chapterSeal
+                chapterClosing
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,35 +305,33 @@ struct ChapterReadingView: View {
         }
     }
 
-    /// 章末落款(hairline + 朱批印;朱字批语依赖 prompt 输出,backlog)。
-    /// 2026-10-09 目标稿:批印 26→34,上缘 closing hairline(章成收笔的视觉句号)。
-    /// 2026-11-15:落款行左侧挂「准 / 不准」反馈(拍板 B6×B9)——只在本章
-    /// 正常成文(chapterSeal 仅 .ok 态被引用,与批印同生命周期)且未反馈过
-    /// (ChapterFeedbackStore,反馈一次性)时出现;反馈走完三拍后整组退场,
-    /// 章末回到批印独处。
-    private var chapterSeal: some View {
-        VStack(spacing: 0) {
+    /// 章末收笔:上缘 closing hairline(2026-10-09 目标稿:章成收笔的视觉句号)。
+    /// **右侧朱批「批」印已退役(2026-12-19 用户拍板)**:它挨着「准 / 不准」读起来
+    /// 像「批准 / 不批准」的结果章,而不管点哪个它都在——删印,只留这条线。
+    /// 2026-11-15:线下挂「准 / 不准」反馈(拍板 B6×B9)——只在本章正常成文
+    /// (chapterClosing 仅 .ok 态被引用)且未反馈过(ChapterFeedbackStore,反馈
+    /// 一次性)时出现;反馈走完三拍后整组退场,章末只剩这条 hairline。
+    /// 对齐须显式 `.leading`:原先撑满宽度的是落款行 HStack 里的 Spacer,
+    /// 删印后 VStack 只剩 hairline + hug 宽度的反馈控件,默认 .center 会把
+    /// 控件摆到章末正中。
+    private var chapterClosing: some View {
+        VStack(alignment: .leading, spacing: 0) {
             Rectangle()
                 .fill(BaziTheme.hairline)
                 .frame(height: 0.5)
-            HStack(alignment: .top) {
-                if !ChapterFeedbackStore.hasFeedback(
-                    contentHash: response.contentHash, module: module)
-                {
-                    ChapterFeedbackControl(
-                        sections: module.feedbackSectionKeys,
-                        onSubmit: { verdict, section in
-                            vm.submitChapterFeedback(
-                                module: module,
-                                verdict: verdict,
-                                section: section)
-                        })
-                }
-                Spacer()
-                SealStamp(character: "批", size: 34, rotation: 3, stampDelay: 0.2)
+            if !ChapterFeedbackStore.hasFeedback(
+                contentHash: response.contentHash, module: module)
+            {
+                ChapterFeedbackControl(
+                    sections: module.feedbackSectionKeys,
+                    onSubmit: { verdict, section in
+                        vm.submitChapterFeedback(
+                            module: module,
+                            verdict: verdict,
+                            section: section)
+                    })
+                .padding(.top, 22)
             }
-            .padding(.trailing, 8)
-            .padding(.top, 22)
         }
         .padding(.top, 28)
         // 2026-10-08 external review: last section of the main text was hard-cut against the chapter navigation bar; add 8pt of breathing room at the end of the chapter
