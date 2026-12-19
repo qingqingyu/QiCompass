@@ -140,3 +140,61 @@
    - AI 解读失败降级态:首屏一张(确认信号区仍在);
    - iPhone SE 尺寸:首屏一张。
 4. 实施记录:与本任务书的偏离、未处理项。
+
+---
+
+## 实施记录(2026-12-19 ~ 12-20)
+
+实施方按本任务书执行,**口径 1–10 全部照办**;与任务书不一致、或任务书没写到而由实施方定的,单列在「偏离与实施方自定项」。工作分支 `claude/trusting-euler-m27zkw`,开工前与 41.5 前各合入一次 main(`94a8d53`、`e119c2e`,均无冲突)。
+
+### 提交
+
+| 子任务 | commit | 内容 |
+|---|---|---|
+| 41.1 | `399e4e8` | `TodayElementBars`(纯逻辑)+ `TodayElementBarsSection`;删 `TodayStrengthDuel` / `TodayDuelSection` / `TodayBubbleLayout` / `TodayBubble` / `TodayBubbleFieldSection`;L10n 删 `fieldTitle` / `fieldLegend` / `fieldCaption`,增 `dailyfortune.bars.title`;`DailyImageHeroSection.swift` 两处注释同步;`TodayVizLayoutTests` 删 Duel / Bubble 8 例、增 7 例 |
+| 41.1 修复 | `e2aae09` | EN 五行字列宽 44 → 60(截图实测「Water / Wood」被截断,见偏离 1) |
+| 41.2 | `c5e1aba` | 新顺序;解读区上距 40 → 32、五行细条 28、信号区 32 → 26;inkIn 延迟 0 / .08 / .12 / .16 / .18 / .20 / .22;`DailyFortuneMainView` 顶部文档注释与头部区注释同步 |
+| 41.3 | `48cfe8c` | `TodaySignalModel`(纯逻辑)+ `TodaySignalSection` 取代 `TodaySignalColumnsSection`;解读区删 `signalRow` / `uniqueElements` 与 `dayElements` / `daySignal` / `signalNote` 三个参数;`labelColumnWidth` 提成 static 两区共用;`TodayVizLayoutTests` 增 4 例 |
+| 41.4 | `d9c4978` | 时辰谱 cell 改两行(上地支 12 / 下十神短词 10),当前时辰两行朱红 semibold、去「◂」,EN 单行不变 |
+| 41.5 | `ca60c11` | DESIGN.md Decisions Log 2026-12-19 b + §Layout 今日页结构说明 |
+| 收口 | 本提交 | 任务书改名 `.done.md`、本记录、`README-2026-11-27.md` 状态表、验收截图入 `docs/design-ref/today-v2/shots/` |
+
+### 验收证据
+
+**测试**
+
+- `TodayVizLayoutTests`:改版前 11 例 → 14 例(Duel 5 + Bubble 3 删除;新增 TodayElementBars 7 例——行序与并列序 / fraction 夹取 / guard 三种 nil / 喜忌映射 / 总结三语 × 并列 / headerNote 三语 / a11y 朗读;TodaySignalModel 4 例——条目文本与排序 / 建议句按方向去重 / 空信号降级与都缺不渲染 / 标签列宽两区同源;原 3 例保留)。
+- 全量:`QiCompassTests` **1084 条全绿**(iPhone 16 Pro / iOS 18.3 模拟器,`xcodebuild test -parallel-testing-enabled NO`,224s)。较任务书写的基线 1073 多 11:本任务净增 3,其余来自同期合入 main 的 iOS 修复。
+- `python3 tools/check.py`(五个子任务提交后跑):backend-tests 1881 passed、rule-version PASS、songti PASS、pbxproj PASS(无新增 .swift 文件)、commit-format PASS;两项 MANUAL——ios-tests 即上面的全量,songti-manual 见下一条。
+- 字体:新增的中文 Swift 字面量只有「喜 / 忌 / 主事 / 最旺 / 最弱」,逐字核对都在 `QiSongti-Regular.otf` 与 `QiSongtiTC-Regular.otf` 的 cmap 内。全量重建 `tools/build_songti_fonts.py` 没跑成——源字体不在本机(`/private/tmp/s1b-fonts` 已清,脚本 FAIL 退出);字集没有新字符,字体文件不需要变化。
+
+**截图**(`docs/design-ref/today-v2/shots/`,deviceScale 2;测试宿主离屏渲染——临时 XCTest 里 `UIHostingController` + `drawHierarchy`,跑完即删、不进仓库;三语各跑一次测试进程,`xcodebuild -testLanguage` 切宿主语言)
+
+| 清单项 | 文件 | 看到的 |
+|---|---|---|
+| 亮色 zh 首屏 | `01-firstscreen-light-zh.png` | 日期、chips、主句、事业 / 关系 / 精力三行、收尾句、五行细条、今日信号都在首屏 |
+| 亮色 zh 滚到底 | `02-bottom-light-zh.png` | 五行细条、信号、时辰谱两行、宜 / 忌 / 明日三栏、页脚 |
+| 暗色 zh 首屏 | `03-firstscreen-dark-zh.png` | 夜宣纸底,细条与数值可读 |
+| zh-hant 五行 + 信号 | `04-bars-signal-hours-zh-hant.png` | 「今日信號」「丁火↓ 卯木↓」,时辰短词繁体(殺 / 傷) |
+| EN 五行 + 信号 | `04-bars-signal-hours-en.png` | 「Today's elements」「Companion presides」「Strongest: Water · Weakest: Earth, Metal」,时辰谱单行拼音 |
+| 时辰未知盘 | `05-bars-signal-hour-unknown-zh.png` | 无喜忌小标;信号区「火 木」+「喜忌待补时辰，暂不标方向」 |
+| AI 解读失败降级态首屏 | `06-firstscreen-degraded-zh.png` | 引擎模板正文 + 降级小注;五行细条与信号区照常显示 |
+| iPhone SE 首屏 | `07-firstscreen-iphone-se-zh.png`(375×667) | 主句与三行都可见 |
+| 补充:SE 宽度的五行 + 信号 + 时辰谱 | `08-se-width-bars-signal-hours-zh.png` / `-en.png` | 12 格两行不截断 |
+
+截图那天的数据(水 100 / 木 50 / 火 50 / 土 0 / 金 0,day_signal = 火↓ 木↓)渲染结果与 HTML 一致,总结按口径 5 写「水最旺，土、金最弱。」。
+
+截图里两处不是版式问题:①宿主窗口没有状态栏内容与 tab 栏,「滚到底」那张的问事窄条因此压在页脚免责上(真机上窄条在 tab 栏上方);②截图时间在 23:5x,按 `zi_next_day` 业务日已是次日,日期头显示 20、时辰谱当前标记落在「子」。
+
+### 偏离与实施方自定项(请 review 方确认)
+
+1. **EN 五行字列宽 60**(`e2aae09`):任务书没给 EN 的五行字列宽(HTML 首列 22px 只够一个汉字)。初版按估算给 44,EN 截图里「Water」「Wood」被截成「Wat…」「Wo…」,改为 60;喜忌小标列 EN 给 44。
+2. **喜 / 忌小标 EN 文案**:按任务书正文写「Fav.」/「Unfav.」。任务书同句括注「与现在气泡的 `tagText` 同口径」,而原气泡是「Favorable」/「Unfav.」——两处不一致,以任务书给出的词为准。
+3. **信号条目同方向内不重排**:口径只要求「↑ 在前 ↓ 在后」,同一方向内保持 `day_signal` 给的顺序。EN 干支字匹配不上时写「Earth ↓」(箭头前留空格,与「Ding Fire ↓」一致)。
+4. **时辰谱**:两行后块上下 padding 维持 12(HTML 是 11),任务书没要求改;十神短词查不到时以空格占位,12 格保持等高。
+5. **标签列宽的实现位置**:`labelColumnWidth` 从解读区私有属性提成 `DailyInterpretationSection.labelColumnWidth(for:)`(internal static),信号区复用同一来源;解读区自身行为不变。
+6. **逐提交的验证范围**:每个子任务提交前只跑受影响的测试类(`TodayVizLayoutTests`、`DailyImageHeroCopyTests`)与编译;全量 `QiCompassTests` 与 `check.py` 在五个子任务全部提交后跑一次(结果见上)。
+
+### 未处理项
+
+- 全量字体重建未能在本机执行(源字体缺失),见「验收证据 · 字体」;需要时按 `tools/build_songti_fonts.py` 文件头说明下载源字体后重跑,预期产物字节不变。
