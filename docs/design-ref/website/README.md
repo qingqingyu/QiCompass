@@ -50,7 +50,7 @@ URL 规则:`/{lang}/{type}/{slug}`,全小写、拼音加连字符、无尾斜杠
 | 类型 | URL 样例 | 数量 | 批次 | 主搜索意图(en) |
 |---|---|---|---|---|
 | 首页 | `/en/` | 1 | 一 | bazi calculator · four pillars of destiny |
-| 排盘器 | `/en/bazi-calculator` | 1 | 一(待后端部署) | bazi calculator free · bazi chart |
+| 排盘器 | `/en/bazi-calculator` | 1 | 一(一期版已上线;完整版属二期 S10,其「后端已部署」前置已满足——后端 2026-12-17 部署,S09 端点与 S10 未开工) | bazi calculator free · bazi chart |
 | 日主查询 | `/en/day-master-calculator` | 1 | 一 | what is my day master |
 | 日主 | `/en/day-master/jia-wood` | 10 | 一 | jia wood day master · yi wood personality |
 | 十神 | `/en/ten-gods/eating-god` | 10 + 总览 | 一 | eating god bazi · seven killings meaning |
@@ -239,7 +239,7 @@ Web 字号阶梯(桌面 → 手机,用 clamp):Display 76→40 / H1 54→34 / H2 
 
 ### 分期上线(问题 3 的展开)
 
-后端服务器还没采购,排盘器上线前**任何页面都不能出排盘结果**(客户端禁止历法计算)。所以第一期:
+后端公开排盘端点(二期 S09)上线前,**任何页面都不能出排盘结果**(客户端禁止历法计算;后端 2026-12-17 已部署到生产,但 S09 / S10 仍未开工)。所以第一期:
 
 | 页面 / 组件 | 第一期(仅内容) | 第二期(后端就绪) |
 |---|---|---|
