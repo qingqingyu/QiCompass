@@ -294,15 +294,13 @@ struct DailyFortuneMainView: View {
 
                 // AI 解读(D5 定稿:无卡片底直接排纸面,页边距 24、头部下 32
                 // (2026-12-19 改版挪到头部之后;原接在气泡场后是 40);
-                // S6 结构化今日洞察:v4 JSON 五段 + 确定性今日信号;2026-09-07 起
+                // S6 结构化今日洞察:v4 JSON 五段(今日信号 2026-12-19 起移到下方
+                // 独立区块);2026-09-07 起
                 // 进入即自动生成;2026-09-24 失败降级:AI 失败 → 引擎模板文案 +
                 // 后台静默重试——降级小注维持现状,Retry 按钮 2026-10-06 拍板移除)。
                 DailyInterpretationSection(
                     state: interpretState,
                     dayRelation: response.dayRelationToDayMaster,
-                    dayElements: response.dayElements,
-                    daySignal: response.daySignal,
-                    signalNote: signalNote,
                     isSilentRetrying: vm.isSilentRetrying,
                     remainingReads: vm.remainingReads,
                     nextReset: vm.nextDailyReset,
@@ -328,18 +326,16 @@ struct DailyFortuneMainView: View {
                     .inkIn(delay: 0.12)
                 }
 
-                // ===== 编辑导语下半(2026-11-21 改版,11-merged.html 下半):
-                // 信号双栏 → 十二时辰谱 → 宜/忌/明日三栏。day_signal 空
-                // (时辰未知/从格)→ 信号区不渲染(喜忌语义不编造);时辰谱与
-                // 三栏是确定性数据,常驻。=====
-                if let daySignal = response.daySignal, !daySignal.isEmpty {
-                    TodaySignalColumnsSection(
-                        daySignal: daySignal,
-                        dayPillar: response.dayPillar,
-                    )
-                    .padding(.horizontal, 24)
-                    .padding(.top, 26)
-                    .inkIn(delay: 0.16)
+                // ===== 编辑导语下半(2026-11-21 改版,11-merged.html 下半;信号区
+                // 2026-12-19 改为单行):今日信号 → 十二时辰谱 → 宜/忌/明日三栏。
+                // 都是确定性数据,常驻——信号区不随 AI 解读状态隐现;day_signal 空
+                // (时辰未知 / 从格 / 无交集)只显流日五行 + 降级注释,不编喜忌;
+                // dayElements 与 day_signal 都缺(老后端 / 老快照)才整块不渲染。=====
+                if let signalModel {
+                    TodaySignalSection(model: signalModel)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 26)
+                        .inkIn(delay: 0.16)
                 }
 
                 if !response.hourPillars.isEmpty {
@@ -543,6 +539,16 @@ struct DailyFortuneMainView: View {
     }
 
     // MARK: - hero 小注
+
+    /// 今日信号区内容(2026-12-19 改版:原解读区信号行与信号双栏合并成一处)。
+    /// 纯函数组装;渲染条件 = 模型非 nil(day_signal 非空,或 dayElements 在)。
+    private var signalModel: TodaySignalModel? {
+        TodaySignalModel.make(
+            dayElements: response.dayElements,
+            daySignal: response.daySignal,
+            dayPillar: response.dayPillar,
+            signalNote: signalNote)
+    }
 
     /// 今日信号降级注释(S6):信号空表 = 喜忌不可用时才注释。时辰未知盘
     /// (日柱确定)说「喜忌待补时辰」;hourKnown 且喜忌双空(从格)说

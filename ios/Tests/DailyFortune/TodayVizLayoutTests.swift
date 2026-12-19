@@ -126,6 +126,111 @@ final class TodayVizLayoutTests: XCTestCase {
         XCTAssertEqual(up?.accessibilityLabel(language: .zh).hasPrefix("水 100 喜、"), true)
     }
 
+    // MARK: - TodaySignalModel(2026-12-19 改版:两处信号合并成一处)
+
+    /// 条目文本:干支字匹配得上 →「丁火↑」「卯木↓」;匹配不上只显五行「火↓」;
+    /// EN = 拼音 + 五行英文名「Ding Fire ↓」,零汉字;↑ 排在 ↓ 前(与 day_signal
+    /// 给的顺序无关);dayElements 缺但 day_signal 在照常成模型。
+    func testSignal_itemsTextAndOrdering() {
+        let model = TodaySignalModel.make(
+            dayElements: DayElementsDTO(stemElement: "火", branchElement: "木"),
+            daySignal: [
+                DaySignalItemDTO(element: "木", direction: "down"),
+                DaySignalItemDTO(element: "火", direction: "up"),
+            ],
+            dayPillar: "丁卯", signalNote: nil, language: .zh)
+        XCTAssertEqual(model?.items.map(\.text), ["丁火↑", "卯木↓"])
+        XCTAssertEqual(model?.items.map(\.direction), ["up", "down"])
+        XCTAssertEqual(model?.items.map(\.element), ["火", "木"])
+        XCTAssertNil(model?.note, "day_signal 非空不带降级注释")
+
+        // 干支字都匹配不上(土)→ 只显五行,不猜
+        let miss = TodaySignalModel.make(
+            dayElements: nil, daySignal: [DaySignalItemDTO(element: "土", direction: "up")],
+            dayPillar: "丁卯", signalNote: nil, language: .zh)
+        XCTAssertEqual(miss?.items.map(\.text), ["土↑"])
+
+        // zh-hant:五行字与干支字繁简同形,箭头随方向
+        let hant = TodaySignalModel.make(
+            dayElements: nil, daySignal: [DaySignalItemDTO(element: "火", direction: "down")],
+            dayPillar: "丁卯", signalNote: nil, language: .zhHant)
+        XCTAssertEqual(hant?.items.map(\.text), ["丁火↓"])
+
+        // EN:拼音 + 五行英文名,零汉字
+        let en = TodaySignalModel.make(
+            dayElements: nil,
+            daySignal: [
+                DaySignalItemDTO(element: "木", direction: "down"),
+                DaySignalItemDTO(element: "火", direction: "down"),
+            ],
+            dayPillar: "丁卯", signalNote: nil, language: .en)
+        // 同方向内保持 day_signal 给的顺序(天干五行在前、地支五行在后由后端保证)
+        XCTAssertEqual(en?.items.map(\.text), ["Mao Wood ↓", "Ding Fire ↓"])
+        let enMiss = TodaySignalModel.make(
+            dayElements: nil, daySignal: [DaySignalItemDTO(element: "土", direction: "down")],
+            dayPillar: "丁卯", signalNote: nil, language: .en)
+        XCTAssertEqual(enMiss?.items.map(\.text), ["Earth ↓"])
+        for text in ((en?.items ?? []) + (enMiss?.items ?? [])).map(\.text) {
+            XCTAssertNil(Self.firstCJKScalar(in: text), text)
+        }
+    }
+
+    /// 建议句按方向去重:两条 ↑ 只一句、一条 ↓ 一句;只有一个方向就一句。
+    func testSignal_advicesDedupeByDirection() {
+        let both = TodaySignalModel.make(
+            dayElements: nil,
+            daySignal: [
+                DaySignalItemDTO(element: "火", direction: "up"),
+                DaySignalItemDTO(element: "木", direction: "up"),
+                DaySignalItemDTO(element: "土", direction: "down"),
+            ],
+            dayPillar: "丁卯", signalNote: nil, language: .zh)
+        XCTAssertEqual(both?.advices, ["顺势而行，重要的事放今天。", "精力折损快，日程留白。"])
+
+        let onlyDown = TodaySignalModel.make(
+            dayElements: nil, daySignal: [DaySignalItemDTO(element: "火", direction: "down")],
+            dayPillar: "丁卯", signalNote: nil, language: .zh)
+        XCTAssertEqual(onlyDown?.advices, ["精力折损快，日程留白。"])
+
+        let enDown = TodaySignalModel.make(
+            dayElements: nil, daySignal: [DaySignalItemDTO(element: "火", direction: "down")],
+            dayPillar: "丁卯", signalNote: nil, language: .en)
+        XCTAssertEqual(enDown?.advices, ["Energy drains fast — keep the day light."])
+    }
+
+    /// day_signal 空但 dayElements 在:第一行只显流日五行(去重、无箭头),无建议;
+    /// 降级注释宿主给就显、不给就不显。两者都缺(老后端 / 老快照)→ nil,不渲染。
+    func testSignal_emptySignalFallbacks() {
+        let withNote = TodaySignalModel.make(
+            dayElements: DayElementsDTO(stemElement: "火", branchElement: "火"),
+            daySignal: [], dayPillar: "丁卯", signalNote: "喜忌待补时辰", language: .zh)
+        XCTAssertEqual(withNote?.items.map(\.text), ["火"], "天干地支同五行只列一次")
+        XCTAssertEqual(withNote?.items.map(\.direction), [nil], "不标箭头")
+        XCTAssertEqual(withNote?.advices, [])
+        XCTAssertEqual(withNote?.note, "喜忌待补时辰")
+
+        let noNote = TodaySignalModel.make(
+            dayElements: DayElementsDTO(stemElement: "火", branchElement: "木"),
+            daySignal: nil, dayPillar: "丁卯", signalNote: nil, language: .zh)
+        XCTAssertEqual(noNote?.items.map(\.text), ["火", "木"])
+        XCTAssertNil(noNote?.note)
+
+        XCTAssertNil(TodaySignalModel.make(
+            dayElements: nil, daySignal: nil, dayPillar: "丁卯",
+            signalNote: "有注释也不渲染", language: .zh),
+            "dayElements 与 day_signal 都缺 → 不渲染")
+        XCTAssertNil(TodaySignalModel.make(
+            dayElements: nil, daySignal: [], dayPillar: "丁卯",
+            signalNote: nil, language: .zh))
+    }
+
+    /// 标签列宽两区同源:zh 族 58 / EN 92(解读区领域行与今日信号区左缘对齐)。
+    func testSignal_labelColumnWidthShared() {
+        XCTAssertEqual(DailyInterpretationSection.labelColumnWidth(for: .zh), 58)
+        XCTAssertEqual(DailyInterpretationSection.labelColumnWidth(for: .zhHant), 58)
+        XCTAssertEqual(DailyInterpretationSection.labelColumnWidth(for: .en), 92)
+    }
+
     // MARK: - HourRelationShort / 静态三语表
 
     /// 键集合 == BaziTerms.tenGods zh 键(11,含偏官);zh/hant 两表键一致。

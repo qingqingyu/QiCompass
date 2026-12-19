@@ -252,82 +252,162 @@ struct TodayElementBarsSection: View {
     private static var tagColumnWidth: CGFloat { AppLanguage.current.isChinese ? 18 : 44 }
 }
 
-// MARK: - 信号双栏
+// MARK: - 今日信号(纯逻辑)
 
-/// 今日信号双栏(11-merged .sigs):↑左 / ↓右,每条 2pt 元素色左边线 +
-/// 「↑ 子水」头行;每栏一条静态建议短句(方向级,非逐条——两条↑共用一劝)。
-/// day_signal 空(时辰未知/从格)→ 宿主不渲染本区。
-struct TodaySignalColumnsSection: View {
-    let daySignal: [DaySignalItemDTO]
-    let dayPillar: String
+/// 今日信号内容(2026-12-19 改版,合并原解读区的「今日信号」行与信号双栏;设计
+/// 事实源 docs/design-ref/today-v2/today-redesign.html .signal):第一行 = 逐条
+/// 「丁火↓」(↑ 在前、↓ 在后),其后每个出现过的方向一句建议。day_signal 空
+/// (时辰未知 / 从格 / 无交集)时第一行只显流日五行、不标箭头,并由宿主给的注释
+/// 说明原因。dayElements 与 day_signal 都缺(老后端 / 老快照)→ nil,整块不渲染。
+/// internal 供 TodayVizLayoutTests。
+struct TodaySignalModel: Equatable {
+    struct Item: Equatable {
+        /// 展示文本:zh「丁火↓」/「火↓」;EN「Ding Fire ↓」/「Fire ↓」;无方向不带箭头。
+        let text: String
+        /// 流日五行(后端简体键;a11y「喜用 火 / 忌神 木」用)。
+        let element: String
+        /// "up" / "down";nil = 无方向(day_signal 空,只显五行)。
+        let direction: String?
+    }
+
+    let items: [Item]
+    /// 建议句:↑ 一句、↓ 一句,只有一个方向就一句;无方向 → 空。
+    let advices: [String]
+    /// 降级注释(仅 day_signal 空且宿主给出时)。
+    let note: String?
+
+    static func make(
+        dayElements: DayElementsDTO?,
+        daySignal: [DaySignalItemDTO]?,
+        dayPillar: String,
+        signalNote: String?,
+        language: AppLanguage = AppLanguage.current
+    ) -> TodaySignalModel? {
+        let signal = daySignal ?? []
+        if signal.isEmpty {
+            guard let elements = dayElements else { return nil }
+            let items = uniqueElements(elements).map {
+                Item(text: BaziTerms.display($0, language: language), element: $0, direction: nil)
+            }
+            return TodaySignalModel(items: items, advices: [], note: signalNote)
+        }
+        // ↑ 在前、↓ 在后;方向非 "up" 一律按 "down"(与旧双栏 isUp 判定同口径)
+        let ordered = signal.filter { $0.direction == "up" } + signal.filter { $0.direction != "up" }
+        let items = ordered.map { item in
+            Item(
+                text: itemText(item, dayPillar: dayPillar, language: language),
+                element: item.element,
+                direction: item.direction == "up" ? "up" : "down"
+            )
+        }
+        var advices: [String] = []
+        if ordered.contains(where: { $0.direction == "up" }) {
+            advices.append(TodaySignalAdvice.text(isUp: true, language: language))
+        }
+        if ordered.contains(where: { $0.direction != "up" }) {
+            advices.append(TodaySignalAdvice.text(isUp: false, language: language))
+        }
+        return TodaySignalModel(items: items, advices: advices, note: nil)
+    }
+
+    /// 单条文本:流日干支字匹配得上 →「丁火↓」(干优先于支,主气);匹配不上只显
+    /// 五行「火↓」。EN = 干支字拼音 + 五行英文名「Ding Fire ↓」(零汉字)。
+    static func itemText(
+        _ item: DaySignalItemDTO, dayPillar: String, language: AppLanguage = AppLanguage.current
+    ) -> String {
+        let arrow = item.direction == "up" ? "↑" : "↓"
+        let element = BaziTerms.display(item.element, language: language)
+        guard let char = TodayPillarChar.match(element: item.element, dayPillar: dayPillar) else {
+            return language == .en ? "\(element) \(arrow)" : "\(element)\(arrow)"
+        }
+        switch language {
+        case .zh, .zhHant:
+            return "\(char)\(item.element)\(arrow)"
+        case .en:
+            guard let latin = BaziTerms.romanizedHyphen(String(char)) else {
+                return "\(element) \(arrow)"
+            }
+            return "\(latin) \(element) \(arrow)"
+        }
+    }
+
+    /// 流日五行去重(天干五行、地支五行;同五行只列一次)。
+    static func uniqueElements(_ elements: DayElementsDTO) -> [String] {
+        var seen: Set<String> = []
+        var out: [String] = []
+        for elem in [elements.stemElement, elements.branchElement] where !seen.contains(elem) {
+            seen.insert(elem)
+            out.append(elem)
+        }
+        return out
+    }
+}
+// MARK: - 今日信号(视图)
+
+/// 今日信号区(HTML .signal):与解读区三行同构的「标签列 + 值列」。标签列沿用
+/// 「今日信号」小标与解读区标签列宽;值列第一行逐条方向短语(sans 13 semibold,
+/// ↑ 墨青 / ↓ 朱红;无方向时浓墨),其后每个出现过的方向一句建议(宋体 15);
+/// day_signal 空时第二行起是降级注释(12、inkMuted)。确定性数据——不随 AI 解读
+/// 状态隐现(推演中 / 失败降级时照常显示)。
+struct TodaySignalSection: View {
+    let model: TodaySignalModel
+
+    private var isZh: Bool { AppLanguage.current.isChinese }
 
     var body: some View {
-        let ups = daySignal.filter { $0.direction == "up" }
-        let downs = daySignal.filter { $0.direction != "up" }
-        HStack(alignment: .top, spacing: 20) {
-            if !ups.isEmpty {
-                column(items: ups, isUp: true)
-            }
-            if !downs.isEmpty {
-                column(items: downs, isUp: false)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: a11yLabel(ups: ups, downs: downs)))
-    }
-
-    private func column(items: [DaySignalItemDTO], isUp: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                row(item, isUp: isUp)
-            }
-            Text(verbatim: TodaySignalAdvice.text(isUp: isUp))
-                .font(.system(size: 11))
+        HStack(alignment: .top, spacing: 10) {
+            Text(L10n.DailyFortune.insightSignal)
+                .font(.system(size: 13, weight: .medium))
+                // tracking 1.5 仅 zh 族(EN 列宽预算,同解读区领域行标签注释)
+                .tracking(isZh ? 1.5 : 0)
                 .foregroundStyle(BaziTheme.inkMuted)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// 单条:2pt 元素色左边线 + 「↑ 子水」头行(mockup 头行的「· 正印」省略——
-    /// day_signal DTO 无逐条十神字段,硬凑会拿错;干支字匹配不上 → 只显五行)。
-    private func row(_ item: DaySignalItemDTO, isUp: Bool) -> some View {
-        let color = TodayElementBars.elementColor(item.element)
-        return HStack(alignment: .top, spacing: 10) {
-            Rectangle().fill(color).frame(width: 2)
-            Text(verbatim: headerText(item, isUp: isUp))
-                .font(BaziFont.songDisplay(size: 15))
-                .foregroundStyle(BaziTheme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .padding(.vertical, 1)
+                .frame(width: DailyInterpretationSection.labelColumnWidth(), alignment: .topLeading)
+                .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    ForEach(Array(model.items.enumerated()), id: \.offset) { _, item in
+                        itemText(item)
+                    }
+                }
+                ForEach(Array(model.advices.enumerated()), id: \.offset) { _, advice in
+                    Text(verbatim: advice)
+                        .font(BaziFont.songDisplay(size: 15))
+                        .foregroundStyle(BaziTheme.ink)
+                        .lineSpacing(6)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let note = model.note {
+                    Text(note)
+                        .font(.system(size: 12))
+                        .foregroundStyle(BaziTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func headerText(_ item: DaySignalItemDTO, isUp: Bool) -> String {
-        let arrow = isUp ? "↑" : "↓"
-        let el = BaziTerms.display(item.element)
-        if let char = TodayPillarChar.match(element: item.element, dayPillar: dayPillar) {
-            return AppLanguage.current == .en
-                ? "\(arrow) \(BaziTerms.romanizedHyphen(String(char)) ?? el) \(el)"
-                : "\(arrow) \(char)\(item.element)"
+    /// 单条:无方向的裸 ↑↓ 对 VoiceOver 只是「上/下箭头」字符——合成
+    /// 「喜用 火 / 忌神 木」语义朗读(先例 = 解读区旧信号行 / XijiCard chip)。
+    private func itemText(_ item: TodaySignalModel.Item) -> some View {
+        let color: Color = switch item.direction {
+        case "up": BaziTheme.jade
+        case "down": BaziTheme.cinnabar
+        default: BaziTheme.ink
         }
-        return "\(arrow) \(el)"
-    }
-
-    private func a11yLabel(ups: [DaySignalItemDTO], downs: [DaySignalItemDTO]) -> String {
-        let sep = AppLanguage.current.isChinese ? "、" : ", "
-        var out: [String] = []
-        if !ups.isEmpty {
-            out.append(L10n.DeepChart.xijiFavorableA11y + " "
-                + ups.map { BaziTerms.display($0.element) }.joined(separator: sep))
+        let label: String = switch item.direction {
+        case "up": "\(L10n.DeepChart.xijiFavorableA11y) \(BaziTerms.display(item.element))"
+        case "down": "\(L10n.DeepChart.xijiUnfavorableA11y) \(BaziTerms.display(item.element))"
+        default: BaziTerms.display(item.element)
         }
-        if !downs.isEmpty {
-            out.append(L10n.DeepChart.xijiUnfavorableA11y + " "
-                + downs.map { BaziTerms.display($0.element) }.joined(separator: sep))
-        }
-        return out.joined(separator: sep)
+        return Text(verbatim: item.text)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(color)
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
     }
 }
 
