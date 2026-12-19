@@ -23,7 +23,8 @@
 #   API_DOMAIN  Caddy 服务的域名(默认 api.knowfate.app)。**命令行环境变量优先于
 #               .env 里的同名变量**(compose 的 ${API_DOMAIN:-…} 读的是进程环境);
 #               .env 里写 API_DOMAIN 不传环境变量是不生效的,勿照 compose 文件注释配
-#   REMOTE_DIR  服务器部署目录(默认 /srv/qicompass)
+#   REMOTE_DIR  服务器部署目录(默认 /srv/qicompass/backend,即生产服务器的实际目录;
+#               换服务器或换目录时用环境变量覆盖)
 #
 # 首次部署前服务器上须人工备好(脚本只检查、不代做):
 #   1. Docker Engine + compose 插件(`docker compose version` 可用)+ curl
@@ -33,7 +34,9 @@ set -euo pipefail
 
 BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$BACKEND_DIR")"
-REMOTE_DIR="${REMOTE_DIR:-/srv/qicompass}"
+# 默认值 = 生产服务器的实际目录(与备份目录 /srv/qicompass/backup/ 并列)。2026-12-17 首发时
+# 默认还是规划布局 /srv/qicompass,当时发版要手工带 REMOTE_DIR;2026-12-19 对齐后不再需要。
+REMOTE_DIR="${REMOTE_DIR:-/srv/qicompass/backend}"
 API_DOMAIN="${API_DOMAIN:-api.knowfate.app}"
 RUN_TESTS=1
 REHEARSAL_DIR=""

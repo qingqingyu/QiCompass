@@ -139,8 +139,8 @@ For entertainment purposes only.
 ## 附:待真人完成的 App Store Connect 操作清单(S04 HITL)
 
 - [ ] **App 信息 → 名称 / 副标题(三语)**:按上表逐语言填写;zh-Hans「观命 KnowFate · 八字命书」若与已有 App 撞名,S01 复查后微调再存
-- [ ] **隐私政策网址**:`https://knowfate.app/en/privacy`(官网 S08「最小上线」先行,见改名交接依赖)
-- [ ] **技术支持网址**:`https://knowfate.app/en/support`(官网 S05 建页;依赖同上)
+- [ ] **隐私政策网址**:`https://knowfate.app/en/privacy`(官网已于 2026-12-18 整站上线,该网址在线)
+- [ ] **技术支持网址**:`https://knowfate.app/en/support`(同上)
 - [ ] **版权**:`2026 KnowFate`
 - [ ] **版本信息 → 描述 / 关键词 / 宣传文本 / 截图(三语)**:按上表;宣传文本(≤170)未定稿,可用描述首句
 - [ ] **内购商品显示名**:检查 `com.qicompass.*` 各商品的本地化显示名,含「玄机问道 / QiCompass」的改为「观命(KnowFate)」口径;**商品 ID 一律不改**(红线)
