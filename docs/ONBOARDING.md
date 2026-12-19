@@ -73,6 +73,7 @@
 | 官网内容 | `site/src/content/` + `site/CONTENT_GUIDE.md`(写作规范;每条 faq 带固定 `id`,新页跑 `python3 tools/add_faq_ids.py` 生成,TASK-39.1) | `tools/check_site_content.py` + `python3 -I site/tests/test_faq_ids.py` + `cd site && npm run build` |
 | 官网上线开关 | `site/src/data/launch.json` | `node --test site/tests/launch.test.mjs` + `python3 -I site/tests/test_launch.py` |
 | 官网 SEO / OG / 字体 | `tools/check_site_seo.py`、`site/scripts/` 的 `gen-sitemap.mjs` / `gen-pair-redirects.mjs` / `gen-llms.mjs`(sitemap / 配对重定向 / `llms.txt` 与 `llms-full.txt` 构建时按 dist 生成,分区名表 `site/src/lib/sections.mjs`)、`tools/build_site_og.py`、`tools/build_site_fonts.py`、`site/public/` 产物 | `cd site && npm run build` + `python3 -I site/tests/test_s06.py`;OG 与字体连体重建,顺序见 `CLAUDE.md` 官网 SEO 守护栏 |
+| 官网发版(部署) | `docs/官网-上线操作手册.md`(现状 / 发版流程 / 报错处理 / 已知缺口;Cloudflare Pages 项目 `knowfate-site`,本机构建直传、不连 GitHub) | 无自动检查;发版 = `cd site && npm run build` 全绿后 `npx -y wrangler@3 pages deploy dist --project-name knowfate-site --branch main`(必须 `wrangler@3`),发版前先 `python3 tools/export_site_calendar.py`(首页「今日」条取它的 buildDay;它改写的 `calendar.json` 提交并 push);五步流程与报错处理以手册为准 |
 | App 中文字体(思源宋体子集) | `tools/build_songti_fonts.py` + `ios/QiCompass/QiCompass/` 下两个 .otf | `tools/build_songti_fonts.py --verify` |
 | 视觉规范 | `DESIGN.md`(水墨孤本) | 无命令;动任何 UI 前必读,偏离须用户批准 |
 | 付费策略 | `MONETIZATION.md` | 无命令;改 SKU / 次数包口径先改这份再动代码 |
