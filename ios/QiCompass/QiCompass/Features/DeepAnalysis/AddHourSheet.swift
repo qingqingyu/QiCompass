@@ -78,6 +78,9 @@ final class AddHourViewModel {
     /// false = 未碰 wheel/时辰格的初始态,submit 拦「请选择出生时刻」——锚点只是
     /// 表盘位置非值,不静默按锚点钟面重算成错时柱。wheel 拨动/时辰格置 true;
     /// 「我确实不知道」静默态不受影响(CTA 变「完成」只 dismiss 不重算)。
+    /// 与 BirthFormView 时刻 sheet 的差异(2026-12-19):那边头部有「确定」,点确定
+    /// = 确认表盘当前值;本 sheet 没有这一步,CTA 直接触发重算,所以**不设**
+    /// 「确定即确认」——不拨就是不选(否则一打开就点保存会按锚点 12:00 重算出错时柱)。
     var birthTimePicked = false
 
     /// 「我确实不知道」静默态(D7 永久无时辰用户):初始自老盘 payload;toggle 即
@@ -424,7 +427,8 @@ struct AddHourSheet: View {
 
     /// 时刻 wheel 桥:拨动即写回并置 `birthTimePicked`(2026-09-23 镜像
     /// BirthFormView 时刻去默认值——系统 wheel 无法空白表盘,锚点只是位置非值,
-    /// 用户拨过才算选,否则 submit 拦截)。
+    /// 用户拨过才算选,否则 submit 拦截;本 sheet 无「确定即确认」,差异见
+    /// `birthTimePicked` 注释)。
     private var timePickerBinding: Binding<Date> {
         Binding(
             get: { vm.birthTime },

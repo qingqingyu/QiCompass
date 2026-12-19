@@ -234,6 +234,30 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertTrue(vm.roster.isEmpty, "校验失败不应入名单")
     }
 
+    // MARK: - 对方日期轮盘「确定」= 确认表盘当前显示的日期(2026-12-19,镜像深度表单)
+
+    func testConfirmTempDateWheel_未拨动_确认表盘读数() {
+        // 全新草稿 + 地点已选:不拨动点「确定」→ 表盘初始位置(defaultBirthTimeAnchor,
+        // 1990-03-21)即被选中,提交不再拦「请选择出生日期」——修「确定点不下去」
+        vm.tempBirthDate = nil
+        vm.tempPlace = .city(Self.makePlace(displayName: "北京", gid: 1))
+
+        vm.confirmTempDateWheelSelection(DeepAnalysisViewModel.defaultBirthTimeAnchor)
+
+        XCTAssertEqual(vm.tempBirthDate, DeepAnalysisViewModel.defaultBirthTimeAnchor)
+        XCTAssertNoThrow(try vm.addTempToRoster(), "确认后日期已选,应能入名单")
+        XCTAssertEqual(vm.roster.count, 1)
+    }
+
+    func testConfirmTempDateWheel_已拨动_不覆盖拨到的值() {
+        let scrolled = Date(timeIntervalSince1970: 689_040_000) // 1991-10 前后,≠ 锚点
+        vm.tempBirthDate = scrolled
+
+        vm.confirmTempDateWheelSelection(DeepAnalysisViewModel.defaultBirthTimeAnchor)
+
+        XCTAssertEqual(vm.tempBirthDate, scrolled, "已拨到的值不得被确认覆盖")
+    }
+
     func testAddTempToRoster_多条独立_不替换_S04改造() {
         // S04 改造:不再替换,而是 append 多条
         vm.tempBirthDate = Date(timeIntervalSince1970: 638_000_000)
