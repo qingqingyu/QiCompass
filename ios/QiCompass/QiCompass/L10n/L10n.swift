@@ -308,8 +308,10 @@ enum L10n {
         /// zh: "确定";en: "Done"
         static let pickerConfirm = String(localized: "birthform.picker.confirm")
 
-        /// 日期 wheel sheet 未选择提示(2026-09-19 去预填感:表盘种子锚点只是位置
-        /// 非值,头部明示「未选择」,拨动写回后消失;系统 wheel 无法空白表盘)。
+        /// 「未选择，拨动表盘完成选择」提示(2026-09-19 去预填感:系统 wheel 无法空白
+        /// 表盘,锚点只是位置非值,拨动才算选)。现役调用点只剩 AddHourSheet(补时辰
+        /// 页:无「确定」步、CTA 直接重算,须拨动或点时辰格才算选);生辰 / 合盘的
+        /// 日期弹层自 2026-12-19 起点确定即确认表盘所见,与之矛盾,已删(用户拍板)。
         /// zh: "未选择，拨动表盘完成选择";en: "Not selected yet — scroll to pick"
         static let dateUnselectedHint = String(localized: "birthform.datePicker.unselectedHint")
 

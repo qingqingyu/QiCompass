@@ -208,13 +208,11 @@ struct PartnerBirthForm: View {
     /// **确定 = 确认表盘当前显示的日期**(2026-12-19,镜像 BirthFormView 日期弹层,
     /// `confirmTempDateWheelSelection`):不拨也能选上表盘初始位置;下滑(没点确定)
     /// 仍是未选。
-    /// 2026-09-19 去预填感:未选择时头部副题明示(镜像 BirthFormView 日期弹层)。
+    /// 头部无副题(用户拍板删除,镜像 BirthFormView 日期弹层):2026-12-19 起确定
+    /// 即确认所见,原「未选择,拨动表盘完成选择」提示与行为矛盾。
     private var tempDatePickerSheet: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
-            WheelSheetHeader(
-                title: L10n.BirthForm.datePickerTitleDate,
-                subtitle: vm.tempBirthDate == nil ? L10n.BirthForm.dateUnselectedHint : nil
-            ) {
+            WheelSheetHeader(title: L10n.BirthForm.datePickerTitleDate) {
                 // 确认表盘当前读数(未拨动 = 初始位置);须在收起前
                 vm.confirmTempDateWheelSelection(tempDateOnlyBinding.wrappedValue)
                 showDatePicker = false
