@@ -427,10 +427,12 @@ enum TodaySignalAdvice {
 
 // MARK: - 十二时辰谱
 
-/// 十二时辰单行谱(11-merged .hours-line):上下 1pt ink 线,12 格均分
-/// 「子 同 · 丑 劫 …」;当前时辰 cinnabar + ◂(朱红「当前时辰点」是
-/// BaziTheme 注释明准的用途)。仅 businessDate = 今天才标当前;EN 只显
-/// 地支拼音(十神全名一行放不下,且解读段已有;基座零汉字)。
+/// 十二时辰谱(11-merged .hours-line;**2026-12-19 改两行**,today-v2 .hours):
+/// 上下 1pt ink 线,12 格均分,每格上地支、下十神短词——「子 / 同、丑 / 劫 …」,
+/// 比挤在一行好认;当前时辰两行同为 cinnabar + semibold(朱红「当前时辰点」是
+/// BaziTheme 注释明准的用途;两行同色已够指认,不再加 ◂)。仅 businessDate =
+/// 今天才标当前;EN 维持单行地支拼音(十神全名一行放不下,且解读段已有;基座
+/// 零汉字)。
 struct TodayHourLineSection: View {
     let hourPillars: [HourPillarDTO]
     /// 服务端恒 null;客户端本地算(businessDate 为今天时)。
@@ -440,7 +442,7 @@ struct TodayHourLineSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(BaziTheme.ink).frame(height: 1)
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(hourPillars.enumerated()), id: \.offset) { idx, pillar in
                     cell(pillar, isCurrent: idx == resolvedCurrentIndex)
                 }
@@ -456,21 +458,33 @@ struct TodayHourLineSection: View {
         isToday ? currentHourIndex : nil
     }
 
+    /// 单格:zh 族两行(上地支 12、下十神短词 10、行距 3),当前时辰两行同为朱红
+    /// semibold;EN 单行拼音与改版前一致。十神短词查不到(未知关系,HourRelationShort
+    /// 会记日志)时以空格占位,保持 12 格等高。
+    @ViewBuilder
     private func cell(_ pillar: HourPillarDTO, isCurrent: Bool) -> some View {
-        let isEn = AppLanguage.current == .en
-        let main: String = isEn
-            ? (BaziTerms.romanizedHyphen(pillar.hour) ?? pillar.hour)
-            : pillar.hour
-        let secondary: String? = isEn ? nil : HourRelationShort.short(pillar.relation)
-        var text = main
-        if let secondary { text += " \(secondary)" }
-        if isCurrent { text += " ◂" }
-        return Text(verbatim: text)
-            .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
-            .foregroundStyle(isCurrent ? BaziTheme.cinnabar : BaziTheme.inkMuted)
+        let mainFont = Font.system(size: 12, weight: isCurrent ? .semibold : .regular)
+        let mainColor = isCurrent ? BaziTheme.cinnabar : BaziTheme.inkMuted
+        if AppLanguage.current == .en {
+            Text(verbatim: BaziTerms.romanizedHyphen(pillar.hour) ?? pillar.hour)
+                .font(mainFont)
+                .foregroundStyle(mainColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+        } else {
+            VStack(spacing: 3) {
+                Text(verbatim: pillar.hour)
+                    .font(mainFont)
+                    .foregroundStyle(mainColor)
+                Text(verbatim: HourRelationShort.short(pillar.relation) ?? " ")
+                    .font(.system(size: 10, weight: isCurrent ? .semibold : .regular))
+                    .foregroundStyle(isCurrent ? BaziTheme.cinnabar : BaziTheme.inkMutedSecondary)
+            }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity)
+        }
     }
 
     private var a11yLabel: String {
