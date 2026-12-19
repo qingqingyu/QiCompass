@@ -244,9 +244,10 @@ struct TodayElementBarsSection: View {
         .frame(height: 3)
     }
 
-    /// 五行字列宽:zh 族单字 22(HTML 网格首列);EN 是整词(Water / Earth),按最宽
-    /// 的词给 44,各行轨道起点才对得齐。
-    private static var elementColumnWidth: CGFloat { AppLanguage.current.isChinese ? 22 : 44 }
+    /// 五行字列宽:zh 族单字 22(HTML 网格首列);EN 是整词,系统衬线 16pt 下
+    /// 「Water」「Wood」约 50pt(44 会截成「Wat…」,2026-12-20 截图实测),给 60,
+    /// 各行轨道起点才对得齐。
+    private static var elementColumnWidth: CGFloat { AppLanguage.current.isChinese ? 22 : 60 }
 
     /// 喜忌小标列宽(口径 7):zh 族 18;EN「Unfav.」11pt 约 30pt,给 44 以不截断为准。
     private static var tagColumnWidth: CGFloat { AppLanguage.current.isChinese ? 18 : 44 }
