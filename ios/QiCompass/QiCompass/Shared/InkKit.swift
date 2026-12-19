@@ -377,8 +377,9 @@ struct PaidTag: View {
 /// 确定按钮无 accessibilityLabel——label 已是同一 Text,SwiftUI 自动派生。
 struct WheelSheetHeader: View {
     let title: String
-    /// 可选副题(2026-09-19 去预填感):日期弹层表盘种子锚点在确认前只是位置,
-    /// 未选择时由头部副题提示;nil 不渲染,既有调用点零改动。
+    /// 可选副题(nil 不渲染)。现役调用点只有生辰表单时刻弹层的「填钟表时间」提示
+    /// (T14);2026-09-19 日期弹层用过的「未选择,拨动表盘完成选择」副题与 2026-12-19
+    /// 「确定 = 确认所见」矛盾,已删(用户拍板)。
     var subtitle: String? = nil
     let confirm: () -> Void
 

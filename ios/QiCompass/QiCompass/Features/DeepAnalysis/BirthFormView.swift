@@ -286,13 +286,13 @@ struct BirthFormView: View {
     /// **确定 = 确认表盘当前显示的日期**(2026-12-19,`confirmDateWheelSelection`):
     /// 拨过 → 幂等;没拨 → 表盘初始位置即被选中(此前确定只收起、未拨动保持 nil,
     /// 表盘恰好是用户要的日期时「确定点不下去」)。下滑(没点确定)仍是未选。
-    /// 2026-09-19 去预填感:未选择时头部副题明示(系统 wheel 无法空白表盘,
-    /// 种子锚点在确认前不是值),拨动写回后副题消失。
+    /// 头部无副题:2026-09-19 加过「未选择,拨动表盘完成选择」提示(当时不拨不算
+    /// 选);2026-12-19 起点确定即确认所见,该提示与行为矛盾,用户拍板删除——
+    /// 不拨直接点确定会选中表盘初始位置,日期行随即显示所选日期。
     private var datePickerSheet: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleDate,
-                subtitle: vm.birthDate == nil ? L10n.BirthForm.dateUnselectedHint : nil,
                 confirm: {
                     // 确认表盘当前读数(未拨动 = 初始位置);须在收起前——收起后
                     // 表盘不再可见,「你看到的就是你选的」只在这一刻成立
@@ -548,8 +548,8 @@ struct BirthFormView: View {
     /// 12 时辰圆格(sheet「只知道时辰」模式)。zh 单地支字;EN 拼音 + 时段小字
     /// (ShichenDisplay 单一事实源,review #6:EN 不再裸显「子丑寅卯」)。
     private var shichenGrid: some View {
-        // 未选态不显锚点选中圈(与时刻行灰占位/未选择副题同语义:锚点只是表盘
-        // 位置非值,圆格按锚点朱红高亮 = 谎报已选)
+        // 未选态不显锚点选中圈(与时刻行灰占位同语义:锚点只是表盘位置非值,
+        // 圆格按锚点朱红高亮 = 谎报已选)
         let selectedHour = vm.birthTimePicked ? currentShichenHour() : nil
         let isChinese = AppLanguage.current.isChinese
         return LazyVGrid(
