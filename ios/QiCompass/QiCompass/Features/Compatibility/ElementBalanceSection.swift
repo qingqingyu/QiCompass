@@ -103,8 +103,11 @@ struct ElementBalanceSection: View {
                 .foregroundStyle(row.element.color)
                 .frame(width: labelColumnWidth, alignment: .leading)
 
+            // 两列等分、各列左对齐——与表头同一列框架(表头「你 | 对方」各占一半,
+            // SyncedFortuneTable 同款「表头与数据行共用同一列框架保证纵向对齐」)。
+            // 2026-12-19 修:此前两组之间是 Spacer,对方那组被顶到整行末尾、与
+            // 表头的对方名字对不上;现在对方那组从本列起点(表头对方名字处)往右排。
             dots(count: row.countA, color: row.element.color)
-            Spacer(minLength: 0)
             dots(count: row.countB, color: row.element.color)
         }
         .padding(.vertical, 9)
@@ -113,6 +116,10 @@ struct ElementBalanceSection: View {
     }
 
     /// 圆点串 + 计数(每字一点,不归一化;0 字 → 无点仅计数)。
+    /// 外层弹性等分列(两人各占一半)+ 左对齐;内层 fixedSize 把本列最小宽度
+    /// 钉在内容宽度,窄屏下圆点串与计数不被压缩截断——顺序不能反:fixedSize
+    /// 在外会把整段收成内容宽度(2026-12-19 前的写法,正是对方那组贴不到列
+    /// 起点的原因之一)。
     private func dots(count: Int, color: Color) -> some View {
         HStack(spacing: 4) {
             ForEach(0..<count, id: \.self) { _ in
@@ -124,8 +131,8 @@ struct ElementBalanceSection: View {
                 .font(BaziFont.numeric(size: 12, weight: .medium))
                 .foregroundStyle(BaziTheme.inkMuted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func a11yLabel(_ row: Model.Row) -> String {
