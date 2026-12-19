@@ -347,6 +347,94 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertTrue(vm.birthTimePicked, "切换时辰未知路径不得谎报回未选")
     }
 
+    // MARK: - 轮盘「确定」= 确认表盘当前显示的值(2026-12-19)
+
+    /// 日期轮盘没拨动就点「确定」(表盘停在初始位置,恰好是用户要的日期):
+    /// 确认后该日期即被选中,不再拦「请选择出生日期」——修「确定点不下去」
+    /// (此前确定只收起、值只在拨动时写回)。提交串的日期分量 = 表盘所示出生地钟面日期。
+    func testConfirmDateWheelAcceptsShownDateWhenUntouched() throws {
+        vm.selectedPlace = .city(Self.beijing)
+        XCTAssertNil(vm.birthDate, "前置:全新表单未选日期")
+        // BirthFormView.unselectedDateSeed 同值(1990-03-21 14:13:20 +08),表盘 date-only
+        // 所示即 1990-03-21
+        let shown = Date(timeIntervalSince1970: 638_000_000)
+
+        vm.confirmDateWheelSelection(shown)
+
+        XCTAssertEqual(vm.birthDate, shown, "未拨动点确定 → 表盘当前读数即被选中")
+        XCTAssertFalse(vm.validateForm().contains(L10n.BirthForm.errorDateRequired),
+                       "确认后不得再拦「请选择出生日期」: \(vm.validateForm())")
+        XCTAssertEqual(vm.wallBirthDateString, "1990-03-21", "行文案 = 表盘所示日期")
+        let request = try vm.buildRequest()
+        XCTAssertTrue(request.birthDatetime.hasPrefix("1990-03-21T"), request.birthDatetime)
+    }
+
+    /// 拨过再点「确定」:live 绑定已写回拨到的值,确认幂等——不得拿表盘初始位置覆盖。
+    func testConfirmDateWheelDoesNotOverrideScrolledValue() {
+        let scrolled = Date(timeIntervalSince1970: 689_040_000) // 1991-10 前后,≠ 种子
+        vm.birthDate = scrolled
+
+        vm.confirmDateWheelSelection(Date(timeIntervalSince1970: 638_000_000))
+
+        XCTAssertEqual(vm.birthDate, scrolled, "已拨到的值不得被确认覆盖")
+    }
+
+    /// 时刻轮盘:留白空态(表盘没揭示)点「确定」不算选——空态明示「未选择」,确定只是收起。
+    /// 不点开表盘就不会被正午种子代选(「不被默认值」的保护只剩这一条,锁住)。
+    func testConfirmTimeWheelKeepsUnselectedWhenWheelNotShown() {
+        filledForm()
+        vm.birthTimePicked = false
+
+        vm.confirmTimeWheelSelection(wheelShown: false)
+
+        XCTAssertFalse(vm.birthTimePicked, "表盘没揭示,确定只是收起")
+        XCTAssertTrue(vm.validateForm().contains(L10n.BirthForm.errorTimeRequired),
+                      "仍须拦「请选择出生时刻」")
+    }
+
+    /// 时刻轮盘:揭示(播种正午 12:00)后不拨动直接点「确定」→ 选中所见的正午,
+    /// 提交串时分 = 12:00(所见即所选)。
+    func testConfirmTimeWheelMarksPickedWhenShown() throws {
+        filledForm()
+        vm.birthTimePicked = false
+        // 镜像 BirthFormView.timeEmptyState 揭示时的播种写法(出生城市钟面正午)
+        let seededNoon = try XCTUnwrap(
+            vm.placeCalendar.date(bySettingHour: 12, minute: 0, second: 0, of: Date()))
+        vm.birthTime = seededNoon
+
+        vm.confirmTimeWheelSelection(wheelShown: true)
+
+        XCTAssertTrue(vm.birthTimePicked, "表盘揭示后点确定 → 已选")
+        XCTAssertFalse(vm.validateForm().contains(L10n.BirthForm.errorTimeRequired),
+                       "确认后不得再拦「请选择出生时刻」: \(vm.validateForm())")
+        XCTAssertEqual(vm.wallBirthTimeString, "12:00", "时刻行 = 表盘所示正午")
+        let request = try vm.buildRequest()
+        XCTAssertTrue(request.birthDatetime.hasSuffix("T12:00:00"), request.birthDatetime)
+    }
+
+    /// 已选过(时辰格 / 之前拨过)再点确定:幂等,时刻值不动。
+    func testConfirmTimeWheelIsIdempotentWhenAlreadyPicked() {
+        filledForm()
+        vm.setShichenHour(14) // 未时中点
+        let picked = vm.birthTime
+
+        vm.confirmTimeWheelSelection(wheelShown: true)
+
+        XCTAssertEqual(vm.birthTime, picked, "已选的时刻不得被确认改动")
+        XCTAssertTrue(vm.birthTimePicked)
+    }
+
+    /// 时辰未知态下时刻不参与提交:确认不得置选中(否则切回已知会凭空多出一个时刻)。
+    func testConfirmTimeWheelIgnoredWhenHourUnknown() {
+        filledForm()
+        vm.birthTimePicked = false
+        vm.setHourKnown(false)
+
+        vm.confirmTimeWheelSelection(wheelShown: true)
+
+        XCTAssertFalse(vm.birthTimePicked, "时辰未知态不得被轮盘确认置选中")
+    }
+
     // MARK: - ShichenDisplay 单一事实源(2026-09-23;语言无关不变量)
 
     func testShichenDisplayInvariants() {

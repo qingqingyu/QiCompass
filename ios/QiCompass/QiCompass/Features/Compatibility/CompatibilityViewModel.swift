@@ -162,6 +162,16 @@ final class CompatibilityViewModel {
         return combined
     }
 
+    /// 对方日期轮盘 sheet 点「确定」:确认表盘当前显示的日期(2026-12-19,镜像
+    /// `DeepAnalysisViewModel.confirmDateWheelSelection`;传入值 = 表盘 selection
+    /// 的当前读数,未拨动时即表盘初始位置)。此前确定只收起——表盘停在用户想要的
+    /// 日期上不拨,点确定后仍是未选。已拨过(非 nil)则不动,幂等不覆盖。
+    func confirmTempDateWheelSelection(_ shownDate: Date) {
+        if tempBirthDate == nil {
+            tempBirthDate = shownDate
+        }
+    }
+
     /// 临时人钟面 → 裸钟面字符串(S02 契约;城市/自定义地点时区,S05)。
     /// 2026-09-19 拆双字段后由 combinedTempBirthDate() 合成取值(日期未选在此显式抛错)。
     private func tempWallTimeString() throws -> String {

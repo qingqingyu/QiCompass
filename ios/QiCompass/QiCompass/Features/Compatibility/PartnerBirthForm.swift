@@ -6,8 +6,9 @@ import SwiftUI
 ///
 /// **行为一律不变**:字段(称呼 / 出生日期行 / 出生时刻行 / 性别 / 出生地
 /// CityPickerField)、默认值(日期 nil、性别 nil、出生地必选——2026-09-19 去
-/// 默认值口径)、校验(validateTempForm)、wheel sheet 行为(live 拨动即写回 +
-/// 确定收起)。唯一变化:字符串收编 L10n 键(字段标签复用 L10n.BirthForm)。
+/// 默认值口径)、校验(validateTempForm)、wheel sheet 行为(live 拨动即写回;日期
+/// sheet 确定 = 确认表盘当前显示的日期,2026-12-19 起;时刻 sheet 仍确定 = 收起)。
+/// S2 当时唯一变化:字符串收编 L10n 键(字段标签复用 L10n.BirthForm)。
 ///
 /// 宿主形态:换人 sheet 内 NavigationStack push 页(PartnerPickerSheet;唯一形态,
 /// 2026-09-29 S5 配置页半屏 sheet 宿主随配置页退役)。
@@ -203,14 +204,21 @@ struct PartnerBirthForm: View {
         .overlay(RoundedRectangle(cornerRadius: BaziTheme.Radius.sm).stroke(BaziTheme.hairline, lineWidth: 0.5))
     }
 
-    /// 出生日期 wheel sheet(date-only,不晚于当下;确定=收起,live 拨动即写回)。
+    /// 出生日期 wheel sheet(date-only,不晚于当下;live 拨动即写回)。
+    /// **确定 = 确认表盘当前显示的日期**(2026-12-19,镜像 BirthFormView 日期弹层,
+    /// `confirmTempDateWheelSelection`):不拨也能选上表盘初始位置;下滑(没点确定)
+    /// 仍是未选。
     /// 2026-09-19 去预填感:未选择时头部副题明示(镜像 BirthFormView 日期弹层)。
     private var tempDatePickerSheet: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleDate,
                 subtitle: vm.tempBirthDate == nil ? L10n.BirthForm.dateUnselectedHint : nil
-            ) { showDatePicker = false }
+            ) {
+                // 确认表盘当前读数(未拨动 = 初始位置);须在收起前
+                vm.confirmTempDateWheelSelection(tempDateOnlyBinding.wrappedValue)
+                showDatePicker = false
+            }
             DatePicker(
                 "",
                 selection: tempDateOnlyBinding,
@@ -256,7 +264,9 @@ struct PartnerBirthForm: View {
 
     /// 日期分量绑定(镜像 BirthFormView.datePickerBinding):未选时以
     /// `DeepAnalysisViewModel.defaultBirthTimeAnchor` 作表盘初始位置,单一事实源
-    /// 不复制魔数;仅位置非值——未拨动不写回,提交 nil 被 validateTempForm 拦。
+    /// 不复制魔数;位置本身不是值——拨动写回,或点「确定」时把本桥的当前读数交给
+    /// `confirmTempDateWheelSelection`(2026-12-19);两者都没发生提交 nil 被
+    /// validateTempForm 拦。
     /// 拨动写回 tempBirthDate(该日的时分由 tempBirthTime 独立承载,提交时
     /// VM.combinedTempBirthDate() 合成、秒归 0)。
     private var tempDateOnlyBinding: Binding<Date> {

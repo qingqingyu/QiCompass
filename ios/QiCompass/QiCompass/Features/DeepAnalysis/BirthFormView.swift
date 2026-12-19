@@ -9,7 +9,10 @@ import SwiftUI
 ///   选中浓墨实底(对齐原型 .gchip;组件在 InkKit.GenderChipRow 共享,合盘同款)
 /// - 日期行 + 时刻行 = 两个数值行(S03 拆双 picker;2026-09-23 时刻去默认值:
 ///   两者未选均显灰占位、validateForm 拦截;时刻 sheet 未选显 dashed 留白空态,
-///   轻触才出表盘——正午种子只是位置非值,「空值」不依赖用户读懂这条注释)
+///   轻触才出表盘——正午种子只是位置,「空值」不依赖用户读懂这条注释)。
+///   **2026-12-19:轮盘「确定」= 确认表盘当前显示的值**——此前只有拨动才写回,
+///   表盘恰好停在用户要的值上时不拨点确定等于没选(「确定点不下去」);现在不拨
+///   也能选上。不开轮盘 / 下滑关闭(没点确定)仍是未选,「不被默认值」的保护不变。
 /// - **时刻三入口合并(2026-09-23,原 S04 toggle + 时辰快选 DisclosureGroup 退役)**:
 ///   表单常驻单一时刻行,三态显示(已选/未选/未知);点开 sheet 内三枚模式 chip
 ///   选「精确时间 wheel / 只知道时辰圆格 / 不知道」。「不知道」= D1 时辰未知降级
@@ -277,17 +280,25 @@ struct BirthFormView: View {
         return "\(timeRowValue) \(currentShichenTag)"
     }
 
-    /// 日期 wheel sheet:date-only,必选(未选择初始态;seed 只作表盘初始位置,未拨动不写回)。
-    /// 头部带「确定」收起入口(2026-09-07):live 绑定拨动即写回,确定=收起;
-    /// 下滑手势仍可用且同样保留已选值;未拨动确定收起后保持 nil(validateForm 拦截)。
+    /// 日期 wheel sheet:date-only,必选(未选择初始态;seed 是表盘初始位置,点「确定」
+    /// 才成为值)。
+    /// 头部带「确定」(2026-09-07):live 绑定拨动即写回;下滑手势同样保留已拨动的值。
+    /// **确定 = 确认表盘当前显示的日期**(2026-12-19,`confirmDateWheelSelection`):
+    /// 拨过 → 幂等;没拨 → 表盘初始位置即被选中(此前确定只收起、未拨动保持 nil,
+    /// 表盘恰好是用户要的日期时「确定点不下去」)。下滑(没点确定)仍是未选。
     /// 2026-09-19 去预填感:未选择时头部副题明示(系统 wheel 无法空白表盘,
-    /// 种子锚点只是位置非值),拨动写回后副题消失。
+    /// 种子锚点在确认前不是值),拨动写回后副题消失。
     private var datePickerSheet: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleDate,
                 subtitle: vm.birthDate == nil ? L10n.BirthForm.dateUnselectedHint : nil,
-                confirm: { showDatePicker = false }
+                confirm: {
+                    // 确认表盘当前读数(未拨动 = 初始位置);须在收起前——收起后
+                    // 表盘不再可见,「你看到的就是你选的」只在这一刻成立
+                    vm.confirmDateWheelSelection(datePickerBinding.wrappedValue)
+                    showDatePicker = false
+                }
             )
             DatePicker(
                 "",
@@ -314,7 +325,9 @@ struct BirthFormView: View {
     /// 时刻 sheet(2026-09-23 三入口合并):三枚模式 chip + 对应内容。
     /// - 精确时间:未选时**留白空态**(系统表盘无法空白,「空值」= 不渲染表盘,
     ///   轻触揭示 + 正午种子锚,见 timeEmptyState);揭示后 hourAndMinute wheel
-    ///   live 写回 + 置 birthTimePicked
+    ///   live 写回 + 置 birthTimePicked;**确定 = 确认表盘当前显示的时刻**
+    ///   (2026-12-19,`confirmTimeWheelSelection`:不拨也能选上正午种子;留白
+    ///   空态下点确定仍不算选——空态明示「未选择」)
     /// - 只知道时辰:12 圆格(setShichenHour 中点小时)
     /// - 不知道:点选即走 D1 降级路径(setHourKnown(false))并收起 sheet,
     ///   半夜三态问(D3)在表单展开;重开 sheet 停留 unknown 模式显提示行
@@ -327,7 +340,13 @@ struct BirthFormView: View {
                 // 表单行同文,选时场景再钉一次);二段化后 exact 无空态副题
                 // 可叠。shichen/unknown 不显示(没有钟表时刻)
                 subtitle: timeMode == .exact ? L10n.BirthForm.timeClockHint : nil,
-                confirm: { showTimePicker = false }
+                confirm: {
+                    // 只有 exact 模式且表盘在屏才算「看到了表盘」(与下方渲染判据
+                    // 同源);留白空态、时辰格模式、未知模式点确定只是收起
+                    vm.confirmTimeWheelSelection(
+                        wheelShown: timeMode == .exact && isTimeWheelOnScreen)
+                    showTimePicker = false
+                }
             )
             HStack(spacing: 10) {
                 modeChip(L10n.BirthForm.timeModeExact, mode: .exact)
@@ -346,7 +365,7 @@ struct BirthFormView: View {
             }
             switch timeMode {
             case .exact:
-                if vm.birthTimePicked || timeWheelRevealed {
+                if isTimeWheelOnScreen {
                     DatePicker(
                         "",
                         selection: timePickerBinding,
@@ -381,10 +400,17 @@ struct BirthFormView: View {
         .presentationBackground(BaziTheme.paper)
     }
 
+    /// 精确时间模式下时刻表盘是否在屏(揭示过,或之前已选——开 sheet 即直达表盘)。
+    /// 渲染与头部「确定」共用同一判据(2026-12-19):确定 = 确认所见,所见以在屏为准。
+    private var isTimeWheelOnScreen: Bool {
+        vm.birthTimePicked || timeWheelRevealed
+    }
+
     /// 时刻留白空态(2026-09-23 二段「空值」):dashed hairline 框 = 未选临时态语义
     /// (DESIGN.md:dashed 专用于锁框/临时态,与 PillarsTable 未知柱同语言)。
-    /// 轻触揭示表盘并播种正午 12:00(出生城市钟面)——位置非值,拨动才置
-    /// `birthTimePicked`;揭示后直接确定收起仍是未选(validateForm 拦截)。
+    /// 轻触揭示表盘并播种正午 12:00(出生城市钟面)——空态下点确定仍是未选
+    /// (validateForm 拦截);揭示后表盘所见即所选:拨动写回,或点确定确认
+    /// 所播种的正午(2026-12-19,confirmTimeWheelSelection)。
     private var timeEmptyState: some View {
         Button {
             HapticEngine.light()
@@ -451,7 +477,8 @@ struct BirthFormView: View {
     /// 模式切换语义(单一职责在 VM 既有 API 上):
     /// - 选「不知道」→ setHourKnown(false)(三态问表单展开)+ 收起 sheet
     /// - 从不知道切回精确/时辰 → setHourKnown(true)(三态答案重置,既有语义)
-    /// - sheet 内停留展示对应选择器,「确定」= 收起
+    /// - sheet 内停留展示对应选择器;头部「确定」(2026-12-19)= 精确模式且表盘在屏时
+    ///   确认所见时刻(`confirmTimeWheelSelection`),时辰格 / 未知模式只是收起
     /// 「不知道」被锁时 chip 已 disabled;这里的守卫是第二道(不依赖按钮的 disabled 状态)
     private func selectTimeMode(_ mode: TimeMode) {
         if mode == .unknown {
@@ -474,8 +501,9 @@ struct BirthFormView: View {
     }
 
     /// 时刻 wheel 桥:拨动即写回并置 `birthTimePicked`(2026-09-23 时刻去默认值,
-    /// 表盘揭示时的正午种子只是位置,用户拨过才算选;系统 wheel 无法空白表盘,
-    /// 未选态由 timeEmptyState 承担「空值」)。
+    /// 表盘揭示时的正午种子只是位置,系统 wheel 无法空白表盘,未选态由
+    /// timeEmptyState 承担「空值」;不拨动时的选中入口是头部「确定」,
+    /// 2026-12-19)。
     private var timePickerBinding: Binding<Date> {
         Binding(
             get: { vm.birthTime },
@@ -487,8 +515,9 @@ struct BirthFormView: View {
     }
 
     /// Optional date 的 DatePicker 桥:未选择时以 `unselectedDateSeed` 作表盘初始位置
-    /// (仅位置,非值);用户拨动才触发 set 写回 birthDate,未拨动保持 nil(提交被
-    /// validateForm 拦截)。
+    /// (仅位置,非值);用户拨动触发 set 写回 birthDate,或点「确定」时把本桥的
+    /// 当前读数交给 `confirmDateWheelSelection`(2026-12-19);两者都没发生保持 nil
+    /// (提交被 validateForm 拦)。
     private var datePickerBinding: Binding<Date> {
         Binding(
             get: { vm.birthDate ?? Self.unselectedDateSeed },
@@ -498,7 +527,7 @@ struct BirthFormView: View {
 
     /// 日期表盘初始位置锚(638_000_000 = +08 钟面 1990-03-21 14:13:20,旧时刻锚点
     /// 同一 instant;2026-09-23 二段起与 `defaultBirthTimeAnchor` 正午是不同 instant,
-    /// 见 PartnerBirthForm.tempDateOnlyBinding 注释。不作为提交值)。
+    /// 见 PartnerBirthForm.tempDateOnlyBinding 注释。不点「确定」不成为提交值)。
     private static let unselectedDateSeed = Date(timeIntervalSince1970: 638_000_000)
 
     /// 日期行文案:公历长日期,按出生城市钟面取(S03 WYSIWYG);未选择 → 占位。

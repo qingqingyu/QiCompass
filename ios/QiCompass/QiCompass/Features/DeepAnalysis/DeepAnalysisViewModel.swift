@@ -100,6 +100,9 @@ final class DeepAnalysisViewModel {
 
     /// 出生日期(S03 拆双 picker:date-only 绑定)。nil = 未选择初始态,
     /// validateForm 拦截「请选择出生日期」——修「默认 1990-03-15 可不碰就提交」的数据质量洞(D8)。
+    /// 用户在表单里写入只有两条路:日期轮盘拨动(live 绑定)/ 轮盘「确定」(2026-12-19,
+    /// `confirmDateWheelSelection`);不开轮盘就不会有值(「修改出生信息」sheet 的初值
+    /// 由 `EditBirthViewModel.seed` 自存档回填,不是用户写入)。
     var birthDate: Date?
 
     /// 出生时刻独立绑定(S03:与日期拆开)。默认锚点只取其钟面时分(出生地钟面),
@@ -110,14 +113,19 @@ final class DeepAnalysisViewModel {
     /// 时刻是否被用户显式选择(2026-09-23 时刻去默认值,镜像 09-19 日期/性别改造):
     /// false = 未碰 wheel/时辰格的初始态,时刻行显灰占位、validateForm 拦截
     /// 「请选择出生时刻」——修「锚点被当真实值静默提交 → 错时柱」的数据质量洞。
-    /// wheel 拨动(表单 binding set)/ setShichenHour 置 true;setHourKnown 不动它
-    /// (未知 ↔ 已知来回切,已选时刻所见即所得)。
+    /// wheel 拨动(表单 binding set)/ setShichenHour / 轮盘「确定」(2026-12-19,
+    /// `confirmTimeWheelSelection`:表盘揭示后点确定 = 确认表盘显示的时刻)置 true;
+    /// setHourKnown 不动它(未知 ↔ 已知来回切,已选时刻所见即所得)。
     var birthTimePicked = false
 
     /// 时刻/日期表盘初始锚点 = 1990-03-21 **正午 12:00(+08:00 钟面)** instant。
     /// 2026-09-23 二段从 638_000_000(+08 钟面 14:13:20)改为正午:旧值被用户读成
-    /// 「默认 14:13」;正午是中性的表盘位置。位置非值——未拨动不构成提交。
-    /// 共用:深度表单 birthTime / 合盘 tempBirthTime / AddHourSheet / 合盘日期表盘种子。
+    /// 「默认 14:13」;正午是中性的表盘位置。在深度表单里位置本身不构成选择:拨动或
+    /// 点「确定」才成为提交值(2026-12-19 起确定即确认,见 confirmTimeWheelSelection;
+    /// 不开 / 不确认轮盘不会被它代选)。
+    /// 共用:深度表单 birthTime / 合盘 tempBirthTime / AddHourSheet / 合盘日期表盘种子
+    /// ——合盘日期表盘同走「确定即确认」(`CompatibilityViewModel.confirmTempDateWheelSelection`),
+    /// 合盘时刻行与 AddHourSheet 没有「确定」这一步,各自口径见其注释。
     static let defaultBirthTimeAnchor = Date(timeIntervalSince1970: 637_992_000)
 
     // MARK: 时辰未知(S04,D1 单一入口 + D3 二值半夜问题)
@@ -683,7 +691,7 @@ final class DeepAnalysisViewModel {
     /// ——避免又一层默认假答案);时辰未知时「不晚于当下」降为日期粒度(12:00 占位
     /// 不参与判定,当日出生不误拦)。
     /// 2026-09-23 时刻去默认值:已知路径时刻未显式选择 → 拦「请选择出生时刻」
-    /// (表盘锚点/正午种子只是位置非值,镜像日期「未选择,拨动表盘完成选择」处理)。
+    /// (表盘锚点/正午种子本身不是值:拨动或点「确定」确认才算选,镜像日期处理)。
     func validateForm() -> [String] {
         var errors: [String] = []
         if birthDate == nil {
@@ -782,6 +790,32 @@ final class DeepAnalysisViewModel {
             birthTime = newTime
             birthTimePicked = true
         }
+    }
+
+    // MARK: - 轮盘 sheet「确定」(2026-12-19:确定 = 确认表盘当前显示的值)
+
+    /// 日期轮盘 sheet 点「确定」:确认表盘当前显示的日期(传入值 = 表盘 selection
+    /// 的当前读数,未拨动时即表盘初始位置)。
+    /// 2026-12-19 修「占位位置恰好是用户要的值」:此前确定只收起、值只在拨动时
+    /// 写回——表盘停在用户想要的日期上不拨,点确定后仍是未选(用户体感「确定
+    /// 点不下去」)。拨过(birthDate 已非 nil)则不动:live 绑定已写回,本调用幂等、
+    /// 不覆盖用户拨到的值。下滑手势不走这里:不点确定 = 没确认,保持未选——
+    /// 「不打开 / 不确认轮盘就不会被默认值」的保护(2026-09-19 去默认值)不变,
+    /// 变的只有「点了确定 = 确认了表盘上的值」。
+    func confirmDateWheelSelection(_ shownDate: Date) {
+        if birthDate == nil {
+            birthDate = shownDate
+        }
+    }
+
+    /// 时刻轮盘 sheet 点「确定」(精确时间模式):表盘已揭示 = 确认表盘当前显示的
+    /// 时刻(未拨动时即揭示时播种的正午;`birthTime` 已是该值,只补选中标志)。
+    /// 不算选择的两种:`wheelShown == false`(留白空态——空态明示「未选择」,
+    /// 确定只是收起)与时辰未知(hourKnown=false 时时刻行不参与提交,置了会与
+    /// 「未知 ↔ 已知来回切」的所见即所得打架)。已选过 → 幂等。
+    func confirmTimeWheelSelection(wheelShown: Bool) {
+        guard hourKnown, wheelShown, !birthTimePicked else { return }
+        birthTimePicked = true
     }
 
     // MARK: - 排盘
