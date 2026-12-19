@@ -198,7 +198,8 @@ struct DailyInterpretationSection: View {
             // **2026-10-25 字号梯度:居中改左对齐**——20pt 中文十余字近占满
             // 行时居中不可辨,读作比正文多缩进一截(外评 #3「结语看起来歪了」);
             // 改与正文同左缘,墨横随左,EN italic 同步。
-            // 位置不动仍在信号行之后(不挪顶部、不做「签」,10-15 刚删今日一签)。
+            // 位置不动,仍在事业 / 关系 / 精力三行之后(原在其后的今日信号行
+            // 2026-12-19 TASK-41.3 移出本区;不挪顶部、不做「签」,10-15 刚删今日一签)。
             VStack(alignment: .leading, spacing: 14) {
                 Rectangle()
                     .fill(BaziTheme.ink.opacity(0.35))

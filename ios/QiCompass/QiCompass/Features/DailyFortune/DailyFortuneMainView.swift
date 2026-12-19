@@ -538,10 +538,11 @@ struct DailyFortuneMainView: View {
         makeAskModel()
     }
 
-    // MARK: - hero 小注
+    // MARK: - 今日信号区内容 / 页脚小注
 
     /// 今日信号区内容(2026-12-19 改版:原解读区信号行与信号双栏合并成一处)。
-    /// 纯函数组装;渲染条件 = 模型非 nil(day_signal 非空,或 dayElements 在)。
+    /// 纯函数组装,body 每次重算(纯查表,代价可忽略);渲染条件 = 模型非 nil
+    /// (day_signal 非空,或 dayElements 在)。
     private var signalModel: TodaySignalModel? {
         TodaySignalModel.make(
             dayElements: response.dayElements,
@@ -554,7 +555,7 @@ struct DailyFortuneMainView: View {
     /// (日柱确定)说「喜忌待补时辰」;hourKnown 且喜忌双空(从格)说
     /// 「特殊格局不下结论」;hourKnown 且喜忌非空但流日五行未命中 = 正常
     /// 无交集(后端 `_day_signal` 对无交集同样返回空表),不编注释只显五行。
-    /// dayElements 为 nil(老后端/老快照)时信号行整体隐藏,注释无意义 → nil。
+    /// dayElements 为 nil(老后端/老快照)时信号区整体隐藏,注释无意义 → nil。
     private var signalNote: String? {
         guard response.dayElements != nil else { return nil }
         guard (response.daySignal ?? []).isEmpty else { return nil }

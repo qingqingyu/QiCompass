@@ -9,8 +9,10 @@ import SwiftUI
 //   细条 `TodayElementBars` 消费;数字对开 `TodayStrengthDuel` 已随该次改版退役);
 //   视觉先由「数字对开 + 纸上气泡场」替代,2026-12-19 再改回五行纯色细条
 // - `HaloBackdrop`/`HaloPalette` **退役出布局但代码保留**(光晕是 2026-10-15
-//   B 稿拍板资产,气泡场试点验收后决定回退或删除);`HaloColors` 仍在役——
-//   五行细条 / 今日信号的五行取色源(比 ElementColors 饱和)
+//   B 稿拍板资产;原定「气泡场试点验收后决定回退或删除」——试点已于 2026-12-19
+//   否决、五行改纯色细条,光晕代码回退还是删除仍待拍板);`HaloColors` 仍在役——
+//   五行细条的五行取色源(比 ElementColors 饱和;今日信号区按方向取
+//   jade / cinnabar,不用五行色)
 // - `DailyHeaderSection`(大字日头部)/chips/释义 sheet 全部保留
 
 // MARK: - 光晕衬底(**2026-11-21 退役出布局,代码保留**)
@@ -310,8 +312,8 @@ struct DailyHeaderSection: View {
                     .foregroundStyle(BaziTheme.inkMuted)
                     .lineLimit(1)
                     // EN 长形态(Leap Twelfth…≈46 chars)12.5pt 超出 375pt 屏
-                    // 可用宽,缩放兜底防尾部日柱被省略号吃掉(对齐 domainRow/
-                    // signalRow 标签 0.85 先例;2026-10-25 字号梯度随 11→12.5 引入)
+                    // 可用宽,缩放兜底防尾部日柱被省略号吃掉(对齐 domainRow /
+                    // 今日信号区标签 0.85 先例;2026-10-25 字号梯度随 11→12.5 引入)
                     .minimumScaleFactor(0.85)
             }
         }

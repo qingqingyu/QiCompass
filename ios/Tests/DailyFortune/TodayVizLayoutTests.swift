@@ -4,7 +4,7 @@ import XCTest
 
 /// 今日 tab 视觉改版的纯逻辑守护。2026-12-19 改版(docs/design-ref/today-v2/
 /// today-redesign.html):五行细条 TodayElementBars 取代数字对开 + 气泡场;
-/// 判定序 TodayElementRank 沿用(旧五行条 dominant/borrow 语义在此延续钉死)。
+/// 判定序 TodayElementRank(值降序、并列按木火土金水显示序)由 testBars_* 钉死。
 final class TodayVizLayoutTests: XCTestCase {
 
     // MARK: - TodayElementBars(2026-12-19 改版:五行细条)
@@ -176,7 +176,7 @@ final class TodayVizLayoutTests: XCTestCase {
     }
 
     /// 建议句按方向去重:两条 ↑ 只一句、一条 ↓ 一句;只有一个方向就一句。
-    func testSignal_advicesDedupeByDirection() {
+    func testSignal_adviceLinesDedupeByDirection() {
         let both = TodaySignalModel.make(
             dayElements: nil,
             daySignal: [
@@ -185,17 +185,17 @@ final class TodayVizLayoutTests: XCTestCase {
                 DaySignalItemDTO(element: "土", direction: "down"),
             ],
             dayPillar: "丁卯", signalNote: nil, language: .zh)
-        XCTAssertEqual(both?.advices, ["顺势而行，重要的事放今天。", "精力折损快，日程留白。"])
+        XCTAssertEqual(both?.adviceLines, ["顺势而行，重要的事放今天。", "精力折损快，日程留白。"])
 
         let onlyDown = TodaySignalModel.make(
             dayElements: nil, daySignal: [DaySignalItemDTO(element: "火", direction: "down")],
             dayPillar: "丁卯", signalNote: nil, language: .zh)
-        XCTAssertEqual(onlyDown?.advices, ["精力折损快，日程留白。"])
+        XCTAssertEqual(onlyDown?.adviceLines, ["精力折损快，日程留白。"])
 
         let enDown = TodaySignalModel.make(
             dayElements: nil, daySignal: [DaySignalItemDTO(element: "火", direction: "down")],
             dayPillar: "丁卯", signalNote: nil, language: .en)
-        XCTAssertEqual(enDown?.advices, ["Energy drains fast — keep the day light."])
+        XCTAssertEqual(enDown?.adviceLines, ["Energy drains fast — keep the day light."])
     }
 
     /// day_signal 空但 dayElements 在:第一行只显流日五行(去重、无箭头),无建议;
@@ -206,7 +206,7 @@ final class TodayVizLayoutTests: XCTestCase {
             daySignal: [], dayPillar: "丁卯", signalNote: "喜忌待补时辰", language: .zh)
         XCTAssertEqual(withNote?.items.map(\.text), ["火"], "天干地支同五行只列一次")
         XCTAssertEqual(withNote?.items.map(\.direction), [nil], "不标箭头")
-        XCTAssertEqual(withNote?.advices, [])
+        XCTAssertEqual(withNote?.adviceLines, [])
         XCTAssertEqual(withNote?.note, "喜忌待补时辰")
 
         let noNote = TodaySignalModel.make(

@@ -118,8 +118,9 @@ struct TodayElementBars: Equatable {
         }
     }
 
-    /// 五行取色(细条 / 今日信号共用):HaloColors 主色(2026-11-21 起今日 tab 的
-    /// 五行取色源,比 ElementColors 饱和),未知键回落 inkMuted。
+    /// 五行取色(今日五行细条的五行字与条填充用;今日信号区按方向取 jade /
+    /// cinnabar,不取五行色):HaloColors 主色(2026-11-21 起今日 tab 的五行
+    /// 取色源,比 ElementColors 饱和),未知键回落 inkMuted。
     static func elementColor(_ element: String) -> Color {
         ElementColors.fromZh(element).flatMap { HaloColors.main($0) } ?? BaziTheme.inkMuted
     }
@@ -215,7 +216,7 @@ struct TodayElementBarsSection: View {
                 .font(BaziFont.numeric(size: 13, weight: isTop ? .semibold : .regular))
                 .foregroundStyle(isTop ? BaziTheme.ink : BaziTheme.inkMuted)
                 .lineLimit(1)
-                .frame(width: 34, alignment: .trailing)
+                .frame(width: Self.valueColumnWidth, alignment: .trailing)
             Group {
                 if let direction = row.signal {
                     Text(verbatim: TodayElementBars.tagText(direction: direction))
@@ -251,6 +252,10 @@ struct TodayElementBarsSection: View {
 
     /// 喜忌小标列宽(口径 7):zh 族 18;EN「Unfav.」11pt 约 30pt,给 44 以不截断为准。
     private static var tagColumnWidth: CGFloat { AppLanguage.current.isChinese ? 18 : 44 }
+
+    /// 数值列宽:HTML 网格第三列 34px,右对齐;tabular 13pt 下三位数约 23pt 装得下
+    /// (后端归一后恒 0…100)。
+    private static let valueColumnWidth: CGFloat = 34
 }
 
 // MARK: - 今日信号(纯逻辑)
@@ -272,8 +277,8 @@ struct TodaySignalModel: Equatable {
     }
 
     let items: [Item]
-    /// 建议句:↑ 一句、↓ 一句,只有一个方向就一句;无方向 → 空。
-    let advices: [String]
+    /// 建议句(逐行):↑ 一句、↓ 一句,只有一个方向就一句;无方向 → 空。
+    let adviceLines: [String]
     /// 降级注释(仅 day_signal 空且宿主给出时)。
     let note: String?
 
@@ -290,7 +295,7 @@ struct TodaySignalModel: Equatable {
             let items = uniqueElements(elements).map {
                 Item(text: BaziTerms.display($0, language: language), element: $0, direction: nil)
             }
-            return TodaySignalModel(items: items, advices: [], note: signalNote)
+            return TodaySignalModel(items: items, adviceLines: [], note: signalNote)
         }
         // ↑ 在前、↓ 在后;方向非 "up" 一律按 "down"(与旧双栏 isUp 判定同口径)
         let ordered = signal.filter { $0.direction == "up" } + signal.filter { $0.direction != "up" }
@@ -301,14 +306,14 @@ struct TodaySignalModel: Equatable {
                 direction: item.direction == "up" ? "up" : "down"
             )
         }
-        var advices: [String] = []
+        var adviceLines: [String] = []
         if ordered.contains(where: { $0.direction == "up" }) {
-            advices.append(TodaySignalAdvice.text(isUp: true, language: language))
+            adviceLines.append(TodaySignalAdvice.text(isUp: true, language: language))
         }
         if ordered.contains(where: { $0.direction != "up" }) {
-            advices.append(TodaySignalAdvice.text(isUp: false, language: language))
+            adviceLines.append(TodaySignalAdvice.text(isUp: false, language: language))
         }
-        return TodaySignalModel(items: items, advices: advices, note: nil)
+        return TodaySignalModel(items: items, adviceLines: adviceLines, note: nil)
     }
 
     /// 单条文本:流日干支字匹配得上 →「丁火↓」(干优先于支,主气);匹配不上只显
@@ -343,20 +348,24 @@ struct TodaySignalModel: Equatable {
         return out
     }
 }
+
 // MARK: - 今日信号(视图)
 
 /// 今日信号区(HTML .signal):与解读区三行同构的「标签列 + 值列」。标签列沿用
-/// 「今日信号」小标与解读区标签列宽;值列第一行逐条方向短语(sans 13 semibold,
-/// ↑ 墨青 / ↓ 朱红;无方向时浓墨),其后每个出现过的方向一句建议(宋体 15);
-/// day_signal 空时第二行起是降级注释(12、inkMuted)。确定性数据——不随 AI 解读
-/// 状态隐现(推演中 / 失败降级时照常显示)。
+/// 「今日信号」小标与解读区标签列宽,与值列**首行基线对齐**(同解读区领域行
+/// `.firstTextBaseline`;HTML `.signal .label` 的 padding-top:4px 是配 15px/1.7
+/// 行盒的目测对齐——首行是独立 HStack 自然行高,字面搬 4pt 会让标签比首行低
+/// 4pt,2026-12-20 review 截图实测后改基线对齐);值列第一行逐条方向短语
+/// (sans 13 semibold,↑ 墨青 / ↓ 朱红;无方向时浓墨),其后每个出现过的方向
+/// 一句建议(宋体 15);day_signal 空时第二行起是降级注释(12、inkMuted)。
+/// 确定性数据——不随 AI 解读状态隐现(推演中 / 失败降级时照常显示)。
 struct TodaySignalSection: View {
     let model: TodaySignalModel
 
     private var isZh: Bool { AppLanguage.current.isChinese }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(L10n.DailyFortune.insightSignal)
                 .font(.system(size: 13, weight: .medium))
                 // tracking 1.5 仅 zh 族(EN 列宽预算,同解读区领域行标签注释)
@@ -364,15 +373,14 @@ struct TodaySignalSection: View {
                 .foregroundStyle(BaziTheme.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .frame(width: DailyInterpretationSection.labelColumnWidth(), alignment: .topLeading)
-                .padding(.top, 4)
+                .frame(width: DailyInterpretationSection.labelColumnWidth(), alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     ForEach(Array(model.items.enumerated()), id: \.offset) { _, item in
                         itemText(item)
                     }
                 }
-                ForEach(Array(model.advices.enumerated()), id: \.offset) { _, advice in
+                ForEach(Array(model.adviceLines.enumerated()), id: \.offset) { _, advice in
                     Text(verbatim: advice)
                         .font(BaziFont.songDisplay(size: 15))
                         .foregroundStyle(BaziTheme.ink)

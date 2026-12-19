@@ -454,7 +454,7 @@ enum L10n {
         /// 领域行标签:精力。zh: "精力";en: "Energy"
         static let insightEnergy = String(localized: "dailyfortune.insight.energy")
 
-        /// 今日信号行标签(确定性,流日五行对喜忌的 ↑↓)。zh: "今日信号";en: "Today's signal"
+        /// 今日信号区标签(确定性,流日五行对喜忌的 ↑↓)。zh: "今日信号";en: "Today's signal"
         static let insightSignal = String(localized: "dailyfortune.insight.signal")
 
         /// 信号降级注释:时辰未知(喜忌待补)。zh: "喜忌待补时辰，暂不标方向";en: "Favorable elements pending your birth hour"
