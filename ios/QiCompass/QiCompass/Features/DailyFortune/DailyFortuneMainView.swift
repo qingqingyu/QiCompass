@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// success 态主布局(**2026-11-21 视觉改版**,事实源 docs/design-ref/
-/// wuxing-styles/11-merged.html;上一版 2026-10-15 B 稿光晕 hero 已退役):
-/// 头部区(大字日 + 三行 meta + chips)→ 数字对开(峰值 vs 谷值,64pt 宋体)
-/// → 纸上气泡场(五行力量,五枚淡染色圆)→ AI 解读(导语段,无卡片直接
-/// 排纸面,2026-09-07 起进入即自动生成)→ 信号双栏 → 十二时辰谱 →
-/// 宜/忌/明日三栏 → 居中页脚 →(时辰未知降级盘)末尾补时辰静默行。
-/// 各块 ink-in 错峰入场(0/.08/.12/.16/.18/.20/.22/.24s)。
+/// success 态主布局(**2026-12-19 改版**,事实源 docs/design-ref/today-v2/
+/// today-redesign.html + TASK-41;修订 2026-11-21 的数字对开 + 气泡场,更早的
+/// 2026-10-15 B 稿光晕 hero 已退役):头部区(大字日 + 三行 meta + chips)→
+/// AI 解读(主句 + 事业 / 关系 / 精力三行 + 收尾句,无卡片直接排纸面,进入
+/// 第一屏;2026-09-07 起进入即自动生成)→ 今日五行细条 → 今日信号 →
+/// 十二时辰谱 → 宜/忌/明日三栏 → 居中页脚 →(时辰未知降级盘)末尾补时辰静默行。
+/// 各块 ink-in 错峰入场(0/.08/.12/.16/.18/.20/.22s)。
 ///
 /// 2026-09-07 历史回看拔除(用户拍板「底部日期选择完全没必要」):
 /// - 第二屏 7 日日期带 + 「更早」锁框 + 历史回看 sheet + 付费墙接线全部移除,
@@ -277,8 +277,9 @@ struct DailyFortuneMainView: View {
                 }
 
                 // ===== 头部区(D3 定稿:大字日 + 三行 meta + chips;2026-11-21
-                // 改版:光晕衬底与 hero 宜忌退役出布局——宜忌随底部三栏走,
-                // 对开数字紧随头部,见 DESIGN.md Decisions Log 2026-11-21)=====
+                // 改版:光晕衬底与 hero 宜忌退役出布局——宜忌随底部三栏走;
+                // 2026-12-19 改版:头部之后直接是 AI 解读,见 DESIGN.md
+                // Decisions Log 2026-12-19)=====
                 DailyHeaderSection(
                     businessDate: businessDate,
                     lunarDate: response.lunarDate,
@@ -291,63 +292,50 @@ struct DailyFortuneMainView: View {
                 .padding(.top, 6)
                 .inkIn()
 
-                // ===== 数字对开 + 纸上气泡场(2026-11-21 改版,11-merged.html
-                // .duel/.field):确定性力量分布(后端 day_element_strength,纯
-                // 历法推算)+ 喜/忌小标(day_signal 规则引擎产物)。老后端/老
-                // 快照缺键 → duel nil → 对开与气泡场一起隐藏(2026-08-15 教训:
-                // payload 加字段必须可缺省)。=====
-                if let strength = response.dayElementStrength,
-                   !strength.isEmpty,
-                   let duel = TodayStrengthDuel.make(strength: strength, daySignal: response.daySignal) {
-                    TodayDuelSection(
-                        duel: duel,
-                        dayPillar: response.dayPillar,
-                        dayRelation: response.dayRelationToDayMaster,
-                    )
-                    .padding(.horizontal, 24)
-                    .padding(.top, 34)
-                    .inkIn(delay: 0.08)
-
-                    TodayBubbleFieldSection(
-                        bubbles: TodayBubbleLayout.make(strength: strength, daySignal: response.daySignal),
-                    )
-                    .padding(.horizontal, 24)
-                    .padding(.top, 30)
-                    .inkIn(delay: 0.12)
-                }
-
-                // AI 解读(D5 定稿:无卡片底直接排纸面,页边距 24、hero 下 40
-                // (2026-10-18 S3 纵向节奏,原 24);
-                // S6 结构化今日洞察:v4 JSON 五段 + 确定性今日信号;2026-09-07 起
+                // AI 解读(D5 定稿:无卡片底直接排纸面,页边距 24、头部下 32
+                // (2026-12-19 改版挪到头部之后;原接在气泡场后是 40);
+                // S6 结构化今日洞察:v4 JSON 五段(今日信号 2026-12-19 起移到下方
+                // 独立区块);2026-09-07 起
                 // 进入即自动生成;2026-09-24 失败降级:AI 失败 → 引擎模板文案 +
                 // 后台静默重试——降级小注维持现状,Retry 按钮 2026-10-06 拍板移除)。
                 DailyInterpretationSection(
                     state: interpretState,
                     dayRelation: response.dayRelationToDayMaster,
-                    dayElements: response.dayElements,
-                    daySignal: response.daySignal,
-                    signalNote: signalNote,
                     isSilentRetrying: vm.isSilentRetrying,
                     remainingReads: vm.remainingReads,
                     nextReset: vm.nextDailyReset,
                     onGenerate: onGenerateInterpret,
                 )
                 .padding(.horizontal, 24)
-                .padding(.top, 40)
-                .inkIn(delay: 0.16)
+                .padding(.top, 32)
+                .inkIn(delay: 0.08)
 
-                // ===== 编辑导语下半(2026-11-21 改版,11-merged.html 下半):
-                // 信号双栏 → 十二时辰谱 → 宜/忌/明日三栏。day_signal 空
-                // (时辰未知/从格)→ 信号区不渲染(喜忌语义不编造);时辰谱与
-                // 三栏是确定性数据,常驻。=====
-                if let daySignal = response.daySignal, !daySignal.isEmpty {
-                    TodaySignalColumnsSection(
-                        daySignal: daySignal,
-                        dayPillar: response.dayPillar,
+                // ===== 今日五行细条(2026-12-19 改版,today-v2/today-redesign.html
+                // .wx):确定性力量分布(后端 day_element_strength,最高项已归一到
+                // 100)+ 喜/忌小标(day_signal 规则引擎产物)。老后端/老快照缺键,
+                // 或分布没有可比(有效键 <2 / 最高值 ≤0 / 全相等)→ nil,整块隐藏
+                // (2026-08-15 教训:payload 加字段必须可缺省)。=====
+                if let strength = response.dayElementStrength,
+                   let bars = TodayElementBars.make(strength: strength, daySignal: response.daySignal) {
+                    TodayElementBarsSection(
+                        bars: bars,
+                        dayRelation: response.dayRelationToDayMaster,
                     )
                     .padding(.horizontal, 24)
-                    .padding(.top, 32)
-                    .inkIn(delay: 0.18)
+                    .padding(.top, 28)
+                    .inkIn(delay: 0.12)
+                }
+
+                // ===== 编辑导语下半(2026-11-21 改版,11-merged.html 下半;信号区
+                // 2026-12-19 改为单行):今日信号 → 十二时辰谱 → 宜/忌/明日三栏。
+                // 都是确定性数据,常驻——信号区不随 AI 解读状态隐现;day_signal 空
+                // (时辰未知 / 从格 / 无交集)只显流日五行 + 降级注释,不编喜忌;
+                // dayElements 与 day_signal 都缺(老后端 / 老快照)才整块不渲染。=====
+                if let signalModel {
+                    TodaySignalSection(model: signalModel)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 26)
+                        .inkIn(delay: 0.16)
                 }
 
                 if !response.hourPillars.isEmpty {
@@ -358,7 +346,7 @@ struct DailyFortuneMainView: View {
                     )
                     .padding(.horizontal, 24)
                     .padding(.top, 30)
-                    .inkIn(delay: 0.20)
+                    .inkIn(delay: 0.18)
                 }
 
                 TodayBottomColumnsSection(
@@ -367,14 +355,14 @@ struct DailyFortuneMainView: View {
                 )
                 .padding(.horizontal, 24)
                 .padding(.top, 30)
-                .inkIn(delay: 0.22)
+                .inkIn(delay: 0.20)
 
                 // 页脚免责声明(2026-10-18 S6 只留「解读仅供参照」——
                 // 「乙丑日 · 偏财 · …」与头部信息重复,外评 L;居中、ink-faint)
                 heroFootnote
                     .padding(.horizontal, 24)
                     .padding(.top, 36)
-                    .inkIn(delay: 0.24)
+                    .inkIn(delay: 0.22)
 
                 // S10 接线(D7 触点 2,「一行文字,不是弹窗」):仅时辰未知·日柱
                 // 确定的降级版展示(判据 = vm.hourGate,单一事实源),点击进补时辰
@@ -550,13 +538,24 @@ struct DailyFortuneMainView: View {
         makeAskModel()
     }
 
-    // MARK: - hero 小注
+    // MARK: - 今日信号区内容 / 页脚小注
+
+    /// 今日信号区内容(2026-12-19 改版:原解读区信号行与信号双栏合并成一处)。
+    /// 纯函数组装,body 每次重算(纯查表,代价可忽略);渲染条件 = 模型非 nil
+    /// (day_signal 非空,或 dayElements 在)。
+    private var signalModel: TodaySignalModel? {
+        TodaySignalModel.make(
+            dayElements: response.dayElements,
+            daySignal: response.daySignal,
+            dayPillar: response.dayPillar,
+            signalNote: signalNote)
+    }
 
     /// 今日信号降级注释(S6):信号空表 = 喜忌不可用时才注释。时辰未知盘
     /// (日柱确定)说「喜忌待补时辰」;hourKnown 且喜忌双空(从格)说
     /// 「特殊格局不下结论」;hourKnown 且喜忌非空但流日五行未命中 = 正常
     /// 无交集(后端 `_day_signal` 对无交集同样返回空表),不编注释只显五行。
-    /// dayElements 为 nil(老后端/老快照)时信号行整体隐藏,注释无意义 → nil。
+    /// dayElements 为 nil(老后端/老快照)时信号区整体隐藏,注释无意义 → nil。
     private var signalNote: String? {
         guard response.dayElements != nil else { return nil }
         guard (response.daySignal ?? []).isEmpty else { return nil }

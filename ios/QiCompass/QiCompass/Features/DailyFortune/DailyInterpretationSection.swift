@@ -3,8 +3,10 @@ import SwiftUI
 /// AI 解读区(S6 结构化今日洞察,2026-09-30 BP 评审)。
 ///
 /// v4 起后端输出 JSON 五段(headline/work/relationships/energy/reminder),
-/// 本区按「今日一句 + 三领域行 + 今日信号 + 收尾提醒」渲染;今日信号
-/// (流日五行对喜忌的 ↑↓)是后端确定性规则产物,随 response 透传,0 AI 成本。
+/// 本区按「今日一句 + 三领域行 + 收尾提醒」渲染。今日信号(流日五行对喜忌的
+/// ↑↓,后端确定性规则产物)2026-10-18 起曾作为本区第四行,**2026-12-19
+/// TASK-41.3 移出**:与下方信号双栏合并为 TodayVizSections.TodaySignalSection,
+/// 同一份 day_signal 不再显示两次,也不再随 AI 解读状态隐现。
 ///
 /// 子状态独立(决策 §3.1;2026-09-07 起主路径 = 进入页面自动生成):
 /// - .idle → 仅离线兜底/达限可达:离线且有次数 → CTA 手动入口;
@@ -28,12 +30,6 @@ struct DailyInterpretationSection: View {
     let state: InterpretState
     /// 流日十神关系(后端简体 key,同 HeroYiJiColumns 口径),失败降级模板查表用。
     let dayRelation: String
-    /// S6 今日信号数据(确定性):流日天干/地支五行。nil(老后端/老快照)→ 信号行隐藏。
-    var dayElements: DayElementsDTO? = nil
-    /// S6 今日信号:流日五行对喜忌的命中(空表 = 时辰未知/从格,只显五行不标 ↑↓)。
-    var daySignal: [DaySignalItemDTO]? = nil
-    /// 信号行降级注释(daySignal 为空时的原因,宿主按 hourGate 判;nil = 不显示)。
-    var signalNote: String? = nil
     /// 一次后台静默重试是否在飞(VM 单一事实源;true 时小注切「AI 解读重试中」
     /// + 微指示器,false 走最终失败小注。2026-10-06 起 Retry 按钮已移除,
     /// 此参数只剩切小注形态一职)。
@@ -172,14 +168,14 @@ struct DailyInterpretationSection: View {
 
     // MARK: - S6 结构化洞察正文(v4 JSON 五段)
 
-    /// 今日一句(标题句)+ 事业/关系/精力三行 + 今日信号(确定性)+ 收尾提醒。
+    /// 今日一句(标题句)+ 事业/关系/精力三行 + 收尾提醒。今日信号行 2026-10-18 S2
+    /// 曾并入本区(修订 D5「左右分立」),2026-12-19 TASK-41.3 移出——与下方信号
+    /// 双栏合并成一处 TodaySignalSection,同一份 day_signal 不再显示两次。
     /// 2026-10-01 D5 定稿:headline serif 17(2026-10-18 S3 改 19,**2026-10-25
     /// 字号梯度改 24**——全页大字第二处,仅次于日期 72;zh 族 24,EN 19 待
     /// 走查)、领域行固定标签列(宽按语言 58/92,2026-10-25 随标签 13pt 放宽,
     /// 原 52/92)+ hairline 行分隔;
-    /// **signal 行 2026-10-18 S2
-    /// 修订 D5「左右分立」**:改与领域行同构(标签列 + 左对齐值),三行与
-    /// 信号行同列对齐;reminder EN serif italic;
+    /// reminder EN serif italic;
     /// 与降级态同构(EngineReadingTemplates 同样输出五段),正常/降级不跳形态。
     private func insightBody(_ insight: DailyInsight) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -197,14 +193,13 @@ struct DailyInterpretationSection: View {
             }
             .padding(.top, 16)
 
-            signalRow
-
             // 收尾句(2026-10-18 S3 评审:整页唯一可带走的一句,原 caption
             // 小灰字被埋在底部)——短墨横 + 宋体大字,作为整页的收尾。
             // **2026-10-25 字号梯度:居中改左对齐**——20pt 中文十余字近占满
             // 行时居中不可辨,读作比正文多缩进一截(外评 #3「结语看起来歪了」);
             // 改与正文同左缘,墨横随左,EN italic 同步。
-            // 位置不动仍在信号行之后(不挪顶部、不做「签」,10-15 刚删今日一签)。
+            // 位置不动,仍在事业 / 关系 / 精力三行之后(原在其后的今日信号行
+            // 2026-12-19 TASK-41.3 移出本区;不挪顶部、不做「签」,10-15 刚删今日一签)。
             VStack(alignment: .leading, spacing: 14) {
                 Rectangle()
                     .fill(BaziTheme.ink.opacity(0.35))
@@ -229,7 +224,13 @@ struct DailyInterpretationSection: View {
     /// EN 维持 92(原按 "Relationships" 定的宽,"Today's signal" 同档)。
     /// 配 lineLimit(1) + minimumScaleFactor(0.85) 缩放兜底不变。
     private var labelColumnWidth: CGFloat {
-        AppLanguage.current.isChinese ? 58 : 92
+        Self.labelColumnWidth()
+    }
+
+    /// 标签列宽的唯一实现:本区领域行与今日信号区(TodayVizSections 的
+    /// TodaySignalSection)共用——两区上下相邻,左缘必须对齐。internal 供复用。
+    static func labelColumnWidth(for language: AppLanguage = AppLanguage.current) -> CGFloat {
+        language.isChinese ? 58 : 92
     }
 
     /// 领域行(D5,2026-10-18 S2 修订;**2026-10-25 字号梯度**):固定标签列
@@ -237,7 +238,7 @@ struct DailyInterpretationSection: View {
     /// 仅 zh 族(EN 无字距防 92pt 列宽截断,见行内注释;原 12.5 无字距——
     /// 外评「粗黑小标签贴细宋体旁生硬」,四类标签归一);
     /// 正文 zh 族 17(原 14;行高 ≈1.65)EN 14 不动待走查;行顶 hairline、
-    /// 上下 padding 13(S3.2 纵向节奏)不变;今日信号行同步。
+    /// 上下 padding 13(S3.2 纵向节奏)不变;今日信号区(TodaySignalSection)沿用同一标签样式。
     /// alignment 必须 .leading(2026-10-01 真机截图修复):hairline Rectangle
     /// 贪宽占满行宽,而 HStack 是固有宽——VStack 默认 .center 会把每行内容
     /// 各自水平居中(实测三行标签起点 28/61/52pt 各不相同,Work 行只因内容
@@ -276,82 +277,6 @@ struct DailyInterpretationSection: View {
         AppLanguage.current.isChinese
             ? BaziFont.display(size: 20)
             : .system(size: 17, weight: .medium, design: .serif).italic()
-    }
-
-    /// 今日信号行(确定性,非 AI)。**2026-10-18 S2 修订 D5「左右分立」**:
-    /// 改与 domainRow 完全同构——行顶 hairline、上下 padding 13(S3.2 同步
-    /// domainRow)、标签列(labelColumnWidth,统一小标 13 medium inkMuted
-    /// tracking 1.5 仅 zh 族,2026-10-25 字号梯度随 domainRow 同步,原 12.5)+
-    /// 值**左对齐**紧随标签列,
-    /// 事业/关系/精力三行与信号行同列对齐;方向着色沿用 ↑=墨青 / ↓=朱红。
-    /// - daySignal 非空:Water ↑ · Wood ↓
-    /// - daySignal 空但 dayElements 在:只显五行 + 降级注释(时辰未知/从格,
-    ///   注释左缘与正文列对齐 = labelColumnWidth + 行距 10)
-    /// - dayElements nil(老后端/老快照):整行隐藏
-    @ViewBuilder
-    private var signalRow: some View {
-        if let elements = dayElements {
-            VStack(alignment: .leading, spacing: 4) {
-                Rectangle()
-                    .fill(BaziTheme.hairline)
-                    .frame(height: 0.5)
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(L10n.DailyFortune.insightSignal)
-                        .font(.system(size: 13, weight: .medium))
-                        // tracking 1.5 仅 zh 族(EN 列宽预算,同 domainRow 标签注释)
-                        .tracking(AppLanguage.current.isChinese ? 1.5 : 0)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .frame(width: labelColumnWidth, alignment: .leading)
-                    HStack(spacing: 8) {
-                        let items = daySignal ?? []
-                        if items.isEmpty {
-                            // 无方向:只显流日五行(天干/地支去重),不标 ↑↓
-                            ForEach(uniqueElements(elements), id: \.self) { elem in
-                                Text(BaziTerms.display(elem))
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(BaziTheme.ink)
-                            }
-                        } else {
-                            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                                let isUp = item.direction == "up"
-                                HStack(spacing: 2) {
-                                    Text(BaziTerms.display(item.element))
-                                    Text(verbatim: isUp ? "↑" : "↓")
-                                }
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(isUp ? BaziTheme.jade : BaziTheme.cinnabar)
-                                // a11y(先例 = XijiCard chip):裸 ↑↓ 对 VoiceOver
-                                // 只是"上/下箭头"字符,合成"喜用 火 / 忌神 木"语义朗读
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(
-                                    "\(isUp ? L10n.DeepChart.xijiFavorableA11y : L10n.DeepChart.xijiUnfavorableA11y) \(BaziTerms.display(item.element))"
-                                )
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 13)
-                if let note = signalNote, (daySignal ?? []).isEmpty {
-                    Text(note)
-                        .font(BaziFont.caption(size: 10.5))
-                        .tracking(1)
-                        .foregroundStyle(BaziTheme.inkMutedSecondary)
-                        .padding(.leading, labelColumnWidth + 10)
-                }
-            }
-        }
-    }
-
-    private func uniqueElements(_ elements: DayElementsDTO) -> [String] {
-        var seen: Set<String> = []
-        var out: [String] = []
-        for elem in [elements.stemElement, elements.branchElement] where !seen.contains(elem) {
-            seen.insert(elem)
-            out.append(elem)
-        }
-        return out
     }
 
     // MARK: - 降级正文(.failed / v4 解析失败共用)

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今日页 · 改版原型</title>
+<style>
+  :root{
+    --paper:#E7E2D5; --sheet:#F7F5F0; --ink:#1C1B1E; --muted:#77726A; --muted2:#A5A098;
+    --hair:rgba(28,27,30,.18); --cinnabar:#A83226; --jade:#2F5E4A;
+    --wood:#466F46; --fire:#A85A42; --earth:#A6801E; --metal:#807E76; --water:#3C5568;
+    --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","STSong",serif;
+    --sans:-apple-system,"SF Pro Text","PingFang SC",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#cfc9bb;font-family:var(--serif);color:var(--ink);display:flex;gap:40px;justify-content:center;padding:32px 16px;flex-wrap:wrap}
+  .phone{width:390px;height:844px;background:var(--paper);border-radius:44px;overflow:hidden;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .scroll{height:100%;overflow-y:auto;padding:58px 24px 170px}
+  .scroll::-webkit-scrollbar{display:none}
+
+  /* 日期 */
+  .date{display:flex;align-items:flex-end;gap:16px}
+  .date .d{font-size:76px;line-height:.85;font-weight:400;letter-spacing:-2px}
+  .date .meta{font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.55;padding-bottom:2px}
+  .date .meta b{color:var(--ink);font-weight:600}
+  .chips{display:flex;gap:8px;margin-top:16px}
+  .chip{font-family:var(--sans);font-size:12px;border:1px solid var(--hair);border-radius:999px;padding:4px 11px;color:var(--ink)}
+
+  /* 主题句 */
+  .theme{margin-top:28px;font-size:27px;line-height:1.4;letter-spacing:.5px}
+  .theme-sub{font-family:var(--sans);font-size:12px;color:var(--muted);margin-top:8px;letter-spacing:1px}
+
+  /* 五行：纯色细条 */
+  .label{font-family:var(--sans);font-size:12px;color:var(--muted);letter-spacing:3px}
+  .wx{margin-top:22px}
+  .wx .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .wx .head .note{font-family:var(--sans);font-size:11px;color:var(--muted2)}
+  .row{display:grid;grid-template-columns:22px 1fr 34px 18px;align-items:center;gap:10px;height:28px}
+  .row .n{font-size:16px}
+  .row .track{height:3px;background:rgba(28,27,30,.07);position:relative}
+  .row .bar{position:absolute;left:0;top:0;bottom:0}
+  .row .v{font-family:var(--sans);font-variant-numeric:tabular-nums;font-size:13px;text-align:right;color:var(--muted)}
+  .row .tag{font-family:var(--sans);font-size:11px;color:var(--cinnabar);text-align:right}
+  .row.top .v{color:var(--ink);font-weight:600}
+  .row.zero .n{color:var(--muted2)}
+  .wx .sum{font-family:var(--sans);font-size:12px;color:var(--muted);margin-top:8px}
+
+  /* 三行解读 */
+  .lines{margin-top:26px}
+  .line{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--hair)}
+  .line .k{font-family:var(--sans);font-size:12px;color:var(--muted);letter-spacing:2px;padding-top:4px}
+  .line .t{font-size:17px;line-height:1.6}
+  .line:last-child{border-bottom:1px solid var(--hair)}
+
+  /* 今日信号（合并原来的“今日信号”与“↓丁火 ↓卯木”两处） */
+  .signal{margin-top:26px;display:grid;grid-template-columns:44px 1fr;gap:12px}
+  .signal .t{font-size:15px;line-height:1.7}
+  .signal .t em{font-style:normal;color:var(--cinnabar);font-family:var(--sans);font-size:13px;font-weight:600;margin-right:6px}
+
+  /* 时辰 */
+  .hours{margin-top:30px;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);padding:11px 0;display:flex;justify-content:space-between;font-family:var(--sans);font-size:11px;color:var(--muted)}
+  .hours span{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .hours span i{font-style:normal;font-size:10px;color:var(--muted2)}
+  .hours .now{color:var(--cinnabar);font-weight:600}
+  .hours .now i{color:var(--cinnabar)}
+
+  /* 宜忌明日 */
+  .cols{margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .cols h4{font-family:var(--sans);font-size:13px;font-weight:600;padding-bottom:8px;border-bottom:1px solid var(--hair);margin-bottom:10px}
+  .cols .yi h4{color:var(--jade)} .cols .ji h4{color:var(--cinnabar)} .cols .mr h4{color:var(--muted)}
+  .cols p{font-size:17px;line-height:1.9}
+  .cols small{display:block;font-family:var(--sans);font-size:11px;color:var(--muted);line-height:1.6}
+
+  /* 底部 */
+  .ask{position:absolute;left:14px;right:14px;bottom:96px;background:var(--sheet);border:1px solid var(--hair);border-radius:14px;height:52px;display:flex;align-items:center;padding:0 16px;gap:10px}
+  .ask .dot{width:7px;height:7px;border-radius:50%;background:var(--jade)}
+  .ask .w{font-size:19px}
+  .ask .s{font-family:var(--sans);font-size:12px;color:var(--muted);border-left:1px solid var(--hair);padding-left:10px;flex:1}
+  .ask .r{font-family:var(--sans);font-size:12px;color:var(--muted)}
+  .tabs{position:absolute;left:14px;right:14px;bottom:22px;height:64px;background:var(--sheet);border:1px solid var(--hair);border-radius:32px;display:flex;align-items:center;justify-content:space-around;font-family:var(--sans);font-size:11px}
+  .tabs div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 18px;border-radius:24px}
+  .tabs .on{background:rgba(28,27,30,.07);font-weight:600}
+  .tabs svg{width:22px;height:22px}
+
+  .notes{max-width:340px;font-family:var(--sans);font-size:13px;line-height:1.75;color:#2b2a2d;align-self:flex-start;padding-top:20px}
+  .notes h3{font-size:15px;margin-bottom:8px}
+  .notes li{margin-left:18px;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="scroll">
+
+    <div class="date">
+      <div class="d">19</div>
+      <div class="meta"><b>星期六</b><br>2026年12月<br>农历 冬月十一 · 丁卯日</div>
+    </div>
+    <div class="chips"><span class="chip">比肩 ›</span><span class="chip">冲酉 ›</span></div>
+
+    <div class="theme">同根同气，<br>自立自守的一天。</div>
+    <div class="theme-sub">今日解读</div>
+
+    <div class="lines">
+      <div class="line"><div class="k">事业</div><div class="t">按自己的节奏推进，把界限立清楚。</div></div>
+      <div class="line"><div class="k">关系</div><div class="t">不随众而行，避开无谓的争执。</div></div>
+      <div class="line"><div class="k">精力</div><div class="t">精力平稳，靠自己回血最有效。</div></div>
+    </div>
+
+    <div class="wx">
+      <div class="head"><span class="label">今日五行</span><span class="note">比肩主事</span></div>
+      <div class="row top"><span class="n" style="color:var(--water)">水</span><div class="track"><div class="bar" style="width:100%;background:var(--water)"></div></div><span class="v">100</span><span class="tag"></span></div>
+      <div class="row"><span class="n" style="color:var(--wood)">木</span><div class="track"><div class="bar" style="width:50%;background:var(--wood)"></div></div><span class="v">50</span><span class="tag">忌</span></div>
+      <div class="row"><span class="n" style="color:var(--fire)">火</span><div class="track"><div class="bar" style="width:50%;background:var(--fire)"></div></div><span class="v">50</span><span class="tag">忌</span></div>
+      <div class="row zero"><span class="n">土</span><div class="track"></div><span class="v">0</span><span class="tag"></span></div>
+      <div class="row zero"><span class="n">金</span><div class="track"></div><span class="v">0</span><span class="tag"></span></div>
+      <div class="sum">水最旺，金最弱。</div>
+    </div>
+
+    <div class="signal">
+      <div class="label" style="padding-top:4px">信号</div>
+      <div class="t"><em>丁火↓</em><em>卯木↓</em><br>精力折损快，日程留白。</div>
+    </div>
+
+    <div class="hours">
+      <span>子<i>才</i></span><span>丑<i>财</i></span><span>寅<i>官</i></span><span>卯<i>杀</i></span><span>辰<i>印</i></span><span>巳<i>枭</i></span><span>午<i>劫</i></span><span>未<i>同</i></span><span>申<i>伤</i></span><span>酉<i>食</i></span><span class="now">戌<i>才</i></span><span>亥<i>财</i></span>
+    </div>
+
+    <div class="cols">
+      <div class="yi"><h4>宜</h4><p>独立<br>立界<br>健身</p></div>
+      <div class="ji"><h4>忌</h4><p>争执<br>攀比<br>随众</p></div>
+      <div class="mr"><h4>明日</h4><p>戊辰</p><small>伤官<br>冲戌</small></div>
+    </div>
+
+  </div>
+
+  <div class="ask"><span class="dot"></span><span class="w">问事</span><span class="s">比肩当值 · 有事来问</span><span class="r">剩余 3 问 ›</span></div>
+  <div class="tabs">
+    <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1B1E" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.3" fill="#1C1B1E"/></svg>今日</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#1C1B1E" stroke-width="1.6"><path d="M4 7h16M6 12h12M8 17h8"/></svg>深度</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#1C1B1E" stroke-width="1.6"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>合盘</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="#1C1B1E" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="10" r="2.5"/><path d="M7 18c1.5-3 8.5-3 10 0"/></svg>我的</div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>和现在比改了什么</h3>
+  <ol>
+    <li><b>删掉能量场圆圈</b>，五行改成五行纯色细条，数字和「忌」都标在同一行，一眼能对上。</li>
+    <li><b>删掉「100 / 0」两个大数字</b>，它和圆圈说的是同一件事；只留一句「水最旺，金最弱」。</li>
+    <li><b>今日解读提到第一屏</b>，紧跟在日期下面：主题句加三行（事业 / 关系 / 精力），用户打开就能读到。</li>
+    <li><b>两处信号合成一处</b>：原来「今日信号 火↓木↓」和下面的「↓丁火 ↓卯木」重复了。</li>
+    <li>时辰条两行排（地支 / 十神），比挤在一行好认；当前时辰仍用朱红点出。</li>
+    <li>没有渐变，全部用 DESIGN.md 里的现有色值。</li>
+  </ol>
+</div>
+
+</body>
+</html>
