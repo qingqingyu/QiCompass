@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合盘分享卡 · 改版对比板（现卡 + 三方向）</title>
+<style>
+  /* 打包的思源宋体子集:与 App 同一份字体,相对路径直引(同 app-icon-guan/icon.html)。
+     用 Chrome 打开;看细节把 --k 调大。 */
+  @font-face { font-family: "QiSongti"; src: url("../../../ios/QiCompass/QiCompass/Resources/QiSongti-Regular.otf"); }
+
+  :root {
+    /* DESIGN.md 色板(light),不新增颜色 */
+    --paper: #E7E2D5; --ink: #1C1B1E; --ink-muted: #77726A; --ink-muted2: #A5A098;
+    --ink-deep: #17161A; --cinnabar: #A83226;
+    --hairline: rgba(28,27,30,.18);   /* BaziTheme.hairline */
+    --frame: rgba(28,27,30,.30);      /* C 的版框:同一个 ink,只是比分隔线略实 */
+    --song: "QiSongti", "Songti SC", "STSong", serif;
+    --sys: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    --k: .7;                          /* 卡面展示比例(画布 360×640pt) */
+  }
+
+  /* ===== 板面(沿用 wuxing-styles 对比板的深底) ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1a1a1e; color: #bbb; font-family: var(--sys); padding: 36px 32px 90px; }
+  h1 { color: #eee; font-weight: 600; font-size: 20px; margin-bottom: 6px; }
+  .sub { color: #999; font-size: 13px; line-height: 1.7; margin-bottom: 26px; max-width: 1120px; }
+  .cols, .row, .verify { display: flex; gap: 36px; align-items: flex-start; }
+  .col { width: calc(360px * var(--k)); flex: none; }
+  .colhead b { display: block; color: #fff; font-size: 14px; margin-bottom: 5px; }
+  .colhead span { display: block; color: #999; font-size: 12px; line-height: 1.6; }
+  .colhead em { display: block; color: #777; font-size: 11px; line-height: 1.6; font-style: normal; margin-top: 4px; }
+  .rowh { color: #fff; font-size: 15px; margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid #3a3a40; font-weight: 500; }
+  .rowh small { color: #888; font-weight: 400; font-size: 12px; margin-left: 10px; }
+  .card { width: calc(360px * var(--k)); height: calc(640px * var(--k)); position: relative; overflow: hidden;
+          box-shadow: 0 16px 44px rgba(0,0,0,.45); flex: none; }
+  .card > .stage { transform: scale(var(--k)); transform-origin: 0 0; }
+  .notes { margin-top: 44px; max-width: 1120px; color: #aaa; font-size: 13px; line-height: 1.8; }
+  .notes h2 { color: #fff; font-size: 15px; font-weight: 500; margin: 22px 0 6px; }
+  .notes ol { padding-left: 20px; }
+  .verify img { width: calc(360px * var(--k)); display: block; box-shadow: 0 16px 44px rgba(0,0,0,.45); }
+  .verify .colhead { margin-bottom: 12px; }
+
+  /* ===== 卡面基础 ===== */
+  .stage { position: absolute; left: 0; top: 0; width: 360px; height: 640px; background: var(--paper); color: var(--ink);
+           font-kerning: none; text-spacing-trim: space-all; -webkit-font-smoothing: antialiased; }
+  .stage, .stage * { box-sizing: border-box; }
+
+  /* 品牌行(BaziFont.brush 11 / tracking 1.5 / inkMuted) */
+  .brand { position: absolute; font: 400 11px/15.8px var(--song); letter-spacing: 1.5px; color: var(--ink-muted); white-space: nowrap; }
+
+  /* 竖排落款(VText 12 / tracking 5 / inkMuted):逐字竖排,行高取字体行高 1.437em */
+  .sig { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--ink-muted); }
+  .sig b { display: block; width: 12px; font: 400 12px/17.24px var(--song); text-align: center; }
+
+  /* 朱印(SealStamp):朱底 94%、纸色字 0.52×、纸色内衬框 0.045× 内缩 0.06× */
+  .seal { position: absolute; background: var(--cinnabar); opacity: .94; border-radius: 7%;
+          display: flex; align-items: center; justify-content: center; }
+  .seal i { position: absolute; border-style: solid; border-color: rgba(231,226,213,.35); border-radius: 2px; }
+  .seal span { font-family: var(--song); color: var(--paper); line-height: 1; }
+  .seal.rel { position: relative; margin: 0 auto; transform: rotate(-3deg); }
+
+  svg.e { position: absolute; overflow: visible; }
+
+  /* 页脚:hairline + 左标语 / 右域名 */
+  .foot { position: absolute; border-top: .5px solid var(--hairline); padding-top: 12px;
+          display: flex; justify-content: space-between; align-items: baseline; }
+  .tag { font: 400 10px/13px var(--sys); letter-spacing: 1px; color: var(--ink-muted2); }
+  .site { font: 400 9.5px/13px var(--sys); letter-spacing: 1px; color: var(--ink-muted2); }
+
+  /* ===== 现卡(按 PairShareCardView 代码复刻:VStack 三段 Spacer 均分剩余空间) ===== */
+  .cstack { position: absolute; left: 44px; right: 44px; top: 36px; bottom: 28px; display: flex; flex-direction: column; }
+  .cstack .sp { flex: 1 1 0; }
+  .c-brand { font: 400 11px/15.8px var(--song); letter-spacing: 1.5px; color: var(--ink-muted); }
+  .c-enso { position: relative; width: 168px; height: 168px; align-self: center; }
+  .c-names { font: 400 13px/18.7px var(--song); letter-spacing: 1px; color: var(--ink-muted); text-align: center; padding-bottom: 14px; }
+  .c-dm { font: 400 28px/40.2px var(--song); letter-spacing: 2px; color: var(--ink); text-align: center; padding-bottom: 18px; }
+  .c-rel { font: 400 15px/21.6px var(--song); letter-spacing: 1px; color: var(--ink); text-align: center; }
+  .c-rex { font: 400 12.5px/15.25px var(--sys); color: var(--ink-muted); text-align: center; padding-top: 6px; }
+  .c-elab { font: 400 15px/21.6px var(--song); letter-spacing: 1px; color: var(--ink); text-align: center; padding-top: 20px; }
+  .c-eex { font: 400 12.5px/15.25px var(--sys); color: var(--ink-muted); text-align: center; padding-top: 6px; }
+  .c-foot { border-top: .5px solid var(--hairline); padding-top: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+
+  /* ===== 账目(A / C 共用):小标居左、值居右同一行,解释另起一行 ===== */
+  .ledger { position: absolute; }
+  .ent + .ent { border-top: .5px solid var(--hairline); margin-top: 12px; padding-top: 12px; }
+  .lv { display: flex; justify-content: space-between; align-items: baseline; }
+  .lab { font: 400 10.5px/15px var(--song); letter-spacing: 3px; color: var(--ink-muted); }
+  .val { font: 400 17px/24px var(--song); letter-spacing: 1px; color: var(--ink); }
+  .ex { font: 400 12.5px/18.5px var(--sys); color: var(--ink-muted); margin-top: 3px; text-wrap: balance; }
+
+  /* ===== A 双墨圆 ===== */
+  .a-names { position: absolute; left: 44px; right: 44px; top: 283px; font: 400 13px/18.7px var(--song); letter-spacing: 1px; color: var(--ink-muted); text-align: center; }
+  .a-dm { position: absolute; left: 44px; right: 44px; top: 304px; font: 400 28px/40.2px var(--song); letter-spacing: 2px; color: var(--ink); text-align: center; }
+
+  /* ===== B 一句话大字 ===== */
+  .b-col { position: absolute; left: 36px; right: 36px; top: 174px; text-align: center; }
+  .kick { font: 400 10.5px/15px var(--song); letter-spacing: 4px; color: var(--ink-muted); }
+  .b-names { font: 400 13px/18.7px var(--song); letter-spacing: 1px; color: var(--ink-muted); margin-top: 12px; }
+  .hero { font: 400 46px/57.5px var(--song); letter-spacing: 6px; padding-left: 6px; color: var(--ink); margin-top: 14px; white-space: nowrap; }
+  .b-sub { font: 400 14px/23px var(--song); letter-spacing: .5px; color: var(--ink); margin-top: 12px; text-wrap: balance; }
+  .b-seal { height: 28px; margin-top: 18px; }
+  .b-hr { border-top: .5px solid var(--hairline); margin-top: 26px; }
+  .elab { font: 400 17px/24px var(--song); letter-spacing: 1px; color: var(--ink); margin-top: 16px; }
+  .eex { font: 400 12.5px/18.5px var(--sys); color: var(--ink-muted); margin-top: 5px; text-wrap: balance; }
+
+  /* ===== C 帖式卡框 ===== */
+  .frame { position: absolute; inset: 22px; border: .8px solid var(--frame); }
+  .emblem { position: absolute; left: 150px; top: 84px; }
+  .plate { position: absolute; left: 0; right: 0; top: 124px; text-align: center; }
+  .plate span { display: inline-block; border: .5px solid var(--hairline); padding: 3px 13px 3px 17px;
+                font: 400 12px/19px var(--song); letter-spacing: 4px; color: var(--ink); }
+  .c-names2 { position: absolute; left: 46px; right: 46px; top: 166px; font: 400 13px/18.7px var(--song); letter-spacing: 1px; color: var(--ink-muted); text-align: center; }
+  .c-dm2 { position: absolute; left: 46px; right: 46px; top: 188px; font: 400 28px/40.2px var(--song); letter-spacing: 2px; color: var(--ink); text-align: center; }
+</style>
+</head>
+<body>
+<h1>合盘分享卡 · 改版对比板（现卡 + 三方向）</h1>
+<p class="sub">同一份卡面文案，四列并排。画布 360×640pt，展示 0.7×。墨圆 / 朱印 / 竖排按 InkKit 的参数用 SVG + CSS 复刻，落地时仍用现成的 EnsoView / SealStamp / VText。只动排版：内容边界不变（9:16、不含生辰与分数、称呼默认关），朱红仍只有一枚「合」印，无渐变、无新色、无新字体。</p>
+
+<div class="cols" id="heads"></div>
+<div id="rows"></div>
+
+<div class="notes">
+  <h2>三稿共同的改动</h2>
+  <ol>
+    <li><b>竖排落款移到右上</b>，和左上品牌行对角，不再挤在解释句旁。行 2 的情人节落款 9 个字加间隔点，在现卡里从标题一直贯到页脚。</li>
+    <li><b>文字分层。</b>小标 → 值 → 一句解释，解释保持最小一级。结论字号：A / C 从 15pt 提到 17pt，B 是 46pt。</li>
+    <li><b>解释句折成两行时对半分</b>（行 2 的五行解释、A / C 的行 1）。SwiftUI 没有这个开关，落地时要在 <code>PairShareCardContent</code> 里按字数手动分行。</li>
+  </ol>
+  <h2>三稿各自的不同</h2>
+  <ol start="4">
+    <li><b>A 双墨圆</b>动的是「图」：把单墨圆换成两个，交集落印。品牌指纹最完整。日主仍出现两次（标题「甲木 · 丙火」+ 账目「甲木生丙火」），只去掉了「日主」前缀、把它降成账目里的一行，重复感减轻但没有消除。以后若让两笔各带双方日主的五行色——属偏离 DESIGN.md，需要你单独点头。</li>
+    <li><b>B 一句话大字</b>动的是「字」：结论句 46pt 当主角，没有大墨圆，日主只出现一次。留白最多，结论在限动缩略图里也读得出（A / C 的结论是 17pt）。<b>板上没画的两点</b>：英文界面这句很长（Day master Jia Wood generates Bing Fire），EN 版主角要另定；「同气」短语也长（甲木 与 乙木 同气），主角句要按长度缩到约 36pt。</li>
+    <li><b>C 帖式卡框</b>动的是「框」：版框 + 题签 + 骑缝印，物件感最强；也是三稿里装饰最多的一稿。</li>
+  </ol>
+  <h2>复刻校验（确认「现卡」这一列可信）</h2>
+  <p>左为真机渲染（ImageRenderer，测试导出 2x），中为本板的 HTML 复刻（折行、落款、页脚逐项对过）；右为现卡在情人节落款下的真机效果。</p>
+</div>
+<div class="verify">
+  <div class="col"><div class="colhead"><b>现卡 · 真机渲染</b><span>相生 · 互补佳 · 显示称呼</span></div><img src="current-real-zh-sheng-names.png" alt=""></div>
+  <div class="col"><div class="colhead"><b>现卡 · 本板复刻</b><span>同一份文案</span></div><div id="verify-cur"></div></div>
+  <div class="col"><div class="colhead"><b>现卡 · 真机渲染</b><span>情人节落款「二〇二七 · 情人节」</span></div><img src="current-real-zh-valentine.png" alt=""></div>
+</div>
+
+<script>
+// ---- 文案:两行都用 PairShareCardContent 的真实产出 ----
+const ROWS = [
+  { names: '我 · 阿杰', dm: '甲木 · 丙火', rel: '甲木生丙火', relExpl: '一方的日主天然滋养另一方。',
+    elem: '互补佳', elemExpl: '从喜忌来看，你们的五行正好补上彼此缺的那部分。', sig: '两个人的盘' },
+  { names: null, dm: '甲木 · 戊土', rel: '甲木克戊土', relExpl: '一方的日主容易压住另一方，摩擦来得快。',
+    elem: '互补较弱', elemExpl: '从喜忌来看，你们的五行重叠较多，相似多于互补。', sig: '二〇二七 · 情人节' },
+];
+const ROW_TITLES = [
+  '行 1 · 最佳情形：相生 · 互补佳 · 显示称呼 · 平时落款',
+  '行 2 · 最差情形：相克 · 互补较弱 · 不显示称呼 · 情人节落款',
+];
+
+// ---- 部件 ----
+const brand = (left = 44, top = 36) =>
+  `<div class="brand" style="left:${left}px;top:${top}px">KnowFate · 观命</div>`;
+const sig = (text, cx = 335.5, top = 36) =>
+  `<div class="sig" style="left:${cx - 6}px;top:${top}px">${[...text].map(c => `<b>${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</div>`;
+const sigBottom = text =>
+  `<div class="sig" style="left:329.5px;bottom:64px">${[...text].map(c => `<b>${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</div>`;
+const seal = (size, cx, cy, rot = -3) => {
+  const bw = Math.max(1, size * .045).toFixed(2), inset = Math.max(1, size * .06).toFixed(2);
+  return `<div class="seal" style="width:${size}px;height:${size}px;left:${cx - size / 2}px;top:${cy - size / 2}px;transform:rotate(${rot}deg)">` +
+         `<i style="border-width:${bw}px;inset:${inset}px"></i><span style="font-size:${(size * .52).toFixed(2)}px">合</span></div>`;
+};
+const sealRel = size => {
+  const bw = Math.max(1, size * .045).toFixed(2), inset = Math.max(1, size * .06).toFixed(2);
+  return `<div class="seal rel" style="width:${size}px;height:${size}px">` +
+         `<i style="border-width:${bw}px;inset:${inset}px"></i><span style="font-size:${(size * .52).toFixed(2)}px">合</span></div>`;
+};
+const foot = (left = 44, top = 588) =>
+  `<div class="foot" style="left:${left}px;right:${left}px;top:${top}px"><span class="tag">不打分 · 只讲清楚</span><span class="site">knowfate.app</span></div>`;
+
+// EnsoView 复刻:主弧 trim 0.05–0.89、飞白弧 0.90–0.985(0.55)、三粒枯笔墨点(0.3),整体再转 rot。
+// pathLength=1 让 dasharray 直接用比例。flip = 左右镜像(圆的画法有手性,镜像要翻转而不是换角度)。
+function enso(cx, cy, r, sw, rot, flip = false) {
+  const pad = sw / 2 + 1.5, s = 2 * (r + pad), z = 2 * r, f = n => n.toFixed(3);
+  const sp = (fx, fy, fw, fh, a) => {
+    const x = f(fx * z - r), y = f(fy * z - r);
+    return `<ellipse cx="${x}" cy="${y}" rx="${f(fw * z / 2)}" ry="${f(fh * z / 2)}" fill="#17161A" opacity=".3" transform="rotate(${a} ${x} ${y})"/>`;
+  };
+  return `<svg class="e" style="left:${f(cx - s / 2)}px;top:${f(cy - s / 2)}px" width="${f(s)}" height="${f(s)}" viewBox="${f(-r - pad)} ${f(-r - pad)} ${f(s)} ${f(s)}">
+<g transform="${flip ? 'scale(-1 1) ' : ''}rotate(${rot})">
+<circle r="${r}" pathLength="1" fill="none" stroke="#17161A" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="0.84 0.16" stroke-dashoffset="-0.05"/>
+<circle r="${r}" pathLength="1" fill="none" stroke="#17161A" opacity=".55" stroke-width="${f(sw * .32)}" stroke-linecap="round" stroke-dasharray="0.085 0.915" stroke-dashoffset="-0.90"/>
+${sp(.28, .70, .023, .008, -32)}${sp(.80, .65, .017, .006, 52)}${sp(.40, .25, .014, .005, 24)}
+</g></svg>`;
+}
+
+const entry = (lab, val, expl) =>
+  `<div class="ent"><div class="lv"><span class="lab">${lab}</span><span class="val">${val}</span></div><div class="ex">${expl}</div></div>`;
+// right = 距画布右缘的距离(C 的账目要让开右侧竖排落款,所以比 side 大)
+const ledger = (d, top, side, right = side) =>
+  `<div class="ledger" style="top:${top}px;left:${side}px;right:${right}px">${entry('日主', d.rel, d.relExpl)}${entry('五行', d.elem, d.elemExpl)}</div>`;
+
+// ---- 四个模板 ----
+// 现卡:位置全部来自 PairShareCardView 的布局(三段 Spacer 均分),数值对照真机渲染校过。
+function tCur(d) {
+  return `<div class="stage"><div class="cstack">
+    <div class="c-brand">KnowFate · 观命</div>
+    <div class="sp" style="min-height:24px"></div>
+    <div class="c-enso">${enso(84, 84, 84, 10.584, -8)}${seal(36, 142, 140)}</div>
+    <div class="sp" style="min-height:28px"></div>
+    <div class="c-texts">
+      ${d.names ? `<div class="c-names">${d.names}</div>` : ''}
+      <div class="c-dm">${d.dm}</div>
+      <div class="c-rel">日主 ${d.rel}</div>
+      <div class="c-rex">${d.relExpl}</div>
+      <div class="c-elab">五行 · ${d.elem}</div>
+      <div class="c-eex">${d.elemExpl}</div>
+    </div>
+    <div class="sp" style="min-height:24px"></div>
+    <div class="c-foot"><span class="tag">不打分 · 只讲清楚</span><span class="site">knowfate.app</span></div>
+  </div>${sigBottom(d.sig)}</div>`;
+}
+
+// A 双墨圆:两个墨圆开口朝外上、相叠成交集,「合」印落在交集正中。
+const A_ROT = -134.2;   // 左圆开口(主弧缺口)中心约在 215°(左上,离水平 35°);右圆为左圆镜像
+function tA(d) {
+  return `<div class="stage">
+    ${brand()}${sig(d.sig)}
+    ${enso(145, 178, 70.5, 9, A_ROT)}${enso(215, 178, 70.5, 9, A_ROT, true)}
+    ${seal(34, 180, 178)}
+    ${d.names ? `<div class="a-names">${d.names}</div>` : ''}
+    <div class="a-dm" style="top:${d.names ? 304 : 288}px">${d.dm}</div>
+    ${ledger(d, d.names ? 366 : 350, 44)}
+    ${foot()}
+  </div>`;
+}
+
+// B 一句话大字:没有大墨圆,结论句当主角,印钤在句下。
+function tB(d) {
+  return `<div class="stage">
+    ${brand()}${sig(d.sig)}
+    <div class="b-col">
+      <div class="kick">合盘</div>
+      ${d.names ? `<div class="b-names">${d.names}</div>` : ''}
+      <div class="hero">${d.rel}</div>
+      <div class="b-sub">${d.relExpl}</div>
+      <div class="b-seal">${sealRel(28)}</div>
+      <div class="b-hr"></div>
+      <div class="elab">五行 · ${d.elem}</div>
+      <div class="eex">${d.elemExpl}</div>
+    </div>
+    ${foot()}
+  </div>`;
+}
+
+// C 帖式卡框:hairline 版框 + 题签 + 双环小标,「合」印骑在右下框角。
+function tC(d) {
+  return `<div class="stage">
+    <div class="frame"></div>
+    ${brand(46, 42)}${sig(d.sig, 324, 42)}
+    <svg class="emblem" width="60" height="32" viewBox="0 0 60 32">
+      <circle cx="22" cy="16" r="12" fill="none" stroke="rgba(28,27,30,.4)" stroke-width=".8"/>
+      <circle cx="38" cy="16" r="12" fill="none" stroke="rgba(28,27,30,.4)" stroke-width=".8"/>
+    </svg>
+    <div class="plate"><span>合盘</span></div>
+    ${d.names ? `<div class="c-names2">${d.names}</div>` : ''}
+    <div class="c-dm2" style="top:${d.names ? 188 : 172}px">${d.dm}</div>
+    ${ledger(d, d.names ? 252 : 236, 46, 54)}
+    ${foot(46, 566)}
+    ${seal(36, 338, 618)}
+  </div>`;
+}
+
+// ---- 组板 ----
+const DIRS = [
+  { t: tCur, name: '现卡（按代码复刻）',
+    what: 'TASK-36.1 版式：单墨圆 + 合印居上，下半两组「标签 + 解释」居中，竖排落款在右下。',
+    ref: '对照基准，未改动。' },
+  { t: tA, name: 'A · 双墨圆',
+    what: '两个墨圆交叠 = 两个人，「合」印落在交集。标题只留称呼 + 日主，下面改成两行账目，落款移到右上。',
+    ref: '借：Co–Star Crush report 双圆 / SHOP 墨框黑卡' },
+  { t: tB, name: 'B · 一句话大字',
+    what: '去掉大墨圆，结论句 46pt 当主角；日主关系不再写两遍。留白最多。',
+    ref: '借：Co–Star day at a glance / Oura「Your element is Earth」/ 5 Minute Journal' },
+  { t: tC, name: 'C · 帖式卡框',
+    what: '画面里套一圈 hairline 版框 + 题签，「合」印骑在框角（骑缝印）——像一张「卡」，不是一页截图。',
+    ref: '借：Co–Star Secret crush 纸卡 / crush report 内页 / Google Arts & Culture 名牌卡' },
+];
+document.getElementById('heads').innerHTML = DIRS.map(d =>
+  `<div class="col colhead"><b>${d.name}</b><span>${d.what}</span><em>${d.ref}</em></div>`).join('');
+document.getElementById('rows').innerHTML = ROWS.map((r, i) =>
+  `<div class="rowh">${ROW_TITLES[i]}</div><div class="row">${DIRS.map(d => `<div class="card">${d.t(r)}</div>`).join('')}</div>`).join('');
+document.getElementById('verify-cur').innerHTML = `<div class="card">${tCur(ROWS[0])}</div>`;
+</script>
+</body>
+</html>

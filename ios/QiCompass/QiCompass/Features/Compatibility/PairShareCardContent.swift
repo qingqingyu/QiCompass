@@ -1,11 +1,15 @@
 import Foundation
 
-/// 合盘分享卡的卡面文案(TASK-36.1,2026-12-14 情人节 D4)——**纯函数**。
+/// 合盘分享卡的卡面文案(TASK-36.1,2026-12-14 情人节 D4;2026-12-19 改版「P1 · 四柱全上」)——**纯函数**。
 ///
 /// 卡面上的所有文字都由 `make` 产出,视图(`PairShareCardView`)只排版,单测只测这里。
-/// 内容边界(任务书「不含」):出生日期 / 时辰 / 地点、四柱、生肖、地支合冲、流年、
-/// 解读正文、任何分数 / 百分比 / 星级、hash、兜底名(兜底名含出生日期)。
-/// 只上两句:日主关系 + 五行互补;结果照实显示(相克 / 互补较弱 / 信息不足都上卡,
+///
+/// 2026-12-19 改版(用户看过对比板后拍板,`docs/design-ref/hepan-card/board-v2.html`):
+/// 卡面照合盘结果页顶部的样子——双盘对比(四柱 + 纳音 + 中轴「合」印与日主方向短语)
+/// + 四张评估卡(五行互补 / 日主关系 / 生肖匹配 / 地支合冲)。**内容边界随之修订**:
+/// 四柱、生肖、地支上卡(取代 2026-12-14 的「不含四柱 / 生肖 / 地支」)。仍然**不含**:
+/// 出生日期 / 时辰 / 地点(双盘表的行标签不带生日)、流年、解读正文、任何分数 / 百分比 /
+/// 星级、hash、兜底名(兜底名含出生日期)。结果照实显示(相克 / 互补较弱 / 信息不足都上卡,
 /// 与结果页评估卡同一口径,合盘 D9)。
 ///
 /// 语言:界面语言只经 `AppLanguage.current` 取(CLAUDE.md D9),这里接收 `language`
@@ -16,6 +20,15 @@ import Foundation
 /// 文案红线(`docs/情人节合盘-plan.md` §5):不打分;不说准 / 灵验 / 预测 / 转运 /
 /// 改命 / 化解 / 正缘 / 能不能在一起;不预设关系和性别(用「TA」);不制造紧迫感。
 enum PairShareCardContent {
+
+    // MARK: - 评估卡标题(与 AssessmentCardGrid 同一组词条,卡面按标题取卡)
+
+    static let fiveElementsTitle = String(localized: "五行互补")
+    static let dayMasterTitle = String(localized: "日主关系")
+    static let zodiacTitle = String(localized: "生肖匹配")
+    static let branchTitle = String(localized: "地支合冲")
+    /// 评估卡区 kicker(同结果页)。
+    static let gridTitleLine = String(localized: "合拍定性 · 无评分")
 
     // MARK: - 输入 / 输出
 
@@ -30,8 +43,19 @@ enum PairShareCardContent {
         let dayMasterRelation: String
         /// 后端 `qualitativeAssessment.fiveElements` 原值。
         let fiveElements: String
+        /// 双盘对比源(`CompatibilityViewModel.makeDualPillars()` 的产物,年 / 月 / 日 / 时 4 条)。
+        /// nil / 空 = 双盘源缺失 → 卡面不放双盘表,退回「甲木 · 丁火」标题行(记日志,不放占位)。
+        var pillars: [DualPillarSource]? = nil
         /// 用户自己填的对方称呼(临时人 alias / 存档盘 link alias);nil 或 trim 后为空 = 没有称呼。
         let partnerAlias: String?
+        /// 后端 `qualitativeAssessment.zodiacMatch` 原值;nil / 空 = 生肖卡不上卡
+        /// (空串与 nil 同义:DTO 是非可选 String,「后端没给」只会以空串形态出现)。
+        var zodiacMatch: String? = nil
+        /// 后端 `qualitativeAssessment.branchHarmony` 原值;nil / 空 = 地支卡不上卡(同上)。
+        var branchHarmony: String? = nil
+        /// 生肖卡点名(`CompatibilityRelationDetailBuilder.make(pillars:)` 的 `zodiac`,年支动物);
+        /// nil 回落 `zodiacMatch` 的枚举值。地支卡的点名串太长,卡面恒用枚举值。
+        var zodiacDetail: String? = nil
         let language: AppLanguage
         /// 「现在」——落款时令表用;测试注入。
         var now: Date = Date()
@@ -45,21 +69,27 @@ enum PairShareCardContent {
         /// 品牌(与 `InfoPlist.xcstrings` 的 `CFBundleDisplayName` 同口径:
         /// 「KnowFate · 观命」/「KnowFate · 觀命」/「KnowFate」)。
         let brand: String
-        /// 称呼行「我 · 阿杰」;nil = 开关关或没有称呼。
-        let names: String?
-        /// 两人日主「甲木 · 丁火」。
+        /// 双盘表 A 行标签:发卡人「我」(不用结果页的 selfDisplay「你」——卡是用户发出去的,
+        /// 收卡人读到的「你」会读反)。
+        let selfLabel: String
+        /// 双盘表 B 行标签:对方称呼(开关开且用户填过称呼),否则「对方」(不带出生日期)。
+        let partnerLabel: String
+        /// 双盘对比区 kicker(同结果页 `DualPillarsTable`)。
+        let dualTitle: String
+        /// 双盘对比 4 条(年 / 月 / 日 / 时);空 = 双盘源缺失,视图改放 `dayMasters` 标题行。
+        let pillars: [Pillar]
+        /// 「甲木 · 丁火」——只在双盘表缺失时作退路标题。
         let dayMasters: String
-        /// 日主关系方向短语(`DayMasterRelationPhrase.make` 的 `text`);
+        /// 中轴方向短语(`DayMasterRelationPhrase.make` 的 `text`);
         /// nil = 一致性守卫没过——只显示后端标签,不猜方向。
         let relationPhrase: String?
-        /// 后端关系标签(按语言显示),守卫没过时顶上关系行。
+        /// 后端关系标签(按语言显示),守卫没过时顶上中轴。
         let relationLabel: String
-        /// 日主关系的一句解释;nil = 解释表查不到(只显示值,不编)。
-        let relationExplanation: String?
-        /// 五行区「五行 · 互补佳」;nil = `fiveElements` 为空,整块不显示。
-        let elementsLabel: String?
-        /// 五行互补的一句解释;nil = 解释表查不到。
-        let elementsExplanation: String?
+        /// 评估卡区 kicker(同结果页)。
+        let gridTitle: String
+        /// 评估卡,顺序同结果页:五行互补 / 日主关系 / 生肖匹配 / 地支合冲;缺料的卡不出现
+        /// (五行值为空 → 五行卡不上;后端没给生肖 / 地支(nil / 空串)→ 那两张不上)。
+        let cards: [Card]
         /// 落款(平时 / 限时窗口)。
         let seasonLine: String
         /// 页脚「不打分 · 只讲清楚」。
@@ -67,24 +97,72 @@ enum PairShareCardContent {
         /// 页脚域名(不进 xcstrings)。
         let site: String
 
-        /// 关系行实际显示的文字:方向短语,守卫没过时退后端标签。
+        /// 一柱(两人各一格)。
+        struct Pillar: Equatable, Identifiable {
+            let position: String
+            /// 日柱列(`position == L10n.Compatibility.dualDayPillar`):柱头实墨、格子 hairline 描边。
+            let isDay: Bool
+            let a: Side
+            let b: Side
+            var id: String { position }
+        }
+
+        struct Side: Equatable {
+            /// 干支缺失(时辰未知 / 柱歧义)为 nil——视图走 dashed 圆位留白,不渲染占位干支。
+            let gan: String?
+            let zhi: String?
+            /// 五行英文 key(着色用)。
+            let ganElement: String?
+            let zhiElement: String?
+            /// 干支下的小字:中文 / 繁中 = 纳音;英文 = 带调拼音 + 纳音英文释义
+            /// (EN 界面干支保留汉字、须带拼音,`i18n-display-layer-handoff.md` §3)。
+            let notes: [String]
+        }
+
+        struct Card: Equatable, Identifiable {
+            let title: String
+            let value: String
+            /// 解释表(`AssessmentCardGrid.explanation(for:)`)的一句话;nil = 查不到,只显示值,不编。
+            let explanation: String?
+            var id: String { title }
+        }
+
+        /// 中轴实际显示的文字:方向短语,守卫没过时退后端标签。
         var relationLine: String { relationPhrase ?? relationLabel }
+
+        /// 按标题取评估卡(测试断言用)。
+        func card(titled title: String) -> Card? {
+            cards.first { $0.title == title }
+        }
 
         /// 卡面上可能出现的全部文字(测试断言用:不含 0–9、不含生辰与兜底名)。
         var allText: [String] {
-            [brand, names, dayMasters, relationLine, relationExplanation,
-             elementsLabel, elementsExplanation, seasonLine, tagline, site]
-                .compactMap { $0 }
+            var pillarText: [String] = []
+            for pillar in pillars {
+                for side in [pillar.a, pillar.b] {
+                    pillarText.append(contentsOf: [side.gan, side.zhi].compactMap { $0 })
+                    pillarText.append(contentsOf: side.notes)
+                }
+                pillarText.append(pillar.position)
+            }
+            var cardText: [String] = []
+            for card in cards {
+                cardText.append(contentsOf: [card.title, card.value, card.explanation].compactMap { $0 })
+            }
+            return [brand, selfLabel, partnerLabel, dualTitle, dayMasters, relationLine, gridTitle,
+                    seasonLine, tagline, site]
+                + pillarText + cardText
         }
     }
 
     // MARK: - 生成
 
-    /// 产出卡面文案。四个日干 / 五行 key 由调用处保证非空(入口只在两边日柱都读得到时出现)。
+    /// 产出卡面文案。日干 / 五行 key 由调用处保证非空(入口只在两边日柱都读得到时出现)。
     static func make(_ input: Input, showNames: Bool) -> Output {
         let language = input.language
-        // EN 卡面干字零汉字(今日页 D4 先例):罗马化后的干字作 ganA / ganB 传给方向短语
-        // ——该函数的类别只由五行 key 判定,干字只用于显示和日志。
+        // EN 卡面中轴短语零汉字(今日页 D4 先例):罗马化后的干字作 ganA / ganB 传给方向短语
+        // ——该函数的类别只由五行 key 判定,干字只用于显示和日志。双盘表里的干支仍是汉字
+        // (§3 决策),小字补带调拼音。
         let displayGanA = displayGan(input.ganA, language: language)
         let displayGanB = displayGan(input.ganB, language: language)
 
@@ -94,39 +172,98 @@ enum PairShareCardContent {
             backendRelation: input.dayMasterRelation
         )
 
-        var elementsLabel: String?
-        var elementsExplanation: String?
-        if input.fiveElements.isEmpty {
+        let sources = input.pillars ?? []
+        if sources.isEmpty {
             AppLogger.app.warning(
-                "op=pairShareCard.make five_elements_empty -> elements block omitted")
-        } else {
-            elementsLabel = "\(L10n.PairCard.elementsPrefix) · \(BaziTerms.display(input.fiveElements, language: language))"
-            elementsExplanation = Self.explanationOrNil(input.fiveElements)
+                "op=pairShareCard.make pillars_missing -> dual table omitted, dayMasters headline only")
         }
 
-        let names: String?
-        if showNames, let alias = normalizedAlias(input.partnerAlias) {
-            names = "\(L10n.PairCard.selfLabel) · \(alias)"
-        } else {
-            names = nil
-        }
+        // B 行标签:开关开且有称呼 → 称呼;否则「对方」。发卡人一侧恒「我」。
+        let partnerLabel = (showNames ? normalizedAlias(input.partnerAlias) : nil)
+            ?? String(localized: "对方")
 
         return Output(
             brand: brandLine(for: language),
-            names: names,
+            selfLabel: L10n.PairCard.selfLabel,
+            partnerLabel: partnerLabel,
+            dualTitle: L10n.Compatibility.dualTitle,
+            pillars: sources.map { source in
+                Output.Pillar(
+                    position: source.position,
+                    isDay: source.position == L10n.Compatibility.dualDayPillar,
+                    a: side(gan: source.ganA, zhi: source.zhiA,
+                            ganElement: source.ganElementA, zhiElement: source.zhiElementA,
+                            nayin: source.nayinA, language: language),
+                    b: side(gan: source.ganB, zhi: source.zhiB,
+                            ganElement: source.ganElementB, zhiElement: source.zhiElementB,
+                            nayin: source.nayinB, language: language)
+                )
+            },
             dayMasters: [
                 dayMaster(displayGanA, element: input.elementA, language: language),
                 dayMaster(displayGanB, element: input.elementB, language: language),
             ].joined(separator: " · "),
             relationPhrase: phrase.text,
             relationLabel: BaziTerms.display(input.dayMasterRelation, language: language),
-            relationExplanation: Self.explanationOrNil(input.dayMasterRelation),
-            elementsLabel: elementsLabel,
-            elementsExplanation: elementsExplanation,
+            gridTitle: gridTitleLine,
+            cards: assessmentCards(input, language: language),
             seasonLine: seasonLine(language: language, now: input.now, calendar: input.calendar),
             tagline: L10n.PairCard.tagline,
             site: site
         )
+    }
+
+    /// 一格:干支 + 小字。纳音走 `BaziTerms.display`(繁中取繁体字形,不直接用后端简体串)。
+    private static func side(
+        gan: String?, zhi: String?, ganElement: String?, zhiElement: String?,
+        nayin: String?, language: AppLanguage
+    ) -> Output.Side {
+        var notes: [String] = []
+        if language == .en, let gan, let zhi, let pinyin = BaziTerms.romanized(gan + zhi) {
+            notes.append(pinyin)
+        }
+        if let nayin {
+            notes.append(BaziTerms.display(nayin, language: language))
+        }
+        return Output.Side(gan: gan, zhi: zhi, ganElement: ganElement, zhiElement: zhiElement, notes: notes)
+    }
+
+    /// 四张评估卡,顺序同结果页 `AssessmentCardGrid`。五行卡与地支卡用枚举值
+    /// (页面上的点名串「对方多 土 · 你多 木」在卡宽下要折行;地支点名串更长),
+    /// 生肖卡用点名(「鼠 · 蛇」短)。
+    private static func assessmentCards(_ input: Input, language: AppLanguage) -> [Output.Card] {
+        var cards: [Output.Card] = []
+        if input.fiveElements.isEmpty {
+            AppLogger.app.warning(
+                "op=pairShareCard.make five_elements_empty -> card omitted")
+        } else {
+            cards.append(Output.Card(
+                title: fiveElementsTitle,
+                value: BaziTerms.display(input.fiveElements, language: language),
+                explanation: explanationOrNil(input.fiveElements)
+            ))
+        }
+        cards.append(Output.Card(
+            title: dayMasterTitle,
+            value: BaziTerms.display(input.dayMasterRelation, language: language),
+            explanation: explanationOrNil(input.dayMasterRelation)
+        ))
+        // 生肖 / 地支:缺料(nil / 空串)整张卡不上,与五行卡同一口径——不留「有标题、值空白」的卡
+        if let zodiac = input.zodiacMatch, !zodiac.isEmpty {
+            cards.append(Output.Card(
+                title: zodiacTitle,
+                value: input.zodiacDetail ?? BaziTerms.display(zodiac, language: language),
+                explanation: explanationOrNil(zodiac)
+            ))
+        }
+        if let branch = input.branchHarmony, !branch.isEmpty {
+            cards.append(Output.Card(
+                title: branchTitle,
+                value: BaziTerms.display(branch, language: language),
+                explanation: explanationOrNil(branch)
+            ))
+        }
+        return cards
     }
 
     /// 干字的卡面写法:en 罗马化(「Jia Wood」),中文界面保留汉字。
