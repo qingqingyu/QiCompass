@@ -456,7 +456,7 @@ enum L10n {
         /// 领域行标签:精力。zh: "精力";en: "Energy"
         static let insightEnergy = String(localized: "dailyfortune.insight.energy")
 
-        /// 今日信号行标签(确定性,流日五行对喜忌的 ↑↓)。zh: "今日信号";en: "Today's signal"
+        /// 今日信号区标签(确定性,流日五行对喜忌的 ↑↓)。zh: "今日信号";en: "Today's signal"
         static let insightSignal = String(localized: "dailyfortune.insight.signal")
 
         /// 信号降级注释:时辰未知(喜忌待补)。zh: "喜忌待补时辰，暂不标方向";en: "Favorable elements pending your birth hour"
@@ -561,18 +561,13 @@ enum L10n {
         /// 解读区标题 + CTA 按钮标题(zh="今日解读", en="Today's Reading")
         static let interpretTitle = String(localized: "dailyfortune.interpret.title")
 
-        // -- 数字对开 + 气泡场 + 时辰谱/明日栏(2026-11-21 改版,
-        //    docs/design-ref/wuxing-styles/11-merged.html;旧今日五行条 L10n
-        //    常量随 DailyElementStrengthSection 退役移除)--
+        // -- 今日五行细条 + 时辰谱/明日栏(2026-12-19 改版,
+        //    docs/design-ref/today-v2/today-redesign.html;2026-11-21 数字对开 /
+        //    气泡场的三个 field.* 常量随 TodayDuelSection / TodayBubbleFieldSection
+        //    退役移除)--
 
-        /// 气泡场区标(zh="五行力量 · 能量场", en="Elemental Field")
-        static let fieldTitle = String(localized: "dailyfortune.field.title")
-
-        /// 气泡场图例(zh="圆 = 力量", en="circle = strength")
-        static let fieldLegend = String(localized: "dailyfortune.field.legend")
-
-        /// 气泡场小注(图例说明,越大气泡越活跃;喜用指向)
-        static let fieldCaption = String(localized: "dailyfortune.field.caption")
+        /// 今日五行区标(zh="今日五行", en="Today's elements")
+        static let barsTitle = String(localized: "dailyfortune.bars.title")
 
         /// 底部第三栏标题(zh="明日", en="Tomorrow")
         static let tomorrowTitle = String(localized: "dailyfortune.tomorrow.title")

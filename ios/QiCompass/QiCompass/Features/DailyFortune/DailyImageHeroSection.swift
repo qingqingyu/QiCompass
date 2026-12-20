@@ -5,12 +5,14 @@ import SwiftUI
 // - `DailyImageHeroSection`(宜忌双列字层壳)删除——宜忌随底部三栏走
 //   (`TodayVizSections.TodayBottomColumnsSection`,复用 HeroYiJiColumns 词表)
 // - `DailyElementStrengthSection`(五柱五行条)删除——判定序(dominant/
-//   borrowElements)迁入 `TodayVizSections.TodayElementRank`/`TodayStrengthDuel`,
-//   视觉由「数字对开 + 纸上气泡场」替代
+//   borrowElements)迁入 `TodayVizSections.TodayElementRank`(2026-12-19 起由五行
+//   细条 `TodayElementBars` 消费;数字对开 `TodayStrengthDuel` 已随该次改版退役);
+//   视觉先由「数字对开 + 纸上气泡场」替代,2026-12-19 再改回五行纯色细条
 // - `HaloBackdrop`/`HaloPalette` **退役出布局但代码保留**(光晕是 2026-10-15
-//   B 稿拍板资产,气泡场试点验收后决定回退或删除);`HaloColors` 仍在役——
-//   气泡场/信号双栏/对开数字的五行取色源(比 ElementColors 饱和,正是
-//   11-merged mockup 色板)
+//   B 稿拍板资产;原定「气泡场试点验收后决定回退或删除」——试点已于 2026-12-19
+//   否决、五行改纯色细条,光晕代码回退还是删除仍待拍板);`HaloColors` 仍在役——
+//   五行细条的五行取色源(比 ElementColors 饱和;今日信号区按方向取
+//   jade / cinnabar,不用五行色)
 // - `DailyHeaderSection`(大字日头部)/chips/释义 sheet 全部保留
 
 // MARK: - 光晕衬底(**2026-11-21 退役出布局,代码保留**)
@@ -230,8 +232,9 @@ struct HaloPalette {
 // MARK: - (2026-11-21 退役)今日五行条
 // DailyElementStrengthSection(五柱竖条,S3 2026-10-25)随改版删除:
 // 判定序(displayOrder/dominant/borrowElements)迁入 TodayVizSections.swift
-// 的 TodayElementRank/TodayStrengthDuel(语义不变,测试随之改写);
-// 视觉由「数字对开 + 纸上气泡场」(TodayVizSections)替代。
+// 的 TodayElementRank(语义不变,测试随之改写);
+// 视觉 2026-11-21 由「数字对开 + 纸上气泡场」(TodayVizSections)替代,
+// 2026-12-19 改为五行纯色细条(TodayElementBars / TodayElementBarsSection)。
 
 // MARK: - 头部区(2026-10-01 Today 定稿 D3:信息一行看全,出图上纸面)
 
@@ -309,8 +312,8 @@ struct DailyHeaderSection: View {
                     .foregroundStyle(BaziTheme.inkMuted)
                     .lineLimit(1)
                     // EN 长形态(Leap Twelfth…≈46 chars)12.5pt 超出 375pt 屏
-                    // 可用宽,缩放兜底防尾部日柱被省略号吃掉(对齐 domainRow/
-                    // signalRow 标签 0.85 先例;2026-10-25 字号梯度随 11→12.5 引入)
+                    // 可用宽,缩放兜底防尾部日柱被省略号吃掉(对齐 domainRow /
+                    // 今日信号区标签 0.85 先例;2026-10-25 字号梯度随 11→12.5 引入)
                     .minimumScaleFactor(0.85)
             }
         }

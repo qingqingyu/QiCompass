@@ -3,6 +3,7 @@
 // setSect(1),锚定每日 12:00 +08:00);本文件只做展示格式化,禁止任何历法计算。
 
 import raw from "./calendar.json";
+import { STRIP_FIELDS, assertWindowRunway, buildTodayWindow } from "../lib/today-window.mjs";
 
 export interface CalendarDay {
   date: string; // ISO yyyy-MM-dd
@@ -42,7 +43,105 @@ export const buildDay: string = data.buildDay;
 export const days: CalendarDay[] = data.days;
 export const jiazi: JiaziEntry[] = data.jiazi;
 
-/** 今日条数据;buildDay 不在窗口内 = 生成器坏了,fail-loud 不静默。 */
+// ---------- 浏览器端「今天」窗口(2026-12-20)----------
+// 构建期渲染取 buildDay(无 JS 回落);页面把下面这些窗口内联进 HTML,浏览器按访客的
+// 东八区当天选条覆盖(src/scripts/today-refresh.mjs)。文案在构建期格式化好,
+// 浏览器端只查表、不算历法也不拼文案。某天的全部文案只出自 stripRow* 一个函数:
+// 模板里的构建期渲染({row.y} 等)与内联窗口都调它,两条路径逐字同源;条目的字段
+// 顺序只有 lib/today-window.mjs 的 STRIP_FIELDS 一份。
+
+/** 今日条日期文案(英文腿):"Sat, 28 Nov 2026"。 */
+function stripDateEn(iso: string): string {
+  return `${weekdayEn(iso)}, ${longDateEn(iso)}`;
+}
+
+/** 今日条日期文案(繁中腿):"週六, 11月28日"。 */
+function stripDateZh(iso: string): string {
+  return `週${weekdayZh(iso)}, ${shortDateZh(iso)}`;
+}
+
+/** 今日条农历文案(英文腿):"10th month, day 20"(页面在前面拼字面量 "Lunar ")。 */
+function stripLunarEn(day: CalendarDay): string {
+  return `${lunarMonthEn(day.lunarM)}, ${lunarDayEn(day.lunarD)}`;
+}
+
+/** 今日条农历文案(繁中腿):"十月二十"(页面在前面拼字面量 "農曆")。 */
+function stripLunarZh(day: CalendarDay): string {
+  return `${lunarMonthZh(day.lunarM)}${lunarDayZh(day.lunarD)}`;
+}
+
+/** 某一天今日条的全部文案,键 = 字段名(顺序见 lib/today-window.mjs 的 STRIP_FIELDS)。 */
+export type StripRow = Record<(typeof STRIP_FIELDS)[number], string>;
+
+/** 英文腿:「Sat, 28 Nov 2026」/「10th month, day 20」/ 节气双语(下一节气也只显示中文名)。 */
+export function stripRowEn(x: CalendarDay): StripRow {
+  return {
+    date: stripDateEn(x.date),
+    y: x.y,
+    m: x.m,
+    d: x.d,
+    lunar: stripLunarEn(x),
+    jq: x.jieqi,
+    jqEn: x.jieqiEn,
+    nj: x.nextJieqi,
+    nd: shortDateEn(x.nextDate),
+  };
+}
+
+/** 繁中腿:「週六, 11月28日」/「十月二十」/ 节气繁体;jqEn 位留空串(模板不挂该节点)。 */
+export function stripRowZhHant(x: CalendarDay): StripRow {
+  return {
+    date: stripDateZh(x.date),
+    y: x.y,
+    m: x.m,
+    d: x.d,
+    lunar: stripLunarZh(x),
+    jq: jieqiHant(x.jieqi),
+    jqEn: "",
+    nj: jieqiHant(x.nextJieqi),
+    nd: shortDateZh(x.nextDate),
+  };
+}
+
+/** 把某天的文案按 STRIP_FIELDS 排成窗口条目(下标即字段)。缺字段在构建期就炸,不带残缺条目上线。 */
+function stripEntry(row: StripRow): string[] {
+  return STRIP_FIELDS.map((field) => {
+    const value = row[field];
+    if (typeof value !== "string") throw new Error(`today-window: 今日条条目缺字段 ${field}`);
+    return value;
+  });
+}
+
+/** 构建期护栏:窗口末日离今天不足 30 天就构建失败(到期不重导 calendar.json,今日条会
+ * 悄悄退回「停在构建日」的老问题)。只读墙钟、不进产物。 */
+function withRunway<T extends { s: string; n: number }>(win: T): T {
+  assertWindowRunway(win);
+  return win;
+}
+
+/** 逐日条目打包成今日窗口并挂余量护栏——三个窗口函数都从这里出,护栏只有这一处,绕不过。 */
+function todayWindow(entries: readonly (readonly string[])[]) {
+  return withRunway(
+    buildTodayWindow({ buildDay, dates: days.map((x) => x.date), entries }),
+  );
+}
+
+/** 首页今日条窗口(英文腿)。 */
+export function todayStripWindowEn() {
+  return todayWindow(days.map((x) => stripEntry(stripRowEn(x))));
+}
+
+/** 首页今日条窗口(繁中腿)。 */
+export function todayStripWindowZhHant() {
+  return todayWindow(days.map((x) => stripEntry(stripRowZhHant(x))));
+}
+
+/** 六十甲子格今日标记窗口:条目 = [日柱干支]。 */
+export function todayGridWindow() {
+  return todayWindow(days.map((x): [string] => [x.d]));
+}
+
+/** 今日条数据(构建期渲染用);buildDay 不在窗口内 = 生成器坏了,fail-loud 不静默。 */
 export function todayEntry(): CalendarDay {
   const hit = days.find((x) => x.date === buildDay);
   if (!hit) {
