@@ -136,13 +136,16 @@ enum APICoder {
 
 // MARK: - LiveAPIClient
 
-/// 真实 API 客户端:async/await + URLSession,timeout 180s,显式 throws。
+/// 真实 API 客户端:async/await + URLSession,请求超时 1020s / 资源超时 1140s
+/// (取值与依据见 init 内注释),显式 throws。
 ///
-/// timeout 取后端 AI_TIMEOUT_SECONDS=150 + 30s 余量(2026-09-27 与后端同步
-/// 90→150 时两值相等零余量,2026-09-28 修正:后端在 LLM 150s 之外还有
-/// entitlement 校验/缓存写/序列化,生成贴线时客户端会在边界先断——后端
-/// 已写缓存但用户看到的是失败且次数已扣)。max_tokens 放开到 8192 后,
-/// 深度模块长文实际生成 ~3000-4000 token 预计 40-90s。
+/// 请求 timeout 取后端 AI_TIMEOUT_SECONDS + 余量(2026-09-28 修正:后端在 LLM
+/// 超时之外还有 entitlement 校验/缓存写/序列化,生成贴线时客户端若卡得一样紧
+/// 会在边界先断——后端已写缓存但用户看到的是失败且次数已扣)。余量沿革:
+/// 180s = 150 + 30 → 2026-12-20 随后端保留 z.ai thinking、AI 超时 150→960 一起
+/// 调到 1020 = 960 + 60。max_tokens 放开到 8192 后深度模块长文实际生成
+/// ~3000-4000 token(当时预计 40-90s);保留 thinking 后实测合盘 97–295s、每日运势
+/// 66–191s(逐模块依据见 L10n.swift 三个带时长的词条),输出额度用满最慢约 16 分钟。
 /// 不重试(脚手架阶段,重试策略留待各模块 slice)。
 /// 返回 DTO,不直接返回 SwiftData @Model;DTO 与 @Model 转换由调用方显式映射。
 
@@ -166,12 +169,16 @@ final class LiveAPIClient: APIClient {
 
     init(baseURL: URL) {
         let config = URLSessionConfiguration.default
-        // 后端 AI_TIMEOUT_SECONDS=150 之外还有 entitlement 校验/缓存写/序列化,
-        // 客户端若也卡 150,生成贴线时会在边界先断——把一次后端已成功的生成
-        // 变成客户端失败(次数已扣)。留 30s 余量(2026-09-28 修正 150→180)。
-        // resource timeout 留 300s 容错(重定向/慢网络叠加生成时长)。
-        config.timeoutIntervalForRequest = 180
-        config.timeoutIntervalForResource = 300
+        // 后端 AI_TIMEOUT_SECONDS=960(2026-12-20:用户拍板保留 z.ai thinking,实测
+        // 97–295s,且 65536 输出额度用满最慢约 16 分钟;原 150s 不够)之外还有
+        // entitlement 校验/缓存写/序列化,客户端若卡得一样紧,生成贴线时会在边界先断
+        // ——把一次后端已成功的生成变成客户端失败(次数已扣)。请求超时留 60s 余量
+        // (1020);resource timeout 1140s 容错(重定向/慢网络叠加生成时长)。
+        // Caddy response_header_timeout(1260s)须 ≥ 本值。
+        // 本文件这两个数要与后端 config.AI_TIMEOUT_SECONDS、Caddyfile 那两处一起改;
+        // iOS 侧改值要发版(backend/tests/test_timeout_chain.py 读取本文件锁一致性)。
+        config.timeoutIntervalForRequest = 1020
+        config.timeoutIntervalForResource = 1140
         self.session = URLSession(configuration: config)
         self.baseURL = baseURL
     }

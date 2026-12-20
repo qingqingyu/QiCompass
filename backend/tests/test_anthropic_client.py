@@ -236,24 +236,41 @@ async def test_anthropic_client_defaults_are_config_values(monkeypatch):
 
     2026-09-27 默认 1024→8192 / 90→150(对齐 v1 模板 1500-2500 字篇幅契约,
     详见 config.py 注释);断言对 config 真值而非字面量,防再次漂移。
+    2026-12-20:max_tokens 改用 z.ai 侧专用的 ANTHROPIC_MAX_OUTPUT_TOKENS(含思维链
+    预算),不再与 openai 侧共用 AI_MAX_OUTPUT_TOKENS;timeout 默认随 config 150→960。
     """
-    from app.config import AI_MAX_OUTPUT_TOKENS, AI_TIMEOUT_SECONDS
+    from app.config import (
+        AI_CONNECT_TIMEOUT_SECONDS,
+        AI_MAX_OUTPUT_TOKENS,
+        AI_TIMEOUT_SECONDS,
+        ANTHROPIC_MAX_OUTPUT_TOKENS,
+    )
     ctor: dict = {}
     captured = _capture_request(monkeypatch, ctor_sink=ctor)
     await AnthropicClient(api_key="test-key").interpret("prompt")
-    assert captured["json"]["max_tokens"] == AI_MAX_OUTPUT_TOKENS
-    assert ctor["timeout"] == AI_TIMEOUT_SECONDS
+    assert captured["json"]["max_tokens"] == ANTHROPIC_MAX_OUTPUT_TOKENS
+    # 锁住「两侧上限已分家」这件事本身:z.ai 的 thinking 计入 max_tokens,回到 16384
+    # 会让合盘 / 每日解读重新大面积截断(2026-12-20 实测 8 次中 3 次答案只剩 3 字)
+    assert ANTHROPIC_MAX_OUTPUT_TOKENS > AI_MAX_OUTPUT_TOKENS
+    # 生成预算落在 read / write / pool 上;connect 单独压短(单值 timeout 会把 connect 也
+    # 设成 960s,上游不可达时要空等 16 分钟才报 ConnectTimeout——2026-12-20 review)
+    assert ctor["timeout"] == httpx.Timeout(
+        AI_TIMEOUT_SECONDS, connect=AI_CONNECT_TIMEOUT_SECONDS)
+    assert ctor["timeout"].connect < ctor["timeout"].read
 
 
 async def test_anthropic_client_passes_max_tokens_and_timeout(monkeypatch):
     """显式 max_tokens/timeout 透传到 payload 与 httpx 超时(promo 长文用)。"""
+    from app.config import AI_CONNECT_TIMEOUT_SECONDS
     ctor: dict = {}
     captured = _capture_request(monkeypatch, ctor_sink=ctor)
     await AnthropicClient(api_key="test-key").interpret(
         "prompt", max_tokens=16384, timeout=420.0,
     )
     assert captured["json"]["max_tokens"] == 16384
-    assert ctor["timeout"] == 420.0
+    # 显式 timeout 仍是 read / write / pool 的预算;connect 不随它放大
+    assert ctor["timeout"] == httpx.Timeout(
+        420.0, connect=AI_CONNECT_TIMEOUT_SECONDS)
 
 
 async def test_anthropic_client_rejects_non_positive_max_tokens():

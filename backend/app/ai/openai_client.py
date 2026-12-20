@@ -8,7 +8,12 @@ from __future__ import annotations
 
 import httpx
 
-from ..config import AI_MAX_OUTPUT_TOKENS, AI_TIMEOUT_SECONDS, OPENAI_MODEL
+from ..config import (
+    AI_CONNECT_TIMEOUT_SECONDS,
+    AI_MAX_OUTPUT_TOKENS,
+    AI_TIMEOUT_SECONDS,
+    OPENAI_MODEL,
+)
 from ..errors import AIProviderError
 
 
@@ -53,8 +58,10 @@ class OpenAIClient:
                 调用方通过 config.resolve_temperature(module) 取值后传入。
             max_tokens: 输出 token 上限;None 用 config.AI_MAX_OUTPUT_TOKENS(App 16384)。
                 长文调用方(如 promo-site 加长版)按需放大。
-            timeout: 请求超时秒数;None 用 config.AI_TIMEOUT_SECONDS(App 150s)。
-                长 max_tokens 生成耗时更长,调用方应同步放大。
+            timeout: 生成预算秒数(read / write / pool);None 用 config.AI_TIMEOUT_SECONDS
+                (App 960s;两家 client 共用这一常量,2026-12-20 随 z.ai 侧保留 thinking 由
+                150s 上调)。长 max_tokens 生成耗时更长,调用方应同步放大。建连超时不随
+                本值放大,固定取 config.AI_CONNECT_TIMEOUT_SECONDS。
         """
         if not self._api_key:
             raise AIProviderError(
@@ -72,13 +79,17 @@ class OpenAIClient:
             )
 
         url = f"{self._base_url}/chat/completions"
+        # httpx.Timeout 与 AnthropicClient 同款:read / write / pool 用生成预算,connect 单独
+        # 压短(单值 timeout 会把 connect 也设成同一个数,上游不可达时要空等到预算耗尽;见
+        # config.AI_CONNECT_TIMEOUT_SECONDS)。
+        budget = timeout if timeout is not None else AI_TIMEOUT_SECONDS
         try:
             # trust_env=False:不读 HTTPS_PROXY/HTTP_PROXY 环境变量。
             # 原因:本地开发用的代理软件(Clash/Surge/V2Ray)TLS-in-TLS 隧道
             # 经常出 SSL EOF,而 clawto.link 这种国内/亚洲 endpoint 本就不需要代理。
             # 部署到生产后,服务器一般也不该走用户级代理。
             async with httpx.AsyncClient(
-                timeout=timeout if timeout is not None else AI_TIMEOUT_SECONDS,
+                timeout=httpx.Timeout(budget, connect=AI_CONNECT_TIMEOUT_SECONDS),
                 trust_env=False,
             ) as client:
                 resp = await client.post(

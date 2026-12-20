@@ -7,7 +7,12 @@ from __future__ import annotations
 
 import httpx
 
-from ..config import AI_MAX_OUTPUT_TOKENS, AI_TIMEOUT_SECONDS, ANTHROPIC_MODEL
+from ..config import (
+    AI_CONNECT_TIMEOUT_SECONDS,
+    AI_TIMEOUT_SECONDS,
+    ANTHROPIC_MAX_OUTPUT_TOKENS,
+    ANTHROPIC_MODEL,
+)
 from ..errors import AIProviderError
 
 
@@ -50,10 +55,15 @@ class AnthropicClient:
             temperature: 0.0-1.0(Anthropic 范围);v1 prompt 系统按 module 分级,
                 M0-M2 结构层 0.3,M3-M7 叙述层 0.6。调用方通过
                 config.resolve_temperature(module) 取值后传入。
-            max_tokens: 输出 token 上限;None 用 config.AI_MAX_OUTPUT_TOKENS(App 16384)。
-                长文调用方(如 promo-site 加长版)按需放大。
-            timeout: 请求超时秒数;None 用 config.AI_TIMEOUT_SECONDS(App 150s)。
-                长 max_tokens 生成耗时更长,调用方应同步放大。
+            max_tokens: 输出 token 上限;None 用 config.ANTHROPIC_MAX_OUTPUT_TOKENS
+                (App 65536,含思维链预算;2026-12-20 起,此前与 openai 侧共用 16384——
+                z.ai 的 thinking 默认开启且 reasoning token 计入 max_tokens,16k 下常
+                把额度全花在「想」上、正文被截断)。显式传入 max_tokens 的调用方以传入值为准
+                (如 promo-site 加长版——它自带的 32768 已低于本默认,走 z.ai 时思维链
+                仍可能挤占额度)。
+            timeout: 生成预算秒数(read / write / pool);None 用 config.AI_TIMEOUT_SECONDS
+                (App 960s)。长 max_tokens 生成耗时更长,调用方应同步放大。建连超时
+                不随本值放大,固定取 config.AI_CONNECT_TIMEOUT_SECONDS。
             module: 发起调用的业务 module(监控计数维度)。真实 client 不
                 消费,由 MeteredAIClient 包装层读取;None 计 "unknown"。
         """
@@ -72,9 +82,13 @@ class AnthropicClient:
                 f"timeout must be a positive number of seconds (got {timeout})"
             )
 
+        # httpx.Timeout:read / write / pool 用调用方给的(缺省 AI_TIMEOUT_SECONDS)生成预算,
+        # connect 单独压短——单值 timeout 会把 connect 也设成同一个数,上游不可达时要空等到
+        # 生成预算耗尽才报 ConnectTimeout(见 config.AI_CONNECT_TIMEOUT_SECONDS)。
+        budget = timeout if timeout is not None else AI_TIMEOUT_SECONDS
         try:
             async with httpx.AsyncClient(
-                timeout=timeout if timeout is not None else AI_TIMEOUT_SECONDS,
+                timeout=httpx.Timeout(budget, connect=AI_CONNECT_TIMEOUT_SECONDS),
             ) as client:
                 resp = await client.post(
                     f"{self._base_url}/v1/messages",
@@ -85,7 +99,9 @@ class AnthropicClient:
                     },
                     json={
                         "model": self._model,
-                        "max_tokens": max_tokens if max_tokens is not None else AI_MAX_OUTPUT_TOKENS,
+                        "max_tokens": (
+                            max_tokens if max_tokens is not None
+                            else ANTHROPIC_MAX_OUTPUT_TOKENS),
                         "temperature": temperature,
                         "messages": [{"role": "user", "content": prompt}],
                     },

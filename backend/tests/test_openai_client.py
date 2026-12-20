@@ -12,7 +12,11 @@ import pytest
 
 from app.ai import openai_client as openai_module
 from app.ai.openai_client import OpenAIClient
-from app.config import AI_MAX_OUTPUT_TOKENS, AI_TIMEOUT_SECONDS
+from app.config import (
+    AI_CONNECT_TIMEOUT_SECONDS,
+    AI_MAX_OUTPUT_TOKENS,
+    AI_TIMEOUT_SECONDS,
+)
 from app.errors import AIProviderError
 
 
@@ -297,7 +301,9 @@ async def test_openai_client_defaults_are_config_values(monkeypatch):
     captured = _capture_request(monkeypatch, ctor_sink=ctor)
     await OpenAIClient(api_key="test-key").interpret("prompt")
     assert captured["json"]["max_tokens"] == AI_MAX_OUTPUT_TOKENS
-    assert ctor["timeout"] == AI_TIMEOUT_SECONDS
+    # 与 AnthropicClient 同款:read / write / pool 用生成预算,connect 单独压短
+    assert ctor["timeout"] == httpx.Timeout(
+        AI_TIMEOUT_SECONDS, connect=AI_CONNECT_TIMEOUT_SECONDS)
     assert ctor["trust_env"] is False
 
 
@@ -309,7 +315,8 @@ async def test_openai_client_passes_max_tokens_and_timeout(monkeypatch):
         "prompt", max_tokens=16384, timeout=420.0,
     )
     assert captured["json"]["max_tokens"] == 16384
-    assert ctor["timeout"] == 420.0
+    assert ctor["timeout"] == httpx.Timeout(
+        420.0, connect=AI_CONNECT_TIMEOUT_SECONDS)
     assert ctor["trust_env"] is False
 
 
