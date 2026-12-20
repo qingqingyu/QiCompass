@@ -7,6 +7,7 @@ monkeypatch 策略:替换 `anthropic_module.httpx.AsyncClient` 为 fake 类,
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from app.ai import anthropic_client as anthropic_module
@@ -15,8 +16,11 @@ from app.errors import AIProviderError
 
 
 class _FakeResponse:
+    # status_code 固定 200:client 拿到响应后的形状 / 截断报错会读它带 provider_status
+    # (2026-12-20)。假响应的 raise_for_status 是空操作,3xx 的真实路径另用 httpx.Response 测
     def __init__(self, payload):
         self._payload = payload
+        self.status_code = 200
 
     def raise_for_status(self) -> None:
         return None
@@ -107,8 +111,10 @@ async def test_anthropic_client_rejects_malformed_payload(
         monkeypatch,
         lambda url, **kwargs: _FakeResponse(payload),
     )
-    with pytest.raises(AIProviderError, match=match):
+    with pytest.raises(AIProviderError, match=match) as exc_info:
         await AnthropicClient(api_key="test-key").interpret("prompt")
+    # 拿到响应后的每个报错都带状态码(2026-12-20;部署自检要求「回复不完整」同时是 2xx 才通过)
+    assert exc_info.value.provider_status == 200
 
 
 async def test_anthropic_client_uses_first_non_empty_text_block(monkeypatch):
@@ -127,6 +133,65 @@ async def test_anthropic_client_uses_first_non_empty_text_block(monkeypatch):
 async def test_anthropic_client_missing_key_is_explicit():
     with pytest.raises(AIProviderError, match="ANTHROPIC_API_KEY not configured"):
         await AnthropicClient(api_key=None).interpret("prompt")
+
+
+@pytest.mark.parametrize("status,reason,match", [
+    (401, "auth", "ANTHROPIC_API_KEY"),
+    (429, "rate_limit", "限流"),
+    (404, "http_error", "HTTP 404"),
+    (503, "http_error", "HTTP 503"),
+])
+async def test_anthropic_client_http_errors_carry_provider_status(monkeypatch, status, reason, match):
+    """上游回 HTTP 错误时:reason 分型照旧,另带供应商状态码 provider_status
+    (2026-12-20,供部署自检 app/ai_selfcheck.py 按「对方回了什么」给人话提示);
+    对客户端的 http_status 仍是 503,对外契约不变。"""
+    request = httpx.Request("POST", "https://api.z.ai/api/anthropic/v1/messages")
+    response = httpx.Response(status, request=request)
+
+    def handler(*args, **kwargs):
+        raise httpx.HTTPStatusError("upstream", request=request, response=response)
+
+    _install_fake_async_client(monkeypatch, handler)
+    with pytest.raises(AIProviderError, match=match) as exc_info:
+        await AnthropicClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.reason == reason
+    assert exc_info.value.provider_status == status
+    assert exc_info.value.http_status == 503
+
+
+async def test_anthropic_client_truncation_on_2xx_carries_status(monkeypatch):
+    """8 个 token 的探针被截断:HTTP 200 之后的 truncated 也带 provider_status
+    (2026-12-20)——部署自检要求「回复不完整」同时是 2xx 才通过。"""
+    def handler(*args, **kwargs):
+        return _FakeResponse(
+            {"stop_reason": "max_tokens", "content": [{"type": "text", "text": "半截"}]})
+
+    _install_fake_async_client(monkeypatch, handler)
+    with pytest.raises(AIProviderError) as exc_info:
+        await AnthropicClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.reason == "truncated"
+    assert exc_info.value.provider_status == 200
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+async def test_anthropic_client_unfollowed_redirect_is_http_error_with_status(monkeypatch, status):
+    """httpx 不跟随重定向,且它的 raise_for_status 对一切非 2xx(含 3xx)都抛
+    HTTPStatusError:重定向走 HTTP 层分支,reason=http_error、provider_status=3xx——
+    部署自检据此判「接口地址被重定向」不过(base_url 误写 http:// 就是这样)。这里用真
+    httpx.Response 走 client 自己的 raise_for_status;_FakeResponse 的 raise_for_status
+    是空操作,测不到这条真实路径。"""
+    request = httpx.Request("POST", "https://api.z.ai/api/anthropic/v1/messages")
+    redirect = httpx.Response(status, request=request,
+                              headers={"location": "https://example.invalid/"})
+
+    def handler(*args, **kwargs):
+        return redirect
+
+    _install_fake_async_client(monkeypatch, handler)
+    with pytest.raises(AIProviderError) as exc_info:
+        await AnthropicClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.reason == "http_error"
+    assert exc_info.value.provider_status == status
 
 
 # ===== v1 prompt 系统:temperature 分级 =====
@@ -220,8 +285,9 @@ async def test_anthropic_client_max_tokens_truncation_is_explicit_error(monkeypa
             "content": [{"type": "text", "text": '{"innate": [{"name": "半截'}],
         }),
     )
-    with pytest.raises(AIProviderError, match="max_tokens 截断"):
+    with pytest.raises(AIProviderError, match="max_tokens 截断") as exc_info:
         await AnthropicClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.provider_status == 200  # 截断发生在 HTTP 200 之后,状态码照带
 
 
 async def test_anthropic_client_end_turn_returns_text(monkeypatch):

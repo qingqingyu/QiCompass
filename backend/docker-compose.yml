@@ -23,7 +23,8 @@
 #   从 apple.com/certificateauthority 下载放入宿主 ./certs(env 配齐而缺失
 #   = 启动 fail-fast)
 # - 发版流程见 §5:备份 db → 改 tag → 新镜像里跑 python -m app.hash_selfcheck(TASK-31.2,
-#   退出码非 0 不上线)→ up -d → curl /api/health + /api/health/llm
+#   退出码非 0 不上线)+ python -m app.ai_selfcheck(2026-12-20,AI 路由鉴权,同口径)
+#   → up -d → curl /api/health + /api/health/llm
 
 name: qicompass
 

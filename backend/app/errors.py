@@ -65,6 +65,18 @@ class AIProviderError(BaziError):
     - unexpected:client 未包到的异常(MeteredAIClient 兜底计数)
     - unknown:默认值(interpret.py 的契约/保真等 pipeline 失败不参与
       provider 可用性统计,不细分)
+
+    provider_status(2026-12-20 部署自检):供应商那头的 HTTP 状态码。两个文本 AI
+    client(anthropic_client / openai_client)里只要上游回了响应就填:非 2xx 走
+    HTTPStatusError 分支(401 / 429 / 404 / 5xx,以及没被跟随的 3xx 重定向——httpx
+    的 raise_for_status 对一切非 2xx 都抛),「2xx 但回复不完整 / 形状不符」
+    (truncated / bad_response / content_filter)也带(恒为 2xx);超时 / 网络类
+    (没拿到响应)为 None。其他 raise 点(image_client、daily_ask / interpret 的
+    契约与 pipeline 校验)不填,同样是 None——所以「不带 ≠ 出错前没拿到响应」只对
+    两个文本 client 成立。与类属性 `http_status`(= 本错误对客户端的 503)不是
+    一回事。只供 `app/ai_selfcheck.py` 按「对方回了什么」给人话排查提示:3xx 单独
+    提示「接口地址被重定向」,「回复不完整」必须同时是 2xx 才算通过;同 reason
+    一样不进响应负载。
     """
 
     code = "AI_PROVIDER_ERROR"
@@ -72,10 +84,12 @@ class AIProviderError(BaziError):
 
     def __init__(self, message: str, *, request_id: str | None = None,
                  content_hash: str | None = None,
-                 reason: str = "unknown"):
+                 reason: str = "unknown",
+                 provider_status: int | None = None):
         super().__init__(message, request_id=request_id,
                          content_hash=content_hash)
         self.reason = reason
+        self.provider_status = provider_status
 
 
 class InterpretationCacheError(BaziError):

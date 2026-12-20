@@ -1,25 +1,43 @@
-import SwiftUI
 import XCTest
+import SwiftUI
 @testable import QiCompass
 
-/// TASK-36.1 合盘分享卡:`PairShareCardContent` 纯函数 + 卡面渲染。
+/// 合盘分享卡卡面文案(`PairShareCardContent`)单测(TASK-36.1,2026-12-14;
+/// 2026-12-19 改版「P1 · 四柱全上」后重写)。
 ///
-/// 覆盖任务书「测试」节:
-/// - 3 种日主关系 × 4 种五行值 × 3 种语言
+/// 覆盖:
+/// - 3 种日主关系 × 4 种五行值 × 3 种语言:卡面齐全(双盘表四柱 / 四张评估卡 / 中轴短语 / 落款)
 /// - 卡面所有文本不含 0–9、不含出生日期和兜底名;不含文案红线的断言词
-/// - 开关关时没有称呼;开时有「我 · {称呼}」;没有称呼时给不出称呼行
+/// - 双盘表小字:中文 / 繁中 = 纳音(繁中取繁体字形),英文 = 带调拼音 + 纳音英文释义;干支本体恒汉字
+/// - 称呼:开关关时对方行标是「对方」,开时是称呼;没有称呼时开关打开也回落「对方」;发卡人恒「我」
+/// - 回退:守卫没过 → 中轴只显后端标签;解释表查不到 → 只显值;五行值为空 → 五行卡不上;
+///   双盘源缺失 → 不放表、退回「甲木 · 丁火」标题行;后端没给生肖 / 地支 → 那两张卡不上
 /// - 时令表边界:1/31 23:59 平时、2/1 00:00 情人节、2/15 23:59 情人节、2/16 00:00 平时
 /// - TASK-38.5:设备日历是佛历 / 日本年号 / 民国历时,落款仍按公历日判定
-/// - 一致性守卫没过时回退后端标签
-/// - 渲染:ImageRenderer 出图、强制亮色(外层深色也宣纸底)、「合」印在快照里可见
+/// - 渲染:简体 / 繁体 ImageRenderer 出图都是 360×640、强制亮色(外层深色也宣纸底)、「合」印在快照里可见
 @MainActor
 final class PairShareCardContentTests: XCTestCase {
 
-    /// 日主组合:(关系标签, A 日干, A 五行, B 日干, B 五行)——类别与标签一致,守卫应过。
-    private static let relations: [(label: String, ganA: String, elemA: String, ganB: String, elemB: String)] = [
-        ("同气", "甲", "wood", "乙", "wood"),
-        ("相生", "甲", "wood", "丙", "fire"),
-        ("相克", "甲", "wood", "戊", "earth"),
+    /// 日主组合:关系标签 + A 日干 / 五行 + B 日干 / 五行 + B 日柱的支与纳音(干支须和五行 key 对得上)。
+    private struct Relation {
+        let label: String
+        let ganA: String
+        let elemA: String
+        let ganB: String
+        let elemB: String
+        let zhiB: String
+        let zhiElementB: String
+        let nayinB: String
+    }
+
+    /// 日主组合——类别与标签一致,守卫应过。
+    private static let relations: [Relation] = [
+        Relation(label: "同气", ganA: "甲", elemA: "wood", ganB: "乙", elemB: "wood",
+                 zhiB: "卯", zhiElementB: "wood", nayinB: "大溪水"),
+        Relation(label: "相生", ganA: "甲", elemA: "wood", ganB: "丙", elemB: "fire",
+                 zhiB: "寅", zhiElementB: "wood", nayinB: "炉中火"),
+        Relation(label: "相克", ganA: "甲", elemA: "wood", ganB: "戊", elemB: "earth",
+                 zhiB: "辰", zhiElementB: "earth", nayinB: "大林木"),
     ]
 
     private static let fiveElements = ["互补佳", "有一定互补", "互补较弱", "信息不足"]
@@ -53,11 +71,41 @@ final class PairShareCardContentTests: XCTestCase {
 
     // MARK: - 工具
 
+    /// 双盘表夹具:A = 设计稿例盘 1984 甲子 / 丁卯 / 甲寅 / 庚午(与合盘页测试夹具同一份数据);
+    /// B 的年月时固定(己巳 / 庚午 / 辛丑),日柱随关系换。
+    private func pillars(for relation: Relation) -> [DualPillarSource] {
+        func source(
+            _ position: String,
+            _ a: (String, String, String, String, String),
+            _ b: (String, String, String, String, String)
+        ) -> DualPillarSource {
+            DualPillarSource(
+                position: position,
+                ganA: a.0, zhiA: a.1, nayinA: a.2, ganElementA: a.3, zhiElementA: a.4,
+                ganB: b.0, zhiB: b.1, nayinB: b.2, ganElementB: b.3, zhiElementB: b.4
+            )
+        }
+        return [
+            source(L10n.Compatibility.dualYearPillar,
+                   ("甲", "子", "海中金", "wood", "water"), ("己", "巳", "大林木", "earth", "fire")),
+            source(L10n.Compatibility.dualMonthPillar,
+                   ("丁", "卯", "炉中火", "fire", "wood"), ("庚", "午", "路旁土", "metal", "fire")),
+            source(L10n.Compatibility.dualDayPillar,
+                   ("甲", "寅", "大溪水", "wood", "wood"),
+                   (relation.ganB, relation.zhiB, relation.nayinB, relation.elemB, relation.zhiElementB)),
+            source(L10n.Compatibility.dualHourPillar,
+                   ("庚", "午", "路旁土", "metal", "fire"), ("辛", "丑", "壁上土", "metal", "earth")),
+        ]
+    }
+
     private func input(
-        relation: (label: String, ganA: String, elemA: String, ganB: String, elemB: String),
+        relation: Relation,
         fiveElements: String,
         alias: String? = nil,
         language: AppLanguage,
+        withPillars: Bool = true,
+        withZodiacAndBranch: Bool = true,
+        zodiacDetail: String? = nil,
         now: Date = Date(timeIntervalSince1970: 1_800_000_000),
         calendar: Calendar = PairShareCardContentTests.shanghaiCalendar
     ) -> PairShareCardContent.Input {
@@ -66,7 +114,11 @@ final class PairShareCardContentTests: XCTestCase {
             ganB: relation.ganB, elementB: relation.elemB,
             dayMasterRelation: relation.label,
             fiveElements: fiveElements,
+            pillars: withPillars ? pillars(for: relation) : nil,
             partnerAlias: alias,
+            zodiacMatch: withZodiacAndBranch ? "无特殊合冲" : nil,
+            branchHarmony: withZodiacAndBranch ? "一冲一合" : nil,
+            zodiacDetail: zodiacDetail,
             language: language,
             now: now,
             calendar: calendar
@@ -113,17 +165,21 @@ final class PairShareCardContentTests: XCTestCase {
                     let context = "[\(language.rawValue) \(relation.label) \(five)]"
 
                     XCTAssertEqual(out.brand, PairShareCardContent.brandLine(for: language), context)
-                    XCTAssertNil(out.names, "\(context) 开关关时没有称呼")
-                    XCTAssertFalse(out.dayMasters.isEmpty, context)
+                    XCTAssertEqual(out.pillars.count, 4, "\(context) 双盘表四柱")
                     XCTAssertNotNil(out.relationPhrase, "\(context) 类别与标签一致,方向短语应派生")
                     XCTAssertEqual(out.relationLine, out.relationPhrase, context)
                     XCTAssertEqual(out.relationLabel, BaziTerms.display(relation.label, language: language), context)
-                    XCTAssertNotNil(out.relationExplanation, "\(context) 已知关系值应有一句解释")
-                    XCTAssertNotNil(out.elementsLabel, context)
-                    XCTAssertTrue(
-                        out.elementsLabel?.hasSuffix(BaziTerms.display(five, language: language)) == true,
-                        "\(context) 五行区应照实显示后端值,实际 \(out.elementsLabel ?? "nil")")
-                    XCTAssertNotNil(out.elementsExplanation, "\(context) 已知五行值应有一句解释")
+                    XCTAssertEqual(out.cards.count, 4, "\(context) 四张评估卡")
+                    XCTAssertEqual(
+                        out.card(titled: PairShareCardContent.fiveElementsTitle)?.value,
+                        BaziTerms.display(five, language: language),
+                        "\(context) 五行卡应照实显示后端值")
+                    XCTAssertNotNil(
+                        out.card(titled: PairShareCardContent.fiveElementsTitle)?.explanation,
+                        "\(context) 已知五行值应有一句解释")
+                    XCTAssertNotNil(
+                        out.card(titled: PairShareCardContent.dayMasterTitle)?.explanation,
+                        "\(context) 已知关系值应有一句解释")
                     XCTAssertEqual(out.site, "knowfate.app", context)
 
                     assertNoDigits(out.allText.joined(separator: "|"), context)
@@ -133,7 +189,56 @@ final class PairShareCardContentTests: XCTestCase {
         }
     }
 
-    func test日主行与方向短语_按语言取词() {
+    // MARK: - 双盘表(P1:四柱上卡)
+
+    func test双盘表_四柱齐全_只有日柱带标记() {
+        freezeLanguage(.zh)
+        let relation = Self.relations[1]
+        let out = PairShareCardContent.make(
+            input(relation: relation, fiveElements: "互补佳", language: .zh), showNames: false)
+        XCTAssertEqual(
+            out.pillars.map(\.position),
+            [L10n.Compatibility.dualYearPillar, L10n.Compatibility.dualMonthPillar,
+             L10n.Compatibility.dualDayPillar, L10n.Compatibility.dualHourPillar])
+        XCTAssertEqual(out.pillars.filter(\.isDay).map(\.position), [L10n.Compatibility.dualDayPillar])
+        let year = out.pillars[0]
+        XCTAssertEqual(year.a.gan, "甲")
+        XCTAssertEqual(year.a.zhi, "子")
+        XCTAssertEqual(year.a.ganElement, "wood")
+        XCTAssertEqual(year.a.zhiElement, "water")
+        XCTAssertEqual(year.b.gan, "己")
+        XCTAssertEqual(year.b.zhi, "巳")
+        let day = out.pillars[2]
+        XCTAssertEqual(day.a.gan, relation.ganA, "A 日柱天干 = 方向短语的 ganA")
+        XCTAssertEqual(day.b.gan, relation.ganB, "B 日柱天干 = 方向短语的 ganB")
+        XCTAssertEqual(out.dualTitle, "双盘对比")
+        XCTAssertEqual(out.gridTitle, "合拍定性 · 无评分")
+    }
+
+    func test双盘表小字_中文纳音_繁中繁体_英文拼音加纳音释义_干支恒汉字() {
+        let relation = Self.relations[1]
+        for language in Self.languages {
+            freezeLanguage(language)
+            let out = PairShareCardContent.make(
+                input(relation: relation, fiveElements: "互补佳", language: language), showNames: false)
+            let context = language.rawValue
+            let year = out.pillars[0]
+            // 干支本体三语都是汉字(§3 决策:en 干支不转写,小字补拼音)
+            XCTAssertEqual(year.a.gan, "甲", context)
+            XCTAssertEqual(year.a.zhi, "子", context)
+            switch language {
+            case .zh:
+                XCTAssertEqual(year.a.notes, ["海中金"], context)
+            case .zhHant:
+                // 繁中取繁体字形:后端给的是简体「炉中火」,卡面须显示「爐中火」
+                XCTAssertEqual(out.pillars[1].a.notes, ["爐中火"], context)
+            case .en:
+                XCTAssertEqual(year.a.notes, ["Jiǎ Zǐ", "Sea Metal"], context)
+            }
+        }
+    }
+
+    func test中轴短语与日主标题_按语言取词() {
         let relation = Self.relations[1]  // 甲木生丙火
         for language in Self.languages {
             freezeLanguage(language)
@@ -141,17 +246,15 @@ final class PairShareCardContentTests: XCTestCase {
                 input(relation: relation, fiveElements: "互补佳", language: language), showNames: false)
             switch language {
             case .zh, .zhHant:
-                XCTAssertEqual(out.dayMasters, "甲木 · 丙火")
                 // 方向短语的格式串走 Bundle(测试宿主为简中);中文三语干字与五行词一致
                 XCTAssertEqual(out.relationPhrase, "日主 甲木生丙火")
+                XCTAssertEqual(out.dayMasters, "甲木 · 丙火")
             case .en:
-                // EN 卡面干字零汉字(今日页 D4 先例)
+                // EN 卡面中轴短语零汉字(今日页 D4 先例);双盘表里的干支仍是汉字 + 拼音
                 XCTAssertEqual(out.dayMasters, "Jia Wood · Bing Fire")
-                // 方向短语的格式串走 Bundle(测试宿主为简中,五行词与干字已按 en 取):
-                // 只断言罗马化干字进了短语
-                XCTAssertTrue(out.relationPhrase?.contains("Jia") == true
-                              && out.relationPhrase?.contains("Bing") == true,
-                              "EN 方向短语用罗马化干字,实际 \(out.relationPhrase ?? "nil")")
+                XCTAssertTrue(
+                    out.relationPhrase?.contains("Jia") == true && out.relationPhrase?.contains("Bing") == true,
+                    "EN 方向短语用罗马化干字,实际 \(out.relationPhrase ?? "nil")")
             }
         }
     }
@@ -176,21 +279,22 @@ final class PairShareCardContentTests: XCTestCase {
 
     // MARK: - 称呼(D5)
 
-    func test称呼_开关关时没有_开时有我和称呼() {
+    func test称呼_开关关时对方行标是对方_开时是称呼_发卡人恒是我() {
         freezeLanguage(.zh)
         let base = input(relation: Self.relations[0], fiveElements: "互补佳", alias: "阿杰", language: .zh)
-        XCTAssertNil(PairShareCardContent.make(base, showNames: false).names)
-        // 「我」是发卡人(测试宿主 Bundle 为简中;en 词条「Me」由三语收口用例锁定)
-        XCTAssertEqual(PairShareCardContent.make(base, showNames: true).names, "我 · 阿杰")
+        let off = PairShareCardContent.make(base, showNames: false)
+        XCTAssertEqual(off.partnerLabel, "对方", "开关关:对方行不带称呼,也不带兜底名里的日期")
+        XCTAssertEqual(off.selfLabel, "我", "「我」是发卡人(en 词条「Me」由三语收口用例锁定)")
+        XCTAssertEqual(PairShareCardContent.make(base, showNames: true).partnerLabel, "阿杰")
     }
 
-    func test称呼_没有称呼时开关打开也给不出称呼行() {
+    func test称呼_没有称呼时开关打开也回落对方() {
         freezeLanguage(.zh)
         for alias in [String?.none, "", "   ", "\n"] {
             let out = PairShareCardContent.make(
                 input(relation: Self.relations[0], fiveElements: "互补佳", alias: alias, language: .zh),
                 showNames: true)
-            XCTAssertNil(out.names, "alias=\(String(describing: alias))")
+            XCTAssertEqual(out.partnerLabel, "对方", "alias=\(String(describing: alias))")
         }
         XCTAssertEqual(PairShareCardContent.normalizedAlias(nil), nil)
         XCTAssertEqual(PairShareCardContent.normalizedAlias("  "), nil)
@@ -319,7 +423,9 @@ final class PairShareCardContentTests: XCTestCase {
         let out = PairShareCardContent.make(mismatched, showNames: false)
         XCTAssertNil(out.relationPhrase)
         XCTAssertEqual(out.relationLine, "相克")
-        XCTAssertEqual(out.relationExplanation, "一方的日主容易压住另一方，摩擦来得快。")
+        XCTAssertEqual(
+            out.card(titled: PairShareCardContent.dayMasterTitle)?.explanation,
+            "一方的日主容易压住另一方，摩擦来得快。")
 
         // 日柱字段缺失(空串日干)同样回退
         let missingGan = PairShareCardContent.Input(
@@ -338,17 +444,62 @@ final class PairShareCardContentTests: XCTestCase {
             dayMasterRelation: "同气", fiveElements: "从未见过的档位",
             partnerAlias: nil, language: .zh)
         let out = PairShareCardContent.make(unknown, showNames: false)
-        XCTAssertEqual(out.elementsLabel, "五行 · 从未见过的档位")
-        XCTAssertNil(out.elementsExplanation)
+        let card = out.card(titled: PairShareCardContent.fiveElementsTitle)
+        XCTAssertEqual(card?.value, "从未见过的档位")
+        XCTAssertNil(card?.explanation)
     }
 
-    func test五行值为空_五行区整块不显示() {
+    func test五行值为空_五行卡不上卡() {
         freezeLanguage(.zh)
         let out = PairShareCardContent.make(
             input(relation: Self.relations[0], fiveElements: "", language: .zh), showNames: false)
-        XCTAssertNil(out.elementsLabel)
-        XCTAssertNil(out.elementsExplanation)
-        XCTAssertNotNil(out.relationPhrase, "日主关系区不受影响")
+        XCTAssertNil(out.card(titled: PairShareCardContent.fiveElementsTitle))
+        XCTAssertEqual(out.cards.count, 3, "其余三张不受影响")
+        XCTAssertNotNil(out.relationPhrase, "中轴短语不受影响")
+    }
+
+    func test双盘源缺失_不放表退回日主标题行() {
+        freezeLanguage(.zh)
+        let out = PairShareCardContent.make(
+            input(relation: Self.relations[1], fiveElements: "互补佳", language: .zh, withPillars: false),
+            showNames: false)
+        XCTAssertTrue(out.pillars.isEmpty)
+        XCTAssertEqual(out.dayMasters, "甲木 · 丙火")
+        XCTAssertEqual(out.cards.count, 4, "评估卡不依赖双盘表")
+    }
+
+    func test后端没给生肖地支_那两张卡不上() {
+        freezeLanguage(.zh)
+        let expected = [PairShareCardContent.fiveElementsTitle, PairShareCardContent.dayMasterTitle]
+        let out = PairShareCardContent.make(
+            input(relation: Self.relations[1], fiveElements: "互补佳", language: .zh,
+                  withZodiacAndBranch: false),
+            showNames: false)
+        XCTAssertEqual(out.cards.map(\.title), expected)
+
+        // 空串同 nil(DTO 是非可选 String,「没给」只会以空串形态出现):
+        // 不得留「有标题、值空白」的卡,也不得因为拿得到生肖点名就单上一张
+        let blank = PairShareCardContent.Input(
+            ganA: "甲", elementA: "wood", ganB: "丙", elementB: "fire",
+            dayMasterRelation: "相生", fiveElements: "互补佳",
+            partnerAlias: nil, zodiacMatch: "", branchHarmony: "", zodiacDetail: "鼠 · 蛇",
+            language: .zh)
+        XCTAssertEqual(PairShareCardContent.make(blank, showNames: false).cards.map(\.title), expected)
+    }
+
+    func test生肖卡用点名_地支卡用枚举_卡序同结果页() {
+        freezeLanguage(.zh)
+        let out = PairShareCardContent.make(
+            input(relation: Self.relations[1], fiveElements: "互补佳", language: .zh, zodiacDetail: "鼠 · 蛇"),
+            showNames: false)
+        XCTAssertEqual(out.card(titled: PairShareCardContent.zodiacTitle)?.value, "鼠 · 蛇")
+        // 地支点名串太长,卡面恒用枚举值
+        XCTAssertEqual(out.card(titled: PairShareCardContent.branchTitle)?.value, "一冲一合")
+        XCTAssertNotNil(out.card(titled: PairShareCardContent.branchTitle)?.explanation)
+        XCTAssertEqual(
+            out.cards.map(\.title),
+            [PairShareCardContent.fiveElementsTitle, PairShareCardContent.dayMasterTitle,
+             PairShareCardContent.zodiacTitle, PairShareCardContent.branchTitle])
     }
 
     // MARK: - 品牌与三语词条
@@ -380,7 +531,6 @@ final class PairShareCardContentTests: XCTestCase {
                 "hepan.paircard.showNames": "Show names on the card",
                 "hepan.paircard.share": "Share",
                 "hepan.paircard.self": "Me",
-                "hepan.paircard.elementsPrefix": "Elements",
                 "hepan.paircard.tagline": "No scores — just clarity",
                 "hepan.paircard.renderFailed": "Couldn't make the card. Please try again.",
             ],
@@ -390,7 +540,6 @@ final class PairShareCardContentTests: XCTestCase {
                 "hepan.paircard.showNames": "卡上显示称呼",
                 "hepan.paircard.share": "分享",
                 "hepan.paircard.self": "我",
-                "hepan.paircard.elementsPrefix": "五行",
                 "hepan.paircard.tagline": "不打分 · 只讲清楚",
                 "hepan.paircard.renderFailed": "合盘卡生成失败，请重试",
             ],
@@ -400,7 +549,6 @@ final class PairShareCardContentTests: XCTestCase {
                 "hepan.paircard.showNames": "卡上顯示稱呼",
                 "hepan.paircard.share": "分享",
                 "hepan.paircard.self": "我",
-                "hepan.paircard.elementsPrefix": "五行",
                 "hepan.paircard.tagline": "不打分 · 只講清楚",
                 "hepan.paircard.renderFailed": "合盤卡生成失敗，請重試",
             ],
@@ -424,55 +572,57 @@ final class PairShareCardContentTests: XCTestCase {
 
     // MARK: - 渲染
 
-    func test卡面渲染_强制亮色_合印可见() throws {
-        freezeLanguage(.zh)
-        let content = PairShareCardContent.make(
-            input(relation: Self.relations[1], fiveElements: "互补佳", alias: "阿杰", language: .zh),
-            showNames: true)
-        // 外层深色:模拟深色模式下分享,卡面仍须是亮色宣纸
-        let renderer = ImageRenderer(
-            content: PairShareCardView(content: content)
-                .shareCardLightScheme()
-                .environment(\.colorScheme, .dark))
-        renderer.proposedSize = ProposedViewSize(
-            width: PairShareCardView.canvasSize.width, height: PairShareCardView.canvasSize.height)
-        renderer.scale = 1
-        let image = try XCTUnwrap(renderer.uiImage, "ImageRenderer 渲染失败(卡面内容非空)")
+    func test卡面渲染_中文恒9比16_强制亮色_合印可见() throws {
+        // 中文 = 简体 + 繁体(DESIGN.md 2026-12-19:中文 / 繁中 360×640),两种都要自己装进 640
+        for language in [AppLanguage.zh, .zhHant] {
+            freezeLanguage(language)
+            let context = language.rawValue
+            let content = PairShareCardContent.make(
+                input(relation: Self.relations[1], fiveElements: "互补佳", alias: "阿杰", language: language),
+                showNames: true)
+            // 外层深色:模拟深色模式下分享,卡面仍须是亮色宣纸
+            let renderer = ImageRenderer(
+                content: PairShareCardView(content: content)
+                    .shareCardLightScheme()
+                    .environment(\.colorScheme, .dark))
+            // 高度给 nil = 生产口径(PairShareSheet):中文内容须自己装进 640
+            renderer.proposedSize = ProposedViewSize(width: PairShareCardView.canvasWidth, height: nil)
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.uiImage, "\(context) ImageRenderer 渲染失败(卡面内容非空)")
 
-        let pixels = try PixelReader(image: image)
-        XCTAssertEqual(pixels.width, 360)
-        XCTAssertEqual(pixels.height, 640)
-        // 四角与中心偏上(墨圆外的留白)都应是亮色宣纸 #E7E2D5,不是夜宣纸 #171412
-        for (x, y) in [(3, 3), (356, 3), (3, 636), (356, 636), (180, 70)] {
-            let rgba = pixels.rgba(x: x, y: y)
-            XCTAssertTrue(
-                abs(rgba.0 - 0xE7) <= 3 && abs(rgba.1 - 0xE2) <= 3 && abs(rgba.2 - 0xD5) <= 3,
-                "(\(x),\(y)) 应为亮色宣纸,实际 \(rgba)")
+            let pixels = try PixelReader(image: image)
+            XCTAssertEqual(pixels.width, 360, context)
+            XCTAssertEqual(pixels.height, 640, "\(context) 中文卡面内容应恰好装进 9:16;更高说明排版溢出")
+            // 四角与品牌行下方、双盘表上方的留白都应是亮色宣纸 #E7E2D5,不是夜宣纸 #171412
+            for (x, y) in [(3, 3), (356, 3), (3, 636), (356, 636), (180, 62)] {
+                let rgba = pixels.rgba(x: x, y: y)
+                XCTAssertTrue(
+                    abs(rgba.0 - 0xE7) <= 3 && abs(rgba.1 - 0xE2) <= 3 && abs(rgba.2 - 0xD5) <= 3,
+                    "\(context) (\(x),\(y)) 应为亮色宣纸,实际 \(rgba)")
+            }
+            // 「合」印:快照不依赖 onAppear,朱红必须在图里
+            XCTAssertTrue(pixels.containsColorNear((0xA8, 0x32, 0x26), tolerance: 40),
+                          "\(context) 快照里找不到朱红——「合」印没渲染出来")
+            // 双盘表的干支(墨 / 五行色)与中轴细线
+            XCTAssertTrue(pixels.containsColorNear((0x1C, 0x1B, 0x1E), tolerance: 30),
+                          "\(context) 快照里找不到墨字——评估卡的值没渲染出来")
         }
-        // 「合」印:快照不依赖 onAppear,朱红必须在图里
-        XCTAssertTrue(pixels.containsColorNear((0xA8, 0x32, 0x26), tolerance: 40),
-                      "快照里找不到朱红——「合」印没渲染出来")
-        // 墨圆:焦墨 #17161A 的笔触。沿圆心所在行(y≈194)自左向右找第一段连续焦墨——
-        // 应是墨圆左侧的笔触(宽约 10pt),不是更靠内的文字
-        XCTAssertTrue(pixels.containsColorNear((0x17, 0x16, 0x1A), tolerance: 30),
-                      "快照里找不到焦墨——墨圆没渲染出来")
-        let run = pixels.firstDarkRunInRow(y: 194, xRange: 40..<360)
-        XCTAssertNotNil(run.start, "圆心行上找不到焦墨笔触")
-        XCTAssertGreaterThanOrEqual(run.length, 6, "墨圆笔触应有一段连续焦墨,实际长度 \(run.length)")
-        XCTAssertLessThan(run.length, 20, "第一段焦墨应是墨圆笔触(~10pt)而非文字,实际长度 \(run.length)")
     }
 
     func test缺区块的卡面也能渲染() throws {
         freezeLanguage(.zh)
+        // 双盘源缺失 + 五行值为空 + 没有生肖 / 地支:退路标题行 + 日主关系一张卡
         let content = PairShareCardContent.make(
-            input(relation: Self.relations[2], fiveElements: "", language: .zh),
+            input(relation: Self.relations[2], fiveElements: "", language: .zh,
+                  withPillars: false, withZodiacAndBranch: false),
             showNames: false)
         let renderer = ImageRenderer(
             content: PairShareCardView(content: content).shareCardLightScheme())
-        renderer.proposedSize = ProposedViewSize(
-            width: PairShareCardView.canvasSize.width, height: PairShareCardView.canvasSize.height)
+        renderer.proposedSize = ProposedViewSize(width: PairShareCardView.canvasWidth, height: nil)
         renderer.scale = 1
-        XCTAssertNotNil(renderer.uiImage)
+        let image = try XCTUnwrap(renderer.uiImage, "缺区块的卡面渲染失败")
+        XCTAssertEqual(image.cgImage?.width, 360)
+        XCTAssertGreaterThanOrEqual(image.cgImage?.height ?? 0, 640)
     }
 }
 
@@ -520,21 +670,5 @@ private struct PixelReader {
             }
         }
         return false
-    }
-
-    /// 某一行上自 `xRange` 下界起第一段连续焦墨(R+G+B < 200)的起点与长度;找不到时 start 为 nil。
-    func firstDarkRunInRow(y: Int, xRange: Range<Int>) -> (start: Int?, length: Int) {
-        var start: Int?
-        var length = 0
-        for x in xRange {
-            let p = rgba(x: x, y: y)
-            if p.0 + p.1 + p.2 < 200 {
-                if start == nil { start = x }
-                length += 1
-            } else if start != nil {
-                break
-            }
-        }
-        return (start, length)
     }
 }

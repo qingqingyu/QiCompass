@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合盘分享卡 · 第二版对比板（照合盘页的样子做）</title>
+<style>
+  /* 打包的思源宋体子集:与 App 同一份字体,相对路径直引(同 app-icon-guan/icon.html)。用 Chrome 打开。 */
+  @font-face { font-family: "QiSongti"; src: url("../../../ios/QiCompass/QiCompass/Resources/QiSongti-Regular.otf"); }
+
+  :root {
+    /* DESIGN.md 色板(light),不新增颜色 */
+    --paper: #E7E2D5; --ink: #1C1B1E; --ink-muted: #77726A; --ink-muted2: #A5A098;
+    --ink-deep: #17161A; --cinnabar: #A83226;
+    --hairline: rgba(28,27,30,.18);
+    /* 五行色(ElementColors,light) */
+    --wood: #466F46; --fire: #A85A42; --earth: #A6801E; --metal: #807E76; --water: #3C5568;
+    --song: "QiSongti", "Songti SC", "STSong", serif;
+    --sys: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    --k: .7;
+  }
+
+  /* ===== 板面 ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1a1a1e; color: #bbb; font-family: var(--sys); padding: 36px 32px 90px; }
+  h1 { color: #eee; font-weight: 600; font-size: 20px; margin-bottom: 6px; }
+  .lead { color: #999; font-size: 13px; line-height: 1.7; margin-bottom: 26px; max-width: 1120px; }
+  .row, .cols { display: flex; gap: 36px; align-items: flex-start; }
+  .col { flex: none; }
+  .colhead b { display: block; color: #fff; font-size: 14px; margin-bottom: 5px; }
+  .colhead span { display: block; color: #999; font-size: 12px; line-height: 1.6; }
+  .colhead em { display: block; color: #c98; font-size: 11px; line-height: 1.6; font-style: normal; margin-top: 4px; }
+  .rowh { color: #fff; font-size: 15px; margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid #3a3a40; font-weight: 500; }
+  .card { width: calc(360px * var(--k)); height: calc(640px * var(--k)); position: relative; overflow: hidden;
+          box-shadow: 0 16px 44px rgba(0,0,0,.45); flex: none; }
+  .card > .stage { transform: scale(var(--k)); transform-origin: 0 0; }
+  .shot { width: calc(393px * var(--k)); overflow: hidden; box-shadow: 0 16px 44px rgba(0,0,0,.45); flex: none; }
+  .shot > * { zoom: var(--k); }
+  .shot img { display: block; width: 393px; }
+  .notes { margin-top: 44px; max-width: 1120px; color: #aaa; font-size: 13px; line-height: 1.8; }
+  .notes h2 { color: #fff; font-size: 15px; font-weight: 500; margin: 22px 0 6px; }
+  .notes ol { padding-left: 20px; }
+  .notes b { color: #ddd; font-weight: 600; }
+
+  /* ===== 卡面基础 ===== */
+  .stage, .page { position: relative; background: var(--paper); color: var(--ink); width: 360px; height: 640px;
+           font-kerning: none; text-spacing-trim: space-all; -webkit-font-smoothing: antialiased; }
+  .page { width: 393px; height: auto; }
+  .stage > .abs, .page > .abs { position: absolute; }
+
+  .brand { position: absolute; font: 400 11px/15.8px var(--song); letter-spacing: 1.5px; color: var(--ink-muted); white-space: nowrap; }
+  .sig { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--ink-muted); }
+  .sig b { display: block; width: 12px; font: 400 12px/17.24px var(--song); text-align: center; }
+  .foot { position: absolute; border-top: .5px solid var(--hairline); padding-top: 12px;
+          display: flex; justify-content: space-between; align-items: baseline; }
+  .tag { font: 400 10px/13px var(--sys); letter-spacing: 1px; color: var(--ink-muted2); }
+  .site { font: 400 9.5px/13px var(--sys); letter-spacing: 1px; color: var(--ink-muted2); }
+
+  /* ===== 合盘页同款部件(DualPillarsTable / AssessmentCardGrid / PartnerHeader 的样式照搬) ===== */
+  .kick { font: 400 10px/13px var(--sys); letter-spacing: 1.5px; color: var(--ink-muted2); }
+  .dual .cols, .dual .cells { display: flex; gap: 8px; margin-top: 10px; }
+  .dual .cols { margin-top: 12px; }
+  .dual .cols span { flex: 1; text-align: center; font: 400 11px/13px var(--sys); color: var(--ink-muted); }
+  .dual .cols span.day { color: var(--ink); }
+  .dual .who { font: 600 9px/11px var(--sys); color: var(--ink-muted); margin: 10px 0 3px; }
+  .dual .cells { margin-top: 0; }
+  .dual .cell { flex: 1; text-align: center; position: relative; }
+  .dual .gz { font: 400 16px/21px var(--song); letter-spacing: 2px; margin-right: -2px; }
+  .dual .ny { font: 400 9px/12px var(--sys); color: var(--ink-muted); margin-top: 2px; }
+  .dual .dframe { position: absolute; left: -2px; right: -2px; top: -3px; bottom: -3px; border: .8px solid var(--hairline); border-radius: 4px; }
+  .axis { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .axis .ln { flex: 1; height: .5px; background: var(--hairline); }
+  .axis .mid { text-align: center; }
+  .axis .ph { font: 400 10px/13px var(--sys); letter-spacing: 1px; color: var(--ink-muted); margin-top: 3px; white-space: nowrap; }
+  .ss { position: relative; display: inline-flex; align-items: center; justify-content: center; background: var(--cinnabar); opacity: .94;
+        border-radius: 7%; transform: rotate(-3deg); font-family: var(--song); color: var(--paper); line-height: 1; }
+  .ss i { position: absolute; border-style: solid; border-color: rgba(231,226,213,.35); border-radius: 2px; }
+  .dual .close { height: .5px; background: var(--hairline); margin-top: 16px; }
+
+  .agrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .acard { padding: 12px; border-left: .5px solid var(--hairline); }
+  .acard .t { font: 400 10px/13px var(--sys); letter-spacing: 2px; color: var(--ink-muted2); }
+  .acard .v { font: 400 14px/19px var(--song); color: var(--ink); margin-top: 5px; text-wrap: balance; }
+  .acard .x { font: 400 12px/16.5px var(--sys); color: var(--ink-muted); margin-top: 5px; }
+
+  .phdr { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: .5px solid var(--hairline); }
+  .phdr .me, .pc { display: flex; align-items: center; gap: 10px; }
+  .pc { border: .8px solid var(--hairline); border-radius: 4px; padding: 7px 10px; }
+  .av { width: 30px; height: 30px; border: .8px solid var(--hairline); border-radius: 4px; display: inline-flex; align-items: center;
+        justify-content: center; font: 400 15px/1 var(--song); flex: none; }
+  .phdr .nm { font: 400 15.5px/20px var(--song); color: var(--ink); }
+  .phdr .sub { font: 400 10.5px/14px var(--sys); color: var(--ink-muted); }
+  .chev { margin-left: 4px; color: var(--ink-muted); font-size: 11px; }
+
+  /* ===== P1:四柱全上 ===== */
+  .p1 { position: absolute; left: 28px; right: 44px; top: 72px; }
+  .p1 .agrid { margin-top: 24px; }
+  .p1 .agrid { margin-top: 12px; }
+  .p1 .gkick { margin-top: 24px; }
+  .p1 .acard .x { font-size: 11px; line-height: 15.5px; }
+
+  /* ===== P2:只露日主 ===== */
+  .p2 { position: absolute; left: 32px; right: 44px; top: 150px; }
+  .p2 .pair { display: flex; align-items: center; gap: 0; }
+  .p2 .pc { flex: 1; padding: 11px 10px; gap: 8px; }
+  .p2 .av { width: 32px; height: 32px; font-size: 16px; }
+  .p2 .nm { font: 400 16px/21px var(--song); color: var(--ink); white-space: nowrap; }
+  .p2 .dm { font: 400 11px/15px var(--sys); color: var(--ink-muted); margin-top: 2px; white-space: nowrap; }
+  .p2 .mid { width: 50px; flex: none; display: flex; align-items: center; gap: 5px; justify-content: center; }
+  .p2 .mid .ln { width: 6px; height: .5px; background: var(--hairline); }
+  .p2 .phrase { text-align: center; font: 400 11px/15px var(--sys); letter-spacing: 1px; color: var(--ink-muted); margin-top: 16px; }
+  .p2 .rule { height: .5px; background: var(--hairline); margin-top: 22px; }
+  .p2 .gkick { margin-top: 20px; }
+  .p2 .acard { padding: 14px 0 16px 12px; }
+  .p2 .acard + .acard { border-top: .5px solid var(--hairline); border-left: none; padding-left: 0; }
+  .p2 .acard + .acard { padding-left: 12px; }
+  .p2 .acard .t { font-size: 10.5px; letter-spacing: 2.5px; }
+  .p2 .acard .v { font-size: 20px; line-height: 27px; margin-top: 6px; }
+  .p2 .acard .x { font-size: 13px; line-height: 19px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>合盘分享卡 · 第二版：照合盘页的样子做（P1 已选定并落地）</h1>
+<p class="lead">上一版三个方向全部否掉；这一版的出发点是「合盘页里现在这个样子本身就适合做合盘卡」。下面先放合盘页的真机渲染（临时测试挂窗口截图）和本板的 HTML 复刻，确认样式对得上；再给两种装进 9:16 卡面的做法——样子相同，区别只在<b>四柱上不上卡</b>。评估卡文字取自页面同款文案，落地时仍由 <code>PairShareCardContent</code> 产出。</p>
+
+<div class="rowh">合盘页现状（样式基准）</div>
+<div class="row">
+  <div class="col colhead" style="width:calc(393px*var(--k))"><b>合盘页 · 真机渲染</b><span>人物牌 + 双盘对比 + 合拍定性 + 五行分布 + 流年同步（393pt 宽，测试夹具数据）</span></div>
+  <div class="col colhead" style="width:calc(393px*var(--k))"><b>合盘页顶部 · 本板复刻</b><span>同一份数据；用来确认下面两张卡的字号、线、颜色和页面一致</span></div>
+</div>
+<div class="row" style="margin-top:12px">
+  <div class="shot"><img src="page-real-full.png" alt=""></div>
+  <div class="shot"><div class="page" id="page-repro"></div></div>
+</div>
+
+<div id="board"></div>
+
+<div class="notes">
+  <h2>两张卡共同的地方</h2>
+  <ol>
+    <li><b>样子照合盘页</b>：五行着色的干支、日柱描框、中轴一枚「合」印、评估卡的左侧细线格，字号和线都按页面同款。</li>
+    <li><b>人物牌不带生日</b>。页面上的生日是生辰，卡不发。</li>
+    <li><b>五行卡用枚举值</b>（互补佳 / 互补较弱）。页面上的点名串「对方多 土 · 你多 木」在卡宽下要折行，留给 App 里看。</li>
+    <li><b>称呼用「我」，不用页面上的「你」</b>——卡是发给对方看的，写「你」对方会读反。</li>
+    <li>竖排落款、页脚、品牌行沿用现卡；朱红仍只有一枚「合」印。</li>
+  </ol>
+  <h2>落地后的真实渲染（2026-12-20，P1 已实现）</h2>
+  <p>同一个 <code>PairShareCardView</code> 经 <code>ImageRenderer</code> 导出。简体、繁体 360×640；<b>英文 360×743</b>——英文的评估卡标题是全大写长词、解释 50–75 字符，装不进 9:16，画布按内容加高（偏离 9:16，待你过目）。</p>
+</div>
+<div class="row" style="margin-top:12px">
+  <div class="col"><img src="p1-real-zh-sheng-names.png" style="width:calc(360px*var(--k));display:block;box-shadow:0 16px 44px rgba(0,0,0,.45)" alt=""></div>
+  <div class="col"><img src="p1-real-zh-hant-sheng-names.png" style="width:calc(360px*var(--k));display:block;box-shadow:0 16px 44px rgba(0,0,0,.45)" alt=""></div>
+  <div class="col"><img src="p1-real-en-sheng-names.png" style="width:calc(360px*var(--k));display:block;box-shadow:0 16px 44px rgba(0,0,0,.45)" alt=""></div>
+</div>
+<div class="notes">
+  <h2>唯一的区别：四柱上不上卡</h2>
+  <ol start="5">
+    <li><b>P1 四柱全上。</b>评估卡也跟页面一样放四张（生肖、地支两格只有在四柱可见时才有意义；原计划只定了日主关系、五行互补两句）。年柱定出生年份，月柱加日柱定日期，时柱定时辰——会算八字的人拿到卡就能倒推两个人的生辰。当初情人节计划把四柱排除在卡外（§V1「不含四柱」）就是这个原因：只发给 TA 本人无所谓，发到 IG / Threads 或被转发，就等于公开生辰。</li>
+    <li><b>P2 只露日主。</b>日柱六十天一轮回，单凭它推不出日期；生肖、地支两格不上卡（年支、地支会继续暴露信息）。代价是没有了那张四柱表。</li>
+  </ol>
+</div>
+
+<script>
+const E = { wood: 'var(--wood)', fire: 'var(--fire)', earth: 'var(--earth)', metal: 'var(--metal)', water: 'var(--water)' };
+
+// 设计稿例盘(A 1984 甲子/丁卯/甲寅/庚午;B 1989 己巳/庚午/丁卯/辛丑),与合盘页测试夹具同一份数据
+const P1 = [
+  { pos: '年柱', A: ['甲', 'wood', '子', 'water', '海中金'], B: ['己', 'earth', '巳', 'fire', '大林木'] },
+  { pos: '月柱', A: ['丁', 'fire', '卯', 'wood', '炉中火'], B: ['庚', 'metal', '午', 'fire', '路旁土'] },
+  { pos: '日柱', A: ['甲', 'wood', '寅', 'wood', '大溪水'], B: ['丁', 'fire', '卯', 'wood', '炉中火'] },
+  { pos: '时柱', A: ['庚', 'metal', '午', 'fire', '路旁土'], B: ['辛', 'metal', '丑', 'earth', '壁上土'] },
+];
+// 行 2 的对方盘换成戊土日主(示意)
+const P2 = [
+  { pos: '年柱', A: P1[0].A, B: ['己', 'earth', '巳', 'fire', '大林木'] },
+  { pos: '月柱', A: P1[1].A, B: ['庚', 'metal', '午', 'fire', '路旁土'] },
+  { pos: '日柱', A: P1[2].A, B: ['戊', 'earth', '辰', 'earth', '大林木'] },
+  { pos: '时柱', A: P1[3].A, B: ['辛', 'metal', '丑', 'earth', '壁上土'] },
+];
+const ROWS = [
+  { title: '行 1 · 最佳情形：相生 · 互补佳 · 显示称呼 · 平时落款', me: '我', other: '阿杰',
+    pillars: P1, ganB: '丁', elemB: 'fire', dmB: '丁火', elem: '互补佳', phrase: '日主 甲木生丁火', sig: '两个人的盘',
+    cards: [
+      { t: '五行互补', v: '对方多 土 · 你多 木', x: '从喜忌来看，你们的五行正好补上彼此缺的那部分。' },
+      { t: '日主关系', v: '相生', x: '一方的日主天然滋养另一方。' },
+      { t: '生肖匹配', v: '鼠 · 蛇', x: '生肖无合无冲，这一项不加分也不扣分。' },
+      { t: '地支合冲', v: '一冲一合', x: '有冲的地方，也有合的地方，拉扯中平稳。' },
+    ] },
+  { title: '行 2 · 最差情形：相克 · 互补较弱 · 不显示称呼 · 情人节落款', me: '我', other: '对方',
+    pillars: P2, ganB: '戊', elemB: 'earth', dmB: '戊土', elem: '互补较弱', phrase: '日主 甲木克戊土', sig: '二〇二七 · 情人节',
+    cards: [
+      { t: '五行互补', v: '互补较弱', x: '从喜忌来看，你们的五行重叠较多，相似多于互补。' },
+      { t: '日主关系', v: '相克', x: '一方的日主容易压住另一方，摩擦来得快。' },
+      { t: '生肖匹配', v: '鼠 · 蛇', x: '生肖无合无冲，这一项不加分也不扣分。' },
+      { t: '地支合冲', v: '多合少冲', x: '合多冲少，整体合拍，偶有小摩擦。' },
+    ] },
+];
+
+// ---- 部件 ----
+const brand = (left = 28, top = 36) => `<div class="brand" style="left:${left}px;top:${top}px">KnowFate · 观命</div>`;
+const sig = (text, cx, top) =>
+  `<div class="sig" style="left:${cx - 6}px;top:${top}px">${[...text].map(c => `<b>${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</div>`;
+const foot = (left = 28, top = 588) =>
+  `<div class="foot" style="left:${left}px;right:${left}px;top:${top}px"><span class="tag">不打分 · 只讲清楚</span><span class="site">knowfate.app</span></div>`;
+// 实印(SealStamp 默认印面):朱底 94%、纸色字 0.52×、纸色内衬框 0.045× 内缩 0.06×
+const seal = size => {
+  const bw = Math.max(1, size * .045).toFixed(2), inset = Math.max(1, size * .06).toFixed(2);
+  return `<span class="ss" style="width:${size}px;height:${size}px;font-size:${(size * .52).toFixed(2)}px"><i style="border-width:${bw}px;inset:${inset}px"></i>合</span>`;
+};
+const gz = (g, ge, z, ze) => `<span class="gz"><i style="color:${E[ge]}">${g}</i><i style="color:${E[ze]}">${z}</i></span>`;
+const cells = (pillars, side) => pillars.map(p => {
+  const [g, ge, z, ze, ny] = side === 'A' ? p.A : p.B, day = p.pos === '日柱';
+  return `<div class="cell${day ? ' isday' : ''}">${gz(g, ge, z, ze)}<div class="ny">${ny}</div>${day ? '<i class="dframe"></i>' : ''}</div>`;
+}).join('');
+// DualPillarsTable:柱位行 → A 行(称呼 + 四格)→ 中轴(线 · 合印 · 方向短语 · 线)→ B 行 → 底部收边
+const dual = (pillars, labelA, labelB, phrase, sealSize = 22) => `<div class="dual">
+  <div class="kick">双盘对比</div>
+  <div class="cols">${pillars.map(p => `<span class="${p.pos === '日柱' ? 'day' : ''}">${p.pos}</span>`).join('')}</div>
+  <div class="who">${labelA}</div><div class="cells">${cells(pillars, 'A')}</div>
+  <div class="axis"><i class="ln"></i><div class="mid">${seal(sealSize)}<div class="ph">${phrase}</div></div><i class="ln"></i></div>
+  <div class="who">${labelB}</div><div class="cells">${cells(pillars, 'B')}</div>
+  <div class="close"></div>
+</div>`;
+const acard = c => `<div class="acard"><div class="t">${c.t}</div><div class="v">${c.v}</div><div class="x">${c.x}</div></div>`;
+const grid = cs => `<div class="agrid">${cs.map(acard).join('')}</div>`;
+const avatar = (gan, elem, size) => `<span class="av" style="color:${E[elem]};${size ? `width:${size}px;height:${size}px;font-size:${size / 2}px` : ''}">${gan}</span>`;
+
+// ---- 合盘页顶部复刻(393pt,样式基准) ----
+function pageTop() {
+  const r = ROWS[0];
+  const pageCards = [
+    { t: '五行互补', v: '对方多 土 · 你多 木', x: '从喜忌来看，你们的五行正好补上彼此缺的那部分。' },
+    { t: '日主关系', v: '相生', x: '一方的日主天然滋养另一方。' },
+    { t: '生肖匹配', v: '鼠 · 蛇', x: '生肖无合无冲，这一项不加分也不扣分。' },
+    { t: '地支合冲', v: '子丑合 · 寅午半合 · 子午冲 · 子卯刑 · 寅巳刑害 · 午丑害', x: '有冲的地方，也有合的地方，拉扯中平稳。' },
+  ];
+  return `<div style="padding:0 16px 32px">
+    <div class="phdr" style="margin:0 -16px">
+      <div class="me">${avatar('甲', 'wood')}<div><div class="nm">你</div><div class="sub">日主 甲<br>1984-02-02</div></div></div>
+      <div class="pc">${avatar('丁', 'fire')}<div><div class="nm">阿杰</div><div class="sub">日主 丁<br>1989-07-06</div></div><span class="chev">⌄</span></div>
+    </div>
+    <div style="height:24px"></div>
+    ${dual(r.pillars, '你', '阿杰', r.phrase)}
+    <div style="height:24px"></div>
+    <div class="kick">合拍定性 · 无评分</div>
+    ${grid(pageCards)}
+    <div style="height:12px"></div><div style="height:.5px;background:var(--hairline)"></div>
+    <div style="font:400 12px/16.5px var(--sys);color:var(--ink-muted);padding-top:6px">两人地支见刑害(子卯刑、寅巳刑害、午丑害):摩擦多在习惯与小事上，早点说开。</div>
+  </div>`;
+}
+
+// ---- P1:四柱全上(双盘对比 + 四张评估卡) ----
+function tP1(r) {
+  return `<div class="stage">
+    ${brand()}${sig(r.sig, 331, 76)}
+    <div class="p1">
+      ${dual(r.pillars, r.me, r.other, r.phrase)}
+      <div class="gkick"></div><div class="kick">合拍定性 · 无评分</div>
+      ${grid(r.cards.map((c, i) => i === 0 ? { ...c, v: r.elem } : c))}
+    </div>
+    ${foot(28, 588)}
+  </div>`;
+}
+
+// ---- P2:只露日主(人物牌对置 + 中轴合印 + 两张评估卡) ----
+function tP2(r) {
+  return `<div class="stage">
+    ${brand()}${sig(r.sig, 331, 36)}
+    <div class="p2">
+      <div class="pair">
+        <div class="pc">${avatar('甲', 'wood', 32)}<div><div class="nm">我</div><div class="dm">日主 甲木</div></div></div>
+        <div class="mid"><i class="ln"></i>${seal(30)}<i class="ln"></i></div>
+        <div class="pc">${avatar(r.ganB, r.elemB, 32)}<div><div class="nm">${r.other}</div><div class="dm">日主 ${r.dmB}</div></div></div>
+      </div>
+      <div class="phrase">${r.phrase}</div>
+      <div class="rule"></div>
+      <div class="gkick"></div><div class="kick">合拍定性 · 无评分</div>
+      <div style="margin-top:8px">${acard({ ...r.cards[0], v: r.elem })}${acard(r.cards[1])}</div>
+    </div>
+    ${foot(28, 588)}
+  </div>`;
+}
+
+const DIRS = [
+  { t: tP1, w: 360, name: 'P1 · 四柱全上', flag: '注意：卡上带着两个人的生辰',
+    what: '合盘页顶部原样装进卡里：双盘对比（四柱 + 纳音 + 中轴合印）+ 四张评估卡。' },
+  { t: tP2, w: 360, name: 'P2 · 只露日主', flag: '守住原边界：不带生辰',
+    what: '页面的人物牌放大对置，中间「合」印 + 方向短语；下面五行互补、日主关系两张评估卡。' },
+];
+document.getElementById('page-repro').innerHTML = pageTop();
+document.getElementById('board').innerHTML = ROWS.map(r =>
+  `<div class="rowh">${r.title}</div><div class="row">${DIRS.map(d =>
+    `<div class="col"><div class="colhead" style="width:calc(360px*var(--k));margin-bottom:12px"><b>${d.name}</b><span>${d.what}</span><em>${d.flag}</em></div><div class="card">${d.t(r)}</div></div>`).join('')}</div>`).join('');
+</script>
+</body>
+</html>

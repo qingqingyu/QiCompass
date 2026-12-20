@@ -241,9 +241,10 @@ struct DualPillarsTable: View {
 
 // MARK: - 日柱列强调(S4)
 
-private extension View {
+extension View {
     /// 日柱格 hairline 描边(RoundedRectangle cornerRadius 4,无实底色——
-    /// 卡片让位 hairline;非日柱格原样)。
+    /// 卡片让位 hairline;非日柱格原样)。2026-12-19 起 internal:合盘分享卡
+    /// `PairShareCardView` 的双盘表复用同一笔描边,不另抄一份。
     func dayColumnEmphasis(isDay: Bool) -> some View {
         self.overlay {
             if isDay {

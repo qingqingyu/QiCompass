@@ -6,6 +6,7 @@
 #   服务器: 预检(docker / curl / .env 必填项 / Apple 根证书)→ data/ 属主 + .env 组权限(uid 10001)
 #           → 容器内备份 db → 回滚 tag(取**运行中容器**的镜像)→ compose build
 #           → 容器内预检(.env / 证书可读)→ **新镜像里**跑 content_hash 金样本自检
+#             + AI 路由鉴权自检(每家文本 AI 一个最小请求,不过不上线)
 #           → up -d --force-recreate → /api/health + /api/health/llm + 启动日志核对
 #
 # 任何一步失败立即停(set -euo pipefail),不静默继续、不跳步。
@@ -25,6 +26,10 @@
 #               .env 里写 API_DOMAIN 不传环境变量是不生效的,勿照 compose 文件注释配
 #   REMOTE_DIR  服务器部署目录(默认 /srv/qicompass/backend,即生产服务器的实际目录;
 #               换服务器或换目录时用环境变量覆盖)
+#   AI_SELFCHECK_SKIP  =1 跳过「AI 路由鉴权自检」(仅限确认是供应商侧临时故障、必须先
+#               上线时;上线后请手动发一个真实解读请求核对。默认每次发版必跑;只认字面量 1,
+#               空串 / 0 / true 等一律不跳过。本机环境变量:ssh 不转发环境,脚本把它归一成
+#               0 / 1 后显式拼进服务器段命令串,远端才读得到)
 #
 # 首次部署前服务器上须人工备好(脚本只检查、不代做):
 #   1. Docker Engine + compose 插件(`docker compose version` 可用)+ curl
@@ -51,6 +56,11 @@ step() { printf '\n==> %s\n' "$*"; }
 case "$REMOTE_DIR$API_DOMAIN" in
   *[[:space:]\"\'\$\&\;\(\)]*) die "REMOTE_DIR / API_DOMAIN 不能含空格、引号或 shell 元字符(当前 REMOTE_DIR=$REMOTE_DIR API_DOMAIN=$API_DOMAIN)" ;;
 esac
+
+# AI_SELFCHECK_SKIP 只认字面量 1(空 / 0 / true 一律不跳过——跳过鉴权自检必须是显式决定)。
+# ssh 不转发本机环境变量:服务器段要在远端读它,只能归一成 0 / 1 后拼进下方 ssh 命令串
+# (值只会是 0 或 1,拼进单引号没有引号 / 元字符问题)。不归一直拼的话,值里的引号会劈裂命令串。
+if [[ "${AI_SELFCHECK_SKIP:-}" == 1 ]]; then AI_SELFCHECK_SKIP=1; else AI_SELFCHECK_SKIP=0; fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -129,7 +139,9 @@ sync_to "$HOST:$REMOTE_DIR/"
 
 # ---------- 服务器段 ----------
 # 服务器段经 stdin 传输;远端用 bash -c "$(cat)" 先整段读完再执行(原因见演练模式处注释)。
-if ssh "$HOST" "cd '$REMOTE_DIR' && REMOTE_DIR='$REMOTE_DIR' API_DOMAIN='$API_DOMAIN' REHEARSAL=0 bash -c \"\$(cat)\"" <<'REMOTE'
+# REMOTE_DIR / API_DOMAIN / REHEARSAL / AI_SELFCHECK_SKIP 显式写在命令串里:远端 shell 的
+# 环境是全新的,本机环境变量(除 ssh 配置转发的少数几个)不会自己过去。
+if ssh "$HOST" "cd '$REMOTE_DIR' && REMOTE_DIR='$REMOTE_DIR' API_DOMAIN='$API_DOMAIN' REHEARSAL=0 AI_SELFCHECK_SKIP='$AI_SELFCHECK_SKIP' bash -c \"\$(cat)\"" <<'REMOTE'
 # ===== 服务器段 开始
 set -euo pipefail
 cd "$REMOTE_DIR"
@@ -265,6 +277,23 @@ step "新镜像里跑 content_hash 金样本自检"
 if ! docker compose run --rm --no-deps -T api \
     bash -c 'set -euo pipefail; set -a; . ./.env; set +a; python -m app.hash_selfcheck'; then
   die "自检未通过,不上线(容器仍在跑旧镜像)。先看是 .env 读不到还是 hash 不符:前者按上一步「容器内预检」排查,后者按 docs §5「content_hash 自检」分清是 tzdata 换版还是 hash 公式被改"
+fi
+
+# AI 路由鉴权自检(2026-12-20):2026-12-19 事故——服务器 .env 的 z.ai key 是旧的(401),
+# 合盘解读 / 每日运势 / 问事全部 503,三天没人发现:上面的自检只验排盘(不走 AI)与
+# .env 可读,后面的 health 不碰供应商,key 坏了要等第一个真实请求才暴露。这里用
+# **新镜像 + 服务器 .env** 对每一路文本 AI(默认路由 + AI_ROUTE_N)各发一个
+# max_tokens=8 的最小请求,任何一路不被供应商接受就不上线(app/ai_selfcheck.py)。
+# 演练模式没有真 key,跳过;供应商侧临时故障须显式 AI_SELFCHECK_SKIP=1(留提示;该变量由
+# 本机脚本归一后经 ssh 命令串带过来,见脚本上方)。
+step "新镜像里跑 AI 路由鉴权自检(每家 AI 一个最小请求)"
+if [[ "${REHEARSAL:-0}" == 1 ]]; then
+  echo "演练模式:.env 无真实 key,跳过 AI 路由鉴权自检(正式发版必跑)"
+elif [[ "${AI_SELFCHECK_SKIP:-0}" == 1 ]]; then
+  echo "提示:AI_SELFCHECK_SKIP=1 —— 已跳过 AI 路由鉴权自检(仅限确认是供应商侧临时故障时使用;上线后请手动发一个真实解读请求核对)"
+elif ! docker compose run --rm --no-deps -T api \
+    bash -c 'set -euo pipefail; set -a; . ./.env; set +a; python -m app.ai_selfcheck'; then
+  die "AI 鉴权自检未通过,不上线(容器仍在跑旧镜像)。看上方逐路结果:[401/403] key 无效或未授权——对照本地 backend/.env 的同名变量,把有效 key 同步到服务器 .env;[404/400] 模型名或接口地址配错;[3xx] 接口地址被重定向,核对 *_BASE_URL;[429/402] 限流或余额不足;[超时/网络] 服务器出网不通。确认是供应商侧临时故障、必须先上线时,可 AI_SELFCHECK_SKIP=1 重跑"
 fi
 
 # --force-recreate:.env 是文件挂载,compose 只看路径不看内容——改了 .env 而代码没变

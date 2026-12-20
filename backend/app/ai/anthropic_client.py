@@ -102,16 +102,19 @@ class AnthropicClient:
                 raise AIProviderError(
                     f"Anthropic API 限流({type(e).__name__}): HTTP {status_code}",
                     reason="rate_limit",
+                    provider_status=status_code,
                 ) from e
             if status_code == 401:
                 raise AIProviderError(
                     "Anthropic API key 无效或未授权(HTTP 401),"
                     "请检查 ANTHROPIC_API_KEY 配置",
                     reason="auth",
+                    provider_status=status_code,
                 ) from e
             raise AIProviderError(
                 f"Anthropic API HTTP {status_code}({type(e).__name__})",
                 reason="http_error",
+                provider_status=status_code,
             ) from e
         except httpx.RequestError as e:
             raise AIProviderError(
@@ -119,12 +122,18 @@ class AnthropicClient:
                 reason="network",
             ) from e
 
+        # 以下都是 HTTP 2xx 之后的形状 / 截断判定(非 2xx 一律在上面的 HTTPStatusError
+        # 分支:raise_for_status 对 1xx / 3xx / 4xx / 5xx 都抛,重定向 httpx 也不跟随)。
+        # 这里也带 provider_status(2026-12-20,恒为 2xx):部署自检(app/ai_selfcheck.py)
+        # 据此把「通过 = reason 属于回复不完整 且 状态码是 2xx」写成显式条件,不依赖
+        # client 的分支顺序。
         try:
             payload = resp.json()
         except ValueError as e:
             raise AIProviderError(
                 f"Anthropic 返回非 JSON 响应({type(e).__name__}): {e}",
                 reason="bad_response",
+                provider_status=resp.status_code,
             ) from e
 
         if not isinstance(payload, dict):
@@ -132,6 +141,7 @@ class AnthropicClient:
                 "Anthropic 返回 JSON 顶层不是 object"
                 f"(type={type(payload).__name__})",
                 reason="bad_response",
+                provider_status=resp.status_code,
             )
 
         content = payload.get("content")
@@ -139,6 +149,7 @@ class AnthropicClient:
             raise AIProviderError(
                 "Anthropic 返回空 content(无文本块)",
                 reason="bad_response",
+                provider_status=resp.status_code,
             )
 
         # 截断显式报错(2026-09-27):stop_reason=max_tokens 时文本必然不完整,
@@ -150,6 +161,7 @@ class AnthropicClient:
                 "Anthropic 输出被 max_tokens 截断(stop_reason=max_tokens,"
                 f"文本不完整,model={self._model})",
                 reason="truncated",
+                provider_status=resp.status_code,
             )
 
         for block in content:
@@ -163,4 +175,5 @@ class AnthropicClient:
             "Anthropic 返回 content 无 text 字段"
             f"(first_type={first_type})",
             reason="bad_response",
+            provider_status=resp.status_code,
         )
