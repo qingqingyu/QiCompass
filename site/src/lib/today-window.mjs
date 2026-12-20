@@ -9,20 +9,48 @@
 // 本文件只做「取哪一条」与打包校验,不做任何历法计算——数据全部来自构建期的
 // calendar.json(tools/export_site_calendar.py,lunar_python + setSect(1))。
 //
-// 窗口形态:条目逐日连续,所以不存每条的日期——只存首日 key 与载荷数组,
-// 下标 = 访客日期 − 首日 的天数差(纯日期算术)。构建期校验连续性,坏了就炸。
+// 窗口形态:条目逐日连续,所以不存每条的日期——只存首日 key、条数、构建日与载荷数组
+// ({ s, n, b, d }),下标 = 访客日期 − 首日 的天数差(纯日期算术)。构建期校验连续性,坏了就炸。
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 东八区偏移(中国无夏令时,固定 +8)。 */
-export const CN_OFFSET_MS = 8 * 60 * 60 * 1000;
+const CN_OFFSET_MS = 8 * 60 * 60 * 1000;
 
-/** "YYYY-MM-DD" → 当天 00:00Z 的 Unix 毫秒(非法 → NaN)。 */
+/**
+ * 首页今日条条目的字段顺序——唯一事实源:calendar.ts 的 stripEntry 按它把某天的文案
+ * 排成数组(下标即字段),scripts/today-refresh.mjs 按它把数组写回 data-today="<字段名>" 节点。
+ * 两头都只认名字不认下标,所以不存在「数组下标对齐」的契约;改名 / 增删字段只改这里,
+ * 再同步模板里的 data-today 钩子名(site/tests/today-window.test.mjs 锁)。
+ * zh-hant 腿的 jqEn 位是空串(模板不挂该节点)。
+ * @type {readonly ["date", "y", "m", "d", "lunar", "jq", "jqEn", "nj", "nd"]}
+ */
+export const STRIP_FIELDS = Object.freeze([
+  "date", // 日期文案
+  "y", // 年柱
+  "m", // 月柱
+  "d", // 日柱
+  "lunar", // 农历文案
+  "jq", // 节气(中文)
+  "jqEn", // 节气英文(zh-hant 腿为空串)
+  "nj", // 下一节气(中文;英文腿也只显示中文名)
+  "nd", // 下一节气日期文案
+]);
+
+/**
+ * "YYYY-MM-DD" → 当天 00:00Z 的 Unix 毫秒(非法 → NaN)。
+ * @param {string} key
+ * @returns {number}
+ */
 function utcDayMs(key) {
   return Date.parse(`${key}T00:00:00Z`);
 }
 
-/** 当天 00:00Z 的 Unix 毫秒 → "YYYY-MM-DD"。 */
+/**
+ * 当天 00:00Z 的 Unix 毫秒 → "YYYY-MM-DD"。
+ * @param {number} ms
+ * @returns {string}
+ */
 function utcDayKey(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
@@ -50,8 +78,9 @@ export function buildTodayWindow({ dates, entries, buildDay }) {
   if (!Array.isArray(entries) || entries.length === 0) {
     throw new Error("today-window: 窗口为空");
   }
-  if (dates.length !== entries.length) {
-    throw new Error(`today-window: 日期数 ${dates.length} ≠ 条目数 ${entries.length}`);
+  if (!Array.isArray(dates) || dates.length !== entries.length) {
+    const got = Array.isArray(dates) ? `${dates.length}` : `非数组(${typeof dates})`;
+    throw new Error(`today-window: 日期数 ${got} ≠ 条目数 ${entries.length}`);
   }
   let prev = utcDayMs(dates[0]);
   if (Number.isNaN(prev)) throw new Error(`today-window: 首日非法 ${dates[0]}`);
@@ -62,8 +91,12 @@ export function buildTodayWindow({ dates, entries, buildDay }) {
     }
     prev = cur;
   }
-  if (dayIndex(dates[0], buildDay) < 0 || dayIndex(dates[0], buildDay) >= entries.length) {
-    throw new Error(`today-window: 构建日 ${buildDay} 不在窗口内`);
+  // NaN 安全:构建日是非法日期串时两个比较都是 false,写成 a < 0 || a >= n 会被放行
+  const buildIdx = dayIndex(dates[0], buildDay);
+  if (!(buildIdx >= 0 && buildIdx < entries.length)) {
+    throw new Error(
+      `today-window: 构建日 ${buildDay} 不在窗口内(${dates[0]}…${dates[dates.length - 1]})`,
+    );
   }
   return { s: dates[0], n: entries.length, b: buildDay, d: entries };
 }
@@ -109,22 +142,41 @@ export function serializeForInlineJson(value) {
 }
 
 /**
- * 访客「今天」(东八区)对应的窗口条目;窗口缺失 / 形状不对 / 日期不在窗口内 → null,
- * 调用方保留构建日渲染。不在窗口内时经 warn 留痕(默认 console.warn;测试注入)。
+ * 访客「今天」(东八区)对应的窗口条目。窗口缺失 / 形状不对 / 访客日期不在窗口内
+ * 一律 → null,调用方保留构建日渲染;每一种降级都经 warn 留痕(默认 console.warn;
+ * 测试注入),不静默用回落值掩盖坏数据。诊断文案用英文:本函数会打进客户端脚本,
+ * 中文字面量会被 build_site_fonts / check_site_glyphs 当成页面用字收进字体。
  * @template T
  * @param {{ s?: string, n?: number, b?: string, d?: readonly (readonly T[])[] } | null | undefined} win 内联窗口
  * @param {number} [nowMs]
  * @param {{ warn?: (message: string) => void }} [deps]
- * @returns {{ key: string, entry: readonly T[], isBuildDay: boolean } | null}
+ * @returns {{ key: string, entry: readonly T[] } | null}
  */
 export function pickToday(win, nowMs = Date.now(), { warn = (m) => console.warn(m) } = {}) {
-  if (!win || typeof win.s !== "string" || !Array.isArray(win.d) || win.d.length === 0) return null;
+  const buildDay = win && typeof win.b === "string" ? win.b : "unknown";
+  /** @param {string} reason @returns {null} */
+  const keep = (reason) => {
+    warn(`[today] ${reason}; keeping the build-day (${buildDay}) render`);
+    return null;
+  };
+  if (win === null || win === undefined) return keep("inline window is missing");
+  if (typeof win !== "object") {
+    return keep(`inline window is malformed (expected an object, got ${typeof win})`);
+  }
+  const { s, n, d } = win;
+  if (typeof s !== "string" || !Array.isArray(d) || d.length === 0 || n !== d.length) {
+    return keep("inline window is malformed (s / n / d)");
+  }
+  const startMs = utcDayMs(s);
+  if (Number.isNaN(startMs)) return keep(`inline window start "${s}" is not a date`);
   const key = todayKeyUTC8(nowMs);
-  const idx = dayIndex(win.s, key);
-  if (!(idx >= 0 && idx < win.d.length)) {
-    const last = utcDayKey(utcDayMs(win.s) + (win.d.length - 1) * DAY_MS);
-    warn(`[today] 访客日期 ${key} 不在窗口内(${win.s}…${last}),保留构建日 ${win.b} 的渲染`);
+  const idx = Math.round((utcDayMs(key) - startMs) / DAY_MS);
+  if (!(idx >= 0 && idx < d.length)) {
+    const last = utcDayKey(startMs + (d.length - 1) * DAY_MS);
+    warn(`[today] visitor date ${key} is outside the inline window (${s}…${last}); keeping the build-day (${buildDay}) render`);
     return null;
   }
-  return { key, entry: win.d[idx], isBuildDay: key === win.b };
+  const entry = d[idx];
+  if (!Array.isArray(entry)) return keep(`inline window entry for ${key} is malformed`);
+  return { key, entry };
 }

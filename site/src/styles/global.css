@@ -643,7 +643,7 @@ a.lib-item { text-decoration: none; }
 .stars .entry .zh { color: var(--ink-muted); font-size: 14px; min-width: 3.2em; }
 @media (max-width: 760px) { .stars { grid-template-columns: 1fr; gap: 32px; } .stars ul { columns: 1; } }
 
-/* 60 甲子矩阵:纯参照数据(非链接;today 标记 = 构建日日柱) */
+/* 60 甲子矩阵:纯参照数据(非链接;today 标记 = 访客东八区当天的日柱,构建期先按 calendar.json 的 buildDay 标,浏览器端由 scripts/today-refresh.mjs 改写) */
 .jiazi { display: grid; grid-template-columns: repeat(10, 1fr); border-top: 1px solid var(--hairline); border-left: 1px solid var(--hairline); }
 .jiazi .cell { border-right: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 12px 10px 10px; position: relative; min-height: 112px; display: flex; flex-direction: column; transition: background .3s, opacity .4s, filter .4s; }
 .jiazi .cell:hover { background: var(--paper-raised); }

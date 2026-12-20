@@ -4,7 +4,7 @@
 // 一期形态:day-pillar/* 未上线 → 纯参照数据非链接 div(不加灰显:
 // 纳音表 + today 标记是页面的活数据,不是待上线入口)。
 // today 标记 = 构建日的日柱干支(设计稿按 href 后缀匹配,这里按干支直接对);
-// 浏览器端按访客的东八区当天从内联窗口重取(2026-12-20,scripts/today-refresh.ts),
+// 浏览器端按访客的东八区当天从内联窗口重取(2026-12-20,scripts/today-refresh.mjs),
 // 无 JS / 日期不在窗口内则停在构建日。
 import { jiazi, todayEntry, todayGridWindow } from "../data/calendar";
 import { type Lang } from "../data/site";
@@ -43,6 +43,6 @@ const num = (i: number) => String(i).padStart(2, "0");
 </div>
 
 <script>
-  import { refreshTodayGrid } from "../scripts/today-refresh";
+  import { refreshTodayGrid } from "../scripts/today-refresh.mjs";
   refreshTodayGrid();
 </script>

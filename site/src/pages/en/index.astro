@@ -6,7 +6,7 @@
 // 今日条数据 build 期生成(calendar.json,lunar_python + setSect(1)),
 // 本页只做展示格式化,浏览器不算历法。构建期按 calendar.json 的 buildDay 渲染
 // (无 JS 回落);浏览器按访客的东八区当天从内联的 400 天窗口重取
-// (2026-12-20,scripts/today-refresh.ts)。
+// (2026-12-20,scripts/today-refresh.mjs)。
 import Base from "../../layouts/Base.astro";
 import Kicker from "../../components/Kicker.astro";
 import Numeral from "../../components/Numeral.astro";
@@ -16,14 +16,14 @@ import ShichenDial from "../../components/ShichenDial.astro";
 import WuxingCycle from "../../components/WuxingCycle.astro";
 import { numerals } from "../../data/numerals.mjs";
 import DayMasterGrid from "../../components/DayMasterGrid.astro";
-import { todayEntry, shortDateEn, stripDateEn, stripLunarEn, todayStripWindowEn } from "../../data/calendar";
+import { todayEntry, stripRowEn, todayStripWindowEn } from "../../data/calendar";
 import { serializeForInlineJson } from "../../lib/today-window.mjs";
 import { SITE, ogPath, type Lang } from "../../data/site";
 import { FAQ_SECTION_ID, assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
 
 const lang: Lang = "en";
 const today = todayEntry();
-const todayDate = stripDateEn(today.date);
+const row = stripRowEn(today);
 const stripJson = serializeForInlineJson(todayStripWindowEn());
 
 const faq = [
@@ -129,22 +129,23 @@ const guides = [
   </section>
 
   <!-- 2. TODAY STRIP(一期无 day-pillar 链接)。构建期按 calendar.json 的 buildDay
-       渲染 = 无 JS 回落;data-today-* 节点由 scripts/today-refresh.ts 按访客的东八区
-       当天从下方内联窗口重取(2026-12-20),字段顺序与 calendar.ts todayStripWindowEn 一致 -->
+       渲染 = 无 JS 回落,文案取自 calendar.ts 的 stripRowEn(与内联窗口同源,逐字相同);
+       data-today="<字段名>" 节点由 scripts/today-refresh.mjs 按访客的东八区当天从下方
+       内联窗口重取(2026-12-20),字段名即 calendar.ts todayStripWindowEn 的条目字段 -->
   <section class="today" aria-label="Chinese calendar today" data-today-scope="strip">
     <script type="application/json" data-today-window="strip" set:html={stripJson} />
     <div class="wrap">
-      <div><span class="kicker">Today</span><div class="num" style="font-size:15px;margin-top:4px" data-today="date">{todayDate}</div></div>
+      <div><span class="kicker">Today</span><div class="num" style="font-size:15px;margin-top:4px" data-today="date">{row.date}</div></div>
       <div class="today-gz">
-        <span class="p"><span data-today="y">{today.y}</span><small>Year</small></span>
-        <span class="p"><span data-today="m">{today.m}</span><small>Month</small></span>
-        <span class="p"><span data-today="d">{today.d}</span><small>Day</small></span>
-        <span class="caption">Lunar <span data-today="lunar">{stripLunarEn(today)}</span> · Solar term <span class="zh" data-today="jq">{today.jieqi}</span> <span data-today="jqEn">{today.jieqiEn}</span> → <span class="zh" data-today="nj">{today.nextJieqi}</span> <span data-today="nd">{shortDateEn(today.nextDate)}</span></span>
+        <span class="p"><span data-today="y">{row.y}</span><small>Year</small></span>
+        <span class="p"><span data-today="m">{row.m}</span><small>Month</small></span>
+        <span class="p"><span data-today="d">{row.d}</span><small>Day</small></span>
+        <span class="caption">Lunar <span data-today="lunar">{row.lunar}</span> · Solar term <span class="zh" data-today="jq">{row.jq}</span> <span data-today="jqEn">{row.jqEn}</span> → <span class="zh" data-today="nj">{row.nj}</span> <span data-today="nd">{row.nd}</span></span>
       </div>
     </div>
   </section>
   <script>
-    import { refreshTodayStrip } from "../../scripts/today-refresh";
+    import { refreshTodayStrip } from "../../scripts/today-refresh.mjs";
     refreshTodayStrip();
   </script>
 
