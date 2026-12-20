@@ -17,8 +17,11 @@ from app.errors import AIProviderError
 
 
 class _FakeResponse:
+    # status_code 固定 200:client 拿到响应后的形状 / 截断报错会读它带 provider_status
+    # (2026-12-20)。假响应的 raise_for_status 是空操作,3xx 的真实路径另用 httpx.Response 测
     def __init__(self, payload):
         self._payload = payload
+        self.status_code = 200
 
     def raise_for_status(self) -> None:
         return None
@@ -113,6 +116,7 @@ async def test_openai_client_strips_trailing_slash_from_base_url(monkeypatch):
     ([], "JSON 顶层不是 object"),
     ({}, "空 choices"),
     ({"choices": []}, "空 choices"),
+    ({"choices": ["x"]}, r"choices\[0\] 不是 object"),  # match 是正则:方括号要转义
     ({"choices": [{}]}, "message 不是 object"),  # message 默认 None
     ({"choices": [{"message": {}}]}, "message.content 为空"),
     (_completed("   "), "message.content 为空"),
@@ -128,8 +132,10 @@ async def test_openai_client_rejects_non_success_payload(monkeypatch, payload, m
         monkeypatch,
         lambda url, **kwargs: _FakeResponse(payload),
     )
-    with pytest.raises(AIProviderError, match=match):
+    with pytest.raises(AIProviderError, match=match) as exc_info:
         await OpenAIClient(api_key="test-key").interpret("prompt")
+    # 拿到响应后的每个报错都带状态码(2026-12-20;部署自检要求「回复不完整」同时是 2xx 才通过)
+    assert exc_info.value.provider_status == 200
 
 
 async def test_openai_client_length_truncation_is_explicit_error(monkeypatch):
@@ -151,8 +157,9 @@ async def test_openai_client_length_truncation_is_explicit_error(monkeypatch):
             }],
         }),
     )
-    with pytest.raises(AIProviderError, match="max_tokens 截断"):
+    with pytest.raises(AIProviderError, match="max_tokens 截断") as exc_info:
         await OpenAIClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.provider_status == 200  # 截断发生在 HTTP 200 之后,状态码照带
 
 
 async def test_openai_client_rejects_non_json(monkeypatch):
@@ -160,16 +167,17 @@ async def test_openai_client_rejects_non_json(monkeypatch):
         monkeypatch,
         lambda url, **kwargs: _FakeResponse(ValueError("bad json")),
     )
-    with pytest.raises(AIProviderError, match="非 JSON"):
+    with pytest.raises(AIProviderError, match="非 JSON") as exc_info:
         await OpenAIClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.provider_status == 200
 
 
-@pytest.mark.parametrize("status,match", [
-    (401, "OPENAI_API_KEY"),
-    (429, "限流"),
-    (500, "HTTP 500"),
+@pytest.mark.parametrize("status,reason,match", [
+    (401, "auth", "OPENAI_API_KEY"),
+    (429, "rate_limit", "限流"),
+    (500, "http_error", "HTTP 500"),
 ])
-async def test_openai_client_maps_http_errors(monkeypatch, status, match):
+async def test_openai_client_maps_http_errors(monkeypatch, status, reason, match):
     request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
     response = httpx.Response(status, request=request)
 
@@ -177,8 +185,48 @@ async def test_openai_client_maps_http_errors(monkeypatch, status, match):
         raise httpx.HTTPStatusError("upstream", request=request, response=response)
 
     _install_fake_async_client(monkeypatch, handler)
-    with pytest.raises(AIProviderError, match=match):
+    with pytest.raises(AIProviderError, match=match) as exc_info:
         await OpenAIClient(api_key="test-key").interpret("prompt")
+    # 2026-12-20:另带供应商状态码 provider_status(供部署自检给人话提示);
+    # 对客户端的 http_status 仍是 503,对外契约不变
+    assert exc_info.value.reason == reason
+    assert exc_info.value.provider_status == status
+    assert exc_info.value.http_status == 503
+
+
+async def test_openai_client_truncation_on_2xx_carries_status(monkeypatch):
+    """8 个 token 的探针被截断(reasoning 模型先吐思维链同理):HTTP 200 之后的 truncated
+    也带 provider_status(2026-12-20)——部署自检要求「回复不完整」同时是 2xx 才通过。"""
+    def handler(*args, **kwargs):
+        return _FakeResponse({"choices": [{"index": 0, "message": {"role": "assistant",
+                                          "content": "半截"}, "finish_reason": "length"}]})
+
+    _install_fake_async_client(monkeypatch, handler)
+    with pytest.raises(AIProviderError) as exc_info:
+        await OpenAIClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.reason == "truncated"
+    assert exc_info.value.provider_status == 200
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+async def test_openai_client_unfollowed_redirect_is_http_error_with_status(monkeypatch, status):
+    """httpx 不跟随重定向,且它的 raise_for_status 对一切非 2xx(含 3xx)都抛
+    HTTPStatusError:重定向走 HTTP 层分支,reason=http_error、provider_status=3xx——
+    部署自检据此判「接口地址被重定向」不过(base_url 误写 http:// 就是这样)。这里用真
+    httpx.Response 走 client 自己的 raise_for_status;_FakeResponse 的 raise_for_status
+    是空操作,测不到这条真实路径。"""
+    request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    redirect = httpx.Response(status, request=request,
+                              headers={"location": "https://example.invalid/"})
+
+    def handler(*args, **kwargs):
+        return redirect
+
+    _install_fake_async_client(monkeypatch, handler)
+    with pytest.raises(AIProviderError) as exc_info:
+        await OpenAIClient(api_key="test-key").interpret("prompt")
+    assert exc_info.value.reason == "http_error"
+    assert exc_info.value.provider_status == status
 
 
 async def test_openai_client_maps_timeout_and_preserves_cause(monkeypatch):

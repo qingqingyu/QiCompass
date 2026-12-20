@@ -106,16 +106,19 @@ class OpenAIClient:
                 raise AIProviderError(
                     f"OpenAI API 限流({type(e).__name__}): HTTP {status_code}",
                     reason="rate_limit",
+                    provider_status=status_code,
                 ) from e
             if status_code == 401:
                 raise AIProviderError(
                     "OpenAI API key 无效或未授权(HTTP 401),"
                     "请检查 OPENAI_API_KEY 配置",
                     reason="auth",
+                    provider_status=status_code,
                 ) from e
             raise AIProviderError(
                 f"OpenAI API HTTP {status_code}({type(e).__name__})",
                 reason="http_error",
+                provider_status=status_code,
             ) from e
         except httpx.RequestError as e:
             raise AIProviderError(
@@ -123,12 +126,18 @@ class OpenAIClient:
                 reason="network",
             ) from e
 
+        # 以下都是 HTTP 2xx 之后的形状 / 截断判定(非 2xx 一律在上面的 HTTPStatusError
+        # 分支:raise_for_status 对 1xx / 3xx / 4xx / 5xx 都抛,重定向 httpx 也不跟随)。
+        # 这里也带 provider_status(2026-12-20,恒为 2xx):部署自检(app/ai_selfcheck.py)
+        # 据此把「通过 = reason 属于回复不完整 且 状态码是 2xx」写成显式条件,不依赖
+        # client 的分支顺序。
         try:
             payload = resp.json()
         except ValueError as e:
             raise AIProviderError(
                 f"OpenAI 返回非 JSON 响应({type(e).__name__}): {e}",
                 reason="bad_response",
+                provider_status=resp.status_code,
             ) from e
 
         if not isinstance(payload, dict):
@@ -136,6 +145,7 @@ class OpenAIClient:
                 "OpenAI 返回 JSON 顶层不是 object"
                 f"(type={type(payload).__name__})",
                 reason="bad_response",
+                provider_status=resp.status_code,
             )
 
         choices = payload.get("choices")
@@ -143,6 +153,7 @@ class OpenAIClient:
             raise AIProviderError(
                 "OpenAI 返回空 choices(无 message)",
                 reason="bad_response",
+                provider_status=resp.status_code,
             )
 
         first = choices[0]
@@ -150,6 +161,7 @@ class OpenAIClient:
             raise AIProviderError(
                 f"OpenAI choices[0] 不是 object(type={type(first).__name__})",
                 reason="bad_response",
+                provider_status=resp.status_code,
             )
 
         # content_filter 优先抛错(类比 Responses API 的 refusal 处理):
@@ -159,6 +171,7 @@ class OpenAIClient:
             raise AIProviderError(
                 "OpenAI 拒绝生成解读(content_filter)",
                 reason="content_filter",
+                provider_status=resp.status_code,
             )
         # 截断显式报错(2026-09-27):finish_reason=length 时文本必然不完整,
         # v1 模块契约是完整 JSON,半截 JSON 一旦入缓存会被 iOS 当散文渲染
@@ -168,6 +181,7 @@ class OpenAIClient:
                 f"OpenAI 输出被 max_tokens 截断(finish_reason=length,"
                 f"文本不完整,model={self._model})",
                 reason="truncated",
+                provider_status=resp.status_code,
             )
 
         message = first.get("message")
@@ -175,6 +189,7 @@ class OpenAIClient:
             raise AIProviderError(
                 f"OpenAI message 不是 object(type={type(message).__name__})",
                 reason="bad_response",
+                provider_status=resp.status_code,
             )
 
         content = message.get("content")
@@ -185,4 +200,5 @@ class OpenAIClient:
             "OpenAI 返回 message.content 为空"
             f"(finish_reason={finish_reason!r}, type={type(content).__name__})",
             reason="bad_response",
+            provider_status=resp.status_code,
         )
