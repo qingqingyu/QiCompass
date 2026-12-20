@@ -171,9 +171,13 @@ private struct GeneratingDots: View {
                         .opacity(breathing ? Self.dotsBreathing[idx] : Self.dotsStatic[idx])
                 }
             }
-            Text("推演中…")
+            // 2026-12-20:带时长预期(用户拍板「让用户知道大概需要多少分钟」)——
+            // 这一步走 z.ai GLM 且保留 thinking,实测 1.6–4.9 分钟,光「推演中…」
+            // 会让用户以为卡死;分钟数的依据见 L10n.Compatibility.interpretGenerating
+            Text(L10n.Compatibility.interpretGenerating)
                 .font(BaziFont.caption(size: 11))
                 .tracking(1)
+                .multilineTextAlignment(.center)
                 .foregroundStyle(BaziTheme.inkMuted)
         }
         .frame(maxWidth: .infinity)
@@ -185,7 +189,7 @@ private struct GeneratingDots: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(String(localized: "推演中…"))
+        .accessibilityLabel(L10n.Compatibility.interpretGenerating)
     }
 }
 

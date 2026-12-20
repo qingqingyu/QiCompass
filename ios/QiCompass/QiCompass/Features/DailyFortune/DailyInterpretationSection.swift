@@ -9,7 +9,8 @@ import SwiftUI
 /// 子状态独立(决策 §3.1;2026-09-07 起主路径 = 进入页面自动生成):
 /// - .idle → 仅离线兜底/达限可达:离线且有次数 → CTA 手动入口;
 ///   次数耗尽 → 达限卡(自动触发前 VM 会查次数,不发起空调用)
-/// - .fetching → 静默推演指示(ProgressView + 「推演中…」,无按钮)
+/// - .fetching → 静默推演指示(ProgressView + 「推演中 · 约需 3 分钟」,无按钮;
+///   2026-12-20 起带时长预期,见 L10n.DailyFortune.interpretLoadingETA)
 /// - .okFree(text, cached) → v4 JSON 解析成功 → 结构化洞察;解析失败 →
 ///   与 .failed 同款引擎模板降级(错误显式传播:不静默当散文渲染 JSON 裸奔,
 ///   原始文本进日志 + accessibilityValue)
@@ -58,12 +59,15 @@ struct DailyInterpretationSection: View {
                 }
             case .fetching:
                 // 自动生成(2026-09-07):推演中不再渲染 CTA 按钮,
-                // 静默指示即可——按钮暗示「还要点一下」,与免点击语义相悖
+                // 静默指示即可——按钮暗示「还要点一下」,与免点击语义相悖。
+                // 2026-12-20:文字带时长预期(用户拍板「让用户知道大概需要多少分钟」;
+                // 这一步走 z.ai GLM 且保留 thinking,实测 1.1–3.2 分钟),依据见
+                // L10n.DailyFortune.interpretLoadingETA
                 HStack(spacing: 10) {
                     ProgressView()
                         .controlSize(.small)
                         .tint(BaziTheme.inkMuted)
-                    Text(L10n.DailyFortune.interpretLoading)
+                    Text(L10n.DailyFortune.interpretLoadingETA)
                         .font(BaziFont.caption(size: 12))
                         .tracking(2)
                         .foregroundStyle(BaziTheme.inkMuted)

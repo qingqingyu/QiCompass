@@ -599,8 +599,17 @@ enum L10n {
         /// CTA 说明文字(zh="点击生成今日流日解读(约 50-80 字)")
         static let interpretCTA = String(localized: "dailyfortune.interpret.cta")
 
-        /// 加载中文字(zh="推演中…", en="Divining…")
+        /// 加载中文字(zh="推演中…", en="Divining…")。现役唯一调用点 = 离线兜底手动 CTA
+        /// 按钮(interpretationCTABlock)的 loadingTitle——该按钮 isLoading 恒 false,
+        /// 实际不上屏,键仍被引用故保留;推演态改用带时长的 interpretLoadingETA(2026-12-20)。
         static let interpretLoading = String(localized: "dailyfortune.interpret.loading")
+
+        /// 推演态文字 + 时长预期(2026-12-20,用户拍板「让用户知道大概需要多少分钟」):
+        /// z.ai GLM 保留 thinking,实测 7 次 66–191s;分钟数用户拍板定稿为 3
+        /// (最长 191s ≈ 3.2 分钟——合盘 / 问事是严格向上取整,这一处不是,勿自行改数)。
+        /// 改数字先看最新实测。
+        /// zh: "推演中 · 约需 3 分钟";en: "Divining… about 3 min"
+        static let interpretLoadingETA = String(localized: "dailyfortune.interpret.loadingETA")
 
         // -- VM 内错误 message(2026-09-24 二段:字面量收编,zh 值与旧字面量逐字相同)--
 
@@ -704,6 +713,11 @@ enum L10n {
         /// 作答在飞输入指示 a11y(VO 用户发送后的状态反馈)。zh: "正在作答";
         /// en: "Answering"
         static let askTypingA11y = String(localized: "dailyfortune.ask.typingA11y")
+
+        /// 作答在飞的时长预期(2026-12-20,用户拍板「让用户知道大概需要多少分钟」):
+        /// 打字气泡下的小字。实测 2 次 29–36s,向上取整写 1 分钟。
+        /// zh: "思考中 · 约需 1 分钟";en: "Thinking… about 1 min"
+        static let askThinkingETA = String(localized: "dailyfortune.ask.thinkingETA")
 
         // -- S多会话抽屉(2026-11-04,今日问事-多会话.html 定稿;消费方 DailyAskView/AskConversationStore)--
 
@@ -870,6 +884,12 @@ enum L10n {
         /// 区块 kicker(EN 全大写 latinCaps,同 dualTitle)。
         /// zh: "五行分布 · 干支各八字";en: "ELEMENT BALANCE · EIGHT CHARACTERS EACH"
         static let balanceTitle = String(localized: "hepan.balance.title")
+
+        /// 合盘解读推演态文字 + 时长预期(2026-12-20,用户拍板「让用户知道大概需要
+        /// 多少分钟」):z.ai GLM 保留 thinking,实测 6 次 97–295s(免费 / 付费合计),
+        /// 按最长值向上取整写 5 分钟。改数字先看最新实测。
+        /// zh: "推演中 · 约需 5 分钟";en: "Pairing… about 5 min"
+        static let interpretGenerating = String(localized: "hepan.interpret.generating")
 
         /// 首列表头。
         /// zh: "五行";en: "Element"

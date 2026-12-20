@@ -923,15 +923,25 @@ struct DailyAskChatView: View {
     /// VoiceOver 显式自报「正在作答」——纯装饰三点不标注则 VO 用户
     /// 发送后到回复出现前无任何状态反馈(页内其余元素均有 a11y 标签)。
     private var typingBubble: some View {
-        HStack {
-            AskTypingDots()
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L10n.DailyFortune.askTypingA11y)
-                .background(Self.aiBubbleShape.fill(BaziTheme.cardSurface))
-                .overlay(Self.aiBubbleShape.stroke(BaziTheme.hairline, lineWidth: 0.5))
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                AskTypingDots()
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.DailyFortune.askTypingA11y)
+                    .background(Self.aiBubbleShape.fill(BaziTheme.cardSurface))
+                    .overlay(Self.aiBubbleShape.stroke(BaziTheme.hairline, lineWidth: 0.5))
+                Spacer(minLength: 0)
+            }
+            // 2026-12-20:时长预期小字(用户拍板「让用户知道大概需要多少分钟」;这一步
+            // 走 z.ai GLM 且保留 thinking,实测 29–36s),依据见
+            // L10n.DailyFortune.askThinkingETA。纯文字、同 caption 语言,不加新元素
+            Text(L10n.DailyFortune.askThinkingETA)
+                .font(BaziFont.caption(size: 10.5))
+                .tracking(1)
+                .foregroundStyle(BaziTheme.inkMutedSecondary)
+                .padding(.leading, 2)
         }
     }
 
