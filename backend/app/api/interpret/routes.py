@@ -291,6 +291,9 @@ async def interpret(
 # source_language 分档:统一 ×1.5 是按中文估的,en 长章(M1/M2/M3/M5/M7)合法输出可到
 # 12k-16k 字符,会被误伤 422 → en→中翻译永久不可用。
 # 上限目的只是拦「非本模块解读文本 / 滥用翻译端点当通用翻译器」,系数取宽侧。
+# 按文本输出预算 AI_MAX_OUTPUT_TOKENS(16384)折算,**有意不跟** z.ai 侧的
+# ANTHROPIC_MAX_OUTPUT_TOKENS(65536,2026-12-20):那一段多出来的是思维链预算,不是用户
+# 可见的正文;跟它走会把防滥用上限一并放宽到 zh 档 98,304 字符 / en 档 262,144 字符。
 _SOURCE_INTERPRETATION_CHAR_LIMITS: Final[dict[str, int]] = {
     "zh": int(AI_MAX_OUTPUT_TOKENS * 1.5),
     "zh-hant": int(AI_MAX_OUTPUT_TOKENS * 1.5),

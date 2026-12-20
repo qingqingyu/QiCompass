@@ -1,8 +1,10 @@
 # QiCompass 反代入口(S2,2026-11-18;docs/后端部署设计决策.md §2.2)
 #
-# - response_header_timeout 360s:上游 LLM 150s / 生图 240s / iOS 资源超时
-#   300s(C3 硬约束)。Caddy v2 默认无上游超时,这里显式钉死防未来默认值
-#   变化把长模块掐断
+# - response_header_timeout 1260s:上游 LLM 960s(2026-12-20 保留 z.ai thinking 后实测
+#   97–295s,且 65536 输出额度用满最慢约 16 分钟;config.AI_TIMEOUT_SECONDS)/ 生图 240s /
+#   iOS 资源超时 1140s(C3 硬约束:本值须 ≥ iOS 资源超时,否则长请求在反代被掐成 502)。
+#   Caddy v2 默认无上游超时,这里显式钉死防未来默认值变化把长模块掐断;
+#   与 config / run.sh / compose / APIClient.swift 的联动由 tests/test_timeout_chain.py 锁
 # - 请求体上限 1MB:纯 JSON API 无上传业务
 # - 证书:Let's Encrypt 自动签发/续期;域名经 env API_DOMAIN 注入(compose
 #   默认 api.knowfate.app;域名 2026-11-20 拍板 knowfate.app,替换初选
@@ -19,7 +21,7 @@
 
 	reverse_proxy api:8000 {
 		transport http {
-			response_header_timeout 360s
+			response_header_timeout 1260s
 			dial_timeout 10s
 		}
 	}

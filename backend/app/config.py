@@ -60,16 +60,34 @@ if not OPENAI_BASE_URL:
     raise ValueError("OPENAI_BASE_URL must not be blank")
 
 # 两家统一调用参数;不自动重试/降级。
-# max_tokens=16384:v1 长章(m1/m2/m3/m5/m7)正文 3000-4000 token + JSON 开销,而 z.ai 中转下
-# glm-5.3 的 thinking 默认开启且推理 token 计入输出预算,8192 会大概率截断(截断由 client 层
-# stop_reason/finish_reason 显式报错,不静默)。cap≠目标:短模块输出由 prompt 篇幅约束。
-# api/interpret/routes.py 的 _SOURCE_INTERPRETATION_CHAR_LIMITS(×1.5/×4)与本值联动,改这里须同步改那里。
+# 文本输出预算(正文预算):v1 长章(m1/m2/m3/m5/m7)正文 3000-4000 token + JSON 开销
+# (cap≠目标:短模块输出由 prompt 篇幅约束;截断由 client 层 stop_reason/finish_reason 显式报错,
+# 不静默)。DeepSeek(openai 协议,不产思维链)直接用它;translate 的原文长度防滥用上限
+# (api/interpret/routes.py 的 _SOURCE_INTERPRETATION_CHAR_LIMITS,×1.5/×4)也按本值折算——
+# 改这里须同步改那里。Anthropic 协议一路(含 z.ai 中转)**不**直接用它:那一路思维链计入
+# max_tokens,上限另见下方 ANTHROPIC_MAX_OUTPUT_TOKENS。
 AI_MAX_OUTPUT_TOKENS = 16384
-# 长模块实际生成 40-90s;glm-5.3 延迟是 5.2 的 3-4 倍(M3 实测 142.5s 贴线),再上调须与
-# iOS APIClient 的 timeoutIntervalForRequest=180s 联动(改值要发版),暂不动,金丝雀期盯超时 503。
-# 两值有意不等:本值之外还有 entitlement 校验/缓存写/序列化,客户端同卡 150 会把后端已成功
-# 的生成变成客户端失败而次数已扣。客户端改值时同步此注释。
-AI_TIMEOUT_SECONDS = 150.0
+# z.ai 中转(glm-5.3)的输出上限,只作用于 AnthropicClient:思维链 thinking 默认开启且 reasoning
+# token 计入 max_tokens,16k 下模型常「想」到 3.5–4 万字把额度用光、正文只剩半句即被截断
+# (2026-12-20 实测 8 次:3 次 stop=max_tokens、答案仅 3 字;合盘免费解读线上 5 次只成 1 次)。
+# 用户拍板保留 thinking、大幅调大上限;z.ai 实测接受 65,536 / 98,304。
+# 本值是 AnthropicClient 这一路的通用默认(不只 z.ai):把别的模型接进这一路(如回官方
+# Anthropic)前先确认其输出上限 ≥ 本值,否则每次调用都被供应商 400 拒绝——部署自检
+# app/ai_selfcheck 的探针只带 max_tokens=8,查不出这种不匹配。
+ANTHROPIC_MAX_OUTPUT_TOKENS = 65536
+# 2026-12-20 用户拍板保留 thinking:实测耗时合盘 97–295s(含被 16k 上限截断的样本)、每日运势
+# 66–191s;而输出上限放到 65536 后,模型若真把额度用完,按实测速度(70–93 token/s)最慢要
+# ~936s——用户要求上限按最坏情况留足,故 150 → 960(16 分钟档)。**全链路联动,改一处须同步**:Caddy
+# response_header_timeout(须 ≥ iOS 资源超时)、iOS APIClient 的 timeoutIntervalForRequest /
+# ForResource(请求超时须 > 本值:本值之外还有 entitlement 校验/缓存写/序列化,客户端先断会把
+# 后端已成功的生成变成客户端失败而次数已扣)、run.sh 优雅停机宽限与 compose stop_grace_period
+# (发版时让在飞的 LLM 请求跑完)。数值一致性由 tests/test_timeout_chain.py 锁;iOS 侧改值要发版。
+AI_TIMEOUT_SECONDS = 960.0
+# 建连超时单独压短(2026-12-20 review):AI_TIMEOUT_SECONDS 是「供应商生成」的读超时预算;httpx
+# 的单值 timeout 会把 connect 也设成同一个数——上游不可达 / 丢包黑洞这类秒级就该失败的故障,
+# 不该陪生成预算一起空等 16 分钟(上调前是 150s)。两个文本 client 的 httpx.Timeout 都按
+# 「read / write / pool 用生成预算,connect 用本值」组装。
+AI_CONNECT_TIMEOUT_SECONDS = 10.0
 
 # resolve_temperature 对未登记模块的兜底(现役模块都在注册表里,兜底不应触发;
 # test_module_temperatures_covers_all_known_modules 锁全覆盖)

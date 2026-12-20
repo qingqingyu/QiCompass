@@ -53,7 +53,7 @@ OPENAI_API_KEY=...
 OPENAI_MODEL=gpt-5.5
 ```
 
-`AI_PROVIDER` 只接受 `anthropic` 或 `openai`,非法值会阻止应用启动。所选 provider 缺少 key 时,排盘与 health 等非 AI 路由仍可用,`POST /api/interpret` 明确返回 503;不会使用另一家的 key 自动 fallback。超时与输出上限以 `backend/app/config.py` 为准(当前 `AI_TIMEOUT_SECONDS = 150.0`、`AI_MAX_OUTPUT_TOKENS = 16384`);另可用 `AI_ROUTE_{N}_*` 把指定模块精确映射到另一路模型,未配置的模块走默认路由。
+`AI_PROVIDER` 只接受 `anthropic` 或 `openai`,非法值会阻止应用启动。所选 provider 缺少 key 时,排盘与 health 等非 AI 路由仍可用,`POST /api/interpret` 明确返回 503;不会使用另一家的 key 自动 fallback。超时与输出上限以 `backend/app/config.py` 为准(当前 `AI_TIMEOUT_SECONDS = 960.0`、`AI_MAX_OUTPUT_TOKENS = 16384`;Anthropic 协议这一路(z.ai 中转,思维链计入输出额度)另用 `ANTHROPIC_MAX_OUTPUT_TOKENS = 65536`,2026-12-20 起);另可用 `AI_ROUTE_{N}_*` 把指定模块精确映射到另一路模型,未配置的模块走默认路由。
 
 `GET /api/health` 返回当前 `ai_provider` / `ai_model` 并设置 `Cache-Control: no-store`。iOS 在读取本地 AI 缓存前先解析该身份;客户端与后端缓存都按 `provider + model` 隔离,部署切换后不会误用另一供应商或另一模型生成的内容。
 

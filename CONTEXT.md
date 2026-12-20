@@ -209,7 +209,7 @@ _Avoid_: cache reader / interpretation service / cache manager
 _Avoid_: lunar library / bazi lib
 
 **AIClient**:
-后端 provider-neutral AI 客户端抽象(经 AIClientRouter 按模块路由)。启动时按 `AI_PROVIDER=anthropic|openai` 单选,**不自动 fallback**。Anthropic 走 Messages API(默认 `claude-sonnet-4-6`),OpenAI 走 Responses API(默认 `gpt-5.5`),统一 150 秒超时 + 16384 输出 token 上限(`backend/app/config.py`,另有 `AI_ROUTE_{N}_*` 把指定模块精确映射到另一路模型)。
+后端 provider-neutral AI 客户端抽象(经 AIClientRouter 按模块路由)。启动时按 `AI_PROVIDER=anthropic|openai` 单选,**不自动 fallback**。Anthropic 走 Messages API(默认 `claude-sonnet-4-6`),OpenAI 走 Chat Completions API(默认 `gpt-5.5`),统一 960 秒超时 + 16384 输出 token 上限(Anthropic 协议路的输出上限另为 65536,含思维链预算,2026-12-20 起;`backend/app/config.py`,另有 `AI_ROUTE_{N}_*` 把指定模块精确映射到另一路模型)。
 _Avoid_: AI gateway / llm client
 
 **StoreKit 2**:

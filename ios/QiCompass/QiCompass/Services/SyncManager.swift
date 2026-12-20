@@ -83,8 +83,8 @@ final class SyncManager {
     /// 网络失败只记日志,队列里的留在下次 pull / push 前补报。
     ///
     /// 调用方(补时辰 / 改出生信息)不必等本方法返回:本机替换已在此前完成,这里的
-    /// 两次网络请求(单请求超时 180 秒)不该挡住「换盘成功」的反馈,用
-    /// `Task { await ... }` 放后台跑。
+    /// 两次网络请求(单请求超时见 `LiveAPIClient.init`,2026-12-20 起 1020 秒,此前 180 秒)
+    /// 不该挡住「换盘成功」的反馈,用 `Task { await ... }` 放后台跑。
     func reportReplacement(oldHash: String, newHash: String) async {
         do {
             // 入队时记下账号(TASK-40.2):已登录记当前账号,未登录记 nil

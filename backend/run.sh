@@ -77,10 +77,12 @@ fi
 # 端口下任意客户端可伪造转发头刷额度)。
 FORWARDED_ALLOW_IPS="${FORWARDED_ALLOW_IPS:-127.0.0.1}"
 # --timeout-graceful-shutdown(2026-11-18 S2):发版重启时让进行中的 LLM 请求
-# (≤150s)在宽限期内跑完再退,否则用户已扣次数的生成被砍断。默认 200s 给
-# 150s 上限留余量;Docker 形态配套 compose stop_grace_period 210s(>200,防
-# SIGKILL 抢在宽限期结束前),两者一起改勿单边调。
-GRACEFUL="${UVICORN_GRACEFUL_SHUTDOWN_SECONDS:-200}"
+# (≤ AI_TIMEOUT_SECONDS,2026-12-20 起 960s——保留 z.ai thinking 后实测 97–295s,
+# 65536 输出额度用满最慢约 16 分钟)
+# 在宽限期内跑完再退,否则用户已扣次数的生成被砍断。默认 980s 给 960s 上限留余量;
+# Docker 形态配套 compose stop_grace_period 990s(>980,防 SIGKILL 抢在宽限期结束前),
+# 两者一起改勿单边调(tests/test_timeout_chain.py 锁)。
+GRACEFUL="${UVICORN_GRACEFUL_SHUTDOWN_SECONDS:-980}"
 exec $UVICORN_BIN app.main:app \
     --host "$HOST" \
     --port 8000 \
