@@ -15,7 +15,7 @@
    - `JiaziGrid`:60 格,数据来自构建期导出(干支、拼音、纳音英文名,纳音取 `terms.json`);今日日柱标记见下
    - `LibrarySearch`:对静态链接做过滤(Library 普通条目隐藏,甲子格子淡出 + 模糊),显示命中数
 2. **首页 `/en/`**:区块顺序按规格 §4.1。**一期状态**:hero 表单换成「Notify me when the calculator opens」邮箱表单 + 「Browse the library」次按钮;App 区为邮箱表单
-3. **今日条 + 甲子矩阵今日标记**:数据由构建期脚本 `tools/export_site_calendar.py` 调后端引擎(`lunar_python`,必须 `setSect(1)`)生成未来 400 天的「日期 → 年月日干支、农历、节气」JSON;页面按 UTC+8 当天取值渲染。Cloudflare Pages 每天定时重建一次(Deploy Hook + cron,S08 配置)。**构建环境调不到引擎 → 构建失败**,不要静默隐藏
+3. **今日条 + 甲子矩阵今日标记**:数据由构建期脚本 `tools/export_site_calendar.py` 调后端引擎(`lunar_python`,必须 `setSect(1)`)生成未来 400 天的「日期 → 年月日干支、农历、节气」JSON;页面按 UTC+8 当天取值渲染。初稿设想靠 Cloudflare Pages 每天定时重建换日(S08 配置;直传部署后未做)——**2026-12-20 起改为页面内联 400 天窗口、浏览器按访客的东八区当天选条**,构建期仍按 `calendar.json` 的 `buildDay` 渲染作无 JS 回落(`site/src/lib/today-window.mjs`,见 `docs/官网-上线操作手册.md`「已知缺口」第 1 条)。**构建环境调不到引擎 → 构建失败**,不要静默隐藏
 4. **Library `/en/library`**:区块按规格 §4.4;吸顶分区 chips;所有条目是真实链接,一期尚未发布的页面:链接照常生成但该条目显示为灰色不可点(`aria-disabled`,不输出 `href`),避免死链
 5. **zh-hant 首页与 Library**:同模板换语言(`lang="zh-Hant"`、`--f-zh-tc`、术语取 zh-hant 值);中文 H1 可做「竖排题签 + 横排标题」双写(竖排部分 `aria-hidden`)
 

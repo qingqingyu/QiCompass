@@ -289,9 +289,10 @@ const SUBNAV = [
       </div>
     </section>
 
-    <!-- 5. 六十甲子:纯参照数据(JiaziGrid,today = 构建日日柱) -->
+    <!-- 5. 六十甲子:纯参照数据(JiaziGrid,today 标记与表头日柱构建期取构建日,
+         浏览器按访客的东八区当天重取,2026-12-20) -->
     <section class="lib-sec" id="pillars">
-      <header><h2 class="h2">The 60 Day Pillars <span class="zh">六十甲子</span></h2><span class="caption">Hover for the Na Yin · <span style="color:var(--cinnabar)">●</span> today is <span class="zh">{todayGz}</span></span></header>
+      <header><h2 class="h2">The 60 Day Pillars <span class="zh">六十甲子</span></h2><span class="caption">Hover for the Na Yin · <span style="color:var(--cinnabar)">●</span> today is <span class="zh" data-today="gz">{todayGz}</span></span></header>
       <JiaziGrid {lang} />
     </section>
 
