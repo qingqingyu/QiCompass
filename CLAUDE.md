@@ -175,7 +175,8 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - 官网 knowfate.app 一期内容站(S01–S08,astro + SEO / OG / 字体全链检查)**已于 2026-12-18 上线**(Cloudflare Pages 本机直传,发版见 `docs/官网-上线操作手册.md`);二期排盘器(S09–S12)未开工;S11 的配对页与合盘总览页已随 TASK-37 上线。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 后端已于 2026-12-17 部署到生产(`https://api.knowfate.app`,发版见 `docs/后端部署设计决策.md` §5)。
-- 待办:官网首页「今日」条换日(`docs/官网-上线操作手册.md`「已知缺口」)+ Search Console / Bing、后端 S4 收尾(备份 cron 核对 / 恢复演练 / 服务器加固)与 S5 收尾(App Store Connect webhook URL 未填、TestFlight 全链路走查未做)、TASK-17 真机删号走查(Apple 吊销密钥 12-17 已配)、App Store 提审。**App 未上线**。
+- 官网首页「今日」条 2026-12-20 起由浏览器按访客当天从内联的 400 天窗口取数(`site/src/lib/today-window.mjs`,测试 `site/tests/today-window.test.mjs`),不再依赖每日重建;窗口离到期不足 30 天时构建失败(手册发版流程 ② 重导)。
+- 待办:Search Console / Bing、后端 S4 收尾(备份 cron 核对 / 恢复演练 / 服务器加固)与 S5 收尾(App Store Connect webhook URL 未填、TestFlight 全链路走查未做)、TASK-17 真机删号走查(Apple 吊销密钥 12-17 已配)、App Store 提审。**App 未上线**。
 
 ## Design System
 

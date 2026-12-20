@@ -3,6 +3,7 @@
 // setSect(1),锚定每日 12:00 +08:00);本文件只做展示格式化,禁止任何历法计算。
 
 import raw from "./calendar.json";
+import { assertWindowRunway, buildTodayWindow } from "../lib/today-window.mjs";
 
 export interface CalendarDay {
   date: string; // ISO yyyy-MM-dd
@@ -42,7 +43,104 @@ export const buildDay: string = data.buildDay;
 export const days: CalendarDay[] = data.days;
 export const jiazi: JiaziEntry[] = data.jiazi;
 
-/** 今日条数据;buildDay 不在窗口内 = 生成器坏了,fail-loud 不静默。 */
+// ---------- 浏览器端「今天」窗口(2026-12-20)----------
+// 构建期渲染取 buildDay(无 JS 回落);页面把下面这些窗口内联进 HTML,浏览器按访客的
+// 东八区当天选条覆盖(src/scripts/today-refresh.ts)。文案在构建期格式化好,
+// 浏览器端只查表、不算历法也不拼文案;条目下标契约两边必须一致。
+
+/** 今日条日期文案(英文腿):"Sat, 28 Nov 2026"。 */
+export function stripDateEn(iso: string): string {
+  return `${weekdayEn(iso)}, ${longDateEn(iso)}`;
+}
+
+/** 今日条日期文案(繁中腿):"週六, 11月28日"。 */
+export function stripDateZh(iso: string): string {
+  return `週${weekdayZh(iso)}, ${shortDateZh(iso)}`;
+}
+
+/** 今日条农历文案(英文腿):"10th month, day 20"(页面在前面拼字面量 "Lunar ")。 */
+export function stripLunarEn(day: CalendarDay): string {
+  return `${lunarMonthEn(day.lunarM)}, ${lunarDayEn(day.lunarD)}`;
+}
+
+/** 今日条农历文案(繁中腿):"十月二十"(页面在前面拼字面量 "農曆")。 */
+export function stripLunarZh(day: CalendarDay): string {
+  return `${lunarMonthZh(day.lunarM)}${lunarDayZh(day.lunarD)}`;
+}
+
+/** 首页今日条窗口条目:[日期文案, 年柱, 月柱, 日柱, 农历文案, 节气, 节气英文, 下一节气, 下一节气日期文案]
+ * (英文腿也只显示下一节气的中文名,与构建期渲染的文案一致;日期不存——条目逐日连续,
+ * 浏览器端按「访客日期 − 首日」取下标,见 lib/today-window.mjs) */
+export type TodayStripEntry = [
+  string, string, string, string, string, string, string, string, string,
+];
+
+/** 构建期护栏:窗口末日离今天不足 30 天就构建失败(到期不重导 calendar.json,今日条会
+ * 悄悄退回「停在构建日」的老问题)。只读墙钟、不进产物。 */
+function withRunway<T extends { s: string; n: number }>(win: T): T {
+  assertWindowRunway(win);
+  return win;
+}
+
+/** 首页今日条窗口(英文腿):「Sat, 28 Nov 2026」/「10th month, day 20」/ 节气双语。 */
+export function todayStripWindowEn() {
+  return withRunway(
+    buildTodayWindow({
+      buildDay,
+      dates: days.map((x) => x.date),
+      entries: days.map(
+        (x): TodayStripEntry => [
+          stripDateEn(x.date),
+          x.y,
+          x.m,
+          x.d,
+          stripLunarEn(x),
+          x.jieqi,
+          x.jieqiEn,
+          x.nextJieqi,
+          shortDateEn(x.nextDate),
+        ],
+      ),
+    }),
+  );
+}
+
+/** 首页今日条窗口(繁中腿):「週六, 11月28日」/「十月二十」/ 节气繁体;下标与英文腿
+ * 对齐,节气英文位留空串(模板不挂对应节点)。 */
+export function todayStripWindowZhHant() {
+  return withRunway(
+    buildTodayWindow({
+      buildDay,
+      dates: days.map((x) => x.date),
+      entries: days.map(
+        (x): TodayStripEntry => [
+          stripDateZh(x.date),
+          x.y,
+          x.m,
+          x.d,
+          stripLunarZh(x),
+          jieqiHant(x.jieqi),
+          "",
+          jieqiHant(x.nextJieqi),
+          shortDateZh(x.nextDate),
+        ],
+      ),
+    }),
+  );
+}
+
+/** 六十甲子格今日标记窗口条目:[日柱干支]。 */
+export function todayGridWindow() {
+  return withRunway(
+    buildTodayWindow({
+      buildDay,
+      dates: days.map((x) => x.date),
+      entries: days.map((x): [string] => [x.d]),
+    }),
+  );
+}
+
+/** 今日条数据(构建期渲染用);buildDay 不在窗口内 = 生成器坏了,fail-loud 不静默。 */
 export function todayEntry(): CalendarDay {
   const hit = days.find((x) => x.date === buildDay);
   if (!hit) {

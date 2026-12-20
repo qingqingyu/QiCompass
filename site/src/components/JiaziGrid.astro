@@ -3,9 +3,12 @@
 // 数据源 calendar.json(构建期 lunar_python 导出,禁浏览器算历);
 // 一期形态:day-pillar/* 未上线 → 纯参照数据非链接 div(不加灰显:
 // 纳音表 + today 标记是页面的活数据,不是待上线入口)。
-// today 标记 = 构建日的日柱干支(设计稿按 href 后缀匹配,这里按干支直接对)。
-import { jiazi, todayEntry } from "../data/calendar";
+// today 标记 = 构建日的日柱干支(设计稿按 href 后缀匹配,这里按干支直接对);
+// 浏览器端按访客的东八区当天从内联窗口重取(2026-12-20,scripts/today-refresh.ts),
+// 无 JS / 日期不在窗口内则停在构建日。
+import { jiazi, todayEntry, todayGridWindow } from "../data/calendar";
 import { type Lang } from "../data/site";
+import { serializeForInlineJson } from "../lib/today-window.mjs";
 
 interface Props {
   lang: Lang;
@@ -15,16 +18,18 @@ interface Props {
 const { lang, class: className = "" } = Astro.props;
 const tc = lang === "zh-hant";
 const todayGz = todayEntry().d;
+const gridJson = serializeForInlineJson(todayGridWindow());
 
 const num = (i: number) => String(i).padStart(2, "0");
 ---
 
-<div class={`jiazi ${className}`.trim()}>
+<div class={`jiazi ${className}`.trim()} data-today-grid>
+  <script type="application/json" data-today-window="grid" set:html={gridJson} />
   {jiazi.map((e) => {
     const q = `${e.en.toLowerCase()} ${e.gz} ${e.nayinEn.toLowerCase()}`;
     const title = tc ? `${e.gz} · ${e.nayinHant}` : `${e.gz} ${e.en} · ${e.nayinEn}`;
     return (
-      <div class={`cell${e.gz === todayGz ? " today" : ""}`} data-q={q} title={title}>
+      <div class={`cell${e.gz === todayGz ? " today" : ""}`} data-gz={e.gz} data-q={q} title={title}>
         <span class="n num">{num(e.i)}</span>
         <span class="g zh">
           <span class={`el-${e.elS}`}>{e.gz[0]}</span>
@@ -36,3 +41,8 @@ const num = (i: number) => String(i).padStart(2, "0");
     );
   })}
 </div>
+
+<script>
+  import { refreshTodayGrid } from "../scripts/today-refresh";
+  refreshTodayGrid();
+</script>
