@@ -12,6 +12,7 @@ r"""check_site_glyphs 规则 8 / 9(繁体分片三方一致 + 只预载第 0 片
   6  负向:coverage.json 里尾片的 unicodeRange 与 codepoints 不一致 → FAIL
   7  负向:dist/fonts 少一片(拷贝落后)→ FAIL
   8  负向:繁中页多 preload 一个尾片 / 去掉第 0 片 preload → FAIL;en 页 preload 繁体片 → FAIL
+  9  负向:繁体 @font-face 的声明畸形(src 没有值)→ FAIL 清单点名样式表,不是 traceback
 
 dist / fonts 变更全部在临时副本上做(真实产物只读)。
 用法(仓库根):python3 -I site/tests/test_glyphs_tc_slices.py
@@ -208,6 +209,16 @@ def main() -> int:
             record("负向:en 页 preload 繁体片 → FAIL",
                    proc.returncode == 1 and "en.html" in out and "en 页不应 preload 繁体片" in out,
                    f"exit={proc.returncode} " + (out.strip().splitlines()[0][:160] if out.strip() else ""))
+
+        # 9 畸形的繁体 @font-face 声明 → 列进 FAIL 清单(点名样式表),退出码 1,stderr 没有 traceback
+        d = copy_dist(tmp, "dist-malformed-face")
+        css = tc_css(d, "knowfate-tc-0.woff2")
+        rewrite_face(css, "knowfate-tc-0.woff2", lambda b: b.replace("src:url(", "src:;x(", 1))
+        proc = run_checker(d)
+        out = proc.stdout + proc.stderr
+        record("负向:繁体 @font-face 声明畸形 → FAIL 点名样式表,无 traceback",
+               proc.returncode == 1 and "声明解析失败" in out and css.name in out and "Traceback" not in out,
+               f"exit={proc.returncode} " + (out.strip().splitlines()[0][:160] if out.strip() else ""))
 
     print(f"\n{len(passed)} passed, {len(failed)} failed")
     return 1 if failed else 0

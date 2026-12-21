@@ -742,7 +742,8 @@ def check_tc_slices(hard_tc: set[str], expected_slice0: set[int] | None) -> list
     """繁体腿按片核对:片序号连续 0…N-1;每片 nameID 1/2 对;片间码位不相交;并集覆盖
     硬性字符;第 0 片 ⊇ 当前 dist 推出的实际渲染面(页面 / 样式变了而字体没重建 → FAIL)。"""
     problems: list[str] = []
-    slices = sorted(FONTS_OUT.glob("knowfate-tc-*.woff2"))
+    # 按片序号排序(不是字典序:knowfate-tc-10 会排在 knowfate-tc-2 前面,"更小编号的片"就不对了)
+    slices = sorted(FONTS_OUT.glob("knowfate-tc-*.woff2"), key=lambda p: tc_slice_index(p.name))
     indices = sorted(tc_slice_index(p.name) for p in slices)
     if not slices:
         return ["TC(knowfate-tc-*): 没有任何繁体片产物(先跑构建模式)"]

@@ -55,9 +55,11 @@ class UnicodeRangeTest(unittest.TestCase):
         self.assertEqual(tcs.parse_unicode_range("U+30??"), set(range(0x3000, 0x3100)))
 
     def test_parse_rejects_bad_input(self):
-        for bad in ("", "U+", "U+4E01-4E00", "4E00", "U+4E00,,U+4E01", "U+1234567", "U+4E?0", "U+4E00 U+4E01"):
+        for bad in ("", "U+", "U+4E01-4E00", "4E00", "U+4E00,,U+4E01", "U+1234567", "U+4E?0", "U+4E00 U+4E01",
+                    "U+110000", "U+10FFFE-110000", "U+FFFFF??", "U+110000-110001"):  # 越界 / 通配越界
             with self.assertRaises(ValueError, msg=bad):
                 tcs.parse_unicode_range(bad)
+        self.assertEqual(tcs.parse_unicode_range("U+10FFFF,U+FF??"), {0x10FFFF} | set(range(0xFF00, 0x10000)))
 
 
 class CssTextTest(unittest.TestCase):
@@ -74,15 +76,36 @@ class CssTextTest(unittest.TestCase):
                          [".a", ".b", ".c > d", '.e::after'])
         self.assertEqual(dict(tcs.css_declarations(rules[1][1])), {"font": "15px/1 var(--f-zh)"})
 
+    def test_style_rules_skip_blockless_at_statements(self):
+        # @charset / @import 这类没有块的 at 语句到分号为止:不能并进下一条规则的选择器把它吞掉
+        # (2026-12-21 双 review 实测:吞掉后紧随其后的 TC 字体规则静默消失)
+        rules = tcs.css_style_rules('@charset "utf-8";.a{color:red}@import url(x.css);.b{color:blue}\n.c{color:green}')
+        self.assertEqual([p for p, _ in rules], [".a", ".b", ".c"])
+        sels = tcs.tc_font_selectors('@charset "utf-8"; .zh{font-family:var(--f-zh)} @import u; .tc{font-family:var(--f-zh-tc)}')
+        self.assertEqual(sorted(s.text for s in sels), [".tc", ".zh"])
+
+    def test_declarations_strip_irrelevant_nested_rules_but_refuse_relevant_ones(self):
+        # CSS 原生嵌套:与字体 / content 无关的子规则连同选择器一起剥掉;有关的不静默跳过,抛错
+        self.assertEqual(tcs.css_declarations("color: red; & .b { color: blue } font-weight:400"),
+                         [("color", "red"), ("font-weight", "400")])
+        self.assertEqual(tcs.css_declarations(r'content: "a\"b{}"; color: red'),
+                         [("content", '"a\\"b{}"'), ("color", "red")])
+        for nested in ("color: red; & .b { font-family: var(--f-zh) }", "color: red; & .b::after { content: \"x\" }"):
+            with self.assertRaises(ValueError, msg=nested) as cm:
+                tcs.css_declarations(nested)
+            self.assertIn("原生嵌套", str(cm.exception))
+        with self.assertRaises(ValueError):
+            tcs.css_declarations("color: red; & .x { color: blue")  # 截断:花括号不配对
+        with self.assertRaises(ValueError):
+            tcs.css_declarations('content: "abc')  # 截断:引号不配对
+
     def test_style_rules_reject_truncated_css(self):
         with self.assertRaises(ValueError):
             tcs.css_style_rules(".a { color: red } .b { color: blue")
         with self.assertRaises(ValueError):
             tcs.css_style_rules(".a { color: red; ")
 
-    def test_declarations_skip_nested_rules_and_reject_missing_colon(self):
-        decls = tcs.css_declarations("color: red; @media screen { color: blue }; & .x { color: green }; font-weight:400")
-        self.assertEqual(decls, [("color", "red"), ("font-weight", "400")])
+    def test_declarations_reject_missing_colon(self):
         with self.assertRaises(ValueError):
             tcs.css_declarations("color red")
 
@@ -226,11 +249,38 @@ class SurfaceTest(unittest.TestCase):
             with self.assertRaises(RuntimeError) as cm:
                 tcs.tc_rendered_chars(dist, [page])
             self.assertIn("missing.css", str(cm.exception))
-            dist, page = self.make_dist(Path(td), '<script type="application/json">{"s":</script>')
+            dist, page = self.make_dist(Path(td), '<link rel="stylesheet" href="/_astro/a.css">'
+                                        '<script type="application/json">{"s":</script>')
             with self.assertRaises(RuntimeError) as cm:
                 tcs.tc_rendered_chars(dist, [page])
             self.assertIn("zh-hant.html", str(cm.exception))
             self.assertIn("JSON", str(cm.exception))
+
+    def test_page_without_any_css_raises(self):
+        # 既没引用样式表也没有页内 <style>:Astro 产物不会这样;样式改由脚本注入时渲染面会静默缩水 → 显式报错
+        with tempfile.TemporaryDirectory() as td:
+            dist, page = self.make_dist(Path(td), "<html><body>文字</body></html>")
+            with self.assertRaises(RuntimeError) as cm:
+                tcs.tc_rendered_chars(dist, [page])
+            self.assertIn("没有引用样式表", str(cm.exception))
+
+    def test_single_quoted_attributes_and_entities(self):
+        html = """<html><head><link rel="stylesheet" href="/_astro/a.css"></head><body><span class="zh">&#35264;</span><a data-zh='七&#x6BBA;'>x</a>
+        <script type='application/json' data-w>["\u6096\u967D"]</script></body></html>"""
+        css = ".zh { font-family: var(--f-zh) }"
+        with tempfile.TemporaryDirectory() as td:
+            dist, page = self.make_dist(Path(td), html, css)
+            chars, _info = tcs.tc_rendered_chars(dist, [page])
+        self.assertTrue({"觀", "七", "殺", "悖", "陽"} <= chars, chars)  # data-zh 的实体引用已还原;单引号属性也认
+
+    def test_page_outside_dist_raises(self):
+        with tempfile.TemporaryDirectory() as td:
+            dist, page = self.make_dist(Path(td), '<link rel="stylesheet" href="/_astro/a.css">')
+            other = Path(td) / "elsewhere.html"
+            other.write_text("<html></html>", encoding="utf-8")
+            with self.assertRaises(RuntimeError) as cm:
+                tcs.tc_rendered_chars(dist, [other])
+            self.assertIn("不在 dist 目录下", str(cm.exception))
 
     def test_unbounded_css_raises_value_error(self):
         with tempfile.TemporaryDirectory() as td:

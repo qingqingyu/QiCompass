@@ -405,7 +405,11 @@ def main() -> int:
         ] + inline_styles
         for source, css in css_sources:
             for block in FONT_FACE_RE.findall(css):
-                decls = css_declarations(block)
+                try:
+                    decls = css_declarations(block)
+                except ValueError as e:  # 畸形声明:列进 FAIL 清单点名来源,不让 traceback 代替结论
+                    errors.append(f"{source}: 繁体 @font-face 的声明解析失败:{e}(块:{block[:60]!r})")
+                    continue
                 family = next((v for k, v in decls if k == "font-family"), "")
                 if not is_tc_font_value(family):
                     continue

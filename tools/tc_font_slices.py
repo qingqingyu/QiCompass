@@ -55,6 +55,7 @@ unicode-range 分片的正确性与分法无关:一个字只要落在某一片�
 """
 from __future__ import annotations
 
+import html as html_mod
 import json
 import re
 import sys
@@ -128,13 +129,20 @@ def parse_unicode_range(text: str) -> set[int]:
             end = int(m.group(2), 16) if m.group(2) else start
             if start > end:
                 raise ValueError(f"unicode-range 起点大于终点:{token!r}")
+            if end > 0x10FFFF:
+                raise ValueError(f"unicode-range 码位越界(> U+10FFFF):{token!r}")
             out.update(range(start, end + 1))
             continue
         m = _RANGE_WILDCARD_RE.match(token)
         if m:
             base = int(m.group(1), 16)
             width = len(m.group(2))
-            out.update(range(base << (4 * width), (base + 1) << (4 * width)))
+            if len(m.group(1)) + width > 6:
+                raise ValueError(f"unicode-range 通配超过 6 位:{token!r}")
+            span = 1 << (4 * width)
+            if base * span + span - 1 > 0x10FFFF:
+                raise ValueError(f"unicode-range 通配码位越界(> U+10FFFF):{token!r}")
+            out.update(range(base * span, (base + 1) * span))
             continue
         raise ValueError(f"unicode-range 语法不支持:{token!r}(在 {text!r} 里)")
     return out
@@ -175,8 +183,9 @@ def _matching_brace(text: str, open_idx: int) -> int:
 
 def css_style_rules(css_text: str) -> list[tuple[str, str]]:
     """CSS 文本 → [(选择器文本, 声明块)],含 @media / @supports / @layer 等嵌套内的规则;
-    @font-face / @keyframes 等不产出。字符串与括号里的花括号不计嵌套。
-    有选择器却没有声明块(截断的 CSS)→ ValueError,不静默吞掉后半段。"""
+    @font-face / @keyframes 等不产出;无块的 at 语句(@charset / @import …)跳过。字符串与
+    括号里的花括号不计嵌套。有选择器却没有声明块(截断的 CSS)→ ValueError,不静默吞掉
+    后半段。"""
     css_text = _CSS_COMMENT_RE.sub("", css_text)
     rules: list[tuple[str, str]] = []
 
@@ -201,6 +210,8 @@ def css_style_rules(css_text: str) -> list[tuple[str, str]]:
                     paren += 1
                 elif c == ")":
                     paren -= 1
+                elif paren == 0 and c == ";" and segment[i:j].lstrip().startswith("@"):
+                    break  # 无块的 at 语句(@charset / @import …)到分号为止
                 elif paren == 0 and c in "{}":
                     break
                 j += 1
@@ -208,6 +219,9 @@ def css_style_rules(css_text: str) -> list[tuple[str, str]]:
                 if segment[i:].strip():
                     raise ValueError(f"CSS 文本末尾有选择器 / at-rule 没有声明块:{segment[i:i + 80]!r}")
                 return
+            if segment[j] == ";":
+                i = j + 1  # at 语句没有块:整条跳过(不并进下一条规则的选择器——那会把它吞掉)
+                continue
             if segment[j] == "}":
                 i = j + 1  # 顶层孤立的 '}'(截断的产物):跳过,后面的完整规则照常解析
                 continue
@@ -264,15 +278,64 @@ def split_top_level(text: str, sep: str) -> list[str]:
     return parts
 
 
+_RELEVANT_DECL_RE = re.compile(r"(?:^|[;{])\s*(?:font|font-family|content)\s*:", re.I)
+
+
+def strip_nested_blocks(block: str) -> str:
+    """声明块 → 只留顶层声明文本:CSS 原生嵌套的子规则(& .x { … }、@media … { … })连同它的
+    选择器一起剥掉。被剥掉的块里若出现 font / font-family / content 声明 → ValueError:嵌套
+    选择器(&、相对选择器)本模块不解析,静默跳过等于漏判渲染面——把规则摊平到顶层再来。"""
+    out: list[str] = []
+    depth = 0
+    quote: str | None = None
+    nested_start = -1
+    last_sep = 0  # out 里最后一个顶层 ';' 之后的位置:嵌套规则的选择器从这里起算,要一起剥掉
+    i = 0
+    n = len(block)
+    while i < n:
+        c = block[i]
+        if quote is not None:
+            if c == "\\" and i + 1 < n:  # 转义对原样保留(顶层声明里的 "\"" 不能被剥掉)
+                if depth == 0:
+                    out.append(block[i:i + 2])
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+        elif c == "{":
+            if depth == 0:
+                del out[last_sep:]  # 嵌套规则的选择器文本不属于顶层声明
+                nested_start = i
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                nested = block[nested_start:i + 1]
+                if _RELEVANT_DECL_RE.search(nested):
+                    raise ValueError(f"CSS 原生嵌套规则里有 font / font-family / content 声明,本模块不解析"
+                                     f"嵌套选择器——请摊平到顶层:{nested[:80]!r}")
+        if depth == 0 and (quote is not None or c not in "{}"):  # 字符串里的花括号是普通字符
+            out.append(c)
+            if c == ";" and quote is None:
+                last_sep = len(out)
+        i += 1
+    if depth != 0:
+        raise ValueError("声明块里的嵌套花括号不配对(截断?)")
+    if quote is not None:
+        raise ValueError("声明块里的字符串引号不配对(截断?)")
+    return "".join(out)
+
+
 def css_declarations(block: str) -> list[tuple[str, str]]:
     """声明块 → [(属性, 值)](顶层分号切分;属性小写、值去首尾空白)。
-    CSS 原生嵌套的子规则(@media screen {…} 直接写在块里)不属本块声明,跳过。"""
+    CSS 原生嵌套的子规则不属本块声明,整块剥掉(strip_nested_blocks;里面有 font / content
+    声明会抛错,不静默跳过)。"""
     out: list[tuple[str, str]] = []
-    for decl in split_top_level(block, ";"):
+    for decl in split_top_level(strip_nested_blocks(block), ";"):
         decl = decl.strip()
         if not decl or decl.startswith("@"):
-            continue
-        if "{" in decl:  # 原生嵌套的选择器子规则(& .x { … }):花括号整体在一段里
             continue
         prop, sep, value = decl.partition(":")
         if not sep or not value.strip():
@@ -594,9 +657,9 @@ _STYLESHEET_LINK_RE = re.compile(r"<link\b[^>]*>", re.I)
 _HREF_RE = re.compile(r'\bhref="([^"]+)"')
 _REL_RE = re.compile(r'\brel="([^"]+)"', re.I)
 _INLINE_STYLE_BLOCK_RE = re.compile(r"<style\b[^>]*>(.*?)</style>", re.I | re.S)
-_DATA_ZH_RE = re.compile(r'(?<![\w-])data-zh="([^"]*)"')
+_DATA_ZH_RE = re.compile(r"(?<![\w-])data-zh=([\"'])(.*?)\1")
 # 页内 JSON 数据块:客户端脚本把它渲染到页面上(今日条 / 甲子格的日期窗口),文字不在 DOM 文本里
-_JSON_DATA_RE = re.compile(r'<script\b[^>]*\btype="application/json"[^>]*>(.*?)</script>', re.I | re.S)
+_JSON_DATA_RE = re.compile(r'<script\b[^>]*\btype=([\"\'])application/json\1[^>]*>(.*?)</script>', re.I | re.S)
 
 
 def _json_strings(value) -> list[str]:
@@ -614,7 +677,7 @@ def page_json_data_chars(html_text: str, page_rel: str) -> set[str]:
     """页内 <script type="application/json"> 数据块里字符串值的字符(客户端脚本渲染到页面
     上的文字)。JSON 解析失败 → RuntimeError 点名页面(模板坏了,不静默跳过)。"""
     out: set[str] = set()
-    for blob in _JSON_DATA_RE.findall(html_text):
+    for _q, blob in _JSON_DATA_RE.findall(html_text):
         try:
             data = json.loads(blob)
         except json.JSONDecodeError as e:
@@ -680,6 +743,9 @@ def page_css_sources(html_text: str, dist: Path, page_rel: str) -> list[tuple[st
         out.append((href.group(1), css_path.read_text(encoding="utf-8")))
     for n, text in enumerate(_INLINE_STYLE_BLOCK_RE.findall(html_text)):
         out.append((f"{page_rel}#inline-style-{n}", text))
+    if not out:
+        raise RuntimeError(f"页面 {page_rel} 既没有引用样式表也没有页内 <style>(Astro 产物不会这样;"
+                           f"样式改由脚本注入的话本模块看不到,渲染面会静默缩水)")
     return out
 
 
@@ -698,6 +764,9 @@ def tc_rendered_chars(dist: Path, pages: list[Path]) -> tuple[set[str], dict]:
     elements = 0
     cache: dict[str, tuple[list[ComplexSelector], set[str]]] = {}
     for page in pages:
+        page = Path(page).absolute()
+        if not page.is_relative_to(dist):
+            raise RuntimeError(f"页面不在 dist 目录下:{page}(dist={dist})")
         html_text = _HTML_COMMENT_RE.sub("", page.read_text(encoding="utf-8"))
         page_rel = page.relative_to(dist).as_posix()
         selectors: list[ComplexSelector] = []
@@ -717,8 +786,8 @@ def tc_rendered_chars(dist: Path, pages: list[Path]) -> tuple[set[str], dict]:
         all_chars |= chars
         # 客户端脚本渲染到页面上的文字:enhance.ts 把术语链接的 data-zh 渲染进 .pop .zh
         # (TC 字体);今日条 / 甲子格脚本把内联 JSON 窗口的文案写进 .today-gz .p 等节点
-        for value in _DATA_ZH_RE.findall(html_text):
-            all_chars.update(value)
+        for _q, value in _DATA_ZH_RE.findall(html_text):
+            all_chars.update(html_mod.unescape(value))  # 属性值里的实体引用先还原
         all_chars |= page_json_data_chars(html_text, page_rel)
     all_chars |= content_chars
     info = {
