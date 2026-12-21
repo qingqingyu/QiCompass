@@ -7,6 +7,7 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 import terms from './data/terms.json';
+import zodiacPairs from './data/zodiac-pairs.json';
 import { STEM_ORDER } from './lib/daymaster.mjs';
 
 const stemKeys = Object.keys(terms.groups.heavenlyStems) as [string, ...string[]];
@@ -244,9 +245,69 @@ const compatibility = defineCollection({
     }),
 });
 
+// 生肖配对页(TASK-47,/{lang}/zodiac/compatibility/{a}-and-{b}):78 对 × en / zh-hant(66 个不同
+// 生肖组合 + 12 个自配对)。页面上的事实(两地支的全部关系、组五行、五行生克)从
+// src/data/zodiac-pairs.json 取(export_site_programmatic.py 导出),md 正文只放叙述;frontmatter
+// 只登记两个生肖。两个生肖按地支顺序(子→亥,zodiac-pairs.json animals 的序)、slug 必须等于
+// {a}-and-{b}——与 gen-pair-redirects.mjs、check_site_content.py 同一规则:配对页只按正序建页,
+// 反序网址只做 301。本集合的 URL 不走默认的 /{lang}/{collection}/{slug}:
+// reachability.mjs 的 contentRoute 与 check_site_content.py 的 content_route 各有一处特例。
+const animalSlugs = (zodiacPairs.animals as { slug: string }[]).map((a) => a.slug);
+const zodiacCompatibility = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac-compatibility', generateId: langLegId }),
+  schema: base
+    .extend({
+      /** 配对的两个生肖(网址段:rat / ox / …);A 按地支顺序不晚于 B */
+      animalA: z.string().min(1),
+      animalB: z.string().min(1),
+    })
+    .superRefine((data, ctx) => {
+      refineBase(data, ctx);
+      for (const field of ['animalA', 'animalB'] as const) {
+        if (!animalSlugs.includes(data[field])) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [field],
+            message: `${field}=${data[field]} 不是 zodiac-pairs.json 里的生肖网址段(${animalSlugs.join(' / ')})`,
+          });
+        }
+      }
+      const ia = animalSlugs.indexOf(data.animalA);
+      const ib = animalSlugs.indexOf(data.animalB);
+      if (ia < 0 || ib < 0) return;
+      if (ia > ib) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['animalB'],
+          message: `配对须按地支顺序:A(${data.animalA}) 应不晚于 B(${data.animalB})——反序网址只做 301,没有页面`,
+        });
+      }
+      const expected = `${data.animalA}-and-${data.animalB}`;
+      if (data.slug !== expected) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['slug'],
+          message: `slug 须等于两生肖正序拼成的 ${expected}(当前 ${data.slug})`,
+        });
+      }
+    }),
+});
+
+// 生肖配对总览页(TASK-47,/{lang}/zodiac/compatibility):只有一页两腿,frontmatter 的 slug 固定
+// (URL 无 slug 段,由 contentRoute / content_route 的特例出);页面在 pages/[lang]/zodiac/
+// compatibility.astro,78 对入口表由页面读 zodiac-pairs.json 渲染,不写在正文里
+const zodiacCompatibilityOverview = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/zodiac-compatibility-overview', generateId: langLegId }),
+  schema: base
+    .extend({ slug: z.literal('zodiac-compatibility') })
+    .superRefine(refineBase),
+});
+
 export const collections = {
   'day-master': dayMaster,
   compatibility,
+  'zodiac-compatibility': zodiacCompatibility,
+  'zodiac-compatibility-overview': zodiacCompatibilityOverview,
   'ten-gods': tenGods,
   'five-elements': fiveElements,
   stars,

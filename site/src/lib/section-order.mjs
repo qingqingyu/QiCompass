@@ -115,3 +115,50 @@ export function orderPages(pages, rankerOf) {
   }
   return out;
 }
+
+// ---------- 生肖配对页的名次(TASK-47)----------
+// 与上面的天干 / 十神规则分开放:生肖顺序(子→亥)的单一事实源是 zodiac-pairs.json 的 animals
+// (按地支顺序导出),本模块不另抄生肖表。gen-pair-redirects.mjs(生肖配对网址归一:反序
+// b-and-a 301 到正序 a-and-b)与 llms.txt 的排序共用这一张 slug ↔ 名次表。总览页 / 生肖页 /
+// 年份页的名次规则与 46 的生肖排序一并在发布时接进 buildSectionOrder(分区 zodiac 首开时)。
+
+/**
+ * 生肖网址段 → 名次(子→亥 = 0 … 11),自 zodiac-pairs.json 的 animals 取(数组序即地支序)。
+ * 条目缺 slug / slug 重复 / 数量不是 12 → 抛错;animals 本身不是数组 → 抛错(吞成空表 =
+ * 该分区的页全部报「认不出」,根因被盖住)。
+ * @param {{slug: string}[]} animals zodiac-pairs.json 的 animals
+ * @returns {Map<string, number>}
+ */
+export function animalSlugRanks(animals) {
+  if (!Array.isArray(animals)) {
+    throw new Error("zodiac-pairs.json 的 animals 不是数组,生肖 slug 名次无从取(数据结构变了?)");
+  }
+  const ranks = new Map();
+  for (const a of animals) {
+    if (typeof a?.slug !== "string" || a.slug === "") {
+      throw new Error("zodiac-pairs.json animals 里有条目缺 slug,生肖 slug 名次无从取");
+    }
+    if (ranks.has(a.slug)) {
+      throw new Error(`zodiac-pairs.json animals 里 slug 重复:${a.slug}`);
+    }
+    ranks.set(a.slug, ranks.size);
+  }
+  if (ranks.size !== 12) {
+    throw new Error(`zodiac-pairs.json 的 animals 应是 12 生肖(实得 ${ranks.size}),生肖 slug 名次不完整`);
+  }
+  return ranks;
+}
+
+/**
+ * 生肖配对页(/{lang}/zodiac/compatibility/{a}-and-{b})的名次规则:先比第一个生肖再比第二个
+ * (自配对 a === b 合法)。返回 ranker(slug) → 名次数组;不是 a-and-b 形态、或任一生肖认不出
+ * → null(orderPages 据此抛错点名页面,不静默排到末尾)。
+ * @param {{slug: string}[]} animals zodiac-pairs.json 的 animals
+ */
+export function zodiacPairRanker(animals) {
+  const rank = animalSlugRanks(animals);
+  return (slug) => {
+    const m = slug.match(/^(.+)-and-(.+)$/);
+    return m && rank.has(m[1]) && rank.has(m[2]) ? [rank.get(m[1]), rank.get(m[2])] : null;
+  };
+}

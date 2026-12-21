@@ -1,0 +1,365 @@
+---
+// 生肖配对总览页(/{lang}/zodiac/compatibility,TASK-47;zodiac-compatibility-overview 集合驱动,
+// 一页两腿):ArticleLayout 承载叙述正文(md),默认插槽里渲染 78 对的完整入口
+// (zodiac-pairs.json,按生肖分 12 组;每格是真实链接,目标不可达时灰显)。
+// 版式照合盘总览页 CompatibilityOverviewPage(同一套 .pair-row / .pair-list),不另起视觉。
+import ArticleLayout from "./ArticleLayout.astro";
+import { SITE, langPath, ogPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { sectionTocFromBody } from "../lib/headings.mjs";
+import { isReachable } from "../data/reachability.mjs";
+import zodiacPairs from "../data/zodiac-pairs.json";
+import type { CollectionEntry } from "astro:content";
+
+interface PairFact {
+  slug: string;
+  animalA: string;
+  animalB: string;
+  branchA: string;
+  selfPair: boolean;
+  relations: string[];
+  headline: string | null;
+}
+interface Animal {
+  slug: string;
+  en: string;
+  zh: string;
+  zhHant: string;
+  branch: string;
+  element: string;
+}
+const DATA = zodiacPairs as unknown as { animals: Animal[]; pairs: PairFact[] };
+
+const EL_CLASS: Record<string, string> = {
+  wood: "el-wood", fire: "el-fire", earth: "el-earth", metal: "el-metal", water: "el-water",
+};
+
+interface Props {
+  entry: CollectionEntry<"zodiac-compatibility-overview">;
+}
+const { entry } = Astro.props as Props;
+const data = entry.data;
+const lang = data.lang as Lang;
+const zh = lang === "en" ? false : true;
+const slug = "zodiac-compatibility"; // CTA 标识 / enso id 用;真实路径走 path 覆盖
+
+const body = entry.body;
+if (typeof body !== "string" || body.trim() === "") {
+  throw new Error(`ZodiacCompatibilityOverviewPage: entry.body 缺失,拒绝渲染空文章页`);
+}
+const articleHtml = entry.rendered?.html;
+if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
+  throw new Error(`ZodiacCompatibilityOverviewPage: entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
+}
+
+const live = CONFIG.cta.state === "live";
+const ctaTarget = live ? "/app" : "/library";
+const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=zodiac-compatibility-${slug}-${slotName}`;
+
+const ANIMALS = DATA.animals;
+const PAIRS = DATA.pairs;
+if (ANIMALS.length !== 12 || PAIRS.length !== 78) {
+  throw new Error(`zodiac-pairs.json 应有 12 生肖 / 78 对,实际 ${ANIMALS.length} / ${PAIRS.length}`);
+}
+const animalOf = (name: string): Animal => {
+  const hit = ANIMALS.find((a) => a.slug === name);
+  if (!hit) throw new Error(`ZodiacCompatibilityOverviewPage: zodiac-pairs.json animals 里没有 ${name}`);
+  return hit;
+};
+const elClassOf = (a: Animal) => {
+  const c = EL_CLASS[a.element];
+  if (!c) throw new Error(`ZodiacCompatibilityOverviewPage: 未知五行 ${a.element}`);
+  return c;
+};
+const animalName = (a: Animal) => (lang === "en" ? a.en : a.zhHant);
+
+// 每格的小标:按 headline(导出数据的「标题用哪一种关系」)取一个短词,没有的留空
+const shortLabel = (p: PairFact): string => {
+  if (p.selfPair) return zh ? "同生肖" : "same sign";
+  if (p.headline === null) return zh ? "無特殊關係" : "no special tie";
+  switch (p.headline) {
+    case "六合": case "三合": return zh ? "好朋友" : "friends";
+    case "三会": return zh ? "同一季" : "same season";
+    case "六冲": return zh ? "需磨合" : "needs patience";
+    case "相害": case "相刑": return zh ? "多溝通" : "talk more";
+    default: throw new Error(`ZodiacCompatibilityOverviewPage: 未登记的关系标签 ${p.headline}`);
+  }
+};
+
+// 78 对入口:按 A 分组(子→亥),每组列出 A 与「不早于 A」的生肖(含自配对)
+const groups = ANIMALS.map((a) => {
+  const href = langPath(lang, `/zodiac/${a.slug}`);
+  return {
+    animal: a,
+    href,
+    name: animalName(a),
+    pairs: PAIRS.filter((p) => p.animalA === a.slug).map((p) => {
+      const other = animalOf(p.animalB);
+      const pairHref = langPath(lang, `/zodiac/compatibility/${p.slug}`);
+      return {
+        href: pairHref,
+        animal: other,
+        label: shortLabel(p),
+        self: p.selfPair,
+        reachable: isReachable(pairHref),
+      };
+    }),
+  };
+});
+// 构建期断言:分组后必须恰好 78 格,否则是导出数据或分组逻辑坏了(不静默渲染残表)
+const grouped = groups.reduce((n, g) => n + g.pairs.length, 0);
+if (grouped !== 78) throw new Error(`78 对入口分组后只剩 ${grouped} 格(zodiac-pairs.json 与 animals 对不上)`);
+
+const facts = [
+  {
+    dt: zh ? "配對數" : "Pairs",
+    html: zh ? "12 生肖,78 種組合(含 12 個同生肖)" : "12 animals, 78 pairs (12 same-sign)",
+  },
+  {
+    dt: zh ? "看什麼" : "What it reads",
+    html: zh ? "年支之間的六合、三合、三會、六沖、相害、相刑,與兩支五行" : "Branch relations between the two year pillars, and the two elements",
+  },
+  {
+    dt: zh ? "打分嗎" : "Scoring",
+    html: zh ? "不打分,只描述傾向" : "No scores — tendencies only",
+  },
+  {
+    dt: zh ? "完整合盤" : "Full reading",
+    html: `<a href="${ctHref("facts")}">${zh ? "在 App 裡排兩張盤" : "Two full charts, in the app"}</a>`,
+  },
+];
+
+const L = {
+  en: {
+    homeCrumb: "Home",
+    crumbs: [{ label: "Library", href: langPath(lang, "/library") }],
+    toc: "On this page",
+    answer: "In short",
+    faqHeading: "Frequently asked",
+    byline: ["KnowFate editors", "Cross-checked against the app's branch-relation tables", `Updated ${data.updated}`, "MIN_READ min read"],
+    kicker: "Zodiac compatibility",
+    inline: {
+      question: "How do your two charts read together?",
+      caption: "The app compares two complete charts — free preview, no sign-up.",
+      labelLive: "Open the app",
+      labelPrelaunch: "Explore the library",
+    },
+    panel: {
+      kicker: "Next",
+      title: "A zodiac pair is a starting point. The app reads both whole charts.",
+      buttonApp: "Get the app",
+      emailPlaceholder: "you@example.com",
+      formButton: "Notify me",
+      formCaption: "One email when the app launches. No spam.",
+    },
+    sticky: { text: "Read your pair in the app", goLabel: "Get the app", dismissLabel: "Dismiss" },
+    neighborsLabel: "Compatibility pages",
+    sourcesHtml: `<strong>Sources.</strong> Classical Ziping (BaZi) branch-relation tables, cross-checked against the app's own engine rules. No scoring: a pair page describes tendencies. For entertainment and self-reflection only.`,
+    aboutTerm: "Zodiac compatibility (生肖配对)",
+    citation: "Classical Ziping method",
+    pairsHeading: "All 78 zodiac pairs",
+    pairsIntro: "Pick the two animals below. Each page covers what the pair looks like by zodiac branch — and where that reading stops.",
+    withLabel: "with",
+    selfLabel: "two",
+  },
+  "zh-hant": {
+    homeCrumb: "首頁",
+    crumbs: [{ label: "知識庫", href: langPath(lang, "/library") }],
+    toc: "本頁目錄",
+    answer: "簡答",
+    faqHeading: "常見問題",
+    byline: ["觀命編輯部", "與 App 地支關係表交叉核對", `${data.updated} 更新`, "MIN_READ 分鐘"],
+    kicker: "生肖配對",
+    inline: {
+      question: "你們兩張命盤,並起來怎麼讀?",
+      caption: "App 比對兩張完整命盤——免費試閱,免註冊。",
+      labelLive: "打開 App",
+      labelPrelaunch: "瀏覽知識庫",
+    },
+    panel: {
+      kicker: "下一步",
+      title: "生肖配對只是起點。App 看的是兩張完整的命盤。",
+      buttonApp: "取得 App",
+      emailPlaceholder: "you@example.com",
+      formButton: "上線通知我",
+      formCaption: "上線時一封信,不發垃圾郵件。",
+    },
+    sticky: { text: "到 App 裡看你們的合盤", goLabel: "取得 App", dismissLabel: "關閉" },
+    neighborsLabel: "合盤頁",
+    sourcesHtml: `<strong>資料來源。</strong>古典子平地支關係查表,與 App 引擎規則交叉核對。配對不打分,只描述傾向。內容僅供娛樂與自我省思。`,
+    aboutTerm: "生肖配對",
+    citation: "古典子平法",
+    pairsHeading: "78 種生肖配對",
+    pairsIntro: "下面選出你們兩人的生肖。每一頁講這一對只看生肖是什麼樣子——也講這種看法的邊界在哪裡。",
+    withLabel: "與",
+    selfLabel: "兩位",
+  },
+} as const;
+const t = L[lang];
+
+const cjkRe = /[\u3000-\u9fff\uf900-\ufaff]/g;
+const readMinutes = Math.max(
+  1,
+  Math.round(((body.match(cjkRe) ?? []).length) / 400 + body.replace(cjkRe, " ").split(/\s+/).filter(Boolean).length / 200)
+);
+const byline = t.byline.map((line) => line.replace("MIN_READ", String(readMinutes)));
+
+const toc = sectionTocFromBody(body);
+for (const it of toc) {
+  if (!articleHtml.includes(`id="${it.id}"`)) {
+    throw new Error(
+      `ZodiacCompatibilityOverviewPage: 章节「${it.numeral}|${it.title}」渲染后无锚点 id="${it.id}"(标题含内联元素?请改纯文本标题)`
+    );
+  }
+}
+// 邻页:总览在配对序列之外,只给 next(日主配对总览——同一套合盘框架,先看日主)
+const next = { href: langPath(lang, "/compatibility"), zh: "合", name: zh ? "日主配對總覽" : "Day Master pairs" };
+---
+
+<ArticleLayout
+  lang={lang}
+  collection="zodiac-compatibility-overview"
+  {slug}
+  path={langPath(lang, "/zodiac/compatibility")}
+  title={data.title}
+  description={data.description}
+  ogImage={SITE.domain + ogPath("page", lang)}
+  published={data.published}
+  updated={data.updated}
+  inShort={data.inShort}
+  faq={data.faq}
+  html={articleHtml}
+  {toc}
+  {readMinutes}
+  hero={{
+    kicker: t.kicker,
+    kickerZh: lang === "en" ? "生肖配对 · 总览" : "生肖配對總覽",
+    glyph: "肖",
+    elClass: "",
+    sealChar: "配",
+    vtext: data.vtext,
+  }}
+  byline={byline}
+  crumbs={[...t.crumbs]}
+  texts={{ homeCrumb: t.homeCrumb, toc: t.toc, answer: t.answer, faqHeading: t.faqHeading }}
+  {facts}
+  cta={{
+    inline: { type: "zodiac-compatibility", ...t.inline, glyphClass: "", glyphChar: "肖" },
+    panel: { type: "zodiac-compatibility", ...t.panel },
+    sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
+  }}
+  neighbors={{ next: { ...next, dirLabel: zh ? "下一篇" : "Next" } }}
+  neighborsLabel={t.neighborsLabel}
+  sourcesHtml={t.sourcesHtml}
+  aboutTerm={t.aboutTerm}
+  citation={t.citation}
+>
+  <section class="pairs" aria-labelledby="pairs-h">
+    {/* ArticleLayout 把正文 h2 排成「编号 + 标题」两列;这块入口表不占章节号,
+        留空编号位,标题与正文左缘对齐 */}
+    <h2 id="pairs-h" class="pairs-title"><span class="numeral" aria-hidden="true"></span>{t.pairsHeading}</h2>
+    <p class="pairs-intro">{t.pairsIntro}</p>
+    {/* 入口表读 zodiac-pairs.json;78 格里可达的才成链(isReachable 单一事实源) */}
+    {groups.map((g) => (
+      <div class="pair-row">
+        <h3 class="pair-a">
+          {isReachable(g.href)
+            ? <a href={g.href}><span class={`zh ${elClassOf(g.animal)}`}>{g.animal.branch}</span> {g.name}</a>
+            : <span class="not-launched"><span class={`zh ${elClassOf(g.animal)}`}>{g.animal.branch}</span> {g.name}</span>}
+        </h3>
+        <ul class="pair-list">
+          {g.pairs.map((p) => (
+            <li>
+              {p.reachable
+                ? <a href={p.href} aria-label={p.self ? `${t.selfLabel} ${g.name}` : `${g.name} ${t.withLabel} ${animalName(p.animal)}`}>
+                    <span class={`zh ${elClassOf(p.animal)}`}>{p.animal.branch}</span> {p.self ? t.selfLabel : animalName(p.animal)}
+                    <span class="pl">{p.label}</span>
+                  </a>
+                : <span class="not-launched"><span class={`zh ${elClassOf(p.animal)}`}>{p.animal.branch}</span> {p.self ? t.selfLabel : animalName(p.animal)}<span class="pl">{p.label}</span></span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+</ArticleLayout>
+
+<style>
+  .pairs {
+    margin: 40px 0 8px;
+    border-top: 1px solid var(--hairline);
+    padding-top: 24px;
+  }
+  /* 选择器带元素名:ArticleLayout 的 `.prose h2` / `.prose h3` 是 (0,2,1),
+     只写 class 的 scoped 规则是 (0,2,0)——不提权会被压掉,这块的字号 / 边距全不生效 */
+  h2.pairs-title {
+    font-size: 24px;
+    margin: 0 0 8px;
+  }
+  /* 编号位留空:不画空圈(空圈读起来像「锁住的章」),只占位让标题与正文左缘对齐 */
+  h2.pairs-title .numeral {
+    visibility: hidden;
+  }
+  .pairs-intro {
+    color: var(--ink-muted);
+    margin: 0 0 20px;
+  }
+  .pair-row {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: 14px;
+    align-items: baseline;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--hairline);
+  }
+  h3.pair-a {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.4;
+  }
+  h3.pair-a .zh {
+    font-size: 20px;
+  }
+  .pair-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .pair-list a,
+  .pair-list span.not-launched {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    font-size: 12.5px;
+    text-decoration: none;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .pair-list .zh {
+    font-size: 16px;
+    margin-right: 1px;
+  }
+  .pair-list .pl {
+    color: var(--ink-muted);
+  }
+  .pair-list a:hover {
+    border-color: var(--ink);
+  }
+  .not-launched {
+    color: var(--ink-muted);
+    opacity: 0.55;
+  }
+  @media (max-width: 720px) {
+    .pair-row {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+  }
+</style>

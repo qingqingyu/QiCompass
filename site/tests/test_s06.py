@@ -8,6 +8,8 @@
   3  gen-pair-redirects:正序页必须产出反序别名规则(Codex P1——旧实现只有
      反序文件存在才出规则,用户访问 b-and-a 直接 404)
   4  gen-pair-redirects:未知天干(terms.json 有、STEM_ORDER 没有)→ 抛错退出
+  4e–4h(TASK-47)gen-pair-redirects 生肖配对段:正序页产出反序别名规则 / 自配对不出规则 /
+     未知生肖抛错 / 反序文件归一(66 对 × 2 语言 = 132 条,页面是草稿时目录不在 dist、空跑)
   5  OG 枚举双源:site.ts OG_TYPES 塞假类型 → checker 必须报漂移
   6  FAQ 锚点(TASK-39.2,规则 14 / 15):重复 id / details 缺 faq- 锚点 / Question.url
      指向不存在的锚点 / 可见问答与 FAQPage 不一一对应 / 文章页缺 in-short / 两个
@@ -27,9 +29,9 @@
      llms-full.txt 同一套,总览页 / 站务页仍按网址;三个分区里认不出的 slug → gen-llms 非零退出并点名页面
 
 源文件变更(terms.json / site.ts)均 finally 原文回写;dist 变更全部在临时
-副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d)
-用 copy_dist_without_pairs:副本里先去掉真实 dist 的配对页与归一规则段,
-测试在预览构建(SITE_PREVIEW_DRAFTS=1)与默认构建的 dist 上结果一致(TASK-38.3)。
+副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d / 4e–4h)
+用 copy_dist_without_pairs:副本里先去掉真实 dist 的配对页(日主配对与 TASK-47 生肖配对)
+与归一规则段,测试在预览构建(SITE_PREVIEW_DRAFTS=1)与默认构建的 dist 上结果一致(TASK-38.3)。
 用法(仓库根):python3 -I site/tests/test_s06.py
 """
 import importlib.util
@@ -79,17 +81,20 @@ def pair_redirects_marker() -> str:
 
 
 def copy_dist_without_pairs(tmp: Path) -> Path:
-    """复制真实 dist 后去掉真实的配对页产物,让用例 3 / 4 / 4b / 4c / 4d 不受
+    """复制真实 dist 后去掉真实的配对页产物,让用例 3 / 4 / 4b / 4c / 4d / 4e–4h 不受
     「配对页是否已发布」影响(TASK-38.3):配对页一发布,真实 dist 里就有 110 个
     配对页与 90 条归一规则,断言「没有规则」的用例必然失败、「有规则」的用例
     则空转通过。做法:删 en/compatibility/ 与 zh-hant/compatibility/ 两个目录
-    (只删目录;总览页 en/compatibility.html 在语言根下,留着),并把 _redirects
-    截到 MARKER 那一行之前(与生成器自己的 kept 逻辑同口径)。"""
+    (只删目录;总览页 en/compatibility.html 在语言根下,留着),TASK-47 起同样删
+    {lang}/zodiac/compatibility/ 两个目录(生肖配对草稿在预览构建的 dist 里;总览页
+    {lang}/zodiac/compatibility.html 在上一级,留着),并把 _redirects 截到 MARKER
+    那一行之前(与生成器自己的 kept 逻辑同口径)。"""
     d = copy_dist(tmp)
     for lang in ("en", "zh-hant"):
-        comp = d / lang / "compatibility"
-        if comp.is_dir():
-            shutil.rmtree(comp)
+        for rel in ("compatibility", "zodiac/compatibility"):
+            comp = d / lang / rel
+            if comp.is_dir():
+                shutil.rmtree(comp)
     redirects = d / "_redirects"
     if redirects.is_file():
         base = read(redirects)
@@ -433,6 +438,49 @@ def main() -> int:
         record("pair_redirects_compat_index_skipped",
                r.returncode == 0 and "generated: pair canonicalization" not in body,
                f"rc={r.returncode} stderr={r.stderr.strip()[:120]}")
+
+        # 4e(TASK-47)生肖配对正序页 → 反序别名规则(生肖顺序取 zodiac-pairs.json 的 animals:
+        # rat → 0、ox → 1;生成器读同一份文件,这里不自带生肖表)
+        zodiac = json.loads(read(SITE / "src" / "data" / "zodiac-pairs.json"))
+        z0, z1 = zodiac["animals"][0]["slug"], zodiac["animals"][1]["slug"]
+        d = copy_dist_without_pairs(tmp / "zpair")
+        zc = d / "en" / "zodiac" / "compatibility"
+        zc.mkdir(parents=True, exist_ok=True)
+        write(zc / f"{z0}-and-{z1}.html", "<html><body>fixture straight zodiac pair page</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        body = read(d / "_redirects")
+        want = f"/en/zodiac/compatibility/{z1}-and-{z0} /en/zodiac/compatibility/{z0}-and-{z1} 301"
+        record("pair_redirects_zodiac_reverse_alias_rule", r.returncode == 0 and want in body,
+               f"rc={r.returncode} want={want}")
+        # 4f 生肖自配对 → 不抛错、不产出规则(自己跳自己 = 死循环,TASK-27 同款)
+        d = copy_dist_without_pairs(tmp / "zselfpair")
+        zc = d / "en" / "zodiac" / "compatibility"
+        zc.mkdir(parents=True, exist_ok=True)
+        write(zc / f"{z0}-and-{z0}.html", "<html><body>fixture zodiac self pair page</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        body = read(d / "_redirects")
+        record("pair_redirects_zodiac_selfpair_no_rule",
+               r.returncode == 0 and "generated: pair canonicalization" not in body,
+               f"rc={r.returncode} stderr={r.stderr.strip()[:120]}")
+        # 4g 生肖配对目录里认不出的文件 → 抛错点名(不放宽成「认不出就跳过」)
+        d = copy_dist_without_pairs(tmp / "zunknown")
+        zc = d / "en" / "zodiac" / "compatibility"
+        zc.mkdir(parents=True, exist_ok=True)
+        write(zc / f"{z0}-and-zz-fake.html", "<html><body>fixture</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        record("pair_redirects_zodiac_unknown_animal_throw",
+               r.returncode != 0 and "解析不出两个已知生肖" in r.stderr + r.stdout
+               and "en/zodiac/compatibility/" + z0 + "-and-zz-fake.html" in r.stderr + r.stdout,
+               f"rc={r.returncode} stderr={r.stderr.strip()[-160:]}")
+        # 4h 生肖反序文件(只有 b-and-a.html)→ 归一到正序
+        d = copy_dist_without_pairs(tmp / "zreverse")
+        zc = d / "en" / "zodiac" / "compatibility"
+        zc.mkdir(parents=True, exist_ok=True)
+        write(zc / f"{z1}-and-{z0}.html", "<html><body>fixture reversed zodiac pair page</body></html>")
+        r = run(["node", str(GEN_PAIR), "--dist", str(d)], cwd=SITE)
+        body = read(d / "_redirects")
+        record("pair_redirects_zodiac_reversed_file_normalized", r.returncode == 0 and want in body,
+               f"rc={r.returncode} want={want}")
 
     # 8a llms.txt 死链(规则 16):一个内容页网址改成不存在的路径
     with tempfile.TemporaryDirectory(prefix="kf-s06-llms-") as td:
