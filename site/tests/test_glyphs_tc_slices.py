@@ -13,7 +13,7 @@ r"""check_site_glyphs 规则 8 / 9(繁体分片三方一致 + 只预载第 0 片
   7  负向:dist/fonts 少一片(拷贝落后)→ FAIL
   8  负向:繁中页多 preload 一个尾片 / 去掉第 0 片 preload → FAIL;en 页 preload 繁体片 → FAIL
   9  负向:繁体 @font-face 的声明畸形(src 没有值)→ FAIL 清单点名样式表,不是 traceback
- 10 负向:字体目录里混进 knowfate-tc-007.woff2 这种带前导零的片名(清单也登记了)→ FAIL 点名
+ 10 负向:字体目录里混进 knowfate-tc-01.woff2 这种带前导零的片名(清单也登记了)→ FAIL 点名
      (不能当普通字体放过:按序号建字典时它会遮盖同序号的合法片)
  11 负向:第 0 片的 @font-face 被挪到最后一个尾片之后 → FAIL(第 0 片须是 family 的首个 face,
      行高度量取它的)
@@ -241,17 +241,19 @@ def main() -> int:
         fonts = copy_fonts(tmp, "fonts-zero-padded")
         cov_path = fonts / "coverage.json"
         cov = json.loads(cov_path.read_text(encoding="utf-8"))
-        src_entry = next(e for e in cov["fonts"] if e["file"] == "knowfate-tc-7.woff2")
+        # 以夹具尾片 TAIL(第 1 片)为底做一个带前导零的同名片(片数再变第 1 片也在)
+        stray_name = TAIL.replace("knowfate-tc-1.", "knowfate-tc-01.")
+        src_entry = next(e for e in cov["fonts"] if e["file"] == TAIL)
         stray = {k: v for k, v in src_entry.items() if k not in ("slice", "unicodeRange")}
-        stray["file"] = "knowfate-tc-007.woff2"
+        stray["file"] = stray_name
         cov["fonts"].append(stray)
         cov_path.write_text(json.dumps(cov), encoding="utf-8")
         for base in (fonts, d / "fonts"):
-            shutil.copyfile(base / "knowfate-tc-7.woff2", base / "knowfate-tc-007.woff2")
+            shutil.copyfile(base / TAIL, base / stray_name)
         proc = run_checker(d, fonts)
         out = proc.stdout + proc.stderr
-        record("负向:带前导零的片名 knowfate-tc-007.woff2 → FAIL 点名",
-               proc.returncode == 1 and "knowfate-tc-007.woff2" in out and "片文件名不合法" in out,
+        record(f"负向:带前导零的片名 {stray_name} → FAIL 点名",
+               proc.returncode == 1 and stray_name in out and "片文件名不合法" in out,
                f"exit={proc.returncode} " + (out.strip().splitlines()[0][:160] if out.strip() else ""))
 
         # 9 畸形的繁体 @font-face 声明 → 列进 FAIL 清单(点名样式表),退出码 1,stderr 没有 traceback
