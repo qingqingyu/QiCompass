@@ -76,6 +76,10 @@ final class DailyAskModel {
         let id = UUID()
         let role: Role
         let text: String
+        /// 失败态消息(通用失败气泡,TASK-42 2026-12-20):不是 AI 说的话——
+        /// 组对话上文时过滤、不落盘;是最后一条消息时可「重试」。开场白 / 作答 /
+        /// 出生信息缺料气泡恒 false。
+        var isFailure: Bool = false
     }
 
     /// 消息流(首条恒为 AI 开场白)。
@@ -218,9 +222,10 @@ final class DailyAskModel {
     /// 已进新 history,重发旧的会把同一问答重复注入)。
     ///
     /// - Parameter isAutoRetry: true = 65 分钟到期重发路径。通用失败分支
-    ///   不叠失败气泡(原失败气泡已在流里/已落盘,每 65 分钟一条会随会话
-    ///   永久累积——流型呈现与其它三 VM 的状态型 silentRetry 单卡不同);
-    ///   成功照常入流,402/403 终态照常呈现(各只发生一次)。
+    ///   不叠失败气泡(原失败气泡已在流里,每 65 分钟一条会随会话永久累积
+    ///   ——流型呈现与其它三 VM 的状态型 silentRetry 单卡不同);成功照常入流,
+    ///   402/403 终态照常呈现(各只发生一次)。false = 用户发起(首发 / 失败气泡
+    ///   「重试」,TASK-42):失败走可见的失败态气泡。
     private func performReply(
         to question: String, history: [DailyAskTurn], isAutoRetry: Bool = false
     ) async {
@@ -260,10 +265,13 @@ final class DailyAskModel {
                 clearAskRetry()
             } else {
                 // 到期重发再失败:不叠气泡(见 isAutoRetry 参数注释)——
-                // 用户发起的失败才走可见气泡(错误显式呈现不吞)。
+                // 用户发起的失败才走可见气泡(错误显式呈现不吞)。失败气泡是
+                // 失败态消息(TASK-42):不落盘——重开会话只看到那条没有回答的
+                // 问题,如实呈现;也不进对话上文(见 conversationHistory)。
                 if !isAutoRetry {
-                    messages.append(.init(role: .ai, text: L10n.DailyFortune.askReplyFailed))
-                    persistAITurn(L10n.DailyFortune.askReplyFailed)
+                    messages.append(
+                        .init(role: .ai, text: L10n.DailyFortune.askReplyFailed, isFailure: true)
+                    )
                 }
                 if APIError.isRetryable503Or429(error) {
                     lastFailedQuestion = question
@@ -333,16 +341,7 @@ final class DailyAskModel {
             return false
         }
         offers = []
-        // 对话上文:排除开场白(它不是对话回合),截末 20 轮(服务端整单
-        // >20 轮 422,只注入末 6 轮——客户端保末 20 给模型足量记忆)
-        let history = messages.dropFirst().suffix(20).map { message in
-            DailyAskTurn(
-                role: message.role == .user
-                    ? AskConversation.AskTurnRecord.roleUser
-                    : AskConversation.AskTurnRecord.roleAI,
-                text: message.text
-            )
-        }
+        let history = conversationHistory()
         messages.append(.init(role: .user, text: text))
         persistUserTurn(text)
         isAnswering = true
@@ -352,6 +351,71 @@ final class DailyAskModel {
             await self?.performReply(to: text, history: history)
         }
         return true
+    }
+
+    /// 对话上文(与消息流同一口径):排除开场白(它不是对话回合)与**失败态
+    /// 消息**(TASK-42:失败文案不是 AI 说的话,不得作为上文发给模型——被失败的
+    /// 那条问题保留,用户确实问过),截末 20 轮(服务端整单 >20 轮 422,只注入
+    /// 末 6 轮——客户端保末 20 给模型足量记忆)。
+    /// - Parameter before: 截到这条消息之前(重试用:失败的问题本身不进自己的
+    ///   上文);nil = 当前全部消息。
+    private func conversationHistory(before boundary: UUID? = nil) -> [DailyAskTurn] {
+        var turns = messages.dropFirst()
+        if let boundary, let index = messages.firstIndex(where: { $0.id == boundary }) {
+            turns = messages.prefix(index).dropFirst()
+        }
+        return turns
+            .filter { !$0.isFailure }
+            .suffix(20)
+            .map { message in
+                DailyAskTurn(
+                    role: message.role == .user
+                        ? AskConversation.AskTurnRecord.roleUser
+                        : AskConversation.AskTurnRecord.roleAI,
+                    text: message.text
+                )
+            }
+    }
+
+    /// 可「重试」的失败气泡 id(nil = 无)。只在失败气泡是**最后一条**消息、无
+    /// 作答在飞、非往日只读线时成立(TASK-42):之后一有消息追加它就不再是可重试
+    /// 态;往日只读线的重发必被只读闸拦下——不可操作的信息不上屏。
+    var retryableFailureID: UUID? {
+        guard let last = messages.last, last.isFailure, !isAnswering, !isReadOnly else { return nil }
+        return last.id
+    }
+
+    /// 聊天页「重试」按钮的显示条件(= retryableFailureID 非 nil)。
+    var canRetry: Bool { retryableFailureID != nil }
+
+    /// 失败气泡「重试」(TASK-42):用**当初的问题与当初的上文**重发——与 65
+    /// 分钟到期重发走同一个执行体 performReply(不另写一份);成功 / 503 / 其余
+    /// 失败对自动重试档案的处置都在那里。重发前移除这条失败气泡:再失败只补回
+    /// 一条(不叠加),成功则流里是「问题 → 回答」。上文按消息流重算,与当初逐字
+    /// 相同(失败气泡不进上文;它后面一有追加就不再是可重试态,所以问题之后没有
+    /// 别的消息)。闸序镜像 send:0 余额短路不出网、置购买卡片态,失败气泡**保留**
+    /// ——买完余额回正,重试入口还在(自动重试档案不动:它仍是同一问题的兜底)。
+    func retryLastFailure() {
+        guard let failure = retryableFailureID,
+              let failureIndex = messages.lastIndex(where: { $0.id == failure })
+        else { return }
+        // 失败气泡恒紧跟在它那条用户问题之后(performReply 只在 send / 重试之后
+        // 追加)——找不到前置问题属结构不变量被破坏,留痕中止而不是拿错问题重发。
+        guard let question = messages[..<failureIndex].last(where: { $0.role == .user }) else {
+            AppLogger.app.error("op=dailyAsk.retry.noQuestion — 失败气泡之前没有用户问题，重试中止")
+            return
+        }
+        if wallet?.balance == 0 {
+            AppLogger.app.notice("op=dailyAsk.retry.zero_balance — 置购买卡片(不出网)")
+            creditsExhausted = true
+            return
+        }
+        let history = conversationHistory(before: question.id)
+        messages.remove(at: failureIndex)
+        isAnswering = true
+        Task { [weak self] in
+            await self?.performReply(to: question.text, history: history)
+        }
     }
 
     // MARK: 多会话落盘(2026-11-04;AskPersistence 为 nil 时全链路跳过)
@@ -389,8 +453,9 @@ final class DailyAskModel {
         }
     }
 
-    /// AI 侧落盘(作答 / 失败 / 命盘信息不完整气泡;402 无消息不入库——与消息流
-    /// 同口径,history 语义会话内外一致:重开回看的线就是当时的那条线)。
+    /// AI 侧落盘(作答 / 命盘信息不完整气泡;通用失败气泡不落盘、402 无消息不入库
+    /// ——与消息流的对话上文同口径:失败文案不是 AI 说的话,会话内外都不进上文;
+    /// 重开回看的线就是当时的那条线,TASK-42)。
     private func persistAITurn(_ text: String) {
         guard let p = persistence, let record else { return }
         record.append(role: AskConversation.AskTurnRecord.roleAI, text: text)
@@ -902,17 +967,23 @@ struct DailyAskChatView: View {
             // (375pt 屏 ≈ 83%,短消息不受影响由 Spacer 吃余量,真机走查校)。
             // 气泡内「问事」小标 2026-12-20 退役(TASK-42):流里 AI / 用户
             // 气泡左右分立 + 配色不同,署名是重复信息,白占一行。
-            HStack {
-                Text(verbatim: message.text)
-                    .font(BaziFont.body(size: 16))
-                    .foregroundStyle(BaziTheme.ink)
-                    .lineSpacing(7)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .background(Self.aiBubbleShape.fill(BaziTheme.cardSurface))
-                    .overlay(Self.aiBubbleShape.stroke(BaziTheme.hairline, lineWidth: 0.5))
-                Spacer(minLength: 64)
+            // 失败态气泡是最后一条且可重试时,下方挂「重试」(TASK-42)。
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(verbatim: message.text)
+                        .font(BaziFont.body(size: 16))
+                        .foregroundStyle(BaziTheme.ink)
+                        .lineSpacing(7)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .background(Self.aiBubbleShape.fill(BaziTheme.cardSurface))
+                        .overlay(Self.aiBubbleShape.stroke(BaziTheme.hairline, lineWidth: 0.5))
+                    Spacer(minLength: 64)
+                }
+                if model.retryableFailureID == message.id {
+                    retryButton
+                }
             }
         case .user:
             // 用户气泡:右对齐、焦墨底、尾角右下(形状见 userBubbleShape;
@@ -929,6 +1000,23 @@ struct DailyAskChatView: View {
                     .background(Self.userBubbleShape.fill(BaziTheme.inkDeep))
             }
         }
+    }
+
+    /// 失败气泡下方的「重试」(TASK-42):气泡下一行 sans 12 inkMuted 纯文字。
+    /// 命中区 ≥ 44pt:文字行高约 14pt,contentShape 上下各外扩 15pt(与页头两枚
+    /// 圆钮同一种外扩手法,视觉不动);外扩区落在气泡底 padding 与行间距里——
+    /// 按钮只在失败气泡是最后一条时出现,下方没有别的可点元素。
+    private var retryButton: some View {
+        Button {
+            model.retryLastFailure()
+        } label: {
+            Text(L10n.DailyFortune.askRetry)
+                .font(.system(size: 12))
+                .foregroundStyle(BaziTheme.inkMuted)
+                .padding(.leading, 2)
+                .contentShape(Rectangle().inset(by: -15))
+        }
+        .buttonStyle(.plain)
     }
 
     /// 作答在飞:AI 侧三点输入指示气泡(尾角同 AI 气泡左下)。对
