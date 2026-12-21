@@ -171,11 +171,15 @@ preset,参数等价(同 S04 当年的跑法)。本地静态服务器两种:任�
    码位、片间不相交、第 0 片不得带 range 且先于所有尾片声明、各片在同一张样式表里)、规则 9
    只预载第 0 片——生成物有四样(片文件 / coverage.json / 生成的 CSS / preload 标签),靠人
    记得同步不现实。
-6. **`tools/check.py` 新增 `site-glyph-tests`**:此前 `site/tests/test_glyphs_*.py` 四个负向夹具
+6. **渲染缓存指纹(`site/scripts/invalidate-render-cache.mjs`)没有动**:任务书把它列在连带更新里;
+   指纹的输入是「正文渲染的输入」(插件 / lib / 术语与开关数据 / 可达集),字体与生成的 CSS 在布局层,
+   不进 content-layer 缓存——改它们不会让缓存的 HTML 变旧,所以不需要登记。`site/tests/render-cache.test.mjs`
+   照绿。
+7. **`tools/check.py` 新增 `site-glyph-tests`**:此前 `site/tests/test_glyphs_*.py` 四个负向夹具
    根本没挂进统一入口(改守护栏要同步映射表,顺手补上)。
-7. **Lighthouse 的跑法**(programmatic API)与**截图的改前 dist 是重建的**,见上;都是环境限制,
+8. **Lighthouse 的跑法**(programmatic API)与**截图的改前 dist 是重建的**,见上;都是环境限制,
    口径前后一致。
-8. 另给简体腿单独设了 120 KiB 预算(原整包预算 600 KB 取消)。
+9. 另给简体腿单独设了 120 KiB 预算(原整包预算 600 KB 取消)。
 
 ### 自定项
 
