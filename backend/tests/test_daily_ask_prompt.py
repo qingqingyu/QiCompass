@@ -45,9 +45,10 @@ def _daily_ask_context(**overrides) -> dict:
 
 
 class TestDailyAskRegistration:
-    def test_registered_with_version_3(self):
-        # v3(F2,2026-11-23):en 加「全文用英文作答」指令 + 端点渲染前翻译上下文
-        assert PROMPT_VERSIONS["daily_ask"] == 3
+    def test_registered_with_version_4(self):
+        # v3(F2,2026-11-23):en 加「全文用英文作答」指令 + 端点渲染前翻译上下文;
+        # v4(2026-12-21 去 AI 味):去身份包装、删金句收尾、加三条文风条款
+        assert PROMPT_VERSIONS["daily_ask"] == 4
 
     def test_required_fields_shares_daily_fortune_list(self):
         # 同一 list 对象:盘面契约与 daily_fortune 永不分叉
@@ -82,9 +83,9 @@ class TestDailyAskRegistration:
 
 class TestDailyAskRender:
     @pytest.mark.parametrize("language,marker", [
-        ("zh", "流日推断"),
-        ("zh-hant", "流日推斷"),
-        ("en", "Four Pillars"),
+        ("zh", "你根据今天的盘面回答命主的问题"),          # v4(去 AI 味):去掉命理师身份包装
+        ("zh-hant", "你根據今天的盤面回答命主的問題"),
+        ("en", "You answer the chart holder's question from today's chart"),
     ])
     def test_render_three_languages(self, language, marker):
         rendered = render_prompt(
@@ -112,6 +113,28 @@ class TestDailyAskRender:
             "daily_ask", _daily_ask_context(), language=language)
         assert acknowledge_marker in rendered
         assert scope_marker in rendered
+
+    @pytest.mark.parametrize("language,stop,metaphor,service_tone,not_but,old_closer", [
+        ("zh", "说完就停：不写总结句、祝福句、鼓励句", "- 不用比喻和对仗", "- 不写客服腔",
+         "- 不写「不是……而是……」", "最后一句收住"),
+        ("zh-hant", "說完就停：不寫總結句、祝福句、鼓勵句", "- 不用比喻和對仗", "- 不寫客服腔",
+         "- 不寫「不是……而是……」", "最後一句收住"),
+        ("en", "Then stop: no closing summary, no blessing, no encouragement",
+         "- No metaphors and no parallel pairings", "- No customer-service tone",
+         "- No \"It's not X, it's Y\" / \"not just … but …\"", "close with one short line"),
+    ])
+    def test_render_deai_clauses_present(self, language, stop, metaphor, service_tone,
+                                         not_but, old_closer):
+        """v4(2026-12-21 去 AI 味)新增行为条款的渲染锚点(三语;daily_ask 没有字节快照)。
+
+        answer 的「说完就停」+ 通用要求三条(不比喻对仗 / 不客服腔 / 不「不是…而是…」)只能
+        源于模板文本,至少锁「条款在场」——理由同 test_render_no_arguing_clause_present。
+        同时负向锁 v3 的金句收尾指令已删:它与「说完就停」互斥,留着金句收尾会被要回来。
+        测试名与断言文案都不嵌版本号(嵌了每次 bump 都得改,版本钉值测试才是记版本的地方);版本只在本文记。"""
+        rendered = render_prompt("daily_ask", _daily_ask_context(), language=language)
+        for marker in (stop, metaphor, service_tone, not_but):
+            assert marker in rendered, f"{language} daily_ask 缺去 AI 味条款:{marker}"
+        assert old_closer not in rendered, f"{language} daily_ask 仍残留金句收尾指令(与「说完就停」互斥)"
 
     def test_render_unknown_hour_relaxed_set(self):
         # unknown_hour:S09 放宽的 3 个字段缺失,同一模板仍可渲染

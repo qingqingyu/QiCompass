@@ -283,3 +283,25 @@ python -m evalkit.style_sample --languages zh
 - S3 是用户步骤。**S4 开工前先问用户基线 run 是否已跑**,没跑就停在 S2
 - 真实 API 调用只在用户明确让你跑时才跑(花钱);默认只跑 `--dry-run`
 - 不部署、不推 main;在用户指定的分支上提交
+
+---
+
+## 实施记录（2026-12-21 / 22，执行 AI）
+
+| Slice | 状态 | 落点 |
+|---|---|---|
+| S1 | 完成，双 review 4 轮收敛 | `backend/evalkit/checks/style.py` + `style_words.tsv` + 88 单测（commit `5a6f8eb`，已合 main 已推） |
+| S2 | 完成，双 review 6 轮收敛 | `backend/evalkit/style_sample.py` + `style_fixtures.py` + 42 单测；`api/daily_ask.py` 抽 `build_daily_ask_prompt`（行为零变化）（commit `f27f8b7`，已合 main 已推） |
+| S3 | 用户已跑 | run `20261221T151252Z_compatibility_free=6,compatibility_paid=6,daily_ask=3`（主仓 `backend/evalkit/runs/style/`，24/24 成功，z.ai glm-5.3） |
+| S4–S6 | 完成，同一 commit | 三语 `compatibility_{free,paid}_v6→v7`、`daily_ask_v3→v4`；`PROMPT_VERSIONS` / CHANGELOG / 6 个合盘快照 / 版本钉值与锚点测试 / `bazi-app-design-doc.md` §AI Voice / `CLAUDE.md` / `tools/check.py` 人工提醒；S4、S5 各过一轮双 review，S6 收口另过双 review 多轮收敛 |
+| S7 | 待做 | 用户跑新一轮 `--languages zh`，再 `--compare <基线> <新>` / `--blind <基线> <新>` |
+
+执行偏差（相对本文，均在「措辞执行者可微调」之内；每条都有单测或 docstring 记录）：
+
+- 合盘开头句：「你在为{name_a}解读…」→「请基于以下两人命盘，从 {context_label} 角度，为{name_a}解读两张命盘放在一起时的相处方式。」——name_a=「你」时原句渲染成「你在为你解读」。
+- 付费第三章「谁拍板」→「谁做决定」——「拍板」是同一节写作方式点名禁用的俗语例词。
+- S1 判据相对 §S1 指标表放宽三处（S-ADV 补「留+数量词」「省力 / 管用」；S-LEAD 补「五行+旺弱」「天干生克天干」与十神；S-SYM 首分句容 3 字话题前缀），否则 §S1 自带的截图断言过不了；详见 `style.py` 模块 docstring。
+- S2：en 采样 A 方称呼用 `you`（镜像 iOS `hepan.names.self`）；并发默认 4；timeout / network / rate_limit 退避重试；问事「今日解读」用三语固定文本。
+- 合盘快照重生成脚本进仓库：`python3 tools/regen_prompt_snapshots.py`（与 `test_context_assembler.py` 的 `_pin_now` 共用同一份钉法——fixture `_pinned_now` 抽成普通函数 `_pin_now(mp)`；`test_prompt_snapshot_regen.py` 锁「脚本产出 = 仓库快照」逐字节，只改脚本也会在 `tools/check.py` 里选中 backend-tests）。每日快照不在脚本范围。
+- 新增守护：`test_i18n.py::test_zh_hant_template_files_have_no_simplified_only_glyphs`（S5 review 指出 zh-hant 模板此前没有简体字形检查）。
+- 基线观察：当前模型（z.ai glm-5.3 开思考）的基线比 §1 截图轻得多——合盘免费 S-ADV 0.30、S-SYM 0.04、S-LEAD 0.21（截图 3/4、3/4、3/4），付费 S-ADV 0.10、S-SYM 0.01；S7「至少减半」里 S-SYM 会落在噪声里，最终以盲评为准。

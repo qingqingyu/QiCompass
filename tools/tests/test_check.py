@@ -125,6 +125,27 @@ class SelectCheckTest(unittest.TestCase):
         self.assertIn("template-current", ids)
         self.assertIn("template-parity", ids)
 
+    def test_style_sample_manual_selected_by_compat_or_ask_template(self):
+        """去 AI 味(2026-12-21):合盘 / 问事模板改动 → 人工跑风格采样前后对比 + 盲评。"""
+        for path in ("backend/app/ai/prompts/zh/compatibility_free_v7.md",
+                     "backend/app/ai/prompts/zh-hant/compatibility_paid_v7.md",
+                     "backend/app/ai/prompts/en/daily_ask_v4.md"):
+            ids = check_mod.select_check_ids([path], check_mod.CHECKS)
+            self.assertIn("style-sample-manual", ids, path)
+        self.assertIn("evalkit.style_sample", check_mod.MANUAL_NOTES["style-sample-manual"])
+        # 深度 M0–M7 / 每日运势模板不在去 AI 味范围:不提醒
+        for path in ("backend/app/ai/prompts/zh/m0_structure_v13.md",
+                     "backend/app/ai/prompts/zh/daily_fortune_v7.md",
+                     "backend/app/ai/prompts/zh/translate_v4.md"):
+            ids = check_mod.select_check_ids([path], check_mod.CHECKS)
+            self.assertNotIn("style-sample-manual", ids, path)
+
+    def test_regen_snapshot_tool_selects_backend_tests(self):
+        """合盘快照重生成脚本在 tools/ 下,但它的回归(产出 = 仓库快照逐字节)是 backend 用例
+        tests/test_prompt_snapshot_regen.py——只改脚本也要把 backend-tests 选出来。"""
+        ids = check_mod.select_check_ids(["tools/regen_prompt_snapshots.py"], check_mod.CHECKS)
+        self.assertIn("backend-tests", ids)
+
     def test_tmp_gitignore_whitelist(self):
         """D3:tmp/ 整体忽略,只有 promo-site / app-store-launch / social-seeding 三个白名单放行;
         白名单里的可再生大文件照旧忽略。"""
