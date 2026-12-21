@@ -312,7 +312,8 @@ def font_files() -> list[Path]:
 
 
 def tc_slices() -> list[dict]:
-    """coverage.json 里的繁体片(按片序号升序;每项含 file / sha256 / codepoints / unicodeRange)。
+    """coverage.json 里的繁体片(按片序号升序;每项含 file / sha256 / codepoints,尾片另含
+    unicodeRange——第 0 片是主字体面,不带 range)。
     渲染按片取字形;清单缺失或没有繁体片 = 字体没按 TASK-48 拆片构建,显式报错。"""
     path = FONTS / "coverage.json"
     try:

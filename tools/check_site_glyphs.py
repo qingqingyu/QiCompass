@@ -54,8 +54,9 @@ fontTools/brotli,--verify 挂不进构建链正是「字体校验红着也能合
      @font-face:src 须是清单里的繁体片;尾片必须带 unicode-range 且 range 解析出的码位与
      清单逐码位相等(没有 range 的尾片等于整包按需,拆片白做);第 0 片恰恰相反、必须**不**带
      range——它是 family 的主字体面,Chrome 对首面带 range 的 family 会改用下一个 family 的
-     行高度量(拆片前后的行盒必须逐像素相同);每片恰好声明一次。unicode-range 的解析与
-     生成器是同一份实现(tc_font_slices.parse_unicode_range / format_unicode_range),不可能漂移
+     行高度量(拆片前后的行盒必须逐像素相同);第 0 片先于所有尾片声明、各片都在同一张样式表里
+     (行高度量取 family 首个 face 的);每片恰好声明一次。unicode-range 的解析与生成器是
+     同一份实现(tc_font_slices.parse_unicode_range / format_unicode_range),不可能漂移
   9  繁中页只 preload 繁体第 0 片(<link rel="preload" as="font"
      href="/fonts/knowfate-tc-0.woff2">),不多不少;en 页不 preload 任何繁体片
      (第 0 片是唯一预载的 TC 片——见 BaseHead.astro;这条锁住「只预载第 0 片」)
@@ -404,13 +405,16 @@ def main() -> int:
         # dist 全部 *.css(页面引用的 /_astro/*.css 都在内)+ 页内 <style> 里
         # font-family 为 TC 的 @font-face:src 必须是清单里的繁体片;尾片必须带 unicode-range
         # 且解析出的码位与清单逐码位相等;每片恰好声明一次
-        faces: dict[str, tuple[set[int] | None, str]] = {}  # 文件名 → (range 码位;第 0 片为 None, 来源)
+        # 第 0 片还必须是 family 的**首个** face(行高度量取首个 face 的;排到尾片后面就变回
+        # 下一个 family 的度量),所以记下每条 face 在样式表里的位置,后面比顺序
+        faces: dict[str, tuple[set[int] | None, str, int]] = {}  # 文件名 → (range 码位;第 0 片为 None, 来源, 位置)
         css_sources: list[tuple[str, str]] = [
             (p.relative_to(dist).as_posix(), p.read_text(encoding="utf-8", errors="replace"))
             for p in sorted(dist.rglob("*.css"))
         ] + inline_styles
         for source, css in css_sources:
-            for block in FONT_FACE_RE.findall(css):
+            for face in FONT_FACE_RE.finditer(css):
+                block = face.group(1)  # 花括号里的声明;group(0) 含 "@font-face {" 外壳
                 try:
                     decls = css_declarations(block)
                 except ValueError as e:  # 畸形声明:列进 FAIL 清单点名来源,不让 traceback 代替结论
@@ -430,7 +434,7 @@ def main() -> int:
                     continue
                 rng = next((v for k, v in decls if k == "unicode-range"), None)
                 try:
-                    faces[name] = (None if rng is None else parse_unicode_range(rng), source)
+                    faces[name] = (None if rng is None else parse_unicode_range(rng), source, face.start())
                 except ValueError as e:
                     errors.append(f"{source}: 繁体 @font-face({name}) 的 unicode-range 解析失败:{e}")
         for index in sorted(tc_entries):
@@ -439,7 +443,7 @@ def main() -> int:
                 errors.append(f"dist CSS 里没有繁体片 {name} 的 @font-face"
                               "(生成的 site/src/styles/tc-font-faces.generated.css 没进构建?)")
                 continue
-            cps, source = faces[name]
+            cps, source, _pos = faces[name]
             if index == 0:
                 if cps is not None:
                     errors.append(f"{source}: 繁体第 0 片 {name} 的 @font-face 不得带 unicode-range"
@@ -457,6 +461,21 @@ def main() -> int:
         for name in sorted(set(faces) - set(listed)):
             errors.append(f"{faces[name][1]}: dist CSS 引用了 coverage.json 没登记的繁体片 {name}"
                           "(CSS 与字体不同步)")
+        # 第 0 片先于所有尾片声明,且各片都在同一张样式表里(跨样式表的先后取决于 <link> 顺序,
+        # 不在这里推;生成物是单独一个文件,散到多处本身就是漂移)
+        declared = {name: faces[name] for name in tc_entries.values() if name in faces}
+        sources = {v[1] for v in declared.values()}
+        if 0 in tc_entries and len(sources) > 1:
+            errors.append(f"繁体各片的 @font-face 散在多张样式表里:{sorted(sources)}"
+                          "(须都在生成的 tc-font-faces.generated.css 里——声明顺序决定谁是 family 的主字体面)")
+        elif 0 in tc_entries and tc_entries[0] in declared:
+            first = declared[tc_entries[0]]
+            after = sorted(name for name, v in declared.items() if v[1] == first[1] and name != tc_entries[0]
+                           and v[2] < first[2])
+            if after:
+                errors.append(f"{first[1]}: 繁体第 0 片 {tc_entries[0]} 的 @font-face 排在了尾片 {after} 之后"
+                              "(第 0 片须是 family 的首个 face:行高度量取首个 face 的,排到后面就变回"
+                              "下一个 family 的度量,拆片前后的行盒就不一样了)")
 
     if errors:
         return fail(errors)

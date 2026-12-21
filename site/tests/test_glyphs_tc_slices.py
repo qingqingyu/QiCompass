@@ -15,6 +15,8 @@ r"""check_site_glyphs 规则 8 / 9(繁体分片三方一致 + 只预载第 0 片
   9  负向:繁体 @font-face 的声明畸形(src 没有值)→ FAIL 清单点名样式表,不是 traceback
  10 负向:字体目录里混进 knowfate-tc-007.woff2 这种带前导零的片名(清单也登记了)→ FAIL 点名
      (不能当普通字体放过:按序号建字典时它会遮盖同序号的合法片)
+ 11 负向:第 0 片的 @font-face 被挪到最后一个尾片之后 → FAIL(第 0 片须是 family 的首个 face,
+     行高度量取它的)
 
 dist / fonts 变更全部在临时副本上做(真实产物只读)。
 用法(仓库根):python3 -I site/tests/test_glyphs_tc_slices.py
@@ -211,6 +213,23 @@ def main() -> int:
             record("负向:en 页 preload 繁体片 → FAIL",
                    proc.returncode == 1 and "en.html" in out and "en 页不应 preload 繁体片" in out,
                    f"exit={proc.returncode} " + (out.strip().splitlines()[0][:160] if out.strip() else ""))
+
+        # 11 第 0 片的 face 挪到最后一个尾片之后 → FAIL 点名顺序
+        d = copy_dist(tmp, "dist-slice0-last")
+        css = tc_css(d, "knowfate-tc-0.woff2")
+        text = css.read_text(encoding="utf-8")
+        m0 = re.search(r"@font-face\s*\{[^{}]*knowfate-tc-0\.woff2[^{}]*\}", text)
+        assert m0, "fixture: 找不到第 0 片的 @font-face"
+        last_tail = re.search(r"@font-face\s*\{[^{}]*knowfate-tc-17\.woff2[^{}]*\}", text)
+        assert last_tail, "fixture: 找不到最后一片尾片的 @font-face"
+        moved = text[:m0.start()] + text[m0.end():]
+        insert_at = moved.index(last_tail.group(0)) + len(last_tail.group(0))
+        css.write_text(moved[:insert_at] + m0.group(0) + moved[insert_at:], encoding="utf-8")
+        proc = run_checker(d)
+        out = proc.stdout + proc.stderr
+        record("负向:第 0 片的 @font-face 排在尾片之后 → FAIL 点名顺序",
+               proc.returncode == 1 and "排在了尾片" in out and "knowfate-tc-0.woff2" in out,
+               f"exit={proc.returncode} " + (out.strip().splitlines()[0][:160] if out.strip() else ""))
 
         # 10 带前导零的片名 → FAIL 点名(字体目录、dist 拷贝、清单三处都放上,模拟手改 / 旧文件残留)
         d = copy_dist(tmp, "dist-zero-padded")
