@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """导出官网程序化数据(S11 #1):backend 引擎 → site/src/data/*.json。
 
-S11 规定一个脚本名,按「类」分文件输出。**本任务(TASK-37)只实现「合盘配对」这一类**
-(`compat-pairs.json`);以后加别的类(日柱等)时在本文件的 CATEGORIES 里加一项,
-输出与 --check 流程共用,不另起脚本。
+S11 规定一个脚本名,按「类」分文件输出,输出与 --check 流程共用,不另起脚本。
+现有的类(CATEGORIES,键 = site/src/data/{键}.json):
+- compat-pairs(TASK-37,合盘配对 55 对)
+- zodiac(TASK-46.1,2026-12-21:12 生肖 + 1924–2043 生肖年份表 + 2026 / 2027 年份页数据)
+以后加别的类(日柱等)在 CATEGORIES 里登记一项,main() 逐类写 / 比对。
 
 单一事实源(不在本脚本里复制算法 / 表):
 - 天干顺序 STEM_ORDER:site/src/lib/daymaster.mjs(与 gen-pair-redirects.mjs、
@@ -15,14 +17,21 @@ S11 规定一个脚本名,按「类」分文件输出。**本任务(TASK-37)只�
   Python 里 import backend(term_translations 经 chart_builder 拖起 pydantic)。
 - 天干五合 / 相冲:backend 没有这两张表,写在本脚本里(五合与 daymaster.mjs 的
   STEM_COMBINE 由测试比对一致)。
+- 生肖(zodiac 类):backend venv 里调 app.engine.pillars(ZODIAC_NAME 三表 /
+  ZHI_ELEMENT / EN2ZH / year_pillar_ganzhi)与 app.engine.branch_relations.
+  relations_between,lunar_python 的节气表(立春时刻)、LunarUtil.NAYIN(纳音,
+  与 EightChar.getYearNaYin 同一张)、ZHI_HIDE_GAN(藏干,与 EightChar.getYearHideGan
+  同一张)、EightChar.MONTH_ZHI(月序,寅 = 1);好朋友 / 需磨合直接读 terms.json 的
+  branchRelations(不重算)。
 
-查表失败 / 未知天干 / 结构异常 → 抛 ValueError(exit 2),不用默认值兜底。
+查表失败 / 未知天干地支 / 结构异常 / lunar_python 返回不符预期 → 抛 ValueError(exit 2),
+不用默认值兜底。
 
 输出进 git(构建机 / Astro 无需 Python);确定性:同输入 → 同字节。
 
 用法(仓库根):
-  python3 tools/export_site_programmatic.py            # 写 site/src/data/compat-pairs.json
-  python3 tools/export_site_programmatic.py --check    # 重算后与文件比对,有差异非零退出
+  python3 tools/export_site_programmatic.py            # 写 site/src/data/{compat-pairs,zodiac}.json
+  python3 tools/export_site_programmatic.py --check    # 逐类重算后与文件比对,有差异非零退出
 退出码:0 成功;1 --check 有差异;2 脚本错误。
 """
 from __future__ import annotations
@@ -32,6 +41,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,10 +54,17 @@ DAYMASTER_MJS = SITE / "src" / "lib" / "daymaster.mjs"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backend_python import backend_python_cmd  # noqa: E402
 
-# 输出的「类」:键 = 输出文件名(site/src/data/{键}.json),值 = 构建函数。
-# 本任务只有合盘配对;以后加类在这里登记,main() 逐类写 / 比对。
+# 输出的「类」:键 = 输出文件名(site/src/data/{键}.json),值 = 构建函数名。
+# 加类在这里登记,main() 逐类写 / 比对;SUMMARIES 同步加一行(写入时的终端摘要)。
 CATEGORIES: dict[str, str] = {
     "compat-pairs": "build_compat_pairs",
+    "zodiac": "build_zodiac",
+}
+
+# 写入时「已写入 …:{摘要}」用的产出规模(--check 不用);每个类都要有,缺了 main() 报错
+SUMMARIES: dict[str, Callable[[dict], str]] = {
+    "compat-pairs": lambda d: f"{len(d['pairs'])} 对",
+    "zodiac": lambda d: f"{len(d['animals'])} 生肖 / {len(d['years'])} 年 / {len(d['yearPages'])} 个年份页",
 }
 
 # 天干五合(甲己 / 乙庚 / 丙辛 / 丁壬 / 戊癸)。backend 没有这张表;site 的
@@ -136,34 +153,48 @@ print(json.dumps(out, ensure_ascii=False))
 """
 
 
-def backend_facts(stem_pairs: list[tuple[str, str]]) -> list[dict]:
-    """经 backend venv 查每对的事实:五行、十神双向、日主关系、生克方向。"""
-    code = BACKEND_FACTS_CODE % str(BACKEND)
+def run_backend(code: str, *args: str) -> object:
+    """经 backend venv 执行多行源码(-c 传入;args 原样成为子进程的 sys.argv[1:]),
+    返回子进程 stdout 的 JSON。子进程非零退出 / 输出不是 JSON → ValueError 点名。"""
     # app.engine.compatibility 的 import 链会读到 app.config(要求 JWT_SECRET_KEY);
     # 这里只查表、不起服务,环境里没有就补一个占位值(只作用于子进程,不写任何文件)
     env = dict(os.environ)
     env.setdefault("JWT_SECRET_KEY", "export-site-programmatic-only")
     try:
         proc = subprocess.run(
-            [*backend_python_cmd(), "-c", code, json.dumps(stem_pairs, ensure_ascii=False)],
-            capture_output=True, text=True, timeout=60, env=env,
+            [*backend_python_cmd(), "-c", code, *args],
+            capture_output=True, text=True, timeout=120, env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ValueError(f"backend venv 调用失败: {e}") from e
     if proc.returncode != 0:
         raise ValueError(f"backend 查表失败: {proc.stderr.strip()[-400:]}")
-    facts = json.loads(proc.stdout)
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"backend 返回的不是 JSON({e}):{proc.stdout[:200]!r}") from e
+
+
+def backend_facts(stem_pairs: list[tuple[str, str]]) -> list[dict]:
+    """经 backend venv 查每对的事实:五行、十神双向、日主关系、生克方向。"""
+    facts = run_backend(BACKEND_FACTS_CODE % str(BACKEND),
+                        json.dumps(stem_pairs, ensure_ascii=False))
     if not isinstance(facts, list) or len(facts) != len(stem_pairs):
         raise ValueError(f"backend 返回结构异常(应 {len(stem_pairs)} 条)")
     return facts
 
 
-def build_compat_pairs() -> dict:
-    stems = stem_order()
+def load_terms() -> dict:
+    """terms.json(export_site_terms.py 的产物);读不到 / 解析不了点名,不静默空表。"""
     try:
-        terms = json.loads(TERMS_JSON.read_text(encoding="utf-8"))
+        return json.loads(TERMS_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise ValueError(f"terms.json 读取失败 {e}(先跑 python3 tools/export_site_terms.py)") from e
+
+
+def build_compat_pairs() -> dict:
+    stems = stem_order()
+    terms = load_terms()
     slugs = stem_slugs(stems, terms)
     ten_gods = terms.get("groups", {}).get("tenGods")
     if not isinstance(ten_gods, dict):
@@ -219,6 +250,377 @@ def build_compat_pairs() -> dict:
     }
 
 
+# ---------- zodiac(TASK-46.1):12 生肖 + 生肖年份表 + 年份页数据 ----------
+
+# 生肖年份表的公历年范围(含两端):1924 甲子年起两个甲子,每个生肖 10 行
+ZODIAC_YEARS: tuple[int, int] = (1924, 2043)
+# 要额外导出「年份页数据」的年份(TASK-46.3:2026 马年 / 2027 羊年页);末年的止点要
+# 次年立春,年份本身须落在 ZODIAC_YEARS 内(zodiac_facts 校验)
+ZODIAC_YEAR_PAGES: tuple[int, ...] = (2026, 2027)
+
+BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+ELEMENTS = ("wood", "fire", "earth", "metal", "water")
+# 两支关系标签全集 = backend branch_relations.PAIR_RELATION_ORDER 的镜像(系统 Python
+# import 不了 backend;tools/tests 用 subprocess 调 backend 比对两侧一致)
+RELATION_LABELS = ("本命", "六合", "三合", "六冲", "相害", "相刑")
+ANIMAL_SLUG_RE = re.compile(r"[a-z]+")
+
+# backend venv 里执行的多行源码。入参全走子进程 argv(sys.argv[1] = 年份表起止 [first, last]、
+# [2] = 年份页年份、[3] = backend 路径),不做源码文本替换——正文里有 % 格式化,用不了
+# BACKEND_FACTS_CODE 那种 %r 填法。只查表与库,不复制算法;任何不符预期(节气表年份错位 /
+# 年柱与立春时刻干支不一致 / 库表缺项 / 春节两种取法不一致)在子进程里抛异常,run_backend
+# 转成 ValueError。
+ZODIAC_FACTS_CODE = """
+import json, sys
+from datetime import datetime, timedelta
+sys.path.insert(0, sys.argv[3])
+from lunar_python import Solar, Lunar, LunarYear
+from lunar_python.util.LunarUtil import LunarUtil
+from app.engine.pillars import (ZODIAC_NAME, ZODIAC_NAME_ZH, ZODIAC_NAME_ZH_HANT,
+                                ZHI_ELEMENT, EN2ZH, year_pillar_ganzhi)
+from app.engine.branch_relations import ZHI_ORDER, relations_between
+from lunar_python.EightChar import EightChar
+
+first, last = json.loads(sys.argv[1])
+page_years = json.loads(sys.argv[2])
+
+
+def lichun(year):
+    # 节气表按公历年编表,键「立春」= 该年 2 月的那个;表取错年份(库行为变化)即报
+    solar = Solar.fromYmdHms(year, 2, 4, 12, 0, 0).getLunar().getJieQiTable()["立春"]
+    if solar.getYear() != year:
+        raise ValueError(f"{year} 年节气表的立春落在 {solar.toYmdHms()}(应在该年内)")
+    return solar
+
+
+def moment(solar):
+    # 北京时间墙钟,分钟精度(秒截断不舍入:任务书对照表 04:02 = 04:02:08)
+    return solar.toYmdHms()[:16].replace(" ", "T")
+
+
+def utc_moment(solar):
+    t = datetime.strptime(solar.toYmdHms(), "%Y-%m-%d %H:%M:%S") - timedelta(hours=8)
+    return t.strftime("%Y-%m-%dT%H:%M")
+
+
+animals = []
+for i, zhi in enumerate(ZHI_ORDER):
+    # 时辰 = 以地支序号 i 的中心小时(i * 2,子 = 0 点)为轴前后各 1 小时:子 23:00–01:00(跨午夜)
+    hour_start, hour_end = (i * 2 - 1) % 24, (i * 2 + 1) % 24
+    animals.append({
+        "branch": zhi,
+        "en": ZODIAC_NAME[zhi], "zh": ZODIAC_NAME_ZH[zhi], "zhHant": ZODIAC_NAME_ZH_HANT[zhi],
+        "element": ZHI_ELEMENT[zhi], "elementZh": EN2ZH[ZHI_ELEMENT[zhi]],
+        "polarity": "yang" if i % 2 == 0 else "yin",
+        "hideGan": list(LunarUtil.ZHI_HIDE_GAN[zhi]),
+        # MONTH_ZHI 首位是空串(1.4.8:['', '寅', …, '丑']),下标即 1 起的月序:寅 = 1 … 丑 = 12;
+        # 库若改成 0 起,build_zodiac 的 1 ≤ month ≤ 12 校验会报,不会静默错位
+        "month": EightChar.MONTH_ZHI.index(zhi),
+        "hourStart": "%02d:00" % hour_start,
+        "hourEnd": "%02d:00" % hour_end,
+    })
+
+years = []
+for year in range(first, last + 1):
+    gz = year_pillar_ganzhi(year)
+    lc = lichun(year)
+    # 对账:年柱(引擎函数)必须等于立春时刻的干支(与 EightChar.getYear() 同一取法)
+    exact = lc.getLunar().getYearInGanZhiExact()
+    if exact != gz:
+        raise ValueError(f"{year} 年柱不一致:year_pillar_ganzhi={gz} 立春时刻干支={exact}(立春 {lc.toYmdHms()})")
+    nayin = LunarUtil.NAYIN.get(gz)
+    if not nayin:
+        raise ValueError(f"lunar_python 纳音表缺 {gz}")
+    # 春节 = 农历年 year 正月初一;两种取法互验(LunarMonth 首日儒略日 vs Lunar 正月初一)
+    spring = Lunar.fromYmdHms(year, 1, 1, 0, 0, 0).getSolar()
+    alt = Solar.fromJulianDay(LunarYear.fromYear(year).getMonth(1).getFirstJulianDay())
+    if spring.toYmd() != alt.toYmd():
+        raise ValueError(f"{year} 年春节两种取法不一致:{spring.toYmd()} vs {alt.toYmd()}")
+    years.append({
+        "year": year, "yearPillar": gz, "branch": gz[1], "nayin": nayin,
+        "lichun": moment(lc), "lichunUtc": utc_moment(lc),
+        "springFestival": spring.toYmd(),
+    })
+
+by_year = {row["year"]: row for row in years}
+pages = []
+for year in page_years:
+    if year not in by_year:
+        raise ValueError(f"年份页 {year} 不在年份表 {first}–{last} 内")
+    row = by_year[year]
+    end = lichun(year + 1)
+    pages.append({
+        "year": year, "yearPillar": row["yearPillar"], "branch": row["branch"], "nayin": row["nayin"],
+        "startsAt": row["lichun"], "startsAtUtc": row["lichunUtc"],
+        "endsAt": moment(end), "endsAtUtc": utc_moment(end),
+        "springFestival": row["springFestival"],
+        "relations": [{"branch": z, "relations": relations_between(z, row["branch"])} for z in ZHI_ORDER],
+    })
+
+print(json.dumps({"animals": animals, "years": years, "yearPages": pages}, ensure_ascii=False))
+"""
+
+
+def zodiac_facts(years: tuple[int, int], page_years: tuple[int, ...]) -> dict:
+    """经 backend venv 取生肖事实:12 条(地支序)+ 年份表 + 年份页骨架(不含 slug / 好朋友)。"""
+    if years[0] > years[1]:
+        raise ValueError(f"ZODIAC_YEARS 起止颠倒:{years}")
+    facts = run_backend(
+        ZODIAC_FACTS_CODE,
+        json.dumps(list(years)), json.dumps(list(page_years)), str(BACKEND),
+    )
+    if not isinstance(facts, dict) or set(facts) != {"animals", "years", "yearPages"}:
+        got = sorted(facts) if isinstance(facts, dict) else type(facts).__name__
+        raise ValueError(f"backend 生肖数据结构异常(应恰含 animals / years / yearPages):{got}")
+    if not all(isinstance(part, list) and all(isinstance(r, dict) for r in part) for part in facts.values()):
+        raise ValueError("backend 生肖数据里 animals / years / yearPages 应是对象列表")
+    rows = facts["years"]
+    expected = years[1] - years[0] + 1
+    if [r.get("year") for r in rows] != list(range(years[0], years[1] + 1)):
+        raise ValueError(f"backend 年份表不是 {years[0]}–{years[1]} 连续 {expected} 行(实得 {len(rows)} 行)")
+    if len(facts["animals"]) != len(BRANCHES) or len(facts["yearPages"]) != len(page_years):
+        raise ValueError(
+            f"backend 生肖条数异常:animals {len(facts['animals'])}(应 12)/ yearPages {len(facts['yearPages'])}(应 {len(page_years)})")
+    return facts
+
+
+def _require_branch(value: object, where: str) -> str:
+    if value not in BRANCHES:
+        raise ValueError(f"{where}: 未知地支 {value!r}(backend 返回值不在十二地支内)")
+    return value  # type: ignore[return-value]
+
+
+def _zodiac_term_groups(terms: dict) -> tuple[dict, dict, dict, dict]:
+    """terms.json 里 zodiac 类用到的四组:branchRelations / nayin / fiveElements / heavenlyStems。
+
+    任一组缺失或形状不对点名(先跑 export_site_terms.py),不静默空表。
+    """
+    groups = terms.get("groups")
+    if not isinstance(groups, dict):
+        raise ValueError("terms.json 缺 groups(先跑 python3 tools/export_site_terms.py)")
+    relations = groups.get("branchRelations")
+    if not isinstance(relations, dict) or set(relations) != set(BRANCHES):
+        got = sorted(relations) if isinstance(relations, dict) else relations
+        raise ValueError(f"terms.json branchRelations 应恰含 12 地支(实得键:{got})")
+    nayin_terms = groups.get("nayin")
+    if not isinstance(nayin_terms, dict) or not nayin_terms:
+        raise ValueError("terms.json 缺 groups.nayin(年份表的纳音译名靠它)")
+    five_elements = groups.get("fiveElements")
+    if not isinstance(five_elements, dict) or not five_elements:
+        raise ValueError("terms.json 缺 groups.fiveElements")
+    stems = groups.get("heavenlyStems")
+    if not isinstance(stems, dict) or not stems:
+        raise ValueError("terms.json 缺 groups.heavenlyStems(藏干译名靠它)")
+    return relations, nayin_terms, five_elements, stems
+
+
+def _zodiac_animals(facts_animals: list[dict], relations: dict, five_elements: dict, stems: dict) -> list[dict]:
+    """animals 段:12 生肖(子→亥各一条)。
+
+    backend 返回逐字段校验(未知地支 / 网址段 / 五行 / 藏干 / 月份 / 时辰),好朋友 / 需磨合
+    取 terms.json branchRelations 原值(不重算)。
+    """
+    animals: list[dict] = []
+    seen: set[str] = set()
+    for a in facts_animals:
+        branch = _require_branch(a.get("branch"), "animals")
+        if branch in seen:
+            raise ValueError(f"animals 里地支重复:{branch}")
+        seen.add(branch)
+        rel = relations[branch]
+        if not isinstance(rel, dict):
+            raise ValueError(f"terms.json branchRelations[{branch}] 结构异常(应是对象):{rel!r}")
+        friends, clash = rel.get("friends"), rel.get("clash")
+        if (not isinstance(friends, list) or len(friends) != 3
+                or any(f not in relations or f == branch for f in friends)
+                or not isinstance(clash, str) or clash not in relations or clash == branch):
+            raise ValueError(f"terms.json branchRelations[{branch}] 结构异常(应 friends 3 支 + clash 1 支,都不含自身):{rel}")
+        slug = str(a.get("en", "")).lower()
+        if not ANIMAL_SLUG_RE.fullmatch(slug):
+            raise ValueError(f"{branch}: 生肖英文名 {a.get('en')!r} 转不出网址段")
+        if any(x["slug"] == slug for x in animals):
+            raise ValueError(f"生肖网址段重复:{slug}")
+        if a.get("element") not in ELEMENTS or a.get("polarity") not in ("yang", "yin"):
+            raise ValueError(f"{branch}: 五行 / 阴阳取值异常:{a.get('element')!r} / {a.get('polarity')!r}")
+        element_row = five_elements.get(a.get("elementZh"))
+        if not isinstance(element_row, dict) or str(element_row.get("en", "")).lower() != a["element"]:
+            raise ValueError(
+                f"{branch}: ZHI_ELEMENT {a['element']!r} 与 EN2ZH→terms.json fiveElements {a.get('elementZh')!r} 对不上")
+        hide_gan = a.get("hideGan")
+        if not isinstance(hide_gan, list) or not hide_gan or any(g not in stems for g in hide_gan):
+            raise ValueError(f"{branch}: 藏干异常(应是非空天干列表):{hide_gan!r}")
+        month = a.get("month")
+        if not isinstance(month, int) or not 1 <= month <= 12:
+            raise ValueError(f"{branch}: 月份序号异常:{month!r}")
+        for key in ("hourStart", "hourEnd", "zh", "zhHant"):
+            if not isinstance(a.get(key), str) or not a[key]:
+                raise ValueError(f"{branch}: 字段 {key} 缺失或为空:{a.get(key)!r}")
+        animals.append({
+            "slug": slug,
+            "en": a["en"],
+            "zh": a["zh"],
+            "zhHant": a["zhHant"],
+            "branch": branch,
+            "element": a["element"],
+            "elementZh": a["elementZh"],
+            "polarity": a["polarity"],
+            "hideGan": list(hide_gan),
+            "month": month,
+            "hour": {"start": a["hourStart"], "end": a["hourEnd"]},
+            "friends": list(friends),
+            "clash": clash,
+        })
+    if [x["branch"] for x in animals] != list(BRANCHES):
+        raise ValueError(f"animals 不是子→亥 12 支各一条:{[x['branch'] for x in animals]}")
+    return animals
+
+
+def _zodiac_years(facts_years: list[dict], by_branch: dict[str, dict], nayin_terms: dict) -> list[dict]:
+    """years 段:生肖年份表(公历年升序)。
+
+    每行:年柱地支 ↔ 生肖网址段、纳音须在 terms.json nayin 组(术语表与库漂移即报)、
+    立春 / 春节字段齐全。
+    """
+    years: list[dict] = []
+    for fact in facts_years:
+        year, pillar = fact.get("year"), fact.get("yearPillar")
+        branch = _require_branch(fact.get("branch"), f"{year} 年")
+        if not isinstance(pillar, str) or len(pillar) != 2 or pillar[1] != branch:
+            raise ValueError(f"{year} 年: 年柱 {pillar!r} 与地支 {branch!r} 对不上")
+        if fact.get("nayin") not in nayin_terms:
+            raise ValueError(
+                f"{year} 年纳音 {fact.get('nayin')!r}({pillar})不在 terms.json nayin 组——术语表与库漂移,禁止静默继续")
+        for key in ("lichun", "lichunUtc", "springFestival"):
+            if not isinstance(fact.get(key), str) or not fact[key]:
+                raise ValueError(f"{year} 年: 字段 {key} 缺失:{fact.get(key)!r}")
+        years.append({
+            "year": year,
+            "animal": by_branch[branch]["slug"],
+            "yearPillar": pillar,
+            "branch": branch,
+            "nayin": fact["nayin"],
+            "lichun": fact["lichun"],
+            "lichunUtc": fact["lichunUtc"],
+            "springFestival": fact["springFestival"],
+        })
+    return years
+
+
+def _zodiac_year_pages(facts_pages: list[dict], by_branch: dict[str, dict], nayin_terms: dict) -> list[dict]:
+    """yearPages 段:年份页数据(起止时刻 + 12 个生肖与年支的关系)。
+
+    年份须恰为 ZODIAC_YEAR_PAGES;起止不颠倒;关系标签须是 backend PAIR_RELATION_ORDER 的
+    镜像序且「本命」只许出现在同支那一条。
+    """
+    year_pages: list[dict] = []
+    for page in facts_pages:
+        year, branch = page.get("year"), _require_branch(page.get("branch"), f"年份页 {page.get('year')}")
+        animal = by_branch[branch]
+        pillar = page.get("yearPillar")
+        if not isinstance(pillar, str) or len(pillar) != 2 or pillar[1] != branch \
+                or page.get("nayin") not in nayin_terms:
+            raise ValueError(f"年份页 {year}: 年柱 / 纳音异常:{pillar!r} / {page.get('nayin')!r}")
+        for key in ("startsAt", "startsAtUtc", "endsAt", "endsAtUtc", "springFestival"):
+            if not isinstance(page.get(key), str) or not page[key]:
+                raise ValueError(f"年份页 {year}: 字段 {key} 缺失:{page.get(key)!r}")
+        if page["startsAt"] >= page["endsAt"]:
+            raise ValueError(f"年份页 {year}: 起止颠倒 {page['startsAt']} → {page['endsAt']}")
+        rel_rows = page.get("relations")
+        if (not isinstance(rel_rows, list) or len(rel_rows) != len(BRANCHES)
+                or any(not isinstance(r, dict) for r in rel_rows)
+                or [r.get("branch") for r in rel_rows] != list(BRANCHES)):
+            raise ValueError(f"年份页 {year}: relations 应为子→亥 12 条:{rel_rows!r}")
+        relations_out = []
+        for r in rel_rows:
+            labels = r.get("relations")
+            if (not isinstance(labels, list) or any(x not in RELATION_LABELS for x in labels)
+                    or labels != [x for x in RELATION_LABELS if x in labels]
+                    or (("本命" in labels) != (r["branch"] == branch))):
+                raise ValueError(f"年份页 {year}: 生肖 {r.get('branch')!r} 的关系标签异常:{labels!r}")
+            relations_out.append(
+                {"branch": r["branch"], "animal": by_branch[r["branch"]]["slug"], "relations": labels})
+        year_pages.append({
+            "year": year,
+            "slug": f"year-of-the-{animal['slug']}-{year}",
+            "animal": animal["slug"],
+            "en": animal["en"],
+            "zh": animal["zh"],
+            "zhHant": animal["zhHant"],
+            "yearPillar": pillar,
+            "branch": branch,
+            "nayin": page["nayin"],
+            "startsAt": page["startsAt"],
+            "endsAt": page["endsAt"],
+            "startsAtUtc": page["startsAtUtc"],
+            "endsAtUtc": page["endsAtUtc"],
+            "springFestival": page["springFestival"],
+            "relations": relations_out,
+        })
+    got_years = [p["year"] for p in year_pages]
+    if got_years != list(ZODIAC_YEAR_PAGES):
+        raise ValueError(
+            f"年份页年份应恰为 {list(ZODIAC_YEAR_PAGES)}(实得 {got_years};backend 与本脚本的 ZODIAC_YEAR_PAGES 不同步?)")
+    return year_pages
+
+
+# zodiac.json 的 _meta(来源 / 排序 / 口径 / 字段说明,纯静态文案):页面与内容集作者看这里,
+# 不用读导出脚本
+ZODIAC_META: dict = {
+    "source": "backend app.engine.pillars(ZODIAC_NAME / ZODIAC_NAME_ZH / ZODIAC_NAME_ZH_HANT / ZHI_ELEMENT / EN2ZH / "
+              "year_pillar_ganzhi)+ app.engine.branch_relations.relations_between + lunar_python(节气表 / "
+              "LunarUtil.NAYIN / ZHI_HIDE_GAN / EightChar.MONTH_ZHI;venv subprocess);"
+              "好朋友 / 需磨合自 terms.json branchRelations(不重算)",
+    "generator": "tools/export_site_programmatic.py",
+    "order": f"animals 按地支顺序子→亥;years 按公历年升序({ZODIAC_YEARS[0]}–{ZODIAC_YEARS[1]},"
+             f"{ZODIAC_YEARS[1] - ZODIAC_YEARS[0] + 1} 年,每个生肖 "
+             f"{(ZODIAC_YEARS[1] - ZODIAC_YEARS[0] + 1) // 12} 行,筛 animal 即得);"
+             "yearPages 按年升序;勿手改,重跑生成器",
+    "conventions": {
+        "year": "一律按立春换年(与 App / 排盘引擎一致,不按春节):公历年 Y 的年柱 = 当年立春时刻起的干支;"
+                "springFestival 是农历年 Y 正月初一的公历日期,只作对照——按春节换年的网站从那天起算下一个生肖",
+        "time": "北京时间墙钟 YYYY-MM-DDTHH:mm(与 content.config.ts 的 isoMoment 同格式;lunar_python 节气表,"
+                "秒截断不舍入);Utc 字段 = 减 8 小时(立春在 2 月,不在夏时制期间)",
+        "relations": "relations = 该生肖地支与年支的全部关系标签,固定序 本命 → 六合 → 三合 → 六冲 → 相害 → 相刑;"
+                     "同支记「本命」,三合 / 相刑按成对口径(同属一组即计,与好朋友的三合同口径);"
+                     "一个生肖可同时有多种关系(如猴年的虎 = 六冲 + 相刑)",
+    },
+    "fields": {
+        "animals[].slug": "生肖网址段 /{lang}/zodiac/{slug}(ZODIAC_NAME 英文名转小写)",
+        "animals[].en / zh / zhHant": "生肖英文名 / 简体名 / 繁体名",
+        "animals[].branch": "地支(译名与内链走 terms.json groups.earthlyBranches)",
+        "animals[].element / elementZh": "地支五行:英文 key(pillars.ZHI_ELEMENT)与 terms.json fiveElements 键"
+                                         "(zodiac 内容集 frontmatter 的 element 填后者)",
+        "animals[].polarity": "地支阴阳:地支序号(子 = 0)偶数 yang、奇数 yin",
+        "animals[].hideGan": "地支藏干(主气在前;译名走 terms.json heavenlyStems)",
+        "animals[].month": "节气月序号:寅 = 1(正月,立春起)… 丑 = 12",
+        "animals[].hour": "时辰起止(北京时间墙钟,end 不含;子时 23:00–01:00 跨午夜)",
+        "animals[].friends / clash": "好朋友(六合 1 + 三合 2)与需磨合(六冲 1),地支,= terms.json branchRelations 原值;"
+                                     "zodiac 内容集的 friends / clash 可整字段省略,手填则须与它相同",
+        "years[].animal": "该年年支对应的生肖网址段",
+        "years[].yearPillar / nayin": "年柱干支与纳音(纳音译名走 terms.json nayin)",
+        "years[].lichun / lichunUtc": "该年立春时刻 = 该生肖年开始(止点 = 下一行的 lichun)",
+        "yearPages[].slug": "年份页网址段 year-of-the-{生肖}-{年}",
+        "yearPages[].startsAt / endsAt": "当年立春 → 次年立春(zodiac-year 内容集的 yearPillar / startsAt / endsAt 照它填,"
+                                          "对应 *Utc 字段是同一时刻的 UTC 写法)",
+        "yearPages[].relations[]": "12 个生肖(子→亥)与该年年支的关系;本命年只作说明",
+    },
+}
+
+
+def build_zodiac() -> dict:
+    """zodiac 类:terms.json 四组 + backend 事实 → animals / years / yearPages 三段(各段自带校验)。"""
+    relations, nayin_terms, five_elements, stems = _zodiac_term_groups(load_terms())
+    facts = zodiac_facts(ZODIAC_YEARS, ZODIAC_YEAR_PAGES)
+    animals = _zodiac_animals(facts["animals"], relations, five_elements, stems)
+    by_branch = {a["branch"]: a for a in animals}
+    return {
+        "_meta": ZODIAC_META,
+        "animals": animals,
+        "years": _zodiac_years(facts["years"], by_branch, nayin_terms),
+        "yearPages": _zodiac_year_pages(facts["yearPages"], by_branch, nayin_terms),
+    }
+
+
 def display_path(path: Path) -> Path:
     """给终端看的路径:仓库内显示相对路径,仓库外(测试的临时目录)显示绝对路径。"""
     try:
@@ -262,8 +664,12 @@ def main() -> int:
             else:
                 print(f"OK: {name}.json 与重算结果一致")
         else:
+            # 摘要缺项在写文件之前报:报错了就不该留下「已写入一半」的产物
+            summary = SUMMARIES.get(name)
+            if summary is None:
+                raise ValueError(f"类 {name!r} 没登记终端摘要(SUMMARIES 缺项,加类时漏了?)")
             out.write_text(rendered, encoding="utf-8")
-            print(f"已写入 {display_path(out)}:{len(data['pairs'])} 对")
+            print(f"已写入 {display_path(out)}:{summary(data)}")
     return status
 
 

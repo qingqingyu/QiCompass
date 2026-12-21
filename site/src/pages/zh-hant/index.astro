@@ -18,6 +18,7 @@ import { todayEntry, stripRowZhHant, todayStripWindowZhHant } from "../../data/c
 import { serializeForInlineJson } from "../../lib/today-window.mjs";
 import { SITE, ogPath, type Lang } from "../../data/site";
 import { FAQ_SECTION_ID, assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
+import { homeDescription } from "../../lib/site-copy.mjs";
 
 const lang: Lang = "zh-hant";
 const today = todayEntry();
@@ -99,7 +100,7 @@ const guides = [
 <Base
   {lang}
   title="八字排盤,誠實解讀"
-  description="確定性八字排盤(真太陽時修正、23:00 換日),附日主、十神、五行、神煞的繁體中文知識庫;AI 只潤色不判斷,不作預測,不貼標籤。"
+  description={homeDescription(lang)}
   path="/zh-hant"
   ogImage={SITE.domain + ogPath("home", lang)}
 >

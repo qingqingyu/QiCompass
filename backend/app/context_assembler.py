@@ -52,11 +52,16 @@ _CITY_HEMISPHERE: dict[str, tuple[str, str]] = {
 
 # ---------- 排盘:出生信息 → 命盘(与 /api/bazi/calculate 同一条路径) ----------
 
-def compute_chart(req: BaziCalculateRequest) -> dict[str, Any]:
+def compute_chart(req: BaziCalculateRequest, *, audit_log: bool = True) -> dict[str, Any]:
     """按 BaziCalculateRequest 重算命盘,返回 BaziEngine.calculate 的 result dict。
 
-    与 api/bazi.py 共用:钟面 → 绝对时刻(时辰未知先归一到候选区间中点占位)→ 引擎。
-    同步 CPU-bound,调用方负责 run_in_threadpool。引擎异常原样上抛。
+    与 api/bazi.py、api/public_chart.py 共用:钟面 → 绝对时刻(时辰未知先归一到候选区间中点
+    占位)→ 引擎。同步 CPU-bound,调用方负责 run_in_threadpool。引擎异常原样上抛。
+
+    audit_log:是否让引擎记带 content_hash 的审计日志(bazi.xiji / bazi.shensha /
+    bazi.pillar_ambiguity / bazi.day_pillar_unknown)。官网公开排盘端点传 False
+    (TASK-45.1:content_hash 是出生信息的无密钥 sha256,官网对访客承诺不写日志);
+    其余调用方保持默认 True,行为不变。
     """
     effective_wall = (
         req.birth_datetime if req.hour_known
@@ -73,6 +78,7 @@ def compute_chart(req: BaziCalculateRequest) -> dict[str, Any]:
         birth_timezone=req.timezone,
         hour_known=req.hour_known,
         late_night=req.late_night,
+        audit_log=audit_log,
     )
 
 

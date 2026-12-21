@@ -485,10 +485,11 @@ def run_site_compat_unique() -> Result:
     return run_cmd([sys.executable, "-I", "site/tests/test_compat_unique.py"])
 
 
-def run_site_compat_data() -> Result:
-    # compat-pairs.json 与 backend 重算结果逐字节一致(TASK-37.1 的 --check;不挂进来
-    # 的话手改 JSON / 改 backend 表后统一入口照样全绿)。脚本经 backend_python.py
-    # 定位 venv,缺失时自身非零退出——这里先判,环境缺失报 NOT-RUN 而不是 FAIL
+def run_site_programmatic_data() -> Result:
+    # site/src/data/{compat-pairs,zodiac}.json 与 backend 重算结果逐字节一致(export_site_
+    # programmatic.py --check,逐类;TASK-37.1 挂进来,TASK-46.1 改成通用项名并加 zodiac
+    # 类——不挂进来的话手改 JSON / 改 backend 表后统一入口照样全绿)。脚本经
+    # backend_python.py 定位 venv,缺失时自身非零退出——这里先判,环境缺失报 NOT-RUN 而不是 FAIL
     notrun = backend_venv_or_notrun()
     if notrun is not None:
         return notrun
@@ -729,6 +730,7 @@ CHECKS: tuple[Check, ...] = (
         "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
         "backend/app/api/daily_ask.py",  # 问事窗同走 birth 重算组装
+        "backend/app/api/public_chart.py",  # 官网公开排盘同走 compute_chart(TASK-45.1)
         "backend/app/module_registry.py",  # 模块族归属(family)从注册表派生
         "backend/app/models/interpret.py",  # birth_shape_check
         "backend/tests/fixtures/prompt_snapshots/**",  # 合盘 / 每日 prompt 字节锚(D6)
@@ -768,15 +770,22 @@ CHECKS: tuple[Check, ...] = (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
         "site/tests/test_compat_unique.py",
     ), source="官网内容(合盘配对页:独有正文 + 配对 slug)"),
-    Check("site-compat-data", (
-        "tools/export_site_programmatic.py", "site/src/data/compat-pairs.json",
-        # compat-pairs.json 的全部输入:backend 十神 / 五行表与日主关系、天干顺序、天干 slug
+    Check("site-programmatic-data", (
+        "tools/export_site_programmatic.py",
+        "site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
+        # compat-pairs.json 的输入:backend 十神 / 五行表与日主关系、天干顺序、天干 slug
+        # zodiac.json 的输入:生肖名表与年柱干支(pillars.py)、两支关系(branch_relations.py)、
+        # 好朋友 / 需磨合与纳音译名键(terms.json)、lunar_python 节气表与纳音表(库版本锁在 requirements)
         "backend/app/engine/pillars.py", "backend/app/engine/compatibility.py",
+        "backend/app/engine/branch_relations.py",
         "site/src/lib/daymaster.mjs", "site/src/data/terms.json",
-    ), source="官网数据(compat-pairs.json 与 backend 重算一致)"),
+    ), source="官网数据(compat-pairs.json / zodiac.json 与 backend 重算一致)"),
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/scripts/gen-llms.mjs", "site/src/lib/sections.mjs",  # llms.txt / llms-full.txt 构建时生成(TASK-39.4)
+        # 两个生成脚本共用的 slug ↔ 天干表(daymaster.mjs stemSlugRanks)与 llms 条目顺序规则
+        # (section-order.mjs,TASK-42.2):改了不跑 test_s06 = 排序 / 认不出 slug 的报错没人验
+        "site/src/lib/daymaster.mjs", "site/src/lib/section-order.mjs",
         "site/public/robots.txt", "site/src/data/site.ts",
         # 官网 SEO 守护栏:动了上述任一须 test_s06.py 全绿;只改 test_s06.py 自己
         # 也要跑它(此前只被 site-build 兜底,而 site-build 并不跑它;TASK-38 总 review)
@@ -849,7 +858,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-future": lambda: run_site_future(),
         "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
-        "site-compat-data": lambda: run_site_compat_data(),
+        "site-programmatic-data": lambda: run_site_programmatic_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),
         "site-glyph-tests": lambda: run_site_glyph_tests(),
         "site-og-fonts": lambda: run_site_og_fonts(),

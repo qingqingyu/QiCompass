@@ -8,8 +8,12 @@
 // 数据源 = dist(与 gen-sitemap 同一事实源),只取可收录页:robots meta 含 noindex 的页
 // (组件演示页 / 404 / 草稿)不进。分区按路径:/{lang}/{section}/{slug} 是分区详情页,
 // /{lang}/{section} 是分区总览页或站务页;分区名与「分区已上线」判定取
-// src/lib/sections.mjs(TASK-39.5 的 Library 页描述共用同一份),没登记的分区 → 抛错。
-// 输出按网址排序,确定:重跑逐字节相同(site/tests/test_s06.py 锁)。
+// src/lib/sections.mjs(TASK-39.5 的 Library 页描述、TASK-42.1 的标题 / 首页描述共用同一份),
+// 没登记的分区 → 抛错。
+// 顺序(TASK-42.2):输入按网址字母排;日主、十神、合盘配对三个分区的详情页改按领域顺序
+// (甲→癸 / 十神表 / 配对的两个天干,src/lib/section-order.mjs),其余保持网址顺序——
+// llms.txt 各分区小节与 llms-full.txt 的整表同一套顺序;认不出的 slug → 抛错。输出确定:
+// 重跑逐字节相同(site/tests/test_s06.py 锁)。
 // 错误显式传播:缺 canonical / 缺 <title> / 文章页缺 In short / 问答缺锚点或缺问答文本 / 未登记
 // 或非法的 HTML 实体 / 未登记的分区 → 抛错终止构建并点名页面(本脚本挂在 check_site_seo 之前,
 // SEO checker 再按产物反向校验这两个文件里的每个网址与锚点)。
@@ -17,7 +21,8 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SECTIONS, PAGE_GROUPS, isSection, sectionIsLive } from "../src/lib/sections.mjs";
+import { PAGE_GROUPS, isSection, joinEn, liveSections, sectionName } from "../src/lib/sections.mjs";
+import { buildSectionOrder, orderPages } from "../src/lib/section-order.mjs";
 // 锚点前缀 / 答案框 id 直接取唯一实现,不在这里另抄一份(faq-anchor.mjs 是纯 ESM,裸 Node 能 import;
 // check_site_seo.py 那份副本是因为 stdlib 脚本 import 不了 mjs)
 import { FAQ_ANCHOR_PREFIX, IN_SHORT_ID } from "../src/lib/faq-anchor.mjs";
@@ -60,6 +65,11 @@ function readSiteConsts() {
   };
 }
 const { domain: DOMAIN, brandSuffix: BRAND_SUFFIX } = readSiteConsts();
+
+// 三个术语分区的名次规则(甲→癸 / 十神表 / 配对天干),取 terms.json 的三个组;与
+// gen-pair-redirects.mjs 同一份数据、同一张 slug ↔ 天干表(daymaster.mjs 的 stemSlugRanks)
+const TERMS = JSON.parse(readFileSync(join(siteRoot, "src/data/terms.json"), "utf8"));
+const rankerOfSection = buildSectionOrder(TERMS.groups);
 
 const ROBOTS_RE = /<meta name="robots" content="([^"]*)"/;
 const CANONICAL_RE = /<link rel="canonical" href="([^"]*)"/;
@@ -191,22 +201,19 @@ function collectPages() {
   }
   if (pages.length === 0) throw new Error("dist 中没有任何可收录页——llms 无从生成");
   pages.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
-  return pages;
-}
-
-/** 英文并列:A, B and C(「站上有哪些内容」那句只有英文;繁中 mention 留给 TASK-39.5 的 Library 描述)。 */
-function joinEn(items) {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  // 网址顺序打底,再把日主 / 十神 / 配对三个分区的详情页换成领域顺序(两个文件共用这一份)
+  return orderPages(pages, rankerOfSection);
 }
 
 function renderLlms(pages) {
-  const paths = pages.map((p) => p.path);
-  const liveSections = SECTIONS.filter((s) => sectionIsLive(s, paths));
+  const live = liveSections(pages.map((p) => p.path));
   const out = [];
   out.push("# KnowFate", "");
+  // 分区名一律经 sectionName 取(下面的分区标题同):字段缺失在那里抛错——直接下标取到 undefined
+  // 会静默拼出「## undefined」「library of …, undefined.」,构建照绿
   // 「站上有哪些内容」= 有可收录页的分区;一个分区都没有时整个介词短语不写(句子照旧成立),
-  // 而不是留个「of .」——那是 joinEn([]) 的空串直接拼进去的结果
-  const libraryOf = liveSections.length ? ` of ${joinEn(liveSections.map((s) => s.en.mention))}` : "";
+  // 而不是留个「of .」——sections.mjs 的 joinEn 对空列表直接抛错,不许把空串拼进去
+  const libraryOf = live.length ? ` of ${joinEn(live.map((s) => sectionName(s, "en", "mention")))}` : "";
   out.push(
     `> KnowFate (Chinese name 觀命 / 观命) is an honest BaZi (Four Pillars of Destiny, 八字) site: ` +
     `deterministic chart calculation plus a plain-language knowledge library${libraryOf}. ` +
@@ -219,8 +226,8 @@ function renderLlms(pages) {
   const byGroup = (lang, group, section) =>
     pages.filter((p) => p.lang === lang && p.group === group && (group !== "section" || p.section === section));
   // 英文:每个分区一个 H2,再总览页、站务页
-  for (const s of liveSections) {
-    out.push(`## ${s.en.heading}`, "");
+  for (const s of live) {
+    out.push(`## ${sectionName(s, "en", "heading")}`, "");
     for (const p of byGroup("en", "section", s.key)) out.push(`- [${p.title}](${p.url}): ${p.summary}`);
     out.push("");
   }
@@ -232,8 +239,8 @@ function renderLlms(pages) {
   out.push("");
   // 繁中:单独一节,格式相同(分区用 H3)
   out.push("## Traditional Chinese pages (繁體中文頁面)", "");
-  for (const s of liveSections) {
-    out.push(`### ${s["zh-hant"].heading}`, "");
+  for (const s of live) {
+    out.push(`### ${sectionName(s, "zh-hant", "heading")}`, "");
     for (const p of byGroup("zh-hant", "section", s.key)) out.push(`- [${p.title}](${p.url}): ${p.summary}`);
     out.push("");
   }
@@ -248,13 +255,14 @@ function renderLlms(pages) {
   return out.join("\n");
 }
 
-// Method 一节:原样沿用手写版 llms.txt 的要点(方法陈述,不随页面增减)
+// Method 一节:沿用原手写版 llms.txt 的要点(方法陈述,不随页面增减)。术语表那句 2026-12-21
+// 改过(TASK-42.3):原文说 shared with "this site's glossary",而术语表分区还没上线。
 const METHOD_LINES = [
   "Charts are computed by a deterministic engine, not a language model: True Solar Time correction, a 23:00 day boundary, month pillars set by solar terms. The same birth data always yields the same chart.",
   "Favorable/unfavorable elements (喜忌) come from a fixed rule engine (support-and-suppress plus climate adjustment, with special patterns left open rather than guessed).",
   "Symbolic stars (神煞) are looked up from a fixed list of 20, single-sourced from Sanming Tonghui (《三命通会》).",
   "A language model only phrases the wording of interpretations; it never judges chart outcomes, and hard \"structure\" classifications are deliberately avoided.",
-  "English-Chinese terminology is anchored to one translation table shared with the app and this site's glossary.",
+  "English-Chinese terminology is anchored to one translation table shared with the app and every page on this site.",
   "Content is for entertainment and self-reflection only.",
 ];
 

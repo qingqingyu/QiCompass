@@ -38,15 +38,43 @@ ZODIAC_NAME: dict[str, str] = {
     "申": "Monkey", "酉": "Rooster", "戌": "Dog", "亥": "Pig",
 }
 
+# 地支 → 简体生肖名(展示层用;2026-12-21 TASK-46.1 起 backend 是简繁生肖名的单一来源,
+# 官网生肖页 / 年份页的 zodiac.json 自这两张表导出)。三种写法同处一个文件才好对齐。
+# 简体与 lunar_python LunarUtil.SHENGXIAO 逐项相同(backend/tests/test_zodiac_names.py 锁)。
+ZODIAC_NAME_ZH: dict[str, str] = {
+    "子": "鼠", "丑": "牛", "寅": "虎", "卯": "兔",
+    "辰": "龙", "巳": "蛇", "午": "马", "未": "羊",
+    "申": "猴", "酉": "鸡", "戌": "狗", "亥": "猪",
+}
+
+# 地支 → 繁体生肖名(异形字只有 龍 / 馬 / 雞 / 豬 四个,其余与简体同形)。iOS 的同形表在
+# ZodiacHelper.swift(zodiacToChar / zodiacToCharHant),backend/tests/test_zodiac_names.py
+# 用纯文本解析锁两侧一致;任一侧改字须同时改(iOS 那份暂不改成生成)。
+ZODIAC_NAME_ZH_HANT: dict[str, str] = {
+    "子": "鼠", "丑": "牛", "寅": "虎", "卯": "兔",
+    "辰": "龍", "巳": "蛇", "午": "馬", "未": "羊",
+    "申": "猴", "酉": "雞", "戌": "狗", "亥": "豬",
+}
+
+# 三张生肖表键集合同步守卫(不同步即 import 报错,不等到某条路径取不到才炸)
+assert set(ZODIAC_NAME) == set(ZODIAC_NAME_ZH) == set(ZODIAC_NAME_ZH_HANT), (
+    "ZODIAC_NAME / ZODIAC_NAME_ZH / ZODIAC_NAME_ZH_HANT 键集合不同步(engine/pillars.py)")
+
 
 def year_pillar_ganzhi(year: int) -> str:
     """某公历年的流年干支(按立春切换,与 current.py 流年口径一致)。
 
     2026-10-20 从 compatibility._build_year_pillar_for_future 泛化改名而来
-    (生肖屏节点句引擎需要过去年份):Solar(year, 2, 4, 12, 0, 0) 落在该年
-    立春日正午,getYearInGanZhiByLiChun() 即该年干支;跨年稳定性 spike 已验证。
+    (生肖屏节点句引擎需要过去年份)。锚点取该年 6 月 1 日正午:立春恒在 2 月 3–5 日,
+    6 月 1 日必已过本年立春、未到次年立春,getYearInGanZhiByLiChun() 即该年干支。
+    2026-12-21 TASK-46.1 修正:此前锚在 2 月 4 日正午,立春落在 2 月 5 日的年份
+    (1900–2100 内是 1902–1980 共 34 年,如 1924-02-05 09:49;导出窗 1924–2043 内
+    20 年)正午仍在立春之前,取到上一年干支(1924 返回 癸亥,实为 甲子);导出
+    1924–2043 生肖年份表时暴露。调用方 bazi_engine.born_before_lichun 与
+    past_nodes 在这些年份上的结果随之由错转对;不涉及 calc_rule_snapshot,
+    已落库的存档不因此触发重算。
     """
-    solar = Solar.fromYmdHms(year, 2, 4, 12, 0, 0)
+    solar = Solar.fromYmdHms(year, 6, 1, 12, 0, 0)
     return solar.getLunar().getYearInGanZhiByLiChun()
 
 
