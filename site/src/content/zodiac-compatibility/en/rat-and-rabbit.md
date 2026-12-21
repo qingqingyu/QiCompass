@@ -14,13 +14,13 @@ vtext: "子卯相刑"
 inShort: "Rat and Rabbit sit in the same punishment group (xing) — friction that builds from repeated small things, so it is worth naming them early. Rat is yang Water and Rabbit is yin Wood. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Rabbit?"
-    a: "The tables put these two in the same punishment group — the classical label for friction that builds from repeated small things rather than from one big disagreement. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same punishment group — the classical label for friction that builds from repeated small things rather than from one big disagreement. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-rabbit
   - q: "What does the punishment relation (相刑) between a Rat and a Rabbit mean?"
     a: "The two branches sit in the same punishment group (相刑) — the classical label for friction that grows from rubbing rather than from opposition. Between two people it shows up as slow irritation over repeated small things. Nothing here needs dramatic handling: say the small thing early, and keep it small."
     id: punishment-relation-rat-rabbit-mean
   - q: "Rat is Water and Rabbit is Wood — does one outweigh the other?"
-    a: "On the branch level, Rat's Water feeds Rabbit's Wood. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Rabbit avoids open conflict and leaves by the side door when there is one — no element ranking captures either of those."
+    a: "On the branch level, Rat's Water feeds Rabbit's Wood. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Rabbit avoids open conflict and leaves by the side door when there is one — no element ranking captures either of those."
     id: rat-water-rabbit-wood-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rat and a Rabbit are both quiet, both watchful and both hard to corner — and
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Rabbit](/en/zodiac/rabbit "future") is 卯 (Mao), yin [Wood](/en/five-elements/wood "future"). Here is what the classical tables record: The two branches sit in the same **punishment** group (相刑) — the classical label for friction that grows from rubbing rather than from opposition. Between two people it shows up as slow irritation over repeated small things.
 
-On the element level, Rat's Water feeds Rabbit's Wood — rain on a seedling.
+On the element level, Rat's Water feeds Rabbit's Wood — rain on a seedling. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Rabbit get along
 

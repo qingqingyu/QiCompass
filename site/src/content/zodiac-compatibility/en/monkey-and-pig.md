@@ -14,13 +14,13 @@ vtext: "申亥相害"
 inShort: "Monkey and Pig form one of the six harm pairs (xiang hai) — a place where misunderstandings collect, so communication is worth doing on purpose. Monkey is yang Metal and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Monkey compatible with a Pig?"
-    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. A Monkey is loyal once it has chosen, but it does the choosing; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. The Monkey is loyal once it has chosen, but it does the choosing; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: monkey-compatible-pig
   - q: "What does the harm relation (相害) between a Monkey and a Pig mean?"
     a: "The two branches form one of the six harm pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose. The friction here is not opposition; it is a helpful move being read as interference."
     id: harm-relation-monkey-pig-mean
   - q: "Monkey is Metal and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Monkey's Metal feeds Pig's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Monkey is bored by routine and lively around a puzzle, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Monkey's Metal gathers Pig's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Monkey is bored by routine and lively around a puzzle, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: monkey-metal-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Monkey and a Pig: the Monkey turns the Pig's words over to see how they work, 
 
 [Monkey](/en/zodiac/monkey "future") is the branch 申 (Shen), yang [Metal](/en/five-elements/metal "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches form one of the six **harm** pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose.
 
-On the element level, Monkey's Metal gathers Pig's Water — a cold surface gathering what was in the air.
+On the element level, Monkey's Metal gathers Pig's Water — a cold surface gathering what was in the air. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How a Monkey and a Pig get along
 

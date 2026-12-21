@@ -13,13 +13,13 @@ animalB: snake
 inShort: "Rat and Snake carry no special branch relation in the classical tables — neither harmony nor clash. Rat is yang Water and Snake is yin Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Snake?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-snake
   - q: "Do a Rat and a Snake have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rat-snake-have-special-branch-relation
   - q: "Rat is Water and Snake is Fire — does one outweigh the other?"
-    a: "On the branch level, Rat's Water calms Snake's Fire a little. That is a tendency, not a ranking: a chart with plenty of Fire barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
+    a: "On the branch level, Rat's Water calms Snake's Fire a little. That is a tendency, not a ranking: a chart with plenty of Fire barely notices, and a chart short of it notices a great deal. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
     id: rat-water-snake-fire-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Rat and a Snake both watch, both keep a reserve and neither says more than it 
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Snake](/en/zodiac/snake "future") is 巳 (Si), yin [Fire](/en/five-elements/fire "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Rat's Water calms Snake's Fire — water on a flame — a little and it settles down, a lot and it goes out.
+On the element level, Rat's Water calms Snake's Fire — water on a flame — a little and it settles down, a lot and it goes out. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Snake get along
 

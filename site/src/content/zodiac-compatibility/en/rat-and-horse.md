@@ -14,13 +14,13 @@ vtext: "子午六冲"
 inShort: "Rat and Horse sit opposite each other on the zodiac wheel — a clash (liu chong), the branch relation the app calls needs patience. Rat is yang Water and Horse is yang Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Horse?"
-    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-horse
   - q: "What is the clash (六冲) between a Rat and a Horse?"
     a: "The two branches sit opposite each other on the wheel — a clash (六冲), the relation the app's zodiac screen labels needs patience. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. A clash is friction that keeps two people awake to each other; it asks for patience, not repair."
     id: clash-rat-horse
   - q: "Rat is Water and Horse is Fire — does one outweigh the other?"
-    a: "On the branch level, Rat's Water calms Horse's Fire a little. That is a tendency, not a ranking: a chart with plenty of Fire barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Horse is happiest with company and open space — no element ranking captures either of those."
+    a: "On the branch level, Rat's Water calms Horse's Fire a little. That is a tendency, not a ranking: a chart with plenty of Fire barely notices, and a chart short of it notices a great deal. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Horse is happiest with company and open space — no element ranking captures either of those."
     id: rat-water-horse-fire-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rat and a Horse sit at opposite ends of the wheel: the Horse is all open groun
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Horse](/en/zodiac/horse "future") is 午 (Wu), yang [Fire](/en/five-elements/fire "future"). Here is what the classical tables record: The two branches sit opposite each other on the wheel — a **clash** (六冲), the relation the app's zodiac screen labels **needs patience**. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence.
 
-On the element level, Rat's Water calms Horse's Fire — water on a flame — a little and it settles down, a lot and it goes out.
+On the element level, Rat's Water calms Horse's Fire — water on a flame — a little and it settles down, a lot and it goes out. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Horse get along
 

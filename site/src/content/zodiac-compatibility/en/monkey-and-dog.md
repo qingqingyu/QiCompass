@@ -14,13 +14,13 @@ vtext: "申戌三会"
 inShort: "Monkey and Dog sit in the same seasonal quarter (Autumn; san hui) — a seasonal meeting, a gentle tie. Monkey is yang Metal and Dog is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Monkey compatible with a Dog?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Monkey is loyal once it has chosen, but it does the choosing; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Monkey is loyal once it has chosen, but it does the choosing; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: monkey-compatible-dog
   - q: "What does it mean that Monkey and Dog share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Autumn: Shen–You–Xu), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-monkey-dog-share-season
   - q: "Monkey is Metal and Dog is Earth — does one outweigh the other?"
-    a: "On the branch level, Dog's Metal feeds Monkey's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Monkey is bored by routine and lively around a puzzle, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "On the branch level, Dog's Earth bears Monkey's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Monkey is bored by routine and lively around a puzzle, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: monkey-metal-dog-earth-one-outweigh-other
 ---
 

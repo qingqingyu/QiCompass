@@ -311,38 +311,37 @@ def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
 ZODIAC_PAIRS_JSON = ROOT / "site" / "src" / "data" / "zodiac-pairs.json"
 
 
-def zodiac_animal_slugs() -> list[str]:
-    """12 个生肖网址段,按地支顺序子→亥(TASK-47:生肖配对路由、正序校验与规划路由共用的顺序
-    事实源 = zodiac-pairs.json 的 animals,export_site_programmatic.py 导出)。读不到 / 结构不符 →
-    抛 RuntimeError(main() 转 exit 2),不静默跳过。"""
+def zodiac_pairs_animals() -> list[dict]:
+    """zodiac-pairs.json 的 animals 段(TASK-47;export_site_programmatic.py 导出):12 条、子→亥序,
+    每条带互异的 slug 与非空的 en / zh / zhHant。生肖配对的顺序事实源、路由推导与独有正文的
+    生肖名遮盖都从这一份取。读不到 / 结构不符 → 抛 RuntimeError(main() 转 exit 2),不静默跳过。"""
     try:
         data = json.loads(ZODIAC_PAIRS_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise RuntimeError(f"zodiac-pairs.json 读取失败 {e}(先跑 python3 tools/export_site_programmatic.py)") from e
     animals = data.get("animals") if isinstance(data, dict) else None
-    slugs = [a.get("slug") if isinstance(a, dict) else None for a in animals] if isinstance(animals, list) else []
-    if len(slugs) != 12 or any(not isinstance(s, str) or not s for s in slugs) or len(set(slugs)) != 12:
+    if not isinstance(animals, list) or len(animals) != 12 or any(not isinstance(a, dict) for a in animals):
         raise RuntimeError(
-            f"zodiac-pairs.json animals 应是 12 条带互异 slug 的生肖(实得 {slugs});"
+            f"zodiac-pairs.json animals 应是 12 条生肖(实得 {len(animals) if isinstance(animals, list) else type(animals).__name__});"
             "生肖配对的路由 / 正序校验无从推导")
-    return slugs
+    for a in animals:
+        for key in ("slug", "en", "zh", "zhHant"):
+            if not isinstance(a.get(key), str) or not a[key]:
+                raise RuntimeError(f"zodiac-pairs.json animals 条目缺 {key} 或为空:{a}(生肖名遮盖 / 正序校验无从推导)")
+    slugs = [a["slug"] for a in animals]
+    if len(set(slugs)) != 12:
+        raise RuntimeError(f"zodiac-pairs.json animals 的 slug 须互异(实得 {slugs})")
+    return animals
 
 
-def zodiac_animal_names() -> tuple[str, ...]:
-    """生肖的三种写法(en / zh / zhHant,TASK-47 独有正文检查的遮盖名字):取自 zodiac-pairs.json
-    的 animals;结构不符 → RuntimeError(与 zodiac_animal_slugs 同一态度)。"""
-    try:
-        data = json.loads(ZODIAC_PAIRS_JSON.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        raise RuntimeError(f"zodiac-pairs.json 读取失败 {e}(先跑 python3 tools/export_site_programmatic.py)") from e
-    animals = data.get("animals") if isinstance(data, dict) else None
-    names: list[str] = []
-    for a in animals if isinstance(animals, list) else []:
-        if isinstance(a, dict):
-            names.extend(v for v in (a.get("en"), a.get("zh"), a.get("zhHant")) if isinstance(v, str) and v)
-    if len(names) != 36:
-        raise RuntimeError(f"zodiac-pairs.json animals 应是 12 条各带 en / zh / zhHant 的生肖(实得 {len(names)} 个名字)")
-    return tuple(names)
+def zodiac_animal_slugs(animals: list[dict]) -> list[str]:
+    """12 个生肖网址段,按地支顺序子→亥(animals = zodiac_pairs_animals() 的返回,主流程只加载一次)。"""
+    return [a["slug"] for a in animals]
+
+
+def zodiac_animal_names(animals: list[dict]) -> tuple[str, ...]:
+    """生肖的三种写法(en / zh / zhHant,TASK-47 独有正文检查的遮盖名字;animals 同上)。"""
+    return tuple(v for a in animals for v in (a["en"], a["zh"], a["zhHant"]))
 
 
 def zodiac_pair_routes(ordered_slugs: list[str]) -> set[str]:
@@ -382,7 +381,9 @@ HAN_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 # 遮盖名字用的占位符:不是汉字、不是字母数字,不会与正文撞车;它只出现在「比对用」
 # 的遮盖句里,计数一律用原句
 _NAME_PLACEHOLDER = "〓"
-# 名字来源:terms.json 四组的 键 / en / zhHant 三种写法;生肖名另由 main() 自 zodiac-pairs.json 传入
+# 名字来源:terms.json 四组的 键 / en / zhHant 三种写法;生肖名另由 main() 自 zodiac-pairs.json 传入。
+# earthlyBranches 是 TASK-47 加的,对 UNIQUE_BODY_COLLECTIONS 里两个集合(compatibility 与
+# zodiac-compatibility)同样生效——合盘配对页正文里的地支名也遮盖,只认逐字相同的话
 _NAME_GROUPS = ("heavenlyStems", "fiveElements", "tenGods", "earthlyBranches")
 # 句末标点(半角 / 全角)之后零宽切,换行处也切:中文句号后没有空格,标题与列表项
 # 各自成句。小数、缩写会被切碎,但碎片段(<12 字符)本来就丢掉,不影响按词 / 字计数
@@ -1019,7 +1020,8 @@ def main() -> int:
     try:
         pair_slugs = compat_stem_slugs(terms)
         compat_routes = compatibility_pair_routes(pair_slugs)
-        zodiac_slugs = zodiac_animal_slugs()
+        zodiac_animals = zodiac_pairs_animals()
+        zodiac_slugs = zodiac_animal_slugs(zodiac_animals)
         zodiac_pair_route_set = zodiac_pair_routes(zodiac_slugs)
     except RuntimeError as e:
         print(f"脚本自身错误: {e}", file=sys.stderr)
@@ -1111,13 +1113,8 @@ def main() -> int:
 
     # 10. 独有正文(S11 验收项;TASK-37):程序化内容每页的独有句要够量。
     #     --dir 夹具模式同样执行(负向夹具测试靠它),目标集合之外的内容不受影响;生肖名
-    #     (TASK-47)自 zodiac-pairs.json 取,一并遮盖。
-    try:
-        animal_names = zodiac_animal_names()
-    except RuntimeError as e:
-        print(f"脚本自身错误: {e}", file=sys.stderr)
-        return 2
-    failures.extend(unique_body_failures(content_dir, files, terms, animal_names))
+    #     (TASK-47)自 zodiac-pairs.json 取,一并遮盖(与上面同一次加载)。
+    failures.extend(unique_body_failures(content_dir, files, terms, zodiac_animal_names(zodiac_animals)))
 
     print("=" * 64)
     print(f"内容校验:{len(files)} 个文件({content_dir})")

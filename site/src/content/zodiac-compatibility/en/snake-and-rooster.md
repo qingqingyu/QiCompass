@@ -14,13 +14,13 @@ vtext: "巳酉三合"
 inShort: "Snake and Rooster belong to the same three harmony group (Si–You–Chou, san he) — the branch relation the app lists under natural friends. Snake is yin Fire and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Snake compatible with a Rooster?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Snake is warm to a few and formal with the many; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Snake is warm to a few and formal with the many; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-rooster
   - q: "What is the three harmony (三合) between a Snake and a Rooster?"
     a: "The two branches belong to the same three harmony (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-snake-rooster
   - q: "Snake is Fire and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Snake's Fire calms Rooster's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Snake keeps its own counsel and speaks in careful sentences, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Snake's Fire softens Rooster's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. The Snake keeps its own counsel and speaks in careful sentences, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: snake-fire-rooster-metal-one-outweigh-other
 ---
 

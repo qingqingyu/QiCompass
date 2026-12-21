@@ -13,13 +13,13 @@ animalB: tiger
 inShort: "Rat and Tiger carry no special branch relation in the classical tables — neither harmony nor clash. Rat is yang Water and Tiger is yang Wood. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Tiger?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Tiger goes quiet just before making a move — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Tiger goes quiet just before making a move — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-tiger
   - q: "Do a Rat and a Tiger have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rat-tiger-have-special-branch-relation
   - q: "Rat is Water and Tiger is Wood — does one outweigh the other?"
-    a: "On the branch level, Rat's Water feeds Tiger's Wood. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Tiger needs room to roam and a hill worth climbing — no element ranking captures either of those."
+    a: "On the branch level, Rat's Water feeds Tiger's Wood. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Tiger needs room to roam and a hill worth climbing — no element ranking captures either of those."
     id: rat-water-tiger-wood-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Rat and a Tiger: the Tiger charges the front door and the Rat is already insid
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Tiger](/en/zodiac/tiger "future") is 寅 (Yin), yang [Wood](/en/five-elements/wood "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Rat's Water feeds Tiger's Wood — rain on a seedling.
+On the element level, Rat's Water feeds Tiger's Wood — rain on a seedling. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Tiger get along
 

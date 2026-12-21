@@ -14,13 +14,13 @@ vtext: "辰酉六合"
 inShort: "Dragon and Rooster form a six harmony (liu he) — the branch relation the app lists first under natural friends. Dragon is yang Earth and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Dragon compatible with a Rooster?"
-    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. A Dragon is proud but not petty, and would rather lift people than push them down; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. The Dragon is proud but not petty, and would rather lift people than push them down; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: dragon-compatible-rooster
   - q: "What is the six harmony (六合) between a Dragon and a Rooster?"
     a: "The two branches form a six harmony (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under natural friends. A six harmony makes company easy, and easy can slide into taking each other for granted."
     id: six-harmony-dragon-rooster
   - q: "Dragon is Earth and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Dragon's Earth feeds Rooster's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Dragon likes to be seen doing something that matters, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Dragon's Earth bears Rooster's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Dragon likes to be seen doing something that matters, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: dragon-earth-rooster-metal-one-outweigh-other
 ---
 

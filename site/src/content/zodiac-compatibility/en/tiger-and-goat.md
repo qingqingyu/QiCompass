@@ -13,13 +13,13 @@ animalB: goat
 inShort: "Tiger and Goat carry no special branch relation in the classical tables — neither harmony nor clash. Tiger is yang Wood and Goat is yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Goat?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Tiger goes quiet just before making a move; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Tiger goes quiet just before making a move; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-goat
   - q: "Do a Tiger and a Goat have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: tiger-goat-have-special-branch-relation
   - q: "Tiger is Wood and Goat is Earth — does one outweigh the other?"
-    a: "On the branch level, Tiger's Wood calms Goat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Tiger needs room to roam and a hill worth climbing, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "On the branch level, Tiger's Wood loosens Goat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Tiger needs room to roam and a hill worth climbing, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: tiger-wood-goat-earth-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Tiger and a Goat: the Tiger comes in loud and the Goat has already made room f
 
 [Tiger](/en/zodiac/tiger "future") is the branch 寅 (Yin), yang [Wood](/en/five-elements/wood "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Tiger's Wood loosens Goat's Earth — roots loosening what was packed hard.
+On the element level, Tiger's Wood loosens Goat's Earth — roots loosening what was packed hard. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Tiger and a Goat get along
 

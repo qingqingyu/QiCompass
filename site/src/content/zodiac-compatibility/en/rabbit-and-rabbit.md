@@ -11,16 +11,16 @@ published: false
 animalA: rabbit
 animalB: rabbit
 vtext: "卯卯同"
-inShort: "Two Rabbits share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Wood. It describes tendencies, not a verdict."
+inShort: "Two Rabbits share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Wood. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Rabbits get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Rabbit is gentler than it is soft — it does not forget a slight; a Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Rabbit is gentler than it is soft — it does not forget a slight, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-rabbits-get-along
   - q: "Do two Rabbits share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-rabbits-share-special-branch-relation
   - q: "Both Rabbits are Wood — is that too much of one element?"
-    a: "Both carry Wood, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Rabbit avoids open conflict and leaves by the side door when there is one, and so does the other — no element ranking captures that."
+    a: "Both carry Wood, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Rabbit avoids open conflict and leaves by the side door when there is one, and so does the other — no element ranking captures that."
     id: both-rabbits-wood-much-one-element
 ---
 
@@ -40,9 +40,9 @@ A Rabbit is gentler than it is soft — it does not forget a slight, and so does
 
 A Rabbit is good at making a place feel like home, and does it without being asked, and so does the other. Two people with the same sign do the same things at the same time, for the same reasons. A Rabbit says no by disappearing, which is the one thing worth changing, and so does the other. Neither has to explain the instinct; both have the instinct.
 
-Two Rabbits read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Rabbit can look too cautious; between two Rabbits there is no mistaking it — one may be easily hurt and so may the other, and each knows it from the inside. As for being avoidant, both are, so neither holds it against the other.
 
-From the Rabbit's side, the Rabbit adds a different tempo: the Rabbit is good with money in the quiet way that nobody notices until later, where the Rabbit is good with money in the quiet way that nobody notices until later. From the Rabbit's side, the Rabbit adds the opposite: the Rabbit can be braver than it planned to be when someone else needs it, where the Rabbit can be braver than it planned to be when someone else needs it.
+From either side the picture is the same: what one Rabbit brings, the other brings too — the Rabbit is good with money in the quiet way that nobody notices until later, and so does the other; the Rabbit can be braver than it planned to be when someone else needs it, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week is quiet in a way other people find hard to believe. Both know when the other needs the room to themselves, and both give it. The difficulty arrives only when something needs saying that neither wants to be the one to say.
 

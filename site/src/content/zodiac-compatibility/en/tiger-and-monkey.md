@@ -14,13 +14,13 @@ vtext: "寅申六冲"
 inShort: "Tiger and Monkey sit opposite each other on the zodiac wheel — a clash (liu chong), the branch relation the app calls needs patience. Tiger is yang Wood and Monkey is yang Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Monkey?"
-    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. A Tiger goes quiet just before making a move; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. The Tiger goes quiet just before making a move; the Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-monkey
   - q: "What is the clash (六冲) between a Tiger and a Monkey?"
     a: "The two branches sit opposite each other on the wheel — a clash (六冲), the relation the app's zodiac screen labels needs patience. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. A clash is friction that keeps two people awake to each other; it asks for patience, not repair."
     id: clash-tiger-monkey
   - q: "Tiger is Wood and Monkey is Metal — does one outweigh the other?"
-    a: "On the branch level, Monkey's Wood calms Tiger's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Tiger needs room to roam and a hill worth climbing, and a Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
+    a: "On the branch level, Monkey's Metal trims Tiger's Wood a little. That is a tendency, not a ranking: a chart with plenty of Wood barely notices, and a chart short of it notices a great deal. The Tiger needs room to roam and a hill worth climbing, and the Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
     id: tiger-wood-monkey-metal-one-outweigh-other
 ---
 

@@ -877,10 +877,15 @@ ZODIAC_PAIRS_META: dict = {
 }
 
 
+def all_branch_pairs() -> list[tuple[str, str]]:
+    """78 对地支 (a, b):子→亥 a ≤ b(66 个不同组合 + 12 个自配对),与 zodiac_pair_slugs 同序。"""
+    return [(a, b) for i, a in enumerate(BRANCHES) for b in BRANCHES[i:]]
+
+
 def build_zodiac_pairs() -> dict:
     """zodiac-pairs 类:backend 事实 → animals / pairs 两段(各段自带校验)。"""
     relations, _nayin, five_elements, _stems = _zodiac_term_groups(load_terms())
-    facts = zodiac_pair_facts([(a, b) for i, a in enumerate(BRANCHES) for b in BRANCHES[i:]])
+    facts = zodiac_pair_facts(all_branch_pairs())
     animals = _zodiac_pair_animals(facts["animals"], five_elements)
     return {
         "_meta": ZODIAC_PAIRS_META,

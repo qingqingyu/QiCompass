@@ -14,13 +14,13 @@ vtext: "卯未三合"
 inShort: "Rabbit and Goat belong to the same three harmony group (Hai–Mao–Wei, san he) — the branch relation the app lists under natural friends. Rabbit is yin Wood and Goat is yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Goat?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Rabbit is gentler than it is soft — it does not forget a slight; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Rabbit is gentler than it is soft — it does not forget a slight; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-goat
   - q: "What is the three harmony (三合) between a Rabbit and a Goat?"
     a: "The two branches belong to the same three harmony (三合) group (Hai–Mao–Wei), three branches that share one element (Wood) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-rabbit-goat
   - q: "Rabbit is Wood and Goat is Earth — does one outweigh the other?"
-    a: "On the branch level, Rabbit's Wood calms Goat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "On the branch level, Rabbit's Wood loosens Goat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: rabbit-wood-goat-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rabbit and a Goat both read the room and both prefer the door to the fight. Th
 
 [Rabbit](/en/zodiac/rabbit "future") is the branch 卯 (Mao), yin [Wood](/en/five-elements/wood "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Hai–Mao–Wei), three branches that share one element (Wood) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
-On the element level, Rabbit's Wood loosens Goat's Earth — roots loosening what was packed hard.
+On the element level, Rabbit's Wood loosens Goat's Earth — roots loosening what was packed hard. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Rabbit and a Goat get along
 

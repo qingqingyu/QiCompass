@@ -11,16 +11,16 @@ published: false
 animalA: pig
 animalB: pig
 vtext: "亥亥同"
-inShort: "Two Pigs share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Water. It describes tendencies, not a verdict."
+inShort: "Two Pigs share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Pigs get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Pig is easy-going until a principle is crossed, and then will not move; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Pig is easy-going until a principle is crossed, and then will not move, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-pigs-get-along
   - q: "Do two Pigs share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-pigs-share-special-branch-relation
   - q: "Both Pigs are Water — is that too much of one element?"
-    a: "Both carry Water, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Pig enjoys a good table, a long talk and a soft landing, and so does the other — no element ranking captures that."
+    a: "Both carry Water, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Pig enjoys a good table, a long talk and a soft landing, and so does the other — no element ranking captures that."
     id: both-pigs-water-much-one-element
 ---
 
@@ -30,7 +30,7 @@ Two Pigs in good ground: the table is generous, the talk runs long, and neither 
 
 [Pig](/en/zodiac/pig "future") is the branch 亥 (Hai), yin [Water](/en/five-elements/water "future") — and so is the other Pig beside it. For two people of one sign, the tables record this: Two people of the same sign share the branch, the element and the polarity. The classical tables record **no relation** between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides.
 
-On the element level both carry Water: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Water: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How two Pigs get along
 
@@ -40,9 +40,9 @@ A Pig is easy-going until a principle is crossed, and then will not move, and so
 
 A Pig is the one who makes the room feel like there is enough, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. A Pig is slow to anger and then surprising in how long it lasts, and so does the other. Where the one goes quiet, the other goes quiet with them.
 
-Two Pigs read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Pig can look too trusting; between two Pigs there is no mistaking it — one may be naive and so may the other, and each knows it from the inside. As for being indulgent, both are, so neither holds it against the other.
 
-From the Pig's side, the Pig adds a different tempo: the Pig is a better host than guest, because it relaxes on its own ground, where the Pig is a better host than guest, because it relaxes on its own ground. From the Pig's side, the Pig adds the opposite: the Pig asks fewer questions than it should and believes the answers anyway, where the Pig asks fewer questions than it should and believes the answers anyway.
+From either side the picture is the same: what one Pig brings, the other brings too — the Pig is a better host than guest, because it relaxes on its own ground, and so does the other; the Pig asks fewer questions than it should and believes the answers anyway, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week is generous: a big shop, a long dinner, someone's friend brought home without warning. Neither keeps count, which is lovely, until the count is kept for them by the bank. One of them learning to keep the ledger is the kindest thing either can do.
 

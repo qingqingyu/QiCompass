@@ -14,13 +14,13 @@ vtext: "辰戌六冲"
 inShort: "Dragon and Dog sit opposite each other on the zodiac wheel — a clash (liu chong), the branch relation the app calls needs patience. Dragon is yang Earth; so is Dog. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Dragon compatible with a Dog?"
-    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. A Dragon is proud but not petty, and would rather lift people than push them down; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. The Dragon is proud but not petty, and would rather lift people than push them down; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: dragon-compatible-dog
   - q: "What is the clash (六冲) between a Dragon and a Dog?"
     a: "The two branches sit opposite each other on the wheel — a clash (六冲), the relation the app's zodiac screen labels needs patience. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. A clash is friction that keeps two people awake to each other; it asks for patience, not repair."
     id: clash-dragon-dog
   - q: "Dragon is Earth and Dog is Earth — does one outweigh the other?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Dragon likes to be seen doing something that matters, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Dragon likes to be seen doing something that matters, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: dragon-earth-dog-earth-one-outweigh-other
 ---
 

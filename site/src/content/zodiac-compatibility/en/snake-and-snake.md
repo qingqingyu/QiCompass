@@ -11,16 +11,16 @@ published: false
 animalA: snake
 animalB: snake
 vtext: "巳巳同"
-inShort: "Two Snakes share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Fire. It describes tendencies, not a verdict."
+inShort: "Two Snakes share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Snakes get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Snake is warm to a few and formal with the many; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Snake is warm to a few and formal with the many, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-snakes-get-along
   - q: "Do two Snakes share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-snakes-share-special-branch-relation
   - q: "Both Snakes are Fire — is that too much of one element?"
-    a: "Both carry Fire, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Snake keeps its own counsel and speaks in careful sentences, and so does the other — no element ranking captures that."
+    a: "Both carry Fire, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Snake keeps its own counsel and speaks in careful sentences, and so does the other — no element ranking captures that."
     id: both-snakes-fire-much-one-element
 ---
 
@@ -40,9 +40,9 @@ A Snake is warm to a few and formal with the many, and so does the other. That i
 
 A Snake keeps a small circle and knows everything that happens inside it, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. A Snake is funnier than its reputation, once it is relaxed, and so does the other. Where the one goes quiet, the other goes quiet with them.
 
-Two Snakes read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Snake can look too reserved; between two Snakes there is no mistaking it — one may be suspicious and so may the other, and each knows it from the inside. As for being calculating, both are, so neither holds it against the other.
 
-From the Snake's side, the Snake adds a different tempo: the Snake is patient in a way that reads as distance until the result arrives, where the Snake is patient in a way that reads as distance until the result arrives. From the Snake's side, the Snake adds the opposite: the Snake does not need to be liked by everyone, and knows exactly whom it wants to be liked by, where the Snake does not need to be liked by everyone, and knows exactly whom it wants to be liked by.
+From either side the picture is the same: what one Snake brings, the other brings too — the Snake is patient in a way that reads as distance until the result arrives, and so does the other; the Snake does not need to be liked by everyone, and knows exactly whom it wants to be liked by, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week is two people being careful in the same room. Each notices what the other is not saying and respects the silence. When one of them does speak plainly, the other treats it as the event it is.
 

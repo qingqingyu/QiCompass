@@ -14,13 +14,13 @@ vtext: "丑戌相刑"
 inShort: "Ox and Dog sit in the same punishment group (xing) — friction that builds from repeated small things, so it is worth naming them early. Ox is yin Earth; so is Dog. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Dog?"
-    a: "The tables put these two in the same punishment group — the classical label for friction that builds from repeated small things rather than from one big disagreement. A Ox works to a steady rhythm and trusts what has already been tried; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same punishment group — the classical label for friction that builds from repeated small things rather than from one big disagreement. The Ox works to a steady rhythm and trusts what has already been tried; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-dog
-  - q: "What does the punishment relation (相刑) between a Ox and a Dog mean?"
+  - q: "What does the punishment relation (相刑) between an Ox and a Dog mean?"
     a: "The two branches sit in the same punishment group (相刑) — the classical label for friction that grows from rubbing rather than from opposition. Between two people it shows up as slow irritation over repeated small things. Nothing here needs dramatic handling: say the small thing early, and keep it small."
     id: punishment-relation-ox-dog-mean
   - q: "Ox is Earth and Dog is Earth — does one outweigh the other?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Ox carries more than most people notice, and carries it for a long time, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Ox carries more than most people notice, and carries it for a long time, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: ox-earth-dog-earth-one-outweigh-other
 ---
 

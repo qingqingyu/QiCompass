@@ -14,13 +14,13 @@ vtext: "午戌三合"
 inShort: "Horse and Dog belong to the same three harmony group (Yin–Wu–Xu, san he) — the branch relation the app lists under natural friends. Horse is yang Fire and Dog is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Horse compatible with a Dog?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Horse warms to a new idea fast and cools to an old routine just as fast; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Horse warms to a new idea fast and cools to an old routine just as fast; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: horse-compatible-dog
   - q: "What is the three harmony (三合) between a Horse and a Dog?"
     a: "The two branches belong to the same three harmony (三合) group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-horse-dog
   - q: "Horse is Fire and Dog is Earth — does one outweigh the other?"
-    a: "On the branch level, Horse's Fire feeds Dog's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Horse is happiest with company and open space, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "On the branch level, Horse's Fire turns into Dog's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Horse is happiest with company and open space, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: horse-fire-dog-earth-one-outweigh-other
 ---
 

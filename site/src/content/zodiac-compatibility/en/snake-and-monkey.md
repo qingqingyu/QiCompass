@@ -14,13 +14,13 @@ vtext: "巳申六合"
 inShort: "Snake and Monkey form a six harmony (liu he) — the branch relation the app lists first under natural friends. Snake is yin Fire and Monkey is yang Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Snake compatible with a Monkey?"
-    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. A Snake is warm to a few and formal with the many; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. The Snake is warm to a few and formal with the many; the Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-monkey
   - q: "What is the six harmony (六合) between a Snake and a Monkey?"
     a: "The two branches form a six harmony (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under natural friends. A six harmony makes company easy, and easy can slide into taking each other for granted."
     id: six-harmony-snake-monkey
   - q: "Snake is Fire and Monkey is Metal — does one outweigh the other?"
-    a: "On the branch level, Snake's Fire calms Monkey's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Snake keeps its own counsel and speaks in careful sentences, and a Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
+    a: "On the branch level, Snake's Fire softens Monkey's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. The Snake keeps its own counsel and speaks in careful sentences, and the Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
     id: snake-fire-monkey-metal-one-outweigh-other
 ---
 

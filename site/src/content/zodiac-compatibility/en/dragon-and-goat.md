@@ -13,13 +13,13 @@ animalB: goat
 inShort: "Dragon and Goat carry no special branch relation in the classical tables — neither harmony nor clash. Dragon is yang Earth; so is Goat. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Dragon compatible with a Goat?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Dragon is proud but not petty, and would rather lift people than push them down; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Dragon is proud but not petty, and would rather lift people than push them down; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: dragon-compatible-goat
   - q: "Do a Dragon and a Goat have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: dragon-goat-have-special-branch-relation
   - q: "Dragon is Earth and Goat is Earth — does one outweigh the other?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Dragon likes to be seen doing something that matters, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Dragon likes to be seen doing something that matters, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: dragon-earth-goat-earth-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Dragon and a Goat: the Dragon announces the weather and the Goat makes sure ev
 
 [Dragon](/en/zodiac/dragon "future") is the branch 辰 (Chen), yang [Earth](/en/five-elements/earth "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Dragon and a Goat get along
 

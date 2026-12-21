@@ -271,7 +271,7 @@ const next = { href: langPath(lang, "/compatibility"), zh: "合", name: zh ? "�
           {g.pairs.map((p) => (
             <li>
               {p.reachable
-                ? <a href={p.href} aria-label={p.self ? `${t.selfLabel} ${g.name}` : `${g.name} ${t.withLabel} ${animalName(p.animal)}`}>
+                ? <a href={p.href} aria-label={p.self ? (zh ? `兩位屬${g.name}` : `${g.name} and ${g.name}`) : `${g.name} ${t.withLabel} ${animalName(p.animal)}`}>
                     <span class={`zh ${elClassOf(p.animal)}`}>{p.animal.branch}</span> {p.self ? t.selfLabel : animalName(p.animal)}
                     <span class="pl">{p.label}</span>
                   </a>

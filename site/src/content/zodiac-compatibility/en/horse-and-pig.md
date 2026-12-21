@@ -13,13 +13,13 @@ animalB: pig
 inShort: "Horse and Pig carry no special branch relation in the classical tables — neither harmony nor clash. Horse is yang Fire and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Horse compatible with a Pig?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Horse warms to a new idea fast and cools to an old routine just as fast; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Horse warms to a new idea fast and cools to an old routine just as fast; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: horse-compatible-pig
   - q: "Do a Horse and a Pig have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: horse-pig-have-special-branch-relation
   - q: "Horse is Fire and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Pig's Fire calms Horse's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. A Horse is happiest with company and open space, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Pig's Water calms Horse's Fire a little. That is a tendency, not a ranking: a chart with plenty of Fire barely notices, and a chart short of it notices a great deal. The Horse is happiest with company and open space, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: horse-fire-pig-water-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Horse and a Pig: the Horse brings the day's news and the Pig sets the table fo
 
 [Horse](/en/zodiac/horse "future") is the branch 午 (Wu), yang [Fire](/en/five-elements/fire "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Pig's Water calms Horse's Fire — water on a flame — a little and it settles down, a lot and it goes out.
+On the element level, Pig's Water calms Horse's Fire — water on a flame — a little and it settles down, a lot and it goes out. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How a Horse and a Pig get along
 

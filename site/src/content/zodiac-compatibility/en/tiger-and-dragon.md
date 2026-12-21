@@ -14,13 +14,13 @@ vtext: "寅辰三会"
 inShort: "Tiger and Dragon sit in the same seasonal quarter (Spring; san hui) — a seasonal meeting, a gentle tie. Tiger is yang Wood and Dragon is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Dragon?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Tiger goes quiet just before making a move; a Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Tiger goes quiet just before making a move; the Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-dragon
   - q: "What does it mean that Tiger and Dragon share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Spring: Yin–Mao–Chen), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-tiger-dragon-share-season
   - q: "Tiger is Wood and Dragon is Earth — does one outweigh the other?"
-    a: "On the branch level, Tiger's Wood calms Dragon's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Tiger needs room to roam and a hill worth climbing, and a Dragon likes to be seen doing something that matters — no element ranking captures either of those."
+    a: "On the branch level, Tiger's Wood loosens Dragon's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Tiger needs room to roam and a hill worth climbing, and the Dragon likes to be seen doing something that matters — no element ranking captures either of those."
     id: tiger-wood-dragon-earth-one-outweigh-other
 ---
 

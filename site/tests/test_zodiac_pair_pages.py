@@ -17,7 +17,7 @@
 #     case P:animalA 晚于 animalB(反序)→ FAIL,提示写正序
 #     case Q:slug 与两个生肖对不上 → FAIL
 #     case R:animalA 不是 zodiac-pairs.json 的生肖网址段 → FAIL 点名
-#     case S:配对总览页 slug 不是 zodiac-compatibility → FAIL
+#     case S:配对总览页 slug 固定 zodiac-compatibility → PASS;写成别的 → FAIL
 #     case F:自配对正序 → PASS
 import re
 import subprocess
@@ -209,7 +209,7 @@ def main() -> int:
         for f in failures:
             print(" -", f)
         return 1
-    print("test_zodiac_pair_pages: 15 用例全过(独有正文 A–E + 链接 K–O + frontmatter F / P–S)")
+    print("test_zodiac_pair_pages: 16 用例全过(独有正文 A–E + 链接 K–O + frontmatter F / P–S)")
     return 0
 
 

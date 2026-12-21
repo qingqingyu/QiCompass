@@ -50,13 +50,15 @@ class SelectCheckTest(unittest.TestCase):
             self.assertIn("site-programmatic-data", ids, changed)
         # 旧项名不残留(改名只改一半 = 文档 / 脚本各说各的)
         self.assertNotIn("site-compat-data", {c.check_id for c in check_mod.CHECKS})
-        # TASK-47:生肖配对页正文 / checker 本体改动 → 跑生肖配对的负向夹具
+        # TASK-47:生肖配对页正文 / checker 本体改动 → 跑生肖配对的负向夹具;夹具的生肖网址段与
+        # 正序规则读真实的 zodiac-pairs.json,重导出换了网址段也要跑
+        for changed in ("site/src/content/zodiac-compatibility/zh-hant/rat-and-horse.md",
+                        "tools/check_site_content.py", "site/src/data/zodiac-pairs.json"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-zodiac-pair-unique", ids, changed)
         ids = check_mod.select_check_ids(["site/src/content/zodiac-compatibility/zh-hant/rat-and-horse.md"],
                                          check_mod.CHECKS)
-        self.assertIn("site-zodiac-pair-unique", ids)
         self.assertIn("site-build", ids)
-        ids = check_mod.select_check_ids(["tools/check_site_content.py"], check_mod.CHECKS)
-        self.assertIn("site-zodiac-pair-unique", ids)
 
     def test_pbxproj_only_change_still_selects_pbxproj_check(self):
         # 撞号检查与「有没有新增 .swift」无关:只改 project.pbxproj(解冲突 / 重编号)的

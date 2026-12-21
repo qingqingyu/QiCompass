@@ -13,13 +13,13 @@ animalB: monkey
 inShort: "Horse and Monkey carry no special branch relation in the classical tables — neither harmony nor clash. Horse is yang Fire and Monkey is yang Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Horse compatible with a Monkey?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Horse warms to a new idea fast and cools to an old routine just as fast; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Horse warms to a new idea fast and cools to an old routine just as fast; the Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
     id: horse-compatible-monkey
   - q: "Do a Horse and a Monkey have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: horse-monkey-have-special-branch-relation
   - q: "Horse is Fire and Monkey is Metal — does one outweigh the other?"
-    a: "On the branch level, Horse's Fire calms Monkey's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Horse is happiest with company and open space, and a Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
+    a: "On the branch level, Horse's Fire softens Monkey's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. The Horse is happiest with company and open space, and the Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
     id: horse-fire-monkey-metal-one-outweigh-other
 ---
 

@@ -14,13 +14,13 @@ vtext: "寅亥六合"
 inShort: "Tiger and Pig form a six harmony (liu he) — the branch relation the app lists first under natural friends. Tiger is yang Wood and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Pig?"
-    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. A Tiger goes quiet just before making a move; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. The Tiger goes quiet just before making a move; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-pig
   - q: "What is the six harmony (六合) between a Tiger and a Pig?"
     a: "The two branches form a six harmony (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under natural friends. A six harmony makes company easy, and easy can slide into taking each other for granted."
     id: six-harmony-tiger-pig
   - q: "Tiger is Wood and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Pig's Wood feeds Tiger's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Tiger needs room to roam and a hill worth climbing, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Pig's Water feeds Tiger's Wood. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Tiger needs room to roam and a hill worth climbing, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: tiger-wood-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Tiger and a Pig: the Tiger charges and the Pig takes it at its word. The Pig's
 
 [Tiger](/en/zodiac/tiger "future") is the branch 寅 (Yin), yang [Wood](/en/five-elements/wood "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches form a **six harmony** (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under **natural friends**.
 
-On the element level, Pig's Water feeds Tiger's Wood — rain on a seedling.
+On the element level, Pig's Water feeds Tiger's Wood — rain on a seedling. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How a Tiger and a Pig get along
 

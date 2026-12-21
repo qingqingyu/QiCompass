@@ -11,16 +11,16 @@ published: false
 animalA: goat
 animalB: goat
 vtext: "未未同"
-inShort: "Two Goats share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Earth. It describes tendencies, not a verdict."
+inShort: "Two Goats share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Goats get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Goat likes a pleasant place and the people in it to be comfortable; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Goat likes a pleasant place and the people in it to be comfortable, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-goats-get-along
   - q: "Do two Goats share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-goats-share-special-branch-relation
   - q: "Both Goats are Earth — is that too much of one element?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Goat prefers agreement and will soften a hard sentence to keep it, and so does the other — no element ranking captures that."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Goat prefers agreement and will soften a hard sentence to keep it, and so does the other — no element ranking captures that."
     id: both-goats-earth-much-one-element
 ---
 
@@ -30,7 +30,7 @@ Two Goats on the same slope: the herd is calm because both of them are reading i
 
 [Goat](/en/zodiac/goat "future") is the branch 未 (Wei), yin [Earth](/en/five-elements/earth "future") — and so is the other Goat beside it. For two people of one sign, the tables record this: Two people of the same sign share the branch, the element and the polarity. The classical tables record **no relation** between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides.
 
-On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How two Goats get along
 
@@ -40,9 +40,9 @@ A Goat likes a pleasant place and the people in it to be comfortable, and so doe
 
 A Goat remembers birthdays, allergies and the names of people's children, and so does the other. Neither is going to surprise the other with their motives, which is both the comfort and the limitation. A Goat has a stubborn streak that only shows on the things that matter, and so does the other. A same-sign pair shows up as two copies of the same weather in the same room.
 
-Two Goats read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Goat can look too accommodating; between two Goats there is no mistaking it — one may be easily swayed and so may the other, and each knows it from the inside. As for being sensitive, both are, so neither holds it against the other.
 
-From the Goat's side, the Goat adds a different tempo: the Goat is the person others bring their problems to, and rarely brings its own, where the Goat is the person others bring their problems to, and rarely brings its own. From the Goat's side, the Goat adds the opposite: the Goat takes criticism harder than it shows and for longer than it admits, where the Goat takes criticism harder than it shows and for longer than it admits.
+From either side the picture is the same: what one Goat brings, the other brings too — the Goat is the person others bring their problems to, and rarely brings its own, and so does the other; the Goat takes criticism harder than it shows and for longer than it admits, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week is very considerate. Both adjust, both notice the adjusting, neither says what they would have chosen. A friend who asks blunt questions is the most useful thing either of them can invite round.
 

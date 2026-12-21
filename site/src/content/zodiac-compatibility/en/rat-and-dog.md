@@ -13,13 +13,13 @@ animalB: dog
 inShort: "Rat and Dog carry no special branch relation in the classical tables — neither harmony nor clash. Rat is yang Water and Dog is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Dog?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-dog
   - q: "Do a Rat and a Dog have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rat-dog-have-special-branch-relation
   - q: "Rat is Water and Dog is Earth — does one outweigh the other?"
-    a: "On the branch level, Dog's Water calms Rat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "On the branch level, Dog's Earth channels Rat's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: rat-water-dog-earth-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Rat and a Dog: the Dog watches the gate and the Rat knows every other way in. 
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Dog](/en/zodiac/dog "future") is 戌 (Xu), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Dog's Earth channels Rat's Water — an embankment that holds the water back or turns it aside.
+On the element level, Dog's Earth channels Rat's Water — an embankment that holds the water back or turns it aside. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Dog get along
 

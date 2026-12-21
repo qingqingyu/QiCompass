@@ -13,13 +13,13 @@ animalB: horse
 inShort: "Dragon and Horse carry no special branch relation in the classical tables — neither harmony nor clash. Dragon is yang Earth and Horse is yang Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Dragon compatible with a Horse?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Dragon is proud but not petty, and would rather lift people than push them down; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Dragon is proud but not petty, and would rather lift people than push them down; the Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
     id: dragon-compatible-horse
   - q: "Do a Dragon and a Horse have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: dragon-horse-have-special-branch-relation
   - q: "Dragon is Earth and Horse is Fire — does one outweigh the other?"
-    a: "On the branch level, Horse's Earth feeds Dragon's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Dragon likes to be seen doing something that matters, and a Horse is happiest with company and open space — no element ranking captures either of those."
+    a: "On the branch level, Horse's Fire turns into Dragon's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Dragon likes to be seen doing something that matters, and the Horse is happiest with company and open space — no element ranking captures either of those."
     id: dragon-earth-horse-fire-one-outweigh-other
 ---
 

@@ -13,13 +13,13 @@ animalB: rooster
 inShort: "Tiger and Rooster carry no special branch relation in the classical tables — neither harmony nor clash. Tiger is yang Wood and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Rooster?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Tiger goes quiet just before making a move; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Tiger goes quiet just before making a move; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-rooster
   - q: "Do a Tiger and a Rooster have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: tiger-rooster-have-special-branch-relation
   - q: "Tiger is Wood and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Rooster's Wood calms Tiger's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Tiger needs room to roam and a hill worth climbing, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Rooster's Metal trims Tiger's Wood a little. That is a tendency, not a ranking: a chart with plenty of Wood barely notices, and a chart short of it notices a great deal. The Tiger needs room to roam and a hill worth climbing, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: tiger-wood-rooster-metal-one-outweigh-other
 ---
 

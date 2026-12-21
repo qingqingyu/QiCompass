@@ -91,8 +91,9 @@ if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
   throw new Error(`ZodiacPairPage(${slug}): entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
 }
 
-const fact = PAIRS.find((p) => p.slug === slug);
-if (!fact) throw new Error(`ZodiacPairPage(${slug}): zodiac-pairs.json 里没有这一对(先跑 export_site_programmatic.py)`);
+const idx = PAIRS.findIndex((p) => p.slug === slug);
+if (idx < 0) throw new Error(`ZodiacPairPage(${slug}): zodiac-pairs.json 里没有这一对(先跑 export_site_programmatic.py)`);
+const fact = PAIRS[idx];
 if (fact.animalA !== data.animalA || fact.animalB !== data.animalB) {
   throw new Error(
     `ZodiacPairPage(${slug}): frontmatter animalA/animalB(${data.animalA}/${data.animalB})`
@@ -118,7 +119,6 @@ const aAn = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name
 const bothBranches = `${fact.branchA}${fact.branchB}`;
 const self = fact.selfPair; // 自配对:同一个生肖的两个人
 
-const idx = PAIRS.findIndex((p) => p.slug === slug);
 const prev = PAIRS[(idx - 1 + PAIRS.length) % PAIRS.length];
 const next = PAIRS[(idx + 1) % PAIRS.length];
 
@@ -140,11 +140,22 @@ const elementText = (a: Animal) => {
     : `<span class="zh ${elClassOf(a.element)}">${a.branch}</span> ${a.elementZh} · ${a.polarity === "yang" ? "陽" : "陰"}`;
   return isReachable(animalHref(a)) ? `<a href="${animalHref(a)}">${text}</a>` : text;
 };
+// 三合局 / 三会方的组五行在数据里是 terms.json 的键(汉字);英文腿要写英文五行名,自 animals 段
+// 的 elementZh → element 反查(同一文件,不另抄一张五行表)
+const ELEMENT_EN_BY_ZH: Record<string, string> = Object.fromEntries(ANIMALS.map((a) => [a.elementZh, a.element]));
+const elementEnOf = (elementZh: string): string => {
+  const en = ELEMENT_EN_BY_ZH[elementZh];
+  if (!en) throw new Error(`ZodiacPairPage(${slug}): 组五行 ${elementZh} 不在 animals 段的五行里`);
+  return en[0].toUpperCase() + en.slice(1);
+};
 const relationLabel = (label: string): string => {
   switch (label) {
     case "六合": return zh ? "六合——好朋友" : "Six Harmony — natural friends";
-    case "三合": return zh
-      ? `三合——好朋友(${fact.sanheElement}局)` : `Three Harmony — natural friends (${fact.sanheElement} trio)`;
+    case "三合": {
+      if (!fact.sanheElement) throw new Error(`ZodiacPairPage(${slug}): 三合缺组五行`);
+      return zh
+        ? `三合——好朋友(${fact.sanheElement}局)` : `Three Harmony — natural friends (${elementEnOf(fact.sanheElement)} trio)`;
+    }
     case "三会": {
       const season = fact.sanhuiElement ? SEASON[fact.sanhuiElement] : undefined;
       if (!season) throw new Error(`ZodiacPairPage(${slug}): 三会缺组五行`);
@@ -200,9 +211,7 @@ const L = {
     },
     panel: {
       kicker: "Next",
-      title: self
-        ? `This page describes two ${nameA}s by zodiac branch only. Your two charts say more.`
-        : `This page describes ${aAn(nameA)} ${nameA}–${nameB} pair by zodiac branch only. Your two charts say more.`,
+      title: `This page describes the ${nameA}–${nameB} pair by zodiac branch only. Your two charts say more.`,
       buttonApp: "Get the app",
       emailPlaceholder: "you@example.com",
       formButton: "Notify me",

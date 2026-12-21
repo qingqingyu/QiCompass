@@ -13,13 +13,13 @@ animalB: snake
 inShort: "Rabbit and Snake carry no special branch relation in the classical tables — neither harmony nor clash. Rabbit is yin Wood and Snake is yin Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Snake?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rabbit is gentler than it is soft — it does not forget a slight; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rabbit is gentler than it is soft — it does not forget a slight; the Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-snake
   - q: "Do a Rabbit and a Snake have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rabbit-snake-have-special-branch-relation
   - q: "Rabbit is Wood and Snake is Fire — does one outweigh the other?"
-    a: "On the branch level, Rabbit's Wood feeds Snake's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
+    a: "On the branch level, Rabbit's Wood feeds Snake's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
     id: rabbit-wood-snake-fire-one-outweigh-other
 ---
 

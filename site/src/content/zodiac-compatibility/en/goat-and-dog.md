@@ -14,13 +14,13 @@ vtext: "未戌相刑"
 inShort: "Goat and Dog sit in the same punishment group (xing) — friction that builds from repeated small things, so it is worth naming them early. Goat is yin Earth; so is Dog. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Goat compatible with a Dog?"
-    a: "The tables put these two in the same punishment group — the classical label for friction that builds from repeated small things rather than from one big disagreement. A Goat likes a pleasant place and the people in it to be comfortable; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same punishment group — the classical label for friction that builds from repeated small things rather than from one big disagreement. The Goat likes a pleasant place and the people in it to be comfortable; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: goat-compatible-dog
   - q: "What does the punishment relation (相刑) between a Goat and a Dog mean?"
     a: "The two branches sit in the same punishment group (相刑) — the classical label for friction that grows from rubbing rather than from opposition. Between two people it shows up as slow irritation over repeated small things. Nothing here needs dramatic handling: say the small thing early, and keep it small."
     id: punishment-relation-goat-dog-mean
   - q: "Goat is Earth and Dog is Earth — does one outweigh the other?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Goat prefers agreement and will soften a hard sentence to keep it, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Goat prefers agreement and will soften a hard sentence to keep it, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: goat-earth-dog-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Goat and a Dog: the Dog says the plain thing and the Goat has already smoothed
 
 [Goat](/en/zodiac/goat "future") is the branch 未 (Wei), yin [Earth](/en/five-elements/earth "future"); [Dog](/en/zodiac/dog "future") is 戌 (Xu), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches sit in the same **punishment** group (相刑) — the classical label for friction that grows from rubbing rather than from opposition. Between two people it shows up as slow irritation over repeated small things.
 
-On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Goat and a Dog get along
 

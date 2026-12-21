@@ -13,13 +13,13 @@ animalB: pig
 inShort: "Rooster and Pig carry no special branch relation in the classical tables — neither harmony nor clash. Rooster is yin Metal and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rooster compatible with a Pig?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rooster is exacting with itself and expects the same from others; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rooster is exacting with itself and expects the same from others; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: rooster-compatible-pig
   - q: "Do a Rooster and a Pig have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rooster-pig-have-special-branch-relation
   - q: "Rooster is Metal and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Rooster's Metal feeds Pig's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rooster notices the detail everyone else walked past — the crooked frame, the wrong number, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Rooster's Metal gathers Pig's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rooster notices the detail everyone else walked past — the crooked frame, the wrong number, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: rooster-metal-pig-water-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Rooster and a Pig: the Rooster has the ledger and the Pig has the table. No sp
 
 [Rooster](/en/zodiac/rooster "future") is the branch 酉 (You), yin [Metal](/en/five-elements/metal "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Rooster's Metal gathers Pig's Water — a cold surface gathering what was in the air.
+On the element level, Rooster's Metal gathers Pig's Water — a cold surface gathering what was in the air. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How a Rooster and a Pig get along
 

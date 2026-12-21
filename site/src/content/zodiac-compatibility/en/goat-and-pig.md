@@ -14,13 +14,13 @@ vtext: "未亥三合"
 inShort: "Goat and Pig belong to the same three harmony group (Hai–Mao–Wei, san he) — the branch relation the app lists under natural friends. Goat is yin Earth and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Goat compatible with a Pig?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Goat likes a pleasant place and the people in it to be comfortable; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Goat likes a pleasant place and the people in it to be comfortable; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: goat-compatible-pig
   - q: "What is the three harmony (三合) between a Goat and a Pig?"
     a: "The two branches belong to the same three harmony (三合) group (Hai–Mao–Wei), three branches that share one element (Wood) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-goat-pig
   - q: "Goat is Earth and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Goat's Earth calms Pig's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. A Goat prefers agreement and will soften a hard sentence to keep it, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Goat's Earth channels Pig's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. The Goat prefers agreement and will soften a hard sentence to keep it, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: goat-earth-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Goat and a Pig are two peacemakers who both feel the mood of the group before 
 
 [Goat](/en/zodiac/goat "future") is the branch 未 (Wei), yin [Earth](/en/five-elements/earth "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Hai–Mao–Wei), three branches that share one element (Wood) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
-On the element level, Goat's Earth channels Pig's Water — an embankment that holds the water back or turns it aside.
+On the element level, Goat's Earth channels Pig's Water — an embankment that holds the water back or turns it aside. Naming note: in other English lists the Goat is written as the Sheep or the Ram, the Pig as the Boar.
 
 ## 贰|How a Goat and a Pig get along
 
@@ -52,7 +52,7 @@ A three harmony is a working friendship: each brings a different piece of the sa
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Goat born in a earth month and a Goat born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Goat born in an earth month and a Goat born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 

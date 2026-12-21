@@ -13,13 +13,13 @@ animalB: rooster
 inShort: "Horse and Rooster carry no special branch relation in the classical tables — neither harmony nor clash. Horse is yang Fire and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Horse compatible with a Rooster?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Horse warms to a new idea fast and cools to an old routine just as fast; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Horse warms to a new idea fast and cools to an old routine just as fast; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: horse-compatible-rooster
   - q: "Do a Horse and a Rooster have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: horse-rooster-have-special-branch-relation
   - q: "Horse is Fire and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Horse's Fire calms Rooster's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Horse is happiest with company and open space, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Horse's Fire softens Rooster's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. The Horse is happiest with company and open space, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: horse-fire-rooster-metal-one-outweigh-other
 ---
 

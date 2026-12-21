@@ -755,6 +755,9 @@ CHECKS: tuple[Check, ...] = (
     Check("site-zodiac-pair-unique", (
         "tools/check_site_content.py", "site/src/content/zodiac-compatibility/**",
         "site/tests/test_zodiac_pair_pages.py",
+        # 夹具用的生肖网址段(rat / ox / horse / goat / pig)与正序规则取自真实的 zodiac-pairs.json:
+        # 重导出换了网址段,夹具本身还成不成立要靠这组负向夹具验(site-build 只验正文)
+        "site/src/data/zodiac-pairs.json",
     ), source="官网内容(生肖配对页:独有正文 + 链接正序 + frontmatter 正序)"),
     Check("site-programmatic-data", (
         "tools/export_site_programmatic.py",

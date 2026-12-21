@@ -14,13 +14,13 @@ vtext: "卯辰相害"
 inShort: "Rabbit and Dragon form one of the six harm pairs (xiang hai) — a place where misunderstandings collect, so communication is worth doing on purpose. Rabbit is yin Wood and Dragon is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Dragon?"
-    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. A Rabbit is gentler than it is soft — it does not forget a slight; a Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. The Rabbit is gentler than it is soft — it does not forget a slight; the Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-dragon
   - q: "What does the harm relation (相害) between a Rabbit and a Dragon mean?"
     a: "The two branches form one of the six harm pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose. The friction here is not opposition; it is a helpful move being read as interference."
     id: harm-relation-rabbit-dragon-mean
   - q: "Rabbit is Wood and Dragon is Earth — does one outweigh the other?"
-    a: "On the branch level, Rabbit's Wood calms Dragon's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Dragon likes to be seen doing something that matters — no element ranking captures either of those."
+    a: "On the branch level, Rabbit's Wood loosens Dragon's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Dragon likes to be seen doing something that matters — no element ranking captures either of those."
     id: rabbit-wood-dragon-earth-one-outweigh-other
 ---
 

@@ -14,13 +14,13 @@ vtext: "卯亥三合"
 inShort: "Rabbit and Pig belong to the same three harmony group (Hai–Mao–Wei, san he) — the branch relation the app lists under natural friends. Rabbit is yin Wood and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Pig?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Rabbit is gentler than it is soft — it does not forget a slight; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Rabbit is gentler than it is soft — it does not forget a slight; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-pig
   - q: "What is the three harmony (三合) between a Rabbit and a Pig?"
     a: "The two branches belong to the same three harmony (三合) group (Hai–Mao–Wei), three branches that share one element (Wood) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-rabbit-pig
   - q: "Rabbit is Wood and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Pig's Wood feeds Rabbit's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Pig's Water feeds Rabbit's Wood. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: rabbit-wood-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rabbit and a Pig: the Pig says what it means and the Rabbit hears what is unde
 
 [Rabbit](/en/zodiac/rabbit "future") is the branch 卯 (Mao), yin [Wood](/en/five-elements/wood "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Hai–Mao–Wei), three branches that share one element (Wood) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
-On the element level, Pig's Water feeds Rabbit's Wood — rain on a seedling.
+On the element level, Pig's Water feeds Rabbit's Wood — rain on a seedling. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How a Rabbit and a Pig get along
 

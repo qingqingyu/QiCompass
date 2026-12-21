@@ -13,13 +13,13 @@ animalB: horse
 inShort: "Rabbit and Horse carry no special branch relation in the classical tables — neither harmony nor clash. Rabbit is yin Wood and Horse is yang Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Horse?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rabbit is gentler than it is soft — it does not forget a slight; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rabbit is gentler than it is soft — it does not forget a slight; the Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-horse
   - q: "Do a Rabbit and a Horse have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rabbit-horse-have-special-branch-relation
   - q: "Rabbit is Wood and Horse is Fire — does one outweigh the other?"
-    a: "On the branch level, Rabbit's Wood feeds Horse's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Horse is happiest with company and open space — no element ranking captures either of those."
+    a: "On the branch level, Rabbit's Wood feeds Horse's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Horse is happiest with company and open space — no element ranking captures either of those."
     id: rabbit-wood-horse-fire-one-outweigh-other
 ---
 

@@ -14,13 +14,13 @@ vtext: "子亥三会"
 inShort: "Rat and Pig sit in the same seasonal quarter (Winter; san hui) — a seasonal meeting, a gentle tie. Rat is yang Water; so is Pig. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Pig?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-pig
   - q: "What does it mean that Rat and Pig share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Winter: Hai–Zi–Chou), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-rat-pig-share-season
   - q: "Rat is Water and Pig is Water — does one outweigh the other?"
-    a: "Both carry Water, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "Both carry Water, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: rat-water-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rat and a Pig are both Water and both winter-born: the Pig trusts the room, an
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches sit in the same seasonal quarter (Winter: Hai–Zi–Chou), which the classics call a **seasonal meeting** (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort.
 
-On the element level both carry Water: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Water: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Rat is written as the Mouse, the Pig as the Boar.
 
 ## 贰|How a Rat and a Pig get along
 

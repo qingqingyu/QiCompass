@@ -14,13 +14,13 @@ vtext: "丑巳三合"
 inShort: "Ox and Snake belong to the same three harmony group (Si–You–Chou, san he) — the branch relation the app lists under natural friends. Ox is yin Earth and Snake is yin Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Snake?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Ox works to a steady rhythm and trusts what has already been tried; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Ox works to a steady rhythm and trusts what has already been tried; the Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-snake
-  - q: "What is the three harmony (三合) between a Ox and a Snake?"
+  - q: "What is the three harmony (三合) between an Ox and a Snake?"
     a: "The two branches belong to the same three harmony (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-ox-snake
   - q: "Ox is Earth and Snake is Fire — does one outweigh the other?"
-    a: "On the branch level, Snake's Earth feeds Ox's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Ox carries more than most people notice, and carries it for a long time, and a Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
+    a: "On the branch level, Snake's Fire turns into Ox's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Ox carries more than most people notice, and carries it for a long time, and the Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
     id: ox-earth-snake-fire-one-outweigh-other
 ---
 
@@ -52,7 +52,7 @@ A three harmony is a working friendship: each brings a different piece of the sa
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Ox born in a earth month and a Ox born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. An Ox born in an earth month and an Ox born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 

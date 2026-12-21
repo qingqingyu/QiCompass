@@ -281,6 +281,8 @@ const zodiacCompatibility = defineCollection({
           path: ['animalB'],
           message: `配对须按地支顺序:A(${data.animalA}) 应不晚于 B(${data.animalB})——反序网址只做 301,没有页面`,
         });
+        // 反序时不再比对 slug(拿反序的 a-and-b 当预期值会再报一条自相矛盾的「slug 须等于 …」)
+        return;
       }
       const expected = `${data.animalA}-and-${data.animalB}`;
       if (data.slug !== expected) {

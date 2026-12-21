@@ -13,13 +13,13 @@ animalB: monkey
 inShort: "Ox and Monkey carry no special branch relation in the classical tables — neither harmony nor clash. Ox is yin Earth and Monkey is yang Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Monkey?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Ox works to a steady rhythm and trusts what has already been tried; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Ox works to a steady rhythm and trusts what has already been tried; the Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-monkey
-  - q: "Do a Ox and a Monkey have a special branch relation?"
+  - q: "Do an Ox and a Monkey have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: ox-monkey-have-special-branch-relation
   - q: "Ox is Earth and Monkey is Metal — does one outweigh the other?"
-    a: "On the branch level, Ox's Earth feeds Monkey's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Ox carries more than most people notice, and carries it for a long time, and a Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
+    a: "On the branch level, Ox's Earth bears Monkey's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Ox carries more than most people notice, and carries it for a long time, and the Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
     id: ox-earth-monkey-metal-one-outweigh-other
 ---
 
@@ -51,7 +51,7 @@ With no special tie, the zodiac layer neither helps nor hinders this pair; what 
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Ox born in a earth month and a Ox born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. An Ox born in an earth month and an Ox born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 

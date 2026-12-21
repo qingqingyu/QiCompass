@@ -11,16 +11,16 @@ published: false
 animalA: ox
 animalB: ox
 vtext: "丑丑同"
-inShort: "Two Oxs share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Earth. It describes tendencies, not a verdict."
+inShort: "Two Oxen share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Oxen get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Ox works to a steady rhythm and trusts what has already been tried; a Ox works to a steady rhythm and trusts what has already been tried — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Ox works to a steady rhythm and trusts what has already been tried, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-oxen-get-along
   - q: "Do two Oxen share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-oxen-share-special-branch-relation
   - q: "Both Oxen are Earth — is that too much of one element?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Ox carries more than most people notice, and carries it for a long time, and so does the other — no element ranking captures that."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Ox carries more than most people notice, and carries it for a long time, and so does the other — no element ranking captures that."
     id: both-oxen-earth-much-one-element
 ---
 
@@ -34,15 +34,15 @@ On the element level both carry Earth: nothing to feed and nothing to dam — th
 
 ## 贰|How two Oxen get along
 
-A Ox ploughs in straight lines and does not change direction for small reasons, and so does the other. Neither is going to surprise the other with their motives, which is both the comfort and the limitation. A Ox carries more than most people notice, and carries it for a long time, and so does the other. A same-sign pair shows up as two copies of the same weather in the same room. A Ox says little and means what it says, and so does the other. One's bad habit is the other's bad habit, twice over.
+An Ox ploughs in straight lines and does not change direction for small reasons, and so does the other. Neither is going to surprise the other with their motives, which is both the comfort and the limitation. An Ox carries more than most people notice, and carries it for a long time, and so does the other. A same-sign pair shows up as two copies of the same weather in the same room. An Ox says little and means what it says, and so does the other. One's bad habit is the other's bad habit, twice over.
 
-A Ox works to a steady rhythm and trusts what has already been tried, and so does the other. That is sameness doing its work — no translation needed, and no translator. A Ox is slow to commit and slower still to let go of a commitment, and so does the other. Company of this kind is restful until both want the same thing at the same moment. A Ox measures a day by what got finished, not by how it felt, and so does the other. The two are at their best when they have agreed who does what.
+An Ox works to a steady rhythm and trusts what has already been tried, and so does the other. That is sameness doing its work — no translation needed, and no translator. An Ox is slow to commit and slower still to let go of a commitment, and so does the other. Company of this kind is restful until both want the same thing at the same moment. An Ox measures a day by what got finished, not by how it felt, and so does the other. The two are at their best when they have agreed who does what.
 
-A Ox does not praise often, and is worth more when it does, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. A Ox is happier with one job finished than with three begun, and so does the other. Where the one goes quiet, the other goes quiet with them.
+An Ox does not praise often, and is worth more when it does, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. An Ox is happier with one job finished than with three begun, and so does the other. Where the one goes quiet, the other goes quiet with them.
 
-Two Oxen read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Ox can look too slow to change; between two Oxen there is no mistaking it — one may be stubborn about how things are done and so may the other, and each knows it from the inside. As for being unexpressive, both are, so neither holds it against the other.
 
-From the Ox's side, the Ox adds a different tempo: the Ox is patient with people who are honest about needing more time, where the Ox is patient with people who are honest about needing more time. From the Ox's side, the Ox adds the opposite: the Ox does not change its mind in an argument, but sometimes does overnight, where the Ox does not change its mind in an argument, but sometimes does overnight.
+From either side the picture is the same: what one Ox brings, the other brings too — the Ox is patient with people who are honest about needing more time, and so does the other; the Ox does not change its mind in an argument, but sometimes does overnight, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week runs to a rhythm neither of them wrote down: up at the same hour, the same breakfast, the same list crossed off by evening. When something breaks the pattern — a trip, a guest, a change at work — both feel it, and both blame the pattern rather than each other, which helps.
 

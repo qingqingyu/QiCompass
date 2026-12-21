@@ -14,13 +14,13 @@ vtext: "申酉三会"
 inShort: "Monkey and Rooster sit in the same seasonal quarter (Autumn; san hui) — a seasonal meeting, a gentle tie. Monkey is yang Metal; so is Rooster. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Monkey compatible with a Rooster?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Monkey is loyal once it has chosen, but it does the choosing; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Monkey is loyal once it has chosen, but it does the choosing; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: monkey-compatible-rooster
   - q: "What does it mean that Monkey and Rooster share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Autumn: Shen–You–Xu), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-monkey-rooster-share-season
   - q: "Monkey is Metal and Rooster is Metal — does one outweigh the other?"
-    a: "Both carry Metal, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Monkey is bored by routine and lively around a puzzle, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "Both carry Metal, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Monkey is bored by routine and lively around a puzzle, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: monkey-metal-rooster-metal-one-outweigh-other
 ---
 

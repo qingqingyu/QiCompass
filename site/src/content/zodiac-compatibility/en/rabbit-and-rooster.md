@@ -14,13 +14,13 @@ vtext: "卯酉六冲"
 inShort: "Rabbit and Rooster sit opposite each other on the zodiac wheel — a clash (liu chong), the branch relation the app calls needs patience. Rabbit is yin Wood and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Rooster?"
-    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. A Rabbit is gentler than it is soft — it does not forget a slight; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. The Rabbit is gentler than it is soft — it does not forget a slight; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-rooster
   - q: "What is the clash (六冲) between a Rabbit and a Rooster?"
     a: "The two branches sit opposite each other on the wheel — a clash (六冲), the relation the app's zodiac screen labels needs patience. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. A clash is friction that keeps two people awake to each other; it asks for patience, not repair."
     id: clash-rabbit-rooster
   - q: "Rabbit is Wood and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Rooster's Wood calms Rabbit's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Rooster's Metal trims Rabbit's Wood a little. That is a tendency, not a ranking: a chart with plenty of Wood barely notices, and a chart short of it notices a great deal. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: rabbit-wood-rooster-metal-one-outweigh-other
 ---
 

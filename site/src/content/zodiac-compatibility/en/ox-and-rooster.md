@@ -14,13 +14,13 @@ vtext: "丑酉三合"
 inShort: "Ox and Rooster belong to the same three harmony group (Si–You–Chou, san he) — the branch relation the app lists under natural friends. Ox is yin Earth and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Rooster?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Ox works to a steady rhythm and trusts what has already been tried; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Ox works to a steady rhythm and trusts what has already been tried; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-rooster
-  - q: "What is the three harmony (三合) between a Ox and a Rooster?"
+  - q: "What is the three harmony (三合) between an Ox and a Rooster?"
     a: "The two branches belong to the same three harmony (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-ox-rooster
   - q: "Ox is Earth and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Ox's Earth feeds Rooster's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Ox carries more than most people notice, and carries it for a long time, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Ox's Earth bears Rooster's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Ox carries more than most people notice, and carries it for a long time, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: ox-earth-rooster-metal-one-outweigh-other
 ---
 

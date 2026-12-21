@@ -14,13 +14,13 @@ vtext: "巳亥六冲"
 inShort: "Snake and Pig sit opposite each other on the zodiac wheel — a clash (liu chong), the branch relation the app calls needs patience. Snake is yin Fire and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Snake compatible with a Pig?"
-    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. A Snake is warm to a few and formal with the many; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. The Snake is warm to a few and formal with the many; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-pig
   - q: "What is the clash (六冲) between a Snake and a Pig?"
     a: "The two branches sit opposite each other on the wheel — a clash (六冲), the relation the app's zodiac screen labels needs patience. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. A clash is friction that keeps two people awake to each other; it asks for patience, not repair."
     id: clash-snake-pig
   - q: "Snake is Fire and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Pig's Fire calms Snake's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. A Snake keeps its own counsel and speaks in careful sentences, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Pig's Water calms Snake's Fire a little. That is a tendency, not a ranking: a chart with plenty of Fire barely notices, and a chart short of it notices a great deal. The Snake keeps its own counsel and speaks in careful sentences, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: snake-fire-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Snake and a Pig: the Snake studies the room for an hour and the Pig has alread
 
 [Snake](/en/zodiac/snake "future") is the branch 巳 (Si), yin [Fire](/en/five-elements/fire "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches sit opposite each other on the wheel — a **clash** (六冲), the relation the app's zodiac screen labels **needs patience**. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence.
 
-On the element level, Pig's Water calms Snake's Fire — water on a flame — a little and it settles down, a lot and it goes out.
+On the element level, Pig's Water calms Snake's Fire — water on a flame — a little and it settles down, a lot and it goes out. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How a Snake and a Pig get along
 

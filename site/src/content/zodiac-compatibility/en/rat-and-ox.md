@@ -14,13 +14,13 @@ vtext: "子丑六合"
 inShort: "Rat and Ox form a six harmony (liu he) — the branch relation the app lists first under natural friends. Rat is yang Water and Ox is yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with an Ox?"
-    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Ox works to a steady rhythm and trusts what has already been tried — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Ox works to a steady rhythm and trusts what has already been tried — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-ox
-  - q: "What is the six harmony (六合) between a Rat and a Ox?"
+  - q: "What is the six harmony (六合) between a Rat and an Ox?"
     a: "The two branches form a six harmony (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under natural friends. A six harmony makes company easy, and easy can slide into taking each other for granted."
     id: six-harmony-rat-ox
   - q: "Rat is Water and Ox is Earth — does one outweigh the other?"
-    a: "On the branch level, Ox's Water calms Rat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Ox carries more than most people notice, and carries it for a long time — no element ranking captures either of those."
+    a: "On the branch level, Ox's Earth channels Rat's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Ox carries more than most people notice, and carries it for a long time — no element ranking captures either of those."
     id: rat-water-ox-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rat and an Ox make an unlikely-looking pair that works: the Ox ploughs the lon
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Ox](/en/zodiac/ox "future") is 丑 (Chou), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches form a **six harmony** (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under **natural friends**. Alongside the six harmony, the two branches also sit in the same seasonal quarter (Winter), so a mild **seasonal meeting** (三会) runs underneath.
 
-On the element level, Ox's Earth channels Rat's Water — an embankment that holds the water back or turns it aside.
+On the element level, Ox's Earth channels Rat's Water — an embankment that holds the water back or turns it aside. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and an Ox get along
 

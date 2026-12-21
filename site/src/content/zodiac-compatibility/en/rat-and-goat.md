@@ -14,13 +14,13 @@ vtext: "子未相害"
 inShort: "Rat and Goat form one of the six harm pairs (xiang hai) — a place where misunderstandings collect, so communication is worth doing on purpose. Rat is yang Water and Goat is yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Goat?"
-    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-goat
   - q: "What does the harm relation (相害) between a Rat and a Goat mean?"
     a: "The two branches form one of the six harm pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose. The friction here is not opposition; it is a helpful move being read as interference."
     id: harm-relation-rat-goat-mean
   - q: "Rat is Water and Goat is Earth — does one outweigh the other?"
-    a: "On the branch level, Goat's Water calms Rat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "On the branch level, Goat's Earth channels Rat's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: rat-water-goat-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rat and a Goat: the Rat slips out by the side door and the Goat notices and sa
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches form one of the six **harm** pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose.
 
-On the element level, Goat's Earth channels Rat's Water — an embankment that holds the water back or turns it aside.
+On the element level, Goat's Earth channels Rat's Water — an embankment that holds the water back or turns it aside. Naming note: in other English lists the Rat is written as the Mouse, the Goat as the Sheep or the Ram.
 
 ## 贰|How a Rat and a Goat get along
 

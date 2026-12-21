@@ -11,16 +11,16 @@ published: false
 animalA: horse
 animalB: horse
 vtext: "午午同"
-inShort: "Two Horses share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Fire. It describes tendencies, not a verdict."
+inShort: "Two Horses share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Horses get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Horse warms to a new idea fast and cools to an old routine just as fast; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Horse warms to a new idea fast and cools to an old routine just as fast, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-horses-get-along
   - q: "Do two Horses share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-horses-share-special-branch-relation
   - q: "Both Horses are Fire — is that too much of one element?"
-    a: "Both carry Fire, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Horse is happiest with company and open space, and so does the other — no element ranking captures that."
+    a: "Both carry Fire, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Horse is happiest with company and open space, and so does the other — no element ranking captures that."
     id: both-horses-fire-much-one-element
 ---
 
@@ -40,9 +40,9 @@ A Horse warms to a new idea fast and cools to an old routine just as fast, and s
 
 A Horse is the one who gets everyone out of the house, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. A Horse means every promise at the moment it is made, and so does the other. Where the one goes quiet, the other goes quiet with them.
 
-Two Horses read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Horse can look too restless; between two Horses there is no mistaking it — one may be blunt and so may the other, and each knows it from the inside. As for being unreliable about follow-through, both are, so neither holds it against the other.
 
-From the Horse's side, the Horse adds a different tempo: the Horse is generous in the moment and absent-minded about it afterwards, where the Horse is generous in the moment and absent-minded about it afterwards. From the Horse's side, the Horse adds the opposite: the Horse cheers people up without trying, by being in a good mood at them, where the Horse cheers people up without trying, by being in a good mood at them.
+From either side the picture is the same: what one Horse brings, the other brings too — the Horse is generous in the moment and absent-minded about it afterwards, and so does the other; the Horse cheers people up without trying, by being in a good mood at them, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week is mostly motion: two diaries full, two phones buzzing, a plan for Saturday that changes on Saturday. They understand the need to move and never ask the other to stay still. The bills get paid eventually, by whichever one remembers that week.
 

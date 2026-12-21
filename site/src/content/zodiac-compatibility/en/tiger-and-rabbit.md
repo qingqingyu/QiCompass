@@ -14,13 +14,13 @@ vtext: "寅卯三会"
 inShort: "Tiger and Rabbit sit in the same seasonal quarter (Spring; san hui) — a seasonal meeting, a gentle tie. Tiger is yang Wood; so is Rabbit. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Rabbit?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Tiger goes quiet just before making a move; a Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Tiger goes quiet just before making a move; the Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-rabbit
   - q: "What does it mean that Tiger and Rabbit share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Spring: Yin–Mao–Chen), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-tiger-rabbit-share-season
   - q: "Tiger is Wood and Rabbit is Wood — does one outweigh the other?"
-    a: "Both carry Wood, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Tiger needs room to roam and a hill worth climbing, and a Rabbit avoids open conflict and leaves by the side door when there is one — no element ranking captures either of those."
+    a: "Both carry Wood, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Tiger needs room to roam and a hill worth climbing, and the Rabbit avoids open conflict and leaves by the side door when there is one — no element ranking captures either of those."
     id: tiger-wood-rabbit-wood-one-outweigh-other
 ---
 

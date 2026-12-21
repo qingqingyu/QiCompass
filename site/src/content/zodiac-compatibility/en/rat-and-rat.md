@@ -11,16 +11,16 @@ published: false
 animalA: rat
 animalB: rat
 vtext: "子子同"
-inShort: "Two Rats share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Water. It describes tendencies, not a verdict."
+inShort: "Two Rats share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Water. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Rats get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Rat prefers the quiet corner of the room, listening, to the centre of it — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Rat prefers the quiet corner of the room, listening, to the centre of it, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-rats-get-along
   - q: "Do two Rats share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-rats-share-special-branch-relation
   - q: "Both Rats are Water — is that too much of one element?"
-    a: "Both carry Water, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and so does the other — no element ranking captures that."
+    a: "Both carry Water, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and so does the other — no element ranking captures that."
     id: both-rats-water-much-one-element
 ---
 
@@ -30,7 +30,7 @@ Two Rats in one house: nobody has to explain where things are kept, because both
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future") — and so is the other Rat beside it. For two people of one sign, the tables record this: Two people of the same sign share the branch, the element and the polarity. The classical tables record **no relation** between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides.
 
-On the element level both carry Water: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Water: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How two Rats get along
 
@@ -40,9 +40,9 @@ A Rat prefers the quiet corner of the room, listening, to the centre of it, and 
 
 A Rat remembers who owed what, long after everyone else has forgotten the debt, and so does the other. Neither is going to surprise the other with their motives, which is both the comfort and the limitation. A Rat is friendlier than it looks once it has decided the room is safe, and so does the other. A same-sign pair shows up as two copies of the same weather in the same room.
 
-Two Rats read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Rat can look too guarded; between two Rats there is no mistaking it — one may be too quick to spot an angle and so may the other, and each knows it from the inside. As for being hard to read, both are, so neither holds it against the other.
 
-From the Rat's side, the Rat adds a different tempo: the Rat has a dry wit that comes out only in small company, where the Rat has a dry wit that comes out only in small company. From the Rat's side, the Rat adds the opposite: the Rat would rather solve a problem quietly than be seen solving it, where the Rat would rather solve a problem quietly than be seen solving it.
+From either side the picture is the same: what one Rat brings, the other brings too — the Rat has a dry wit that comes out only in small company, and so does the other; the Rat would rather solve a problem quietly than be seen solving it, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week: two calendars that never quite get merged, two sets of spare keys, and a shared sense of when it is time to leave a party. Neither mentions the savings account. The comfort is real; so is the discovery, every so often, that the other one had a plan all along.
 

@@ -14,13 +14,13 @@ vtext: "巳午三会"
 inShort: "Snake and Horse sit in the same seasonal quarter (Summer; san hui) — a seasonal meeting, a gentle tie. Snake is yin Fire; so is Horse. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Snake compatible with a Horse?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Snake is warm to a few and formal with the many; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Snake is warm to a few and formal with the many; the Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-horse
   - q: "What does it mean that Snake and Horse share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Summer: Si–Wu–Wei), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-snake-horse-share-season
   - q: "Snake is Fire and Horse is Fire — does one outweigh the other?"
-    a: "Both carry Fire, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Snake keeps its own counsel and speaks in careful sentences, and a Horse is happiest with company and open space — no element ranking captures either of those."
+    a: "Both carry Fire, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Snake keeps its own counsel and speaks in careful sentences, and the Horse is happiest with company and open space — no element ranking captures either of those."
     id: snake-fire-horse-fire-one-outweigh-other
 ---
 

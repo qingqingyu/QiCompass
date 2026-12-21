@@ -13,13 +13,13 @@ animalB: snake
 inShort: "Dragon and Snake carry no special branch relation in the classical tables — neither harmony nor clash. Dragon is yang Earth and Snake is yin Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Dragon compatible with a Snake?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Dragon is proud but not petty, and would rather lift people than push them down; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Dragon is proud but not petty, and would rather lift people than push them down; the Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
     id: dragon-compatible-snake
   - q: "Do a Dragon and a Snake have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: dragon-snake-have-special-branch-relation
   - q: "Dragon is Earth and Snake is Fire — does one outweigh the other?"
-    a: "On the branch level, Snake's Earth feeds Dragon's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Dragon likes to be seen doing something that matters, and a Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
+    a: "On the branch level, Snake's Fire turns into Dragon's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Dragon likes to be seen doing something that matters, and the Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
     id: dragon-earth-snake-fire-one-outweigh-other
 ---
 
@@ -51,7 +51,7 @@ With no special tie, the zodiac layer neither helps nor hinders this pair; what 
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Dragon born in a earth month and a Dragon born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Dragon born in an earth month and a Dragon born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 

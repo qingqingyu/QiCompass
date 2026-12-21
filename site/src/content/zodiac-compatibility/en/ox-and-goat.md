@@ -14,13 +14,13 @@ vtext: "丑未六冲"
 inShort: "Ox and Goat sit opposite each other on the zodiac wheel — a clash (liu chong), the branch relation the app calls needs patience. Ox is yin Earth; so is Goat. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Goat?"
-    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. A Ox works to a steady rhythm and trusts what has already been tried; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two opposite each other — a clash, which the app labels needs patience. That is a difference in rhythm, not a verdict. The Ox works to a steady rhythm and trusts what has already been tried; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-goat
-  - q: "What is the clash (六冲) between a Ox and a Goat?"
+  - q: "What is the clash (六冲) between an Ox and a Goat?"
     a: "The two branches sit opposite each other on the wheel — a clash (六冲), the relation the app's zodiac screen labels needs patience. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. A clash is friction that keeps two people awake to each other; it asks for patience, not repair."
     id: clash-ox-goat
   - q: "Ox is Earth and Goat is Earth — does one outweigh the other?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Ox carries more than most people notice, and carries it for a long time, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Ox carries more than most people notice, and carries it for a long time, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: ox-earth-goat-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ An Ox and a Goat pull in different ways: the Ox leans into the collar and the Go
 
 [Ox](/en/zodiac/ox "future") is the branch 丑 (Chou), yin [Earth](/en/five-elements/earth "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches sit opposite each other on the wheel — a **clash** (六冲), the relation the app's zodiac screen labels **needs patience**. A clash is two rhythms that differ by design: one moves when the other rests, one speaks when the other wants silence. Alongside the clash, the two branches also sit in the same **punishment** group (相刑), where friction builds from repeated small things.
 
-On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction.
+On the element level both carry Earth: nothing to feed and nothing to dam — the element layer adds volume, not direction. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How an Ox and a Goat get along
 

@@ -13,13 +13,13 @@ animalB: tiger
 inShort: "Ox and Tiger carry no special branch relation in the classical tables — neither harmony nor clash. Ox is yin Earth and Tiger is yang Wood. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Tiger?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Ox works to a steady rhythm and trusts what has already been tried; a Tiger goes quiet just before making a move — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Ox works to a steady rhythm and trusts what has already been tried; the Tiger goes quiet just before making a move — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-tiger
-  - q: "Do a Ox and a Tiger have a special branch relation?"
+  - q: "Do an Ox and a Tiger have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: ox-tiger-have-special-branch-relation
   - q: "Ox is Earth and Tiger is Wood — does one outweigh the other?"
-    a: "On the branch level, Tiger's Earth calms Ox's Wood a little. That is a tendency, not a ranking: a chart with plenty of Wood barely notices, and a chart short of it notices a great deal. A Ox carries more than most people notice, and carries it for a long time, and a Tiger needs room to roam and a hill worth climbing — no element ranking captures either of those."
+    a: "On the branch level, Tiger's Wood loosens Ox's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Ox carries more than most people notice, and carries it for a long time, and the Tiger needs room to roam and a hill worth climbing — no element ranking captures either of those."
     id: ox-earth-tiger-wood-one-outweigh-other
 ---
 
@@ -51,7 +51,7 @@ With no special tie, the zodiac layer neither helps nor hinders this pair; what 
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Ox born in a earth month and a Ox born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. An Ox born in an earth month and an Ox born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 

@@ -11,16 +11,16 @@ published: false
 animalA: dog
 animalB: dog
 vtext: "戌戌同"
-inShort: "Two Dogs share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Earth. It describes tendencies, not a verdict."
+inShort: "Two Dogs share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Dogs get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Dog holds a grudge against unfairness longer than against people; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Dog holds a grudge against unfairness longer than against people, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-dogs-get-along
   - q: "Do two Dogs share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-dogs-share-special-branch-relation
   - q: "Both Dogs are Earth — is that too much of one element?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Dog watches the door and knows who belongs, and so does the other — no element ranking captures that."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Dog watches the door and knows who belongs, and so does the other — no element ranking captures that."
     id: both-dogs-earth-much-one-element
 ---
 
@@ -40,9 +40,9 @@ A Dog holds a grudge against unfairness longer than against people, and so does 
 
 A Dog is the one who turns up, every time, without being reminded, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. A Dog has a dry sense of humour that only its people get to hear, and so does the other. Where the one goes quiet, the other goes quiet with them.
 
-Two Dogs read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Dog can look too serious; between two Dogs there is no mistaking it — one may be suspicious of strangers and so may the other, and each knows it from the inside. As for being stubborn about right and wrong, both are, so neither holds it against the other.
 
-From the Dog's side, the Dog adds a different tempo: the Dog takes a long time to call someone a friend and then never takes it back, where the Dog takes a long time to call someone a friend and then never takes it back. From the Dog's side, the Dog adds the opposite: the Dog is calmer when the people it cares about tell it where they are going, where the Dog is calmer when the people it cares about tell it where they are going.
+From either side the picture is the same: what one Dog brings, the other brings too — the Dog takes a long time to call someone a friend and then never takes it back, and so does the other; the Dog is calmer when the people it cares about tell it where they are going, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week is two people looking out for the same door. They are each other's first call when anything happens. What they have to learn is that the other one is also inside the circle they are guarding.
 

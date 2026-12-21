@@ -14,13 +14,13 @@ vtext: "卯戌六合"
 inShort: "Rabbit and Dog form a six harmony (liu he) — the branch relation the app lists first under natural friends. Rabbit is yin Wood and Dog is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rabbit compatible with a Dog?"
-    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. A Rabbit is gentler than it is soft — it does not forget a slight; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. The Rabbit is gentler than it is soft — it does not forget a slight; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: rabbit-compatible-dog
   - q: "What is the six harmony (六合) between a Rabbit and a Dog?"
     a: "The two branches form a six harmony (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under natural friends. A six harmony makes company easy, and easy can slide into taking each other for granted."
     id: six-harmony-rabbit-dog
   - q: "Rabbit is Wood and Dog is Earth — does one outweigh the other?"
-    a: "On the branch level, Rabbit's Wood calms Dog's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rabbit avoids open conflict and leaves by the side door when there is one, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "On the branch level, Rabbit's Wood loosens Dog's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Rabbit avoids open conflict and leaves by the side door when there is one, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: rabbit-wood-dog-earth-one-outweigh-other
 ---
 

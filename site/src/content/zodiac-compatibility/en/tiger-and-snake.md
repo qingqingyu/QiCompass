@@ -14,13 +14,13 @@ vtext: "寅巳相害"
 inShort: "Tiger and Snake form one of the six harm pairs (xiang hai) — a place where misunderstandings collect, so communication is worth doing on purpose. Tiger is yang Wood and Snake is yin Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Tiger compatible with a Snake?"
-    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. A Tiger goes quiet just before making a move; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. The Tiger goes quiet just before making a move; the Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-snake
   - q: "What does the harm relation (相害) between a Tiger and a Snake mean?"
     a: "The two branches form one of the six harm pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose. The friction here is not opposition; it is a helpful move being read as interference."
     id: harm-relation-tiger-snake-mean
   - q: "Tiger is Wood and Snake is Fire — does one outweigh the other?"
-    a: "On the branch level, Tiger's Wood feeds Snake's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Tiger needs room to roam and a hill worth climbing, and a Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
+    a: "On the branch level, Tiger's Wood feeds Snake's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Tiger needs room to roam and a hill worth climbing, and the Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
     id: tiger-wood-snake-fire-one-outweigh-other
 ---
 

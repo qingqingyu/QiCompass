@@ -14,13 +14,13 @@ vtext: "巳未三会"
 inShort: "Snake and Goat sit in the same seasonal quarter (Summer; san hui) — a seasonal meeting, a gentle tie. Snake is yin Fire and Goat is yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Snake compatible with a Goat?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Snake is warm to a few and formal with the many; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Snake is warm to a few and formal with the many; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-goat
   - q: "What does it mean that Snake and Goat share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Summer: Si–Wu–Wei), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-snake-goat-share-season
   - q: "Snake is Fire and Goat is Earth — does one outweigh the other?"
-    a: "On the branch level, Snake's Fire feeds Goat's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Snake keeps its own counsel and speaks in careful sentences, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "On the branch level, Snake's Fire turns into Goat's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Snake keeps its own counsel and speaks in careful sentences, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: snake-fire-goat-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Snake and a Goat share the summer quarter: the Goat feels the herd and the Sna
 
 [Snake](/en/zodiac/snake "future") is the branch 巳 (Si), yin [Fire](/en/five-elements/fire "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches sit in the same seasonal quarter (Summer: Si–Wu–Wei), which the classics call a **seasonal meeting** (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort.
 
-On the element level, Snake's Fire turns into Goat's Earth — what burns leaving soil behind.
+On the element level, Snake's Fire turns into Goat's Earth — what burns leaving soil behind. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Snake and a Goat get along
 

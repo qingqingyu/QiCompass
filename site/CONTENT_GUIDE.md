@@ -120,7 +120,9 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
   checker FAIL。生肖配对页的事实(关系 / 五行 / 阴阳)从 `zodiac-pairs.json` 取,页面层渲染,
   md 只放叙述;frontmatter 只写 `animalA` / `animalB`(须正序,slug = `{a}-and-{b}`)。
   措辞:六合、三合 = 好朋友 / Natural friends,六冲 = 需磨合 / Needs patience,相害、相刑写成
-  「需要多溝通」一类,三会 = 同一季 / same season;不用「相剋」「犯沖」。
+  「需要多溝通」一类,三会 = 同一季 / same season;不用「相剋」「犯沖」。正文与 FAQ 里「谁生谁 /
+  谁克谁」的五行跟施方 / 受方走(方向为 B 的一对不能把两支五行对调写);英文正文提常见别名
+  (Rat = Mouse、Goat = Sheep / Ram、Pig = Boar)方便搜索匹配;繁中事实句写「地支「子」」,不注拼音。
 
 ## 事实来源与禁止事项
 

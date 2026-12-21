@@ -14,13 +14,13 @@ vtext: "午未六合"
 inShort: "Horse and Goat form a six harmony (liu he) — the branch relation the app lists first under natural friends. Horse is yang Fire and Goat is yin Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Horse compatible with a Goat?"
-    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. A Horse warms to a new idea fast and cools to an old routine just as fast; a Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: a six harmony, each bringing what the other tends to lack. The Horse warms to a new idea fast and cools to an old routine just as fast; the Goat likes a pleasant place and the people in it to be comfortable — those are the parts of the pair a full reading would weigh."
     id: horse-compatible-goat
   - q: "What is the six harmony (六合) between a Horse and a Goat?"
     a: "The two branches form a six harmony (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under natural friends. A six harmony makes company easy, and easy can slide into taking each other for granted."
     id: six-harmony-horse-goat
   - q: "Horse is Fire and Goat is Earth — does one outweigh the other?"
-    a: "On the branch level, Horse's Fire feeds Goat's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Horse is happiest with company and open space, and a Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
+    a: "On the branch level, Horse's Fire turns into Goat's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Horse is happiest with company and open space, and the Goat prefers agreement and will soften a hard sentence to keep it — no element ranking captures either of those."
     id: horse-fire-goat-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Horse and a Goat: the Horse gallops off, and the Goat has already sensed which
 
 [Horse](/en/zodiac/horse "future") is the branch 午 (Wu), yang [Fire](/en/five-elements/fire "future"); [Goat](/en/zodiac/goat "future") is 未 (Wei), yin [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches form a **six harmony** (六合): a pair that leans towards each other, each supplying the quality its partner tends to lack. On the app's zodiac screen this is the first name under **natural friends**. Alongside the six harmony, the two branches also sit in the same seasonal quarter (Summer), so a mild **seasonal meeting** (三会) runs underneath.
 
-On the element level, Horse's Fire turns into Goat's Earth — what burns leaving soil behind.
+On the element level, Horse's Fire turns into Goat's Earth — what burns leaving soil behind. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Horse and a Goat get along
 

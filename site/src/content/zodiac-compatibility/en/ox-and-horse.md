@@ -14,13 +14,13 @@ vtext: "丑午相害"
 inShort: "Ox and Horse form one of the six harm pairs (xiang hai) — a place where misunderstandings collect, so communication is worth doing on purpose. Ox is yin Earth and Horse is yang Fire. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Horse?"
-    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. A Ox works to a steady rhythm and trusts what has already been tried; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two among the harm pairs — the classical label for a place where small misunderstandings collect. The response it asks for is more communication, not less contact. The Ox works to a steady rhythm and trusts what has already been tried; the Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-horse
-  - q: "What does the harm relation (相害) between a Ox and a Horse mean?"
+  - q: "What does the harm relation (相害) between an Ox and a Horse mean?"
     a: "The two branches form one of the six harm pairs (相害) — the classical name for a relation in which small misunderstandings tend to collect. It is not a verdict: it marks the place in the pair where communication is worth doing on purpose. The friction here is not opposition; it is a helpful move being read as interference."
     id: harm-relation-ox-horse-mean
   - q: "Ox is Earth and Horse is Fire — does one outweigh the other?"
-    a: "On the branch level, Horse's Earth feeds Ox's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Ox carries more than most people notice, and carries it for a long time, and a Horse is happiest with company and open space — no element ranking captures either of those."
+    a: "On the branch level, Horse's Fire turns into Ox's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Ox carries more than most people notice, and carries it for a long time, and the Horse is happiest with company and open space — no element ranking captures either of those."
     id: ox-earth-horse-fire-one-outweigh-other
 ---
 

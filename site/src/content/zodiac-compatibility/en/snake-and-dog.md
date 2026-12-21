@@ -13,13 +13,13 @@ animalB: dog
 inShort: "Snake and Dog carry no special branch relation in the classical tables — neither harmony nor clash. Snake is yin Fire and Dog is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Snake compatible with a Dog?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Snake is warm to a few and formal with the many; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Snake is warm to a few and formal with the many; the Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-dog
   - q: "Do a Snake and a Dog have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: snake-dog-have-special-branch-relation
   - q: "Snake is Fire and Dog is Earth — does one outweigh the other?"
-    a: "On the branch level, Snake's Fire feeds Dog's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Snake keeps its own counsel and speaks in careful sentences, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
+    a: "On the branch level, Snake's Fire turns into Dog's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Snake keeps its own counsel and speaks in careful sentences, and the Dog watches the door and knows who belongs — no element ranking captures either of those."
     id: snake-fire-dog-earth-one-outweigh-other
 ---
 

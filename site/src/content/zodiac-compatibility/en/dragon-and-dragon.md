@@ -11,16 +11,16 @@ published: false
 animalA: dragon
 animalB: dragon
 vtext: "辰辰同"
-inShort: "Two Dragons share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Earth. It describes tendencies, not a verdict."
+inShort: "Two Dragons share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Dragons get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Dragon is proud but not petty, and would rather lift people than push them down; a Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Dragon is proud but not petty, and would rather lift people than push them down, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-dragons-get-along
   - q: "Do two Dragons share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-dragons-share-special-branch-relation
   - q: "Both Dragons are Earth — is that too much of one element?"
-    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Dragon likes to be seen doing something that matters, and so does the other — no element ranking captures that."
+    a: "Both carry Earth, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Dragon likes to be seen doing something that matters, and so does the other — no element ranking captures that."
     id: both-dragons-earth-much-one-element
 ---
 
@@ -40,9 +40,9 @@ A Dragon is proud but not petty, and would rather lift people than push them dow
 
 A Dragon is generous with time in public and forgetful of it in private, and so does the other. Two people with the same sign do the same things at the same time, for the same reasons. A Dragon recovers from a failure faster than anyone expects, and so does the other. Neither has to explain the instinct; both have the instinct.
 
-Two Dragons read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Dragon can look too grand; between two Dragons there is no mistaking it — one may be all talk and so may the other, and each knows it from the inside. As for being hard to pin down, both are, so neither holds it against the other.
 
-From the Dragon's side, the Dragon adds a different tempo: the Dragon keeps a wide circle of acquaintances and a very short list of true friends, where the Dragon keeps a wide circle of acquaintances and a very short list of true friends. From the Dragon's side, the Dragon adds the opposite: the Dragon says yes first and works out how afterwards, where the Dragon says yes first and works out how afterwards.
+From either side the picture is the same: what one Dragon brings, the other brings too — the Dragon keeps a wide circle of acquaintances and a very short list of true friends, and so does the other; the Dragon says yes first and works out how afterwards, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week has two plans in it, each announced to the other as though to a meeting. They enjoy the scale of each other's ideas and quietly compete over whose gets built first. A shared project large enough for both solves most of it.
 

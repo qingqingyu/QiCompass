@@ -13,13 +13,13 @@ animalB: rooster
 inShort: "Rat and Rooster carry no special branch relation in the classical tables — neither harmony nor clash. Rat is yang Water and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Rooster?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-rooster
   - q: "Do a Rat and a Rooster have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: rat-rooster-have-special-branch-relation
   - q: "Rat is Water and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Rooster's Water feeds Rat's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Rooster's Metal gathers Rat's Water. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: rat-water-rooster-metal-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Rat and a Rooster: the Rooster announces the figures and the Rat has already f
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Rooster](/en/zodiac/rooster "future") is 酉 (You), yin [Metal](/en/five-elements/metal "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Rooster's Metal gathers Rat's Water — a cold surface gathering what was in the air.
+On the element level, Rooster's Metal gathers Rat's Water — a cold surface gathering what was in the air. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Rooster get along
 

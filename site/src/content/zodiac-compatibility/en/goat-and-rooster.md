@@ -13,13 +13,13 @@ animalB: rooster
 inShort: "Goat and Rooster carry no special branch relation in the classical tables — neither harmony nor clash. Goat is yin Earth and Rooster is yin Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Goat compatible with a Rooster?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Goat likes a pleasant place and the people in it to be comfortable; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Goat likes a pleasant place and the people in it to be comfortable; the Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: goat-compatible-rooster
   - q: "Do a Goat and a Rooster have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: goat-rooster-have-special-branch-relation
   - q: "Goat is Earth and Rooster is Metal — does one outweigh the other?"
-    a: "On the branch level, Goat's Earth feeds Rooster's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Goat prefers agreement and will soften a hard sentence to keep it, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
+    a: "On the branch level, Goat's Earth bears Rooster's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Goat prefers agreement and will soften a hard sentence to keep it, and the Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
     id: goat-earth-rooster-metal-one-outweigh-other
 ---
 
@@ -29,7 +29,7 @@ A Goat and a Rooster: the Rooster says the plain thing and the Goat has already 
 
 [Goat](/en/zodiac/goat "future") is the branch 未 (Wei), yin [Earth](/en/five-elements/earth "future"); [Rooster](/en/zodiac/rooster "future") is 酉 (You), yin [Metal](/en/five-elements/metal "future"). Here is what the classical tables record: The classical tables list **no special relation** between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more.
 
-On the element level, Goat's Earth bears Rooster's Metal — the metal that was already in the ground, waiting.
+On the element level, Goat's Earth bears Rooster's Metal — the metal that was already in the ground, waiting. Naming note: in other English lists the Goat is written as the Sheep or the Ram.
 
 ## 贰|How a Goat and a Rooster get along
 

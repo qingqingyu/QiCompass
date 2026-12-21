@@ -14,13 +14,13 @@ vtext: "子辰三合"
 inShort: "Rat and Dragon belong to the same three harmony group (Shen–Zi–Chen, san he) — the branch relation the app lists under natural friends. Rat is yang Water and Dragon is yang Earth. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Rat compatible with a Dragon?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Rat prefers the quiet corner of the room, listening, to the centre of it; the Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-dragon
   - q: "What is the three harmony (三合) between a Rat and a Dragon?"
     a: "The two branches belong to the same three harmony (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-rat-dragon
   - q: "Rat is Water and Dragon is Earth — does one outweigh the other?"
-    a: "On the branch level, Dragon's Water calms Rat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Dragon likes to be seen doing something that matters — no element ranking captures either of those."
+    a: "On the branch level, Dragon's Earth channels Rat's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. The Rat keeps a private stash — money, plans, a way out — and does not show all of it, and the Dragon likes to be seen doing something that matters — no element ranking captures either of those."
     id: rat-water-dragon-earth-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ A Rat and a Dragon: the Dragon thinks in weather and the Rat in floor plans. Tog
 
 [Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Dragon](/en/zodiac/dragon "future") is 辰 (Chen), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
-On the element level, Dragon's Earth channels Rat's Water — an embankment that holds the water back or turns it aside.
+On the element level, Dragon's Earth channels Rat's Water — an embankment that holds the water back or turns it aside. Naming note: in other English lists the Rat is written as the Mouse.
 
 ## 贰|How a Rat and a Dragon get along
 

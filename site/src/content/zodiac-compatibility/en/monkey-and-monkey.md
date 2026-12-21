@@ -11,16 +11,16 @@ published: false
 animalA: monkey
 animalB: monkey
 vtext: "申申同"
-inShort: "Two Monkeys share the branch, the element and the polarity: share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Metal. It describes tendencies, not a verdict."
+inShort: "Two Monkeys share a sign, a branch, an element and a polarity — instant understanding, and the same blind spot on both sides. Both are yang Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Can two Monkeys get along?"
-    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. A Monkey is loyal once it has chosen, but it does the choosing; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
+    a: "They share a sign, so the classical tables record no relation between them. Same instincts mean instant understanding — and the same blind spot on both sides. The Monkey is loyal once it has chosen, but it does the choosing, and so does the other — those are the parts of the pair a full reading would weigh."
     id: two-monkeys-get-along
   - q: "Do two Monkeys share a special branch relation?"
     a: "Two people of the same sign share the branch, the element and the polarity. The classical tables record no relation between a branch and itself. What you get is sameness — and sameness cuts both ways: instant understanding, and the same blind spot on both sides. Two people with the same instincts do not need to explain themselves; they do need someone to notice what neither of them notices."
     id: two-monkeys-share-special-branch-relation
   - q: "Both Monkeys are Metal — is that too much of one element?"
-    a: "Both carry Metal, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. A Monkey is bored by routine and lively around a puzzle, and so does the other — no element ranking captures that."
+    a: "Both carry Metal, so the element layer adds volume rather than direction. Whether that is comfortable depends on whether the two charts have too much of it already or were short of it. The Monkey is bored by routine and lively around a puzzle, and so does the other — no element ranking captures that."
     id: both-monkeys-metal-much-one-element
 ---
 
@@ -40,9 +40,9 @@ A Monkey is loyal once it has chosen, but it does the choosing, and so does the 
 
 A Monkey is the one who fixes the thing everyone else had given up on, and so does the other. The classical tables record no relation between a branch and its own kind; sameness is not a category they grade. A Monkey is kinder than its jokes suggest, and so does the other. Where the one goes quiet, the other goes quiet with them.
 
-Two Monkeys read each other instantly, and read each other wrongly in the same places: both notice what the other notices, and both miss it. Each knows exactly how the other takes a criticism, and gives it in exactly the wrong way anyway.
+To others the Monkey can look too clever by half; between two Monkeys there is no mistaking it — one may be restless and so may the other, and each knows it from the inside. As for being not serious, both are, so neither holds it against the other.
 
-From the Monkey's side, the Monkey adds a different tempo: the Monkey is generous with what it knows, if you ask at the right moment, where the Monkey is generous with what it knows, if you ask at the right moment. From the Monkey's side, the Monkey adds the opposite: the Monkey has no patience for being managed and every patience for being curious, where the Monkey has no patience for being managed and every patience for being curious.
+From either side the picture is the same: what one Monkey brings, the other brings too — the Monkey is generous with what it knows, if you ask at the right moment, and so does the other; the Monkey has no patience for being managed and every patience for being curious, and so does the other. Nothing here offsets anything, so a same-sign pair has to build its own contrast on purpose.
 
 A typical week contains at least one scheme that was not there on Monday. They finish each other's ideas and steal each other's punchlines, and neither minds. When both get bored on the same day, something in the house gets taken apart.
 

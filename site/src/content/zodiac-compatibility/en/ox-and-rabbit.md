@@ -13,13 +13,13 @@ animalB: rabbit
 inShort: "Ox and Rabbit carry no special branch relation in the classical tables — neither harmony nor clash. Ox is yin Earth and Rabbit is yin Wood. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Rabbit?"
-    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. A Ox works to a steady rhythm and trusts what has already been tried; a Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
+    a: "No. The classical tables put no special relation between these two branches — no harmony, no clash. That is a neutral finding, and it leaves the rest of both charts to do the talking. The Ox works to a steady rhythm and trusts what has already been tried; the Rabbit is gentler than it is soft — it does not forget a slight — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-rabbit
-  - q: "Do a Ox and a Rabbit have a special branch relation?"
+  - q: "Do an Ox and a Rabbit have a special branch relation?"
     a: "The classical tables list no special relation between these two branches: no harmony, no clash, nothing to warn about. 'No special relation' is not a lower grade — it means the zodiac layer has little to say about this pair, and the rest of each chart has correspondingly more. With no special tie, the zodiac layer neither helps nor hinders this pair; what you make of each other comes from elsewhere."
     id: ox-rabbit-have-special-branch-relation
   - q: "Ox is Earth and Rabbit is Wood — does one outweigh the other?"
-    a: "On the branch level, Rabbit's Earth calms Ox's Wood a little. That is a tendency, not a ranking: a chart with plenty of Wood barely notices, and a chart short of it notices a great deal. A Ox carries more than most people notice, and carries it for a long time, and a Rabbit avoids open conflict and leaves by the side door when there is one — no element ranking captures either of those."
+    a: "On the branch level, Rabbit's Wood loosens Ox's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. The Ox carries more than most people notice, and carries it for a long time, and the Rabbit avoids open conflict and leaves by the side door when there is one — no element ranking captures either of those."
     id: ox-earth-rabbit-wood-one-outweigh-other
 ---
 

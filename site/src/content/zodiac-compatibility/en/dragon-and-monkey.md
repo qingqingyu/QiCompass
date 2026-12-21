@@ -14,13 +14,13 @@ vtext: "辰申三合"
 inShort: "Dragon and Monkey belong to the same three harmony group (Shen–Zi–Chen, san he) — the branch relation the app lists under natural friends. Dragon is yang Earth and Monkey is yang Metal. It describes tendencies, not a verdict."
 faq:
   - q: "Is a Dragon compatible with a Monkey?"
-    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Dragon is proud but not petty, and would rather lift people than push them down; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. The Dragon is proud but not petty, and would rather lift people than push them down; the Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
     id: dragon-compatible-monkey
   - q: "What is the three harmony (三合) between a Dragon and a Monkey?"
     a: "The two branches belong to the same three harmony (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-dragon-monkey
   - q: "Dragon is Earth and Monkey is Metal — does one outweigh the other?"
-    a: "On the branch level, Dragon's Earth feeds Monkey's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Dragon likes to be seen doing something that matters, and a Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
+    a: "On the branch level, Dragon's Earth bears Monkey's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. The Dragon likes to be seen doing something that matters, and the Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
     id: dragon-earth-monkey-metal-one-outweigh-other
 ---
 
@@ -52,7 +52,7 @@ A three harmony is a working friendship: each brings a different piece of the sa
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Dragon born in a earth month and a Dragon born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Dragon born in an earth month and a Dragon born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 

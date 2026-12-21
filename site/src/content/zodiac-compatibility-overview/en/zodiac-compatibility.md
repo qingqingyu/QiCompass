@@ -24,7 +24,7 @@ faq:
 
 ## 壹|What zodiac compatibility reads
 
-The Chinese zodiac is the branch of a person's year pillar — the [Rat](/en/zodiac/rat "future"), [Ox](/en/zodiac/ox "future"), [Tiger](/en/zodiac/tiger "future") and the other nine animals, each tied to one of the twelve earthly branches. Zodiac compatibility puts the year branches of two people side by side and reads the classical tables between them.
+The Chinese zodiac is the branch of a person's year pillar — the [Rat](/en/zodiac/rat "future"), [Ox](/en/zodiac/ox "future"), [Tiger](/en/zodiac/tiger "future") and the other nine animals, each tied to one of the twelve earthly branches. Names vary between English-language lists: the Goat also appears as the Sheep or the Ram, the Pig as the Boar, and the Rat as the Mouse — same branch, different translation. Zodiac compatibility puts the year branches of two people side by side and reads the classical tables between them.
 
 Six kinds of relation appear. A **six harmony** (六合) pairs each branch with the one that balances it — Rat with Ox, Tiger with Pig. A **three harmony** (三合) groups three branches that share one element — Rat, Monkey and Dragon, for instance — so any two of the three read as a team. A **seasonal meeting** (三会) is the mildest: two branches from the same quarter of the year. A **clash** (六冲) is the branch directly opposite, the one that moves when the other rests. The **harm** pairs (相害) and the **punishment** groups (相刑) are the classical names for places where small misunderstandings and repeated irritations tend to collect.
 

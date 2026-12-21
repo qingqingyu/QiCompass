@@ -14,13 +14,13 @@ vtext: "丑亥三会"
 inShort: "Ox and Pig sit in the same seasonal quarter (Winter; san hui) — a seasonal meeting, a gentle tie. Ox is yin Earth and Pig is yin Water. It describes tendencies, not a verdict."
 faq:
   - q: "Is an Ox compatible with a Pig?"
-    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. A Ox works to a steady rhythm and trusts what has already been tried; a Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
+    a: "The tables put these two in the same seasonal quarter — a gentle tie, like two people from the same region who understand each other's shorthand. The Ox works to a steady rhythm and trusts what has already been tried; the Pig is easy-going until a principle is crossed, and then will not move — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-pig
   - q: "What does it mean that Ox and Pig share a season (三会)?"
     a: "The two branches sit in the same seasonal quarter (Winter: Hai–Zi–Chou), which the classics call a seasonal meeting (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort. Same season means the two of you warm up and slow down at roughly the same time of year, which is a quiet kind of comfort."
     id: mean-ox-pig-share-season
   - q: "Ox is Earth and Pig is Water — does one outweigh the other?"
-    a: "On the branch level, Ox's Earth calms Pig's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. A Ox carries more than most people notice, and carries it for a long time, and a Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
+    a: "On the branch level, Ox's Earth channels Pig's Water a little. That is a tendency, not a ranking: a chart with plenty of Water barely notices, and a chart short of it notices a great deal. The Ox carries more than most people notice, and carries it for a long time, and the Pig enjoys a good table, a long talk and a soft landing — no element ranking captures either of those."
     id: ox-earth-pig-water-one-outweigh-other
 ---
 
@@ -30,7 +30,7 @@ An Ox and a Pig share the winter quarter: the Ox carries the load, and the Pig m
 
 [Ox](/en/zodiac/ox "future") is the branch 丑 (Chou), yin [Earth](/en/five-elements/earth "future"); [Pig](/en/zodiac/pig "future") is 亥 (Hai), yin [Water](/en/five-elements/water "future"). Here is what the classical tables record: The two branches sit in the same seasonal quarter (Winter: Hai–Zi–Chou), which the classics call a **seasonal meeting** (三会). It is a gentler tie than the six or three harmonies: both are made of the same season, so their rhythms tend to line up without effort.
 
-On the element level, Ox's Earth channels Pig's Water — an embankment that holds the water back or turns it aside.
+On the element level, Ox's Earth channels Pig's Water — an embankment that holds the water back or turns it aside. Naming note: in other English lists the Pig is written as the Boar.
 
 ## 贰|How an Ox and a Pig get along
 
@@ -52,7 +52,7 @@ Same season means the two of you warm up and slow down at roughly the same time 
 
 ## 叁|What a zodiac-only reading leaves out
 
-Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. A Ox born in a earth month and a Ox born in the month after it can be very different charts, and the pair changes with them.
+Everything on this page comes from one branch on each side. Each chart has eight characters, and the year branch is a single one of them. An Ox born in an earth month and an Ox born in the month after it can be very different charts, and the pair changes with them.
 
 The full pair reading in the [KnowFate app](/en/app) puts both complete charts side by side: Day Master relation, element balance, zodiac and branches, and the next three years. It gives no score.
 
