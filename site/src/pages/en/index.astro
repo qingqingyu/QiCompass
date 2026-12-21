@@ -20,6 +20,7 @@ import { todayEntry, stripRowEn, todayStripWindowEn } from "../../data/calendar"
 import { serializeForInlineJson } from "../../lib/today-window.mjs";
 import { SITE, ogPath, type Lang } from "../../data/site";
 import { FAQ_SECTION_ID, assertFaqItems, faqAnchor } from "../../lib/faq-anchor.mjs";
+import { homeDescription } from "../../lib/site-copy.mjs";
 
 const lang: Lang = "en";
 const today = todayEntry();
@@ -102,7 +103,7 @@ const guides = [
 <Base
   {lang}
   title="BaZi (Four Pillars of Destiny), read honestly"
-  description="Deterministic BaZi charts with True Solar Time, plus a plain-English library of Day Masters, Ten Gods and the Five Elements. No predictions, no labels."
+  description={homeDescription(lang)}
   path="/en"
   ogImage={SITE.domain + ogPath("home", lang)}
 >

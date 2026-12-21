@@ -12,6 +12,7 @@ import { SITE, langPath, ogPath, type Lang } from "../../data/site";
 import { isReachable } from "../../data/reachability.mjs";
 import { libraryLinks } from "../../lib/library-links.mjs";
 import { libraryDescription, definedTermSetNode } from "../../lib/library-jsonld.mjs";
+import { libraryTitle } from "../../lib/site-copy.mjs";
 import terms from "../../data/terms.json";
 
 const lang: Lang = "zh-hant";
@@ -120,6 +121,9 @@ for (const g of GLOSS) {
 // 詞條 = 頁面渲染已在用的陣列整理成 { name, alternateName, href },只有 isReachable 的列出;
 // 繁中主名 + 英文次名(日主的英文全名由 terms.json 的 en 拼出,頁面陣列不帶)。
 const description = libraryDescription("zh-hant");
+// <title> 同樣按已上線分區生成(TASK-42.1,site-copy.mjs;品牌後綴由 BaseHead 拼接,
+// 這裡把後綴傳進去是為了按「主詞 + 後綴」校驗長度)。文案經用戶過目,改句在 site-copy.mjs。
+const pageTitle = libraryTitle(lang, SITE.brand[lang].titleSuffix);
 // 日主的英文全名 = terms.json 的天干 en + 五行 en(「Jia Wood」);查不到就抛错(不用空串
 // 兜底再 trim):兜底会把「Jia」这种残缺的 alternateName 静默写进结构化数据,要等
 // library-jsonld.test.mjs 的逐条产物锁才红——构建期直接点名,不把坏数据写进 dist
@@ -141,18 +145,18 @@ const termEntries = [
   ...[...JI, ...SHA].map((st) => ({ name: st.nm, alternateName: st.en, href: langPath(lang, LK.star(st.en)) })),
 ];
 const setUrl = SITE.domain + langPath(lang, "/library");
-const libraryTitle = "八字知識庫"; // CollectionPage 與 DefinedTermSet 同一個標題(單一字面量)
+const collectionTitle = "八字知識庫"; // CollectionPage 與 DefinedTermSet 同一個標題(單一字面量)
 const jsonld = {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "CollectionPage",
-      name: libraryTitle,
+      name: collectionTitle,
       url: setUrl,
       inLanguage: "zh-Hant",
       description,
     },
-    definedTermSetNode("zh-hant", { domain: SITE.domain, setUrl, name: libraryTitle }, termEntries),
+    definedTermSetNode("zh-hant", { domain: SITE.domain, setUrl, name: collectionTitle }, termEntries),
   ],
 };
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
@@ -169,7 +173,7 @@ const SUBNAV = [
 
 <Base
   {lang}
-  title="八字知識庫——日主、十神、五行、神煞"
+  title={pageTitle}
   description={description}
   path="/zh-hant/library"
   ogImage={SITE.domain + ogPath("library", lang)}

@@ -16,7 +16,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STEM_ORDER } from "../src/lib/daymaster.mjs";
+import { stemSlugRanks } from "../src/lib/daymaster.mjs";
 
 const siteRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -41,20 +41,11 @@ if (!existsSync(redirectsPath)) {
   throw new Error(`_redirects 不存在:${redirectsPath}(public/_redirects 缺失或未随构建拷贝)`);
 }
 
-// slug → 天干序号,自 terms.json heavenlyStems 的 path 末段反推(甲 → jia-wood → 0)
+// slug → 天干序号,自 terms.json heavenlyStems 的 path 末段反推(甲 → jia-wood → 0);
+// 反推在 daymaster.mjs 的 stemSlugRanks(TASK-42.2 起与 gen-llms.mjs 的排序共用,缺 path /
+// 末段重复 / 不在 STEM_ORDER 都在那里抛错)
 const terms = JSON.parse(readFileSync(join(siteRoot, "src/data/terms.json"), "utf8"));
-const stemSlugRank = new Map();
-for (const [stem, t] of Object.entries(terms.groups.heavenlyStems)) {
-  const slug = t.path.split("/").filter(Boolean).pop();
-  if (stemSlugRank.has(slug)) {
-    throw new Error(`terms.json heavenlyStems path 末段重复:${slug}`);
-  }
-  const rank = STEM_ORDER.indexOf(stem);
-  if (rank < 0) {
-    throw new Error(`terms.json 天干 ${stem} 不在 STEM_ORDER(${STEM_ORDER.join(",")})——两侧单一事实源漂移`);
-  }
-  stemSlugRank.set(slug, rank);
-}
+const stemSlugRank = stemSlugRanks(terms.groups.heavenlyStems);
 
 const rankToSlug = new Map([...stemSlugRank].map(([slug, r]) => [r, slug]));
 

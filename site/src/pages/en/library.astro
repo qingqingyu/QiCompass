@@ -13,6 +13,7 @@ import { SITE, langPath, ogPath, type Lang } from "../../data/site";
 import { isReachable } from "../../data/reachability.mjs";
 import { libraryLinks } from "../../lib/library-links.mjs";
 import { libraryDescription, definedTermSetNode } from "../../lib/library-jsonld.mjs";
+import { libraryTitle } from "../../lib/site-copy.mjs";
 import terms from "../../data/terms.json";
 
 const lang: Lang = "en";
@@ -121,6 +122,9 @@ for (const g of GLOSS) {
 // 描述按已上线分区生成(TASK-39.5,library-jsonld.mjs;JSON-LD 与 meta 用同一句)。
 // 词条 = 页面渲染已在用的数组整理成 { name, alternateName, href },只有 isReachable 的列出。
 const description = libraryDescription("en");
+// <title> 同样按已上线分区生成(TASK-42.1,site-copy.mjs;品牌后缀由 BaseHead 拼接,
+// 这里把后缀传进去是为了按「主词 + 后缀」校验长度)。文案经用户过目,改句在 site-copy.mjs。
+const pageTitle = libraryTitle(lang, SITE.brand[lang].titleSuffix);
 // 日主的汉字写法 = 天干 + 五行字;查不到就抛错(不用空串兜底):兜底会把「甲」这种残缺的
 // alternateName 静默写进结构化数据,要等 library-jsonld.test.mjs 的逐条产物锁才红——
 // 构建期直接点名,不把坏数据写进 dist
@@ -136,18 +140,18 @@ const termEntries = [
   ...[...JI, ...SHA].map((st) => ({ name: st.en, alternateName: st.zh, href: langPath(lang, LK.star(st.en)) })),
 ];
 const setUrl = SITE.domain + langPath(lang, "/library");
-const libraryTitle = "The BaZi Library"; // CollectionPage 与 DefinedTermSet 同一个标题(单一字面量)
+const collectionTitle = "The BaZi Library"; // CollectionPage 与 DefinedTermSet 同一个标题(单一字面量)
 const jsonld = {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "CollectionPage",
-      name: libraryTitle,
+      name: collectionTitle,
       url: setUrl,
       inLanguage: "en",
       description,
     },
-    definedTermSetNode("en", { domain: SITE.domain, setUrl, name: libraryTitle }, termEntries),
+    definedTermSetNode("en", { domain: SITE.domain, setUrl, name: collectionTitle }, termEntries),
   ],
 };
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
@@ -164,7 +168,7 @@ const SUBNAV = [
 
 <Base
   {lang}
-  title="The BaZi Library — Day Masters, Ten Gods, Five Elements"
+  title={pageTitle}
   description={description}
   path="/en/library"
   ogImage={SITE.domain + ogPath("library", lang)}

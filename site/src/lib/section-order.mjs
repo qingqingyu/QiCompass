@@ -1,0 +1,117 @@
+// llms.txt / llms-full.txt 的条目顺序(TASK-42.2)。gen-llms.mjs 的输入按网址字母排,
+// 日主于是成了 Bing、Ding、Geng、Gui、Ji、Jia……,读者(包括 AI)看到的顺序没有意义;
+// 三个术语分区改按领域顺序排,其余(总览页、站务页、没登记名次规则的分区)保持网址顺序:
+//   day-master     甲→癸(STEM_ORDER;slug ↔ 天干取 terms.json heavenlyStems 的 path 末段,
+//                  与 gen-pair-redirects.mjs 同一张表 daymaster.mjs 的 stemSlugRanks)
+//   ten-gods       terms.json tenGods 组的条目顺序(比肩、劫财、食神、伤官、偏财、正财、
+//                  正官、七杀、正印、偏印);别名「偏官」与七杀同一路径,只算一个
+//   compatibility  正序配对的两个天干,先比第一个再比第二个
+// 三个分区里出现认不出的 slug → 抛错点名页面、终止构建,不静默排到末尾。
+//
+// 纯函数:terms 由调用方读入传入(gen-llms.mjs 是裸 Node 脚本;本模块可在 node --test 里
+// 直接测,site/tests/section-order.test.mjs)。名次只在同一语言、同一分区的详情页之间比较,
+// 页面在整体列表里占的位置不变(llms-full.txt 因此与 llms.txt 同一套顺序)。
+import { stemSlugRanks } from "./daymaster.mjs";
+
+/**
+ * 组内 slug → 名次,按 terms.json 该组的条目顺序。同路径同 en = 别名(偏官 / 七杀),
+ * 名次取首次出现;同路径不同 en = 两个术语抢一个页面,数据漂移,抛错;条目缺 path 同样抛错;
+ * 组本身缺失 → 抛错(吞成空表 = 该分区的页全部报「认不出」,根因被盖住)。
+ * @param {Record<string, {en: string, path: string}>} group terms.json 的某个组
+ * @param {string} name 组名(报错用)
+ * @returns {Map<string, number>}
+ */
+export function pathRanks(group, name) {
+  if (group === null || typeof group !== "object" || Array.isArray(group)) {
+    throw new Error(`terms.json 缺 ${name} 组(或不是对象),slug 名次无从取(terms.json 结构变了?)`);
+  }
+  const ranks = new Map();
+  const first = new Map(); // slug → 首次出现的条目 { key, en }
+  let i = 0;
+  for (const [key, t] of Object.entries(group)) {
+    if (typeof t?.path !== "string" || t.path === "") {
+      throw new Error(`terms.json ${name} 组 ${key} 缺 path,slug 无从取`);
+    }
+    const slug = t.path.split("/").filter(Boolean).pop();
+    // path 只有斜杠 / 纯空白 → 没有末段:不把 undefined / 空白注册成 slug 键
+    if (typeof slug !== "string" || slug.trim() === "") {
+      throw new Error(`terms.json ${name} 组 ${key} 的 path「${t.path}」没有末段,slug 无从取`);
+    }
+    const seen = first.get(slug);
+    if (seen) {
+      if (seen.en !== t.en) {
+        throw new Error(
+          `terms.json ${name} 组 ${seen.key}(en=${seen.en})/ ${key}(en=${t.en})同路径 ${t.path} 而译名不同,无法确定谁代表这个页面`);
+      }
+      continue; // 别名:同一个页面的另一种写法,只记首次出现的名次
+    }
+    ranks.set(slug, i++);
+    first.set(slug, { key, en: t.en });
+  }
+  return ranks;
+}
+
+/**
+ * 三个术语分区的名次规则。groups = terms.json 的 groups。
+ * 返回 section → ranker:ranker(slug) 给出名次数组(认不出 → null);没有名次规则的分区
+ * 返回 undefined(保持网址顺序)。只认自有键:普通对象下标对 "constructor" 这类撞原型链的
+ * 分区名不报错,会把 Object 函数当 ranker 往下走。
+ */
+export function buildSectionOrder(groups) {
+  const stem = stemSlugRanks(groups.heavenlyStems);
+  const god = pathRanks(groups.tenGods, "tenGods");
+  const rankers = {
+    "day-master": (slug) => (stem.has(slug) ? [stem.get(slug)] : null),
+    "ten-gods": (slug) => (god.has(slug) ? [god.get(slug)] : null),
+    compatibility: (slug) => {
+      const m = slug.match(/^(.+)-and-(.+)$/);
+      return m && stem.has(m[1]) && stem.has(m[2]) ? [stem.get(m[1]), stem.get(m[2])] : null;
+    },
+  };
+  return (section) => (Object.hasOwn(rankers, section) ? rankers[section] : undefined);
+}
+
+const lastSegment = (path) => path.split("/").filter(Boolean).pop();
+
+function compareRanks(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return a.length - b.length;
+}
+
+/**
+ * 按名次重排。pages 已按网址排好;同一语言、同一分区的详情页本来就按网址连成一段,这里
+ * 只把每一段的内部换成领域顺序,它们在整体列表里占的位置不变——总览页、站务页、别的
+ * 分区一律不动。名次相同(表里不会出现)再按网址,保证重跑逐字节相同。
+ * 有名次规则的分区里出现认不出的 slug → 抛错点名页面(rel = dist 相对路径)。
+ */
+export function orderPages(pages, rankerOf) {
+  const out = pages.slice();
+  const slots = new Map(); // `${lang}/${section}` → 该组在 pages 里的下标(按原顺序)
+  pages.forEach((p, i) => {
+    if (p.group !== "section") return;
+    const key = `${p.lang}/${p.section}`;
+    if (!slots.has(key)) slots.set(key, []);
+    slots.get(key).push(i);
+  });
+  for (const idxs of slots.values()) {
+    const { section } = pages[idxs[0]];
+    const ranker = rankerOf(section);
+    if (!ranker) continue;
+    const ranked = idxs.map((i) => {
+      const ranks = ranker(lastSegment(pages[i].path));
+      if (ranks === null) {
+        throw new Error(
+          `${pages[i].rel}: 分区 ${section} 的 slug「${lastSegment(pages[i].path)}」认不出` +
+          `(日主 / 十神 / 配对页的 slug 须对得上 terms.json;新页面类型请在 section-order.mjs 登记名次规则)`);
+      }
+      return { i, ranks };
+    });
+    ranked.sort((a, b) => compareRanks(a.ranks, b.ranks) || (pages[a.i].url < pages[b.i].url ? -1 : 1));
+    idxs.forEach((pos, k) => {
+      out[pos] = pages[ranked[k].i];
+    });
+  }
+  return out;
+}
