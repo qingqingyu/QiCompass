@@ -76,7 +76,7 @@
 
 # 实施记录(2026-12-21)
 
-分支 `task47`(基于 main `ceea5a5`,即 TASK-46.1 合入后的 main),工作树 `.worktrees/shengxiao-peidui`。做到 47.5 第 1 步(全部草稿就绪 + 抽审材料 + 标题待过目)为止;发布(第 3–5 步)等用户抽审。文件不改名、README 状态表未动。
+分支 `task47`(基于 main `ceea5a5`,即 TASK-46.1 合入后的 main;全部子任务提交后 `02d31f3c` 并入 main `47ffba86`——含 TASK-48 繁中字体拆片、inkIn 热修、TASK-42——检查与双 review 在新基线上重跑),工作树 `.worktrees/shengxiao-peidui`。做到 47.5 第 1 步(全部草稿就绪 + 抽审材料 + 标题待过目)为止;发布(第 3–5 步)等用户抽审。文件不改名、README 状态表未动。
 
 ## 提交
 
@@ -88,7 +88,8 @@
 | `6e2843c2` feat(site) | 47.4 守护栏:链接正序 / 独有正文 / frontmatter 正序 + 负向夹具 + check.py 映射 |
 | `6ad035c1` fix(site) | 英文三合页补「三合」术语(事实对账脚本点名 12 页) |
 | `b98c2689` fix(site) | 双 review 修复(见「双 review」一节) |
-| (本条) docs(tasks) | 本实施记录 |
+| `dc320f06` docs(tasks) | 本实施记录 |
+| `02d31f3c` merge | Merge main(47ffba86:TASK-48 / inkIn 热修 / TASK-42),无冲突;新基线上 `python3 tools/check.py --base main` 13 项全 PASS,Three Check 与 code-review-expert 各复审一轮 0 问题 |
 
 ## 做了什么
 
@@ -138,8 +139,9 @@
 
 ## 字体
 
-- 新页带入新字,按 CLAUDE.md 顺序本地重建(`build_site_fonts.py` → `build_site_og.py` → `--check`)后才预览构建全绿;顺序上要**先预览构建再重建字体**(对着默认 dist 重建会漏掉草稿页用字,预览构建的字形检查照样 FAIL,本次实测踩了一次)。字体 / OG 产物未提交,提交前已 `git checkout -- site/public/fonts site/public/og`。
-- **含草稿页的 TC 子集 611,876 字节(597.5 KiB;2017 字形)**,对比入库的 585,284 字节(1929 字形)涨约 26 KB,**超过 600 KB 预算**——按任务书验收条款写实测值,拆片归 TASK-48,发布前统一重建。SC 子集 92,800 字节。
+- 新页带入新字,本地重建后才预览构建全绿;顺序上要**先预览构建再重建字体**(对着默认 dist 重建会漏掉草稿页用字,预览构建的字形检查照样 FAIL,本次实测踩了一次)。字体 / OG 产物与 `tc-font-faces.generated.css` 未提交,提交前已 `git checkout --` 还原。
+- 并入 TASK-48 之后按新链实测(`SITE_PREVIEW_DRAFTS=1 npm run build` → `build_site_fonts.py` → `build_site_og.py` → 再预览构建,PASS):繁体仍是 **18 片**;**第 0 片 91,752 字节(89.6 KiB,302 码位,预算 120 KB 内)**——生肖配对草稿页的正文用字全部进尾片,访客照旧只下第 0 片;**尾片 17 片,最大尾片 44,144 字节(43.1 KiB,第 12 片;每片预算 100 KB)**;18 片合计 2031 字形 / 713.5 KB(对比入库 1950 字形 / 681.8 KiB)。简体腿 92,800 字节(384 字形)。发布时由主 agent 统一按新链重建。
+- (并入 TASK-48 之前的整包口径留作对照:含草稿页的 TC 整包 611,876 字节 / 2017 字形,超 600 KB 预算——这正是 TASK-48 拆片的起因。)
 
 ## 偏离任务书与自定项
 
@@ -169,13 +171,15 @@
 
 核对过、没改的:繁中标题用了默认案(主 agent 口径,任务书原稿首选是备选案),属 HITL 待拍板;两个新组件与日主配对两个组件之间的类型 / `EL_CLASS` / 阅读时长重复,沿用站内「每页层各写一份」的模式,抽公共模块波及 4 个组件,留作后续。
 
-最终测试:`python3 tools/check.py` 13 项全 PASS(含 site-build 314 个文件 / site-zodiac-pair-unique 16 用例 / site-programmatic-data 三类一致 / site-seo-tests 75 passed);tools 测试 143 OK;node 106 pass;事实对账 156 页 PASS。
+双 review 在并入 main(`47ffba86`)之后于新基线上又各复审一轮(Three Check → code-review-expert,串行),两边 0 问题。
+
+最终测试(新基线):`python3 tools/check.py --base main` 13 项全 PASS(含 site-build 314 个文件 / site-zodiac-pair-unique 16 用例 / site-programmatic-data 三类一致 / site-seo-tests 75 passed);tools 测试 143 OK;node 106 pass;事实对账 156 页 PASS;预览构建 328 页 / 222 条归一规则全绿,默认构建 170 页 / 90 条归一规则与改前一致。
 
 ## 47.5 第 3–5 步发布清单(本次没做,等用户抽审)
 
 1. 用户抽审上面 8 对 16 页 + 标题两案(默认 `{鼠}與{馬}的生肖配對:{需磨合}` / 备选 `屬{鼠}和屬{馬}合不合?生肖配對`);不通过 → 改写作指引 / 素材后整类重抽,不逐页补。
 2. 通过 → 158 页(156 配对 + 2 总览)改 `published: true` + `reviewedBy: { date: 抽审通过日, reviewer: … }`(繁中标题若改用备选案,改 `kb_zh.py` 的 title 模板重新生成,再跑 add_faq_ids);改写作素材后重新生成会覆盖手改,别逐页改。
 3. 与 46 的衔接:`zodiac` 分区由 46 打开(`launch.json` 本分支一个字没动);若 47 先于 46 完成,按 TASK-38.1 的规则与 46 的页面在**同一次改动**里开分区——只发页不开分区会因孤页构建失败(156 个配对页没有入链)。`sections.mjs` 登记 zodiac 分区时,把 `zodiacPairRanker`(与 46 的生肖排序)一起接进 `buildSectionOrder`,并让 ranker 认得总览页 slug `compatibility`;`llms.txt` 单独成节也在这一步定。
-4. 字体:发布前按 TASK-48 的新链重建(本次含草稿页的 TC 子集 611.9 KB 已超 600 KB 预算);顺序仍是先预览构建(或发布后默认构建)再重建字体。
+4. 字体:发布前按 TASK-48 的新链重建(`npm run build` → `build_site_fonts.py` → `build_site_og.py` → 再 `npm run build`);顺序仍是先让 dist 含新页(预览构建,或发布后的默认构建)再重建字体。按本次实测,发布后第 0 片约 90 KiB、尾片 17 片最大 43 KiB,都在预算内。
 5. 内链(发布当天从已发布页加):46 的生肖页「好朋友 / 需磨合」名单链到对应配对页(本页正文里已有反向链接);46 的生肖总览链到配对总览;日主配对总览 `/{lang}/compatibility` 提一句并链到生肖配对总览。配对页的面包屑在 `/en/zodiac` 可达后自动多一层「Chinese Zodiac / 生肖」。
 6. 构建、合入 main,用户按上线手册部署;发布后核对:sitemap +158 个网址、`_redirects` 132 条生肖归一规则 + 90 条日主规则 = 222 条、`llms.txt` 列出 158 页。
