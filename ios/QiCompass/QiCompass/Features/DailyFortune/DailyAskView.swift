@@ -649,11 +649,12 @@ struct DailyAskComposerStrip: View {
 
 // MARK: ② 聊天页(fullScreenCover 整页,无 tab 栏)
 
-/// 问事聊天页:顶栏(三叠横墨抽屉钮 + 会话标题 + 盘面副题 + 余额副题 +
-/// ✕)+ 消息流 + 候选问题 + 次数尽内嵌购买卡 + 输入栏(往日只读线换成
-/// 提示条)。S多会话(2026-11-04):左上抽屉钮拉开「问事录」——每次对话
-/// 一条,今日可聊 / 往日只读;作答在飞显示三点输入指示;新消息自动滚到底
-/// (短对话 plain VStack,scrollTo 惰性坑不涉及)。
+/// 问事聊天页:顶栏两行(三叠横墨抽屉钮 + [会话标题 / 盘面副题 · 余额副题]
+/// + ✕;2026-12-20 由三行压成两行,TASK-42)+ 消息流 + 候选问题 + 次数尽
+/// 内嵌购买卡 + 输入栏(往日只读线换成提示条)。S多会话(2026-11-04):左上
+/// 抽屉钮拉开「问事录」——每次对话一条,今日可聊 / 往日只读;作答在飞显示
+/// 三点输入指示;新消息自动滚到底(短对话 plain VStack,scrollTo 惰性坑不
+/// 涉及)。
 struct DailyAskChatView: View {
     @Bindable var model: DailyAskModel
     let wallet: AskWalletModel
@@ -732,6 +733,14 @@ struct DailyAskChatView: View {
                 drawerLayer
             }
         }
+        // 聊天页 Dynamic Type 封顶 .large(系统默认档;TASK-42,2026-12-20)。
+        // 打包宋体走 Font.custom,默认随系统「文字大小」放大,而 sans 小字
+        // (.system(size:))不放大——调大字号的用户在聊天页看到的是宋体大了
+        // 一圈、小字没动的失衡版面。封顶后本页恒按设计字号显示;调小时照常
+        // 变小。只罩聊天页自身(含问事录抽屉):今日页等其他页面不跟,全 App
+        // 是否封顶另行决定;从本页拉起的购买墙 sheet 不受影响(sheet 的字号
+        // 环境取系统设置,不继承呈现方——2026-12-21 模拟器最大档实测)。
+        .dynamicTypeSize(...DynamicTypeSize.large)
         // 跨午夜:回前台刷新今日键——旧线转只读、列表重新分组(拍板:
         // 换日 = 新盘,昨天的活跃线不作数)
         .onChange(of: scenePhase) { _, phase in
@@ -787,20 +796,26 @@ struct DailyAskChatView: View {
                     .tracking(1.4)
                     .foregroundStyle(BaziTheme.ink)
                     .lineLimit(1)
-                Text(verbatim: model.contextLine)
-                    .font(.system(size: 11))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.inkMuted)
-                    .lineLimit(1)
-                // 余额副题(拍板:聊天页也显示;nil = 未查询不显示)。
-                // 独立第二行而非 contextLine 尾接——EN 拼音副题已长,同行
-                // 挤压换行(fixedSize 坑同款教训);往日只读线不显示
-                // (不可操作的信息不上屏)。
-                if let balance = wallet.balance, balance > 0, !model.isReadOnly {
-                    Text(L10n.DailyFortune.askBalanceRemaining(balance))
-                        .font(.system(size: 10.5))
+                // 副题一行两段「戊辰日 · 伤官 · 剩余 N 问」(TASK-42,2026-12-20:
+                // 原三行 header 压成两行)。宽度不够时**只截干支段**:余额段
+                // fixedSize + 较高 layoutPriority,挤压全落在干支段(EN 拼音
+                // 副题已长是常态)。余额 nil / 0 / 往日只读线不出这一段
+                // (不可操作的信息不上屏),此时第二行只有干支段。
+                HStack(spacing: 0) {
+                    Text(verbatim: model.contextLine)
+                        .font(.system(size: 11))
                         .tracking(1)
                         .foregroundStyle(BaziTheme.inkMuted)
+                        .lineLimit(1)
+                    if let balance = wallet.balance, balance > 0, !model.isReadOnly {
+                        Text(verbatim: " · \(L10n.DailyFortune.askBalanceRemaining(balance))")
+                            .font(.system(size: 11))
+                            .tracking(1)
+                            .foregroundStyle(BaziTheme.inkMuted)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .layoutPriority(1)
+                    }
                 }
             }
             Spacer(minLength: 12)
@@ -820,8 +835,9 @@ struct DailyAskChatView: View {
             .contentShape(Rectangle().inset(by: -7))
         }
         .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
+        // header 压两行后上下 padding 10 / 14 → 8 / 10(TASK-42)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(BaziTheme.hairline)
@@ -884,22 +900,18 @@ struct DailyAskChatView: View {
             // AI 气泡:左对齐、cardSurface 底、尾角左下(形状见 aiBubbleShape)。
             // Spacer minLength 64 = HTML max-width 78% 的定宽通道近似
             // (375pt 屏 ≈ 83%,短消息不受影响由 Spacer 吃余量,真机走查校)。
+            // 气泡内「问事」小标 2026-12-20 退役(TASK-42):流里 AI / 用户
+            // 气泡左右分立 + 配色不同,署名是重复信息,白占一行。
             HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(L10n.DailyFortune.askTitle)
-                        .font(.system(size: 10))
-                        .tracking(1.4)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                    Text(verbatim: message.text)
-                        .font(BaziFont.body(size: 16))
-                        .foregroundStyle(BaziTheme.ink)
-                        .lineSpacing(7)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(Self.aiBubbleShape.fill(BaziTheme.cardSurface))
-                .overlay(Self.aiBubbleShape.stroke(BaziTheme.hairline, lineWidth: 0.5))
+                Text(verbatim: message.text)
+                    .font(BaziFont.body(size: 16))
+                    .foregroundStyle(BaziTheme.ink)
+                    .lineSpacing(7)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(Self.aiBubbleShape.fill(BaziTheme.cardSurface))
+                    .overlay(Self.aiBubbleShape.stroke(BaziTheme.hairline, lineWidth: 0.5))
                 Spacer(minLength: 64)
             }
         case .user:

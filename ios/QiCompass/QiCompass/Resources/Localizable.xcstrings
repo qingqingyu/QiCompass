@@ -3934,19 +3934,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your matter — the when, the who, the sticking point"
+            "value" : "Ask about your day"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "说你的事——时间、对象、纠结的点"
+            "value" : "说你的事"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "說你的事——時間、對象、糾結的點"
+            "value" : "說你的事"
           }
         }
       }

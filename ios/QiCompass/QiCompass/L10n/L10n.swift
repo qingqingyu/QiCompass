@@ -660,8 +660,8 @@ enum L10n {
         /// zh: "这里的盘我看好了:%1$@当值，宜%2$@，忌%3$@。挑一条问，或直接说你的事。"
         static let askOpeningFormat = String(localized: "dailyfortune.ask.opening")
 
-        /// 输入框占位。zh: "说你的事——时间、对象、纠结的点";
-        /// en: "Your matter — the when, the who, the sticking point"
+        /// 输入框占位(2026-12-20 TASK-42 改短:开场白已交代「挑一条问，或直接
+        /// 说你的事」，占位只留一句)。zh: "说你的事";en: "Ask about your day"
         static let askInputPlaceholder = String(localized: "dailyfortune.ask.inputPlaceholder")
 
         /// 作答降级告知(S4c 起 ServicePendingAskAnswerer = 上下文不可组装
