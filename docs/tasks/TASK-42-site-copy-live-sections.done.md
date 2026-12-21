@@ -108,7 +108,7 @@ TASK-39.5 已经把 Library 页的描述改成按已上线分区生成(`site/src
 
 # 实施记录
 
-**2026-12-21 实施**(分支 `task-42-site-copy-live-sections`,基于 `main` `ae3ede9`)。三个子任务各一提交,双 review 的修复并入对应子任务;文档与任务书收口另成一个提交。合入 `main` 用 `--no-ff` merge,未推。
+**2026-12-21 实施**(分支 `task-42-site-copy-live-sections`,基于 `main` `ae3ede9`)。三个子任务各一提交,双 review 的修复并入对应子任务;文档与任务书收口另成一个提交。合入 `main` 用 `--no-ff` merge(`9043c7f`),2026-12-21 已随「合 main 推远端」推到 origin/main(`ceea5a5`)。
 
 | 子任务 | 提交 | 要点 |
 |---|---|---|
