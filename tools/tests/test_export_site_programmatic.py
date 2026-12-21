@@ -1,6 +1,8 @@
-"""tools/export_site_programmatic.py 单测(TASK-37.1 合盘配对;TASK-46.1 生肖类):
+"""tools/export_site_programmatic.py 单测(TASK-37.1 合盘配对;TASK-46.1 生肖类;TASK-47 生肖配对类):
 55 对、slug、五合 / 相冲表、与 backend 判定一致、--check 模式;zodiac.json 的 12 生肖 /
-1924–2043 年份表(任务书顶部对照表做金标准)/ 2026 · 2027 年份页数据,以及各类结构异常的报错。
+1924–2043 年份表(任务书顶部对照表做金标准)/ 2026 · 2027 年份页数据;zodiac-pairs.json 的
+78 对(多关系对金标准 / 关系分布 / 与 backend 表逐对一致 / 与 zodiac.json 好朋友·需磨合一致),
+以及各类结构异常的报错。
 
 运行:python3 -m unittest discover -s tools/tests(check-self 同款,cwd=tools)。
 与 backend 比对的用例经 tools/backend_python.py 拿 venv 解释器(同 check_sku_sync:
@@ -518,6 +520,287 @@ class ZodiacCheckModeTest(unittest.TestCase):
                     self.assertEqual(exp.main(), 1)
             self.assertIn("zodiac.json 不存在", stderr.getvalue())
             self.assertNotIn("compat-pairs.json 不存在", stderr.getvalue())
+
+
+# ===== zodiac-pairs 类(TASK-47)=====
+
+def _zodiac_pairs() -> dict:
+    return json.loads((exp.SITE / "src" / "data" / "zodiac-pairs.json").read_text(encoding="utf-8"))
+
+
+def _copy_committed(site: Path, *names: str) -> None:
+    """把入库的各类产物原样拷进临时 site(--check 的夹具:只让被测的那一类出差异)。"""
+    (site / "src" / "data").mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (site / "src" / "data" / f"{name}.json").write_bytes(
+            (exp.SITE / "src" / "data" / f"{name}.json").read_bytes())
+
+
+# 金标准(任务书 47.2 点名的多关系对 + 每种关系各一):按 backend branch_relations.py 的表手查
+# (relations, headline, sanheElement, sanhuiElement, elementRelation, generatingDirection, controllingDirection)
+ZODIAC_PAIR_GOLDEN = {
+    "rat-and-ox": (["六合", "三会"], "六合", None, "水", "相克", None, "B"),        # 子丑合,同在亥子丑冬方;土克水
+    "rat-and-horse": (["六冲"], "六冲", None, None, "相克", None, "A"),               # 子午冲;水克火
+    "rat-and-tiger": ([], None, None, None, "相生", "A", None),                      # 一种关系都没有;水生木
+    "rat-and-monkey": (["三合"], "三合", "水", None, "相生", "B", None),              # 申子辰水局;金生水
+    "rat-and-pig": (["三会"], "三会", None, "水", "同气", None, None),                # 亥子丑会水方
+    "rat-and-rabbit": (["相刑"], "相刑", None, None, "相生", "A", None),             # 子卯刑
+    "rabbit-and-dragon": (["三会", "相害"], "相害", None, "木", "相克", None, "A"),    # 卯辰害 + 同在寅卯辰春方;木克土
+    "snake-and-monkey": (["六合", "相刑"], "六合", None, None, "相克", None, "A"),    # 巳申合,又同在寅巳申刑组;火克金
+    "tiger-and-monkey": (["六冲", "相刑"], "六冲", None, None, "相克", None, "B"),    # 寅申冲,又同在寅巳申刑组;金克木
+    "rat-and-rat": ([], None, None, None, "同气", None, None),                       # 自配对:同生肖,不记关系
+}
+PAIR_FIELDS = {"slug", "animalA", "animalB", "branchA", "branchB", "selfPair", "relations", "headline",
+               "sanheElement", "sanhuiElement", "elementA", "elementB", "elementAZh", "elementBZh",
+               "polarityA", "polarityB", "elementRelation", "generatingDirection", "controllingDirection"}
+# 标题用哪一种关系的优先序(引擎 analyze_natal_branch_relations 的单标签优先序 + 三合 / 三会垫底),测试里另写一份
+HEADLINE_PRIORITY = ["六合", "六冲", "相害", "相刑", "三合", "三会"]
+
+
+class ZodiacPairsShapeTest(unittest.TestCase):
+    def test_seventy_eight_pairs_in_zhi_order_with_twelve_self_pairs(self):
+        data = _zodiac_pairs()
+        self.assertEqual(list(data), ["_meta", "animals", "pairs"])
+        animals = data["animals"]
+        self.assertEqual([a["slug"] for a in animals], SLUGS, "animals 子→亥 12 条")
+        self.assertEqual([a["branch"] for a in animals], list(BRANCHES))
+        for a in animals:
+            self.assertEqual(set(a), {"slug", "en", "zh", "zhHant", "branch", "element", "elementZh", "polarity"})
+            self.assertEqual(a["en"].lower(), a["slug"])
+        pairs = data["pairs"]
+        self.assertEqual(len(pairs), 78)
+        self.assertEqual(len({p["slug"] for p in pairs}), 78, "slug 唯一")
+        self.assertEqual(sum(1 for p in pairs if p["selfPair"]), 12, "12 个自配对")
+        self.assertEqual(
+            [p["slug"] for p in pairs],
+            [f"{SLUGS[i]}-and-{SLUGS[j]}" for i in range(12) for j in range(i, 12)],
+            "78 对按地支顺序 a ≤ b(含自配对),只建正序")
+        for p in pairs:
+            self.assertEqual(set(p), PAIR_FIELDS, p["slug"])
+            ia, ib = SLUGS.index(p["animalA"]), SLUGS.index(p["animalB"])
+            self.assertLessEqual(ia, ib, f"{p['slug']} 不是正序")
+            self.assertEqual((p["branchA"], p["branchB"]), (BRANCHES[ia], BRANCHES[ib]))
+            self.assertEqual(p["selfPair"], ia == ib)
+            self.assertEqual(p["relations"], [x for x in ("六合", "三合", "三会", "六冲", "相害", "相刑")
+                                              if x in p["relations"]], "固定序")
+            self.assertEqual(p["headline"], next((x for x in HEADLINE_PRIORITY if x in p["relations"]), None))
+            if p["selfPair"]:
+                self.assertEqual((p["relations"], p["headline"]), ([], None))
+
+    def test_golden_relations(self):
+        by = {p["slug"]: p for p in _zodiac_pairs()["pairs"]}
+        for slug, (relations, headline, sanhe, sanhui, relation, generates, controls) in ZODIAC_PAIR_GOLDEN.items():
+            p = by[slug]
+            self.assertEqual(
+                (p["relations"], p["headline"], p["sanheElement"], p["sanhuiElement"],
+                 p["elementRelation"], p["generatingDirection"], p["controllingDirection"]),
+                (relations, headline, sanhe, sanhui, relation, generates, controls), slug)
+
+    def test_relation_distribution(self):
+        """66 个不同生肖组合:六合 6 / 三合 12 / 三会 12 / 六冲 6 / 相害 6 / 相刑 7 / 无特殊关系 25
+        (8 对同时有两种关系;自配对 12 对另计)。"""
+        pairs = [p for p in _zodiac_pairs()["pairs"] if not p["selfPair"]]
+        self.assertEqual(len(pairs), 66)
+        count = Counter(x for p in pairs for x in p["relations"])
+        self.assertEqual(count, Counter({"三会": 12, "三合": 12, "六合": 6, "六冲": 6, "相害": 6, "相刑": 7}))
+        self.assertEqual(sum(1 for p in pairs if not p["relations"]), 25, "无特殊关系")
+        self.assertEqual(sum(1 for p in pairs if len(p["relations"]) == 2), 8, "两种关系并存的对")
+        self.assertTrue(all(len(p["relations"]) <= 2 for p in pairs), "没有三种关系并存的对")
+        headline = Counter(p["headline"] for p in _zodiac_pairs()["pairs"])
+        self.assertEqual(headline, Counter({None: 37, "三会": 8, "三合": 12, "六合": 6, "六冲": 6,
+                                            "相害": 6, "相刑": 3}))
+
+    def test_relations_match_backend_tables(self):
+        """逐对与 backend 独立比对:六合 / 三合 / 六冲 / 相害 / 相刑 = relations_between,
+        三会 = 两支同在 SANHUI 某组(自配对不计);组五行 = SANHE_ELEMENT / SANHUI_ELEMENT。"""
+        code = ("import json,sys; sys.path.insert(0, %r); "
+                "from app.engine.branch_relations import (SANHUI, SANHUI_ELEMENT, SANHE_ELEMENT, SANHE, "
+                "relations_between, ZHI_ORDER); "
+                "from app.engine.pillars import EN2ZH; "
+                "out = []\n"
+                "for a, b in json.loads(sys.argv[1]):\n"
+                "    labels = [x for x in relations_between(a, b) if x != '本命']\n"
+                "    if a != b and any(a in g and b in g for g in SANHUI):\n"
+                "        labels.append('三会')\n"
+                "    sh = next((g for g in SANHUI if a in g and b in g), None) if a != b else None\n"
+                "    he = next((g for g in SANHE if a in g and b in g), None) if a != b else None\n"
+                "    out.append([labels, EN2ZH[SANHE_ELEMENT[he]] if he else None, "
+                "EN2ZH[SANHUI_ELEMENT[sh]] if sh else None, ZHI_ORDER[a] %% 2 == 0, ZHI_ORDER[b] %% 2 == 0])\n"
+                "print(json.dumps(out, ensure_ascii=False))") % str(exp.BACKEND)
+        pairs = _zodiac_pairs()["pairs"]
+        backend = _venv_json(code, [[p["branchA"], p["branchB"]] for p in pairs])
+        for p, (labels, sanhe, sanhui, yang_a, yang_b) in zip(pairs, backend):
+            self.assertEqual(set(p["relations"]), set(labels), p["slug"])
+            self.assertEqual((p["sanheElement"], p["sanhuiElement"]), (sanhe, sanhui), p["slug"])
+            self.assertEqual((p["polarityA"], p["polarityB"]),
+                             ("yang" if yang_a else "yin", "yang" if yang_b else "yin"), p["slug"])
+
+    def test_element_relation_matches_backend_tables(self):
+        """五行生克与 backend pillars 的 ZHI_ELEMENT / WO_SHENG / WO_KE 逐对一致。"""
+        code = ("import json,sys; sys.path.insert(0, %r); "
+                "from app.engine.pillars import ZHI_ELEMENT, EN2ZH, WO_SHENG, WO_KE; "
+                "out = []\n"
+                "for a, b in json.loads(sys.argv[1]):\n"
+                "    ea, eb = ZHI_ELEMENT[a], ZHI_ELEMENT[b]\n"
+                "    if WO_SHENG.get(ea) == eb: out.append(['相生', 'A', None])\n"
+                "    elif WO_SHENG.get(eb) == ea: out.append(['相生', 'B', None])\n"
+                "    elif WO_KE.get(ea) == eb: out.append(['相克', None, 'A'])\n"
+                "    elif WO_KE.get(eb) == ea: out.append(['相克', None, 'B'])\n"
+                "    else: out.append(['同气', None, None])\n"
+                "    out[-1] += [EN2ZH[ea], EN2ZH[eb]]\n"
+                "print(json.dumps(out, ensure_ascii=False))") % str(exp.BACKEND)
+        pairs = _zodiac_pairs()["pairs"]
+        backend = _venv_json(code, [[p["branchA"], p["branchB"]] for p in pairs])
+        for p, (relation, generates, controls, ea, eb) in zip(pairs, backend):
+            self.assertEqual((p["elementRelation"], p["generatingDirection"], p["controllingDirection"],
+                              p["elementAZh"], p["elementBZh"]),
+                             (relation, generates, controls, ea, eb), p["slug"])
+
+    def test_consistent_with_zodiac_json_friends_and_clash(self):
+        """六合 = 好朋友名单第一支、三合 = 另两支、六冲 = 需磨合;两份导出的生肖段逐字段相同。"""
+        zodiac = {a["branch"]: a for a in _zodiac()["animals"]}
+        data = _zodiac_pairs()
+        for a in data["animals"]:
+            z = zodiac[a["branch"]]
+            for key in ("slug", "en", "zh", "zhHant", "element", "elementZh", "polarity"):
+                self.assertEqual(a[key], z[key], f"{a['slug']}.{key}")
+        for p in data["pairs"]:
+            if p["selfPair"]:
+                continue
+            rel = zodiac[p["branchA"]]
+            self.assertEqual("六合" in p["relations"], rel["friends"][0] == p["branchB"], p["slug"])
+            self.assertEqual("三合" in p["relations"], p["branchB"] in rel["friends"][1:], p["slug"])
+            self.assertEqual("六冲" in p["relations"], rel["clash"] == p["branchB"], p["slug"])
+            self.assertEqual((p["elementA"], p["elementB"]), (zodiac[p["branchA"]]["element"], zodiac[p["branchB"]]["element"]))
+
+    def test_render_is_deterministic_and_trailing_newline(self):
+        first = exp.render(exp.build_zodiac_pairs())
+        second = exp.render(exp.build_zodiac_pairs())
+        self.assertEqual(first, second)
+        self.assertEqual(first, (exp.SITE / "src" / "data" / "zodiac-pairs.json").read_text(encoding="utf-8"))
+        self.assertTrue(first.endswith("\n"))
+
+
+class ZodiacPairsBuildTest(unittest.TestCase):
+    """build_zodiac_pairs 的报错路径:在真实 backend 返回值上改一处,不用默认值兜底。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.branch_pairs = [(a, b) for i, a in enumerate(BRANCHES) for b in BRANCHES[i:]]
+        cls.facts = exp.zodiac_pair_facts(cls.branch_pairs)
+        cls.terms = _terms()
+
+    def _build(self, facts=None):
+        # is None 判断而不是 or:传 {} 这类假值就是要测「空结构」,不能被真数据顶替
+        facts = self.facts if facts is None else facts
+        with mock.patch.object(exp, "zodiac_pair_facts", return_value=facts), \
+                mock.patch.object(exp, "load_terms", return_value=self.terms):
+            return exp.build_zodiac_pairs()
+
+    def _mutated(self, index: int, **changes) -> dict:
+        facts = copy.deepcopy(self.facts)
+        facts["pairs"][index].update(changes)
+        return facts
+
+    def test_unknown_relation_label_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "未知关系标签"):
+            self._build(self._mutated(1, relations=["六合", "自刑"]))
+
+    def test_self_pair_must_not_carry_relations(self):
+        with self.assertRaisesRegex(ValueError, "自配对"):
+            self._build(self._mutated(0, relations=["三会"]))
+
+    def test_group_element_must_match_label(self):
+        with self.assertRaisesRegex(ValueError, "三合 标签与 sanheElement"):
+            self._build(self._mutated(1, sanheElement="水"))       # 无三合却给了组五行
+        with self.assertRaisesRegex(ValueError, "三会 标签与 sanhuiElement"):
+            self._build(self._mutated(1, sanhuiElement=None))      # 有三会却没给
+        with self.assertRaisesRegex(ValueError, "terms.json fiveElements 的键"):
+            self._build(self._mutated(1, sanhuiElement="不存在"))
+
+    def test_relation_must_agree_with_branch_relations_export(self):
+        # 子丑是六合:去掉标签 → 与 terms.json branchRelations 的好朋友名单不一致
+        with self.assertRaisesRegex(ValueError, "branchRelations"):
+            self._build(self._mutated(1, relations=["三会"]))
+
+    def test_element_relation_shape_is_checked(self):
+        with self.assertRaisesRegex(ValueError, "五行生克 相生 与方向"):
+            self._build(self._mutated(1, elementRelation="相生"))                 # 子丑本是相克:改成相生却没给谁生谁
+        with self.assertRaisesRegex(ValueError, "五行生克 同气 与方向"):
+            self._build(self._mutated(1, elementRelation="同气"))                 # 水土不同气
+        with self.assertRaisesRegex(ValueError, "五行生克取值异常"):
+            self._build(self._mutated(1, elementRelation="相剋"))                 # 未登记的写法
+        with self.assertRaisesRegex(ValueError, "两支五行 / 阴阳"):
+            self._build(self._mutated(1, elementAZh="木"))
+
+    def test_pair_order_and_count_from_backend_are_checked(self):
+        facts = self._mutated(2, branchB="卯")  # 第 3 对应是 子寅,backend 给成 子卯
+        with self.assertRaisesRegex(ValueError, "与预期的 子/寅 不一致"):
+            self._build(facts)
+        short = copy.deepcopy(self.facts)
+        short["pairs"].pop()
+        with mock.patch.object(exp, "run_backend", return_value=short):
+            with self.assertRaisesRegex(ValueError, "配对条数异常"):
+                exp.zodiac_pair_facts(self.branch_pairs)
+        with mock.patch.object(exp, "run_backend", return_value={"animals": [], "pairs": []}):
+            with self.assertRaisesRegex(ValueError, "生肖条数异常"):
+                exp.zodiac_pair_facts(self.branch_pairs)
+        with mock.patch.object(exp, "run_backend", return_value=[("子", "丑")]):
+            with self.assertRaisesRegex(ValueError, "结构异常"):
+                exp.zodiac_pair_facts(self.branch_pairs)
+
+    def test_unknown_animal_fields_are_rejected(self):
+        facts = copy.deepcopy(self.facts)
+        facts["animals"][0]["en"] = "Rat Mouse"       # 转不出网址段
+        with self.assertRaisesRegex(ValueError, "转不出网址段"):
+            self._build(facts)
+        facts = copy.deepcopy(self.facts)
+        facts["animals"][0]["elementZh"] = "不存在"     # 不在 terms.json fiveElements
+        with self.assertRaisesRegex(ValueError, "对不上"):
+            self._build(facts)
+        facts = copy.deepcopy(self.facts)
+        facts["animals"][0]["branch"] = "X"
+        with self.assertRaisesRegex(ValueError, "未知地支"):
+            self._build(facts)
+
+    def test_backend_failure_propagates_as_value_error(self):
+        fake = subprocess.CompletedProcess(["x"], 1, stdout="", stderr="Traceback… ValueError: 未知地支: 'X'")
+        with mock.patch.object(exp, "backend_python_cmd", return_value=["/venv/bin/python"]), \
+                mock.patch.object(exp.subprocess, "run", return_value=fake):
+            with self.assertRaisesRegex(ValueError, "未知地支"):
+                exp.zodiac_pair_facts([("子", "X")])
+
+    def test_summary(self):
+        self.assertIn("zodiac-pairs", exp.SUMMARIES)
+        self.assertEqual(exp.SUMMARIES["zodiac-pairs"](_zodiac_pairs()), "78 对(12 个自配对 / 25 对无特殊关系)")
+
+
+class ZodiacPairsCheckModeTest(unittest.TestCase):
+    def test_check_fails_on_tampered_zodiac_pairs_json(self):
+        data = _zodiac_pairs()
+        data["pairs"][1]["headline"] = "三会"  # 手改标题关系
+        with tempfile.TemporaryDirectory() as td:
+            site = Path(td)
+            _copy_committed(site, "compat-pairs", "zodiac")
+            (site / "src" / "data" / "zodiac-pairs.json").write_text(exp.render(data), encoding="utf-8")
+            with mock.patch.object(exp, "SITE", site), mock.patch.object(sys, "argv", ["x", "--check"]):
+                stderr = io.StringIO()
+                with mock.patch.object(sys, "stderr", stderr):
+                    self.assertEqual(exp.main(), 1, "被手改过的 zodiac-pairs.json --check 必须非零退出")
+            self.assertIn("zodiac-pairs.json 与重算结果不一致", stderr.getvalue())
+            self.assertNotIn("zodiac.json", stderr.getvalue())
+            self.assertNotIn("compat-pairs.json", stderr.getvalue())
+
+    def test_check_fails_when_zodiac_pairs_json_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            site = Path(td)
+            _copy_committed(site, "compat-pairs", "zodiac")
+            with mock.patch.object(exp, "SITE", site), mock.patch.object(sys, "argv", ["x", "--check"]):
+                stderr = io.StringIO()
+                with mock.patch.object(sys, "stderr", stderr):
+                    self.assertEqual(exp.main(), 1)
+            self.assertIn("zodiac-pairs.json 不存在", stderr.getvalue())
+            self.assertNotIn("zodiac.json 不存在", stderr.getvalue())
 
 
 if __name__ == "__main__":

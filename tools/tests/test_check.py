@@ -38,8 +38,10 @@ class SelectCheckTest(unittest.TestCase):
 
         # TASK-37.1:compat-pairs.json 的任一输入改了都要重算比对(--check 挂进统一入口);
         # TASK-46.1:项名改通用的 site-programmatic-data,输入加上 zodiac.json 的三类
-        # (pillars.py 生肖名表 / branch_relations.py 两支关系 / terms.json)
+        # (pillars.py 生肖名表 / branch_relations.py 两支关系 / terms.json);
+        # TASK-47:zodiac-pairs.json 同一脚本同一项,输入同上三类
         for changed in ("site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
+                        "site/src/data/zodiac-pairs.json",
                         "tools/export_site_programmatic.py",
                         "backend/app/engine/compatibility.py", "backend/app/engine/pillars.py",
                         "backend/app/engine/branch_relations.py",

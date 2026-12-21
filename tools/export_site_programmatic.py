@@ -5,6 +5,7 @@ S11 规定一个脚本名,按「类」分文件输出,输出与 --check 流程�
 现有的类(CATEGORIES,键 = site/src/data/{键}.json):
 - compat-pairs(TASK-37,合盘配对 55 对)
 - zodiac(TASK-46.1,2026-12-21:12 生肖 + 1924–2043 生肖年份表 + 2026 / 2027 年份页数据)
+- zodiac-pairs(TASK-47,2026-12-21:生肖配对 78 对 = 66 个不同生肖组合 + 12 个自配对)
 以后加别的类(日柱等)在 CATEGORIES 里登记一项,main() 逐类写 / 比对。
 
 单一事实源(不在本脚本里复制算法 / 表):
@@ -23,6 +24,11 @@ S11 规定一个脚本名,按「类」分文件输出,输出与 --check 流程�
   与 EightChar.getYearNaYin 同一张)、ZHI_HIDE_GAN(藏干,与 EightChar.getYearHideGan
   同一张)、EightChar.MONTH_ZHI(月序,寅 = 1);好朋友 / 需磨合直接读 terms.json 的
   branchRelations(不重算)。
+- 生肖配对(zodiac-pairs 类,TASK-47):backend venv 里调 app.engine.branch_relations.
+  relations_between(六合 / 三合 / 六冲 / 相害 / 相刑,与年份页同一函数)+ SANHUI /
+  SANHUI_ELEMENT / SANHE_ELEMENT 三张表(三会与组五行),两支五行 / 阴阳与五行生克
+  同 pillars.ZHI_ELEMENT / EN2ZH / WO_SHENG / WO_KE;不新增关系种类。标题用哪一种关系
+  沿用引擎 analyze_natal_branch_relations 的单标签优先序(六合 → 六冲 → 相害 → 相刑)。
 
 查表失败 / 未知天干地支 / 结构异常 / lunar_python 返回不符预期 → 抛 ValueError(exit 2),
 不用默认值兜底。
@@ -30,7 +36,7 @@ S11 规定一个脚本名,按「类」分文件输出,输出与 --check 流程�
 输出进 git(构建机 / Astro 无需 Python);确定性:同输入 → 同字节。
 
 用法(仓库根):
-  python3 tools/export_site_programmatic.py            # 写 site/src/data/{compat-pairs,zodiac}.json
+  python3 tools/export_site_programmatic.py            # 写 site/src/data/{compat-pairs,zodiac,zodiac-pairs}.json
   python3 tools/export_site_programmatic.py --check    # 逐类重算后与文件比对,有差异非零退出
 退出码:0 成功;1 --check 有差异;2 脚本错误。
 """
@@ -59,12 +65,16 @@ from backend_python import backend_python_cmd  # noqa: E402
 CATEGORIES: dict[str, str] = {
     "compat-pairs": "build_compat_pairs",
     "zodiac": "build_zodiac",
+    "zodiac-pairs": "build_zodiac_pairs",
 }
 
 # 写入时「已写入 …:{摘要}」用的产出规模(--check 不用);每个类都要有,缺了 main() 报错
 SUMMARIES: dict[str, Callable[[dict], str]] = {
     "compat-pairs": lambda d: f"{len(d['pairs'])} 对",
     "zodiac": lambda d: f"{len(d['animals'])} 生肖 / {len(d['years'])} 年 / {len(d['yearPages'])} 个年份页",
+    "zodiac-pairs": lambda d: (
+        f"{len(d['pairs'])} 对({sum(1 for p in d['pairs'] if p['selfPair'])} 个自配对 / "
+        f"{sum(1 for p in d['pairs'] if not p['selfPair'] and not p['relations'])} 对无特殊关系)"),
 }
 
 # 天干五合(甲己 / 乙庚 / 丙辛 / 丁壬 / 戊癸)。backend 没有这张表;site 的
@@ -618,6 +628,264 @@ def build_zodiac() -> dict:
         "animals": animals,
         "years": _zodiac_years(facts["years"], by_branch, nayin_terms),
         "yearPages": _zodiac_year_pages(facts["yearPages"], by_branch, nayin_terms),
+    }
+
+
+# ---------- zodiac-pairs(TASK-47):生肖配对 78 对 = 66 个不同生肖组合 + 12 个自配对 ----------
+
+# 两支关系标签的输出序(先「相合」后「相摩擦」;一种都没有 = 空列表)。六合 / 三合 / 六冲 /
+# 相害 / 相刑 取自 backend relations_between(与 zodiac.json 年份页同一函数);三会读 SANHUI
+# 表,组五行读 SANHUI_ELEMENT / SANHE_ELEMENT(46.1 的 relations_between 未收三会,年份页用不到)
+ZODIAC_PAIR_RELATION_ORDER: tuple[str, ...] = ("六合", "三合", "三会", "六冲", "相害", "相刑")
+# 标题与开头用哪一种关系:引擎 analyze_natal_branch_relations 对「柱两两单标签」的既有优先序
+# (六合 → 六冲 → 相害 → 相刑);四者都没有时依次退到 三合 → 三会;一种都没有 → None(页面写
+# 「无特殊关系」);自配对恒 None(页面写「同生肖」)
+ZODIAC_PAIR_HEADLINE_ORDER: tuple[str, ...] = ("六合", "六冲", "相害", "相刑", "三合", "三会")
+ELEMENT_RELATIONS: tuple[str, ...] = ("同气", "相生", "相克")
+
+# backend venv 里执行的多行源码(入参全走 argv:[1] = backend 路径,[2] = [[支A, 支B], …])。
+# 只查表、不复制算法:两支关系调 relations_between,三会 / 组五行查 SANHUI / SANHE 表,五行生克
+# 查 WO_SHENG / WO_KE(与 BACKEND_FACTS_CODE 同一判定)。自配对时 relations_between 记「本命」
+# (本命年口径),这里不采用:同支不算三会,关系留空、由本脚本标 selfPair。任何不符预期(未知
+# 地支 / 三合标签与 SANHE 表对不上 / 组缺五行)在子进程里抛异常,run_backend 转成 ValueError。
+ZODIAC_PAIR_FACTS_CODE = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from app.engine.pillars import (ZODIAC_NAME, ZODIAC_NAME_ZH, ZODIAC_NAME_ZH_HANT,
+                                ZHI_ELEMENT, EN2ZH, WO_SHENG, WO_KE)
+from app.engine.branch_relations import (ZHI_ORDER, SANHE, SANHE_ELEMENT, SANHUI, SANHUI_ELEMENT,
+                                         relations_between)
+
+animals = []
+for i, zhi in enumerate(ZHI_ORDER):
+    el = ZHI_ELEMENT[zhi]
+    animals.append({"branch": zhi, "en": ZODIAC_NAME[zhi], "zh": ZODIAC_NAME_ZH[zhi],
+                    "zhHant": ZODIAC_NAME_ZH_HANT[zhi], "element": el, "elementZh": EN2ZH[el],
+                    "polarity": "yang" if i % 2 == 0 else "yin"})
+by_branch = {a["branch"]: a for a in animals}
+
+pairs = []
+for a, b in json.loads(sys.argv[2]):
+    for zhi in (a, b):
+        if zhi not in ZHI_ORDER:
+            raise ValueError(f"未知地支: {zhi!r}")
+    if a == b:
+        labels, sanhe_el, sanhui_el = [], None, None
+    else:
+        labels = [x for x in relations_between(a, b) if x != "本命"]
+        sanhe = next((g for g in SANHE if a in g and b in g), None)
+        if ("三合" in labels) != (sanhe is not None):
+            raise ValueError(f"{a}/{b}: relations_between 的三合标签与 SANHE 表对不上: {labels}")
+        sanhui = next((g for g in SANHUI if a in g and b in g), None)
+        if sanhui is not None:
+            labels.append("三会")
+        sanhe_el = EN2ZH[SANHE_ELEMENT[sanhe]] if sanhe else None
+        sanhui_el = EN2ZH[SANHUI_ELEMENT[sanhui]] if sanhui else None
+    ea, eb = ZHI_ELEMENT[a], ZHI_ELEMENT[b]
+    if WO_SHENG.get(ea) == eb:
+        relation, generates, controls = "相生", "A", None
+    elif WO_SHENG.get(eb) == ea:
+        relation, generates, controls = "相生", "B", None
+    elif WO_KE.get(ea) == eb:
+        relation, generates, controls = "相克", None, "A"
+    elif WO_KE.get(eb) == ea:
+        relation, generates, controls = "相克", None, "B"
+    else:
+        relation, generates, controls = "同气", None, None
+    pairs.append({
+        "branchA": a, "branchB": b, "relations": labels,
+        "sanheElement": sanhe_el, "sanhuiElement": sanhui_el,
+        "elementAZh": by_branch[a]["elementZh"], "elementBZh": by_branch[b]["elementZh"],
+        "polarityA": by_branch[a]["polarity"], "polarityB": by_branch[b]["polarity"],
+        "elementRelation": relation, "generatingDirection": generates, "controllingDirection": controls,
+    })
+print(json.dumps({"animals": animals, "pairs": pairs}, ensure_ascii=False))
+"""
+
+
+def zodiac_pair_facts(branch_pairs: list[tuple[str, str]]) -> dict:
+    """经 backend venv 取生肖配对事实:12 条生肖(网址段用)+ 每对的关系 / 组五行 / 五行生克。"""
+    facts = run_backend(ZODIAC_PAIR_FACTS_CODE, str(BACKEND), json.dumps(branch_pairs, ensure_ascii=False))
+    if not isinstance(facts, dict) or set(facts) != {"animals", "pairs"}:
+        got = sorted(facts) if isinstance(facts, dict) else type(facts).__name__
+        raise ValueError(f"backend 生肖配对数据结构异常(应恰含 animals / pairs):{got}")
+    if not isinstance(facts["animals"], list) or len(facts["animals"]) != len(BRANCHES):
+        raise ValueError(f"backend 生肖条数异常:animals {len(facts['animals'])}(应 12)")
+    if not isinstance(facts["pairs"], list) or len(facts["pairs"]) != len(branch_pairs):
+        raise ValueError(f"backend 配对条数异常:pairs {len(facts['pairs'])}(应 {len(branch_pairs)})")
+    return facts
+
+
+def zodiac_pair_slugs(animals: list[dict]) -> list[tuple[str, str, str]]:
+    """78 对 (slug, 支A, 支B):地支顺序子→亥 a ≤ b(含 12 个自配对)。animals 须已是子→亥序。"""
+    if [a["branch"] for a in animals] != list(BRANCHES):
+        raise ValueError(f"animals 不是子→亥 12 支各一条:{[a['branch'] for a in animals]}")
+    return [
+        (f"{animals[i]['slug']}-and-{animals[j]['slug']}", animals[i]["branch"], animals[j]["branch"])
+        for i in range(len(animals)) for j in range(i, len(animals))
+    ]
+
+
+def _zodiac_pair_animals(facts_animals: list[dict], five_elements: dict) -> list[dict]:
+    """animals 段:子→亥 12 条,只留配对页要用的字段(网址段 / 三语名 / 五行 / 阴阳)。
+
+    逐字段校验:未知地支、网址段转不出 / 重复、五行与 terms.json fiveElements 对不上、阴阳取值。
+    """
+    animals: list[dict] = []
+    seen: set[str] = set()
+    for a in facts_animals:
+        branch = _require_branch(a.get("branch"), "zodiac-pairs animals")
+        slug = str(a.get("en", "")).lower()
+        if not ANIMAL_SLUG_RE.fullmatch(slug):
+            raise ValueError(f"{branch}: 生肖英文名 {a.get('en')!r} 转不出网址段")
+        if slug in seen:
+            raise ValueError(f"生肖网址段重复:{slug}")
+        seen.add(slug)
+        if a.get("polarity") not in ("yang", "yin"):
+            raise ValueError(f"{branch}: 阴阳取值异常:{a.get('polarity')!r}")
+        element_row = five_elements.get(a.get("elementZh"))
+        if (a.get("element") not in ELEMENTS
+                or not isinstance(element_row, dict)
+                or str(element_row.get("en", "")).lower() != a["element"]):
+            raise ValueError(
+                f"{branch}: ZHI_ELEMENT {a.get('element')!r} 与 EN2ZH→terms.json fiveElements "
+                f"{a.get('elementZh')!r} 对不上")
+        for key in ("zh", "zhHant"):
+            if not isinstance(a.get(key), str) or not a[key]:
+                raise ValueError(f"{branch}: 字段 {key} 缺失或为空:{a.get(key)!r}")
+        animals.append({
+            "slug": slug, "en": a["en"], "zh": a["zh"], "zhHant": a["zhHant"], "branch": branch,
+            "element": a["element"], "elementZh": a["elementZh"], "polarity": a["polarity"],
+        })
+    if [x["branch"] for x in animals] != list(BRANCHES):
+        raise ValueError(f"animals 不是子→亥 12 支各一条:{[x['branch'] for x in animals]}")
+    return animals
+
+
+def _zodiac_pairs(facts_pairs: list[dict], animals: list[dict], branch_relations: dict,
+                  five_elements: dict) -> list[dict]:
+    """pairs 段:78 对(子→亥 a ≤ b),每对自带校验。
+
+    校验:与 zodiac_pair_slugs 同序同支;标签须在 ZODIAC_PAIR_RELATION_ORDER 内,输出按该序重排;
+    三合 / 三会 标签 ⇔ 组五行给了(且是 terms.json fiveElements 的键);六合 / 三合 / 六冲 须与
+    terms.json branchRelations 的好朋友 / 需磨合一致(两份导出读同一张表,分叉即报);五行生克的
+    关系与方向自洽;headline 按优先序取;自配对 = 同支 ⇔ 无关系 ⇔ headline 为空。
+    """
+    by_branch = {a["branch"]: a for a in animals}
+    expected = zodiac_pair_slugs(animals)
+    pairs: list[dict] = []
+    for (slug, a, b), fact in zip(expected, facts_pairs):
+        if not isinstance(fact, dict) or fact.get("branchA") != a or fact.get("branchB") != b:
+            raise ValueError(
+                f"backend 返回的第 {len(pairs) + 1} 对 {fact.get('branchA') if isinstance(fact, dict) else fact!r}"
+                f"/{fact.get('branchB') if isinstance(fact, dict) else ''} 与预期的 {a}/{b} 不一致(顺序或条数变了?)")
+        labels_in = fact.get("relations")
+        if not isinstance(labels_in, list):
+            raise ValueError(f"{slug}: relations 应是列表(实得 {labels_in!r})")
+        unknown = [x for x in labels_in if x not in ZODIAC_PAIR_RELATION_ORDER]
+        if unknown:
+            raise ValueError(f"{slug}: backend 返回未知关系标签 {unknown}")
+        labels = [x for x in ZODIAC_PAIR_RELATION_ORDER if x in labels_in]
+        self_pair = a == b
+        if self_pair and labels:
+            raise ValueError(f"{slug}: 自配对不应带关系标签(实得 {labels})")
+        for label, key in (("三合", "sanheElement"), ("三会", "sanhuiElement")):
+            group_el = fact.get(key)
+            if (label in labels) != (group_el is not None) or (group_el is not None and group_el not in five_elements):
+                raise ValueError(f"{slug}: {label} 标签与 {key}={group_el!r} 对不上(须有标签即有组五行,且是 terms.json fiveElements 的键)")
+        animal_a, animal_b = by_branch[a], by_branch[b]
+        if not self_pair:
+            rel = branch_relations[a]
+            if (("六合" in labels) != (rel["friends"][0] == b)
+                    or ("三合" in labels) != (b in rel["friends"][1:])
+                    or ("六冲" in labels) != (rel["clash"] == b)):
+                raise ValueError(
+                    f"{slug}: 六合 / 三合 / 六冲 标签 {labels} 与 terms.json branchRelations[{a}]"
+                    f"(好朋友 {rel['friends']} / 需磨合 {rel['clash']})不一致——两份导出分叉")
+        if (fact.get("elementAZh"), fact.get("polarityA")) != (animal_a["elementZh"], animal_a["polarity"]) \
+                or (fact.get("elementBZh"), fact.get("polarityB")) != (animal_b["elementZh"], animal_b["polarity"]):
+            raise ValueError(f"{slug}: 两支五行 / 阴阳与 animals 段对不上:{fact}")
+        relation = fact.get("elementRelation")
+        generates, controls = fact.get("generatingDirection"), fact.get("controllingDirection")
+        if relation not in ELEMENT_RELATIONS or generates not in ("A", "B", None) \
+                or controls not in ("A", "B", None):
+            raise ValueError(f"{slug}: 五行生克取值异常:{relation!r} / {generates!r} / {controls!r}")
+        same_element = animal_a["element"] == animal_b["element"]
+        consistent = {
+            "同气": same_element and generates is None and controls is None,
+            "相生": not same_element and generates is not None and controls is None,
+            "相克": not same_element and generates is None and controls is not None,
+        }[relation]
+        if not consistent:
+            raise ValueError(f"{slug}: 五行生克 {relation} 与方向 / 两支五行不自洽:{fact}")
+        pairs.append({
+            "slug": slug,
+            "animalA": animal_a["slug"],
+            "animalB": animal_b["slug"],
+            "branchA": a,
+            "branchB": b,
+            "selfPair": self_pair,
+            "relations": labels,
+            "headline": next((x for x in ZODIAC_PAIR_HEADLINE_ORDER if x in labels), None),
+            "sanheElement": fact.get("sanheElement"),
+            "sanhuiElement": fact.get("sanhuiElement"),
+            "elementA": animal_a["element"],
+            "elementB": animal_b["element"],
+            "elementAZh": animal_a["elementZh"],
+            "elementBZh": animal_b["elementZh"],
+            "polarityA": animal_a["polarity"],
+            "polarityB": animal_b["polarity"],
+            "elementRelation": relation,
+            "generatingDirection": generates,
+            "controllingDirection": controls,
+        })
+    return pairs
+
+
+# zodiac-pairs.json 的 _meta(来源 / 排序 / 口径 / 字段说明,纯静态文案):页面与内容集作者看这里
+ZODIAC_PAIRS_META: dict = {
+    "source": "backend app.engine.branch_relations.relations_between(六合 / 三合 / 六冲 / 相害 / 相刑)"
+              " + SANHUI / SANHUI_ELEMENT / SANHE_ELEMENT(三会与组五行)+ app.engine.pillars"
+              "(ZODIAC_NAME 三表 / ZHI_ELEMENT / EN2ZH / WO_SHENG / WO_KE;venv subprocess);"
+              "好朋友 / 需磨合自 terms.json branchRelations 交叉核对(不重算)",
+    "generator": "tools/export_site_programmatic.py",
+    "order": "pairs 按地支顺序子→亥 a ≤ b(78 对 = 66 个不同生肖组合 + 12 个自配对;animals 子→亥);勿手改,重跑生成器",
+    "conventions": {
+        "relations": "两支之间的全部关系标签,固定序 六合 → 三合 → 三会 → 六冲 → 相害 → 相刑,可为空数组;"
+                     "一种都没有 = 无特殊关系(照实写,不补白);自配对恒为空",
+        "selfPair": "自配对(同生肖;a === b):relations 为空、headline 为 null,页面按「同生肖」写;"
+                    "同支不算三会,也不记本命(本命年是年支与年支的概念,不是两个人之间的关系)",
+        "headline": "标题与开头用哪一种关系:引擎 analyze_natal_branch_relations 对柱两两单标签的既有优先序 "
+                    "六合 → 六冲 → 相害 → 相刑;四者都没有时依次退到 三合 → 三会;一种都没有为 null"
+                    "(页面写「无特殊关系」)。其余关系在正文里交代,不藏",
+        "sanheElement / sanhuiElement": "三合局 / 三会方的组五行(terms.json fiveElements 的键;申子辰水 / 寅午戌火 / "
+                                        "巳酉丑金 / 亥卯未木;亥子丑水 / 寅卯辰木 / 巳午未火 / 申酉戌金),"
+                                        "无该关系为 null",
+        "elementRelation": "两支地支五行的关系:同气 / 相生 / 相克(与 compat-pairs.json 的 dayMasterRelation 同一判定口径);"
+                           "generatingDirection / controllingDirection = 相生 / 相克时谁生谁 / 谁克谁:A / B;否则 null",
+        "polarityA / polarityB": "地支阴阳:地支序号(子 = 0)偶数 yang、奇数 yin(与 zodiac.json animals[].polarity 同口径)",
+        "pairRelationVsFriends": "六合 = 好朋友名单的第一支、三合 = 好朋友名单的另两支、六冲 = 需磨合(与 App 生肖屏同一张表);"
+                                 "相害 / 相刑 / 三会只在配对页讲,App 生肖屏不显示",
+    },
+    "fields": {
+        "pairs[].slug": "配对页网址段 /{lang}/zodiac/compatibility/{slug}({a}-and-{b},a 按地支顺序在前)",
+        "pairs[].animalA / animalB": "两个生肖的网址段(/{lang}/zodiac/{slug})",
+        "pairs[].branchA / branchB": "两地支(译名与内链走 terms.json groups.earthlyBranches)",
+        "animals[].slug / en / zh / zhHant": "生肖网址段 / 英文名 / 简体名 / 繁体名(= zodiac.json animals 同一字段)",
+        "animals[].element / elementZh / polarity": "地支五行(英文 key 与 terms.json fiveElements 键)与阴阳",
+    },
+}
+
+
+def build_zodiac_pairs() -> dict:
+    """zodiac-pairs 类:backend 事实 → animals / pairs 两段(各段自带校验)。"""
+    relations, _nayin, five_elements, _stems = _zodiac_term_groups(load_terms())
+    facts = zodiac_pair_facts([(a, b) for i, a in enumerate(BRANCHES) for b in BRANCHES[i:]])
+    animals = _zodiac_pair_animals(facts["animals"], five_elements)
+    return {
+        "_meta": ZODIAC_PAIRS_META,
+        "animals": animals,
+        "pairs": _zodiac_pairs(facts["pairs"], animals, relations, five_elements),
     }
 
 
