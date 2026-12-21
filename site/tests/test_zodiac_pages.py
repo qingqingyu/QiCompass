@@ -7,6 +7,10 @@
 #     case U-C:zh-hant 页独有汉字 < 500 → FAIL,报「个汉字」
 #   年份页事实对照(TASK-46.4,规则 4c:yearPillar / startsAt / endsAt / slug 与 zodiac.json 一致):
 #     case Y-A:照 zodiac.json 填 → PASS;case Y-B:改一个字段 / 缺字段 / 年份不在 yearPages / slug 不对 → FAIL 点名
+#   路由口径(TASK-46.3):checker 的 content_route() 与 site/src/data/reachability.mjs 的 contentRoute()
+#     对每个内容文件推出的路由必须一致(overview / zodiac-year 两个特例两处不得分叉;此前只有注释
+#     没有锁,S07 批次五总览页漏特例就是这类分叉)——case R:临时打开 zodiac 区块(finally 还原),
+#     预览模式下让 reachability 吐出全部内容路由(分区全开,免得被开关过滤),逐文件比对
 #   地支链接口径(TASK-46.2,规则 11:全站源码与构建产物没有 /{lang}/zodiac/{拼音} 链接):
 #     case P1:源码目录里 Markdown 链接写拼音 /en/zodiac/yin → FAIL,报文件:行号与网址
 #     case P2:dist 产物里 <a href="/zh-hant/zodiac/hai"> → FAIL;同目录的动物名网址、
@@ -195,12 +199,53 @@ def main() -> int:
         if code != 1 or not all(f in out for f in ("yearPillar=None", "startsAt=None", "endsAt=None")):
             failures.append(f"case Y-B(缺三个字段)应 FAIL 并点名三个字段:exit={code}\n{out}")
 
+    # ---- case R:content_route()(Python)↔ contentRoute()(mjs)逐文件一致 ----
+    import os
+    SITE = REPO / "site"
+    LAUNCH_JSON = SITE / "src" / "data" / "launch.json"
+    original = LAUNCH_JSON.read_text(encoding="utf-8")
+    try:
+        data = json.loads(original)
+        # 全部分区临时打开:这里比的是 contentRoute 的推导,不该被分区开关过滤掉(guides / five-elements 关着)
+        for sec in data["sections"].values():
+            sec["enabled"] = True
+        LAUNCH_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e",
+             f"import({json.dumps(str(SITE / 'src' / 'data' / 'reachability.mjs'))})"
+             ".then((m) => console.log(JSON.stringify([...m.knownReachableRoutes()])))"],
+            cwd=str(SITE), capture_output=True, text=True, timeout=120,
+            env={**os.environ, "SITE_PREVIEW_DRAFTS": "1"},
+        )
+        if proc.returncode != 0:
+            failures.append(f"case R reachability.mjs 在 node 里跑不起来:exit={proc.returncode}\n{proc.stderr[-400:]}")
+        else:
+            routes = set(json.loads(proc.stdout))
+            content = SITE / "src" / "content"
+            missing = []
+            checked = 0
+            for path in sorted(content.rglob("*.md")):
+                parts = path.relative_to(content).parts
+                if len(parts) != 3:
+                    continue
+                checked += 1
+                route = checker.content_route(parts[0], parts[1], parts[2][:-3])
+                if route not in routes:
+                    missing.append(f"{'/'.join(parts)} → {route}")
+            expected_specials = ["/en/zodiac", "/zh-hant/zodiac", "/en/zodiac/year-of-the-horse-2026", "/zh-hant/zodiac/year-of-the-goat-2027"]
+            special_missing = [r for r in expected_specials if r not in routes]
+            if missing or special_missing or checked < 180:
+                failures.append(f"case R 两侧路由口径分叉(比对 {checked} 个文件):checker 推得出、reachability 不认的 {missing};"
+                                f"特例路由缺失 {special_missing}")
+    finally:
+        LAUNCH_JSON.write_text(original, encoding="utf-8")
+
     if failures:
         print("FAIL: test_zodiac_pages")
         for f in failures:
             print(" -", f)
         return 1
-    print("test_zodiac_pages: 12 用例全过(地支链接口径 P1–P3 + 拼音表取自 terms.json + 生肖页独有正文 U-A–C + 年份页事实对照 Y-A/B)")
+    print("test_zodiac_pages: 13 用例全过(地支链接口径 P1–P3 + 拼音表取自 terms.json + 生肖页独有正文 U-A–C + 年份页事实对照 Y-A/B + 路由口径两侧一致 R)")
     return 0
 
 
