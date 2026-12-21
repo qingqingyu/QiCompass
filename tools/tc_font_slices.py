@@ -70,7 +70,9 @@ TC_FAMILY = "QiSongti Web TC"
 # 解析到 TC 字体的自定义属性;--f-zh 在 en 页面解析到简体腿,但本模块只分析繁中页
 TC_FONT_VARS = ("--f-zh", "--f-zh-tc")
 TC_SLICE_PREFIX = "knowfate-tc-"
-TC_SLICE_RE = re.compile(r"^knowfate-tc-(\d+)\.woff2$")
+# 片序号不带前导零:knowfate-tc-007 与 knowfate-tc-7 是两个文件名却会解析成同一个序号
+# (检查器按序号建字典,后到的片静默遮盖先到的),干脆不认
+TC_SLICE_RE = re.compile(r"^knowfate-tc-(0|[1-9]\d*)\.woff2$")
 
 
 def tc_slice_name(index: int) -> str:
@@ -80,9 +82,16 @@ def tc_slice_name(index: int) -> str:
 
 
 def tc_slice_index(filename: str) -> int | None:
-    """繁体片文件名 → 片序号;不是繁体片返回 None。"""
+    """繁体片文件名 → 片序号;不是(合法命名的)繁体片返回 None——含 knowfate-tc-007.woff2 这种
+    带前导零的(调用方用 is_tc_slice_filename 另行把「像片名却不合法」的点出来)。"""
     m = TC_SLICE_RE.match(filename)
     return int(m.group(1)) if m else None
+
+
+def is_tc_slice_filename(filename: str) -> bool:
+    """文件名长得像繁体片(knowfate-tc-*.woff2)。与 tc_slice_index 配合:像片名却解析不出序号
+    = 命名不合法,构建器与检查器都要点名,不能当成普通字体放过。"""
+    return filename.startswith(TC_SLICE_PREFIX) and filename.endswith(".woff2")
 
 
 # ---------------------------------------------------------------- unicode-range
@@ -91,9 +100,9 @@ def tc_slice_index(filename: str) -> int | None:
 def format_unicode_range(codepoints) -> str:
     """码位集合 → CSS unicode-range 值(连续码位合并成 U+A-B,升序,逗号分隔)。
 
-    码位先排序:输入是集合也不能随迭代序漂移(CSS 文本要 byte-identical)。
+    码位先去重排序:输入是集合也不能随迭代序漂移(CSS 文本要 byte-identical)。
     空集合是调用方的错(每片至少一个码位),抛 ValueError。"""
-    cps = sorted(codepoints)
+    cps = sorted(set(codepoints))
     if not cps:
         raise ValueError("unicode-range 不能为空(每片至少一个码位)")
     if cps[0] < 0 or cps[-1] > 0x10FFFF:
@@ -736,7 +745,9 @@ def page_css_sources(html_text: str, dist: Path, page_rel: str) -> list[tuple[st
             raise RuntimeError(
                 f"页面 {page_rel} 的样式表地址不是站内根绝对路径:{href.group(1)!r}"
                 f"(本构建 Astro 一律输出 /_astro/*.css;出现相对路径说明构建配置变了,本模块不会解析)")
-        css_path = dist / href.group(1).lstrip("/")
+        css_path = (dist / href.group(1).lstrip("/")).resolve()
+        if not css_path.is_relative_to(dist.resolve()):
+            raise RuntimeError(f"页面 {page_rel} 的样式表地址逃出 dist 目录:{href.group(1)!r}")
         if not css_path.is_file():
             raise RuntimeError(
                 f"页面 {page_rel} 引用的样式表不存在:{href.group(1)}(dist 与引用不一致)")

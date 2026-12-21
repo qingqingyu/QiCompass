@@ -136,6 +136,7 @@ def main() -> int:
         print(f"FAIL: coverage.json 没有第 0 片({args.fonts})")
         return 1
     slice0 = slices[0]
+    all_tc = set().union(*slices.values())  # 只看落在 TC 字体码位里的字符(拉丁 / 数字由系统字体渲染)
     pages = [p for p in [dist / "zh-hant.html", *sorted((dist / "zh-hant").rglob("*.html"))] if p.is_file()]
     if not pages:
         print(f"FAIL: {dist} 下没有繁中页(先 cd site && npm run build)")
@@ -160,7 +161,7 @@ def main() -> int:
                     page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
                     page.wait_for_timeout(250)
                     cdp = ctx.new_cdp_session(page)
-                    rendered = {ch for ch in tc_rendered_chars(page, cdp) if ord(ch) in set().union(*slices.values())}
+                    rendered = {ch for ch in tc_rendered_chars(page, cdp) if ord(ch) in all_tc}
                     missing = sorted(ch for ch in rendered if ord(ch) not in slice0)
                     if missing:
                         problems.append(f"[{label}] {rel}: 实际用 TC 渲染但不在第 0 片的字 {''.join(missing)}"

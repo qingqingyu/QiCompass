@@ -79,6 +79,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tc_font_slices import (  # noqa: E402  纯标准库;check_site_glyphs.py 消费同一模块
     TC_FAMILY,
     format_unicode_range,
+    is_tc_slice_filename,
     partition_tc,
     parse_unicode_range,
     tc_rendered_chars,
@@ -742,8 +743,13 @@ def check_tc_slices(hard_tc: set[str], expected_slice0: set[int] | None) -> list
     """繁体腿按片核对:片序号连续 0…N-1;每片 nameID 1/2 对;片间码位不相交;并集覆盖
     硬性字符;第 0 片 ⊇ 当前 dist 推出的实际渲染面(页面 / 样式变了而字体没重建 → FAIL)。"""
     problems: list[str] = []
+    found = sorted(FONTS_OUT.glob("knowfate-tc-*.woff2"))
+    misnamed = [p.name for p in found if is_tc_slice_filename(p.name) and tc_slice_index(p.name) is None]
+    if misnamed:
+        return [f"TC: 片文件名不合法(须为 knowfate-tc-<不带前导零的序号>.woff2):{misnamed}"
+                f"(跑构建模式会按当前分片重建并清掉不在分片里的文件)"]
     # 按片序号排序(不是字典序:knowfate-tc-10 会排在 knowfate-tc-2 前面,"更小编号的片"就不对了)
-    slices = sorted(FONTS_OUT.glob("knowfate-tc-*.woff2"), key=lambda p: tc_slice_index(p.name))
+    slices = sorted(found, key=lambda p: tc_slice_index(p.name))
     indices = sorted(tc_slice_index(p.name) for p in slices)
     if not slices:
         return ["TC(knowfate-tc-*): 没有任何繁体片产物(先跑构建模式)"]

@@ -88,6 +88,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tc_font_slices import (  # noqa: E402
     css_declarations,
     is_tc_font_value,
+    is_tc_slice_filename,
     parse_unicode_range,
     tc_slice_index,
     tc_slice_name,
@@ -232,7 +233,12 @@ def main() -> int:
 
     # ---- 8a 繁体分片·清单侧:片序号连续 / unicodeRange 与码位一致 / 片间不相交 / dist 拷贝同步 ----
     tc_entries: dict[int, str] = {}  # 片序号 → 文件名
-    for name in codepoints:
+    for name in sorted(codepoints):
+        if is_tc_slice_filename(name) and tc_slice_index(name) is None:
+            # 像片名却解析不出序号(knowfate-tc-007.woff2):不能当普通字体放过——按序号建字典时它会
+            # 静默遮盖同序号的合法片
+            errors.append(f"coverage.json:{name} 片文件名不合法(须为 knowfate-tc-<不带前导零的序号>.woff2)")
+            continue
         index = tc_slice_index(name)
         if index is not None:
             tc_entries[index] = name

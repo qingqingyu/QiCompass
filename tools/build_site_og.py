@@ -93,6 +93,9 @@ OG_PAGES: dict[str, dict] = {
     },
 }
 OG_LANGS = ("en", "zh-hant")
+# kicker(品牌词 ◆ 类型词,同站内 .kicker .dot 形制)的 zh-hant 文案:图上渲染与「本图用字」
+# 的码位集合都从这一处取
+OG_KICKER_ZH = ("觀命", "子平八字")
 
 SEAL = {"en": "观", "zh-hant": "觀"}
 
@@ -163,7 +166,8 @@ def render_html(type_: str, lang: str) -> str:
     )
     # kicker:品牌词 ◆(朱红菱形点)类型词,同站内 .kicker .dot 形制
     kicker_html = (
-        f'觀命<span class="dot"></span>子平八字' if zh else 'KNOWFATE<span class="dot"></span>CHINESE ASTROLOGY'
+        f'{OG_KICKER_ZH[0]}<span class="dot"></span>{OG_KICKER_ZH[1]}' if zh
+        else 'KNOWFATE<span class="dot"></span>CHINESE ASTROLOGY'
     )
     fonts = {
         "nr": font_b64(FONTS / "newsreader-400.woff2"),
@@ -172,7 +176,7 @@ def render_html(type_: str, lang: str) -> str:
     if zh:
         # 繁体按片取:本图全部用字(glyph / 印文 / 标题 / 副题 / kicker)落在哪些片就内联哪些片,
         # 各带自己的 unicode-range(多条同 family 的 @font-face 靠 range 分工)
-        image_codepoints = {ord(ch) for ch in glyph + SEAL[lang] + copy["title"] + copy["sub"] + "觀命子平八字"
+        image_codepoints = {ord(ch) for ch in glyph + SEAL[lang] + copy["title"] + copy["sub"] + "".join(OG_KICKER_ZH)
                             if is_cjk(ch)}
         zh_faces = "\n  ".join(
             f"@font-face {{ font-family:'QiSongti'; src:url(data:font/woff2;base64,{font_b64(FONTS / e['file'])})"

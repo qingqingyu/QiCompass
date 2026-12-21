@@ -43,6 +43,10 @@ class UnicodeRangeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             tcs.format_unicode_range({-1})
 
+    def test_format_dedupes(self):
+        # 传入带重复的序列也不能产出重复段(CSS 里重复的 range 段虽不致命,但文本要与集合语义一致)
+        self.assertEqual(tcs.format_unicode_range([0x4E00, 0x4E00, 0x4E01, 0x3002]), "U+3002,U+4E00-4E01")
+
     def test_round_trip(self):
         for cps in ({0x4E00}, {0x4E00, 0x4E01, 0x4E05}, set(range(0x3000, 0x3040)), {0x10FFFF, 0x0, 0xFF}):
             self.assertEqual(tcs.parse_unicode_range(tcs.format_unicode_range(cps)), cps)
@@ -273,6 +277,16 @@ class SurfaceTest(unittest.TestCase):
             chars, _info = tcs.tc_rendered_chars(dist, [page])
         self.assertTrue({"觀", "七", "殺", "悖", "陽"} <= chars, chars)  # data-zh 的实体引用已还原;单引号属性也认
 
+    def test_stylesheet_href_escaping_dist_raises(self):
+        # 样式表地址虽然以 / 开头,但带 .. 逃出 dist:不能去读 dist 外的文件
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "outside.css").write_text(".zh{font-family:var(--f-zh)}", encoding="utf-8")
+            dist, page = self.make_dist(root, '<link rel="stylesheet" href="/../outside.css">')
+            with self.assertRaises(RuntimeError) as cm:
+                tcs.tc_rendered_chars(dist, [page])
+            self.assertIn("逃出 dist 目录", str(cm.exception))
+
     def test_page_outside_dist_raises(self):
         with tempfile.TemporaryDirectory() as td:
             dist, page = self.make_dist(Path(td), '<link rel="stylesheet" href="/_astro/a.css">')
@@ -320,6 +334,17 @@ class PartitionTest(unittest.TestCase):
         self.assertIsNone(tcs.tc_slice_index("knowfate-sc.woff2"))
         with self.assertRaises(ValueError):
             tcs.tc_slice_name(-1)
+        # 带前导零的片名不认(否则 knowfate-tc-007 与 knowfate-tc-7 解析成同一个序号,互相遮盖),
+        # 但「像片名」要能被识别出来点名
+        for bad in ("knowfate-tc-007.woff2", "knowfate-tc-00.woff2", "knowfate-tc-01.woff2"):
+            self.assertIsNone(tcs.tc_slice_index(bad), bad)
+            self.assertTrue(tcs.is_tc_slice_filename(bad), bad)
+        self.assertFalse(tcs.is_tc_slice_filename("knowfate-sc.woff2"))
+        self.assertFalse(tcs.is_tc_slice_filename("knowfate-tc.woff2"))
+        self.assertTrue(tcs.is_tc_slice_filename("knowfate-tc-3.woff2"))
+        # 全部合法片名都该被认成片名(否则 verify / 检查器会把它们当普通字体)
+        for i in range(0, 40):
+            self.assertEqual(tcs.tc_slice_index(tcs.tc_slice_name(i)), i)
 
 
 if __name__ == "__main__":
