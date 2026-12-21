@@ -224,6 +224,11 @@ def main() -> int:
             shot(page, "en-calculator-empty-top")
             shot(page, "en-calculator-empty-calc", selector=".calc")
             ctx.close()
+            ctx, page = new_page()
+            page.goto(f"{base}/zh-hant/bazi-calculator", wait_until="networkidle")
+            shot(page, "zh-hant-calculator-empty-top")
+            shot(page, "zh-hant-calculator-empty-calc", selector=".calc")
+            ctx.close()
 
             # ---------- 2 排盘 1992-04-18 09:30 北京 男 ----------
             for lang, labels in (("en", {"weak": "Weak", "dm": "Day Master: Jia Wood", "hour_unknown": "Hour unknown"}),
@@ -311,21 +316,23 @@ def main() -> int:
                 ctx.close()
 
             # ---------- 5 429(把公开桶打满后再提交)----------
-            ctx, page = new_page()
-            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
-            # 先把表单填好,再把桶打满、立刻提交——桶按 30 次 / 分钟回填,先打满再填表会缓过来
-            fill_birth(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
-            status = burst_until_429(ctx, api_base)
-            check("5a 公开桶能被打到 429(真实限流路径)", status == 429, f"last={status}")
-            submit_and_wait(page)
-            err = page.evaluate("() => document.querySelector('.calc-error')?.dataset.error || ''")
-            check("5b 提交 → 原地 rateLimited 错误态,重试按钮倒计时且不可点,无假数据",
-                  err == "rateLimited" and page.evaluate(
-                      "() => { const b = document.querySelector('.calc-error .retry'); return b && b.disabled && /\\(\\d+\\)/.test(b.textContent); }")
-                  and page.evaluate("() => !document.querySelector('.pillars')"),
-                  f"error={err}")
-            shot(page, "en-calculator-429", selector=".calc")
-            ctx.close()
+            for lang in ("en", "zh-hant"):
+                ctx, page = new_page()
+                page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                # 先把表单填好,再把桶打满、立刻提交——桶按 30 次 / 分钟回填,先打满再填表会缓过来
+                fill_birth(page, lang, date="1992-04-18", time="09:30", city="Beijing", gender="m")
+                status = burst_until_429(ctx, api_base)
+                if lang == "en":
+                    check("5a 公开桶能被打到 429(真实限流路径)", status == 429, f"last={status}")
+                submit_and_wait(page)
+                err = page.evaluate("() => document.querySelector('.calc-error')?.dataset.error || ''")
+                check(f"5b[{lang}] 提交 → 原地 rateLimited 错误态,重试按钮倒计时且不可点,无假数据",
+                      err == "rateLimited" and page.evaluate(
+                          "() => { const b = document.querySelector('.calc-error .retry'); return b && b.disabled && /\\(\\d+\\)/.test(b.textContent); }")
+                      and page.evaluate("() => !document.querySelector('.pillars')"),
+                      f"error={err}")
+                shot(page, f"{lang}-calculator-429", selector=".calc")
+                ctx.close()
 
             # ---------- 6 / 7 / 8 接口失败三态 ----------
             def fail_case(name: str, route_handler, expect: str, lang: str = "en") -> None:
@@ -368,23 +375,24 @@ def main() -> int:
             ctx.close()
 
             # ---------- 9 无 JS ----------
-            ctx, page = new_page(java_script_enabled=False)
-            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
-            check("9a 无 JS:<noscript> 说明可见(引擎把它解析成真实节点),结果区为空",
-                  page.locator("noscript .noscript-box").count() == 1
-                  and page.locator("[data-calc-empty]").is_visible() and page.locator(".pillars").count() == 0)
-            page.fill('input[name="d"]', "1992-04-18")
-            page.fill('input[name="t"]', "09:30")
-            page.fill('input[name="c"]', "Beijing, China")
-            page.check('input[name="g"][value="m"]', force=True)  # 单选带 required,不选原生校验不放行
-            page.click('button[type="submit"]')
-            page.wait_for_load_state("networkidle")
-            check("9b 无 JS 提交原生表单 → 带参重载,仍只有 <noscript> 说明、没有任何结果",
-                  "d=1992-04-18" in page.url and page.locator(".pillars").count() == 0
-                  and page.locator("noscript .noscript-box").count() == 1
-                  and page.locator(".calc-error").count() == 0)
-            shot(page, "en-calculator-nojs", full=False)
-            ctx.close()
+            for lang in ("en", "zh-hant"):
+                ctx, page = new_page(java_script_enabled=False)
+                page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                check(f"9a[{lang}] 无 JS:<noscript> 说明可见(引擎把它解析成真实节点),结果区为空",
+                      page.locator("noscript .noscript-box").count() == 1
+                      and page.locator("[data-calc-empty]").is_visible() and page.locator(".pillars").count() == 0)
+                shot(page, f"{lang}-calculator-nojs", full=False)
+                page.fill('input[name="d"]', "1992-04-18")
+                page.fill('input[name="t"]', "09:30")
+                page.fill('input[name="c"]', "Beijing, China")
+                page.check('input[name="g"][value="m"]', force=True)  # 单选带 required,不选原生校验不放行
+                page.click('button[type="submit"]')
+                page.wait_for_load_state("networkidle")
+                check(f"9b[{lang}] 无 JS 提交原生表单 → 带参重载,仍只有 <noscript> 说明、没有任何结果",
+                      "d=1992-04-18" in page.url and page.locator(".pillars").count() == 0
+                      and page.locator("noscript .noscript-box").count() == 1
+                      and page.locator(".calc-error").count() == 0)
+                ctx.close()
 
             # ---------- 10 带参网址直达 ----------
             ctx, page = new_page()
@@ -406,15 +414,16 @@ def main() -> int:
             ctx.close()
 
             # ---------- 手机宽度截图(结果态)----------
-            ctx, page = new_page(viewport=MOBILE, is_mobile=True, has_touch=True)
-            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
-            shot(page, "en-calculator-mobile-empty", full=True)
-            fill_and_cast(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
-            overflow = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
-            check("M 手机宽度排盘成功且无横向溢出(布局视口没有被内容撑宽)", overflow[0] <= MOBILE["width"] + 1 and overflow[1] == MOBILE["width"],
-                  f"scrollWidth={overflow[0]} innerWidth={overflow[1]}")
-            shot(page, "en-calculator-mobile-result", full=True)
-            ctx.close()
+            for lang in ("en", "zh-hant"):
+                ctx, page = new_page(viewport=MOBILE, is_mobile=True, has_touch=True)
+                page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                shot(page, f"{lang}-calculator-mobile-empty", full=True)
+                fill_and_cast(page, lang, date="1992-04-18", time="09:30", city="Beijing", gender="m")
+                overflow = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
+                check(f"M[{lang}] 手机宽度排盘成功且无横向溢出(布局视口没有被内容撑宽)", overflow[0] <= MOBILE["width"] + 1 and overflow[1] == MOBILE["width"],
+                      f"scrollWidth={overflow[0]} innerWidth={overflow[1]}")
+                shot(page, f"{lang}-calculator-mobile-result", full=True)
+                ctx.close()
 
             # ---------- 15 首页速填表单 → 排盘器(45.5;hero 是原生 GET,首页零 JS)----------
             for lang, gender_err in (("en", "Select sex at birth."), ("zh-hant", "請選擇出生性別。")):
