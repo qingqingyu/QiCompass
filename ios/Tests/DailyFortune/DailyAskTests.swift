@@ -496,6 +496,58 @@ final class DailyAskTests: XCTestCase {
         XCTAssertEqual(model.messages.map(\.text), [model.messages[0].text, "第一问？", "已按盘面作答"])
     }
 
+    /// 重试遇 402:失败气泡已先移除,卡片就是回应——流尾回到那条没有回答的
+    /// 问题,不补失败气泡、无重试入口(与首发 402 同口径)。
+    @MainActor
+    func test重试_遇402_气泡已移除_置购买卡片_无重试入口() async {
+        let wallet = makeWallet(1)
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer, wallet: wallet)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertTrue(model.canRetry, "首发通用失败:可重试")
+
+        answerer.error = APIError.backendError(code: "ASK_CREDITS_REQUIRED", message: "次数尽", requestId: "t")
+        model.retryLastFailure()
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(model.messages.map(\.role), [.ai, .user], "失败气泡已移除,402 不补气泡——流尾是那条问题")
+        XCTAssertFalse(model.messages.contains(where: \.isFailure))
+        XCTAssertTrue(model.creditsExhausted, "卡片就是回应(拍板:不自动弹墙)")
+        XCTAssertEqual(wallet.balance, 0, "402 后钱包归零(与后端口径一致)")
+        XCTAssertFalse(model.canRetry, "无失败气泡 → 无重试入口(买完由用户重新提问)")
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "402 终态清档案")
+    }
+
+    /// 重试遇 503:只补回一条失败态气泡(不叠加)、仍可重试,并登记 65 分钟
+    /// 兜底——「重试不动自动重试档案」的口径对「重试自身再 503」同样成立
+    /// (兜底仍是同一问题,上文仍与当初相同)。
+    @MainActor
+    func test重试_遇503_补回一条失败气泡_仍可重试并登记兜底() async {
+        defer { GenerationRetryScheduler.shared.clear(.askAnswer) }
+        GenerationRetryScheduler.shared.clear(.askAnswer)
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "首发非 503:无兜底")
+
+        answerer.error = APIError.httpError(statusCode: 503, body: nil)
+        model.retryLastFailure()
+        XCTAssertFalse(model.canRetry, "重发在飞:入口先关")
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(answerer.callCount, 2, "重发恰好一次")
+        XCTAssertEqual(answerer.recordedQuestions.last, "第一问？")
+        XCTAssertEqual(answerer.recordedHistories.last, [], "重发的上文仍与当初相同")
+        XCTAssertEqual(model.messages.count, 3, "开场 + 问 + 一条失败气泡(不叠加)")
+        XCTAssertEqual(model.messages.filter(\.isFailure).count, 1)
+        XCTAssertTrue(model.canRetry, "仍可再点重试")
+        XCTAssertNotNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "503 登记 65 分钟兜底")
+    }
+
     // MARK: - 503/429 长周期自动重试(2026-11-26 Ask 接入)
 
     /// 503 失败登记调度与档案;到期重发(通知驱动,锁定 observer kind 过滤
@@ -533,7 +585,7 @@ final class DailyAskTests: XCTestCase {
         )
         XCTAssertEqual(
             answerer.recordedHistories.last, [],
-            "重发复用原 history——不把失败回合(问题+失败气泡)重复注入对话上下文"
+            "重发复用原 history——不把流里那条失败的问题重复注入对话上下文(失败气泡本就不进上文)"
         )
         XCTAssertFalse(model.isAnswering, "重发后 isAnswering 复位(defer 路径)")
         XCTAssertNil(

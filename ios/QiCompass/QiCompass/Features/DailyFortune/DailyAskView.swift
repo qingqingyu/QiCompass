@@ -122,8 +122,9 @@ final class DailyAskModel {
     nonisolated(unsafe) private var retryDueObserver: NSObjectProtocol?
 
     /// 65 分钟重发档案:失败(503/429)时的原问题 + **当轮**上文。重发必须
-    /// 用当初的 history——messages 流里已含该问题与失败气泡,现取会把失败
-    /// 回合重复注入对话上下文。**会话作用域**(镜像 lastInterpretHash 口径):
+    /// 用当初的 history——messages 流里已含该问题(TASK-42 起失败气泡已被
+    /// conversationHistory 过滤,但问题本身还在),现取会把失败的那条问题重复
+    /// 注入对话上下文。**会话作用域**(镜像 lastInterpretHash 口径):
     /// 纯内存随模型销毁,冷启后新模型无档案——残留 .askAnswer 条目到期
     /// 空发 no-op(单发即消费,不空转);跨重启重发需持久化档案,超拍板范围。
     private var lastFailedQuestion: String?
@@ -212,7 +213,8 @@ final class DailyAskModel {
         }
     }
 
-    /// 作答统一执行体(send 与 65 分钟到期重发共用,2026-11-26):
+    /// 作答统一执行体(三个入口共用:send / 65 分钟到期重发(2026-11-26)/
+    /// 失败气泡「重试」(2026-12-20 TASK-42)):
     /// 成功清重试档案;402/403 专属语义(购买卡片/引导刷新)不自动重试;
     /// 通用失败且 503/429 时保存问题+上文并登记调度器;其余失败清档案。
     ///
@@ -357,14 +359,12 @@ final class DailyAskModel {
     /// 消息**(TASK-42:失败文案不是 AI 说的话,不得作为上文发给模型——被失败的
     /// 那条问题保留,用户确实问过),截末 20 轮(服务端整单 >20 轮 422,只注入
     /// 末 6 轮——客户端保末 20 给模型足量记忆)。
-    /// - Parameter before: 截到这条消息之前(重试用:失败的问题本身不进自己的
-    ///   上文);nil = 当前全部消息。
-    private func conversationHistory(before boundary: UUID? = nil) -> [DailyAskTurn] {
-        var turns = messages.dropFirst()
-        if let boundary, let index = messages.firstIndex(where: { $0.id == boundary }) {
-            turns = messages.prefix(index).dropFirst()
-        }
-        return turns
+    /// - Parameter upTo: 只取消息流在该下标之前的部分(重试用:失败的那条问题
+    ///   不进自己的上文);nil = 当前全部消息。
+    private func conversationHistory(upTo end: Int? = nil) -> [DailyAskTurn] {
+        messages
+            .prefix(end ?? messages.count)
+            .dropFirst()
             .filter { !$0.isFailure }
             .suffix(20)
             .map { message in
@@ -385,7 +385,8 @@ final class DailyAskModel {
         return last.id
     }
 
-    /// 聊天页「重试」按钮的显示条件(= retryableFailureID 非 nil)。
+    /// 失败气泡当前是否可重试(= retryableFailureID 非 nil)——retryLastFailure
+    /// 的入口闸;聊天页按钮不用它,按 retryableFailureID 逐气泡比对显隐。
     var canRetry: Bool { retryableFailureID != nil }
 
     /// 失败气泡「重试」(TASK-42):用**当初的问题与当初的上文**重发——与 65
@@ -396,21 +397,23 @@ final class DailyAskModel {
     /// 别的消息)。闸序镜像 send:0 余额短路不出网、置购买卡片态,失败气泡**保留**
     /// ——买完余额回正,重试入口还在(自动重试档案不动:它仍是同一问题的兜底)。
     func retryLastFailure() {
-        guard let failure = retryableFailureID,
-              let failureIndex = messages.lastIndex(where: { $0.id == failure })
-        else { return }
+        // canRetry 成立即失败气泡是末条(见 retryableFailureID 的 guard),下标不必再查
+        guard canRetry else { return }
+        let failureIndex = messages.count - 1
         // 失败气泡恒紧跟在它那条用户问题之后(performReply 只在 send / 重试之后
         // 追加)——找不到前置问题属结构不变量被破坏,留痕中止而不是拿错问题重发。
-        guard let question = messages[..<failureIndex].last(where: { $0.role == .user }) else {
+        guard let questionIndex = messages[..<failureIndex].lastIndex(where: { $0.role == .user })
+        else {
             AppLogger.app.error("op=dailyAsk.retry.noQuestion — 失败气泡之前没有用户问题，重试中止")
             return
         }
+        let question = messages[questionIndex]
         if wallet?.balance == 0 {
             AppLogger.app.notice("op=dailyAsk.retry.zero_balance — 置购买卡片(不出网)")
             creditsExhausted = true
             return
         }
-        let history = conversationHistory(before: question.id)
+        let history = conversationHistory(upTo: questionIndex)
         messages.remove(at: failureIndex)
         isAnswering = true
         Task { [weak self] in
@@ -799,9 +802,10 @@ struct DailyAskChatView: View {
             }
         }
         // 聊天页 Dynamic Type 封顶 .large(系统默认档;TASK-42,2026-12-20)。
-        // 打包宋体走 Font.custom,默认随系统「文字大小」放大,而 sans 小字
-        // (.system(size:))不放大——调大字号的用户在聊天页看到的是宋体大了
-        // 一圈、小字没动的失衡版面。封顶后本页恒按设计字号显示;调小时照常
+        // 中文 UI 下打包宋体走 Font.custom,默认随系统「文字大小」放大,而 sans
+        // 小字(.system(size:))不放大——调大字号的用户在聊天页看到的是宋体大了
+        // 一圈、小字没动的失衡版面(EN 路由 BaziFont 本就走 .system(size:) 固定
+        // 字号,封顶对 EN 无感知差异)。封顶后本页恒按设计字号显示;调小时照常
         // 变小。只罩聊天页自身(含问事录抽屉):今日页等其他页面不跟,全 App
         // 是否封顶另行决定;从本页拉起的购买墙 sheet 不受影响(sheet 的字号
         // 环境取系统设置,不继承呈现方——2026-12-21 模拟器最大档实测)。
