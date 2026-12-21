@@ -191,17 +191,27 @@ def main() -> int:
                                if not u.startswith(origin) and not u.startswith(api_base)})
 
             # ---------- 1 空态 + 脚本只在两页加载 ----------
-            calc_chunk = sorted({Path(u).name for u in re.findall(
-                r'src="(/_astro/[^"]*CalculatorPage[^"]*\.js)"',
-                (dist / "en" / "bazi-calculator.html").read_text(encoding="utf-8"))})
-            referencing = sorted(
-                str(f.relative_to(dist)) for f in dist.rglob("*.html")
-                if any(c in f.read_text(encoding="utf-8") for c in calc_chunk))
+            def scripts_of(rel: str) -> set[str]:
+                return set(re.findall(r'src="(/_astro/[^"]+\.js)"', (dist / rel).read_text(encoding="utf-8")))
+
+            calc_scripts = scripts_of("en/bazi-calculator.html") - scripts_of("en.html")  # 排盘器页比首页多出的脚本
+            calc_only = {s for s in calc_scripts if "CalculatorPage" in s}
+            check("1a-0 排盘器页确实加载了页面脚本", bool(calc_only), f"{sorted(calc_scripts)}")
             has_finder = (dist / "en" / "day-master-calculator.html").exists()
-            expected = ["en/bazi-calculator.html", "zh-hant/bazi-calculator.html"] + (
+            finder_scripts = scripts_of("en/day-master-calculator.html") - scripts_of("en.html") if has_finder else set()
+            dm_scripts = scripts_of("en/day-master/jia-wood.html") - scripts_of("en/ten-gods/companion.html")
+            union = calc_scripts | finder_scripts | dm_scripts
+            referencing = sorted(str(f.relative_to(dist)) for f in dist.rglob("*.html")
+                                 if union & set(re.findall(r'src="(/_astro/[^"]+\.js)"', f.read_text(encoding="utf-8"))))
+            dm_pages = sorted(str(f.relative_to(dist)) for f in (dist / "en" / "day-master").glob("*.html")) + \
+                       sorted(str(f.relative_to(dist)) for f in (dist / "zh-hant" / "day-master").glob("*.html"))
+            expected = ["en/bazi-calculator.html", "zh-hant/bazi-calculator.html"] + dm_pages + (
                 ["en/day-master-calculator.html", "zh-hant/day-master-calculator.html"] if has_finder else [])
-            check("1a 排盘器脚本 chunk 只被排盘器页 / 日主查询页引用", referencing == expected,
-                  f"引用页 {referencing}")
+            check("1a 排盘器 / 日主查询脚本只被排盘器页、日主查询页与日主页(右栏小工具)引用,首页 / 知识页不加载",
+                  sorted(expected) == referencing, f"引用页 {referencing}")
+            check("1a-1 完整排盘器脚本(CalculatorPage chunk)只挂在排盘器页",
+                  not any(calc_only & set(re.findall(r'src="(/_astro/[^"]+\.js)"', (dist / rel).read_text(encoding="utf-8")))
+                          for rel in referencing if rel not in ("en/bazi-calculator.html", "zh-hant/bazi-calculator.html")))
             ctx, page = new_page()
             page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
             check("1b 首屏不加载城市数据", not any("cities" in u for u in page.reqs))
@@ -412,6 +422,8 @@ def main() -> int:
                                      ("zh-hant", ("甲木", "jia-wood", "日柱天干為甲"))):
                     ctx, page = new_page()
                     page.goto(f"{base}/{lang}/day-master-calculator", wait_until="networkidle")
+                    shot(page, f"{lang}-day-master-empty-top")
+                    shot(page, f"{lang}-day-master-empty-calc", selector=".calc")
                     check(f"14a[{lang}] 日主查询页:只填日期 + 出生地 + 半夜问题(没有时间输入)",
                           page.locator('input[name="t"]').count() == 0 and page.locator('input[name="d"]').count() == 1)
                     page.fill('input[name="d"]', "1992-04-18")
@@ -431,7 +443,7 @@ def main() -> int:
                     body = page.evaluate("() => document.body.textContent")
                     check(f"14c[{lang}] 页面有 23:00–24:00 日柱属次日的说明一行",
                           ("23:00" in body and ("next day" in body)) if lang == "en" else ("23:00" in body and "次日" in body))
-                    shot(page, f"{lang}-day-master-result")
+                    shot(page, f"{lang}-day-master-result", selector=".calc")
                     ctx.close()
             else:
                 print("SKIP: 14 日主查询页尚未构建(45.4 未做)")

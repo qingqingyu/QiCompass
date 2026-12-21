@@ -462,6 +462,43 @@ export function renderChart(res, ctx) {
     + `<p class="caption calc-note">${esc(t.disclaimer)}</p>`;
 }
 
+/**
+ * 日主查询结果(TASK-45.4)HTML。ctx = { lang, glossary(只用 stems / elements), dayMasters, links,
+ *   dateLabel, placeLabel }。dayMasters = 数据岛里的 { 甲: { name, path, inShort, reachable } }。
+ * 只读响应:pillars.day 为 null(半夜 / 节气交界,歧义)→ 诚实留白 + 指向完整排盘器;有日柱 →
+ * 日主字形 + 名称 + 日柱 + 该日主页的 In short 那句 + 两个出口(日主页 / 完整命盘,出生日期与
+ * 出生地随网址参数带过去)。
+ */
+export function renderDayMasterResult(res, ctx, carryQuery = "") {
+  assertChartResponse(res);
+  const { lang } = ctx;
+  const t = pickStrings(lang, "finder");
+  const dm = res.pillars.day;
+  const fullHref = `/${esc(lang)}/bazi-calculator${carryQuery ? `?${esc(carryQuery)}` : ""}`;
+  if (!dm) {
+    return `<div class="dm-result unsettled"><span class="glyph" aria-hidden="true"></span><div>`
+      + `<p class="nm">${esc(t.unsettled)}</p>`
+      + `<a class="link-arrow" href="${fullHref}">${esc(t.fullChart)}</a></div></div>`;
+  }
+  const stem = lookup(ctx.glossary, "stems", dm.gan);
+  const el = lookup(ctx.glossary, "elements", stem.element);
+  const page = ctx.dayMasters && Object.hasOwn(ctx.dayMasters, dm.gan) ? ctx.dayMasters[dm.gan] : undefined;
+  if (!page) throw new Error(`dayMasters lacks "${dm.gan}" (day-master content collection out of sync with the API?)`);
+  const meta = [ctx.dateLabel, ctx.placeLabel].map(esc).join(" · ");
+  const readLabel = esc(fill(t.readPage, { name: page.name }));
+  const readLink = page.reachable
+    ? `<a class="link-arrow" href="/${esc(lang)}${esc(page.path)}">${readLabel}</a>`
+    : `<span class="not-launched">${readLabel}</span>`;
+  return `<div class="dm-result"><span class="glyph${elClass(stem.element)}" aria-hidden="true">${esc(dm.gan)}</span><div>`
+    + `<p class="kicker">${esc(t.kicker)}</p>`
+    + `<p class="nm">${esc(page.name)}</p>`
+    + `<p class="caption dp">${esc(t.dayPillar)} <span class="zh">${esc(dm.gan_zhi)}</span> · ${meta}</p>`
+    + (page.inShort ? `<p class="ins">${esc(page.inShort)}</p>` : "")
+    + readLink
+    + `<a class="caption full-link" href="${fullHref}">${esc(t.fullChart)}</a>`
+    + `</div></div>`;
+}
+
 /** 错误态 HTML:kind ∈ rateLimited / serverError / networkError / badRequest / badResponse。 */
 export function renderError(kind, ctx, params = {}) {
   const e = pickStrings(ctx.lang, "errors");

@@ -105,6 +105,23 @@ export const CALC_STRINGS = {
       title: "This calculator needs JavaScript",
       body: "The chart is computed on our server from the birth details you type, and drawn here by the page script. Enable JavaScript and reload — nothing is installed and nothing is stored.",
     },
+    // 日主查询(TASK-45.4):独立页与日主页右栏小工具共用
+    finder: {
+      kicker: "Your Day Master",
+      dateLabel: "Date of birth",
+      placeLabel: "Birthplace",
+      lateNightQ: "Were you born late at night (after about 11 p.m.)?",
+      hint: "Near midnight the day pillar can fall on the next day. This one answer settles it.",
+      submit: "Find my Day Master",
+      searching: "Finding…",
+      dayPillar: "Day pillar",
+      readPage: "What {name} means",
+      fullChart: "See the full chart",
+      unsettled: "The day pillar can't be settled — you were born around midnight or on a solar-term boundary. A birth time settles it.",
+      midnightNote: "Born between 23:00 and 24:00? Your day pillar belongs to the next day — confirm it with the full calculator.",
+      noscriptTitle: "The Day Master finder needs JavaScript",
+      noscriptBody: "The Day Master is looked up on our server from the birth date you type and shown here by the page script. Enable JavaScript and reload — nothing is installed and nothing is stored.",
+    },
   },
   "zh-hant": {
     form: {
@@ -201,6 +218,22 @@ export const CALC_STRINGS = {
     noscript: {
       title: "排盤器需要 JavaScript",
       body: "命盤由我們的伺服器按你輸入的出生資料計算,再由頁面腳本畫在這裡。請開啟 JavaScript 後重新載入——不安裝任何東西,也不保存任何資料。",
+    },
+    finder: {
+      kicker: "你的日主",
+      dateLabel: "出生日期",
+      placeLabel: "出生地",
+      lateNightQ: "你是否在半夜(約 11 點之後)出生?",
+      hint: "半夜出生的人日柱可能落在次日;這一問只為確認日柱。",
+      submit: "查我的日主",
+      searching: "查詢中…",
+      dayPillar: "日柱",
+      readPage: "{name}是什麼意思",
+      fullChart: "看完整命盤",
+      unsettled: "日柱無法確定——半夜出生或出生在節氣交界當天。知道時辰就能確定。",
+      midnightNote: "23:00 到 24:00 之間出生?你的日柱屬於次日,請用完整排盤器確認。",
+      noscriptTitle: "日主查詢需要 JavaScript",
+      noscriptBody: "日主由我們的伺服器按你輸入的出生日期查出,再由頁面腳本顯示在這裡。請開啟 JavaScript 後重新載入——不安裝任何東西,也不保存任何資料。",
     },
   },
 };

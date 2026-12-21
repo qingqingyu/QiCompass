@@ -10,10 +10,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   assertChartResponse, birthQueryString, buildChartRequest, buildDayMasterRequest, clockOf, currentLuckIndex,
-  dateLabel, offsetLabel, parseBirthParams, renderChart, renderError,
+  dateLabel, offsetLabel, parseBirthParams, renderChart, renderDayMasterResult, renderError,
 } from "../src/lib/calculator-view.mjs";
 import { CALC_STRINGS, fill, pickStrings } from "../src/lib/calculator-strings.mjs";
-import { buildCalculatorData, serializeCalculatorData } from "../src/lib/calculator-data.mjs";
+import { buildCalculatorData, buildDayMasterData, serializeCalculatorData } from "../src/lib/calculator-data.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const siteRoot = join(here, "..");
@@ -278,4 +278,73 @@ test("数据岛:glossary 覆盖接口会返回的全部键;不可达目标灰显
   const withLt = serializeCalculatorData({ ...DATA.en, escapeKeyGroups: [], countryNames: { X: "<b>" } });
   assert.ok(!withLt.includes("<b>") && JSON.parse(withLt).countryNames.X === "<b>");
   assert.ok(!/undefined/.test(text));
+});
+
+// ---------- 日主查询(TASK-45.4)----------
+const dmEntries = {
+  en: Object.entries(JSON.parse(readFileSync(join(siteRoot, "src", "data", "terms.json"), "utf8")).groups.heavenlyStems)
+    .map(([stem, s]) => ({ data: { slug: s.path.split("/").pop(), inShort: `Your day pillar's stem is ${stem}: test sentence.` } })),
+};
+dmEntries["zh-hant"] = dmEntries.en.map((e) => ({ data: { slug: e.data.slug, inShort: `日柱天干為測試:${e.data.slug}` } }));
+const DM = {
+  en: buildDayMasterData("en", sources, dmEntries.en, { apiBaseUrl: "https://api.example" }),
+  "zh-hant": buildDayMasterData("zh-hant", sources, dmEntries["zh-hant"]),
+};
+
+test("日主查询数据岛:精简(只带天干 / 五行表)、日主表齐全、可达集只留日主页与排盘器", () => {
+  const d = DM.en;
+  assert.deepEqual(Object.keys(d.glossary).sort(), ["elements", "elementsByZh", "stems"]);
+  assert.equal(Object.keys(d.dayMasters).length, 10);
+  assert.equal(d.dayMasters["甲"].name, "Jia Wood");
+  assert.equal(d.dayMasters["甲"].path, "/day-master/jia-wood");
+  assert.equal(d.dayMasters["甲"].reachable, true);
+  assert.equal(d.apiBaseUrl, "https://api.example");
+  assert.deepEqual(Object.keys(d.links).filter((k) => !k.startsWith("/day-master/")), ["/bazi-calculator"]);
+  assert.equal(DM["zh-hant"].dayMasters["癸"].name, "癸水");
+  assert.throws(() => buildDayMasterData("en", sources, dmEntries.en.slice(1)), /lacks an entry for 甲/);
+  const text = serializeCalculatorData(DM.en);
+  assert.ok(!text.includes("剑锋金") && JSON.parse(text).dayMasters["甲"].name === "Jia Wood");
+  assert.deepEqual(JSON.parse(text).glossary, DM.en.glossary);
+});
+
+test("日主查询结果:1992-04-18 → 甲 / Jia Wood + 日主页链接 + In short + 带参的完整排盘链接", () => {
+  const html = renderDayMasterResult(fixture("golden-1992-beijing"), {
+    lang: "en", glossary: DM.en.glossary, dayMasters: DM.en.dayMasters, links: DM.en.links,
+    dateLabel: dateLabel("1992-04-18", "en"), placeLabel: "Beijing, Beijing, China",
+  }, "d=1992-04-18&nt=1&ln=no&c=Beijing%2C+China");
+  assert.match(html, /<span class="glyph el-wood" aria-hidden="true">甲<\/span>/);
+  assert.match(html, /<p class="kicker">Your Day Master<\/p><p class="nm">Jia Wood<\/p>/);
+  assert.match(html, /Day pillar <span class="zh">甲子<\/span> · 18 Apr 1992 · Beijing, Beijing, China/);
+  assert.match(html, /<p class="ins">Your day pillar's stem is 甲: test sentence\.<\/p>/);
+  assert.match(html, /<a class="link-arrow" href="\/en\/day-master\/jia-wood">What Jia Wood means<\/a>/);
+  assert.match(html, /<a class="caption full-link" href="\/en\/bazi-calculator\?d=1992-04-18&amp;nt=1&amp;ln=no&amp;c=Beijing%2C\+China">See the full chart<\/a>/);
+  const hant = renderDayMasterResult(fixture("golden-1992-beijing"), {
+    lang: "zh-hant", glossary: DM["zh-hant"].glossary, dayMasters: DM["zh-hant"].dayMasters, links: DM["zh-hant"].links,
+    dateLabel: dateLabel("1992-04-18", "zh-hant"), placeLabel: "Beijing, 中國",
+  });
+  assert.match(hant, /<p class="nm">甲木<\/p>/);
+  assert.match(hant, /日柱天干為測試:jia-wood/);
+  assert.match(hant, /甲木是什麼意思/);
+  assert.match(hant, /看完整命盤/);
+  // 时辰未知但日柱确定(立春日案例的日柱 庚子)→ 照常给日主
+  const geng = renderDayMasterResult(fixture("lichun-day-hour-unknown"), {
+    lang: "en", glossary: DM.en.glossary, dayMasters: DM.en.dayMasters, links: DM.en.links,
+    dateLabel: "4 Feb 1990", placeLabel: "Beijing, China",
+  });
+  assert.match(geng, /<p class="nm">Geng Metal<\/p>/);
+});
+
+test("日主查询结果:日柱不确定(半夜答「不确定」)→ 诚实留白 + 指向完整排盘器,不给日主;坏响应 / 缺表抛错", () => {
+  const html = renderDayMasterResult(fixture("day-unsettled-midnight-unsure"), {
+    lang: "en", glossary: DM.en.glossary, dayMasters: DM.en.dayMasters, links: DM.en.links,
+    dateLabel: "15 Mar 1990", placeLabel: "Beijing, China",
+  }, "d=1990-03-15&nt=1&ln=unsure&c=Beijing%2C+China");
+  assert.match(html, /class="dm-result unsettled"/);
+  assert.match(html, /The day pillar can't be settled/);
+  assert.match(html, /href="\/en\/bazi-calculator\?d=1990-03-15&amp;nt=1&amp;ln=unsure&amp;c=Beijing%2C\+China"/);
+  assert.doesNotMatch(html, /day-master\//);
+  assert.throws(() => renderDayMasterResult({ pillars: {} }, { lang: "en" }), /unexpected chart response shape/);
+  assert.throws(() => renderDayMasterResult(fixture("golden-1992-beijing"), {
+    lang: "en", glossary: DM.en.glossary, dayMasters: {}, links: {}, dateLabel: "x", placeLabel: "y",
+  }), /dayMasters lacks "甲"/);
 });

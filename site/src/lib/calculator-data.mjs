@@ -127,6 +127,39 @@ export function buildCalculatorData(lang, sources) {
   };
 }
 
+/**
+ * 日主查询页 / 日主页右栏小工具的数据岛(TASK-45.4):**精简**数据岛——小工具只查天干与五行,
+ * 不带纳音 / 长生 / 神煞 / 十神 / 生肖表(en 日主页会把简体键当正文用字收进 SC 字体子集,白背几十个字),
+ * 可达集只留日主页与排盘器。dayMasters = 日主 → { name, path, inShort, reachable },inShort 取日主页
+ * frontmatter 的答案框那句,entries = getCollection("day-master") 里**该语言**的条目;缺任何一个天干
+ * 的条目 → 抛错(日主内容与术语表漂移)。
+ */
+export function buildDayMasterData(lang, sources, entries, extra = {}) {
+  const base = buildCalculatorData(lang, sources);
+  const glossary = {
+    stems: base.glossary.stems,
+    elements: base.glossary.elements,
+    elementsByZh: base.glossary.elementsByZh,
+  };
+  const links = Object.fromEntries(Object.entries(base.links)
+    .filter(([p]) => p.startsWith("/day-master/") || p === "/bazi-calculator"));
+  const dayMasters = {};
+  for (const [stem, s] of Object.entries(glossary.stems)) {
+    const hit = entries.find((e) => e.data.slug === s.path.split("/").pop());
+    if (!hit) throw new Error(`calculator-data: day-master collection lacks an entry for ${stem} (${lang})`);
+    if (typeof hit.data.inShort !== "string" || hit.data.inShort === "") {
+      throw new Error(`calculator-data: ${lang}/day-master/${hit.data.slug} has no inShort`);
+    }
+    dayMasters[stem] = {
+      name: lang === "en" ? `${s.name} ${glossary.elements[s.element].name}` : `${s.name}${glossary.elements[s.element].name}`,
+      path: s.path,
+      inShort: hit.data.inShort,
+      reachable: base.links[s.path] === true,
+    };
+  }
+  return { lang, glossary, links, countryNames: base.countryNames, ...extra, dayMasters };
+}
+
 function escapeJsonString(s) {
   return JSON.stringify(s).replace(/[\u0080-\uffff]/g, (ch) =>
     `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
@@ -151,12 +184,13 @@ function serializeValue(value, escapeKeys) {
  * 键序 = 对象字面量顺序(buildCalculatorData 的返回顺序),重跑逐字节相同。
  */
 export function serializeCalculatorData(data) {
-  const { escapeKeyGroups, glossary, ...rest } = data;
+  const { escapeKeyGroups = [], glossary, dayMasters, ...rest } = data;
   const groups = Object.entries(glossary).map(([group, table]) =>
     `${JSON.stringify(group)}:${serializeValue(table, escapeKeyGroups.includes(group))}`);
   const parts = [
     ...Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}:${serializeValue(v, false)}`),
     `"glossary":{${groups.join(",")}}`,
+    ...(dayMasters ? [`"dayMasters":${serializeValue(dayMasters, false)}`] : []), // 键 = 天干字,页面显示 → 字面
   ];
   return `{${parts.join(",")}}`.replace(/</g, "\\u003c");
 }

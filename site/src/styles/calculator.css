@@ -217,6 +217,12 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .noscript-box .h3 { margin: 16px 0 10px; }
 .noscript-box p { margin: 0 0 18px; max-width: 36em; }
 
+/* ---------- 日主查询独立页:左生辰帖 / 右正文 ---------- */
+.dm-page-body .answer { margin-top: 0; }
+.dm-section { margin-top: 48px; }
+.dm-section .prose-simple p { font-size: 17px; line-height: 1.7; margin: 0 0 1em; max-width: 40em; }
+.dm-section .prose-simple a { color: inherit; }
+
 /* ---------- 日主查询小工具(独立页 + 日主页右栏同款)---------- */
 .dm-finder { display: grid; gap: 14px; }
 .dm-finder .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -230,7 +236,18 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .dm-result .dp { margin-top: 6px; }
 .dm-result .ins { margin: 10px 0 0; font-family: var(--f-serif); font-size: 16px; line-height: 1.5; }
 .dm-result .link-arrow { margin-top: 12px; }
+.dm-result .full-link { display: block; margin-top: 10px; }
 .dm-result.unsettled .glyph { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px dashed var(--hairline-dashed); }
 .dm-result .unset-note { grid-column: 1 / -1; margin: 0; }
-.rail-list + .dm-finder { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hairline); }
-.rail-r .dm-finder { font-size: 14px; }
+/* 日主页右栏实例(260px 栏):小工具在十日主清单上方;收紧尺寸,半夜问题的说明句在右栏不显示(问题本身还在) */
+.dm-finder + .rail-list { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+.dm-finder[data-dm-finder="rail"] { font-size: 14px; gap: 12px; }
+.dm-finder[data-dm-finder="rail"] .input { height: 44px; font-size: 15px; }
+.dm-finder[data-dm-finder="rail"] .late-night > .caption { display: none; }
+.dm-finder[data-dm-finder="rail"] .late-night + .field { margin-top: 6px; }
+.dm-finder[data-dm-finder="rail"] .late-night legend { margin-bottom: 6px; line-height: 1.4; }
+.dm-finder[data-dm-finder="rail"] .seg label { padding: 9px 4px; font-size: 13.5px; }
+.dm-finder[data-dm-finder="rail"] .btn { height: 44px; font-size: 14px; }
+.dm-finder[data-dm-finder="rail"] .dm-result { grid-template-columns: 1fr; gap: 10px; }
+.dm-finder[data-dm-finder="rail"] .dm-result .glyph { font-size: 44px; }
+.dm-finder[data-dm-finder="rail"] .dm-result .ins { font-size: 14px; }

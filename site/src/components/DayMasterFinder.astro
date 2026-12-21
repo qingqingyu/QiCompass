@@ -1,0 +1,71 @@
+---
+// 日主查询小工具(TASK-45.4;规格 S10 第 8 条):独立页 /day-master-calculator 的主体,与日主页右栏
+// (DayMasterPage 的 rail 槽)同款。只填出生日期 + 出生地 + 半夜那一问,调同一个公开端点
+// (hour_known=false)取日柱,结果显示日主、对应日主页的链接和该页 In short 那一句。
+//
+// 为什么不是「只填日期」:端点要求 timezone 与 longitude 必填,而日柱能否确定取决于真太阳时偏移
+// (late_night 三态 × 偏移的区间测试)——不填出生地就只能用假坐标,半夜那一问的答案会在一半的日期上
+// 被判成「不确定」。出生地必选,记在任务书实施记录「45.4 对 timezone / longitude 的处理」。
+//
+// variant:"page"(独立页,带隐私一行与 <noscript> 说明,排完 replaceState 成带参网址)|
+//        "rail"(右栏小工具,不改所在页的网址)。表单 DOM 两种完全一样,脚本按 data-dm-finder 区分。
+// 数据岛与脚本由调用方放(同一页可能有多处小工具,数据岛只放一份:data-dm-data)。
+import { langPath, type Lang } from "../data/site";
+import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
+import "../styles/calculator.css";
+
+interface Props {
+  lang: Lang;
+  variant: "page" | "rail";
+  /** 同页多处小工具时给输入框 / 列表不同的 id(aria-controls 与 label 的 for 要对上) */
+  idPrefix?: string;
+}
+const { lang, variant, idPrefix = variant } = Astro.props;
+const S = CALC_STRINGS[lang];
+const F = S.finder;
+const fid = (name: string) => `${idPrefix}-${name}`;
+const listId = fid("city-list");
+const isPage = variant === "page";
+---
+
+<div class="dm-finder" data-dm-finder={variant} data-dm-finder-id={idPrefix}>
+  <form data-dm-form action={isPage ? langPath(lang, "/day-master-calculator") : undefined} method={isPage ? "get" : undefined} novalidate={isPage ? undefined : true}>
+    <div class="row one">
+      <div class="field">
+        <label for={fid("d")}>{F.dateLabel}</label>
+        <input class="input num" id={fid("d")} name="d" type="date" min="1900-01-01" required />
+        <p class="field-error" data-err="date"></p>
+      </div>
+    </div>
+    <fieldset class="field late-night" data-late-night>
+      <legend>{F.lateNightQ}</legend>
+      <div class="seg seg-3">
+        <label><input type="radio" name="ln" value="no" /><span>{S.form.lateNightNo}</span></label>
+        <label><input type="radio" name="ln" value="yes" /><span>{S.form.lateNightYes}</span></label>
+        <label><input type="radio" name="ln" value="unsure" /><span>{S.form.lateNightUnsure}</span></label>
+      </div>
+      <p class="caption" style="margin:0">{F.hint}</p>
+      <p class="field-error" data-err="lateNight"></p>
+    </fieldset>
+    <div class="field ac">
+      <label for={fid("c")}>{F.placeLabel}</label>
+      <input class="input" id={fid("c")} name="c" placeholder={S.form.placePlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={listId} required />
+      <ul class="ac-list" id={listId} data-city-list role="listbox" aria-label={F.placeLabel} hidden></ul>
+      <p class="field-error" data-err="place"></p>
+    </div>
+    <button class="btn" type="submit">{F.submit}<span class="seal-dot" aria-hidden="true"></span></button>
+    <p class="caption privacy">{S.form.privacy} <a href={langPath(lang, "/privacy")}>{isPage ? (lang === "en" ? "See Privacy." : "詳見隱私政策。") : (lang === "en" ? "Privacy" : "隱私政策")}</a></p>
+  </form>
+  <div data-dm-output aria-live="polite"></div>
+  {
+    isPage && (
+      <noscript>
+        <div class="locked-box noscript-box">
+          <p class="kicker" style="margin:0">JavaScript</p>
+          <p class="h3">{F.noscriptTitle}</p>
+          <p class="muted">{F.noscriptBody}</p>
+        </div>
+      </noscript>
+    )
+  }
+</div>

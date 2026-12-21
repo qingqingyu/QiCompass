@@ -3,8 +3,14 @@
 // + terms.json(单一事实源)派生全部展示数据;lang 相关文案集中在本文件的
 // L 表。模板 ArticleLayout 不写死任何日主内容(红线),内容都从这里喂。
 import ArticleLayout from "./ArticleLayout.astro";
+import DayMasterFinder from "./DayMasterFinder.astro";
 import { SITE, langPath, ogPath, type Lang } from "../data/site";
 import { CONFIG } from "../config.mjs";
+import { getCollection } from "astro:content";
+import { buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import zodiac from "../data/zodiac.json";
+import termDefs from "../data/term-defs.json";
+import siteCountries from "../data/site-countries.json";
 import { STEM_ORDER, STEM_ELEMENT, ELEMENT_SEASON, STEM_COMBINE, stemNeighbor, type ElementKey } from "../lib/daymaster.mjs";
 import { sectionTocFromBody } from "../lib/headings.mjs";
 import { isReachable } from "../data/reachability.mjs";
@@ -172,6 +178,13 @@ const L = {
 } as const;
 const t = L[lang];
 
+// 右栏日主查询小工具的数据岛(TASK-45.4):日主表取本语言的 day-master 条目(In short 那句随条目走)
+const dmEntries = (await getCollection("day-master")).filter((e) => e.data.lang === lang);
+const dmIsland = serializeCalculatorData({
+  ...buildDayMasterData(lang, { terms, zodiac, termDefs, siteCountries }, dmEntries),
+  apiBaseUrl: CONFIG.api.baseUrl,
+});
+
 // 目录:与 rehype 插件同一解析源(lib/headings.mjs),id 必然一致
 const toc = sectionTocFromBody(body);
 // 护栏:约定外标题(如含内联元素的 h2)会被 rehype 插件刻意跳过、不赋 id,
@@ -223,7 +236,11 @@ for (const it of toc) {
   aboutTerm={t.aboutTerm}
   citation={t.citation}
 >
-  <nav class="rail-list" slot="rail" aria-label={t.railLabel}>
+  <Fragment slot="rail">
+  {/* 数据岛 + 右栏小工具(TASK-45.4):排盘一律 POST /api/public/chart;右栏实例不改本页网址 */}
+  <script type="application/json" data-dm-data set:html={dmIsland} />
+  <DayMasterFinder lang={lang} variant="rail" idPrefix="dm-rail" />
+  <nav class="rail-list" aria-label={t.railLabel}>
     <p class="kicker rail-h">{t.railLabel}</p>
     <ul>
       {STEM_ORDER.map((s) => {
@@ -245,9 +262,15 @@ for (const it of toc) {
       })}
     </ul>
   </nav>
+  </Fragment>
 </ArticleLayout>
 
+<script>
+  import "../scripts/day-master-finder";
+</script>
+
 <style>
+  /* 小工具在清单上方(TASK-45.4):样式在 calculator.css(脚本拼的结果 HTML 拿不到作用域) */
   .rail-list .rail-h {
     font: 500 11px/1 var(--f-sans);
     letter-spacing: 0.24em;
