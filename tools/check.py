@@ -485,6 +485,12 @@ def run_site_compat_unique() -> Result:
     return run_cmd([sys.executable, "-I", "site/tests/test_compat_unique.py"])
 
 
+def run_site_zodiac_pair_unique() -> Result:
+    # 生肖配对页(TASK-47)的独有正文 / 链接正序 / frontmatter 正序三条检查的负向夹具
+    # (纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pair_pages.py"])
+
+
 def run_site_programmatic_data() -> Result:
     # site/src/data/{compat-pairs,zodiac,zodiac-pairs}.json 与 backend 重算结果逐字节一致(export_site_
     # programmatic.py --check,逐类;TASK-37.1 挂进来,TASK-46.1 改成通用项名并加 zodiac
@@ -746,6 +752,10 @@ CHECKS: tuple[Check, ...] = (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
         "site/tests/test_compat_unique.py",
     ), source="官网内容(合盘配对页:独有正文 + 配对 slug)"),
+    Check("site-zodiac-pair-unique", (
+        "tools/check_site_content.py", "site/src/content/zodiac-compatibility/**",
+        "site/tests/test_zodiac_pair_pages.py",
+    ), source="官网内容(生肖配对页:独有正文 + 链接正序 + frontmatter 正序)"),
     Check("site-programmatic-data", (
         "tools/export_site_programmatic.py",
         "site/src/data/compat-pairs.json", "site/src/data/zodiac.json", "site/src/data/zodiac-pairs.json",
@@ -827,6 +837,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-future": lambda: run_site_future(),
         "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
+        "site-zodiac-pair-unique": lambda: run_site_zodiac_pair_unique(),
         "site-programmatic-data": lambda: run_site_programmatic_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),
         "site-og-fonts": lambda: run_site_og_fonts(),
