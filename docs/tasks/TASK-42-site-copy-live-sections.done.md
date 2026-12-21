@@ -103,3 +103,69 @@ TASK-39.5 已经把 Library 页的描述改成按已上线分区生成(`site/src
 - 在独立分支开发(没有要求就用 `task-42-site-copy-live-sections`);commit 标题 `<type>(<scope>): TASK-42.N <标题>`,body 必须三段式 Why / What / Impact
 - 错误显式传播:生成结果超长、零分区(Library 标题)、认不出的 slug,一律报错,不静默截断或跳过
 - 完成后文末追加「# 实施记录」,文件改名为 `TASK-42-site-copy-live-sections.done.md`,并更新 `docs/tasks/README-2026-11-27.md` 里本任务的状态
+
+---
+
+# 实施记录
+
+**2026-12-21 实施**(分支 `task-42-site-copy-live-sections`,基于 `main` `ae3ede9`)。三个子任务各一提交,双 review 的修复并入对应子任务;文档与任务书收口另成一个提交。合入 `main` 用 `--no-ff` merge,未推。
+
+| 子任务 | 提交 | 要点 |
+|---|---|---|
+| 42.1 | `96097c1` | `site/src/lib/site-copy.mjs`(新):长度规则镜像 `TITLE_MAX` / `DESC_BAND`、`pickByLength` / `bandFor`、`pickLibraryTitle` / `pickHomeDescription` 与构建期包装;`sections.mjs` 收编 `joinEn` / `joinZh`、新增 `title` 短名字段与 `liveSections(routes)`;`library-jsonld.mjs` 改用共享实现;四个页面改为调用生成函数 |
+| 42.3 | `6979944` | `gen-llms.mjs` 的 Method 一句 |
+| 42.2 | `2f21a49` | `site/src/lib/section-order.mjs`(新)、`daymaster.mjs` 的 `stemSlugRanks`(gen-pair-redirects 改用)、`gen-llms.mjs` 排序、`check.py` 映射、`test_s06.py` 8l / 8m |
+| 收口 | 见 git log | 任务书改名 + 本记录、README 状态表、CLAUDE.md 守护栏、ONBOARDING 事实源表 |
+
+## 用户过目(U1,2026-12-21,逐题拍板)
+
+- **en Library 标题里合盘分区的短名:「Pairs」**。备选「Matches」(49 + 后缀 = 60,零余量)、完整 heading(61 + 后缀 72,放不下;不加后缀正好 60 但丢了品牌后缀)。
+- **en 首页描述的列表写法:「Day Masters, Ten Gods and Compatibility Pairs」**。连带 `sections.mjs` 里该分区的 en heading 改成 Title case,`llms.txt` 的分区标题随之成为「Compatibility Pairs」,与 Day Masters / Ten Gods 一致。备选:heading 原样「Compatibility pairs」、任务书参考的小写写法、「Day Master compatibility pairs」(157)。
+- **zh-hant 首页描述的连词:「與」**(65 字;备选「以及」67 字,「以及」后面直接接「的」略生硬)。
+- **42.3:「…shared with the app and every page on this site.」**(备选 all pages on this site / the site's content pages)。
+- 备用态模板(标题的短名版、首页描述尾部更长的 lean 句、零分区句)一并出示,未改。
+
+## 当前产物
+
+- en Library:`<title>` / og:title = 「The BaZi Library — Day Masters, Ten Gods, Pairs | KnowFate」(58 / 60);首页 meta description / og:description = 「Deterministic BaZi charts with True Solar Time, plus a plain-English library of Day Masters, Ten Gods and Compatibility Pairs. No predictions, no labels.」(153 / 140–160)
+- zh-hant Library:`<title>` / og:title = 「八字知識庫——日主、十神、合盤配對 | 觀命 KnowFate」(31);首页 = 「確定性八字排盤(真太陽時修正、23:00 換日),附日主、十神與合盤配對的繁體中文知識庫;AI 只潤色不判斷,不作預測,不貼標籤。」(65 / 60–90)
+- `llms.txt`:日主甲→癸;十神 companion → rob-wealth → … → seven-killings → direct-resource → indirect-resource;合盘配对 jia-wood-and-jia-wood / jia-wood-and-yi-wood / …;`llms-full.txt` 同一套顺序;Method 一句已换,两个文件里不再出现 glossary
+- 改前 en 的 Library 标题 55 + 后缀 = 66 超限,BaseHead 一直把「| KnowFate」剥掉;现在后缀保住了
+
+## 验证
+
+`cd site && npm run build` 170 页(168 可收录;SEO checker 与字体缺字检查 PASS);`python3 tools/check.py` 命中 8 项全 PASS;node 测试 81 → 103;`test_s06.py` 51 → 71;tools 单测 102 OK;其余 Python 站点测试数不变(launch 7 / future 12 / compat 10 / s02 10 / glyphs 3·5·5 / faq_ids 0 失败)。中间提交 `96097c1` 单独检出构建 + 测试全绿(42.2 之前的状态)。验收里的 `grep -rn "function joinEn\|function joinZh" site/` 只命中 `sections.mjs`(dist 与 node_modules 里没有这两个名字)。
+
+## 双 review
+
+three-check 与 code-review-expert 交替(子 agent 执行),4 轮收敛。Three Check 累计 11 条全修;code-review-expert 6 条(P3)修 4 驳 2;两个 skill 无矛盾。修掉的要点:
+
+- `sectionName` 对缺失字段此前静默返回 `undefined`,新模板会拼出「The BaZi Library — , , Pairs」「library of undefined」,而且能过长带、构建照绿 → 缺失 / 空白一律抛错点名;`gen-llms.mjs` 取分区名改经它
+- `stemSlugRanks` / `pathRanks`:组缺失被 `?? {}` 吞成空表(gen-pair-redirects 要等到有配对页才报「解析不出天干」,根因被盖住)、path 只有斜杠时把 `undefined` 注册成 slug 键 → 都改为显式抛错
+- `library-jsonld.mjs` 的 `DESC_BAND[lang]` 直接下标 → 改 `bandFor`(两处键集合分叉时是裸 `TypeError`)
+- `test_s06.py` 8l 此前是条件 record:小节标题与测试串对不上时,整个分区的顺序断言静默跳过 → 绑定到「该分区有可收录页」,对不上即 FAIL 点名;期望改为「领域顺序里仍在 dist 的那几页」(单页暂时改回 `published: false` 不误报,列全与否仍由 checker 规则 16 管)
+- 驳回 2 条:① `site-copy.mjs` 兼管 SEO 长度原语与文案模板、`library-jsonld.mjs` 反向依赖它——拆分属结构性改动,记入「已知未修」;② dist 产物锁按转义态原样比较 meta content——只会误报失败、不会误报通过
+
+## 实施偏差(相对任务书)
+
+1. **标题短名字段**:任务书让标题列 `heading`,但 en 三个分区的 heading 版 61 字、加后缀 72,放不进 60(任务书自己的参考例也用了 Pairs)→ `sections.mjs` 的分区新增 `title` 短名字段,标题的第二个模板用它;当前三分区态 en 标题因此是「…, Pairs」。`sections.test.mjs` 锁 `title.length ≤ heading.length`。
+2. **「两个模板」的方向**:标题确实是「较完整的 → 较短的」;首页描述的第二个模板是**尾部更长**的(沿用 39.5 的机制:分区减少、原句短于分带下限时撑回带内)。分区增多到超过上限(例如五行上线后 en 首页描述 168 字、Library 标题两个候选 73 / 87)时两个模板都超 → 构建失败,由人改文案。这是有意的(文案是过目项,不该机器截),但意味着**下一个分区上线时 en 多半要改一次模板**;zh-hant 余量大得多。
+3. **零分区的首页描述**:任务书写「去掉 library of 那一段,不报错」;但 description 必须落在 140–160 / 60–90(`check_site_seo` 规则 2),去掉那段只剩 61 字,所以换成一句不提知识库的整句(151 / 69 字),由测试锁。现实中到不了:零分区时 Library 页的标题与描述会先让构建失败。
+4. **en heading 改 Title case**:用户选「Compatibility Pairs」时一并定下,`llms.txt` 的 H2 跟着变。
+5. **`stemSlugRanks` 提到 `daymaster.mjs`**:`gen-pair-redirects.mjs` 原有的 12 行内联反推删掉改用共用函数(任务书「与 gen-pair-redirects 同法,不另写一份天干表」);`test_s06` 用例 4(未知天干)照旧过。
+6. **`joinEn([])` / `joinZh([])` 改为抛错**(此前返回 `undefined` / 空串);两处调用方本就先判空,行为不变。`joinZh` 多了连接段参数(首页描述用「與」,Library 描述仍用「,以及」)。
+7. **`sectionName` 缺字段抛错**(双 review 修复,此前返回 `undefined`;gen-llms 与页面都经它取名)。
+8. **`check.py` 映射**:`site-seo-tests` 触发清单加 `site/src/lib/daymaster.mjs`、`site/src/lib/section-order.mjs`(`tools/tests/test_check.py` 锁);`site-copy.mjs` 不进该映射,由 site-build 的 SEO checker(它镜像的就是 checker 的规则 1 / 2)与 site-node-tests 的产物锁兜住。CLAUDE.md 守护栏一条、`docs/ONBOARDING.md` 事实源表一行同步。
+9. **提交顺序 42.1 → 42.3 → 42.2**:42.3 那句的产物锁写在 `test_s06.py` 的 8l 里,而 8l 要等排序落地,所以 42.3 先于 42.2 入库(每个提交单独检出都是绿的)。
+
+## 已知未修
+
+- path 末段表达式 `t.path.split("/").filter(Boolean).pop()` 在 `daymaster.mjs` / `section-order.mjs` 共三处(两处取 terms 条目、一处取页面路径),没有再抽一个函数
+- dist 产物锁按转义态原样比较 meta content(现有文案不含 `& < > " '`,只会误报失败)
+- `site-copy.mjs` 兼管 SEO 长度原语与文案模板,`library-jsonld.mjs` 反向依赖它
+- 任务书「不做」的两项(`check_site_seo.py` 对可收录但无 canonical 的页会崩、`enhance.ts` 的 `instantScroll` 只在载入时取一次)未动
+
+## 留给用户
+
+- **U2**:合入后按 `docs/官网-上线操作手册.md` 重新部署;线上抽查 Library 页标题、首页描述、`https://knowfate.app/llms.txt` 的顺序与 Method 一句。
+- **任务编号**:同一天另一会话的「问事聊天页」任务与本任务曾同号 TASK-42;对方合入 `main` 时已把自己的任务书改号为 TASK-43(`TASK-43-ask-chat-polish.done.md`),本任务保留 TASK-42,无需再动。
