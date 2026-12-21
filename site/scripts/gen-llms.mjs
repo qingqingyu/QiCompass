@@ -245,13 +245,14 @@ function renderLlms(pages) {
   return out.join("\n");
 }
 
-// Method 一节:原样沿用手写版 llms.txt 的要点(方法陈述,不随页面增减)
+// Method 一节:沿用原手写版 llms.txt 的要点(方法陈述,不随页面增减)。术语表那句 2026-12-21
+// 改过(TASK-42.3):原文说 shared with "this site's glossary",而术语表分区还没上线。
 const METHOD_LINES = [
   "Charts are computed by a deterministic engine, not a language model: True Solar Time correction, a 23:00 day boundary, month pillars set by solar terms. The same birth data always yields the same chart.",
   "Favorable/unfavorable elements (喜忌) come from a fixed rule engine (support-and-suppress plus climate adjustment, with special patterns left open rather than guessed).",
   "Symbolic stars (神煞) are looked up from a fixed list of 20, single-sourced from Sanming Tonghui (《三命通会》).",
   "A language model only phrases the wording of interpretations; it never judges chart outcomes, and hard \"structure\" classifications are deliberately avoided.",
-  "English-Chinese terminology is anchored to one translation table shared with the app and this site's glossary.",
+  "English-Chinese terminology is anchored to one translation table shared with the app and every page on this site.",
   "Content is for entertainment and self-reflection only.",
 ];
 
