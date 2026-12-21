@@ -9,8 +9,8 @@
   2. 真实 launch.json 结构校验(与 checker 同一入口,结构不符 = exit 2 路径);
   3. 草稿死链翻转:published:false 的页被已发布页内链 → checker FAIL,
      翻成 published:true → PASS(临时目录夹具,不碰真实 content/;草稿放
-     zodiac-year/ 收集——launch.json 无该区块,恒视为已上线,翻转测试不受
-     真实开关状态影响);
+     zodiac-year/ 收集,网址自 TASK-46.3 起是 /{lang}/zodiac/{slug},归 zodiac 区块管——
+     用例临时打开该区块,finally 还原);
   4. 开关一致性:「只开 calculator」「全关」两种组合各构建一次,页头与页脚
      中 /bazi-calculator 出链状态必须一致(临时改真实 launch.json,finally
      还原)。calculator 自 S05 起默认开启,「全关」相是显式写入 false 的测试
@@ -38,6 +38,10 @@ LAUNCH_JSON = REPO / "site" / "src" / "data" / "launch.json"
 # 翻转测试的草稿夹具:frontmatter 须同时满足「草稿」与「翻转成已发布」两侧的
 # 校验(published 规则全量:description 长度 / faq 2–4 / reviewedBy / 内链 ≥8
 # 且全部可解析——只链语言根与 kitchen-sink,任何开关组合下都在线上)。
+# 放在 zodiac-year/ 收集:它的网址自 TASK-46.3 起是 /{lang}/zodiac/{slug}(与生肖页同一个
+# 动态路由),归 launch.json 的 zodiac 区块管(默认关),所以翻转用例临时打开 zodiac 区块;
+# year / yearPillar / startsAt / endsAt / slug 照 zodiac.json yearPages 的 2026 条填
+# (TASK-46.4 起 checker 对照导出数据,手填错值会被拦)。
 DRAFT_C_BODY = """
 ## 壹|Draft fixture
 
@@ -51,8 +55,12 @@ at least eight internal links, and the [style guides](/en/kitchen-sink) and
 DRAFT_C = f"""---
 title: "Zodiac-year draft fixture C"
 description: "Zodiac-year fixture page for the launch-switch tests: it stays a draft until the flip test publishes it, then every internal link below must resolve."
-slug: zz-draft-c
+slug: year-of-the-horse-2026
 lang: en
+year: 2026
+yearPillar: 丙午
+startsAt: "2026-02-04T04:02"
+endsAt: "2027-02-04T09:46"
 inShort: "Draft fixture for the launch-switch flip test."
 updated: "2026-11-27"
 published: false
@@ -156,37 +164,47 @@ def test_real_launch_json_structure() -> None:
 
 
 def test_draft_link_flip() -> None:
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td)
-        content = tmp / "content"
-        shutil.copytree(FIXTURES, content)
-        draft_dir = content / "zodiac-year" / "en"
-        draft_dir.mkdir(parents=True)
-        draft = draft_dir / "zz-draft-c.md"
-        draft.write_text(DRAFT_C, encoding="utf-8")
-        # 已发布页(夹具 A 的临时副本)追加一条指向草稿的内链 → 死链 → FAIL
-        a = content / "day-master" / "en" / "zz-fixture-a.md"
-        a.write_text(
-            a.read_text(encoding="utf-8") + "\n[Draft sibling](/en/zodiac-year/zz-draft-c)\n",
-            encoding="utf-8",
-        )
-        r1 = run(["python3", "tools/check_site_content.py", "--dir", str(content)])
-        ok1 = r1.returncode == 1 and "死链" in r1.stdout and "zz-draft-c" in r1.stdout
-        # 翻成 published:true → 路由成立 → 同一批夹具 PASS
-        draft.write_text(
-            draft.read_text(encoding="utf-8").replace("published: false", "published: true"),
-            encoding="utf-8",
-        )
-        r2 = run(["python3", "tools/check_site_content.py", "--dir", str(content)])
-        ok2 = r2.returncode == 0
-        record(
-            "草稿被已发布页内链 → FAIL;翻 published:true → PASS",
-            ok1 and ok2,
-            "" if ok1 and ok2 else (
-                f"FAIL段 exit={r1.returncode} 含死链报错={('死链' in r1.stdout) and ('zz-draft-c' in r1.stdout)}; "
-                f"PASS段 exit={r2.returncode} out={(r2.stdout + r2.stderr)[-240:]}"
-            ),
-        )
+    """草稿放 zodiac-year/:网址 /{lang}/zodiac/{slug} 归 zodiac 区块管(默认关),临时打开
+    (finally 还原),翻转测试才只受发布态影响。"""
+    original = LAUNCH_JSON.read_text(encoding="utf-8")
+    try:
+        data = json.loads(original)
+        assert "zodiac" in data["sections"], "fixture: launch.json 缺 zodiac 分区"
+        data["sections"]["zodiac"]["enabled"] = True
+        LAUNCH_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            content = tmp / "content"
+            shutil.copytree(FIXTURES, content)
+            draft_dir = content / "zodiac-year" / "en"
+            draft_dir.mkdir(parents=True)
+            draft = draft_dir / "year-of-the-horse-2026.md"
+            draft.write_text(DRAFT_C, encoding="utf-8")
+            # 已发布页(夹具 A 的临时副本)追加一条指向草稿的内链 → 死链 → FAIL
+            a = content / "day-master" / "en" / "zz-fixture-a.md"
+            a.write_text(
+                a.read_text(encoding="utf-8") + "\n[Draft sibling](/en/zodiac/year-of-the-horse-2026)\n",
+                encoding="utf-8",
+            )
+            r1 = run(["python3", "tools/check_site_content.py", "--dir", str(content)])
+            ok1 = r1.returncode == 1 and "死链" in r1.stdout and "year-of-the-horse-2026" in r1.stdout
+            # 翻成 published:true → 路由成立 → 同一批夹具 PASS
+            draft.write_text(
+                draft.read_text(encoding="utf-8").replace("published: false", "published: true"),
+                encoding="utf-8",
+            )
+            r2 = run(["python3", "tools/check_site_content.py", "--dir", str(content)])
+            ok2 = r2.returncode == 0
+            record(
+                "草稿被已发布页内链 → FAIL;翻 published:true → PASS",
+                ok1 and ok2,
+                "" if ok1 and ok2 else (
+                    f"FAIL段 exit={r1.returncode} 含死链报错={('死链' in r1.stdout) and ('year-of-the-horse-2026' in r1.stdout)}; "
+                    f"PASS段 exit={r2.returncode} out={(r2.stdout + r2.stderr)[-240:]}"
+                ),
+            )
+    finally:
+        LAUNCH_JSON.write_text(original, encoding="utf-8")
 
 
 def _href_parts(html: str, href: str) -> tuple[bool, bool]:

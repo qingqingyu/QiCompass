@@ -1,17 +1,21 @@
 // llms.txt / llms-full.txt 的条目顺序(TASK-42.2)。gen-llms.mjs 的输入按网址字母排,
 // 日主于是成了 Bing、Ding、Geng、Gui、Ji、Jia……,读者(包括 AI)看到的顺序没有意义;
-// 三个术语分区改按领域顺序排,其余(总览页、站务页、没登记名次规则的分区)保持网址顺序:
+// 四个分区改按领域顺序排,其余(总览页、站务页、没登记名次规则的分区)保持网址顺序:
 //   day-master     甲→癸(STEM_ORDER;slug ↔ 天干取 terms.json heavenlyStems 的 path 末段,
 //                  与 gen-pair-redirects.mjs 同一张表 daymaster.mjs 的 stemSlugRanks)
 //   ten-gods       terms.json tenGods 组的条目顺序(比肩、劫财、食神、伤官、偏财、正财、
 //                  正官、七杀、正印、偏印);别名「偏官」与七杀同一路径,只算一个
 //   compatibility  正序配对的两个天干,先比第一个再比第二个
-// 三个分区里出现认不出的 slug → 抛错点名页面、终止构建,不静默排到末尾。
+//   zodiac         生肖页按子→亥(slug ↔ 地支取 terms.json earthlyBranches 的 path 末段,
+//                  TASK-46.2 起是动物名),年份页 year-of-the-{animal}-{year} 排在全部生肖页
+//                  之后、按年升序(TASK-46.3);TASK-47 的生肖配对页另在这里登记名次规则
+// 四个分区里出现认不出的 slug → 抛错点名页面、终止构建,不静默排到末尾。
 //
 // 纯函数:terms 由调用方读入传入(gen-llms.mjs 是裸 Node 脚本;本模块可在 node --test 里
 // 直接测,site/tests/section-order.test.mjs)。名次只在同一语言、同一分区的详情页之间比较,
 // 页面在整体列表里占的位置不变(llms-full.txt 因此与 llms.txt 同一套顺序)。
 import { stemSlugRanks } from "./daymaster.mjs";
+import { YEAR_SLUG_RE } from "./zodiac.mjs";
 
 /**
  * 组内 slug → 名次,按 terms.json 该组的条目顺序。同路径同 en = 别名(偏官 / 七杀),
@@ -52,7 +56,7 @@ export function pathRanks(group, name) {
 }
 
 /**
- * 三个术语分区的名次规则。groups = terms.json 的 groups。
+ * 四个分区的名次规则。groups = terms.json 的 groups。
  * 返回 section → ranker:ranker(slug) 给出名次数组(认不出 → null);没有名次规则的分区
  * 返回 undefined(保持网址顺序)。只认自有键:普通对象下标对 "constructor" 这类撞原型链的
  * 分区名不报错,会把 Object 函数当 ranker 往下走。
@@ -60,12 +64,20 @@ export function pathRanks(group, name) {
 export function buildSectionOrder(groups) {
   const stem = stemSlugRanks(groups.heavenlyStems);
   const god = pathRanks(groups.tenGods, "tenGods");
+  const branch = pathRanks(groups.earthlyBranches, "earthlyBranches");
   const rankers = {
     "day-master": (slug) => (stem.has(slug) ? [stem.get(slug)] : null),
     "ten-gods": (slug) => (god.has(slug) ? [god.get(slug)] : null),
     compatibility: (slug) => {
       const m = slug.match(/^(.+)-and-(.+)$/);
       return m && stem.has(m[1]) && stem.has(m[2]) ? [stem.get(m[1]), stem.get(m[2])] : null;
+    },
+    // 生肖页 [0, 地支序],年份页 [1, 年份](12 生肖页之后、按年升序);年份页网址里的生肖
+    // 也须在 earthlyBranches 表里(认不出 → null → orderPages 抛错点名)
+    zodiac: (slug) => {
+      const year = slug.match(YEAR_SLUG_RE);
+      if (year) return branch.has(year[1]) ? [1, Number(year[2])] : null;
+      return branch.has(slug) ? [0, branch.get(slug)] : null;
     },
   };
   return (section) => (Object.hasOwn(rankers, section) ? rankers[section] : undefined);
@@ -104,7 +116,7 @@ export function orderPages(pages, rankerOf) {
       if (ranks === null) {
         throw new Error(
           `${pages[i].rel}: 分区 ${section} 的 slug「${lastSegment(pages[i].path)}」认不出` +
-          `(日主 / 十神 / 配对页的 slug 须对得上 terms.json;新页面类型请在 section-order.mjs 登记名次规则)`);
+          `(日主 / 十神 / 配对 / 生肖页的 slug 须对得上 terms.json;新页面类型请在 section-order.mjs 登记名次规则)`);
       }
       return { i, ranks };
     });

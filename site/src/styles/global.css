@@ -419,7 +419,8 @@ img, svg { display: block; max-width: 100%; }
 
 /* ---------- 15. Footer ---------- */
 .site-footer { border-top: 1px solid var(--hairline); padding: 72px 0 40px; margin-top: 40px; font-size: 14px; }
-.foot-grid { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 32px; }
+/* 2026-12-21 TASK-46.3 起六列:品牌 + 日主 + 十神 + 生肖 + 五行神煞 + 工具 */
+.foot-grid { display: grid; grid-template-columns: 1.3fr repeat(5, 1fr); gap: 32px; }
 .foot-grid .foot-h { font: 500 11px/1 var(--f-sans); letter-spacing: .28em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 18px; }
 .foot-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .foot-grid a { text-decoration: none; color: var(--ink); } .foot-grid a:hover { text-decoration: underline; }
@@ -615,6 +616,10 @@ a.lib-item { text-decoration: none; }
 .dm-row .dm .zh { font-size: 46px; line-height: 1; display: block; }
 .dm-row .dm span.l { display: block; font-size: 13px; margin-top: 10px; }
 @media (max-width: 760px) { .dm-row { grid-template-columns: repeat(5, 1fr); } .dm-row .dm:nth-child(6) { border-left: 0; } .dm-row .dm:nth-child(n+6) { border-top: 1px solid var(--hairline); } .dm-row .dm .zh { font-size: 34px; } }
+/* Library 生肖 12 格(TASK-46.3):与日主行同形,桌面 12 列一行;手机 6 列两行(第二行从第 7 格起,
+   第 6 格保留左边线、不加上边线——上面 5 列规则的两个 nth-child 在这里要改写) */
+.dm-row.zodiac-row { grid-template-columns: repeat(12, 1fr); }
+@media (max-width: 760px) { .dm-row.zodiac-row { grid-template-columns: repeat(6, 1fr); } .dm-row.zodiac-row .dm:nth-child(6) { border-left: 1px solid var(--hairline); border-top: 0; } .dm-row.zodiac-row .dm:nth-child(7) { border-left: 0; } }
 
 .gods { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--hairline); }
 .gods .fam { padding: 18px 18px 0 0; }

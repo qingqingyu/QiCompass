@@ -1,0 +1,276 @@
+---
+// 生肖页(zodiac 集合,/{lang}/zodiac/{animal})页面层(TASK-46.3):地支 / 五行 / 阴阳 / 藏干 /
+// 月份 / 时辰 / 好朋友 / 需磨合 / 年份表全部取自 src/data/zodiac.json(export_site_programmatic.py
+// 自 backend 导出)与 terms.json(译名、地支链接),md 正文只放叙述;年份表由页面层渲染后替换
+// 正文里的占位注释(injectBlock),不手写进 md。lang 相关文案集中在本文件的 L 表。
+// 版式沿用 ArticleLayout(与日主 / 十神 / 配对页同一套),不另起视觉风格。
+// 措辞沿用 App:英文 Natural friends / Needs patience,繁中 好朋友 / 需磨合(L10n.swift
+// onboarding.reveal.*);相害 / 相刑在生肖页不出现(那是年份页与生肖配对的说法)。
+import ArticleLayout from "./ArticleLayout.astro";
+import ZodiacRail from "./ZodiacRail.astro";
+import { SITE, langPath, ogPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { STEM_ELEMENT } from "../lib/daymaster.mjs";
+import { sectionTocFromBody } from "../lib/headings.mjs";
+import { isReachable } from "../data/reachability.mjs";
+import { Z } from "../lib/zodiac-data.mjs";
+import { EL_CLASS, PLACEHOLDERS, injectBlock, renderYearsTable } from "../lib/zodiac.mjs";
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  entry: CollectionEntry<"zodiac">;
+}
+// 事实格链接用的生肖最小字段(注解不嵌 {} 字面量,理由同 TenGodsRail.astro)
+interface AnimalRef {
+  slug: string;
+  en: string;
+  zh: string;
+  zhHant: string;
+}
+const { entry } = Astro.props as Props;
+const data = entry.data;
+const lang = data.lang as Lang;
+const zh = lang !== "en"; // 是否中文腿排版口径
+const slug = data.slug;
+
+// 错误显式传播:正文或渲染结果缺失时抛错,不用 ?? "" 产出空文章页
+const body = entry.body;
+if (typeof body !== "string" || body.trim() === "") {
+  throw new Error(`ZodiacPage(${slug}): entry.body 缺失,拒绝渲染空文章页`);
+}
+const rendered = entry.rendered?.html;
+if (typeof rendered !== "string" || rendered.trim() === "") {
+  throw new Error(`ZodiacPage(${slug}): entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
+}
+
+const animal = Z.animalBySlug(slug); // 认不出的网址段在这里就抛
+// frontmatter 手填的 branch / element / friends / clash 若与导出数据不一致 → 构建期抛
+// (check_site_content.py 规则 4 / 5 也拦;这里是最后一道,不让错数据进 dist)
+if (data.branch !== animal.branch) {
+  throw new Error(`ZodiacPage(${slug}): frontmatter branch=${data.branch} ≠ zodiac.json ${animal.branch}`);
+}
+if (data.element !== animal.elementZh) {
+  throw new Error(`ZodiacPage(${slug}): frontmatter element=${data.element} ≠ zodiac.json ${animal.elementZh}`);
+}
+if (data.friends !== undefined && JSON.stringify(data.friends) !== JSON.stringify(animal.friends)) {
+  throw new Error(`ZodiacPage(${slug}): frontmatter friends=${JSON.stringify(data.friends)} ≠ zodiac.json ${JSON.stringify(animal.friends)}(该字段建议整字段省略)`);
+}
+if (data.clash !== undefined && data.clash !== animal.clash) {
+  throw new Error(`ZodiacPage(${slug}): frontmatter clash=${data.clash} ≠ zodiac.json ${animal.clash}(该字段建议整字段省略)`);
+}
+const branchT = Z.branchTerm(animal.branch);
+const elementT = Z.elementTerm(animal.elementZh);
+const elClass = EL_CLASS[animal.elementZh];
+
+const live = CONFIG.cta.state === "live";
+const ctaTarget = live ? "/bazi-calculator" : "/library";
+const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=zodiac-${slug}-${slotName}`;
+const overviewHref = langPath(lang, "/zodiac");
+
+// 站内链接(事实格 / 注入区块用,不经 rehype 灰链插件):可达 → <a>,否则灰 span,
+// 与 markdown 侧同口径(isReachable 单一事实源)
+const link = (rest: string, inner: string) =>
+  isReachable(langPath(lang, rest)) ? `<a href="${langPath(lang, rest)}">${inner}</a>` : `<span class="not-launched">${inner}</span>`;
+const animalLink = (a: AnimalRef) =>
+  link(`/zodiac/${a.slug}`, lang === "en" ? `${a.en} · <span class="zh">${a.zh}</span>` : a.zhHant);
+const stemLink = (stem: string) => {
+  const st = Z.stemTerm(stem);
+  const el = STEM_ELEMENT[stem];
+  if (!el) throw new Error(`ZodiacPage(${slug}): 藏干 ${stem} 不在天干五行表里`);
+  const et = Z.elementTerm(el);
+  return link(st.path, `<span class="zh ${EL_CLASS[el]}">${stem}</span> ${lang === "en" ? `${st.en} ${et.en}` : `${stem}${et.zhHant}`}`);
+};
+
+// 事实格(值是受控枚举派生的 HTML,不是正文)
+const facts = [
+  {
+    dt: zh ? "地支" : "Branch",
+    html: `<span class="zh ${elClass}">${animal.branch}</span> ${lang === "en" ? `${branchT.en} · ${elementT.en}` : `${branchT.zhHant}(${elementT.zhHant}支)`}`,
+  },
+  {
+    dt: zh ? "五行" : "Element",
+    html: link(elementT.path, `<span class="zh ${elClass}">${animal.elementZh}</span> ${zh ? elementT.zhHant : elementT.en}`),
+  },
+  {
+    dt: zh ? "陰陽" : "Polarity",
+    html: animal.polarity === "yang" ? (zh ? "陽" : "Yang") : (zh ? "陰" : "Yin"),
+  },
+  {
+    dt: zh ? "藏干" : "Hidden stems",
+    html: animal.hideGan.map(stemLink).join(zh ? "、" : ", "),
+  },
+  {
+    dt: zh ? "節氣月" : "Solar month",
+    html: zh ? `第 ${animal.month} 個節氣月` : `${animal.month}${ordinalSuffix(animal.month)} solar month`,
+  },
+  {
+    dt: zh ? "時辰" : "Hour",
+    html: `${animal.hour.start}–${animal.hour.end} ${zh ? "(北京時間)" : "(Beijing time)"}`,
+  },
+  {
+    dt: zh ? "好朋友" : "Natural friends",
+    html: animal.friends.map((b) => animalLink(Z.animalByBranch(b))).join(zh ? "、" : ", "),
+  },
+  {
+    dt: zh ? "需磨合" : "Needs patience",
+    html: animalLink(Z.animalByBranch(animal.clash)),
+  },
+];
+
+function ordinalSuffix(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return s[(v - 20) % 10] || s[v] || s[0];
+}
+
+// 年份表:由 zodiac.json 渲染,替换正文占位(占位缺了 / 多了都抛,见 injectBlock)
+const articleHtml = injectBlock(
+  rendered,
+  PLACEHOLDERS.years,
+  renderYearsTable(Z.yearsOfAnimal(slug), lang, Z, link),
+  `ZodiacPage(${slug})`,
+);
+
+// 邻页:生肖环形(亥 → 子 回绕)
+const neighbor = (delta: number) => {
+  const a = Z.animalNeighbor(slug, delta);
+  return {
+    href: langPath(lang, `/zodiac/${a.slug}`),
+    zh: a.branch,
+    elClass: EL_CLASS[a.elementZh],
+    name: lang === "en" ? a.en : a.zhHant,
+  };
+};
+const prev = neighbor(-1);
+const next = neighbor(1);
+
+const L = {
+  en: {
+    homeCrumb: "Home",
+    overviewCrumb: "Chinese Zodiac",
+    toc: "On this page",
+    answer: "In short",
+    faqHeading: "Frequently asked",
+    byline: ["KnowFate editors", "Checked against the app's zodiac rules", `Updated ${data.updated}`, "MIN_READ min read"],
+    kicker: "Chinese Zodiac",
+    inline: {
+      question: `Is the ${animal.en} your Chinese zodiac sign?`,
+      caption: "The app reads the year branch from a birth date, using the Lichun rule — free, no sign-up.",
+      labelLive: "Check your chart",
+      labelPrelaunch: "Explore the library",
+    },
+    panel: {
+      kicker: "Next",
+      title: `This page describes everyone born in a ${animal.en} year. Your chart describes you.`,
+      bodyLive: "Enter a birth date and hour; the chart takes about a minute.",
+      buttonLive: "Calculate my chart",
+      buttonApp: "Get the app",
+      emailPlaceholder: "you@example.com",
+      formButton: "Notify me",
+      formCaption: "One email when the app launches. No spam.",
+    },
+    sticky: { text: "What is your Chinese zodiac sign?", goLabel: "Find out", dismissLabel: "Dismiss" },
+    neighborsLabel: "The twelve animals",
+    sourcesHtml: `<strong>Sources.</strong> Branch–animal correspondences, natural friends and the Lichun year boundary follow classical Ziping (BaZi) method, cross-checked against the app's own engine and its solar-term tables. Tendencies only, no predictions. For entertainment and self-reflection only.`,
+    aboutTerm: `Chinese Zodiac ${animal.en} (${animal.zh})`,
+    citation: "Classical Ziping method",
+  },
+  "zh-hant": {
+    homeCrumb: "首頁",
+    overviewCrumb: "生肖",
+    toc: "本頁目錄",
+    answer: "簡答",
+    faqHeading: "常見問題",
+    byline: ["觀命編輯部", "與 App 生肖規則交叉核對", `${data.updated} 更新`, "MIN_READ 分鐘"],
+    kicker: "生肖",
+    inline: {
+      question: `你屬${animal.zhHant}嗎?`,
+      caption: "App 從出生日期讀出年支,按立春換年——免費、免註冊。",
+      labelLive: "排我的命盤",
+      labelPrelaunch: "瀏覽知識庫",
+    },
+    panel: {
+      kicker: "下一步",
+      title: `本頁說的是每一個屬${animal.zhHant}的人。你的命盤說的才是你。`,
+      bodyLive: "輸入出生日期與時辰,一分鐘左右排好。",
+      buttonLive: "排我的命盤",
+      buttonApp: "取得 App",
+      emailPlaceholder: "you@example.com",
+      formButton: "上線通知我",
+      formCaption: "上線時一封信,不發垃圾郵件。",
+    },
+    sticky: { text: "你屬什麼?", goLabel: "去看看", dismissLabel: "關閉" },
+    neighborsLabel: "十二生肖",
+    sourcesHtml: `<strong>資料來源。</strong>地支與生肖的對應、好朋友 / 需磨合與立春換年依古典子平法,與 App 引擎及其節氣表交叉核對。只談傾向,不作預測。內容僅供娛樂與自我省思。`,
+    aboutTerm: `生肖${animal.zhHant}`,
+    citation: "古典子平法",
+  },
+} as const;
+const t = L[lang];
+
+// 阅读时长:CJK 按 400 字/分,拉丁词按 200 词/分(与日主页同算法;注入的年份表是数据不计)
+const readMinutes = (() => {
+  // 端点用 \u 转义(build_site_fonts.py 会把字面区间端点当正文用字扫进字体硬性要求)
+  const cjkRe = /[\u3000-\u9fff\uf900-\ufaff]/g;
+  const cjk = (body.match(cjkRe) ?? []).length;
+  const words = body.replace(cjkRe, " ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(cjk / 400 + words / 200));
+})();
+const byline = t.byline.map((line) => line.replace("MIN_READ", String(readMinutes)));
+
+// 目录:与 rehype 插件同一解析源,逐条断言渲染产物里有对应 id(同日主页)
+const toc = sectionTocFromBody(body);
+for (const it of toc) {
+  if (!articleHtml.includes(`id="${it.id}"`)) {
+    throw new Error(
+      `ZodiacPage(${slug}): 章节「${it.numeral}|${it.title}」渲染后无锚点 id="${it.id}"(标题含内联元素?请改纯文本标题)`
+    );
+  }
+}
+---
+
+<ArticleLayout
+  lang={lang}
+  collection="zodiac"
+  {slug}
+  title={data.title}
+  description={data.description}
+  ogImage={SITE.domain + ogPath("page", lang)}
+  published={data.published}
+  updated={data.updated}
+  inShort={data.inShort}
+  faq={data.faq}
+  html={articleHtml}
+  {toc}
+  {readMinutes}
+  hero={{
+    kicker: t.kicker,
+    kickerZh: lang === "en" ? `生肖 · ${animal.zh}` : animal.zhHant,
+    glyph: animal.branch,
+    elClass,
+    sealChar: animal.elementZh,
+    vtext: data.vtext,
+  }}
+  byline={byline}
+  crumbs={[
+    { label: zh ? "知識庫" : "Library", href: langPath(lang, "/library") },
+    { label: t.overviewCrumb, href: overviewHref },
+  ]}
+  texts={{ homeCrumb: t.homeCrumb, toc: t.toc, answer: t.answer, faqHeading: t.faqHeading }}
+  {facts}
+  cta={{
+    inline: { type: "zodiac", ...t.inline, glyphClass: elClass, glyphChar: animal.branch },
+    panel: { type: "zodiac", ...t.panel },
+    sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
+  }}
+  neighbors={{
+    prev: { ...prev, dirLabel: zh ? "上一篇" : "Previous" },
+    next: { ...next, dirLabel: zh ? "下一篇" : "Next" },
+  }}
+  neighborsLabel={t.neighborsLabel}
+  sourcesHtml={t.sourcesHtml}
+  aboutTerm={t.aboutTerm}
+  citation={t.citation}
+>
+  <ZodiacRail slot="rail" {lang} cur={slug} />
+</ArticleLayout>

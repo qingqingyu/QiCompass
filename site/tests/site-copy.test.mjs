@@ -1,8 +1,9 @@
 // Library 页标题 / 首页描述按已上线分区生成(TASK-42.1,src/lib/site-copy.mjs)的单元用例 + 产物锁。
-// 单元用例用分区夹具模拟「三个分区都上线」「只有日主上线」「零个分区」等状态,断言内容与
-// 长度规则;产物口径:默认构建的 dist 里 Library 页 <title> / og:title、首页 meta description /
-// og:description 与锁定句一致(文案经用户过目,改句须同步这里;品牌后缀是 site.ts 的锁,
-// 后缀改了这里与产物锁一起改)。另锁长度常量与 tools/check_site_seo.py 规则 1 / 2 同口径。
+// 单元用例用分区夹具模拟「三个分区都上线」「四个分区都上线(TASK-46.3 的生肖分区登记后)」
+// 「只有日主上线」「零个分区」等状态,断言内容与长度规则;产物口径:默认构建的 dist 里 Library 页
+// <title> / og:title、首页 meta description / og:description 与锁定句一致(文案经用户过目,改句须
+// 同步这里;品牌后缀是 site.ts 的锁,后缀改了这里与产物锁一起改)。另锁长度常量与
+// tools/check_site_seo.py 规则 1 / 2 同口径。
 // 运行:node --test site/tests/site-copy.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { SECTIONS } from "../src/lib/sections.mjs";
 import {
   TITLE_MAX, DESC_BAND, pickByLength, bandFor,
-  pickLibraryTitle, pickHomeDescription, libraryTitle, homeDescription,
+  pickLibraryTitle, libraryTitleHasSuffix, pickHomeDescription, libraryTitle, homeDescription,
 } from "../src/lib/site-copy.mjs";
 
 // site.ts 的 SITE.brand[lang].titleSuffix(BaseHead 拼 <title> 用的那一个)
@@ -18,11 +19,13 @@ const SUFFIX = { en: "| KnowFate", "zh-hant": "| 觀命 KnowFate" };
 const withSuffix = (lang, title) => `${title} ${SUFFIX[lang]}`;
 
 const by = (...keys) => SECTIONS.filter((s) => keys.includes(s.key));
+const THREE = by("day-master", "ten-gods", "compatibility");
 const DM = by("day-master");
-const TG = by("ten-gods");
-const CP = by("compatibility");
-/** 七种非空组合(展示顺序固定:日主、十神、合盘配对)。 */
-const SUBSETS = [DM, TG, CP, by("day-master", "ten-gods"), by("day-master", "compatibility"), by("ten-gods", "compatibility"), SECTIONS];
+/** 十五种非空组合(四个分区 2^4 − 1;每个组合内部保持展示顺序:日主、十神、合盘配对、生肖)。 */
+const SUBSETS = [];
+for (let mask = 1; mask < 1 << SECTIONS.length; mask += 1) {
+  SUBSETS.push(SECTIONS.filter((_, i) => mask & (1 << (SECTIONS.length - 1 - i))));
+}
 
 const distDir = new URL("../dist/", import.meta.url);
 const hasDist = existsSync(distDir);
@@ -49,20 +52,52 @@ const LOCKED_NONE_HOME = {
   "zh-hant": "確定性八字排盤(真太陽時修正、23:00 換日、月柱以節氣換月),同樣的出生資料永遠排出同一張盤;AI 只潤色不判斷,不作預測,不貼標籤。",
 };
 
+// 四个分区都上线(生肖分区登记后,TASK-46.3 草拟,**待用户过目**,46.6 抽审时一并看):
+//   en 标题退到「短名版裸标题」(短名版 + 后缀 66 放不进 60,规格 §6 超长去后缀,BaseHead 同口径);
+//   en 首页描述退到短名版(富版 169 / 尾长版 196 出带);zh-hant 两处都仍是富版
+const LOCKED_FOUR = {
+  en: {
+    title: "The BaZi Library — Day Masters, Ten Gods, Pairs, Zodiac",
+    titleHasSuffix: false,
+    home: "Deterministic BaZi charts with True Solar Time, plus a plain-English library of Day Masters, Ten Gods, Pairs and Zodiac. No predictions, no labels.",
+  },
+  "zh-hant": {
+    title: "八字知識庫——日主、十神、合盤配對、生肖",
+    titleHasSuffix: true,
+    home: "確定性八字排盤(真太陽時修正、23:00 換日),附日主、十神、合盤配對與生肖的繁體中文知識庫;AI 只潤色不判斷,不作預測,不貼標籤。",
+  },
+};
+
 // 未上线分区的字样:只有日主上线时,四句里都不得出现
 const NOT_LIVE_WORDS = {
-  en: /Ten Gods|Compatib|Pairs|Five Elements|Elements|Stars|Pillars|Glossary/i,
-  "zh-hant": /十神|合盤|配對|五行|神煞|六十甲子|辭典/,
+  en: /Ten Gods|Compatib|Pairs|Zodiac|Five Elements|Elements|Stars|Pillars|Glossary/i,
+  "zh-hant": /十神|合盤|配對|生肖|五行|神煞|六十甲子|辭典/,
 };
 
 test("pickLibraryTitle:三个分区都上线 → 锁定句(en 退到短名 Pairs:heading 版 61 + 后缀 73 超 60)", () => {
   for (const lang of ["en", "zh-hant"]) {
-    const title = pickLibraryTitle(lang, SECTIONS, SUFFIX[lang]);
+    const title = pickLibraryTitle(lang, THREE, SUFFIX[lang]);
     assert.equal(title, LOCKED[lang].title);
+    assert.equal(libraryTitleHasSuffix(lang, THREE, SUFFIX[lang]), true, `${lang} 三个分区仍带品牌后缀`);
     assert.ok(withSuffix(lang, title).length <= TITLE_MAX, `${lang} 标题含后缀 ${withSuffix(lang, title).length} > ${TITLE_MAX}`);
   }
   // en 的 heading 版确实放不下(锁住「为什么要短名」这个前提;哪天 heading 缩短了,这里提醒可以把短名撤掉)
   assert.ok(withSuffix("en", "The BaZi Library — Day Masters, Ten Gods, Compatibility Pairs").length > TITLE_MAX);
+});
+
+test("pickLibraryTitle:四个分区都上线 → en 退到短名版裸标题(后缀被有意去掉,主词自身 ≤ 60),zh-hant 仍带后缀", () => {
+  for (const lang of ["en", "zh-hant"]) {
+    const title = pickLibraryTitle(lang, SECTIONS, SUFFIX[lang]);
+    assert.equal(title, LOCKED_FOUR[lang].title);
+    assert.equal(libraryTitleHasSuffix(lang, SECTIONS, SUFFIX[lang]), LOCKED_FOUR[lang].titleHasSuffix);
+    assert.ok(title.length <= TITLE_MAX, `${lang} 主词 ${title.length} > ${TITLE_MAX}`);
+  }
+  // 前提:en 连短名版 + 后缀都放不下(66),所以只能走裸标题;哪天短名变短了,这里提醒可以恢复后缀
+  assert.ok(withSuffix("en", "The BaZi Library — Day Masters, Ten Gods, Pairs, Zodiac").length > TITLE_MAX);
+  // BaseHead 的拼接规则同口径:主词 + 空格 + 后缀 > 60 → 裸出主词(site-copy 选的就是这个形态)
+  const bare = pickLibraryTitle("en", SECTIONS, SUFFIX.en);
+  assert.equal(libraryTitleHasSuffix("en", SECTIONS, SUFFIX.en), false);
+  assert.ok(!bare.includes(SUFFIX.en));
 });
 
 test("pickLibraryTitle:只有日主上线 → 只列日主,不得出现未上线分区的字样", () => {
@@ -74,11 +109,16 @@ test("pickLibraryTitle:只有日主上线 → 只列日主,不得出现未上线
   }
 });
 
-test("pickLibraryTitle:七种分区组合都给出含品牌后缀 ≤ 60 的标题,且只列已上线的分区", () => {
+test("pickLibraryTitle:十五种分区组合都给出合规标题(带后缀 ≤ 60,或裸标题 ≤ 60),且只列已上线的分区", () => {
+  assert.equal(SUBSETS.length, 15, "四个分区的非空组合数");
   for (const lang of ["en", "zh-hant"]) {
     for (const sections of SUBSETS) {
       const title = pickLibraryTitle(lang, sections, SUFFIX[lang]);
-      assert.ok(withSuffix(lang, title).length <= TITLE_MAX, `${lang} ${sections.map((s) => s.key)} 标题含后缀超 60:${title}`);
+      const hasSuffix = libraryTitleHasSuffix(lang, sections, SUFFIX[lang]);
+      assert.ok(
+        hasSuffix ? withSuffix(lang, title).length <= TITLE_MAX : title.length <= TITLE_MAX,
+        `${lang} ${sections.map((s) => s.key)} 标题超 60:${title}(带后缀=${hasSuffix})`,
+      );
       const live = new Set(sections.map((s) => s.key));
       for (const s of SECTIONS) {
         const names = lang === "en" ? [s.en.heading, s.en.title] : [s["zh-hant"].heading, s["zh-hant"].title];
@@ -98,9 +138,10 @@ test("分区登记不全(缺 title / heading)→ 抛错点名,不静默拼出「
   assert.throws(() => pickHomeDescription("en", [noHeading]), /分区 h 的 en\.heading 缺失/);
 });
 
-test("pickLibraryTitle:两个模板都超过 60 / 零分区 / 后缀缺失 / 语言未登记(含撞原型链)→ 抛错点名", () => {
-  const fat = { key: "fat", en: { heading: "A".repeat(40), title: "B".repeat(40) }, "zh-hant": { heading: "丙".repeat(40), title: "丁".repeat(40) } };
-  assert.throws(() => pickLibraryTitle("en", [fat], "| KnowFate"), /site-copy\(en\): 生成的标题长度超过 60\(候选 \d+ 字 \/ \d+ 字/);
+test("pickLibraryTitle:四个候选都超过 60 / 零分区 / 后缀缺失 / 语言未登记(含撞原型链)→ 抛错点名", () => {
+  // 短名 40 字时裸标题 "The BaZi Library — BBB…" 恰好 59 放得下,要让四个候选都超须 ≥ 42 字
+  const fat = { key: "fat", en: { heading: "A".repeat(50), title: "B".repeat(50) }, "zh-hant": { heading: "丙".repeat(40), title: "丁".repeat(40) } };
+  assert.throws(() => pickLibraryTitle("en", [fat], "| KnowFate"), /site-copy\(en\): 生成的标题长度超过 60\(候选 \d+ 字 \/ \d+ 字 \/ \d+ 字 \/ \d+ 字/);
   assert.throws(() => pickLibraryTitle("en", [], "| KnowFate"), /已上线内容分区为 0,Library 标题无从生成/);
   assert.throws(() => pickLibraryTitle("zh-hant", [], "| 觀命 KnowFate"), /已上线内容分区为 0/);
   assert.throws(() => pickLibraryTitle("en", SECTIONS, undefined), /titleSuffix 缺失/, "后缀缺失时只量主词会漏量,须报错");
@@ -112,7 +153,7 @@ test("pickLibraryTitle:两个模板都超过 60 / 零分区 / 后缀缺失 / 语
 test("pickHomeDescription:三个分区都上线 → 锁定句;只有日主上线 → 退到尾部更长的模板,不带未上线分区的字样", () => {
   for (const lang of ["en", "zh-hant"]) {
     const [min, max] = DESC_BAND[lang];
-    const all = pickHomeDescription(lang, SECTIONS);
+    const all = pickHomeDescription(lang, THREE);
     assert.equal(all, LOCKED[lang].home);
     assert.ok(all.length >= min && all.length <= max, `${lang} ${all.length} 出带 ${min}–${max}`);
     const one = pickHomeDescription(lang, DM);
@@ -121,7 +162,18 @@ test("pickHomeDescription:三个分区都上线 → 锁定句;只有日主上线
   }
 });
 
-test("pickHomeDescription:七种分区组合都落在语言分带内", () => {
+test("pickHomeDescription:四个分区都上线 → en 退到短名版富版(待过目句),zh-hant 仍是富版;都在分带内", () => {
+  for (const lang of ["en", "zh-hant"]) {
+    const [min, max] = DESC_BAND[lang];
+    const all = pickHomeDescription(lang, SECTIONS);
+    assert.equal(all, LOCKED_FOUR[lang].home);
+    assert.ok(all.length >= min && all.length <= max, `${lang} ${all.length} 出带 ${min}–${max}`);
+  }
+  // 前提:四个分区的 en 富版 / 尾长版都出带(锁住「为什么需要短名版」)
+  assert.ok(pickHomeDescription("en", THREE).length <= DESC_BAND.en[1]);
+});
+
+test("pickHomeDescription:十五种分区组合都落在语言分带内", () => {
   for (const lang of ["en", "zh-hant"]) {
     const [min, max] = DESC_BAND[lang];
     for (const sections of SUBSETS) {
@@ -131,7 +183,7 @@ test("pickHomeDescription:七种分区组合都落在语言分带内", () => {
   }
 });
 
-test("pickHomeDescription:零分区 → 不提知识库的那一句(不报错),同样在分带内;两个模板都出带 → 抛错点名", () => {
+test("pickHomeDescription:零分区 → 不提知识库的那一句(不报错),同样在分带内;三个模板都出带 → 抛错点名", () => {
   for (const lang of ["en", "zh-hant"]) {
     const [min, max] = DESC_BAND[lang];
     const none = pickHomeDescription(lang, []);
@@ -139,8 +191,9 @@ test("pickHomeDescription:零分区 → 不提知识库的那一句(不报错),�
     assert.ok(none.length >= min && none.length <= max, `${lang} 零分区句 ${none.length} 出带`);
     assert.doesNotMatch(none, lang === "en" ? /librar|Day Masters|Ten Gods|Compatib/i : /知識庫|日主|十神|合盤/);
   }
-  const fat = { key: "fat", en: { heading: "A".repeat(120) }, "zh-hant": { heading: "丙".repeat(60) } };
-  assert.throws(() => pickHomeDescription("en", [fat]), /site-copy\(en\): 生成的描述长度超出 140–160\(候选 \d+ 字 \/ \d+ 字/);
+  // heading 与短名都超长:三个模板(富 / 尾长 / 短名)都出带
+  const fat = { key: "fat", en: { heading: "A".repeat(120), title: "B".repeat(120) }, "zh-hant": { heading: "丙".repeat(60), title: "丁".repeat(60) } };
+  assert.throws(() => pickHomeDescription("en", [fat]), /site-copy\(en\): 生成的描述长度超出 140–160\(候选 \d+ 字 \/ \d+ 字 \/ \d+ 字/);
   assert.throws(() => pickHomeDescription("zh-hant", [fat]), /生成的描述长度超出 60–90\(候选/);
   assert.throws(() => pickHomeDescription("ja", SECTIONS), /site-copy\(ja\): 语言未登记/);
   assert.throws(() => pickHomeDescription("constructor", SECTIONS), /语言未登记/);
@@ -176,9 +229,11 @@ for (const lang of ["en", "zh-hant"]) {
     };
     const library = readFileSync(new URL(`../dist/${lang}/library.html`, import.meta.url), "utf-8");
     const full = withSuffix(lang, LOCKED[lang].title);
+    // 三个分区都带后缀(TASK-46.3 起四个分区才退裸标题;生肖分区未上线,产物不受影响)
     assert.equal(attr(library, /<title>([^<]*)<\/title>/), full, "Library <title>(主词 + 品牌后缀)");
     assert.equal(attr(library, /<meta property="og:title" content="([^"]*)"/), full, "Library og:title");
     assert.equal(libraryTitle(lang, SUFFIX[lang]), LOCKED[lang].title, "生成函数在真实站点状态下的输出");
+    assert.equal(libraryTitleHasSuffix(lang, THREE, SUFFIX[lang]), true, "三个分区:带后缀");
     const home = readFileSync(new URL(`../dist/${lang}.html`, import.meta.url), "utf-8");
     assert.equal(attr(home, /<meta name="description" content="([^"]*)"/), LOCKED[lang].home, "首页 meta description");
     assert.equal(attr(home, /<meta property="og:description" content="([^"]*)"/), LOCKED[lang].home, "首页 og:description");

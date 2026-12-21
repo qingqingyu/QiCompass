@@ -104,14 +104,17 @@ function staticRoutes() {
   return routes;
 }
 
-/** 内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};overview 集合是
+/** 内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};两个特例:overview 集合是
  *  分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
- *  pages/[lang]/{section}.astro)——与 tools/check_site_content.py 的
- *  content_route() 同口径,两处不得分叉(漏特例 = 总览页永久灰链,
- *  S07 批次五 review 修)。 */
+ *  pages/[lang]/{section}.astro);zodiac-year 集合(TASK-46.3)的年份页归 /zodiac 分区,
+ *  URL 是 /{lang}/zodiac/{slug}(与生肖页同一个动态路由 pages/[lang]/zodiac/[slug].astro,
+ *  产物 zodiac/{slug}.html)——与 tools/check_site_content.py 的 content_route() 同口径,
+ *  两处不得分叉(漏特例 = 总览页 / 年份页永久灰链,S07 批次五 review 修过总览页那次)。 */
 function contentRoute(colName, langName, fileName) {
   const slug = fileName.replace(/\.md$/, '');
-  return colName === 'overview' ? `/${langName}/${slug}` : `/${langName}/${colName}/${slug}`;
+  if (colName === 'overview') return `/${langName}/${slug}`;
+  if (colName === 'zodiac-year') return `/${langName}/zodiac/${slug}`;
+  return `/${langName}/${colName}/${slug}`;
 }
 
 /** 单个内容文件的「已发布」判定——全站唯一一份(published: true 的正则只许

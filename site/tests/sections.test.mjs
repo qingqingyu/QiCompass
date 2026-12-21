@@ -30,6 +30,7 @@ test("每个分区都有 en / zh-hant 两腿的 heading / mention / title,key �
 test("isSection:只认表内的 key", () => {
   assert.equal(isSection("day-master"), true);
   assert.equal(isSection("compatibility"), true);
+  assert.equal(isSection("zodiac"), true); // TASK-46.3 登记生肖分区
   assert.equal(isSection("guides"), false); // 规划中,尚未登记(有页时须登记,gen-llms 才认得)
   assert.equal(isSection("Day-Master"), false);
 });
@@ -44,6 +45,9 @@ test("sectionIsLive:总览页或任一详情页、任一语言腿有页即算上
 });
 
 test("sectionName:按语言取名,缺该语言时回落 en", () => {
+  assert.equal(sectionName(byKey.zodiac, "en"), "Chinese Zodiac");
+  assert.equal(sectionName(byKey.zodiac, "zh-hant", "mention"), "十二生肖");
+  assert.equal(sectionName(byKey.zodiac, "en", "title"), "Zodiac");
   assert.equal(sectionName(byKey["day-master"], "en"), "Day Masters");
   assert.equal(sectionName(byKey["day-master"], "zh-hant", "mention"), "十日主");
   assert.equal(sectionName({ en: { heading: "Only English" } }, "zh-hant"), "Only English");

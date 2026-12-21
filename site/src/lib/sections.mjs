@@ -9,7 +9,7 @@
 // heading = 分区标题;mention = 句子里用的名词短语(带数量,数量是领域事实:十天干、
 // 十神、55 对、5 行、20 颗、60 柱);title = <title> 里用的短名(<title> 连同品牌后缀
 // 须 ≤ 60 字符,heading 放不下时靠它——en 的「Compatibility Pairs」连同另外两个分区放不进
-// 60,用「Pairs」;与 heading 相同就写同一个词)。
+// 60,用「Pairs」;与 heading 相同就写同一个词;生肖分区同理用「Zodiac」)。
 
 export const LANGS = ["en", "zh-hant"];
 
@@ -29,6 +29,13 @@ export const SECTIONS = [
     key: "compatibility",
     en: { heading: "Compatibility Pairs", mention: "the 55 Day Master compatibility pairs", title: "Pairs" },
     "zh-hant": { heading: "合盤配對", mention: "55 組日主合盤配對", title: "合盤配對" },
+  },
+  {
+    // TASK-46.3(2026-12-21):生肖 12 页 + 总览 + 年份页;title 用短名 Zodiac——四个分区的
+    // heading 连同品牌后缀放不进 60 字符(site-copy.mjs 的 Library 标题按需退到短名版)
+    key: "zodiac",
+    en: { heading: "Chinese Zodiac", mention: "the 12 Chinese zodiac animals", title: "Zodiac" },
+    "zh-hant": { heading: "生肖", mention: "十二生肖", title: "生肖" },
   },
 ];
 

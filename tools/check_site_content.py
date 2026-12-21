@@ -80,12 +80,17 @@ FAQ_ID_MAX = 48
 
 
 def content_route(collection: str, lang: str, slug: str) -> str:
-    """内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};overview 集合是
-    分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
-    pages/[lang]/{section}.astro)——main() 的路由推导与 check_file 的草稿
-    登记共用本函数,两处口径不得分叉。"""
+    """内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};两个特例:
+    overview 集合是分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
+    pages/[lang]/{section}.astro);zodiac-year 集合(TASK-46.3)的年份页归 /zodiac
+    分区,URL 是 /{lang}/zodiac/{slug}(与生肖页同一个动态路由 pages/[lang]/zodiac/
+    [slug].astro)——main() 的路由推导与 check_file 的草稿登记共用本函数,两处口径
+    不得分叉;与 site/src/data/reachability.mjs 的 contentRoute 同口径(两处不得分叉,
+    漏特例 = 年份页永久灰链)。"""
     if collection == "overview":
         return f"/{lang}/{slug}"
+    if collection == "zodiac-year":
+        return f"/{lang}/zodiac/{slug}"
     return f"/{lang}/{collection}/{slug}"
 
 sys.path.insert(0, str(BACKEND))

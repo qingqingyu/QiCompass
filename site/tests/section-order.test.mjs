@@ -1,6 +1,6 @@
 // llms.txt / llms-full.txt 条目顺序(src/lib/section-order.mjs,TASK-42.2)的单元用例:
-// 三个术语分区的名次规则(甲→癸 / 十神表 / 配对天干)、别名只算一个、认不出的 slug 抛错、
-// 重排只动分区段内部、与真实 terms.json 对得上。
+// 四个分区的名次规则(甲→癸 / 十神表 / 配对天干 / 生肖子→亥 + 年份页在后,TASK-46.3)、
+// 别名只算一个、认不出的 slug 抛错、重排只动分区段内部、与真实 terms.json 对得上。
 // 运行:node --test site/tests/section-order.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,6 +21,12 @@ const GROUPS = {
     正官: { en: "Direct Officer", path: "/ten-gods/direct-officer" },
     偏官: { en: "Seven Killings", path: "/ten-gods/seven-killings" },
   },
+  // earthlyBranches 的 path 自 TASK-46.2 起挂动物名(生肖页网址段)
+  earthlyBranches: {
+    子: { en: "Zi", path: "/zodiac/rat" },
+    丑: { en: "Chou", path: "/zodiac/ox" },
+    寅: { en: "Yin", path: "/zodiac/tiger" },
+  },
 };
 
 test("名次规则:日主按 STEM_ORDER、十神按 terms.json 条目顺序(别名只算一个、不占名次)、配对先比第一个天干再比第二个", () => {
@@ -40,6 +46,16 @@ test("名次规则:日主按 STEM_ORDER、十神按 terms.json 条目顺序(别�
   assert.deepEqual(pair("jia-wood-and-jia-wood"), [0, 0]);
   assert.equal(pair("jia-wood-and-zz-fake"), null);
   assert.equal(pair("jia-wood"), null, "不是 a-and-b 形态 → 认不出");
+  // 生肖(TASK-46.3):生肖页按 terms.json earthlyBranches 条目序(子→亥),年份页 [1, 年份] 排在后面
+  const zodiac = rankerOf("zodiac");
+  assert.deepEqual(zodiac("rat"), [0, 0]);
+  assert.deepEqual(zodiac("ox"), [0, 1]);
+  assert.deepEqual(zodiac("tiger"), [0, 2]);
+  assert.deepEqual(zodiac("year-of-the-tiger-2026"), [1, 2026], "年份页:第二个名次是年份");
+  assert.deepEqual(zodiac("year-of-ox-2027"), [1, 2027]);
+  assert.equal(zodiac("dragon"), null, "不在表里的生肖 → 认不出");
+  assert.equal(zodiac("year-of-dragon-2026"), null, "年份页网址里的生肖认不出 → 认不出");
+  assert.equal(zodiac("compatibility"), null, "TASK-47 的配对总览段未登记名次规则 → 认不出(届时登记)");
 });
 
 test("没有名次规则的分区保持网址顺序:未登记的 key / 撞原型链的 key 都返回 undefined", () => {
@@ -70,6 +86,7 @@ test("pathRanks / stemSlugRanks:同路径不同译名 = 两个术语抢一个页
   // buildSectionOrder 在建名次规则时就抛(不留到某页「认不出」)
   assert.throws(() => buildSectionOrder({ tenGods: GROUPS.tenGods }), /缺 heavenlyStems 组/);
   assert.throws(() => buildSectionOrder({ heavenlyStems: GROUPS.heavenlyStems }), /缺 tenGods 组/);
+  assert.throws(() => buildSectionOrder({ heavenlyStems: GROUPS.heavenlyStems, tenGods: GROUPS.tenGods }), /缺 earthlyBranches 组/);
 });
 
 /** 造一个 gen-llms parsePage 形态的页(只带排序用到的字段)。 */
@@ -123,18 +140,58 @@ test("orderPages:只重排同一语言、同一分区的详情页段,它们在�
   assert.deepEqual(orderPages(out, rankerOf), out);
 });
 
+test("orderPages:生肖分区按子→亥排,年份页排在全部生肖页之后、按年升序;两语言各自成段", () => {
+  const rankerOf = buildSectionOrder(GROUPS);
+  const input = [
+    page("https://knowfate.app/en", "pages"),
+    page("https://knowfate.app/en/zodiac/year-of-the-tiger-2026", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/tiger", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/year-of-ox-2027", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/rat", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/ox", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac", "overview"),
+    page("https://knowfate.app/zh-hant/zodiac/tiger", "section", "zodiac"),
+    page("https://knowfate.app/zh-hant/zodiac/ox", "section", "zodiac"),
+  ];
+  const out = orderPages(input, rankerOf);
+  assert.deepEqual(out.map((p) => p.url), [
+    "https://knowfate.app/en",
+    "https://knowfate.app/en/zodiac/rat",
+    "https://knowfate.app/en/zodiac/ox",
+    "https://knowfate.app/en/zodiac/tiger",
+    "https://knowfate.app/en/zodiac/year-of-the-tiger-2026",
+    "https://knowfate.app/en/zodiac/year-of-ox-2027",
+    "https://knowfate.app/en/zodiac",
+    "https://knowfate.app/zh-hant/zodiac/ox",
+    "https://knowfate.app/zh-hant/zodiac/tiger",
+  ]);
+  assert.deepEqual(orderPages(out, rankerOf), out, "重排幂等");
+});
+
 test("orderPages:有名次规则的分区里出现认不出的 slug → 抛错点名页面,不静默排到末尾", () => {
   const rankerOf = buildSectionOrder(GROUPS);
   for (const bad of [
     page("https://knowfate.app/en/day-master/zz-fake", "section", "day-master"),
     page("https://knowfate.app/en/ten-gods/zz-fake", "section", "ten-gods"),
     page("https://knowfate.app/en/compatibility/jia-wood-and-zz-fake", "section", "compatibility"),
+    page("https://knowfate.app/en/zodiac/zz-fake", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/year-of-dragon-2026", "section", "zodiac"),
   ]) {
     assert.throws(
       () => orderPages([page("https://knowfate.app/en", "pages"), bad], rankerOf),
       new RegExp(`${bad.rel}: 分区 ${bad.section} 的 slug「[^」]+」认不出`),
     );
   }
+});
+
+test("真实 terms.json:生肖名次 = 地支条目序(子→亥)经动物名网址段;年份页名次 = [1, 年份]", () => {
+  const groups = JSON.parse(readFileSync(new URL("../src/data/terms.json", import.meta.url), "utf-8")).groups;
+  const zodiac = buildSectionOrder(groups)("zodiac");
+  const animals = ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig"];
+  assert.deepEqual(animals.map((slug) => zodiac(slug)), animals.map((_, i) => [0, i]));
+  assert.deepEqual(zodiac("year-of-the-horse-2026"), [1, 2026]);
+  assert.deepEqual(zodiac("year-of-the-goat-2027"), [1, 2027]);
+  assert.equal(zodiac("yin"), null, "拼音网址段已退役(TASK-46.2)");
 });
 
 test("真实 terms.json:日主名次 = STEM_ORDER 经 slug;十神名次 = 条目顺序去重后的路径;偏官与七杀同一个名次", () => {

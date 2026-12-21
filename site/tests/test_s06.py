@@ -654,6 +654,25 @@ def main() -> int:
                        else f"{len(got)} 条;期望前 3 {want[:3]} 实际前 3 {got[:3]}")
                 record(f"llms_full_order_{lang}_{section}", got_full == want,
                        f"{len(got_full)} 条;期望前 3 {want[:3]} 实际前 3 {got_full[:3]}")
+    # 8l' 生肖分区(TASK-46.3):有可收录页时,llms.txt 小节与 llms-full 整表按「12 生肖子→亥(动物名
+    #     网址段取 terms.json earthlyBranches 的 path 末段)→ 年份页按年(zodiac.json yearPages)」排。
+    #     整表里出现这两类之外的同前缀页(TASK-47 的生肖配对)时本用例会红——届时在这里补期望顺序。
+    animal_slug = [terms["groups"]["earthlyBranches"][b]["path"].split("/")[-1] for b in "子丑寅卯辰巳午未申酉戌亥"]
+    year_pages = json.loads((SITE / "src" / "data" / "zodiac.json").read_text(encoding="utf-8"))["yearPages"]
+    year_slug = [p["slug"] for p in sorted(year_pages, key=lambda p: p["year"])]
+    for lang, head in (("en", "## Chinese Zodiac"), ("zh-hant", "### 生肖")):
+        got_full = full_urls(f"/{lang}/zodiac/")
+        if got_full:
+            want_all = [f"/{lang}/zodiac/{g}" for g in animal_slug] + [f"/{lang}/zodiac/{g}" for g in year_slug]
+            present = set(got_full)
+            want = [p for p in want_all if p in present]
+            got = llms_block(llms, head)
+            record(f"llms_txt_order_{lang}_zodiac",
+                   got is not None and got == want,
+                   f"llms.txt 找不到小节「{head}」(SECTIONS 改名后同步这里?)" if got is None
+                   else f"{len(got)} 条;期望前 3 {want[:3]} 实际前 3 {got[:3]}")
+            record(f"llms_full_order_{lang}_zodiac", got_full == want,
+                   f"{len(got_full)} 条;期望前 3 {want[:3]} 实际前 3 {got_full[:3]}")
     for lang, heads in (("en", ("## Overviews", "## Site pages")), ("zh-hant", ("### 總覽", "### 站務頁"))):
         for head in heads:
             got = llms_block(llms, head)

@@ -7,7 +7,7 @@ title: "BaZi Compatibility: The 55 Day Master Pairs"
 description: "BaZi compatibility reads two charts by Day Master pair, element balance, zodiac branches and a three-year cycle. Browse all 55 Day Master pairs — no scores."
 slug: compatibility
 lang: en
-updated: "2026-12-16"
+updated: "2026-12-21"
 published: true
 reviewedBy:
   date: "2026-12-16"
@@ -34,7 +34,7 @@ The first is the **Day Master relation**. Each person's Day Master is the stem o
 
 The second is **element balance**. Each chart has its own count of the five phases and its own favorable and unfavorable elements. A pair reading asks whether one person's surplus is what the other is short of — [Geng Metal](/en/day-master/geng-metal) in a chart that needs Water meets its match differently from Geng Metal in a chart that is already cold.
 
-The third is **zodiac and earthly branches**. The year branches of the two charts form classical combinations: some pair off as “good friends”, some need more patience. It is one branch among eight characters, so it colors the reading rather than deciding it.
+The third is **zodiac and earthly branches**. The year branches of the two charts form classical combinations: some pair off as “good friends”, some need more patience. It is one branch among eight characters, so it colors the reading rather than deciding it. Each of the twelve animals has its own page — with the Lichun rule for where the zodiac year begins — in the [Chinese zodiac overview](/en/zodiac "future").
 
 The fourth is the **three-year cycle**. The year pillars of the next three years are lined up against both charts to see where the two people are in step and where one is ahead of the other. [Xin Metal](/en/day-master/xin-metal) in a strong year and [Ding Fire](/en/day-master/ding-fire) in a quiet one will not experience the same twelve months the same way.
 

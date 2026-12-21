@@ -195,7 +195,35 @@ test("pickDescription:富版在带内取富版;富版出带、简版在带内退
     "Plain-English BaZi reference: the ten Day Masters and the Ten Gods — one-line definitions with classical sources, from a deterministic engine, no predictions.");
 });
 
-test("pickDescription:两个模板都出带 / 分区为 0 / 语言未登记(含撞原型链)→ 抛错点名", () => {
+test("pickDescription:四个分区都上线(TASK-46.3 生肖分区登记后)→ en 退到宽版(短名,待过目句),zh-hant 仍是富版", () => {
+  const en = ["the ten Day Masters", "the Ten Gods", "the 55 Day Master compatibility pairs", "the 12 Chinese zodiac animals"];
+  const enShort = ["Day Masters", "Ten Gods", "Pairs", "Zodiac"];
+  const hant = ["十日主", "十神", "55 組日主合盤配對", "十二生肖"];
+  const hantShort = ["日主", "十神", "合盤配對", "生肖"];
+  const enFour = pickDescription("en", en, enShort);
+  assert.equal(enFour, "Every term in a BaZi chart, explained plainly: Day Masters, Ten Gods, Pairs and Zodiac, each with a one-line definition and a note on its classical source.");
+  assert.ok(enFour.trim().length >= 140 && enFour.trim().length <= 160, `en 四分区 ${enFour.trim().length} 出带`);
+  // 前提:四个分区的富版 187 / 简版 228 都出带,所以必须换短名
+  assert.throws(() => pickDescription("en", en, enShort.slice(0, 3)), /名词短语 4 条与短名 3 条对不上/);
+  const hantFour = pickDescription("zh-hant", hant, hantShort);
+  assert.equal(hantFour, "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神、55 組日主合盤配對,以及十二生肖——每頁開頭一句簡答,附出處,持續增補。");
+  assert.ok(hantFour.trim().length >= 60 && hantFour.trim().length <= 90, `zh-hant 四分区 ${hantFour.trim().length} 出带`);
+  // 十五种分区组合:除「只有十神」外都落带(只有十神是 TASK-42.1 之前就出带的既有边界——
+  // 富版 93 / 简版 134 / 宽版 124 / 简版短名 130,四个候选都短于 140;日主分区自首批起就在线,
+  // 这种形态现实到不了,不为它新写一句永远不显示的文案)
+  const all = [["十日主", "the ten Day Masters", "日主", "Day Masters"], ["十神", "the Ten Gods", "十神", "Ten Gods"],
+    ["55 組日主合盤配對", "the 55 Day Master compatibility pairs", "合盤配對", "Pairs"], ["十二生肖", "the 12 Chinese zodiac animals", "生肖", "Zodiac"]];
+  for (let mask = 1; mask < 16; mask += 1) {
+    const picked = all.filter((_, i) => mask & (1 << (3 - i)));
+    if (mask === 4) continue; // 4 = 只有十神(bit:日主 8 / 十神 4 / 配对 2 / 生肖 1)
+    for (const [lang, mi, si, band] of [["en", 1, 3, [140, 160]], ["zh-hant", 0, 2, [60, 90]]]) {
+      const d = pickDescription(lang, picked.map((x) => x[mi]), picked.map((x) => x[si]));
+      assert.ok(d.trim().length >= band[0] && d.trim().length <= band[1], `${lang} mask=${mask} 描述 ${d.trim().length} 出带:${d}`);
+    }
+  }
+});
+
+test("pickDescription:四个模板都出带 / 分区为 0 / 语言未登记(含撞原型链)→ 抛错点名", () => {
   // 繁中两个分区若把末项换成很长的 mention 使简版也超 90:这里用超长 mention 直接构造
   const tooLong = ["十日主".repeat(30), "十神".repeat(30)];
   assert.throws(() => pickDescription("zh-hant", tooLong), /生成的描述长度超出 60–90\(候选 \d+ 字 \/ \d+ 字/);
