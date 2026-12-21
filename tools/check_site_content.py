@@ -34,6 +34,9 @@
      b 之后 = FAIL 并给出正序网址——配对页只按天干顺序建页(55 对含
      10 个自配对),反序网址只做 301,反序链接上线后目标页不存在、永远灰链
   4. zodiac 的 friends/clash 若手填,必须与 terms.json branchRelations 一致
+  4c. zodiac-year 的 year / yearPillar / startsAt / endsAt / slug 必须与 zodiac.json yearPages[]
+     一致(TASK-46.4:schema 注释写「引擎导出,不手填」,此前只有注释没有检查;三个字段缺一
+     不可,zodiac.json 读不到按脚本自身错误 exit 2)
   5. 关键字段取值必须在 terms.json 对应组内(stem/god/star/element/branch)
   8. 草稿不进 dist:published: false 的页面路由出现在 dist = FAIL
      (SITE_PREVIEW_DRAFTS=1 预览构建后忘了重跑默认 build 的兜底)
@@ -65,6 +68,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 CONTENT = ROOT / "site" / "src" / "content"
 TERMS_JSON = ROOT / "site" / "src" / "data" / "terms.json"
+ZODIAC_JSON = ROOT / "site" / "src" / "data" / "zodiac.json"
 COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zodiac", "zodiac-year",
                # overview = 分区总览页:slug 即路由段(/{lang}/{slug},无集合段,
                # 见 content_route() 特例),路由由 pages/[lang]/{section}.astro 出
@@ -290,7 +294,7 @@ def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
     return out
 
 
-# ---------- 独有正文检查(S11 验收项;TASK-37 起先只对 compatibility 集合生效) ----------
+# ---------- 独有正文检查(S11 验收项;TASK-37 起对 compatibility 集合生效,TASK-46.4 加 zodiac) ----------
 # 程序化内容(55 对 × 两种语言)最容易写成「换个名词的同一篇」:每页看着有字,
 # 读者翻三页发现是同一篇。这条检查只看**这一页独有的正文**:
 #   - 正文 = md body(不含 frontmatter,frontmatter 由 parse_frontmatter 按行切);
@@ -304,7 +308,7 @@ def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
 #     引号等标点不算;建议值,按中文一词约 1.5–2 字折算)
 # 不达标 → FAIL,点名页面与实际数量。不达标的页面多,说明写作模板化,该改模板或
 # 写作规范,不是逐页补字。
-UNIQUE_BODY_COLLECTIONS = ("compatibility",)
+UNIQUE_BODY_COLLECTIONS = ("compatibility", "zodiac")
 UNIQUE_MIN_WORDS = {"en": 300, "zh-hant": 500}
 TEMPLATE_SENTENCE_MIN_PAGES = 3
 # 汉字(U+3400–U+4DBF 扩展 A / U+4E00–U+9FFF 基本区 / U+F900–U+FAFF 兼容区)。
@@ -314,18 +318,36 @@ HAN_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 # 遮盖名字用的占位符:不是汉字、不是字母数字,不会与正文撞车;它只出现在「比对用」
 # 的遮盖句里,计数一律用原句
 _NAME_PLACEHOLDER = "〓"
-# 名字来源:terms.json 三组的 键 / en / zhHant 三种写法
-_NAME_GROUPS = ("heavenlyStems", "fiveElements", "tenGods")
+# 名字来源:terms.json 四组的 键 / en / zhHant 三种写法(earthlyBranches 自 TASK-46.4 加入),另加
+# zodiac.json animals[] 的生肖名(en / en 小写 / zh / zhHant;英文正文里 "Horse" 与 "horse" 都常见,
+# 两种写法都遮盖——否则「The horse year begins …」换个动物每页都算独有)
+_NAME_GROUPS = ("heavenlyStems", "fiveElements", "tenGods", "earthlyBranches")
 # 句末标点(半角 / 全角)之后零宽切,换行处也切:中文句号后没有空格,标题与列表项
 # 各自成句。小数、缩写会被切碎,但碎片段(<12 字符)本来就丢掉,不影响按词 / 字计数
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？])\s*|\n+")
 _MIN_SENTENCE_CHARS = 12
 
 
-def _name_mask_re(terms: dict) -> re.Pattern[str]:
-    """天干 / 五行 / 十神名字的遮盖正则(长的先替换;ASCII 名字按整词匹配,
-    免得 `Ji` 吃掉 `Jin` 这类词的一部分)。"""
+def zodiac_animal_names(zodiac: dict | None) -> set[str]:
+    """zodiac.json animals[] 的生肖名(en / en 小写 / zh / zhHant);zodiac 为 None(调用方没给)→ 空集。
+    结构不对(animals 不是列表 / 条目缺字段)→ RuntimeError,不静默少遮一半名字。"""
+    if zodiac is None:
+        return set()
+    animals = zodiac.get("animals") if isinstance(zodiac, dict) else None
+    if not isinstance(animals, list):
+        raise RuntimeError("zodiac.json 结构异常(缺 animals 列表),生肖名无从取")
     names: set[str] = set()
+    for a in animals:
+        if not isinstance(a, dict) or not all(isinstance(a.get(k), str) and a[k] for k in ("en", "zh", "zhHant")):
+            raise RuntimeError(f"zodiac.json animals 条目缺 en / zh / zhHant:{a!r}")
+        names.update((a["en"], a["en"].lower(), a["zh"], a["zhHant"]))
+    return names
+
+
+def _name_mask_re(terms: dict, extra_names: set[str] = frozenset()) -> re.Pattern[str]:
+    """天干 / 地支 / 五行 / 十神名字(terms.json 四组)+ 生肖名(extra_names,来自 zodiac.json)的遮盖正则
+    (长的先替换;ASCII 名字按整词匹配,免得 `Ji` 吃掉 `Jin` 这类词的一部分)。"""
+    names: set[str] = set(extra_names)
     for group in _NAME_GROUPS:
         for key, entry in terms["groups"][group].items():
             names.update((key, entry["en"], entry["zhHant"]))
@@ -351,10 +373,11 @@ def _body_sentences(body: str) -> list[str]:
     return out
 
 
-def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> list[str]:
+def unique_body_failures(content_dir: Path, files: list[Path], terms: dict, zodiac: dict | None = None) -> list[str]:
     """逐页统计独有正文;不达标的返回 FAIL 行。非目标集合的文件不看。
 
-    terms = terms.json 解析结果,名字遮盖表取自它的 heavenlyStems / fiveElements / tenGods。"""
+    terms = terms.json 解析结果,名字遮盖表取自它的 heavenlyStems / earthlyBranches / fiveElements /
+    tenGods;zodiac = zodiac.json 解析结果(生肖名也遮盖;None = 不遮生肖名,只有 compatibility 目标时够用)。"""
     by_lang: dict[tuple[str, str], list[tuple[Path, str]]] = {}
     for path in files:
         rel = path.relative_to(content_dir)
@@ -362,7 +385,7 @@ def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> l
             continue
         by_lang.setdefault((rel.parts[0], rel.parts[1]), []).append((rel, path.read_text(encoding="utf-8")))
 
-    mask_re = _name_mask_re(terms)
+    mask_re = _name_mask_re(terms, zodiac_animal_names(zodiac))
     failures: list[str] = []
     for (collection, lang), pages in sorted(by_lang.items()):
         minimum = UNIQUE_MIN_WORDS.get(lang)
@@ -617,7 +640,7 @@ def _fm_published(path: Path) -> bool:
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                slugs_seen: dict, failures: list[str], draft_routes: set[str],
                all_content_routes: set[str], planned_routes: set[str],
-               pair_slugs: list[str], faq_ids: dict) -> None:
+               pair_slugs: list[str], faq_ids: dict, zodiac: dict | None = None) -> None:
     """单个内容文件的全部规则;失败项追加到 failures。
 
     faq_ids:跨文件共享,(collection, slug) → {lang: (相对路径, [(id, 行号), …])},
@@ -772,6 +795,31 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                     f"(应写 {b}-and-{a} 对应的正序 slug;反序网址只做 301,没有页面)")
             elif slug != expected:
                 failures.append(f"{rel}: slug={slug!r} 应等于两干正序拼成的 {expected!r}")
+
+    # 4c. 年份页(TASK-46.4):year / yearPillar / startsAt / endsAt / slug 必须与 zodiac.json yearPages[]
+    #     一致(引擎导出,不手填)。缺任一字段 / 年份不在 yearPages / 任一值不同 → FAIL 点名字段与两边的值;
+    #     zodiac.json 缺失或结构异常由 main() 转 exit 2(zodiac=None 时这里报「无从比对」,不放行)。
+    if len(parts) == 3 and parts[0] == "zodiac-year":
+        where = f"{rel}: zodiac-year"
+        if zodiac is None:
+            failures.append(f"{where}: zodiac.json 不可用,yearPillar / startsAt / endsAt 无从比对")
+        else:
+            pages = zodiac.get("yearPages") if isinstance(zodiac, dict) else None
+            if not isinstance(pages, list):
+                raise RuntimeError("zodiac.json 结构异常(缺 yearPages 列表)")
+            year = fm.get("year")
+            hit = next((p for p in pages if isinstance(p, dict) and p.get("year") == year), None)
+            if not isinstance(year, int) or isinstance(year, bool) or hit is None:
+                failures.append(f"{where}: year={year!r} 不在 zodiac.json yearPages 里(年份页只建导出过的年份,先跑 export_site_programmatic.py)")
+            else:
+                for field in ("yearPillar", "startsAt", "endsAt"):
+                    got = fm.get(field)
+                    if got != hit.get(field):
+                        failures.append(
+                            f"{where}: {field}={got!r} ≠ zodiac.json {hit.get(field)!r}(引擎导出,不手填;"
+                            f"照 zodiac.json yearPages[] 的 {year} 条填)")
+                if slug != hit.get("slug"):
+                    failures.append(f"{where}: slug={slug!r} ≠ zodiac.json {hit.get('slug')!r}(年份页网址段由导出决定)")
 
     # 5. zodiac friends/clash 手填值必须与导出一致(字段只要出现就比对;
     #    mini-YAML 只支持块状 `- ` 列表,行内 [丑, 辰] 会解析成裸字符串,同样要拦)
@@ -938,6 +986,13 @@ def main() -> int:
         print(f"脚本自身错误: 内容目录不存在 {content_dir}", file=sys.stderr)
         return 2
 
+    # zodiac.json(年份页事实对照 + 生肖名遮盖;TASK-46.4):缺失 / 解析失败 = 脚本自身错误,不静默放行
+    try:
+        zodiac = json.loads(ZODIAC_JSON.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"脚本自身错误: zodiac.json 读取失败 {e}(先跑 python3 tools/export_site_programmatic.py)", file=sys.stderr)
+        return 2
+
     try:
         sections = load_launch_sections()
     except RuntimeError as e:
@@ -989,7 +1044,7 @@ def main() -> int:
     faq_ids: dict = {}
     for path in files:
         check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
-                   all_content_routes, planned_routes, pair_slugs, faq_ids)
+                   all_content_routes, planned_routes, pair_slugs, faq_ids, zodiac)
     failures.extend(faq_twin_failures(faq_ids))
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27
@@ -1056,7 +1111,7 @@ def main() -> int:
 
     # 10. 独有正文(S11 验收项;TASK-37):程序化内容每页的独有句要够量。
     #     --dir 夹具模式同样执行(负向夹具测试靠它),目标集合之外的内容不受影响。
-    failures.extend(unique_body_failures(content_dir, files, terms))
+    failures.extend(unique_body_failures(content_dir, files, terms, zodiac))
 
     print("=" * 64)
     print(f"内容校验:{len(files)} 个文件({content_dir})")
@@ -1069,7 +1124,7 @@ def main() -> int:
     if not files:
         print("结果: PASS(空目录 —— S03 起才有真实内容页)")
         return 0
-    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/faq id/内链/术语取值/独有正文)")
+    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/faq id/内链/术语取值/年份页事实对照/独有正文)")
     return 0
 
 
