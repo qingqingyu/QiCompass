@@ -27,7 +27,7 @@
 - [ ] `prefers-color-scheme: dark` 下呈现夜宣纸;`prefers-reduced-motion` 下无 blur / 描边动画
 - [ ] 390px 宽无横向滚动(`scrollWidth === 390`)
 - [ ] Lighthouse(移动端)示例页:Performance ≥ 95,Accessibility ≥ 95,SEO = 100
-- [ ] `python3 tools/build_site_fonts.py --verify` PASS;中文子集文件 < 400KB(超了在报告里写实测值和原因)(2026-12-15 放宽到 600KB,见 TASK-38.13)
+- [ ] `python3 tools/build_site_fonts.py --verify` PASS;中文子集文件 < 400KB(超了在报告里写实测值和原因)(2026-12-15 放宽到 600KB,见 TASK-38.13;2026-12-21 TASK-48 起繁体腿按 unicode-range 拆片,预算按片计:第 0 片 ≤ 120KB、尾片 ≤ 100KB)
 - [ ] 每页 `<head>` 有且只有一个 canonical,hreflang 三条(en / zh-Hant / x-default)互指
 
 ## 实现锚点
