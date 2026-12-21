@@ -131,6 +131,34 @@ def _build_conversation(history: list[DailyAskTurn]) -> str:
     return "\n".join(lines)
 
 
+def build_daily_ask_prompt(
+    *, daily_ctx: dict[str, str], question: str, daily_interpretation: str,
+    conversation: str, repeat: bool, language: str,
+) -> str:
+    """问事 prompt 的唯一拼装:盘面 17 字段 + ask 专属 4 字段 → 渲染前翻译 → 渲染。
+
+    端点与 evalkit.style_sample(去 AI 味风格采样)共用,采样脚本不得另抄一份——
+    两边拼法分叉时,量出来的就不是线上那份 prompt。
+    - ask_mode_note 按语言取自 _FRESH_NOTES / _REPEAT_NOTES;语言未登记时兜底取**同一张表**
+      的 zh,不跨表(跨表兜底会让 repeat 变体在语言未登记时静默拿到 fresh 文案;今天
+      resolve_language 只回三语,属防御性写法)
+    - 渲染前翻译盘面字段(F2,2026-11-23):en / zh-hant 的黄历 / 日期 / 农历不再全是中文
+    异常原样上抛,由调用方按各自入口的口径处理:InvalidInputError(渲染 422)/ 术语
+    KeyError(翻译表缺词,后端配置问题)。
+    """
+    mode_notes = _REPEAT_NOTES if repeat else _FRESH_NOTES
+    mode_note = mode_notes.get(language) or mode_notes["zh"]
+    context = dict(daily_ctx)
+    context.update({
+        "user_question": question,
+        "daily_interpretation": daily_interpretation,
+        "ask_conversation": conversation,
+        "ask_mode_note": mode_note,
+    })
+    context = translate_context(context, language, "daily_ask")
+    return render_prompt("daily_ask", context, language=language)
+
+
 def _parse_daily_ask_output(text: str) -> dict:
     """校验 LLM 输出契约 {answer, follow_up_suggestions}。
 
@@ -257,10 +285,7 @@ async def daily_ask(
         ask_store.has_asked, owner=owner, chart_hash=req.content_hash,
         day=day, question_hash=question_hash)
     variant = "repeat" if repeat else "fresh"
-    # 兜底取自同一张表:跨表兜底会让 repeat 变体在语言未登记时静默拿到
-    # fresh 文案(今天 resolve_language 只回三语,属防御性写法)
-    mode_notes = _REPEAT_NOTES if repeat else _FRESH_NOTES
-    mode_note = mode_notes.get(language) or mode_notes["zh"]
+    # ask_mode_note 在渲染时由 build_daily_ask_prompt 按 repeat / 语言取(同一张表内兜底)
 
     # 4. 共享缓存查(跨用户;命中 = 不调 LLM 不扣次数,免费秒回)
     prompt_version = PROMPT_VERSIONS["daily_ask"]
@@ -311,22 +336,18 @@ async def daily_ask(
     # 6. 渲染(422 先于 LLM;此时已扣 1 次——渲染失败属请求字段契约错误
     #    (问事专属字段由客户端提交),与 interpret 同判 422,但须回补次数:扣费只对
     #    「真作答」负责)
-    context = dict(daily_ctx)
-    context.update({
-        "user_question": question,
-        "daily_interpretation": req.daily_interpretation,
-        "ask_conversation": conversation,
-        "ask_mode_note": mode_note,
-    })
-    # F2(2026-11-23):渲染前翻译盘面字段(与 interpret 端点同款收口;缓存指纹
-    # 以 raw 值计算,不受影响)。此前 en/zh-hant 的问事 prompt 里
-    # 黄历/日期/农历全是中文,是 en 回答整段漂成中文的主要拉力。
-    # 放在渲染 try 内:翻译层单术语严格策略抛 KeyError(术语表漂移,后端
-    # 代码 bug)时本请求已扣 1 次——与 422 同样回补次数(扣费只对「真作答」
-    # 负责),并包装成结构化 500(对齐 interpret 端点同场景,不裸抛 KeyError)
+    # 拼装 + 渲染前翻译 + 渲染走 build_daily_ask_prompt(与 evalkit.style_sample 共用的
+    # 唯一实现)。F2(2026-11-23):渲染前翻译盘面字段(与 interpret 端点同款收口;缓存
+    # 指纹以 raw 值计算,不受影响)。此前 en/zh-hant 的问事 prompt 里黄历/日期/农历
+    # 全是中文,是 en 回答整段漂成中文的主要拉力。
+    # 放在渲染 try 内:翻译层单术语严格策略抛 KeyError(术语表漂移,后端代码 bug)时
+    # 本请求已扣 1 次——与 422 同样回补次数(扣费只对「真作答」负责),并包装成结构化
+    # 500(对齐 interpret 端点同场景,不裸抛 KeyError)
     try:
-        context = translate_context(context, language, "daily_ask")
-        prompt = render_prompt("daily_ask", context, language=language)
+        prompt = build_daily_ask_prompt(
+            daily_ctx=daily_ctx, question=question,
+            daily_interpretation=req.daily_interpretation,
+            conversation=conversation, repeat=repeat, language=language)
     except InvalidInputError:
         # 渲染 422:回补次数即可——IP 闸在下一步,本路径从未消耗 IP 名额,
         # 误退会把同 IP 其他请求的真实消耗抹掉(见 _refund_charge 注释)
