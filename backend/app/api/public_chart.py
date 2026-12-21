@@ -9,9 +9,10 @@
 2. 日志不含出生信息(官网对访客的承诺是「不保存、不写日志」):本模块只记 request_id /
    hour_known / 耗时 / 错误码 / 异常类型与帧,不记出生日期、时间、经纬度、城市、时区;
    失败时不记异常消息和 traceback 文本(lunar_python 的异常消息可能回显日期,pydantic 的
-   校验错误文本带 input_value);引擎里带 content_hash 的审计日志对公开请求关闭
-   (content_hash 是出生信息的无密钥 sha256,拿到日志即可枚举反推)。422 路径由 _PublicRoute
-   记一条只含字段名 + 错误类型的 warning——响应仍由 main.py 的全局 422 handler 生成。
+   校验错误文本带 input_value)——所以任何异常都在这里收口,不让它落到全局兜底 handler 的
+   `logging.exception`;引擎里带 content_hash 的审计日志对公开请求关闭(content_hash 是出生
+   信息的无密钥 sha256,拿到日志即可枚举反推)。422 路径由 _PublicRoute 记一条只含字段名 +
+   错误类型的 warning——响应仍由 main.py 的全局 422 handler 生成。
 3. 限流走独立桶(rate_limit_public,按 IP),不挤占 App 排盘额度;不鉴权,永不 401。
 
 跨域(CORS)在 main.py 的 PublicApiCorsMiddleware,只对 /api/public/ 前缀生效。
@@ -25,9 +26,9 @@ import traceback
 import uuid
 
 from fastapi import APIRouter, Request
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.routing import APIRoute
-from pydantic import ValidationError
+from pydantic_core import PydanticSerializationError
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
@@ -58,8 +59,9 @@ def _frames_only(exc: BaseException) -> str:
     return "".join(lines)
 
 
-def _log_failure(request_id: str, exc: BaseException, start: float,
+def _log_failure(request_id: str | None, exc: BaseException, start: float,
                  *, code: str) -> None:
+    """失败日志只记 request_id / 错误码 / 耗时 / 异常类型与帧——不记异常消息(见 _frames_only)。"""
     logger.error(
         "public.chart.failed request_id=%s code=%s elapsed_ms=%.1f frames=%s",
         request_id, code, (time.perf_counter() - start) * 1000, _frames_only(exc))
@@ -77,23 +79,35 @@ def _invalid_fields(exc: RequestValidationError) -> list[str]:
 
 
 class _PublicRoute(APIRoute):
-    """公开排盘路由:请求体校验失败时记一条**不含入参值**的 warning 再原样上抛。
+    """公开排盘路由:在路由函数之外的两条校验路径上守住「日志不含出生信息」。
 
-    响应仍由 main.py 的全局 RequestValidationError handler 生成(单一实现,不在这里重拼)。
-    没有这条日志,官网改版发错字段时服务器上查不到任何痕迹。
+    - 请求体校验失败(422):记一条**不含入参值**的 warning 再原样上抛,响应仍由 main.py 的全局
+      RequestValidationError handler 生成(单一实现,不在这里重拼)。没有这条日志,官网改版
+      发错字段时服务器上查不到任何痕迹。
+    - 响应序列化失败(FastAPI 在路由返回后按 response_model 序列化:字段序列化器抛错时是
+      PydanticSerializationError,值不符 response_model 时是 ResponseValidationError):路由函数里的
+      except 管不到这一步;放任它上抛会落到全局兜底 handler 的 `logging.exception`——那条日志的
+      异常文本可能带 pydantic 的 input,即整份响应(含 true_solar_time)。所以这里转成脱敏的 500
+      (经 bazi_error_handler,带 CORS 头),只记帧。
     """
 
     def get_route_handler(self):
         original_handler = super().get_route_handler()
 
         async def validated_handler(request: Request) -> Response:
+            start = time.perf_counter()
+            request_id = getattr(request.state, "request_id", None)
             try:
                 return await original_handler(request)
             except RequestValidationError as exc:
                 logger.warning(
                     "public.chart.invalid request_id=%s fields=%s",
-                    getattr(request.state, "request_id", None), _invalid_fields(exc))
+                    request_id, _invalid_fields(exc))
                 raise
+            except (ResponseValidationError, PydanticSerializationError) as exc:
+                failure = BaziCalculationFailedError("公开排盘响应序列化失败(内部错误,按 request_id 查服务端日志)")
+                _log_failure(request_id, exc, start, code=failure.code)
+                raise failure from None
 
         return validated_handler
 
@@ -117,11 +131,12 @@ async def public_chart(req: PublicChartRequest, request: Request) -> PublicChart
         e.content_hash = None
         _log_failure(request_id, e, start, code=e.code)
         raise
-    except (ValidationError, KeyError) as e:
-        # 响应组装失败 = 响应模型与引擎输出不符(代码 bug)。ValidationError 的文本带 input_value
-        # (整份引擎结果,含出生时间),KeyError 只是字段名——都不进日志,只记帧;对外统一 500
-        failure = BaziCalculationFailedError(
-            "公开排盘响应组装失败(响应模型与引擎输出不符)")
+    except Exception as e:
+        # 其余一切异常(响应组装失败 = 响应模型与引擎输出不符的 ValidationError / KeyError,以及
+        # 引擎 try 块之外冒出来的任何 bug):不放它落到 main.py 的全局兜底 handler——那里会
+        # `logging.exception` 把异常消息 + traceback 原样写进日志,而 pydantic 的 ValidationError
+        # 文本带 input_value(整份引擎结果,含出生时间)。这里只记帧与类型,对外统一 500
+        failure = BaziCalculationFailedError("公开排盘失败(内部错误,按 request_id 查服务端日志)")
         _log_failure(request_id, e, start, code=failure.code)
         raise failure from None
 

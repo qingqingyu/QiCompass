@@ -17,8 +17,8 @@ from pydantic import (
 )
 
 from .bazi import (
-    BaziCalculateRequest, CalcRuleSnapshot, ElementBalance, LunarNewYearYear, PillarAmbiguity,
-    Pillars, ShenshaItem, LuckPillar,
+    BaziCalculateRequest, CalcRuleSnapshot, ElementBalance, LuckPillar, LunarNewYearYear,
+    PillarAmbiguity, Pillars, ShenshaItem,
 )
 
 
@@ -41,7 +41,8 @@ class PublicChartRequest(BaziCalculateRequest):
 
 
 def _isoformat_whole_second(value: datetime | None) -> str | None:
-    """真太阳时去微秒(与 BaziCalculateResponse 同口径:iOS 解码器不支持小数秒)。"""
+    """真太阳时去微秒:与 BaziCalculateResponse 的序列化同口径,两端点的 true_solar_time 逐字段相等
+    (App 侧这样做是因为 iOS 解码器不支持小数秒;这里只为「同盘」的字符串级一致)。"""
     if value is None:
         return None
     return value.replace(microsecond=0).isoformat()

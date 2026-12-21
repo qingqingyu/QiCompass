@@ -506,8 +506,9 @@ def _int_env_at_least(name: str, default: int, *, minimum: int) -> int:
 def _origin_list_env(name: str, *, default: tuple[str, ...]) -> tuple[str, ...]:
     """逗号分隔的 Origin 列表(CORS 白名单);缺省用默认值,任一项不是合法 Origin 就抛错。
 
-    协议与主机统一小写:两者大小写不敏感(RFC 3986 §3.1 / §6.2.2),浏览器序列化
-    Origin 头时一律小写——配置写成大写而中间件按字符串精确匹配,会静默永不命中。
+    归一成浏览器序列化 Origin 头的形态(中间件按字符串精确匹配,差一个字符就静默永不命中):
+    - 协议与主机小写(两者大小写不敏感,RFC 3986 §3.1 / §6.2.2)
+    - 省略默认端口(`https://x:443` → `https://x`,RFC 6454 §6.2)
     """
     raw = os.environ.get(name)
     if raw is None or raw.strip() == "":
@@ -517,16 +518,37 @@ def _origin_list_env(name: str, *, default: tuple[str, ...]) -> tuple[str, ...]:
         origin = item.strip()
         if not origin:
             continue
-        parts = urlsplit(origin)
-        if (parts.scheme not in ("http", "https") or not parts.netloc
-                or "@" in parts.netloc or parts.path or parts.query or parts.fragment):
-            raise ValueError(
-                f"{name} 的每一项必须是 Origin(协议://主机[:端口],不带路径 / 尾斜杠 / "
-                f"查询串),收到 {origin!r};缺省 {','.join(default)}")
-        origins.append(f"{parts.scheme.lower()}://{parts.netloc.lower()}")
+        origins.append(_normalize_origin(name, origin, default))
     if not origins:
         raise ValueError(f"{name} 配置了但没有任何有效项(缺省 {','.join(default)})")
     return tuple(origins)
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _normalize_origin(name: str, origin: str, default: tuple[str, ...]) -> str:
+    """校验单个 Origin 并归一;不是「协议://主机[:端口]」形态就抛错(启动即失败)。"""
+    try:
+        parts = urlsplit(origin)
+        port = parts.port
+    except ValueError as e:
+        # 例如 https://host:abc(urlsplit 自己的 ValueError,英文且不带变量名)
+        raise ValueError(
+            f"{name} 的每一项必须是 Origin(协议://主机[:端口]),收到 {origin!r};"
+            f"缺省 {','.join(default)}") from e
+    if (parts.scheme not in ("http", "https") or not parts.netloc or "@" in parts.netloc
+            or parts.path or parts.query or parts.fragment):
+        raise ValueError(
+            f"{name} 的每一项必须是 Origin(协议://主机[:端口],不带路径 / 尾斜杠 / "
+            f"查询串),收到 {origin!r};缺省 {','.join(default)}")
+    scheme = parts.scheme.lower()
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"  # IPv6 字面量带端口时须加方括号
+    if port is not None and port != _DEFAULT_PORTS[scheme]:
+        host = f"{host}:{port}"
+    return f"{scheme}://{host.lower()}"
 
 
 RATE_LIMIT_USER_BURST = _positive_int_env("RATE_LIMIT_USER_BURST", 30)

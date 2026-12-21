@@ -497,7 +497,8 @@ async def test_public_chart_bucket_is_independent_of_the_app_ip_bucket(limited_c
 
 
 async def test_public_chart_never_returns_401_whatever_the_token(limited_client, auth_headers):
-    """不鉴权:不带 / 畸形 / 过期 / 有效 JWT 一律 200 且都按 IP 计进公开桶;永不 401、永不进用户桶。"""
+    """不鉴权:不带 / 畸形 / 过期 / 有效 JWT 都按 IP 计进公开桶——前两次放行 200,桶用尽后过期 /
+    有效 JWT 的请求拿到的是 429 而不是 401;永不进用户桶(同一个有效 JWT 打 App 端点照常放行)。"""
     client, _ = limited_client
     tokens = [
         {},                                                      # 不带

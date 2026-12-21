@@ -11,8 +11,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
+from starlette.responses import Response
 
 from .ai.cache import InterpretationCache
 from .ai.image_cache import DailyImageCache
@@ -106,6 +108,10 @@ class PublicApiCorsMiddleware(CORSMiddleware):
     429 / 422 等由异常 handler 生成的响应穿过本层时也带上 CORS 头,浏览器里 JS 才读得到
     错误体。(未捕获异常走 ServerErrorMiddleware 的 500 在本层之外,带不上 CORS 头——
     浏览器按网络失败处理,官网的错误态文案对 5xx 与断网同一套。)
+
+    非白名单来源**一个 CORS 头都不返回**(任务书 45.1 第 5 条):Starlette 对不放行的预检回 400
+    时仍原样带 Access-Control-Allow-Methods / Max-Age / Allow-Headers(preflight_headers 整份拷贝,
+    只省掉 Allow-Origin),这里在 preflight_response 里把它们摘掉。
     """
 
     def __init__(self, app, *, path_prefix: str, **kwargs) -> None:
@@ -117,6 +123,14 @@ class PublicApiCorsMiddleware(CORSMiddleware):
             await self.app(scope, receive, send)
             return
         await super().__call__(scope, receive, send)
+
+    def preflight_response(self, request_headers: Headers) -> Response:
+        response = super().preflight_response(request_headers)
+        if not self.is_allowed_origin(request_headers["origin"]):
+            for name in list(response.headers.keys()):
+                if name.lower().startswith("access-control-"):
+                    del response.headers[name]
+        return response
 
 
 def _ensure_tzdata_available() -> None:

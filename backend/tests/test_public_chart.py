@@ -26,6 +26,8 @@ from app import config
 from app.errors import BaziCalculationFailedError
 from app.main import app
 from app.models.public_chart import PublicChartResponse
+# 复用 redeem 测试的 JWT 夹具(auth_headers = 带 sub 的有效 JWT)
+from tests.test_entitlement_redeem import auth_headers  # noqa: F401
 from tests.fixtures.eightchar_test_cases import EIGHTCHAR_CASES
 from tests.fixtures.yun_test_cases import YUN_CASES
 
@@ -114,6 +116,18 @@ async def _post(path: str, body: dict, **kwargs) -> httpx.Response:
         return await ac.post(path, json=body, **kwargs)
 
 
+@pytest.fixture
+def small_limiters():
+    """三个桶都换成容量 2 + 固定时钟的小实例(借用 test_rate_limit 的装 / 还原),产出可拨动的时钟。"""
+    from tests.test_rate_limit import _install_small_limiters, _restore_limiters
+
+    saved, clock = _install_small_limiters()
+    try:
+        yield clock
+    finally:
+        _restore_limiters(saved)
+
+
 # ===== 1. 与 App 同盘 =====
 
 
@@ -148,6 +162,23 @@ async def test_public_first_luck_pillar_matches_upstream_ground_truth(case):
     first = resp.json()["luck_pillars"][0]
     for key, expected in case["expected_first_luck"].items():
         assert first[key] == expected, f"{case['name']}: luck[0].{key}"
+
+
+@pytest.mark.parametrize(
+    "case", [*EIGHTCHAR_CASES, *YUN_CASES],
+    ids=[c["name"] for c in EIGHTCHAR_CASES] + [c["name"] for c in YUN_CASES],
+)
+async def test_public_matches_app_endpoint_on_upstream_fixtures(case):
+    """验收原文:取现有对盘用例 ≥ 10 个,公开端点与 /api/bazi/calculate 逐字段相等——这 10 条
+    (EightCharTest 7 + YunTest 3)就是现有夹具,同一请求体打两个端点逐字段比。"""
+    body = _fixture_body(case)
+    async with await _client() as ac:
+        public = await ac.post(PUBLIC_PATH, json=body)
+        app_resp = await ac.post(APP_PATH, json=body)
+    assert public.status_code == 200 and app_resp.status_code == 200, (public.text, app_resp.text)
+    pub, full = public.json(), app_resp.json()
+    for field in PublicChartResponse.model_fields:
+        assert pub[field] == full[field], f"{case['name']}: {field}"
 
 
 async def test_public_golden_1992_04_18_beijing():
@@ -349,20 +380,19 @@ async def test_public_never_returns_401(headers):
     assert resp.status_code == 200, resp.text
 
 
-async def test_public_rate_limited_response_shape():
-    """超限 429 带 Retry-After 与 RATE_LIMITED 码(独立桶,不消耗 App 的额度)。"""
-    from app.core.rate_limit import TokenBucketLimiter
-    from tests.test_rate_limit import _restore_limiters, _install_small_limiters
+async def test_public_ignores_a_valid_jwt_too(auth_headers):
+    """有效 JWT 也不改变行为:不鉴权、不走用户桶,照常 200(桶语义见 test_rate_limit.py)。"""
+    resp = await _post(PUBLIC_PATH, dict(GOLDEN), headers=auth_headers)
+    assert resp.status_code == 200, resp.text
 
-    saved, _clock = _install_small_limiters()
-    try:
-        async with await _client() as ac:
-            for _ in range(2):
-                assert (await ac.post(PUBLIC_PATH, json=GOLDEN)).status_code == 200
-            limited = await ac.post(PUBLIC_PATH, json=GOLDEN)
-            app_ok = await ac.post(APP_PATH, json=GOLDEN)
-    finally:
-        _restore_limiters(saved)
+
+async def test_public_rate_limited_response_shape(small_limiters):
+    """超限 429 带 Retry-After 与 RATE_LIMITED 码(独立桶,不消耗 App 的额度)。"""
+    async with await _client() as ac:
+        for _ in range(2):
+            assert (await ac.post(PUBLIC_PATH, json=GOLDEN)).status_code == 200
+        limited = await ac.post(PUBLIC_PATH, json=GOLDEN)
+        app_ok = await ac.post(APP_PATH, json=GOLDEN)
     assert limited.status_code == 429
     assert limited.headers["Retry-After"].isdigit() and int(limited.headers["Retry-After"]) >= 1
     assert limited.json()["error"]["code"] == "RATE_LIMITED"
@@ -406,13 +436,14 @@ async def test_cors_actual_request_allowed_origin():
 @pytest.mark.parametrize("origin", [EVIL_ORIGIN, "http://localhost:3000", "https://knowfate.app.evil.example",
                                     "http://knowfate.app", "https://www.knowfate.app"])
 async def test_cors_non_whitelisted_origin_gets_no_cors_headers(origin):
-    """非白名单来源:预检与实际请求都不返回 Access-Control-Allow-Origin(测试锁,各一条)。
+    """非白名单来源:预检与实际请求都**不返回任何 CORS 头**(任务书 45.1 第 5 条,测试锁各一条)
+    ——Starlette 原生对不放行的预检仍回 Allow-Methods / Max-Age / Allow-Headers,中间件子类摘掉了。
     实际请求仍会被处理(CORS 由浏览器执行,服务器不拦)——但浏览器读不到响应。"""
     async with await _client() as ac:
         preflight = await ac.options(PUBLIC_PATH, headers=_preflight_headers(origin))
         actual = await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": origin})
-    assert "access-control-allow-origin" not in preflight.headers
-    assert "access-control-allow-origin" not in actual.headers
+    assert not [k for k in preflight.headers if k.lower().startswith("access-control-")]
+    assert not [k for k in actual.headers if k.lower().startswith("access-control-")]
     assert "Disallowed CORS origin" in preflight.text  # Starlette 对不放行的预检回 400
     assert preflight.status_code == 400
     assert actual.status_code == 200
@@ -444,22 +475,16 @@ async def test_cors_is_not_enabled_for_other_api_routes():
     assert "access-control-allow-origin" not in health.headers
 
 
-async def test_cors_headers_present_on_error_responses():
+async def test_cors_headers_present_on_error_responses(small_limiters):
     """白名单来源收到的 422 / 429 也带 CORS 头——否则浏览器里 JS 读不到错误体,官网没法区分
     「参数不对」和「稍后再试」。(未捕获异常的 500 由最外层 ServerErrorMiddleware 生成,带不上;
     官网对 5xx 与断网同一套文案。)"""
-    from tests.test_rate_limit import _install_small_limiters, _restore_limiters
-
-    saved, _clock = _install_small_limiters()
-    try:
-        async with await _client() as ac:
-            invalid = await ac.post(PUBLIC_PATH, json={**GOLDEN, "longitude": 999.0},
-                                    headers={"Origin": ALLOWED_ORIGIN})
-            await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": ALLOWED_ORIGIN})
-            await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": ALLOWED_ORIGIN})
-            limited = await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": ALLOWED_ORIGIN})
-    finally:
-        _restore_limiters(saved)
+    async with await _client() as ac:
+        invalid = await ac.post(PUBLIC_PATH, json={**GOLDEN, "longitude": 999.0},
+                                headers={"Origin": ALLOWED_ORIGIN})
+        await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": ALLOWED_ORIGIN})
+        await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": ALLOWED_ORIGIN})
+        limited = await ac.post(PUBLIC_PATH, json=dict(GOLDEN), headers={"Origin": ALLOWED_ORIGIN})
     assert invalid.status_code == 422 and limited.status_code == 429
     for resp in (invalid, limited):
         assert resp.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
@@ -531,6 +556,26 @@ async def test_logs_never_contain_birth_info_when_engine_fails(caplog):
     assert "b" * 64 not in text
 
 
+async def test_any_non_bazi_exception_is_sanitized_before_the_global_handler(caplog, monkeypatch):
+    """穷尽收口:引擎 try 块之外冒出的非 BaziError 异常(这里故意让消息带出生信息)也不落到
+    main.py 的全局兜底 handler——那里 `logging.exception` 会把异常消息 + traceback 原样写进日志。"""
+    def leaky_runtime_error(req, **_kw):
+        raise RuntimeError(f"boom at {req.birth_datetime.isoformat()} lon={req.longitude}")
+
+    monkeypatch.setattr(public_chart, "compute_chart", leaky_runtime_error)
+    with caplog.at_level(logging.DEBUG):
+        resp = await _post(PUBLIC_PATH, dict(_LOG_PROBE))
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "BAZI_CALCULATION_FAILED"
+    text = _captured_text(list(caplog.records))
+    assert "public.chart.failed" in text and "RuntimeError" in text and "leaky_runtime_error" in text
+    assert "unhandled exception" not in text   # 没有落到底层兜底 handler
+    # 帧里的源码行是代码文本(f-string 模板,所以 "boom at" 这几个字会在),运行时值只在
+    # 异常消息里——而消息没进日志:出生信息的实际取值在日志里一个都找不到
+    for fragment in _LOG_FRAGMENTS:
+        assert fragment not in text, f"日志里出现了出生信息片段 {fragment!r}:\n{text}"
+
+
 async def test_logs_never_contain_birth_info_when_response_assembly_fails(caplog):
     """响应组装失败:pydantic 的 ValidationError 文本带 input_value(整份引擎结果,含出生时间)
     ——不能进日志;记下来的只有帧与类型。"""
@@ -598,7 +643,50 @@ def test_cors_origins_reject_malformed_entries(monkeypatch, bad):
         config._origin_list_env("PUBLIC_CORS_ALLOWED_ORIGINS", default=("https://knowfate.app",))
 
 
+def test_cors_origins_drop_default_ports_like_browsers_do(monkeypatch):
+    """浏览器发的 Origin 省略默认端口(RFC 6454):https://x:443 归一成 https://x 才能精确匹配;
+    非默认端口原样保留;IPv6 字面量带端口时保留方括号。"""
+    monkeypatch.setenv("PUBLIC_CORS_ALLOWED_ORIGINS",
+                       "https://knowfate.app:443, http://localhost:80, http://localhost:4321, http://[::1]:4321")
+    assert config._origin_list_env("PUBLIC_CORS_ALLOWED_ORIGINS", default=()) == (
+        "https://knowfate.app", "http://localhost", "http://localhost:4321", "http://[::1]:4321")
+
+
+def test_cors_origins_reject_unparseable_port_with_the_variable_name(monkeypatch):
+    monkeypatch.setenv("PUBLIC_CORS_ALLOWED_ORIGINS", "https://knowfate.app:abc")
+    with pytest.raises(ValueError, match="PUBLIC_CORS_ALLOWED_ORIGINS.*knowfate.app:abc"):
+        config._origin_list_env("PUBLIC_CORS_ALLOWED_ORIGINS", default=("https://knowfate.app",))
+
+
 def test_cors_origins_must_not_be_empty_after_parsing(monkeypatch):
     monkeypatch.setenv("PUBLIC_CORS_ALLOWED_ORIGINS", " , ,")
     with pytest.raises(ValueError, match="没有任何有效项"):
         config._origin_list_env("PUBLIC_CORS_ALLOWED_ORIGINS", default=("https://knowfate.app",))
+
+
+async def test_response_serialization_failure_is_sanitized_too(caplog, monkeypatch):
+    """路由返回之后 FastAPI 按 response_model 序列化,这一步失败(字段序列化器抛 PydanticSerializationError;
+    值不符 response_model 时是 ResponseValidationError)也走脱敏 500:不落到全局兜底 handler(它的日志
+    带异常原文 = 整份响应的序列化现场,含真太阳时),且响应带 CORS 头。
+    用 model_copy 绕过校验造一个序列化不了的真太阳时字段。"""
+    good_class = public_chart.PublicChartResponse
+
+    class Broken(good_class):
+        @classmethod
+        def from_engine_result(cls, result):
+            return good_class.from_engine_result(result).model_copy(
+                update={"true_solar_time": object()})
+
+    monkeypatch.setattr(public_chart, "PublicChartResponse", Broken)
+    with caplog.at_level(logging.DEBUG):
+        async with await _client() as ac:
+            resp = await ac.post(PUBLIC_PATH, json=dict(_LOG_PROBE),
+                                 headers={"Origin": ALLOWED_ORIGIN})
+    assert resp.status_code == 500, resp.text
+    assert resp.json()["error"]["code"] == "BAZI_CALCULATION_FAILED"
+    assert resp.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
+    text = _captured_text(list(caplog.records))
+    assert "public.chart.failed" in text and "unhandled exception" not in text
+    assert "input_value" not in text
+    for fragment in _LOG_FRAGMENTS:
+        assert fragment not in text, f"日志里出现了出生信息片段 {fragment!r}:\n{text}"
