@@ -1,0 +1,163 @@
+# 去 AI 味风格检测词表(消费方:evalkit/checks/style.py;规格:docs/去AI味-合盘与问事-plan.md S1)。
+# 三列:language(zh | zh-hant | en)<TAB>category<TAB>pattern;「#」开头为注释行,空行忽略。
+# category(→ 指标):
+#   adv   S-ADV 段尾建议标记——只查每段的最后一句;问事不计(plan D3)
+#   par   S-PAR 对仗 / 排比——每千字 / 每千词
+#   met   S-MET 比喻——每千字 / 每千词
+#   cli   S-CLI 套话词——每千字 / 每千词
+#   not   S-NOT 「不是…而是…」——次数
+#   lead  S-LEAD 段首术语——zh / zh-hant 查段首 6 字,en 查段首 8 词
+# pattern 是 Python 正则(re.search);en 条目按不区分大小写编译。
+# zh-hant 条目按 zh 逐条手写繁体(不做运行时转换);两列每个类别的条目数由
+# backend/tests/test_evalkit_style.py 锁定相等。
+# 检测器只是信号不是门禁(plan D4):不设硬阈值,改词表不动代码。
+# 「两个四字短语相接」一条排除了含代词 / 常见虚词(你她他妳的了是地得)的组合:
+# 「你丁火旺，表达直接」是带主语的句子,不是对仗(截图样本实测误报)。
+# adv 的「别」排除名词 / 动词义(分别 / 类别 / 别人 / 告别 / 别处 / 别称),只留祈使义;
+# met 的「像」排除 好像 / 图像 / 想像 / 像样 这些非比喻词;en 的撇号同时认直引号 ' 与弯引号 ’
+# (模型输出弯引号很常见,只认 ' 会让 Don’t / It’s 整类漏报)。
+# en 的「三连并列」按 X, Y, and Z 字面匹配、不判词性(普通列举句也会命中):plan S7 只拿 en 看
+# 有没有明显翻车,不做指标对比与盲评,不值得为它维护一份形容词表。
+#
+# ---------- zh ----------
+zh	adv	(?<![分差区类识特性离级甄辨派个告])别(?!的|扭|是|提|人|处|称)
+zh	adv	不要
+zh	adv	不必
+zh	adv	没必要
+zh	adv	不如(?!意)
+zh	adv	建议
+zh	adv	最好
+zh	adv	记得
+zh	adv	试着
+zh	adv	就行
+zh	adv	再定
+zh	adv	留[^，。；！？、]{0,8}再
+zh	adv	比[^，。；！？、]{0,12}(?:管用|有效|省力|效率高|更稳|更好)
+zh	adv	留[半一两几些点出个]
+zh	adv	省力
+zh	adv	管用
+zh	par	(\S)得(\S{1,2})、\S得\2(?=[，。；！？、\s]|$)
+zh	par	快\S快\S
+zh	par	(?:^|(?<=[，。；！？、\s]))((?:(?!你|她|他|妳|的|了|是|地|得)[一-鿿]){4})[，、]((?:(?!你|她|他|妳|的|了|是|地|得)[一-鿿]){4})(?=[。，；！？、\s]|$)
+zh	met	(?<![好图画影录摄肖就偶想])像(?!样|话)
+zh	met	如同
+zh	met	彷[彿佛]
+zh	met	好比
+zh	met	犹如
+zh	met	宛如
+zh	met	就像
+zh	met	好似
+zh	cli	掂量
+zh	cli	倔劲
+zh	cli	拍板
+zh	cli	底色
+zh	cli	同频
+zh	cli	磁场
+zh	cli	能量场
+zh	cli	化学反应
+zh	cli	双向奔赴
+zh	cli	张弛有度
+zh	cli	相辅相成
+zh	cli	水到渠成
+zh	cli	恰到好处
+zh	cli	说白了
+zh	cli	说到底
+zh	cli	本质上
+zh	cli	底层逻辑
+zh	cli	赋能
+zh	cli	闭环
+zh	cli	灵魂伴侣
+zh	cli	情绪价值
+zh	not	不是[^。；！？]{1,20}而是
+zh	not	与其(?!说)[^。；！？]{1,20}不如
+zh	not	与其说[^。；！？]{1,20}不如说
+zh	lead	[甲乙丙丁戊己庚辛壬癸][木火土金水]
+zh	lead	[木火土金水][旺强弱]
+zh	lead	[甲乙丙丁戊己庚辛壬癸][生克合冲][甲乙丙丁戊己庚辛壬癸]
+zh	lead	日主|身弱|身强|喜用
+zh	lead	伤官|食神|正官|七杀|偏官|正财|偏财|正印|偏印|比肩|劫财
+#
+# ---------- zh-hant(按 zh 逐条手写繁体)----------
+zh-hant	adv	(?<![分差區類識特性離級甄辨派個告])別(?!的|扭|是|提|人|處|稱)
+zh-hant	adv	不要
+zh-hant	adv	不必
+zh-hant	adv	沒必要
+zh-hant	adv	不如(?!意)
+zh-hant	adv	建議
+zh-hant	adv	最好
+zh-hant	adv	記得
+zh-hant	adv	試著
+zh-hant	adv	就行
+zh-hant	adv	再定
+zh-hant	adv	留[^，。；！？、]{0,8}再
+zh-hant	adv	比[^，。；！？、]{0,12}(?:管用|有效|省力|效率高|更穩|更好)
+zh-hant	adv	留[半一兩幾些點出個]
+zh-hant	adv	省力
+zh-hant	adv	管用
+zh-hant	par	(\S)得(\S{1,2})、\S得\2(?=[，。；！？、\s]|$)
+zh-hant	par	快\S快\S
+zh-hant	par	(?:^|(?<=[，。；！？、\s]))((?:(?!你|她|他|妳|的|了|是|地|得)[一-鿿]){4})[，、]((?:(?!你|她|他|妳|的|了|是|地|得)[一-鿿]){4})(?=[。，；！？、\s]|$)
+zh-hant	met	(?<![好圖畫影錄攝肖就偶想])像(?!樣|話)
+zh-hant	met	如同
+zh-hant	met	彷[彿佛]
+zh-hant	met	好比
+zh-hant	met	猶如
+zh-hant	met	宛如
+zh-hant	met	就像
+zh-hant	met	好似
+zh-hant	cli	掂量
+zh-hant	cli	倔勁
+zh-hant	cli	拍板
+zh-hant	cli	底色
+zh-hant	cli	同頻
+zh-hant	cli	磁場
+zh-hant	cli	能量場
+zh-hant	cli	化學反應
+zh-hant	cli	雙向奔赴
+zh-hant	cli	張弛有度
+zh-hant	cli	相輔相成
+zh-hant	cli	水到渠成
+zh-hant	cli	恰到好處
+zh-hant	cli	說白了
+zh-hant	cli	說到底
+zh-hant	cli	本質上
+zh-hant	cli	底層邏輯
+zh-hant	cli	賦能
+zh-hant	cli	閉環
+zh-hant	cli	靈魂伴侶
+zh-hant	cli	情緒價值
+zh-hant	not	不是[^。；！？]{1,20}而是
+zh-hant	not	與其(?!說)[^。；！？]{1,20}不如
+zh-hant	not	與其說[^。；！？]{1,20}不如說
+zh-hant	lead	[甲乙丙丁戊己庚辛壬癸][木火土金水]
+zh-hant	lead	[木火土金水][旺強弱]
+zh-hant	lead	[甲乙丙丁戊己庚辛壬癸][生剋克合沖冲][甲乙丙丁戊己庚辛壬癸]
+zh-hant	lead	日主|身弱|身強|喜用
+zh-hant	lead	傷官|食神|正官|七殺|偏官|正財|偏財|正印|偏印|比肩|劫財
+#
+# ---------- en ----------
+en	adv	^(?:Try|Consider|Make sure|Be sure to|Don['’]t|Do not|Avoid|Remember|Keep in mind|It['’]s best to|You['’]d better|Give\b[^.;:!?]*\bspace)\b
+en	adv	\bthe key is\b
+en	par	\bquick to \w+[^.;:!?]*?,? quick to \w+
+en	par	\b[a-z]+, [a-z]+, and [a-z]+\b
+en	met	\blike (?:a|an)\b
+en	met	\bas (?:if|though)\b
+en	met	\bis (?:a )?kind of\b
+en	cli	\bnavigat\w*
+en	cli	\bdanc\w*
+en	cli	\bjourney\b
+en	cli	\btapestry\b
+en	cli	\bresonat\w*
+en	cli	\bunlock\w*
+en	cli	\bdelve\b
+en	cli	\bthriv\w*
+en	cli	\btestament\b
+en	cli	\bat the end of the day\b
+en	not	\b(?:it|this|that)['’]s not [^.;:!?]{1,40}, (?:it|this|that)['’]s\b
+en	not	\bnot (?:just|only)\b[^.;:!?]{0,40}\bbut\b
+en	lead	\bDay Master\b
+en	lead	\b(?:Yin|Yang) (?:Wood|Fire|Earth|Metal|Water)\b
+en	lead	\b(?:Jia|Yi|Bing|Ding|Wu|Ji|Geng|Xin|Ren|Gui) (?:Wood|Fire|Earth|Metal|Water)\b
+en	lead	\b(?:Wood|Fire|Earth|Metal|Water) (?:Day Master|is strong|is weak)\b
+en	lead	\b(?:weak|strong) Day Master\b
+en	lead	\b(?:Hurting Officer|Eating God|Seven Killings|Direct Officer|Indirect Resource|Direct Resource|Rob Wealth|Indirect Wealth|Direct Wealth)\b
