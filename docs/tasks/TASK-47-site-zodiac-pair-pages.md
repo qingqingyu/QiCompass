@@ -71,3 +71,111 @@
 - 开工前读 CLAUDE.md 全文;动 UI 前读 `DESIGN.md`。
 - 不加依赖;错误显式传播(未知生肖、查表失败 → 报错点名);提交三段式。
 - 正文 AI 起草的写作辅助材料不进 git(照 TASK-37 的做法)。
+
+---
+
+# 实施记录(2026-12-21)
+
+分支 `task47`(基于 main `ceea5a5`,即 TASK-46.1 合入后的 main),工作树 `.worktrees/shengxiao-peidui`。做到 47.5 第 1 步(全部草稿就绪 + 抽审材料 + 标题待过目)为止;发布(第 3–5 步)等用户抽审。文件不改名、README 状态表未动。
+
+## 提交
+
+| 提交 | 内容 |
+|---|---|
+| `6f830c11` feat(tools) | 47.2 数据导出:zodiac-pairs.json(78 对)+ `--check` 覆盖 + 金标准测试 |
+| `b4a1f487` feat(site) | 47.1 + 47.3:集合 / 路由 / 两个页面组件 / 反序 301 / 排序规则 + 总览两腿 + 首批 26 对 |
+| `9e44f01d` `69f4ef44` feat(site) | 正文第二、三批(各 26 对 × 双语),78 对齐 |
+| `6e2843c2` feat(site) | 47.4 守护栏:链接正序 / 独有正文 / frontmatter 正序 + 负向夹具 + check.py 映射 |
+| `6ad035c1` fix(site) | 英文三合页补「三合」术语(事实对账脚本点名 12 页) |
+| `b98c2689` fix(site) | 双 review 修复(见「双 review」一节) |
+| (本条) docs(tasks) | 本实施记录 |
+
+## 做了什么
+
+1. **47.2 数据导出**:`tools/export_site_programmatic.py` 加 `zodiac-pairs` 类 → `site/src/data/zodiac-pairs.json`(48 KB,进 git)。事实经 backend venv subprocess 取:六合 / 三合 / 六冲 / 相害 / 相刑 调 `relations_between`(与年份页同一函数),三会读 `SANHUI` / `SANHUI_ELEMENT`,组五行读 `SANHE_ELEMENT`,五行生克查 `WO_SHENG` / `WO_KE`;自配对不记本命、不算三会。逐对校验:未知地支 / 未知标签 / 标签与组五行对不上 / 六合 · 三合 · 六冲 与 terms.json branchRelations(好朋友 / 需磨合)不一致 / 生克与方向不自洽 → 一律 ValueError 退出 2。`tools/check.py` 的 `site-programmatic-data` 触发加 `zodiac-pairs.json`。
+2. **47.1 网址与数量**:集合 `zodiac-compatibility`(78 对 × en / zh-hant,文件 `site/src/content/zodiac-compatibility/{lang}/{a}-and-{b}.md`),URL `/{lang}/zodiac/compatibility/{a}-and-{b}`(地支顺序子→亥,只建正序);`reachability.mjs::contentRoute` 与 checker 的 `content_route()` 各加一张 `CONTENT_ROUTE_RULES` 特例表(两处同口径)。`gen-pair-redirects.mjs` 抽成 `collectPairRules`,日主配对之外再扫 `{lang}/zodiac/compatibility/`:66 对 × 2 语言 = 132 条反序 301,自配对不产出规则,认不出的生肖抛错(与 `section-order.mjs` 新增的 `animalSlugRanks` 共用一张表)。
+3. **47.3 页面**:`ZodiacPairPage.astro`(ArticleLayout;事实格 = 两生肖的地支 · 五行 · 阴阳 / 全部关系 / 五行互动大白话;侧栏 A 的 12 个配对;面包屑可达才列 46 的生肖总览;canonical 走 `path` 覆盖)+ `ZodiacCompatibilityOverviewPage.astro`(78 对按生肖分 12 组,每格真实链接 + 短标,不可达灰显,构建期断言恰好 78 格)+ 总览两腿(四节 + 3 条 FAQ)。正文骨架三节 + FAQ:壹 两个生肖之间是什么关系(开场一句专属 → 事实句 → 主关系解释 → 次关系一句 → 五行一句)/ 贰 怎么相处(两个方向都写:8 句「A 的举止;B 的举止」、两句「在对方眼里可能显得」、两句「从 A 这边看 B 带来什么 / 从 B 这边看」、一段每对专属的「典型的一週」、阴阳一句、要点一句 + 各自需要什么)/ 叁 只看生肖漏掉了什么(→ App 合盘、日主配对总览、排盘器、生肖配对总览;再列两个生肖的好朋友与需磨合各链到对应配对页)。FAQ 3 条(合得來嗎 / X 是什麼意思 / 五行誰壓過誰),id 由 `add_faq_ids.py` 生成。正文提到别名:Rat = Mouse、Goat = Sheep / Ram、Pig = Boar。
+4. **47.4 守护栏**:checker 规则 3c(正文里指向生肖配对的链接,Markdown 与手写 `<a href>` 同一条规则,须正序且生肖名已知)、规则 4c(frontmatter animalA / animalB 正序、slug = `{a}-and-{b}`、总览 slug 固定)、独有正文检查扩到 `zodiac-compatibility`(名字遮盖另含 terms.json earthlyBranches 与 zodiac-pairs.json 的生肖名)、规划路由全集加 78 对 × 双语、规则 9 扩到硬映射的配对总览页;`site/tests/test_zodiac_pair_pages.py` 16 用例挂进 `check.py`(`site-zodiac-pair-unique`);`test_s06.py` 加 4e–4h(反序别名规则 / 自配对无规则 / 未知生肖抛错 / 反序文件归一),`copy_dist_without_pairs` 同时清生肖配对目录;`section-order.mjs` 加 `animalSlugRanks` / `zodiacPairRanker` + 3 用例;CLAUDE.md、CONTENT_GUIDE.md 同步。
+
+## `zodiac-pairs.json` 结构
+
+顶层 `_meta`(来源 / 排序 / 口径 / 字段说明)/ `animals`(子→亥 12 条:slug / en / zh / zhHant / 地支 / 五行 / 阴阳)/ `pairs`(78 条,子→亥 a ≤ b)。每对样例(原样取自产物):
+
+```json
+{"slug": "tiger-and-monkey", "animalA": "tiger", "animalB": "monkey", "branchA": "寅", "branchB": "申", "selfPair": false, "relations": ["六冲", "相刑"], "headline": "六冲", "sanheElement": null, "sanhuiElement": null, "elementA": "wood", "elementB": "metal", "elementAZh": "木", "elementBZh": "金", "polarityA": "yang", "polarityB": "yang", "elementRelation": "相克", "generatingDirection": null, "controllingDirection": "B"}
+```
+
+- `relations`:两支之间的全部关系,固定序 六合 → 三合 → 三会 → 六冲 → 相害 → 相刑;可为空(无特殊关系);自配对恒空(`selfPair: true`,同支不算三会、不记本命)。
+- `headline`:标题与开头用哪一种——引擎 `analyze_natal_branch_relations` 的单标签优先序 六合 → 六冲 → 相害 → 相刑,四者都没有时退到 三合 → 三会,一种都没有为 null(页面写「无特殊关系」)。其余关系在正文里交代。
+- `sanheElement` / `sanhuiElement`:三合局 / 三会方的组五行(terms.json fiveElements 的键);`elementRelation` 同气 / 相生 / 相克 + `generatingDirection` / `controllingDirection`(A / B / null),与 compat-pairs.json 的 dayMasterRelation 同判定口径。
+
+**关系分布(66 个不同生肖组合 + 12 个自配对)**:六合 6 / 三合 12 / 三会 12 / 六冲 6 / 相害 6 / 相刑 7(一对可同时有两种,共 8 对:子丑、午未 = 六合 + 三会;卯辰、酉戌 = 相害 + 三会;寅巳 = 相害 + 相刑;寅申 = 六冲 + 相刑;巳申 = 六合 + 相刑;丑未 = 六冲 + 相刑);至少一种关系 41 对;**无特殊关系 25 对**;自配对 12 对。按 headline 分:六合 6 / 六冲 6 / 相害 6 / 相刑 3 / 三合 12 / 三会 8 / 无 25 / 自 12。
+
+## 页面清单与字数
+
+- 配对页 78 × 2 = 156(`site/src/content/zodiac-compatibility/{en,zh-hant}/`)+ 总览 2(`site/src/content/zodiac-compatibility-overview/{en,zh-hant}/zodiac-compatibility.md`),全部 `published: false`、无 `reviewedBy`;正文合计约 1.1 MB。
+- 独有正文(去掉 3 页以上重复的模板句后):**en 386–567 词(中位 439),zh-hant 571–806 汉字(中位 645)**,门槛 300 / 500 全部过线;最低的都是自配对页。
+- 繁中标题后缀分布:好朋友 18 / 需磨合 6 / 需要多溝通 9 / 同一季 8 / 無特殊關係 25 / 同生肖 12。
+
+## 47.5 第 1 步:抽审材料
+
+- 抽样脚本 `sample_zodiac_pairs.py`,固定种子 **20261221**,按 headline 分层每层 1 对,共 8 对、每对 en + zh-hant 各一页 = 16 页(同一种子同一结果):
+
+  | headline | 配对 | 关系 | 英文页 | 繁中页 |
+  |---|---|---|---|---|
+  | 六合 | 龍 × 雞 | 六合 | `zodiac-compatibility/en/dragon-and-rooster.md` | `…/zh-hant/dragon-and-rooster.md` |
+  | 三合 | 虎 × 狗 | 三合 | `…/en/tiger-and-dog.md` | `…/zh-hant/tiger-and-dog.md` |
+  | 三会 | 猴 × 雞 | 三会 | `…/en/monkey-and-rooster.md` | `…/zh-hant/monkey-and-rooster.md` |
+  | 六冲 | 虎 × 猴 | 六冲 + 相刑 | `…/en/tiger-and-monkey.md` | `…/zh-hant/tiger-and-monkey.md` |
+  | 相害 | 鼠 × 羊 | 相害 | `…/en/rat-and-goat.md` | `…/zh-hant/rat-and-goat.md` |
+  | 相刑 | 鼠 × 兔 | 相刑 | `…/en/rat-and-rabbit.md` | `…/zh-hant/rat-and-rabbit.md` |
+  | 无 | 龍 × 馬 | 无 | `…/en/dragon-and-horse.md` | `…/zh-hant/dragon-and-horse.md` |
+  | 自 | 馬 × 馬 | 同生肖 | `…/en/horse-and-horse.md` | `…/zh-hant/horse-and-horse.md` |
+
+  虎 × 猴同时覆盖六冲与相刑;巳申(六合 + 相刑)不在抽中的 8 对里,关系与 `branch_relations.py` 的一致性由测试锁(`tools/tests/test_export_site_programmatic.py` 金标准含寅申、巳申、子丑、子午、卯辰、子卯、子辰、亥子,另逐对与 backend `relations_between` / `SANHUI` / `SANHE_ELEMENT` / `WO_SHENG` / `WO_KE` 独立比对)。
+- 截图(无头 Chrome,深色跟随本机系统;桌面 1280 + 手机 390 各一张,另总览两腿):`/Users/TWJ/.claude/jobs/seo-batch-2026-12-21/task47-screens/`,文件名 `{lang}_zodiac-pair_{slug}-{desktop|mobile}.png`、`{lang}_zodiac-pair-overview-desktop.png`。**zodiac 分区还关着,生肖页 / 配对页之间的链接在截图里是灰显的**(46 打开分区后自动恢复),不是坏链。
+- 本地预览:`cd site && SITE_PREVIEW_DRAFTS=1 npm run build && npx astro preview`,打开 `http://127.0.0.1:4321/en/zodiac/compatibility/rat-and-horse`、`http://127.0.0.1:4321/zh-hant/zodiac/compatibility/rat-and-horse`、总览 `/en/zodiac/compatibility`;看完**必须重跑默认构建** `cd site && npm run build`(默认构建 170 页,与改前一致;预览构建 328 页、222 条归一规则)。
+
+## 字体
+
+- 新页带入新字,按 CLAUDE.md 顺序本地重建(`build_site_fonts.py` → `build_site_og.py` → `--check`)后才预览构建全绿;顺序上要**先预览构建再重建字体**(对着默认 dist 重建会漏掉草稿页用字,预览构建的字形检查照样 FAIL,本次实测踩了一次)。字体 / OG 产物未提交,提交前已 `git checkout -- site/public/fonts site/public/og`。
+- **含草稿页的 TC 子集 611,876 字节(597.5 KiB;2017 字形)**,对比入库的 585,284 字节(1929 字形)涨约 26 KB,**超过 600 KB 预算**——按任务书验收条款写实测值,拆片归 TASK-48,发布前统一重建。SC 子集 92,800 字节。
+
+## 偏离任务书与自定项
+
+1. **集合名**:任务书没定,用 `zodiac-compatibility` 与 `zodiac-compatibility-overview`(总览一页两腿,slug 固定 `zodiac-compatibility`);两者的 URL 不走默认 `/{lang}/{collection}/{slug}`,在 `reachability.mjs` / checker 各加一张 `CONTENT_ROUTE_RULES` 特例表(46 给 `zodiac-year` 加特例时可在同一张表登记)。
+2. **自配对**:`relations` 为空、`selfPair: true`,页面写「同生肖」,不写本命(本命年是年支对年支的概念)、不算三会(与 `relations_between` 同支记本命的口径区分开)。
+3. **headline 的兜底**:任务书只给了六合 → 六冲 → 相害 → 相刑;四者都没有时依次退到 三合 → 三会,一种都没有为 null——写进 `_meta.conventions.headline`。
+4. **五行生克用大白话**(水養木 / 土為水引路 / 水讓火小下來;英文 feeds / calms / trims…),页面与正文不出现「相剋 / 剋」(任务书要求生肖页不用吓人词;合盘配对页仍沿用「相剋」,两处口径不同属有意)。
+5. **总览页用按生肖分组的列表**(照合盘总览的 `.pair-row` / `.pair-list` 版式,每格带短标:好朋友 / 需磨合 / 多溝通 / 同一季 / — / 同生肖),没用 12 × 12 表格(手机上要横滚);任务书二选一。
+6. **繁中标题按主 agent 口径填默认案** `{鼠}與{馬}的生肖配對:{需磨合}`(任务书原稿首选「屬{鼠}和屬{馬}合不合?生肖配對」列为备选),等用户定;英文按任务书 `{Rat} and {Horse} Compatibility in Chinese Zodiac`(最长 51)。
+7. **三会 = 同一季 / same season**(亥子丑冬 / 寅卯辰春 / 巳午未夏 / 申酉戌秋),相害 / 相刑统一成「需要多溝通 / Open communication helps」,只在事实格里并列出术语(相害 / 相刑)。
+8. **llms.txt 的排序**:`section-order.mjs` 加了 `animalSlugRanks` / `zodiacPairRanker`(子→亥,先比第一个生肖)+ 测试,**没有接进 `buildSectionOrder`**——`zodiac` 分区还没在 `sections.mjs` 登记(46.3 做),接进去要和 46 的生肖页 / 年份页排序一起定;到时注意 `/en/zodiac/compatibility` 总览页会被 `gen-llms.mjs` 的 `classify` 当成 zodiac 分区的详情页(slug = `compatibility`),ranker 必须认得它,否则构建直接抛「认不出」。「单独成节」同理留给分区登记时做。
+9. **英文三合页的术语**:双 review 前的事实对账发现 12 页壹节只有 "three harmony" 没有「三合」,已补。
+10. **FAQ 3 条**(任务书没定条数):合得來嗎 → 只讲倾向;X 是什麼意思;五行誰壓過誰 → 倾向不是排名。
+
+## 写作辅助(仓库外,不进 git)
+
+`/Users/TWJ/.claude/jobs/seo-batch-2026-12-21/task47-writing/`:`ZODIAC_PAIR_WRITING_GUIDE.md`(写作指引)、`kb_en.py` / `kb_zh.py`(每生肖 10 条举止短语、印象短语、78 对开场句、六种关系的说法与相处句尾)、`kb_scenes_en.py` / `kb_scenes_zh.py`(78 对「典型的一週」)、`kb_extra.py`(每生肖「什么对他们有帮助」、同生肖 12 段、要点句框)、`compose_zodiac_pairs.py`(生成器,内置长度 / 禁词 / 链接正序 / Big5 自检)、`factcheck_zodiac_pairs.py`(事实对账 7 项:壹节关系术语 = relations、title 生肖顺序与后缀、vtext、事实句地支阴阳、五行句施受方、自配对写法、FAQ 五行施受方)、`measure_unique.py`(独有正文计数)、`sample_zodiac_pairs.py`(抽样)、`shoot.sh`(截图)。改写作素材后:`compose_zodiac_pairs.py --force && python3 tools/add_faq_ids.py`,再跑 factcheck / measure;现版重生成 156 页与入库逐字节相同。
+
+## 双 review(`dual-review-loop`,范围 `git diff ceea5a5..HEAD`)
+
+2 轮收敛,累计发现 20 / 修复 17,无互相矛盾的结论;修复在 `b98c2689`。要紧的几条:
+
+- **内容事实错(Three Check 第 1 轮)**:156 页里 FAQ 第 3 条「五行谁压过谁」把施方 / 受方的五行写反——生成器换了生肖名没换五行,方向为 B 的 22 对 × 2 腿 = 44 页(如鼠牛页写成「屬牛的水會讓屬鼠的土小下來」,正文那句是对的)。此前的事实对账只核正文不核 FAQ,一直 PASS;已改成正文与 FAQ 共用同一句施受方说法,对账脚本加第 7 项锁住。
+- 任务书 47.3 要求的别名(Sheep / Ram / Boar / Mouse)此前 0 处 → 英文正文每页补一句(「Naming note: …」)。
+- 自配对页「两个方向」同义反复(「From the Horse's side, the Horse… From the Horse's side, the Horse…」)、inShort 与 FAQ1 重复 → 改同生肖写法;繁中「帶來的也是——」残句 78 页 → 「帶來的則相反——」;英文 a Ox ×17 / a earth ×10 → an;繁中事实句注拼音 → 改「地支「子」」(与 46 口径一致);组件「(水 trio)」「a Rat Rat–Ox pair」「two Oxs」、总览 aria-label。
+- 守护栏:check.py 映射补 `zodiac-pairs.json`(夹具的生肖网址段读它)、checker 单次加载 zodiac-pairs.json、content.config 反序时不叠报 slug、用例数 15 → 16。
+
+核对过、没改的:繁中标题用了默认案(主 agent 口径,任务书原稿首选是备选案),属 HITL 待拍板;两个新组件与日主配对两个组件之间的类型 / `EL_CLASS` / 阅读时长重复,沿用站内「每页层各写一份」的模式,抽公共模块波及 4 个组件,留作后续。
+
+最终测试:`python3 tools/check.py` 13 项全 PASS(含 site-build 314 个文件 / site-zodiac-pair-unique 16 用例 / site-programmatic-data 三类一致 / site-seo-tests 75 passed);tools 测试 143 OK;node 106 pass;事实对账 156 页 PASS。
+
+## 47.5 第 3–5 步发布清单(本次没做,等用户抽审)
+
+1. 用户抽审上面 8 对 16 页 + 标题两案(默认 `{鼠}與{馬}的生肖配對:{需磨合}` / 备选 `屬{鼠}和屬{馬}合不合?生肖配對`);不通过 → 改写作指引 / 素材后整类重抽,不逐页补。
+2. 通过 → 158 页(156 配对 + 2 总览)改 `published: true` + `reviewedBy: { date: 抽审通过日, reviewer: … }`(繁中标题若改用备选案,改 `kb_zh.py` 的 title 模板重新生成,再跑 add_faq_ids);改写作素材后重新生成会覆盖手改,别逐页改。
+3. 与 46 的衔接:`zodiac` 分区由 46 打开(`launch.json` 本分支一个字没动);若 47 先于 46 完成,按 TASK-38.1 的规则与 46 的页面在**同一次改动**里开分区——只发页不开分区会因孤页构建失败(156 个配对页没有入链)。`sections.mjs` 登记 zodiac 分区时,把 `zodiacPairRanker`(与 46 的生肖排序)一起接进 `buildSectionOrder`,并让 ranker 认得总览页 slug `compatibility`;`llms.txt` 单独成节也在这一步定。
+4. 字体:发布前按 TASK-48 的新链重建(本次含草稿页的 TC 子集 611.9 KB 已超 600 KB 预算);顺序仍是先预览构建(或发布后默认构建)再重建字体。
+5. 内链(发布当天从已发布页加):46 的生肖页「好朋友 / 需磨合」名单链到对应配对页(本页正文里已有反向链接);46 的生肖总览链到配对总览;日主配对总览 `/{lang}/compatibility` 提一句并链到生肖配对总览。配对页的面包屑在 `/en/zodiac` 可达后自动多一层「Chinese Zodiac / 生肖」。
+6. 构建、合入 main,用户按上线手册部署;发布后核对:sitemap +158 个网址、`_redirects` 132 条生肖归一规则 + 90 条日主规则 = 222 条、`llms.txt` 列出 158 页。
