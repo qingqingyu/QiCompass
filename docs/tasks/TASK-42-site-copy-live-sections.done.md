@@ -167,5 +167,5 @@ three-check 与 code-review-expert 交替(子 agent 执行),4 轮收敛。Three 
 
 ## 留给用户
 
-- **U2**:合入后按 `docs/官网-上线操作手册.md` 重新部署;线上抽查 Library 页标题、首页描述、`https://knowfate.app/llms.txt` 的顺序与 Method 一句。
+- **U2(已完成,2026-12-21)**:按 `docs/官网-上线操作手册.md` 发版流程重新部署(跳过 ② 重导干支历,窗口到 2028-01-23):构建 170 页、SEO 与字形检查 PASS,上传后部署 `58019876`(Source `d34fead`,只变了 6 个文件:四个页面 + `llms.txt` / `llms-full.txt`)。线上抽查全部对上:Library 两腿 `<title>`、两腿首页 description 与过目文案一致;`llms.txt` 的 Method 一句已换、日主甲→癸、十神与配对按领域顺序、H2 为「Compatibility Pairs」、全文无 glossary;`llms-full.txt` 同序;`sitemap-index.xml` / `llms.txt` / `robots.txt` 200;`api.knowfate.app` 仍灰云直解到 `107.191.60.15`。
 - **任务编号**:同一天另一会话的「问事聊天页」任务与本任务曾同号 TASK-42;对方合入 `main` 时已把自己的任务书改号为 TASK-43(`TASK-43-ask-chat-polish.done.md`),本任务保留 TASK-42,无需再动。
