@@ -204,14 +204,37 @@ preset,参数等价(同 S04 当年的跑法)。本地静态服务器两种:任�
 - `python3 tools/build_site_fonts.py --verify`:PASS(TC 18 片 1950 glyphs 681.8 KiB,覆盖硬性字符
   1900/1900;无超预算警告)。
 - `python3 tools/build_site_og.py --check`:PASS(12 张 1200×630,manifest + cmap 一致)。
-- `python3 tools/check.py --all`:全部 PASS,唯一 NOT-RUN 是 city-db(GeoNames 原始 dump 本机没有,
-  与本任务无关);MANUAL 三项(evalkit 真实 run / Xcode 测试 / Swift 字面量字体)照旧人工。
+- `python3 tools/check.py --all`(收敛后的 `ef2c89b1`):全部 PASS——backend-tests 2224、context-assembly
+  99、seo s06 71、glyphs 五个脚本(31 + 13 + 3 + 5 + 5)、node 测试、check-self 128、commit-format
+  12 个 commit 三段式齐全;唯一 NOT-RUN 是 city-db(GeoNames 原始 dump 本机没有,与本任务无关);
+  MANUAL 三项(evalkit 真实 run / Xcode 测试 / Swift 字面量字体)照旧人工。
+- `python3 site/tests/tc_font_surface_browser.py`:PASS(85 页 × 移动 / 桌面 = 170 页 × 视口,实际由
+  TC 渲染的字全部落在第 0 片,尾片 0 请求)。
 - 两种 `PYTHONHASHSEED`(1 / 99999)各重建一次,与默认 seed 的产物比:22 个 woff2 +
   coverage.json + 生成的 CSS 共 24 个文件 sha256 逐字节一致;`PYTHONHASHSEED=random` 下
   `--verify` PASS。
 - 新增测试:`test_tc_font_slices.py` 31 用例、`test_glyphs_tc_slices.py` 13 条夹具(含双 review
   补的 at 语句 / 嵌套规则 / range 越界 / 畸形声明 / 带前导零片名 / 第 0 片声明顺序);原有三个
   glyphs 夹具 3 / 5 / 5 照绿;tools 自检 128 用例(并入 main 后)。
+
+### 双 review(Three Check × code-review-expert 交替,7 轮收敛)
+
+在本 agent 内串行调用两个 skill(推理网关两次熔断,子 agent 形式被打断;改为每轮修复后立即提交),
+每轮从头审、忽略上一轮判断;冲突(两个 skill 结论互相矛盾)没有出现。
+
+| 轮 | Three Check | code-review-expert | 修复提交 |
+|---|---|---|---|
+| 1 | 8 个(2 中 6 低):CSS 无块 at 语句(`@charset;` / `@import;`)并进下一条规则的选择器、把它吞掉;CSS 原生嵌套里的 font / content 声明静默跳过;`parse_unicode_range` 不校验越界;检查器遇畸形声明 traceback 不列 FAIL;片按字典序遍历致报错措辞错;无样式表页面静默空集;属性值不解实体、只认双引号;页面路径不在 dist 下时裸抛 | 5 个(P2 ×2、P3 ×3):片文件名接受前导零(同序号两片互相遮盖、排序键比 None);样式表地址未限定在 dist 内;`format_unicode_range` 不去重;OG kicker 文案写了两遍;浏览器复核脚本每判一个字符重算一次并集 | `4e707576`、`7f0930a5` |
+| 2 | 1 个:实施记录里的测试计数过期 | 0(另有一条非阻塞建议:`tc_font_slices.py` 承担 range 工具 / CSS+DOM 解析 / 渲染面与分片三件事,拆分留作后续) | `78c113cc` |
+| 3 | 2 个:构建链检查没锁「第 0 片先于所有尾片声明、各片在同一张样式表」(行高度量靠它是 family 首个 face);`tc_slices()` docstring 说每项都有 unicodeRange | 0 | `e3fb05bf` |
+| 4 | 0 | 1 个:实施记录里规则 8 的口径与夹具计数被上一轮带旧(顺带补「渲染缓存指纹为什么不用动」) | `e3c3dfe9`、`4e51ee7b` |
+| 5 | 1 个:声明顺序夹具写死 `knowfate-tc-17`,片数一变就误报 | 1 个(P3):上一笔夹具的筛选条件靠真值判断 | `9e8fdd25`、`e6e6f8ea` |
+| 6 | 1 个:带前导零片名的夹具依赖第 7 片存在(同类) | 0 | `ef2c89b1` |
+| 7 | 0 | 0 → 收敛 | — |
+
+累计:Three Check 发现 13 / 修复 13,code-review-expert 发现 7 / 修复 7;没有 P0 / P1。两个 skill
+修完后的产物:字体分片逐字节不变、OG 的 12 张 PNG 逐字节不变(只有 manifest 的 script_sha 随
+`build_site_og.py` 的两处改动变了两次)。
 
 ### 给下一批内容(生肖页约 90 个繁中页)的提示
 
