@@ -264,8 +264,7 @@ import { FAQ_ANCHOR_PREFIX } from "../lib/faq-anchor.mjs";
     if (el.closest(".cta-inline")) return "inline";
     if (el.closest(".cta-panel")) return "panel";
     if (el.closest(".sticky-cta")) return "sticky";
-    if (el.closest(".hero-cta")) return "hero";
-    return "other";
+    return "other"; // 首页 hero 2026-12-21 起是排盘速填表单(按钮不是 <a.btn>),没有 "hero" 槽位了
   }
 
   document.addEventListener("click", function (e) {

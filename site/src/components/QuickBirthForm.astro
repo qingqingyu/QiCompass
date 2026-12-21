@@ -4,7 +4,8 @@
 // 未知时勾选框一并提交,排盘器会切到「不知道时辰」并追问半夜那一问;性别首页不问,到排盘器再选。
 // 首页零 JS:没有城市自动补全(城市数据只在排盘器页点开城市框才加载),这里只是一个文本框,
 // 排盘器页用同一份城市索引解析「City, Country」自由文本。带参网址 robots.txt 已禁抓 + noindex,follow。
-// 一期(排盘器未上线)这里是 NotifyOrAppStore 邮箱表单 + 「Browse the library」次按钮,见 config.mjs。
+// 一期(排盘器未上线)这里是 NotifyOrAppStore 邮箱表单 + 「Browse the library」次按钮——TASK-45.5 起
+// 无条件渲染速填表单,不随 features.calculator 翻回(开关只管知识页 CTA 的目标,见 config.mjs)。
 import { langPath, type Lang } from "../data/site";
 
 interface Props {

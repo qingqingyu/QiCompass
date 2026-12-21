@@ -6,14 +6,17 @@
 // 从首页原生表单(或分享的带参网址)进来:按参数回填表单,能解析出城市且表单齐全时直接排盘。
 //
 // 红线:浏览器端零历法计算(渲染只用接口字段,见 lib/calculator-view.mjs);出生数据只在表单内存
-// 与网址参数里,不写 localStorage / cookie;fetch 只打 POST /api/public/chart,出生信息只在 JSON 体里。
-import { CALC_STRINGS, fill } from "../lib/calculator-strings.mjs";
+// 与网址参数里,不写 localStorage / cookie;fetch 只打 POST /api/public/chart,出生信息只在 JSON 体里
+// (scripts/public-chart.ts)。两页共用的小件(字段错误 / 错误态 / 回填)在 scripts/calc-form.ts。
 import {
-  birthQueryString, buildChartRequest, parseBirthParams, renderChart, renderError,
+  birthQueryString, buildChartRequest, parseBirthParams, renderChart,
 } from "../lib/calculator-view.mjs";
+import { mountCityAutocomplete, type Place } from "./city-autocomplete";
+import type { CalcStrings, Lang } from "./public-chart";
+import { ensureNoindexFollow, fetchPublicChart } from "./public-chart";
 import {
-  ensureNoindexFollow, fetchPublicChart, mountCityAutocomplete, type ChartFailure, type Lang, type Place,
-} from "./city-autocomplete";
+  checkRadio, clearFieldErrors, lateNightValue, mountErrorOutput, must, restorePlace, showFieldError,
+} from "./calc-form";
 
 type Island = {
   lang: Lang;
@@ -21,6 +24,8 @@ type Island = {
   glossary: Record<string, unknown>;
   links: Record<string, boolean>;
   countryNames: Record<string, string>;
+  /** 该语言的界面文案(构建期由 calculator-data.mjs 放进数据岛;字体链按 HTML 取字——见 calculator-strings.mjs) */
+  strings: CalcStrings;
 };
 
 type FormState = {
@@ -32,43 +37,41 @@ type FormState = {
   place: Place | null;
 };
 
-function must<T extends Element>(root: ParentNode, selector: string): T {
-  const el = root.querySelector<T>(selector);
-  if (!el) throw new Error(`calculator: element ${selector} missing from the template`);
-  return el;
-}
+/** 窄于这个宽度排盘器是单列(= calculator.css 里 .calc 的断点),结果区在表单下方 → 排完要滚过去 */
+const SINGLE_COLUMN_MAX_WIDTH = 1000;
 
 function mount(root: HTMLElement): void {
-  const islandScript = must<HTMLScriptElement>(root, "script[data-calc-data]");
+  /** 模板节点统一经 must(缺了点名抛错);错误信息都带 "calculator:" 前缀 */
+  const q = <T extends Element>(selector: string): T => must<T>(root, selector, "calculator");
+  const islandScript = q<HTMLScriptElement>("script[data-calc-data]");
   const island = JSON.parse(islandScript.textContent || "null") as Island | null;
-  if (!island || typeof island !== "object" || !island.glossary) {
+  if (!island || typeof island !== "object" || !island.glossary || !island.strings) {
     throw new Error("calculator: data island data-calc-data is missing or malformed (template did not render it?)");
   }
   const lang = island.lang;
-  const S = CALC_STRINGS[lang];
-  const form = must<HTMLFormElement>(root, "form[data-calc-form]");
-  const dateInput = must<HTMLInputElement>(form, 'input[name="d"]');
-  const timeInput = must<HTMLInputElement>(form, 'input[name="t"]');
-  const unknownBox = must<HTMLInputElement>(form, 'input[name="nt"]');
-  const lateNightBox = must<HTMLElement>(form, "[data-late-night]");
-  const timeField = must<HTMLElement>(form, "[data-time-field]");
-  const submitBtn = must<HTMLButtonElement>(form, 'button[type="submit"]');
-  const result = must<HTMLElement>(root, "[data-calc-result]"); // 整个结果区(滚动目标)
-  const output = must<HTMLElement>(root, "[data-calc-output]"); // 结果 / 错误 HTML 落在这里
-  const reading = must<HTMLElement>(root, "[data-calc-reading]");
-  const emptyState = must<HTMLElement>(root, "[data-calc-empty]");
-  const cityInput = must<HTMLInputElement>(form, 'input[name="c"]');
-  const cityList = must<HTMLElement>(form, "[data-city-list]");
+  const S = island.strings;
+  const form = q<HTMLFormElement>("form[data-calc-form]");
+  const dateInput = q<HTMLInputElement>('input[name="d"]');
+  const timeInput = q<HTMLInputElement>('input[name="t"]');
+  const unknownBox = q<HTMLInputElement>('input[name="nt"]');
+  const lateNightBox = q<HTMLElement>("[data-late-night]");
+  const timeField = q<HTMLElement>("[data-time-field]");
+  const submitBtn = q<HTMLButtonElement>('button[type="submit"]');
+  const result = q<HTMLElement>("[data-calc-result]"); // 整个结果区(滚动目标)
+  const output = q<HTMLElement>("[data-calc-output]"); // 结果 / 错误 HTML 落在这里
+  const reading = q<HTMLElement>("[data-calc-reading]");
+  const emptyState = q<HTMLElement>("[data-calc-empty]");
+  const cityInput = q<HTMLInputElement>('input[name="c"]');
+  const cityList = q<HTMLElement>("[data-city-list]");
+  const sexGroup = q<HTMLElement>("[data-sex]");
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const sexGroup = must<HTMLElement>(form, "[data-sex]");
+  // 字段错误落在哪个控件上(aria-invalid);表单校验点名的字段都在表里,查不到按日期处理
+  const errorControls: Record<string, HTMLElement> = {
+    date: dateInput, time: timeInput, lateNight: lateNightBox, place: cityInput, gender: sexGroup,
+  };
 
   // ---------- 表单状态 ----------
-  const lateNightValue = (): FormState["lateNight"] => {
-    const checked = form.querySelector<HTMLInputElement>('input[name="ln"]:checked');
-    if (!checked) return undefined;
-    return checked.value === "yes" ? true : checked.value === "no" ? false : null;
-  };
   // 单选值 f / m 同时是原生 GET 表单的网址参数值(与首页表单、分享网址同一套)
   const genderValue = (): FormState["gender"] => {
     const checked = form.querySelector<HTMLInputElement>('input[name="g"]:checked');
@@ -78,29 +81,10 @@ function mount(root: HTMLElement): void {
     date: dateInput.value,
     time: timeInput.value,
     hourKnown: !unknownBox.checked,
-    lateNight: lateNightValue(),
+    lateNight: lateNightValue(form),
     gender: genderValue(),
     place: autocomplete.getPlace(),
   });
-
-  // ---------- 字段错误 ----------
-  function clearFieldErrors(): void {
-    form.querySelectorAll<HTMLElement>("[data-err]").forEach((el) => {
-      el.textContent = "";
-    });
-    form.querySelectorAll<HTMLElement>('[aria-invalid]').forEach((el) => el.removeAttribute("aria-invalid"));
-  }
-  function showFieldError(field: string, message: string): void {
-    const slot = form.querySelector<HTMLElement>(`[data-err="${field}"]`);
-    if (!slot) throw new Error(`calculator: element [data-err="${field}"] missing from the template`);
-    slot.textContent = message;
-    const control: HTMLElement | null = field === "lateNight" ? lateNightBox
-      : field === "gender" ? sexGroup
-      : field === "place" ? cityInput
-      : field === "time" ? timeInput : dateInput;
-    control.setAttribute("aria-invalid", "true");
-    if (field === "lateNight") lateNightBox.hidden = false;
-  }
 
   // ---------- 城市自动补全 ----------
   const autocomplete = mountCityAutocomplete(cityInput, cityList, {
@@ -125,16 +109,19 @@ function mount(root: HTMLElement): void {
   }
   unknownBox.addEventListener("change", () => {
     syncUnknown();
-    clearFieldErrors();
+    clearFieldErrors(form);
   });
   syncUnknown();
 
   // ---------- 排盘 ----------
+  // 换按钮文案走 innerHTML(与 day-master-finder 同一做法):按钮里的朱印小点 .seal-dot 要保留,textContent 会把它抹掉
   function setLoading(on: boolean): void {
     submitBtn.disabled = on;
-    submitBtn.textContent = on ? S.form.casting : S.form.submit;
+    submitBtn.innerHTML = `${on ? S.form.casting : S.form.submit}<span class="seal-dot" aria-hidden="true"></span>`;
     output.setAttribute("aria-busy", on ? "true" : "false");
   }
+
+  const errors = mountErrorOutput(output, lang, S.errors, () => cast());
 
   function ctx() {
     const s = state();
@@ -142,54 +129,35 @@ function mount(root: HTMLElement): void {
       lang,
       glossary: island.glossary,
       links: island.links,
+      strings: S,
       now: new Date(),
       form: { date: s.date, time: s.time, hourKnown: s.hourKnown },
       placeLabel: s.place ? s.place.label : cityInput.value,
     };
   }
 
-  function showError(failure: ChartFailure): void {
-    const params: Record<string, string | number> = {};
-    if (failure.kind === "rateLimited") params.s = failure.retryAfter;
-    if (failure.kind === "badRequest") params.msg = failure.message;
-    output.innerHTML = renderError(failure.kind, { lang }, params);
-    const retry = output.querySelector<HTMLButtonElement>(".retry");
-    if (!retry) return;
-    if (failure.kind === "rateLimited") {
-      // 等待期过去之前按钮不可点(点了也是 429),倒计时写进按钮文案
-      let wait = failure.retryAfter;
-      const base = CALC_STRINGS[lang].errors.retry;
-      retry.disabled = true;
-      retry.textContent = `${base} (${wait})`;
-      const timer = window.setInterval(() => {
-        wait -= 1;
-        if (wait <= 0) {
-          window.clearInterval(timer);
-          retry.disabled = false;
-          retry.textContent = base;
-        } else {
-          retry.textContent = `${base} (${wait})`;
-        }
-      }, 1000);
-    }
-    retry.addEventListener("click", () => cast());
+  function fieldError(field: string, message: string): void {
+    const control = Object.hasOwn(errorControls, field) ? errorControls[field] : dateInput;
+    showFieldError(form, field, message, control, "calculator");
+    if (field === "lateNight") lateNightBox.hidden = false;
   }
 
   function cast(): void {
     const s = state();
     const built = buildChartRequest(s, S.form);
-    clearFieldErrors();
+    clearFieldErrors(form);
     if (!built.ok) {
-      showFieldError(built.field, built.message);
+      fieldError(built.field, built.message);
       return;
     }
     setLoading(true);
+    errors.clear();
     emptyState.hidden = true;
     output.innerHTML = "";
     fetchPublicChart(island.apiBaseUrl, built.body).then((r) => {
       setLoading(false);
       if (!r.ok) {
-        showError(r);
+        errors.show(r);
         return;
       }
       let html: string;
@@ -198,7 +166,7 @@ function mount(root: HTMLElement): void {
       } catch (e) {
         // 接口字段与术语表对不上 / 形状不符:按「预期外的内容」显式报错,把原因留在控制台
         console.error("[calculator] renderChart failed", e);
-        showError({ ok: false, kind: "badResponse" });
+        errors.show({ ok: false, kind: "badResponse" });
         return;
       }
       output.innerHTML = html;
@@ -209,9 +177,13 @@ function mount(root: HTMLElement): void {
       const qs = birthQueryString({ date: s.date, time: s.time, hourKnown: s.hourKnown, lateNight: s.lateNight ?? null, gender: s.gender }, s.place ?? undefined);
       window.history.replaceState(null, "", `${window.location.pathname}?${qs}`);
       ensureNoindexFollow();
-      if (window.innerWidth <= 1000) {
+      if (window.innerWidth <= SINGLE_COLUMN_MAX_WIDTH) {
         result.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
       }
+    }).catch((e: unknown) => {
+      // 成功路径里渲染之后的任何异常(网址 / 滚动):结果已在页面上,只复位按钮状态并留痕,不吞
+      setLoading(false);
+      console.error("[calculator] unexpected failure after the chart request", e);
     });
   }
 
@@ -232,13 +204,9 @@ function mount(root: HTMLElement): void {
     unknownBox.checked = !params.hourKnown;
     syncUnknown();
     if (params.lateNight !== undefined) {
-      const radio = form.querySelector<HTMLInputElement>(`input[name="ln"][value="${params.lateNight === true ? "yes" : params.lateNight === false ? "no" : "unsure"}"]`);
-      if (radio) radio.checked = true;
+      checkRadio(form, "ln", params.lateNight === true ? "yes" : params.lateNight === false ? "no" : "unsure");
     }
-    if (params.gender) {
-      const radio = form.querySelector<HTMLInputElement>(`input[name="g"][value="${params.gender === "female" ? "f" : "m"}"]`);
-      if (radio) radio.checked = true;
-    }
+    if (params.gender) checkRadio(form, "g", params.gender === "female" ? "f" : "m");
     const tryAutoCast = (): void => {
       const built = buildChartRequest(state(), S.form);
       if (built.ok) {
@@ -246,26 +214,12 @@ function mount(root: HTMLElement): void {
         return;
       }
       // 首页原生表单不带性别:回填后把缺的那一项点出来,不自动排
-      clearFieldErrors();
-      showFieldError(built.field, built.message);
+      clearFieldErrors(form);
+      fieldError(built.field, built.message);
       if (built.field === "gender") sexGroup.querySelector<HTMLInputElement>("input")?.focus();
     };
-    if (params.placeText) {
-      autocomplete.resolveText(params.placeText).then((hit) => {
-        if (hit && hit.exact) tryAutoCast();
-        else {
-          cityInput.value = params.placeText;
-          autocomplete.setPlace(null);
-          clearFieldErrors();
-          showFieldError("place", S.form.placePick);
-        }
-      }, () => {
-        // 城市数据没拉到:输入框保留原文,错误态已在列表里说明;表单照常可提交(提交时会再校验)
-        cityInput.value = params.placeText;
-      });
-    } else {
-      tryAutoCast();
-    }
+    if (params.placeText) restorePlace(autocomplete, params.placeText, form, S.form.placePick, "calculator", tryAutoCast);
+    else tryAutoCast();
   }
 }
 

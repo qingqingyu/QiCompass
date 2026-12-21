@@ -54,8 +54,8 @@ export function ogPath(type: OgType, lang: Lang): string {
 type UiStrings = {
   nav: { calculator: string; library: string; guides: string; today: string; app: string };
   getTheApp: string;
-  /** 页头按钮 prelaunch 态且 cta.notifyForm=true 时(TASK-19):锚到首页 #notify 表单;
-   *  notifyForm=false 时页头改用 nav.app 指向 /app */
+  /** 页头按钮 prelaunch 态且 cta.notifyForm=true 时(TASK-19):锚到首页 App 区的邮箱表单(#app;
+   *  2026-12-21 TASK-45.5 起 hero 是排盘速填表单,邮箱表单只在 App 区);notifyForm=false 时页头改用 nav.app 指向 /app */
   notifyMe: string;
   /** 未上线灰显占位的悬停提示(Header 导航) */
   comingSoon: string;

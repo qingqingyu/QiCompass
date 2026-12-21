@@ -51,7 +51,7 @@ function isValidTime(time) {
  * 表单状态 → 请求体(PublicChartRequest:裸钟面 + IANA 时区 + 物理真值;不带 utc_offset_seconds,
  * 偏移恒由服务端解析)。校验不过返回 { ok: false, field, message },message 取文案表。
  * state = { date, time, hourKnown, lateNight(true|false|null), gender("male"|"female"|null),
- *           place: { id, name, latitude, longitude, timezone, countryEn } | null }
+ *           place: { id, name, latitude, longitude, timezone, countryEn, admin1En? } | null }
  */
 export function buildChartRequest(state, formStrings) {
   if (!isValidDate(state.date)) return { ok: false, field: "date", message: formStrings.dateRequired };
@@ -111,7 +111,12 @@ export function parseBirthParams(search) {
   };
 }
 
-/** 表单状态 → 网址查询串(不含问号;出生数据只在网址参数与内存里,不写 localStorage / cookie)。 */
+/**
+ * 表单状态 → 网址查询串(不含问号;出生数据只在网址参数与内存里,不写 localStorage / cookie)。
+ * 出生地写成「城市, 一级行政区, 国家」(没有一级行政区的城市是「城市, 国家」)——与表单回显同一串,
+ * resolvePlaceText 能按一级行政区把同名同国的城市分开(只带国家时 Springfield, Massachusetts
+ * 会被解析成人口最大的 Springfield, Missouri,时区都不同)。
+ */
 export function birthQueryString(state, place) {
   const q = new URLSearchParams();
   q.set("d", state.date);
@@ -120,7 +125,7 @@ export function birthQueryString(state, place) {
     q.set("nt", "1");
     q.set("ln", state.lateNight === true ? "yes" : state.lateNight === false ? "no" : "unsure");
   }
-  if (place) q.set("c", `${place.name}, ${place.countryEn}`);
+  if (place) q.set("c", [place.name, place.admin1En, place.countryEn].filter(Boolean).join(", "));
   if (state.gender) q.set("g", state.gender === "female" ? "f" : "m");
   return q.toString();
 }
@@ -441,13 +446,14 @@ function renderNotes(res, ctx) {
 }
 
 /**
- * 接口响应 → 结果区 HTML。ctx = { lang, glossary, links, now,
- *   form: { date, time, hourKnown }, placeLabel }。
+ * 接口响应 → 结果区 HTML。ctx = { lang, glossary, links, strings, now,
+ *   form: { date, time, hourKnown }, placeLabel };strings = 页面数据岛下发的该语言文案表
+ * (结果区文案在 strings.result)。
  * 时辰未知 / 日柱歧义 / 从格 / 节气交界 / 夏令时边角各态都只读响应里的显式标记,不在浏览器推断。
  */
 export function renderChart(res, ctx) {
   assertChartResponse(res);
-  const c = { ...ctx, t: pickStrings(ctx.lang, "result") };
+  const c = { ...ctx, t: pickStrings(ctx.strings, "result") };
   const { t } = c;
   const section = (id, title, zh, inner) => `<section class="res-block" aria-labelledby="${id}">`
     + `<header><h2 id="${id}">${esc(title)}${zh ? ` <span class="zh">${esc(zh)}</span>` : ""}</h2></header>${inner}</section>`;
@@ -463,8 +469,9 @@ export function renderChart(res, ctx) {
 }
 
 /**
- * 日主查询结果(TASK-45.4)HTML。ctx = { lang, glossary(只用 stems / elements), dayMasters, links,
- *   dateLabel, placeLabel }。dayMasters = 数据岛里的 { 甲: { name, path, inShort, reachable } }。
+ * 日主查询结果(TASK-45.4)HTML。ctx = { lang, glossary(只用 stems / elements), dayMasters, links, strings,
+ *   dateLabel, placeLabel }。dayMasters = 数据岛里的 { 甲: { name, path, inShort, reachable } };
+ * strings = 数据岛下发的该语言文案表(用到 strings.finder)。
  * 只读响应:pillars.day 为 null(半夜 / 节气交界,歧义)→ 诚实留白 + 指向完整排盘器;有日柱 →
  * 日主字形 + 名称 + 日柱 + 该日主页的 In short 那句 + 两个出口(日主页 / 完整命盘,出生日期与
  * 出生地随网址参数带过去)。
@@ -472,7 +479,7 @@ export function renderChart(res, ctx) {
 export function renderDayMasterResult(res, ctx, carryQuery = "") {
   assertChartResponse(res);
   const { lang } = ctx;
-  const t = pickStrings(lang, "finder");
+  const t = pickStrings(ctx.strings, "finder");
   const dm = res.pillars.day;
   const fullHref = `/${esc(lang)}/bazi-calculator${carryQuery ? `?${esc(carryQuery)}` : ""}`;
   if (!dm) {
@@ -499,9 +506,9 @@ export function renderDayMasterResult(res, ctx, carryQuery = "") {
     + `</div></div>`;
 }
 
-/** 错误态 HTML:kind ∈ rateLimited / serverError / networkError / badRequest / badResponse。 */
+/** 错误态 HTML:kind ∈ rateLimited / serverError / networkError / badRequest / badResponse。ctx = { strings }。 */
 export function renderError(kind, ctx, params = {}) {
-  const e = pickStrings(ctx.lang, "errors");
+  const e = pickStrings(ctx.strings, "errors");
   if (!Object.hasOwn(e, kind)) throw new Error(`renderError: unregistered error kind ${kind}`);
   return `<div class="calc-error" role="alert" data-error="${esc(kind)}"><p>${esc(fill(e[kind], params))}</p>`
     + `<button type="button" class="btn btn-ghost retry">${esc(e.retry)}</button></div>`;

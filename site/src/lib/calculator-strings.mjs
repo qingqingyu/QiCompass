@@ -1,7 +1,11 @@
 // 排盘器 / 日主查询的界面文案(en / zh-hant),TASK-45.3 / 45.4。页面(生辰帖、空态、方法论、
 // 问答)与浏览器脚本(结果区、错误态、城市列表)共用这一份——文案在 .mjs 而不是 .astro 里,
-// 是因为结果区由脚本在浏览器里拼(site/src/lib/calculator-view.mjs 是纯函数,node 测试直接跑),
-// 而 zh-hant 页面的字体子集按「页面 HTML ∪ 页面引用的 _astro/*.js」取字,文案进 JS 才会被收进。
+// 是因为结果区由脚本在浏览器里拼(site/src/lib/calculator-view.mjs 是纯函数,node 测试直接跑)。
+// 浏览器脚本**不直接 import 这张表**:构建期由 lib/calculator-data.mjs 把当前语言的那一份放进
+// 页面数据岛(strings),脚本从数据岛读——字体子集按产物取字,而 TC 腿只扫 zh-hant 页面 HTML 与
+// 页面直接 <script src> 引用的脚本;这张表若打进 JS,会落在两个入口 chunk 共享的传递依赖 chunk 里
+// (不被扫描),只在错误文案里出现的字(檢 / 秒 / 逾)就进不了繁体字体,错误态掉系统字体
+// (2026-12-21 review 实测 coverage.json)。数据岛在 HTML 里,字体链才看得见。
 //
 // 用字口径:繁中用台湾教育部标准字形(伙伴 → 夥伴那类,见 CONTENT_GUIDE.md);术语译名
 // (十神 / 纳音 / 长生 / 神煞 / 五行)不在这里——取 site/src/data/terms.json 经页面数据岛传入
@@ -97,7 +101,7 @@ export const CALC_STRINGS = {
       serverError: "The chart service hit an error. Nothing was stored — please try again.",
       networkError: "Can't reach the chart service. Check your connection and try again.",
       timeout: "The chart service took too long to answer — please try again.",
-      badRequest: "Something in the birth details isn't valid: {msg}",
+      badRequest: "Something in the birth details isn't valid. Check the date, time and city, then try again.",
       badResponse: "The chart service sent an unexpected answer — please try again.",
       retry: "Try again",
     },
@@ -211,7 +215,7 @@ export const CALC_STRINGS = {
       serverError: "排盤服務出錯,沒有存下任何資料,請再試一次。",
       networkError: "連不上排盤服務,請檢查網路連線後再試。",
       timeout: "排盤服務回應逾時,請再試一次。",
-      badRequest: "出生資料有誤:{msg}",
+      badRequest: "出生資料有誤,請檢查日期、時間與城市後再試。",
       badResponse: "排盤服務回了預期外的內容,請再試一次。",
       retry: "再試一次",
     },
@@ -238,14 +242,22 @@ export const CALC_STRINGS = {
   },
 };
 
-/** 文案表里取一条;路径不存在直接抛错点名(文案键写错不该静默成 undefined 进页面)。 */
-export function pickStrings(lang, ...path) {
+/** 某一语言的文案表(CALC_STRINGS[lang],页面数据岛下发的 strings);语言未登记直接抛错点名。 */
+export function stringsFor(lang) {
   const table = CALC_STRINGS[lang];
   if (!table) throw new Error(`calculator-strings: language not registered: ${lang}`);
+  return table;
+}
+
+/** 文案表里取一条;路径不存在直接抛错点名(文案键写错不该静默成 undefined 进页面)。 */
+export function pickStrings(table, ...path) {
+  if (!table || typeof table !== "object") {
+    throw new Error("calculator-strings: copy table missing (data island did not include strings?)");
+  }
   let node = table;
   for (const key of path) {
     if (node === null || typeof node !== "object" || !Object.hasOwn(node, key)) {
-      throw new Error(`calculator-strings(${lang}): missing copy key ${path.join(".")}`);
+      throw new Error(`calculator-strings: missing copy key ${path.join(".")}`);
     }
     node = node[key];
   }

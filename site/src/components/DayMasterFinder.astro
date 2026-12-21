@@ -10,6 +10,9 @@
 // variant:"page"(独立页,带隐私一行与 <noscript> 说明,排完 replaceState 成带参网址)|
 //        "rail"(右栏小工具,不改所在页的网址)。表单 DOM 两种完全一样,脚本按 data-dm-finder 区分。
 // 数据岛与脚本由调用方放(同一页可能有多处小工具,数据岛只放一份:data-dm-data)。
+// 无 JS:page 变体的原生 GET 提交只是带参重载本页(结果区有 <noscript> 说明);rail 变体的表单没有
+// action,原生提交会带着出生数据参数重载**日主页**而页面上没有任何解释——所以 rail 的提交按钮
+// 渲染成 disabled + 一行 <noscript> 说明,脚本挂载后才启用。
 import { langPath, type Lang } from "../data/site";
 import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
 import "../styles/calculator.css";
@@ -25,6 +28,8 @@ const S = CALC_STRINGS[lang];
 const F = S.finder;
 const fid = (name: string) => `${idPrefix}-${name}`;
 const listId = fid("city-list");
+// 字段错误槽位与控件关联(aria-describedby)+ aria-live 播报;id 带实例前缀(同页多处小工具不撞)
+const errId = (field: string) => `${idPrefix}-${field}-err`;
 const isPage = variant === "page";
 ---
 
@@ -33,11 +38,11 @@ const isPage = variant === "page";
     <div class="row one">
       <div class="field">
         <label for={fid("d")}>{F.dateLabel}</label>
-        <input class="input num" id={fid("d")} name="d" type="date" min="1900-01-01" required />
-        <p class="field-error" data-err="date"></p>
+        <input class="input num" id={fid("d")} name="d" type="date" min="1900-01-01" required aria-describedby={errId("d")} />
+        <p class="field-error" id={errId("d")} data-err="date" aria-live="polite"></p>
       </div>
     </div>
-    <fieldset class="field late-night" data-late-night>
+    <fieldset class="field late-night" data-late-night aria-describedby={errId("ln")}>
       <legend>{F.lateNightQ}</legend>
       <div class="seg seg-3">
         <label><input type="radio" name="ln" value="no" /><span>{S.form.lateNightNo}</span></label>
@@ -45,16 +50,17 @@ const isPage = variant === "page";
         <label><input type="radio" name="ln" value="unsure" /><span>{S.form.lateNightUnsure}</span></label>
       </div>
       <p class="caption" style="margin:0">{F.hint}</p>
-      <p class="field-error" data-err="lateNight"></p>
+      <p class="field-error" id={errId("ln")} data-err="lateNight" aria-live="polite"></p>
     </fieldset>
     <div class="field ac">
       <label for={fid("c")}>{F.placeLabel}</label>
-      <input class="input" id={fid("c")} name="c" placeholder={S.form.placePlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={listId} required />
+      <input class="input" id={fid("c")} name="c" placeholder={S.form.placePlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={listId} aria-describedby={errId("c")} required />
       <ul class="ac-list" id={listId} data-city-list role="listbox" aria-label={F.placeLabel} hidden></ul>
-      <p class="field-error" data-err="place"></p>
+      <p class="field-error" id={errId("c")} data-err="place" aria-live="polite"></p>
     </div>
-    <button class="btn" type="submit">{F.submit}<span class="seal-dot" aria-hidden="true"></span></button>
+    <button class="btn" type="submit" disabled={!isPage}>{F.submit}<span class="seal-dot" aria-hidden="true"></span></button>
     <p class="caption privacy">{S.form.privacy} <a href={langPath(lang, "/privacy")}>{isPage ? (lang === "en" ? "See Privacy." : "詳見隱私政策。") : (lang === "en" ? "Privacy" : "隱私政策")}</a></p>
+    {!isPage && <noscript><p class="caption">{F.noscriptTitle}</p></noscript>}
   </form>
   <div data-dm-output aria-live="polite"></div>
   {

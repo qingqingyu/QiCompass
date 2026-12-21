@@ -1,18 +1,16 @@
-// 城市自动补全 + 公开排盘端点的浏览器侧(TASK-45.3 / 45.4),排盘器页与日主查询页共用。
+// 城市自动补全的浏览器侧(TASK-45.3 / 45.4),排盘器页与日主查询页共用;公开排盘端点的 fetch 在
+// scripts/public-chart.ts,两页共用的表单 / 错误态小件在 scripts/calc-form.ts。
 //
-// 红线:浏览器端零历法计算(排盘一律 POST /api/public/chart)、出生数据不写 localStorage / cookie
-// (只在这两个页面的表单内存与网址参数里)、出生信息只在 JSON 请求体里——绝不拼进 URL 去调接口
-// (uvicorn access log 记查询串;这正是规格 GET 改 POST 的原因)。
+// 红线:浏览器端零历法计算、出生数据不写 localStorage / cookie(只在这两个页面的表单内存与网址参数里)。
 //
 // 城市数据 site/src/data/cities.json(人口 ≥ 15 万 ∪ 全部首都,约 550 KB 原始 / 200 KB gzip)
 // 首屏不加载:第一次点开城市框(focus)或从带参网址解析城市时才 fetch,进程内缓存一份;
 // 加载失败允许重试(清掉缓存的 promise,不让一次断网把这一页永久钉死在「载入失败」)。
 import citiesUrl from "../data/cities.json?url";
 import {
-  createCityIndex, placeLabels, resolvePlaceText, searchCities,
+  countryOf, createCityIndex, placeLabels, resolvePlaceText, searchCities,
 } from "../lib/city-search.mjs";
-
-export type Lang = "en" | "zh-hant";
+import type { Lang } from "./public-chart";
 
 export type CityRecord = {
   id: number;
@@ -37,6 +35,8 @@ export type Place = {
   longitude: number;
   timezone: string;
   countryEn: string;
+  /** 一级行政区英文名(城市国家 / GeoNames .00 伪码为 null):带去排盘器的网址参数靠它分开同名同国的城市 */
+  admin1En: string | null;
   label: string;
 };
 
@@ -65,7 +65,8 @@ function toPlace(index: CityIndex, city: CityRecord, lang: Lang, countryNames: R
     latitude: city.lat,
     longitude: city.lon,
     timezone: city.tz,
-    countryEn: index.countries[city.cc][0],
+    countryEn: countryOf(index, city).en, // 缺表项显式报错(两种语言同一条路;繁中路径不经 countryDisplayName 的 en 分支)
+    admin1En: city.admin1,
     label: placeLabels(index, city, lang, countryNames).value,
   };
 }
@@ -83,6 +84,8 @@ export type Autocomplete = {
   setPlace: (place: Place | null) => void;
   /** 把一段自由文本("Beijing, China")解析成城市:命中则选中并返回 exact 标记,否则 null */
   resolveText: (text: string) => Promise<{ exact: boolean } | null>;
+  /** 按输入框当前内容打开列表(没加载过就先加载):带参网址解析不出唯一城市时,让用户当场从列表里挑 */
+  open: () => void;
   /** 输入框节点 */
   input: HTMLInputElement;
 };
@@ -211,6 +214,13 @@ export function mountCityAutocomplete(
   input.addEventListener("input", () => {
     place = null;
     onChange(null);
+    // 输入一变,上一轮的结果立刻作废(results 清空 → 防抖的 120ms 里回车选不中上一轮查询的第一项、
+    // 不会覆盖刚输入的文本),但列表不收起——每个键都收起重开会闪;防抖后按新输入重画。旧列表项此时
+    // 仍可用鼠标点(点的是看得见的那一项,不算误选)
+    results = [];
+    active = -1;
+    input.removeAttribute("aria-activedescendant");
+    list.querySelectorAll('[role="option"]').forEach((li) => li.setAttribute("aria-selected", "false")); // 旧选项不再有选中态
     window.clearTimeout(debounce);
     debounce = window.setTimeout(() => {
       if (!index) {
@@ -283,70 +293,12 @@ export function mountCityAutocomplete(
         throw e;
       });
     },
+    open() {
+      if (!index) {
+        ensureLoaded();
+        return;
+      }
+      if (input.value.trim() !== "") runSearch();
+    },
   };
-}
-
-// ---------- 公开排盘端点 ----------
-
-export type ChartFailure =
-  | { ok: false; kind: "rateLimited"; retryAfter: number }
-  | { ok: false; kind: "serverError"; status: number }
-  | { ok: false; kind: "networkError" }
-  | { ok: false; kind: "timeout" }
-  | { ok: false; kind: "badRequest"; message: string }
-  | { ok: false; kind: "badResponse" };
-
-export type ChartResult = { ok: true; res: unknown } | ChartFailure;
-
-const FETCH_TIMEOUT_MS = 25_000;
-
-/**
- * POST {apiBaseUrl}/api/public/chart。只发 JSON 请求体,不带 Authorization;任何失败都映射成
- * 显式的 failure(kind 交给 renderError 出文案),不抛到调用方之外。
- */
-export async function fetchPublicChart(apiBaseUrl: string, body: Record<string, unknown>): Promise<ChartResult> {
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-  let res: Response;
-  try {
-    res = await fetch(`${apiBaseUrl}/api/public/chart`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: ctrl.signal,
-    });
-  } catch (e) {
-    return { ok: false, kind: e instanceof DOMException && e.name === "AbortError" ? "timeout" : "networkError" };
-  } finally {
-    window.clearTimeout(timer);
-  }
-  if (res.status === 429) {
-    const h = Number(res.headers.get("Retry-After"));
-    return { ok: false, kind: "rateLimited", retryAfter: Number.isFinite(h) && h > 0 ? h : 30 };
-  }
-  if (res.status === 422) {
-    let message = "";
-    try {
-      const data = (await res.json()) as { error?: { message?: string } };
-      message = typeof data.error?.message === "string" ? data.error.message : "";
-    } catch {
-      message = ""; // 响应体不是 JSON:下面用状态码兜底文案(错误本身已经由 422 表达)
-    }
-    return { ok: false, kind: "badRequest", message: message || "HTTP 422" };
-  }
-  if (!res.ok) return { ok: false, kind: "serverError", status: res.status };
-  try {
-    return { ok: true, res: await res.json() };
-  } catch {
-    return { ok: false, kind: "badResponse" };
-  }
-}
-
-/** 带参网址(出生数据)不得被收录:与 BaseHead 的内联脚本同一枚 meta;replaceState 换成带参网址后补上。 */
-export function ensureNoindexFollow(): void {
-  if (document.querySelector('meta[name="robots"]')) return;
-  const m = document.createElement("meta");
-  m.name = "robots";
-  m.setAttribute("content", "noindex, follow");
-  document.head.appendChild(m);
 }

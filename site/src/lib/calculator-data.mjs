@@ -13,6 +13,7 @@
 // 四份 JSON 由调用方(.astro frontmatter 经 Vite / node 测试经 fs)传进来,本模块不静态 import:
 // 裸 Node 的 ESM 读 JSON 要 import attribute,Vite 侧又不认,两边跑同一份代码只能走参数。
 import { STEM_ELEMENT, STEM_ORDER } from "./daymaster.mjs";
+import { stringsFor } from "./calculator-strings.mjs";
 import { isReachable } from "../data/reachability.mjs";
 
 const ELEMENT_KEYS = { 木: "wood", 火: "fire", 土: "earth", 金: "metal", 水: "water" };
@@ -106,7 +107,9 @@ function buildLinks(lang, glossary) {
 }
 
 /**
- * 页面数据岛:glossary(术语表)+ links(可达集)+ countryNames(该语言的国家展示名,城市列表用)。
+ * 页面数据岛:glossary(术语表)+ links(可达集)+ countryNames(该语言的国家展示名,城市列表用)
+ * + strings(该语言的整份界面文案:结果区 / 错误态 / 城市列表的文案由浏览器脚本拼进 DOM,字体链
+ * 只看产物 HTML ∪ 页面直接引用的脚本,文案必须在 HTML 里才进得了繁体子集——见 calculator-strings.mjs 头注)。
  * sources = { terms, zodiac, termDefs, siteCountries }(四份 site/src/data/*.json 的解析结果)。
  * 可达集经 reachability.mjs 在构建进程内取(纯 .mjs,node 测试同样可用)。
  */
@@ -120,6 +123,7 @@ export function buildCalculatorData(lang, sources) {
     glossary,
     links: buildLinks(lang, glossary),
     countryNames,
+    strings: stringsFor(lang),
     // 这些组的**键**页面不显示(纳音 / 十二长生的键是简体中文名,两种语言都只显示值;
     // 繁中页十神键也是简体、只显示繁体值):序列化时把键里的非 ASCII 写成 \uXXXX——
     // 字体子集按 HTML 取字,查表用的键不该被当成正文用字收进字体
@@ -157,7 +161,12 @@ export function buildDayMasterData(lang, sources, entries, extra = {}) {
       reachable: base.links[s.path] === true,
     };
   }
-  return { lang, glossary, links, countryNames: base.countryNames, ...extra, dayMasters };
+  // 小工具只用到表单 / 结果 / 错误三组文案(排盘器结果区那组不带:en 日主页不为它背简体字)
+  const S = base.strings;
+  return {
+    lang, glossary, links, countryNames: base.countryNames, ...extra, dayMasters,
+    strings: { form: S.form, finder: S.finder, errors: S.errors },
+  };
 }
 
 function escapeJsonString(s) {
@@ -165,13 +174,14 @@ function escapeJsonString(s) {
     `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
+/** escapeKeys 递归生效:该对象及其所有下级对象的**键**里非 ASCII 写成 \uXXXX(值照常字面)。 */
 function serializeValue(value, escapeKeys) {
   if (value === undefined) return undefined; // 与 JSON.stringify 同口径:undefined 的属性整个省略
-  if (Array.isArray(value)) return `[${value.map((v) => serializeValue(v, false) ?? "null").join(",")}]`;
+  if (Array.isArray(value)) return `[${value.map((v) => serializeValue(v, escapeKeys) ?? "null").join(",")}]`;
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value)
       .filter(([, v]) => v !== undefined)
-      .map(([k, v]) => `${escapeKeys ? escapeJsonString(k) : JSON.stringify(k)}:${serializeValue(v, false)}`);
+      .map(([k, v]) => `${escapeKeys ? escapeJsonString(k) : JSON.stringify(k)}:${serializeValue(v, escapeKeys)}`);
     return `{${entries.join(",")}}`;
   }
   return JSON.stringify(value);
@@ -180,17 +190,19 @@ function serializeValue(value, escapeKeys) {
 /**
  * 数据岛 JSON 文本:确定性手写序列化(不用 JSON.stringify 的 replacer——它改不了键的写法)。
  * glossary 里 escapeKeyGroups 列出的组,键的非 ASCII 字符写成 \uXXXX(JSON.parse 后仍是原字,
- * 字体扫描器看到的只是 ASCII);`<` 一律转义(set:html 不转义,</script> 序列会截断标签)。
+ * 字体扫描器看到的只是 ASCII);strings 同理且递归(接口枚举键如 positions 的 时柱 不显示);
+ * `<` 一律转义(set:html 不转义,</script> 序列会截断标签)。
  * 键序 = 对象字面量顺序(buildCalculatorData 的返回顺序),重跑逐字节相同。
  */
 export function serializeCalculatorData(data) {
-  const { escapeKeyGroups = [], glossary, dayMasters, ...rest } = data;
+  const { escapeKeyGroups = [], glossary, dayMasters, strings, ...rest } = data;
   const groups = Object.entries(glossary).map(([group, table]) =>
     `${JSON.stringify(group)}:${serializeValue(table, escapeKeyGroups.includes(group))}`);
   const parts = [
     ...Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}:${serializeValue(v, false)}`),
     `"glossary":{${groups.join(",")}}`,
     ...(dayMasters ? [`"dayMasters":${serializeValue(dayMasters, false)}`] : []), // 键 = 天干字,页面显示 → 字面
+    ...(strings ? [`"strings":${serializeValue(strings, true)}`] : []), // 值 = 页面显示;键(接口枚举)转义
   ];
   return `{${parts.join(",")}}`.replace(/</g, "\\u003c");
 }

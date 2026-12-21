@@ -4,9 +4,9 @@
 // 都要 import 它;纯 JS 两边零转换直接可用。
 
 export const CONFIG = {
-  /** 排盘器:一期 'off'(页内 CTA 目标改 Library,排盘器页是锁框版);
-   *  2026-12-21 TASK-45.3 / 45.5 起翻 'on'——排盘器页是完整工具,首页 hero 换回排盘表单,
-   *  知识页的文中 / 文末 / 吸底 CTA 直指 /bazi-calculator(合盘页除外,见 CtaInline 的 calculatorCta)。 */
+  /** 排盘器:'on' = 知识页的文中 / 文末 / 吸底 CTA 直指 /bazi-calculator 并用 live 态文案
+   *  (2026-12-21 TASK-45.3 / 45.5 起);'off' 只把这些 CTA 目标改回 Library、用 prelaunch 文案——
+   *  排盘器页本身(TASK-45.3 起是完整工具)与首页 hero 的速填表单(QuickBirthForm)不受这个开关控制。 */
   features: { calculator: "on" }, // 'off' | 'on'
   /** 转化两态:'prelaunch' = 上架前;'live' = App Store / 排盘 CTA。
    *  notifyForm 只管 prelaunch 态:true = Buttondown 邮箱表单(CtaPanel / NotifyOrAppStore 位;

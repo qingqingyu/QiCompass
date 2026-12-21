@@ -2,7 +2,7 @@
 """导出官网城市子集(TASK-45.2):cities.sqlite → site/src/data/cities.json。
 
 官网排盘器 / 日主查询的城市自动补全用这份 JSON(首屏不加载,用户第一次点开城市框时
-再 fetch;加载与搜索逻辑在 site/src/scripts/calculator.ts + site/src/lib/city-search.mjs)。
+再 fetch;加载在 site/src/scripts/city-autocomplete.ts,搜索 / 解析在 site/src/lib/city-search.mjs)。
 
 子集(任务书 45.2):
   - 人口 ≥ 15 万的城市(cities.sqlite 的 population 列)
@@ -19,7 +19,9 @@
   IANA 时区(下标 → 顶层 tz 表)/ 人口 / 归一化搜索键(含简体、繁体、英文、拼音、
   首字母、别名——全部 key 类型,与 iOS CitySearchEngine 的 search_keys 同源)。
   国家表 countries:国家码 → [英文名, 简体名](countries_zh.tsv);繁体国家名不在这里——
-  它随页面脚本走(site/src/pages/*/{bazi,day-master}-calculator 的数据岛,字体子集要扫到)。
+  它随页面走(排盘器页 / 日主查询页 / 日主页右栏小工具的数据岛,由 CalculatorPage /
+  DayMasterCalculatorPage / DayMasterPage 三个组件经 lib/calculator-data.mjs 拼进 HTML,
+  字体子集按 HTML 取字才扫得到)。
 
 单一事实源:
   - 归一化 normalize_key 与 build_city_db.py 同一个函数(iOS CitySearchEngine.normalizeKey
@@ -44,6 +46,7 @@ zh-hant ← countries_zh_hant.tsv),全量国家码(不只子集)。排盘器页�
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import sqlite3
@@ -138,13 +141,15 @@ def capital_city_ids(conn: sqlite3.Connection, capitals: list[tuple[str, str]]) 
     ids: set[int] = set()
     for cc, capital in sorted(capitals):
         key = normalize_key(capital)
-        # 两步查,都走索引(search_keys.key 有索引,geoname_id 是主键):先把名字类搜索键
-        # 等于首都名归一化键的城市拿出来,再按国家码 + 主键回表;此前写成相关子查询,
-        # 每座首都都要扫一遍全表(246 座 × 17 万行,实测跑不完)
+        # 两步查,都走索引:先把名字类搜索键等于首都名归一化键的城市拿出来,再按国家码 + 主键回表;
+        # 此前写成相关子查询,每座首都都要扫一遍全表(246 座 × 17 万行,实测跑不完)。
+        # search_keys 的索引建在 `key COLLATE NOCASE` 上(build_city_db.py),而列本身是 BINARY 排序——
+        # 比较不显式写 COLLATE NOCASE 就用不上索引,EXPLAIN QUERY PLAN 退成 SCAN search_keys
+        # (27.5 万行 × 246 座,2026-12-21 review 实测;键都是归一化后的小写,NOCASE 比较结果不变)
         key_gids = sorted({
             int(r[0]) for r in conn.execute(
-                "SELECT geoname_id FROM search_keys WHERE key = ? AND key_type IN ({})".format(
-                    ",".join("?" * len(CAPITAL_KEY_TYPES))),
+                "SELECT geoname_id FROM search_keys WHERE key = ? COLLATE NOCASE "
+                "AND key_type IN ({})".format(",".join("?" * len(CAPITAL_KEY_TYPES))),
                 (key, *CAPITAL_KEY_TYPES))
         })
         sql = ("SELECT geoname_id, population FROM cities WHERE country_code = ? AND ("
@@ -178,27 +183,26 @@ def build() -> tuple[dict, dict]:
     countries_hant = load_countries_hant()
     admin1_en = load_admin1_en()
     capitals = load_capitals()
-    conn = sqlite3.connect(f"file:{DEFAULT_DB}?mode=ro", uri=True)
-
-    capital_ids = capital_city_ids(conn, capitals)
-    rows = conn.execute(
-        """SELECT c.geoname_id, c.name, c.name_zh, c.country_code, c.admin1_code,
-                  c.lat, c.lon, t.iana_name, c.population
-           FROM cities c JOIN timezones t ON t.tz_id = c.tz_id
-           WHERE c.population >= ? OR c.geoname_id IN ({ids})
-           ORDER BY c.geoname_id ASC""".format(ids=",".join("?" * len(capital_ids))),
-        (MIN_POPULATION, *sorted(capital_ids)),
-    ).fetchall()
-    if not rows:
-        raise ValueError("城市子集为空(population 阈值或 cities.sqlite 异常)")
-    gids = [int(r[0]) for r in rows]
-    keys: dict[int, list[str]] = {gid: [] for gid in gids}
-    for gid, key in conn.execute(
-            "SELECT geoname_id, key FROM search_keys WHERE geoname_id IN ({})".format(
-                ",".join("?" * len(gids))),
-            gids):
-        keys[gid].append(key)
-    conn.close()
+    # 只读打开;with closing 保证中途报错(字段缺失 / 首都解析失败)时连接也关掉——错误照常上抛
+    with contextlib.closing(sqlite3.connect(f"file:{DEFAULT_DB}?mode=ro", uri=True)) as conn:
+        capital_ids = capital_city_ids(conn, capitals)
+        rows = conn.execute(
+            """SELECT c.geoname_id, c.name, c.name_zh, c.country_code, c.admin1_code,
+                      c.lat, c.lon, t.iana_name, c.population
+               FROM cities c JOIN timezones t ON t.tz_id = c.tz_id
+               WHERE c.population >= ? OR c.geoname_id IN ({ids})
+               ORDER BY c.geoname_id ASC""".format(ids=",".join("?" * len(capital_ids))),
+            (MIN_POPULATION, *sorted(capital_ids)),
+        ).fetchall()
+        if not rows:
+            raise ValueError("城市子集为空(population 阈值或 cities.sqlite 异常)")
+        gids = [int(r[0]) for r in rows]
+        keys: dict[int, list[str]] = {gid: [] for gid in gids}
+        for gid, key in conn.execute(
+                "SELECT geoname_id, key FROM search_keys WHERE geoname_id IN ({})".format(
+                    ",".join("?" * len(gids))),
+                gids):
+            keys[gid].append(key)
 
     tz_names = sorted({r[7] for r in rows})
     tz_index = {name: i for i, name in enumerate(tz_names)}

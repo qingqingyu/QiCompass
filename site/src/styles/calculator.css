@@ -46,7 +46,8 @@
 }
 .slip form { display: grid; gap: 18px; position: relative; }
 .field-error { color: var(--cinnabar); font-size: 13.5px; line-height: 1.5; margin: 0; }
-.field-error:empty { display: none; }
+/* 空的错误句不占位,但**不能 display:none**:它是 aria-live 区域,读屏只播报写入前就在无障碍树里的区域 */
+.field-error:empty { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .input[aria-invalid="true"] { border-color: var(--cinnabar); }
 @media (max-width: 1000px) { .slip { position: relative; top: 0; } }
 @media (max-width: 640px) {
@@ -123,11 +124,10 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .res-block .calc-note:first-child { margin-top: 0; }
 
 /* 四柱表:global.css 的 .pillars 基础形态 + 这里的补充 */
+/* 链接无下划线 / 悬停下划线、日主标签的朱色都在 global.css 的 .pillars 段,这里不重复 */
 .pillars .gz-ch { font-family: var(--f-zh); font-weight: 500; }
-.pillars a { text-decoration: none; }
-.pillars a:hover { text-decoration: underline; text-decoration-color: var(--hairline); }
 .pillars .god-link { font-size: 13px; }
-.pillars .dm-tag { color: var(--cinnabar); font-size: 13px; }
+.pillars .dm-tag { font-size: 13px; } /* 窄屏 .god 收到 12px 时日主标签仍是 13px */
 .pillars .hide { display: grid; gap: 4px; justify-items: center; }
 .pillars .hide-row { white-space: nowrap; font: 13px/1.5 var(--f-zh); color: var(--ink-muted); }
 .pillars .hide-row .zh { font-size: 14px; }

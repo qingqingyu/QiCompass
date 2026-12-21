@@ -169,3 +169,76 @@
   ```
 - 官网侧(45.3)两条约束:fetch 只打 `POST /api/public/chart`、出生信息只在 JSON 请求体里——**不要放进 URL 查询串**(uvicorn access log 记查询串;这正是规格 GET 改 POST 的原因);请求不带 `Authorization` 也行,带了也按 IP 计。
 - 45.4 日主查询 / 46.5 生肖查询用同一端点时,请求仍须带 `timezone` 与 `longitude`(模型必填,不默认 UTC+8);时辰未知走 `hour_known=false`,立春日年柱不确定时看 `pillar_ambiguity.year` 与 `year_branch_zodiac=null`。
+
+### 45.2 城市数据(2026-12-21)
+
+分支 `task45`,提交 `7e379420`。
+
+- `tools/export_site_cities.py`(纯标准库):`cities.sqlite` → `site/src/data/cities.json`(人口 ≥ 15 万的 4034 城 + 补入首都 83 = **4117 城 / 243 国 / 327 个时区 / 13430 个搜索键**;字段按产物 `_meta.columns`:geoname_id / 英文名 / 简体名 / 国家码 / 一级行政区英文名 / 纬度 / 经度 / tz_index / 人口 / search_keys;cities 按 geoname_id 升序、一城一行)+ `site/src/data/site-countries.json`(en 252 / zh-hant 261 个国家展示名);`--check` 重算逐字节比对。统一入口 `site-cities-data`。
+- **文件大小**:原始 562,952 B(550 KB)/ gzip-9 201,442 B(197 KB)/ brotli-11 158,452 B。首屏不加载,第一次点开城市框(或带参网址要解析城市)才 fetch。
+- 首都判定:`cities.sqlite` 没有 feature_code,来源是 `tools/city-data/capitals.tsv`(GeoNames countryInfo.txt 第 6 列,244 条:去掉已解体的 AN / CS,KZ 照库写 Astana);按「同国家码 ∩ 名字类搜索键 / 主名 / 英文名 = 首都名」解析,多条取人口最大;解析不到的必须登记在 `KNOWN_UNMATCHED_CAPITALS`(目前只有帕劳 Melekeok),新出现的直接报错点名。
+- 另两张静态表:`admin1_en.tsv`(admin1CodesASCII.txt 3803 条;库里的 admin1_name 是「中文优先」,英文站用不上)、`countries_zh_hant.tsv`(CLDR 49 zh-Hant territories 261 条;HK / MO 沿用「中國香港 / 中國澳門」口径)。
+- **没有繁体名的国家**:只有 AN(Netherlands Antilles)/ CS(Serbia and Montenegro)两个已解体代码——城市库里的城市已归到后继代码(CW / BQ / RS / ME / XK),导出脚本校验「子集里出现的国家码都有繁体名」,页面上不会缺。
+- 网页搜索 `site/src/lib/city-search.mjs` 是 iOS `CitySearchEngine` 的 JS 复刻(匹配质量前缀 > 包含 > 人口降序 > 汉字查询中国优先 > geoname_id;归一化同 `normalize_key`:`is_cn` 列就是 `country_code == "CN"`,与 JS 的 `cc !== "CN"` 等价)。`site/tests/city-search.test.mjs` 读同一份 `golden_queries.json`:105 条里期望城市落在子集的 98 条,网页第 1 名 / 前 top 名逐位一致(开发期另按 geoname_id 对拍 top-30 全序 0 差异)。
+- 繁中页列表显示**英文城市名 + 英文一级行政区 + 繁体国家名**(如「Beijing · Beijing, 中國」),不显示简体城市名;搜索可输入简体 / 繁体 / 拼音 / 英文(四类搜索键都在)。
+
+### 45.3 排盘器页面(2026-12-21)
+
+提交 `806c398c`。架构与红线见 CLAUDE.md「排盘器 / 日主查询页」一条(`CalculatorPage.astro` / `calculator-view.mjs` / `calculator-data.mjs` / `scripts/calculator.ts` / 两页共用件 `scripts/{city-autocomplete,public-chart,calc-form}.ts` / `calculator.css`)。城市数据体积见 45.2;无 JS 显示「需要启用 JavaScript」(`<noscript>`),不做 Pages Function;JSON-LD 只加 `WebApplication`。
+
+**偏离任务书 / 设计稿的地方与理由**
+
+1. **锁框 CTA** 用任务书指定的 `NotifyOrAppStore` 两态组件(`source="calculator-reading"`:上架前邮箱表单 / 上架后 App Store 徽章,随 config.mjs 自动切);`cta.notifyForm=false`(2026-12-17 拍板:Buttondown 列表未建)且未上架时该组件只剩一句静态「即将上线」,锁框里就没有可点的下一步——这一态再补一个直指 `/{lang}/app` 的按钮(「Read chapters 1–2 free / 免費讀第 1–2 章」),上架后按钮消失、只剩徽章。
+2. **半夜问题做成三态**(否 / 是 / 不确定;设计稿只有「不知时辰」一个勾选):D3 的日柱歧义判据是 `late_night` 三态 × 真太阳时偏移的区间测试,不问会把一半日期判成「日柱不确定」。
+3. **en 页藏干行的十神同时带英文名与简体名**两个 span,窄屏只显示两个字的简体名(英文名 nowrap 会把四柱表撑出视口,390 宽实测被撑到 573)。
+4. **大运横轴不标顺逆**:方向要由年干与性别推,浏览器零历法计算,接口也没有方向字段。
+5. **繁中页英文城市名 + 繁体国家名**(任务书 45.2 已定):城市库没有繁体城市名,不为此引入简繁转换库。
+
+**性能**(Lighthouse 移动端,本机 programmatic API,两轮):en 排盘器 98 / 100(LCP 1.20 / 1.35 s)、zh-hant 排盘器 100 / 100(LCP 1.35 s)。
+
+**字体**:数据岛与文案带进新字(繁体国家名 / 术语 / 界面字),按链重建 `knowfate-sc` / `knowfate-tc`(TC 603KB,超 600KB 预算,TASK-48 在拆片)与 OG 图。
+
+### 45.4 对 timezone / longitude 的处理(2026-12-21)
+
+提交 `f391b5e4`。日主查询(`/{lang}/day-master-calculator` 独立页 + 20 个日主页的右栏小工具)与排盘器同一端点 `POST /api/public/chart`、`hour_known=false`。
+
+- **为什么不是「只填日期」**(任务书 / 规格 S10 第 8 条的写法):端点的 `timezone` 与 `longitude` 是必填(45.1 契约,不默认 UTC+8);而日柱能否确定取决于真太阳时偏移——`late_night` 三态 × 真太阳时 offset 的区间测试(`true_solar_time.day_pillar_ambiguous`)。不填出生地只能用假坐标,半夜那一问的答案会在一半日期上被判成「不确定」(日柱置 null、页面诚实留白)。所以出生地必选、半夜问题必答;`late_night` 照常传。
+- **性别**:端点的 `gender` 必填,但它只决定大运顺逆,与日柱无关——固定送占位值 `female`(不改 45.1 的请求契约,响应里的 `luck_pillars` 不读)。
+- **右栏小工具的代价**:20 × 2 个日主页多加载一个 ~3KB 的查询脚本 + 懒加载城市数据;右栏实例不改所在页网址(日主页的规范网址);无 JS 时提交按钮 disabled 并给一行说明(原生提交只会带参重载日主页、什么也不出)。精简数据岛只带天干 / 五行 / 日主表 / 表单·结果·错误三组文案(en 日主页不背纳音 / 长生 / 神煞的简体键进 SC 字体)。
+- **OG 图沿用 `calculator` 类型**(未新增 OG 类型)。23:00–24:00 的说明一行在页头导语与问答里。
+- `launch.json` 的 `dayMasterFinder` 与页面同一次改动打开;规划路由登记在 `tools/check_site_content.py` 的 `KNOWN_STATIC_ROUTES`(任务书写的 `check_site_seo.py`)。
+
+### 45.5 标题、描述、首页(2026-12-21)
+
+提交 `02850388`。标题 / 描述按任务书草稿(繁中排盘器描述、日主查询两条繁中为本次起草)——**仍待用户过目**。
+
+- 首页 hero `QuickBirthForm`:原生 GET → `/{lang}/bazi-calculator?d=&t=&c=[&nt=1]`;性别首页不问(排盘器回填后被点名,不自动排);首页零 JS、不加载城市数据。页头按钮锚点 `#notify` → `#app`(邮箱表单现在在首页 App 区)。
+- CTA:`CtaInline` / `CtaPanel` / `ArticleLayout` 新增 `calculatorCta`(默认 true):排盘器上线后的 prelaunch 态也直指排盘器并用 live 态文案;合盘两页传 false(它们的 CTA 说的是 App)。`features.calculator` 开关从此只管这些 CTA 的目标,排盘器页与首页速填表单不受它控制。
+- 隐私政策(en / zh-hant)§2 新增「Web calculator / 網頁排盤器」一条(只计算、不保存、不写日志、不作他用);事实源 `tmp/app-store-launch/privacy-policy.md` 同步。
+- 上线顺序与走查步骤记在 `docs/官网-上线操作手册.md`(先发后端、构建不带 `PUBLIC_API_BASE_URL`、发版前重跑默认构建)。
+
+### 双 review 循环(2026-12-21 ~ 12-22,Three Check + code-review-expert 交替,6 轮收敛)
+
+对 `ceea5a5..HEAD`(45.2–45.5 的 5 个提交)做循环审查,修复全部落在工作区(未提交)。累计:Three Check 发现 31 / 修复 31,code-review-expert 发现 12 / 修复 10(2 项有意延后,见下);两个 skill 没有互相矛盾的结论。每轮末尾 `python3 tools/check.py`(除 city-db 本机无 GeoNames 缓存的 NOT-RUN)与 `npm run build` 全绿;node 测试 127 条、走查 `calculator_visual.py` 71 项全过。
+
+| 轮 | Three Check | code-review-expert |
+|---|---|---|
+| 1 | 19 项:两项中等——**同名同国的城市在「看完整命盘」带过去 / replaceState 后刷新时被静默换掉**(`c` 只带「城市, 国家」,Springfield, Massachusetts 落到密苏里州那座,时区都不同);**繁中错误态掉系统字体**(只在错误文案里出现的 檢 / 秒 / 逾 不在 TC 子集——文案留在 JS 里时落在两个入口 chunk 共享的传递依赖 chunk,字体脚本只扫 HTML 与页面直接引用的脚本,`check_site_glyphs` 也只看 HTML,守护栏看不见)。其余:422 后端原文进页面文案;`calculator.ts` 用 `textContent` 换按钮文案抹掉 `.seal-dot`;rail 小工具无 JS 时可提交、在设 `dateInput.max` 前就 return;`utcOffsetLabel` 对 UTC+0 返回 null;自动补全防抖期内回车选中上一轮结果;429 倒计时计时器不存句柄;`fetchPublicChart` 丢弃底层异常;导出脚本「都走索引」的注释失实(`key = ?` 是 BINARY 比较,实际 `SCAN search_keys`);任务书缺 45.2–45.5 实施记录且代码注释引用了不存在的章节;锁框 CTA 偏离未记录 + 死导入;`CtaPanel` 同一段 JSX 重复;`calculator.css` 三条规则与 global.css 重复;`ArticleLayout` 新 prop 的 JSDoc 挤掉默认插槽的注释;config / QuickBirthForm / index 注释仍写「锁框版」「随 features.calculator 翻回」;走查脚本 `--screens` 默认写死个人目录、循环体内 import、未用参数、rail 实例零覆盖 | 10 项:P2 两页脚本重复的表单 / 错误态 / 倒计时小件(已经漂移过一次)→ 抽 `scripts/calc-form.ts`;`city-autocomplete.ts` 一个模块管 combobox + 端点 fetch + noindex(SRP)→ 拆 `scripts/public-chart.ts`。P3:`.then()` 无 `.catch`;魔数(单列断点 1000、Retry-After 兜底 30);字段错误没和控件关联(aria-describedby / aria-live);走查脚本函数内 import;导出脚本 sqlite 连接异常路径不关;`showFieldError` 三层嵌套三元;延后 2 项(见下) |
+| 2 | 6 项:防抖期每个键都收起列表会闪 → 只作废键盘选中;`exact` 只看「查询词等于某个搜索键」,只写 London / Springfield 也会自动排 → 改成「套上提示后没有别的时区的同名候选」才 exact(同名同时区的别名键不算);解析不出唯一城市时错误句说「从列表里选」但列表没开 → `open()`;文档 / 注释滞后 3 处 | 1 项:防抖期旧选项 `aria-selected` 残留 |
+| 3 | 3 项:hero 换速填表单后 `.hero-cta` CSS / 遥测 "hero" 槽位 / `#notify` 注释成死代码;`.field-error:empty { display:none }` 让上一轮加的 aria-live 不生效(区域在写入前不在无障碍树)→ 不占位但留在树里;隐私政策事实源里混入内部任务号 | 1 项:CLAUDE.md「当前阶段」仍写二期排盘器未开工 |
+| 4 | 1 项:走查脚本 docstring 丢了一句;另做了一轮真实浏览器边界探测(残缺参数 / 垃圾城市 / 携带无性别 / 未来日期上限 / 数据岛可解析 / robots / noindex),全部符合预期 | 0 |
+| 5 | 2 项(全量静态扫):global.css 第 11 节标题仍写「一期锁框版」;NotifyOrAppStore 的 source 示例是不再存在的 `calculator-lock` | 0 |
+| 6 | 0 | 0 → 收敛 |
+
+**有意延后(不算未修缺陷,等用户拍板)**
+
+1. `features.calculator === "off"` 的 CTA 分支(回 Library、prelaunch 文案)自开关恒为 `"on"` 起不可达。开关是规格 S10 第 9 条的切换点,留着当 kill-switch(只管知识页 CTA 的目标,排盘器页与首页速填表单不受它控制——config.mjs 注释已写明);要删的话连带 `labelPrelaunch` 一批文案与三处 `calcOn` 判断,建议另开小任务。
+2. `site/tests/test_faq_ids.py` L' 组用正则解析 .astro 源码锁问答 id,对含转义引号的文案脆弱;有「夹具自检失败」断言兜底,且项目要求纯标准库,暂不换成 AST 方案。
+
+**循环里定下来的几条口径(CLAUDE.md 已同步)**
+
+- 客户端渲染的文案一律经页面数据岛下发,脚本不 import 文案表(字体链只看 HTML ∪ 页面直接引用的脚本);`strings` 的键递归转义,接口枚举键(如 `时柱`)不进字体。字体链按序重建过一次:TC 子集恰好只多 檢 / 秒 / 逾 三个字(603.4 KB,仍超 600KB 预算,TASK-48 拆片),SC 子集逐字节不变。
+- 出生地参数 `c` 写「城市, 一级行政区, 国家」;`resolvePlaceText` 的 `exact` = 无歧义(同名且**不同时区**的候选才算歧义),不 exact 不自动排、列表按原文搜出来让用户挑。
+- 422 的后端校验原文只进 `console.warn`,页面文案说人话;底层 fetch / 解析异常同样留一条 `console.warn`(不静默丢弃)。
+- 右栏小工具的提交按钮无 JS 时 disabled + `<noscript>` 一行说明;三种实例(排盘器 / 独立页 / 右栏)的出生日期上限都由脚本设为访客当天。
+- 字段错误槽位 `aria-describedby` 关联控件、`aria-live="polite"` 播报。

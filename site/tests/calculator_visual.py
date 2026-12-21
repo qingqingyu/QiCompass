@@ -21,7 +21,9 @@ playwright 包与 ms-playwright 缓存或系统 Chrome,同 faq_anchor_visual.py)
  13 减少动态效果:四柱不播晕墨,直接可见
  14 日主查询页:出生日期 + 出生地 + 半夜答「否」→ 日主甲、链到日主页 + 该页 In short 那句;
     23:00–24:00 的说明一行在页面上
- 15 繁中双胞胎页同样排一次(2 / 3 / 4 / 14 的 zh-hant 版)
+ 15 首页速填表单 → 排盘器回填(45.5;两语)
+ 16 日主页右栏小工具(rail 变体):有 JS 时查出日主且**不改所在页网址**;无 JS 时提交按钮 disabled + 说明
+    繁中双胞胎页同样排一次(2 / 3 / 4 / 14 / 15 / 16 的 zh-hant 版)
 
 用法(仓库根;先起本地后端并按本地端点构建——部署前须重跑默认构建):
     cd backend && JWT_SECRET_KEY=dev-local-only \\
@@ -40,10 +42,13 @@ import mimetypes
 import re
 import socketserver
 import sys
+import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -76,7 +81,7 @@ def probe_backend(base: str) -> None:
             "PUBLIC_API_BASE_URL=<同一基址> 重新 npm run build(走查产物不要部署)")
 
 
-def fill_birth(page, lang: str, *, date: str, time: str | None, city: str, gender: str,
+def fill_birth(page, *, date: str, time: str | None, city: str, gender: str,
                late: str | None = None, pick: int = 0) -> None:
     """填生辰帖(不提交)。time=None 表示时辰未知(late = no / yes / unsure 必答)。"""
     page.fill('input[name="d"]', date)
@@ -104,7 +109,7 @@ def submit_and_wait(page) -> None:
 
 
 def fill_and_cast(page, lang: str, **kw) -> None:
-    fill_birth(page, lang, **kw)
+    fill_birth(page, **kw)
     submit_and_wait(page)
 
 
@@ -123,7 +128,6 @@ def burst_until_429(ctx, api_base: str) -> int:
 def wait_for_bucket(ctx, api_base: str, max_s: float = 25.0) -> bool:
     """限流桶按 30 次 / 分钟回填:探到一次 200 说明又开始放行——但那一探本身用掉了刚回填的名额,
     所以再等 2.5 秒让下一个名额回来,随后的真实排盘才不会又撞 429。"""
-    import time
     deadline = time.monotonic() + max_s
     while time.monotonic() < deadline:
         r = ctx.request.post(f"{api_base}{PUBLIC_PATH}", data=json.dumps(
@@ -146,7 +150,7 @@ def main() -> int:
     parser.add_argument("--dist", default=str(REPO / "site" / "dist"))
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--executable", default=None)
-    parser.add_argument("--screens", default=str(Path.home() / ".claude" / "jobs" / "seo-batch-2026-12-21" / "task45-screens"))
+    parser.add_argument("--screens", default=str(Path(tempfile.gettempdir()) / "knowfate-calculator-screens"))  # 系统临时目录;要留图就显式传 --screens
     args = parser.parse_args()
     dist = Path(args.dist).resolve()
     screens = Path(args.screens)
@@ -263,14 +267,12 @@ def main() -> int:
                 ]""")
                 check(f"2e[{lang}] 日主 chip 链到日主页,十神链到十神页,神煞 / 生肖灰显",
                       cond[0] == f"/{lang}/day-master/jia-wood" and cond[1] and cond[2] and cond[3], f"cond={cond}")
-                url = page.url
-                from urllib.parse import parse_qs, urlsplit
-                q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+                q = {k: v[0] for k, v in parse_qs(urlsplit(page.url).query).items()}
                 check(f"2f[{lang}] 地址栏换成带参网址 + noindex,follow",
                       q.get("d") == "1992-04-18" and q.get("t") == "09:30" and q.get("g") == "m"
                       and q.get("c", "").startswith("Beijing,")
                       and page.evaluate("() => document.querySelector('meta[name=robots]')?.content") == "noindex, follow",
-                      f"url={url}")
+                      f"url={page.url}")
                 check(f"2g[{lang}] 排盘只打了 1 次公开端点,且无第三方请求",
                       sum(1 for u in page.reqs if u.endswith(PUBLIC_PATH)) == 1 and not no_foreign_requests(page, base),
                       f"foreign={no_foreign_requests(page, base)}")
@@ -320,7 +322,7 @@ def main() -> int:
                 ctx, page = new_page()
                 page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
                 # 先把表单填好,再把桶打满、立刻提交——桶按 30 次 / 分钟回填,先打满再填表会缓过来
-                fill_birth(page, lang, date="1992-04-18", time="09:30", city="Beijing", gender="m")
+                fill_birth(page, date="1992-04-18", time="09:30", city="Beijing", gender="m")
                 status = burst_until_429(ctx, api_base)
                 if lang == "en":
                     check("5a 公开桶能被打到 429(真实限流路径)", status == 429, f"last={status}")
@@ -356,7 +358,7 @@ def main() -> int:
 
             ctx, page = new_page()
             page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
-            fill_birth(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
+            fill_birth(page, date="1992-04-18", time="09:30", city="Beijing", gender="m")
             ctx.set_offline(True)  # 城市数据已拉到;只让排盘请求断网
             submit_and_wait(page)
             got = page.evaluate("() => document.querySelector('.calc-error')?.dataset.error || ''")
@@ -453,6 +455,25 @@ def main() -> int:
                 ctx.close()
             ctx, page = new_page()
             page.goto(f"{base}/en", wait_until="networkidle")
+            page.fill("form.quick input[name=d]", "1992-04-18")
+            page.fill("form.quick input[name=t]", "09:30")
+            page.fill("form.quick input[name=c]", "London")  # 同名城市(英 / 加拿大)只写城市名:不替人猜
+            page.click("form.quick button[type=submit]")
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(1200)
+            check("15e 首页填了有歧义的城市名(London)→ 排盘器点名出生地、列表按原文搜出来供用户挑,不自动排",
+                  page.evaluate("() => document.querySelector('[data-err=\"place\"]').textContent") == "Pick a city from the list"  # 文案表 placePick(句末无句点)
+                  and page.evaluate("() => !document.querySelector('[data-city-list]').hidden "
+                                    "&& document.querySelectorAll('[data-city-list] li[role=option]').length >= 2")
+                  and page.evaluate("() => document.querySelector('input[name=\"c\"]').value") == "London"
+                  and page.evaluate("() => !document.querySelector('.pillars')"),
+                  f"err={page.evaluate('() => document.querySelector(\"[data-err=place]\").textContent')!r} "
+                  f"hidden={page.evaluate('() => document.querySelector(\"[data-city-list]\").hidden')} "
+                  f"options={page.evaluate('() => document.querySelectorAll(\"[data-city-list] li[role=option]\").length')} "
+                  f"c={page.input_value('input[name=\"c\"]')!r}")
+            ctx.close()
+            ctx, page = new_page()
+            page.goto(f"{base}/en", wait_until="networkidle")
             page.fill("form.quick input[name=d]", "1990-03-15")
             page.check("form.quick input[name=nt]", force=True)
             page.fill("form.quick input[name=c]", "Beijing, China")
@@ -495,6 +516,48 @@ def main() -> int:
                     ctx.close()
             else:
                 print("SKIP: 14 日主查询页尚未构建(45.4 未做)")
+
+            # ---------- 16 日主页右栏小工具(rail 变体;45.4)----------
+            for lang, expect in (("en", ("Jia Wood", "/en/day-master/jia-wood")), ("zh-hant", ("甲木", "/zh-hant/day-master/jia-wood"))):
+                ctx, page = new_page()
+                page.goto(f"{base}/{lang}/day-master/jia-wood", wait_until="networkidle")
+                rail = '[data-dm-finder="rail"]'
+                check(f"16a[{lang}] 日主页右栏有且只有一个小工具,提交按钮已启用(有 JS),出生地未填时无结果、不拉城市数据",
+                      page.locator(rail).count() == 1
+                      and page.evaluate("() => !document.querySelector('[data-dm-finder=rail] button[type=submit]').disabled")
+                      and page.locator(f"{rail} .dm-result").count() == 0
+                      and not any("cities" in u for u in page.reqs))
+                page.fill(f'{rail} input[name="d"]', "1992-04-18")
+                page.click(f'{rail} input[name="ln"][value="no"]', force=True)
+                page.click(f'{rail} input[name="c"]')
+                page.wait_for_timeout(400)
+                page.type(f'{rail} input[name="c"]', "Beijing", delay=25)
+                page.wait_for_selector(f'{rail} [data-city-list] li[role="option"]', timeout=10000)
+                page.keyboard.press("Enter")
+                page.click(f'{rail} button[type="submit"]')
+                page.wait_for_selector(f"{rail} .dm-result", timeout=20000)
+                txt = page.evaluate("() => document.querySelector('[data-dm-finder=rail] .dm-result').textContent")
+                href = page.evaluate("() => document.querySelector('[data-dm-finder=rail] .dm-result a[href*=\"/day-master/\"]')?.getAttribute('href')")
+                check(f"16b[{lang}] 右栏小工具查出日主 {expect[0]},链到日主页,所在页网址不变(不带参、不 noindex)",
+                      expect[0] in txt and href == expect[1]
+                      and page.url == f"{base}/{lang}/day-master/jia-wood"
+                      and not page.evaluate("() => document.querySelector('meta[name=robots]')"),
+                      f"url={page.url} href={href} text={txt[:80]}")
+                full = page.evaluate("() => document.querySelector('[data-dm-finder=rail] .dm-result a.full-link')?.getAttribute('href')")
+                check(f"16c[{lang}] 「看完整命盘」带出生地三段(城市, 一级行政区, 国家)去排盘器",
+                      bool(full) and full.startswith(f"/{lang}/bazi-calculator?")
+                      and parse_qs(urlsplit(full).query).get("c", [""])[0].startswith("Beijing, Beijing,"), f"href={full}")
+                check(f"16d[{lang}] 右栏小工具排盘无控制台错误", page.errors == [], str(page.errors))
+                shot(page, f"{lang}-day-master-rail-result", selector="aside.rail-r")
+                ctx.close()
+            ctx, page = new_page(java_script_enabled=False)
+            page.goto(f"{base}/en/day-master/jia-wood", wait_until="networkidle")
+            # 关 JS 的上下文里不跑 page.evaluate(同 9 组,只用定位器):<noscript> 的子节点是真实节点
+            check("16e[en] 无 JS:右栏小工具的提交按钮 disabled,说明一行可见(表单提交不了)",
+                  page.locator('[data-dm-finder="rail"] button[type="submit"]').is_disabled()
+                  and page.locator('[data-dm-finder="rail"] noscript p').filter(has_text="needs JavaScript").is_visible())
+            shot(page, "en-day-master-rail-nojs", selector="aside.rail-r")
+            ctx.close()
 
             browser.close()
     finally:

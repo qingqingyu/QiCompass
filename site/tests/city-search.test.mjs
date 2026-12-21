@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  createCityIndex, normalizeKey, placeLabels, resolvePlaceText, searchCities,
+  countryOf, createCityIndex, normalizeKey, placeLabels, resolvePlaceText, searchCities, utcOffsetLabel,
 } from "../src/lib/city-search.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +21,8 @@ const siteRoot = join(here, "..");
 const data = JSON.parse(readFileSync(join(siteRoot, "src", "data", "cities.json"), "utf8"));
 const golden = JSON.parse(readFileSync(join(siteRoot, "..", "tools", "city-data", "golden_queries.json"), "utf8"));
 const index = createCityIndex(data);
-const MIN_EXERCISED = 80; // 105 条里实测 98 条的期望城市落在子集;低于 80 说明子集或金标准变了
+const MIN_EXERCISED = 80;
+const pick = (r) => (r ? { admin1: r.city.admin1, exact: r.exact } : null); // 105 条里实测 98 条的期望城市落在子集;低于 80 说明子集或金标准变了
 
 /** 被查的条目数不够就说明这份测试在空转——单独一条用例点名 */
 test(`金标准覆盖面:至少 ${MIN_EXERCISED} 条 golden query 的期望城市在导出子集里`, () => {
@@ -96,6 +97,7 @@ test("自由文本解析:'城市, 国家' 提示 / 精确命中标记 / 解析�
   assert.equal(bj.city.name, "Beijing");
   assert.equal(bj.city.cc, "CN");
   assert.equal(bj.exact, true);
+  assert.equal(resolvePlaceText(index, "Beijing").exact, true);
   // 首页表单的国家提示能把同名城市挑到正确国家(London:英国 / 加拿大)
   assert.equal(resolvePlaceText(index, "London").city.cc, "GB");
   assert.equal(resolvePlaceText(index, "London, Canada").city.cc, "CA");
@@ -103,6 +105,31 @@ test("自由文本解析:'城市, 国家' 提示 / 精确命中标记 / 解析�
   assert.equal(resolvePlaceText(index, "London, CA").city.cc, "CA");
   // 提示对不上任何结果 → 退回第一名,不报错
   assert.equal(resolvePlaceText(index, "London, Atlantis").city.cc, "GB");
+  // 三段写法「城市, 一级行政区, 国家」(表单回显 / 带参网址 c= 的形态):同名同国的城市靠一级行政区分开——
+  // 只带国家时 Springfield 会落到人口最大的密苏里州那座(时区 America/Chicago),马萨诸塞州那座是 America/New_York
+  const mo = resolvePlaceText(index, "Springfield, United States");
+  assert.equal(mo.city.admin1, "Missouri");
+  assert.equal(mo.city.tz, "America/Chicago");
+  assert.equal(mo.exact, false); // 只带国家:同名同国的还有马萨诸塞州那座(时区不同)→ 有歧义,不自动排
+  const ma = resolvePlaceText(index, "Springfield, Massachusetts, United States");
+  assert.equal(ma.city.admin1, "Massachusetts");
+  assert.equal(ma.city.tz, "America/New_York");
+  assert.equal(ma.exact, true); // 一级行政区把范围收到一座
+  // 一级行政区对不上任何同名城市 → 退到国家对上的第一名,不报错(仍有歧义 → 不 exact)
+  assert.deepEqual(pick(resolvePlaceText(index, "Springfield, Atlantis, United States")), { admin1: "Missouri", exact: false });
+  // 两段写法只带一级行政区(不带国家):没有国家提示 → 不加约束,退回第一名(查询词照常)
+  assert.equal(resolvePlaceText(index, "Springfield, Massachusetts").city.admin1, "Missouri");
+  // 只写城市名:同名城市跨时区 → 有歧义(London 英 / 加;Salem 印度 / 美国俄勒冈);带国家收到一座 → exact
+  assert.equal(resolvePlaceText(index, "London").exact, false);
+  assert.equal(resolvePlaceText(index, "London, Canada").exact, true);
+  assert.equal(resolvePlaceText(index, "Salem").exact, false);
+  // 同名同时区(库里 Hong Kong Island 也挂 hongkong 别名键)不算歧义:盘面一样
+  assert.equal(resolvePlaceText(index, "Hong Kong").exact, true);
+  assert.equal(resolvePlaceText(index, "Taipei").exact, true);
+  assert.equal(resolvePlaceText(index, "Singapore").exact, true);
+  // 国家表:缺表项显式报错(两种语言的回显都经它)
+  assert.equal(countryOf(index, ma.city).en, "United States");
+  assert.throws(() => countryOf({ countries: {} }, ma.city), /countries table lacks US/);
   // 前缀 / 包含命中不算 exact(排盘器据此不自动排盘,等用户从列表里选)
   assert.equal(resolvePlaceText(index, "Beij").exact, false);
   assert.equal(resolvePlaceText(index, "   "), null);
@@ -132,6 +159,14 @@ test("展示文案:en / zh-hant 两种语言的地区串、回显与偏移标签
   assert.equal(tw.region, "Beijing, 中國");
   assert.equal(tw.value, "Beijing, Beijing, 中國");
   assert.equal(tw.hint, "UTC+8 · 116.40°E");
+  // UTC+0:ICU shortOffset 对零偏移输出 "GMT"(无符号无数字),同样给出偏移标签,不是只有经度
+  const london = index.cities.find((c) => c.name === "London" && c.cc === "GB");
+  assert.ok(london, "子集里应有 London(夹具自检)");
+  assert.equal(utcOffsetLabel("Europe/London", jan), "UTC+0");
+  assert.equal(placeLabels(index, london, "en", {}, jan).hint, "UTC+0 · 0.13°W");
+  assert.equal(utcOffsetLabel("Asia/Kolkata", jan), "UTC+5:30");
+  assert.equal(utcOffsetLabel("America/St_Johns", jan), "UTC−3:30");
+  assert.equal(utcOffsetLabel("Mars/Olympus", jan), null); // 非法时区名 → null(RangeError),别的异常照常上抛
   // 没有一级行政区的城市(城市国家 / .00 伪码)只给国家名
   const hkTw = placeLabels(index, hk, "zh-hant", hant, jan);
   assert.equal(hkTw.region, "中國香港");

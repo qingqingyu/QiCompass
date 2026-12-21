@@ -1,7 +1,7 @@
 ---
 // 排盘器完整版(TASK-45.3;规格 S10 + 设计稿 calculator.html)。en / zh-hant 两腿共用,文案在下方
 // PAGE 表里按语言取(页面静态文案只在这里;结果区 / 错误态 / 城市列表的文案在
-// lib/calculator-strings.mjs,由浏览器脚本拼 HTML 时用)。
+// lib/calculator-strings.mjs,构建期经页面数据岛 strings 下发,浏览器脚本拼 HTML 时从数据岛读)。
 //
 // 渐进增强:生辰帖是原生 GET 表单(action = 本页),有 JS 时 scripts/calculator.ts 拦截提交、
 // POST /api/public/chart、原地渲染结果区、history.replaceState 成带参网址;无 JS 时提交只是带参
@@ -15,11 +15,11 @@
 // (Google 2023 起不再展示 HowTo 富结果,任务书 45.3)。
 import Base from "../layouts/Base.astro";
 import FaqBlock from "./FaqBlock.astro";
-import NotifyOrAppStore from "./NotifyOrAppStore.astro";
 import Seal from "./Seal.astro";
 import Numeral from "./Numeral.astro";
 import { SITE, ogPath, langPath, type Lang } from "../data/site";
-import { CONFIG } from "../config.mjs";
+import { CONFIG, NOTIFY_FORM } from "../config.mjs";
+import NotifyOrAppStore from "./NotifyOrAppStore.astro";
 import { numerals } from "../data/numerals.mjs";
 import { chaptersWithNumerals } from "../data/chapters.mjs";
 import { assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
@@ -208,18 +208,19 @@ const finderLinkable = isReachable(finderPath);
       <aside class="slip" aria-label={T.emptyAside}>
         <span class="slip-label" aria-hidden="true">{T.slipLabel}</span>
         <form data-calc-form action={path} method="get">
+          <!-- 字段错误槽位:aria-describedby 把控件接到自己的错误句,aria-live 让读屏在文案写入时播报 -->
           <div class="field" data-field="date">
             <label for="c-d-{lang}">{S.form.dateLabel}</label>
-            <input class="input num" id="c-d-{lang}" name="d" type="date" min="1900-01-01" required />
-            <p class="field-error" data-err="date"></p>
+            <input class="input num" id="c-d-{lang}" name="d" type="date" min="1900-01-01" required aria-describedby="c-d-err-{lang}" />
+            <p class="field-error" id="c-d-err-{lang}" data-err="date" aria-live="polite"></p>
           </div>
           <div class="field" data-time-field>
             <label for="c-t-{lang}">{S.form.timeLabel}</label>
-            <input class="input num" id="c-t-{lang}" name="t" type="time" step="60" />
-            <p class="field-error" data-err="time"></p>
+            <input class="input num" id="c-t-{lang}" name="t" type="time" step="60" aria-describedby="c-t-err-{lang}" />
+            <p class="field-error" id="c-t-err-{lang}" data-err="time" aria-live="polite"></p>
           </div>
           <label class="check" style="margin-top:-6px"><input type="checkbox" name="nt" value="1" /> {S.form.unknownTime}</label>
-          <fieldset class="late-night" data-late-night hidden>
+          <fieldset class="late-night" data-late-night hidden aria-describedby="c-ln-err-{lang}">
             <legend class="q">{S.form.lateNightQ}</legend>
             <div class="seg seg-3">
               <label><input type="radio" name="ln" value="no" /><span>{S.form.lateNightNo}</span></label>
@@ -227,21 +228,21 @@ const finderLinkable = isReachable(finderPath);
               <label><input type="radio" name="ln" value="unsure" /><span>{S.form.lateNightUnsure}</span></label>
             </div>
             <p class="caption" style="margin:0">{S.form.lateNightHint}</p>
-            <p class="field-error" data-err="lateNight"></p>
+            <p class="field-error" id="c-ln-err-{lang}" data-err="lateNight" aria-live="polite"></p>
           </fieldset>
           <div class="field ac">
             <label for="c-c-{lang}">{S.form.placeLabel}</label>
-            <input class="input" id="c-c-{lang}" name="c" placeholder={S.form.placePlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={cityListId} required />
+            <input class="input" id="c-c-{lang}" name="c" placeholder={S.form.placePlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={cityListId} aria-describedby="c-c-err-{lang}" required />
             <ul class="ac-list" id={cityListId} data-city-list role="listbox" aria-label={S.form.placeLabel} hidden></ul>
-            <p class="field-error" data-err="place"></p>
+            <p class="field-error" id="c-c-err-{lang}" data-err="place" aria-live="polite"></p>
           </div>
-          <fieldset class="field" data-sex>
+          <fieldset class="field" data-sex aria-describedby="c-g-err-{lang}">
             <legend>{S.form.sexLabel} <span class="muted">({S.form.sexHint})</span></legend>
             <div class="seg">
               <label><input type="radio" name="g" value="f" required /><span>{S.form.female}</span></label>
               <label><input type="radio" name="g" value="m" required /><span>{S.form.male}</span></label>
             </div>
-            <p class="field-error" data-err="gender"></p>
+            <p class="field-error" id="c-g-err-{lang}" data-err="gender" aria-live="polite"></p>
           </fieldset>
           <button class="btn btn-block" type="submit" style="height:52px">{S.form.submit}<span class="seal-dot" aria-hidden="true"></span></button>
           <p class="caption" style="margin:0">{S.form.privacy} {T.privacySee} <a href={langPath(lang, "/privacy")}>{T.privacyLink}</a>{T.privacyEnd}</p>
@@ -264,7 +265,9 @@ const finderLinkable = isReachable(finderPath);
           <div data-calc-output></div>
         </section>
 
-        <!-- 虚线锁框「The reading」(dashed = 锁定,DESIGN.md):排过一次盘才显示;CTA 走 NotifyOrAppStore 两态 -->
+        <!-- 虚线锁框「The reading」(dashed = 锁定,DESIGN.md):排过一次盘才显示。CTA 走 NotifyOrAppStore 两态组件
+             (任务书 45.3:上架前邮箱表单 / 上架后 App Store 徽章,随 config.mjs 自动切);cta.notifyForm=false 且
+             未上架时该组件只剩一句静态「即将上线」,锁框里就没有可点的下一步——这一态再补一个直指 /app 的按钮 -->
         <section class="reading locked-box" data-calc-reading hidden aria-labelledby="read-h">
           <div class="reading-head"><Seal char="解" size={30} stamp /><span class="kicker">{T.reading.kicker}</span></div>
           <h2 id="read-h">{T.reading.title}</h2>
@@ -274,8 +277,11 @@ const finderLinkable = isReachable(finderPath);
             ))}
           </ol>
           <div class="foot">
-            <a class="btn" href={langPath(lang, "/app")}>{T.reading.button}<span class="seal-dot" aria-hidden="true"></span></a>
-            <span class="caption">{T.reading.caption}</span>
+            {!NOTIFY_FORM && CONFIG.cta.state !== "live" && (
+              <a class="btn" href={langPath(lang, "/app")}>{T.reading.button}<span class="seal-dot" aria-hidden="true"></span></a>
+            )}
+            <NotifyOrAppStore {lang} source="calculator-reading" />
+            {CONFIG.cta.state === "live" && <span class="caption">{T.reading.caption}</span>}
           </div>
         </section>
       </div>

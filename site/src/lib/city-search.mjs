@@ -105,7 +105,7 @@ export function searchCities(index, rawQuery, limit = 8) {
 }
 
 /** 城市的国家英文名 / 简体名(cities.json countries 表:[en, zh]);缺表项显式报错。 */
-function countryOf(index, city) {
+export function countryOf(index, city) {
   const entry = index.countries[city.cc];
   if (!Array.isArray(entry) || entry.length !== 2) {
     throw new Error(`city-search: countries table lacks ${city.cc} (exported subset and country table out of sync?)`);
@@ -113,32 +113,53 @@ function countryOf(index, city) {
   return { en: entry[0], zh: entry[1] };
 }
 
+const RESOLVE_CANDIDATES = 10; // 提示只在前若干名里挑(与列表上限同一量级;再往后用户也看不过来)
+
 /**
- * 解析自由文本("Beijing" / "Beijing, China" / "台北, 台灣")为城市:逗号前是查询词,
- * 逗号后是国家提示(英文名 / 简体名 / 国家码,任一相等即可,不区分大小写);提示只在
- * 前十个结果里挑,挑不到退回第一名。没有任何结果 → null(调用方按「城市未选」处理)。
- * 返回 { city, exact }:exact = 查询词的归一化键正好等于该城市某个搜索键(排盘器用它判断
- * 从首页带参网址进来时能否直接排盘:"Bei" 只是前缀命中,不算确定)。
+ * 解析自由文本为城市。三段写法「城市, 一级行政区, 国家」(表单回显 / 带参网址 c= 的形态)与
+ * 两段写法「城市, 国家」(首页速填表单的提示)都认:第一段是查询词,最后一段是国家提示
+ * (英文名 / 简体名 / 国家码,任一相等即可,不区分大小写),中间一段是一级行政区提示(英文,
+ * 归一化后与城市的 admin1 相等)。提示只在前 RESOLVE_CANDIDATES 个结果里挑:国家 + 一级行政区
+ * 都对上的优先,其次只对上国家的,再退回第一名——同名同国的城市(Springfield, Massachusetts /
+ * Springfield, Missouri 时区不同)靠一级行政区才分得开。没有任何结果 → null(调用方按「城市未选」
+ * 处理)。
+ * 返回 { city, exact }:exact = **没有歧义**——查询词的归一化键正好等于该城市某个搜索键(前缀 / 包含
+ * 命中不算),且套上提示之后前 RESOLVE_CANDIDATES 个结果里叫这个名字的只有它这一座(只写 "London"
+ * 有英国 / 加拿大两座,不算;写全 "Springfield, Massachusetts, United States" 才算)。排盘器据它
+ * 决定从带参网址进来时能不能直接排:不 exact 就让用户从列表里选,不替人猜城市。同名同时区的
+ * 候选(库里的别名键所致)不算歧义——盘面一样。
  */
 export function resolvePlaceText(index, text) {
   if (typeof text !== "string") return null;
   const trimmed = text.trim();
   if (trimmed === "") return null;
-  const comma = trimmed.lastIndexOf(",");
-  const query = comma > 0 ? trimmed.slice(0, comma).trim() : trimmed;
-  const hint = comma > 0 ? normalizeKey(trimmed.slice(comma + 1)) : "";
-  const results = searchCities(index, query, 10);
+  const parts = trimmed.split(",").map((part) => part.trim()).filter((part) => part !== "");
+  if (parts.length === 0) return null;
+  const [query] = parts;
+  const countryHint = parts.length >= 2 ? normalizeKey(parts[parts.length - 1]) : "";
+  const admin1Hint = parts.length >= 3 ? normalizeKey(parts[1]) : "";
+  const results = searchCities(index, query, RESOLVE_CANDIDATES);
   if (results.length === 0) return null;
-  let city = results[0];
-  if (hint !== "") {
-    const hit = results.find((c) => {
-      const names = Object.values(countryOf(index, c)).map(normalizeKey);
-      return names.includes(hint) || c.cc.toLowerCase() === hint;
-    });
-    if (hit) city = hit;
+  const inCountry = (c) => {
+    const names = Object.values(countryOf(index, c)).map(normalizeKey);
+    return names.includes(countryHint) || c.cc.toLowerCase() === countryHint;
+  };
+  // 提示圈定的范围:没有提示 = 全部结果;只有国家 = 该国的结果(对不上任何结果时退回全部);带一级行政区 = 那一座
+  let scope = results;
+  if (countryHint !== "") {
+    const sameCountry = results.filter(inCountry);
+    if (sameCountry.length > 0) scope = sameCountry;
   }
+  if (admin1Hint !== "") {
+    const sameAdmin1 = scope.find((c) => c.admin1 && normalizeKey(c.admin1) === admin1Hint);
+    if (sameAdmin1) scope = [sameAdmin1];
+  }
+  const city = scope[0];
   const queryKey = normalizeKey(query);
-  return { city, exact: city.keys.includes(queryKey) };
+  // 同名的候选里只有**时区不同**的才算歧义(排盘只取决于时区与经度):库里 Hong Kong Island 也挂着
+  // hongkong 别名键,与 Hong Kong 同时区、经度只差 0.04°,盘面一样,不必让用户二选一
+  const conflicting = scope.filter((c) => c.keys.includes(queryKey) && c.tz !== city.tz);
+  return { city, exact: city.keys.includes(queryKey) && conflicting.length === 0 };
 }
 
 /** 经度展示("116.41°E" / "74.01°W");东经为正。 */
@@ -147,9 +168,10 @@ export function longitudeLabel(lon) {
 }
 
 /**
- * IANA 时区名 → 当前 UTC 偏移标签("UTC+8" / "UTC−5:30"),用平台 Intl 取(只做展示,
+ * IANA 时区名 → 当前 UTC 偏移标签("UTC+8" / "UTC−5:30" / "UTC+0"),用平台 Intl 取(只做展示,
  * 与排盘无关——后端按出生地时区自己解析偏移)。浏览器不支持 shortOffset(旧 Safari)时
  * 返回 null,调用方省略这一段;只接 RangeError(= 不支持 / 时区名非法),别的异常照常上抛。
+ * ICU 对零偏移输出 "GMT"(没有符号与数字:伦敦冬季 / 阿克拉 / 雷克雅未克),同样给出 "UTC+0"。
  */
 export function utcOffsetLabel(tz, now = new Date()) {
   let parts;
@@ -161,6 +183,7 @@ export function utcOffsetLabel(tz, now = new Date()) {
     throw e;
   }
   const name = parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+  if (name === "GMT") return "UTC+0";
   const m = name.match(/^GMT([+-]\d{1,2})(?::(\d{2}))?$/);
   if (!m) return null;
   const sign = m[1].startsWith("-") ? "−" : "+";
