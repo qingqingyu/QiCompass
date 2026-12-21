@@ -1,0 +1,162 @@
+// 排盘器 / 日主查询页面的数据岛(TASK-45.3 / 45.4):把结果区脚本要查的表在**构建期**算好,
+// 作为 <script type="application/json"> 放进页面 HTML,浏览器脚本不再 import terms.json /
+// zodiac.json(它们只在构建期读一次,产物里是给脚本读的数据岛,不是第二个 JS bundle)。
+//
+// 为什么放 HTML 而不是打进 JS:字体子集按「zh-hant 页面 HTML ∪ 页面引用的 _astro/*.js」取字,
+// 数据岛在 HTML 里,繁体术语(劍鋒金 / 釵釧金 …)与繁体国家名才会进繁体字体子集;放 JS 里
+// en 页面的简体十神字反而扫不到(SC 腿只扫 HTML)。
+//
+// 单一事实源:术语译名 = terms.json(export_site_terms.py 的产物)、生肖 slug = zodiac.json
+// (export_site_programmatic.py 的产物)、释义 = term-defs.json、国家名 = site-countries.json
+// (export_site_cities.py 的产物)、干支五行 / 天干顺序 = daymaster.mjs、可达集 = reachability.mjs。
+// 这里只做拼装与查表,结构不符直接抛错(构建期炸,不带着坏数据岛上线)。
+// 四份 JSON 由调用方(.astro frontmatter 经 Vite / node 测试经 fs)传进来,本模块不静态 import:
+// 裸 Node 的 ESM 读 JSON 要 import attribute,Vite 侧又不认,两边跑同一份代码只能走参数。
+import { STEM_ELEMENT, STEM_ORDER } from "./daymaster.mjs";
+import { isReachable } from "../data/reachability.mjs";
+
+const ELEMENT_KEYS = { 木: "wood", 火: "fire", 土: "earth", 金: "metal", 水: "water" };
+
+function group(sources, name) {
+  const g = sources.terms.groups && sources.terms.groups[name];
+  if (!g || typeof g !== "object") throw new Error(`calculator-data: terms.json 缺 groups.${name}`);
+  return g;
+}
+
+function entry(table, key, where) {
+  const hit = Object.hasOwn(table, key) ? table[key] : undefined;
+  if (!hit || typeof hit !== "object") throw new Error(`calculator-data: ${where} 缺「${key}」`);
+  return hit;
+}
+
+function zodiacAnimals(sources) {
+  const byBranch = {};
+  for (const a of sources.zodiac.animals) {
+    if (byBranch[a.branch]) throw new Error(`calculator-data: zodiac.json 地支 ${a.branch} 重复`);
+    byBranch[a.branch] = a;
+  }
+  return byBranch;
+}
+
+function buildGlossary(lang, sources) {
+  const name = (t) => (lang === "en" ? t.en : t.zhHant);
+  const stems = {};
+  const elements = {};      // 英文键(接口 element_balance / 干支五行的键)→ 记录
+  const elementsByZh = {};  // 中文键(接口 favorable_elements 的值)→ 同一条记录
+  for (const [zh, el] of Object.entries(group(sources, "fiveElements"))) {
+    const key = ELEMENT_KEYS[zh];
+    if (!key) throw new Error(`calculator-data: 五行「${zh}」没有英文键(ELEMENT_KEYS 漏了?)`);
+    elements[key] = { key, zh, name: name(el), path: el.path }; // zh = 汉字键(木),name = 该语言的展示名
+    elementsByZh[zh] = elements[key];
+  }
+  STEM_ORDER.forEach((stem, i) => {
+    const t = entry(group(sources, "heavenlyStems"), stem, "heavenlyStems");
+    const elZh = STEM_ELEMENT[stem];
+    if (!elementsByZh[elZh]) throw new Error(`calculator-data: 天干 ${stem} 的五行 ${elZh} 不在 fiveElements 里`);
+    stems[stem] = {
+      name: name(t), path: t.path, element: elementsByZh[elZh].key, polarity: i % 2 === 0 ? "yang" : "yin",
+    };
+  });
+  const animals = zodiacAnimals(sources);
+  const branches = {};
+  const zodiacByEn = {};
+  for (const [branch, t] of Object.entries(group(sources, "earthlyBranches"))) {
+    const a = animals[branch];
+    if (!a) throw new Error(`calculator-data: zodiac.json 缺地支 ${branch} 的生肖`);
+    branches[branch] = {
+      name: name(t), animal: lang === "en" ? a.en : a.zhHant, path: `/zodiac/${a.slug}`, element: a.element,
+    };
+    // animal(繁体生肖字)只有繁中页会显示(农历新年口径对照那句);en 页不带,免得白进 SC 字体子集
+    zodiacByEn[a.en] = lang === "en" ? { slug: a.slug } : { animal: a.zhHant, slug: a.slug };
+  }
+  const def = (key) => {
+    const d = Object.hasOwn(sources.termDefs, key) ? sources.termDefs[key] : undefined;
+    if (!d) return undefined;
+    return lang === "en" ? d.en : d.zhHant; // zhHant 缺省 = 繁中页不弹卡(不拿英文兜底)
+  };
+  const tenGods = {};
+  for (const [key, t] of Object.entries(group(sources, "tenGods"))) {
+    tenGods[key] = { name: name(t), path: t.path, def: def(key) };
+  }
+  tenGods["日主"] = { name: lang === "en" ? "Day Master" : "日主", path: null, def: undefined };
+  const simple = (groupName) => Object.fromEntries(
+    Object.entries(group(sources, groupName)).map(([k, t]) => [k, { name: name(t) }]));
+  return {
+    stems, branches, elements, elementsByZh, tenGods,
+    nayin: simple("nayin"), stages: simple("twelveStages"),
+    shensha: Object.fromEntries(Object.entries(group(sources, "shensha")).map(([k, t]) => [k, { name: name(t), path: t.path }])),
+    zodiacByEn,
+  };
+}
+
+/** 结果区可能出现的全部内链目标 → 构建期可达(分区已开 ∧ 目标页存在)。 */
+function buildLinks(lang, glossary) {
+  const paths = new Set();
+  const add = (p) => { if (typeof p === "string" && p) paths.add(p); };
+  Object.values(glossary.stems).forEach((s) => add(s.path));
+  Object.values(glossary.branches).forEach((b) => add(b.path));
+  Object.values(glossary.elements).forEach((e) => add(e.path));
+  Object.values(glossary.tenGods).forEach((t) => add(t.path));
+  Object.values(glossary.shensha).forEach((s) => add(s.path));
+  add("/bazi-calculator");
+  add("/day-master-calculator");
+  const links = {};
+  for (const p of paths) links[p] = isReachable(`/${lang}${p}`);
+  return links;
+}
+
+/**
+ * 页面数据岛:glossary(术语表)+ links(可达集)+ countryNames(该语言的国家展示名,城市列表用)。
+ * sources = { terms, zodiac, termDefs, siteCountries }(四份 site/src/data/*.json 的解析结果)。
+ * 可达集经 reachability.mjs 在构建进程内取(纯 .mjs,node 测试同样可用)。
+ */
+export function buildCalculatorData(lang, sources) {
+  if (lang !== "en" && lang !== "zh-hant") throw new Error(`calculator-data: 语言未登记 ${lang}`);
+  const glossary = buildGlossary(lang, sources);
+  const countryNames = sources.siteCountries[lang];
+  if (!countryNames || typeof countryNames !== "object") throw new Error(`calculator-data: site-countries.json 缺 ${lang}`);
+  return {
+    lang,
+    glossary,
+    links: buildLinks(lang, glossary),
+    countryNames,
+    // 这些组的**键**页面不显示(纳音 / 十二长生的键是简体中文名,两种语言都只显示值;
+    // 繁中页十神键也是简体、只显示繁体值):序列化时把键里的非 ASCII 写成 \uXXXX——
+    // 字体子集按 HTML 取字,查表用的键不该被当成正文用字收进字体
+    escapeKeyGroups: lang === "en" ? ["nayin", "stages"] : ["nayin", "stages", "tenGods"],
+  };
+}
+
+function escapeJsonString(s) {
+  return JSON.stringify(s).replace(/[\u0080-\uffff]/g, (ch) =>
+    `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+function serializeValue(value, escapeKeys) {
+  if (value === undefined) return undefined; // 与 JSON.stringify 同口径:undefined 的属性整个省略
+  if (Array.isArray(value)) return `[${value.map((v) => serializeValue(v, false) ?? "null").join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${escapeKeys ? escapeJsonString(k) : JSON.stringify(k)}:${serializeValue(v, false)}`);
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * 数据岛 JSON 文本:确定性手写序列化(不用 JSON.stringify 的 replacer——它改不了键的写法)。
+ * glossary 里 escapeKeyGroups 列出的组,键的非 ASCII 字符写成 \uXXXX(JSON.parse 后仍是原字,
+ * 字体扫描器看到的只是 ASCII);`<` 一律转义(set:html 不转义,</script> 序列会截断标签)。
+ * 键序 = 对象字面量顺序(buildCalculatorData 的返回顺序),重跑逐字节相同。
+ */
+export function serializeCalculatorData(data) {
+  const { escapeKeyGroups, glossary, ...rest } = data;
+  const groups = Object.entries(glossary).map(([group, table]) =>
+    `${JSON.stringify(group)}:${serializeValue(table, escapeKeyGroups.includes(group))}`);
+  const parts = [
+    ...Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}:${serializeValue(v, false)}`),
+    `"glossary":{${groups.join(",")}}`,
+  ];
+  return `{${parts.join(",")}}`.replace(/</g, "\\u003c");
+}

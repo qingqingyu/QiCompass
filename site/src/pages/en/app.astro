@@ -1,8 +1,9 @@
 ---
 // App 介绍页(S05 站务页)。页内 App 名用 App Store 英文名(S05 明文)。
 // prelaunch 态 CTA = NotifyOrAppStore(通知表单);live 态同一组件切 App Store 徽章。
-// 捌章名称与免费/解锁标记沿用设计稿 calculator.html 的 reading 清单(与 App 一致)。
+// 捌章名称与免费/解锁标记取 data/chapters.mjs(TASK-45.3 起单一事实源:排盘器结果区的锁框同用)。
 import { numerals } from "../../data/numerals.mjs";
+import { chaptersWithNumerals } from "../../data/chapters.mjs";
 import Base from "../../layouts/Base.astro";
 import Numeral from "../../components/Numeral.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
@@ -11,18 +12,7 @@ import { SITE, ogPath, type Lang } from "../../data/site";
 const lang: Lang = "en";
 const path = "/en/app";
 
-const N = numerals("en");
-
-const chapters = [
-  { zh: N[0], name: "Your main thread", note: "Free in the app" },
-  { zh: N[1], name: "Native talents", note: "Free in the app" },
-  { zh: N[2], name: "High gear vs. low gear", note: "One-time unlock", locked: true },
-  { zh: N[3], name: "Operating manual", note: "One-time unlock", locked: true },
-  { zh: N[4], name: "Energy curve", note: "One-time unlock", locked: true },
-  { zh: N[5], name: "How you make money", note: "One-time unlock", locked: true },
-  { zh: N[6], name: "Upgrade path", note: "One-time unlock", locked: true },
-  { zh: N[7], name: "Field manual — the next 90 days", note: "One-time unlock", locked: true },
-] as const;
+const chapters = chaptersWithNumerals("en", numerals("en"));
 ---
 
 <Base
@@ -59,7 +49,7 @@ const chapters = [
       <ol class="chapters" style="list-style:none;margin:0;padding:0">
         {chapters.map((ch) => (
           <li style="display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:baseline;padding:16px 0;border-top:1px solid var(--hairline)">
-            <Numeral char={ch.zh} locked={ch.locked} />
+            <Numeral char={ch.numeral} locked={ch.locked} />
             <span style="font-family:var(--f-serif);font-size:18px">{ch.name}</span>
             <span class="caption">{ch.note}</span>
           </li>

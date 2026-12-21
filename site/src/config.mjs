@@ -21,6 +21,12 @@ export const CONFIG = {
    * Web App 后填入)。空 = BaseHead 不输出 <script> 标签,页面零第三方外联。
    */
   telemetry: { appId: "" },
+  /** 排盘器 / 日主查询调用的公开排盘端点基址(TASK-45.3):fetch 只打
+   *  `${baseUrl}/api/public/chart`,出生信息只在 JSON 请求体里。生产默认 https://api.knowfate.app;
+   *  构建期可用 PUBLIC_API_BASE_URL 覆盖(本地走查指向本地后端,如 http://127.0.0.1:8000),
+   *  覆盖后的产物不要部署——部署前重跑默认构建。只接受「协议 + 主机[:端口]」,带路径 / 查询串 /
+   *  尾斜杠直接构建失败(拼出来的端点网址就是错的,不该带病上线)。 */
+  api: { baseUrl: process.env.PUBLIC_API_BASE_URL || "https://api.knowfate.app" },
 };
 
 // Buttondown 嵌入订阅端点(S05):两处邮箱表单(CtaPanel / NotifyOrAppStore)
@@ -41,6 +47,11 @@ if (!["prelaunch", "live"].includes(CONFIG.cta.state)) {
 }
 if (typeof CONFIG.cta.notifyForm !== "boolean") {
   throw new Error(`config.mjs: cta.notifyForm 须为布尔值,当前 ${JSON.stringify(CONFIG.cta.notifyForm)}`);
+}
+if (!/^https?:\/\/[^\s/?#]+$/.test(CONFIG.api.baseUrl)) {
+  throw new Error(
+    `config.mjs: api.baseUrl 须是「协议 + 主机[:端口]」的绝对网址(不带路径 / 查询串 / 尾斜杠),当前 ${JSON.stringify(CONFIG.api.baseUrl)}`
+  );
 }
 
 // 站点是否渲染邮箱表单(prelaunch ∧ notifyForm;live 态恒 false——live 不看 notifyForm)。

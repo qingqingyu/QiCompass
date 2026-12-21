@@ -1,0 +1,309 @@
+---
+// 排盘器完整版(TASK-45.3;规格 S10 + 设计稿 calculator.html)。en / zh-hant 两腿共用,文案在下方
+// PAGE 表里按语言取(页面静态文案只在这里;结果区 / 错误态 / 城市列表的文案在
+// lib/calculator-strings.mjs,由浏览器脚本拼 HTML 时用)。
+//
+// 渐进增强:生辰帖是原生 GET 表单(action = 本页),有 JS 时 scripts/calculator.ts 拦截提交、
+// POST /api/public/chart、原地渲染结果区、history.replaceState 成带参网址;无 JS 时提交只是带参
+// 数重载本页,结果区留 <noscript> 说明,不显示任何假数据。带参网址:robots.txt 已禁抓,BaseHead
+// 的内联脚本检测 ?d|t|c= 注入 noindex,follow,canonical 恒指干净网址。
+//
+// 红线:浏览器端零历法计算(结果区每个事实都来自接口);出生数据只在表单内存与网址参数里
+// (不写 localStorage / cookie);fetch 只打 POST /api/public/chart,出生信息只在 JSON 体里。
+//
+// JSON-LD:WebApplication(免费 offers 价格 0 + 语言)+ BreadcrumbList + FAQPage。不加 HowTo
+// (Google 2023 起不再展示 HowTo 富结果,任务书 45.3)。
+import Base from "../layouts/Base.astro";
+import FaqBlock from "./FaqBlock.astro";
+import NotifyOrAppStore from "./NotifyOrAppStore.astro";
+import Seal from "./Seal.astro";
+import Numeral from "./Numeral.astro";
+import { SITE, ogPath, langPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { numerals } from "../data/numerals.mjs";
+import { chaptersWithNumerals } from "../data/chapters.mjs";
+import { assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
+import { buildCalculatorData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
+import terms from "../data/terms.json";
+import zodiac from "../data/zodiac.json";
+import termDefs from "../data/term-defs.json";
+import siteCountries from "../data/site-countries.json";
+import "../styles/calculator.css";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const path = langPath(lang, "/bazi-calculator");
+const canonical = SITE.domain + path;
+const S = CALC_STRINGS[lang];
+
+// 标题 / 描述是 TASK-45.5 任务书草稿(待用户过目;长度已按 check_site_seo 规则核过:
+// 标题 ≤ 60、en 描述 140–160、zh-hant 描述 60–90)
+const PAGE = {
+  en: {
+    title: "Free BaZi Calculator: Four Pillars & Five Elements Chart",
+    description:
+      "Free BaZi calculator: enter your birth date, time and city to see your Four Pillars, Day Master, Ten Gods and Five Elements on True Solar Time. No sign-up.",
+    h1Main: "BaZi Calculator",
+    h1Sub: "— Four Pillars of Destiny",
+    lede:
+      "Your eight characters, Day Master, Ten Gods, hidden stems, Five Elements balance, luck pillars and symbolic stars — corrected to True Solar Time. Free, no sign-up.",
+    crumb: "BaZi Calculator",
+    slipLabel: "生辰帖",
+    privacyLink: "Privacy",
+    privacySee: "See",
+    privacyEnd: ".",
+    emptyAside: "Birth details",
+    vtext: "四柱排盘",
+    vmark: "排盘法度",
+    methodKicker: "Method",
+    methodTitle: "How this calculator works",
+    method: [
+      { h: "True Solar Time", zh: "真太阳时", p: 'Clock time is converted to local solar time from your birthplace\'s longitude and the equation of time, then the hour pillar is picked. Historical time zones and daylight saving are applied first. <a href="/en/about">Read more</a>' },
+      { h: "The 23:00 day boundary", zh: "子初换日", p: 'The Chinese day begins at the start of the Rat hour, 23:00. A birth at 23:30 belongs to the next day\'s pillar. Some calculators split "early" and "late" Rat hours; this one doesn\'t. <a href="/en/about">Read more</a>' },
+      { h: "Solar-term months", zh: "节气定月", p: 'The month pillar changes on the 12 "jie" solar terms, not on the lunar month or the 1st. A birth on 3 February may still belong to the previous year\'s pillar.' },
+      { h: "Sources", zh: "出处", p: 'Calendar conversion runs on an open-source engine checked against published reference charts. Symbolic stars follow one fixed table from <em>Sanming Tonghui</em> (三命通会). Schools are never mixed on one chart. <a href="/en/about">About &amp; method</a>' },
+    ],
+    faqTitle: "Calculator questions",
+    faq: [
+      { q: "Is the BaZi calculator free?", a: "Yes. The chart, element balance, Ten Gods, hidden stems, luck pillars and symbolic stars are free, with no sign-up. The written eight-chapter reading lives in the iPhone app.", id: "calculator-free" },
+      { q: "Why is my hour pillar different on another site?", a: "Most often True Solar Time or the 23:00 day boundary. If you were born within about half an hour of an odd hour (23:00, 01:00, 03:00 …), engines that treat these differently can legitimately disagree.", id: "hour-pillar-differs-another-site" },
+      { q: "What does the calculator show?", a: "Your four pillars, Day Master, Ten Gods, hidden stems, Five Elements balance, luck pillars and symbolic stars — corrected to True Solar Time and computed by a deterministic engine. Free, no sign-up.", id: "calculator-show" },
+      { q: "I don't know my birth time — can I still use it?", a: "Yes. Tick “I don't know my birth time” and answer the late-night question. You get the year, month and day pillars, including your Day Master; the hour pillar stays open and preferences are not judged.", id: "calculator-unknown-hour" },
+      { q: "Does the calculator keep my birth details?", a: "No. Your birth details go to our server for the calculation only: they are not saved, not written to logs and not used for anything else.", id: "calculator-keep-birth-details" },
+    ],
+    reading: {
+      kicker: "The reading",
+      title: "This is the structure. The app reads it to you — in eight chapters.",
+      button: "Read chapters 1–2 free",
+      caption: "Same engine, same chart. Your birth details carry over by QR / deep link.",
+      ariaLabel: "The reading",
+    },
+    webAppName: "BaZi Calculator",
+  },
+  "zh-hant": {
+    title: "免費八字排盤:四柱命盤、五行與十神,真太陽時修正",
+    description:
+      "免費八字排盤器,免註冊:輸入出生日期、時間與城市,即看四柱、日主、十神、五行強弱與大運,真太陽時修正、確定性引擎計算,不作預測。",
+    h1Main: "八字排盤",
+    h1Sub: "免費四柱命盤,真太陽時修正",
+    lede: "八個字、日主、十神、藏干、五行強弱、大運與神煞——以真太陽時修正。免費,免註冊。",
+    crumb: "八字排盤",
+    slipLabel: "生辰帖",
+    privacyLink: "隱私政策",
+    privacySee: "詳見",
+    privacyEnd: "。",
+    emptyAside: "出生資料",
+    vtext: "四柱排盤",
+    vmark: "排盤法度",
+    methodKicker: "Method",
+    methodTitle: "這個排盤器怎麼算",
+    method: [
+      { h: "真太陽時", zh: "True Solar Time", p: '先依出生地經度與均時差,把鐘錶時換算成當地太陽時,再定時辰柱;歷史時區與夏令時間先行處理。<a href="/zh-hant/about">了解更多</a>' },
+      { h: "子初換日", zh: "23:00 boundary", p: '亥時結束、子時開始的 23:00 即換一日:23:30 出生屬次日日柱。有些排盤器分「早晚子時」,這裡不分。<a href="/zh-hant/about">了解更多</a>' },
+      { h: "節氣定月", zh: "Solar terms", p: "月柱以十二節氣換月,不看陰曆初一:2 月 3 日出生,年柱仍可能屬前一年。" },
+      { h: "出處", zh: "Sources", p: '曆法轉換由開源引擎完成,並對照公開參考命盤核驗;神煞只取《三命通會》一張固定查表,同一張盤絕不混用流派。<a href="/zh-hant/about">關於與方法</a>' },
+    ],
+    faqTitle: "排盤器常見問題",
+    faq: [
+      { q: "排盤器是免費的嗎?", a: "是。命盤、五行強弱、十神、藏干、大運與神煞全部免費,無需註冊。八章命書解讀在 iPhone App 裡。", id: "calculator-free" },
+      { q: "為什麼我的時辰柱和別家排盤器不一樣?", a: "多數是真太陽時或 23:00 換日的差異。若出生時刻落在奇數整點(23:00、01:00、03:00……)前後約半小時,採用不同規則的引擎本來就可能不同。", id: "hour-pillar-differs-another-site" },
+      { q: "排盤器會顯示哪些內容?", a: "四柱、日主、十神、藏干、五行強弱、大運與神煞——以真太陽時修正、由確定性引擎計算。免費,免註冊。", id: "calculator-show" },
+      { q: "不知道出生時辰也可以用嗎?", a: "可以。勾選「不知道出生時辰」並回答半夜那一問,仍有年、月、日三柱,包括日主;時柱留空,喜忌不判定。", id: "calculator-unknown-hour" },
+      { q: "排盤器會保存我的出生資料嗎?", a: "不會。出生資料只傳到我們的伺服器計算:不保存、不寫進日誌,也不用於其他用途。", id: "calculator-keep-birth-details" },
+    ],
+    reading: {
+      kicker: "命書解讀",
+      title: "這是命盤的結構。App 把它讀給你聽——分成八章。",
+      button: "免費讀第 1–2 章",
+      caption: "同一套引擎、同一張盤。出生資料可透過 QR / 深層連結帶進 App。",
+      ariaLabel: "命書解讀",
+    },
+    webAppName: "八字排盤",
+  },
+} as const;
+const T = PAGE[lang];
+const faq = T.faq as readonly { q: string; a: string; id: string }[];
+// 页面代码里的问答没有 schema:在拼 JSON-LD 之前先校验(FaqBlock 里还有同一道,直接复用组件时不漏)
+assertFaqItems(faq, "排盘器页 FAQ");
+const chapters = chaptersWithNumerals(lang, numerals(lang));
+
+const jsonld = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      name: T.webAppName,
+      url: canonical,
+      applicationCategory: "LifestyleApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      inLanguage: lang === "en" ? "en" : "zh-Hant",
+      publisher: { "@id": `${SITE.domain}/#org` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: lang === "en" ? "Home" : "首頁", item: SITE.domain + langPath(lang, "/") },
+        { "@type": "ListItem", position: 2, name: T.crumb, item: canonical },
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faq.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        url: `${canonical}#${faqAnchor(f.id)}`, // 规范网址 + 页内锚点(TASK-39.2)
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  ],
+};
+// set:html 不转义:文案里的 `</script>` 序列会截断标签,统一转 <(JSON 等价)
+const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
+
+// 数据岛:术语表 / 可达集 / 国家名 + 端点基址(构建期 PUBLIC_API_BASE_URL 可覆盖,见 config.mjs)
+const island = serializeCalculatorData({
+  ...buildCalculatorData(lang, { terms, zodiac, termDefs, siteCountries }),
+  apiBaseUrl: CONFIG.api.baseUrl,
+});
+const cityListId = `city-list-${lang}`;
+---
+
+<Base {lang} title={T.title} description={T.description} {path} ogImage={SITE.domain + ogPath("calculator", lang)}>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={jsonldJson} />
+  </Fragment>
+
+  <div class="wrap" data-calc>
+    <ol class="crumbs">
+      <li><a href={langPath(lang, "/")}>{lang === "en" ? "Home" : "首頁"}</a></li>
+      <li aria-current="page">{T.crumb}</li>
+    </ol>
+
+    <header class="calc-head">
+      <div>
+        <h1 class="h1">{T.h1Main} <span class="muted" style={lang === "en" ? "font-style:italic;font-weight:300" : "font-weight:300;display:block"}>{T.h1Sub}</span></h1>
+        <p class="lede muted">{T.lede}</p>
+      </div>
+      <span class="vtext" aria-hidden="true">{T.vtext}</span>
+    </header>
+
+    <!-- 数据岛:浏览器脚本(scripts/calculator.ts)读;不进 JS bundle(字体子集按 HTML 取字) -->
+    <script type="application/json" data-calc-data set:html={island} />
+
+    <div class="calc">
+      <!-- ======== 生辰帖(原生 GET 表单;有 JS 时拦截提交)======== -->
+      <aside class="slip" aria-label={T.emptyAside}>
+        <span class="slip-label" aria-hidden="true">{T.slipLabel}</span>
+        <form data-calc-form action={path} method="get">
+          <div class="field" data-field="date">
+            <label for="c-d-{lang}">{S.form.dateLabel}</label>
+            <input class="input num" id="c-d-{lang}" name="d" type="date" min="1900-01-01" required />
+            <p class="field-error" data-err="date"></p>
+          </div>
+          <div class="field" data-time-field>
+            <label for="c-t-{lang}">{S.form.timeLabel}</label>
+            <input class="input num" id="c-t-{lang}" name="t" type="time" step="60" />
+            <p class="field-error" data-err="time"></p>
+          </div>
+          <label class="check" style="margin-top:-6px"><input type="checkbox" name="nt" value="1" /> {S.form.unknownTime}</label>
+          <fieldset class="late-night" data-late-night hidden>
+            <legend class="q">{S.form.lateNightQ}</legend>
+            <div class="seg seg-3">
+              <label><input type="radio" name="ln" value="no" /><span>{S.form.lateNightNo}</span></label>
+              <label><input type="radio" name="ln" value="yes" /><span>{S.form.lateNightYes}</span></label>
+              <label><input type="radio" name="ln" value="unsure" /><span>{S.form.lateNightUnsure}</span></label>
+            </div>
+            <p class="caption" style="margin:0">{S.form.lateNightHint}</p>
+            <p class="field-error" data-err="lateNight"></p>
+          </fieldset>
+          <div class="field ac">
+            <label for="c-c-{lang}">{S.form.placeLabel}</label>
+            <input class="input" id="c-c-{lang}" name="c" placeholder={S.form.placePlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={cityListId} required />
+            <ul class="ac-list" id={cityListId} data-city-list role="listbox" aria-label={S.form.placeLabel} hidden></ul>
+            <p class="field-error" data-err="place"></p>
+          </div>
+          <fieldset class="field" data-sex>
+            <legend>{S.form.sexLabel} <span class="muted">({S.form.sexHint})</span></legend>
+            <div class="seg">
+              <label><input type="radio" name="g" value="f" required /><span>{S.form.female}</span></label>
+              <label><input type="radio" name="g" value="m" required /><span>{S.form.male}</span></label>
+            </div>
+            <p class="field-error" data-err="gender"></p>
+          </fieldset>
+          <button class="btn btn-block" type="submit" style="height:52px">{S.form.submit}<span class="seal-dot" aria-hidden="true"></span></button>
+          <p class="caption" style="margin:0">{S.form.privacy} {T.privacySee} <a href={langPath(lang, "/privacy")}>{T.privacyLink}</a>{T.privacyEnd}</p>
+          <p class="rule">{S.form.rule} <a href="#method">{S.form.ruleLink}</a></p>
+        </form>
+      </aside>
+
+      <!-- ======== 结果区 ======== -->
+      <div>
+        <section class="calc-result" data-calc-result aria-label={S.result.yourChart}>
+          <h2 class="sr-only">{S.result.yourChart}</h2>
+          <p class="calc-empty" data-calc-empty>{S.result.empty}</p>
+          <noscript>
+            <div class="locked-box noscript-box">
+              <p class="kicker" style="margin:0">JavaScript</p>
+              <p class="h3">{S.noscript.title}</p>
+              <p class="muted">{S.noscript.body}</p>
+            </div>
+          </noscript>
+          <div data-calc-output></div>
+        </section>
+
+        <!-- 虚线锁框「The reading」(dashed = 锁定,DESIGN.md):排过一次盘才显示;CTA 走 NotifyOrAppStore 两态 -->
+        <section class="reading locked-box" data-calc-reading hidden aria-labelledby="read-h">
+          <div class="reading-head"><Seal char="解" size={30} stamp /><span class="kicker">{T.reading.kicker}</span></div>
+          <h2 id="read-h">{T.reading.title}</h2>
+          <ol>
+            {chapters.map((ch) => (
+              <li><Numeral char={ch.numeral} locked={ch.locked} /><span>{ch.name}<small>{ch.note}</small></span></li>
+            ))}
+          </ol>
+          <div class="foot">
+            <a class="btn" href={langPath(lang, "/app")}>{T.reading.button}<span class="seal-dot" aria-hidden="true"></span></a>
+            <span class="caption">{T.reading.caption}</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 方法论(E-E-A-T;guides 长文未上线前一律只链站内已存在的 /about) -->
+  <section class="section" id="method">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="vmark" aria-hidden="true">{T.vmark}</span>
+        <div>
+          <span class="kicker">{T.methodKicker}</span>
+          <h2 class="h2" style="margin-top:14px">{T.methodTitle}</h2>
+        </div>
+      </div>
+      <div class="method">
+        {T.method.map((m) => (
+          <div>
+            <h3>{m.h} <span class="zh">{m.zh}</span></h3>
+            <p set:html={m.p} />
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight" style="padding-top:0">
+    <div class="wrap" style="max-width:880px">
+      <h2 class="h2" style="margin-bottom:28px">{T.faqTitle}</h2>
+      <FaqBlock {lang} items={faq} />
+    </div>
+  </section>
+</Base>
+
+<script>
+  import "../scripts/calculator";
+</script>

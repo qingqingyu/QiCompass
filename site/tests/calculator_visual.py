@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""排盘器 / 日主查询走查(TASK-45.3 / 45.4;Playwright,手动验收,不进 tools/check.py——依赖环境预装的
+playwright 包与 ms-playwright 缓存或系统 Chrome,同 faq_anchor_visual.py)。
+
+对构建产物起本地静态服务,用 Chromium(deviceScaleFactor 1)把两种语言的排盘器页与日主查询页
+各走一遍,任一断言不过 exit 1:
+  1 空态:首屏不加载城市数据(没有 cities.*.json 请求);结果区只有空态文案;排盘器脚本只挂在
+    排盘器页与日主查询页(dist 里引用该 chunk 的 HTML 只有这四页)
+  2 排盘(1992-04-18 09:30 北京 男):四柱 壬申 甲辰 甲子 己巳、首步大运乙巳、日主 chip 链到日主页;
+    地址栏换成带参网址且注入 noindex,follow;The reading 锁框出现;四柱按列晕墨(.cast)
+  3 时辰未知 + 半夜答「否」:时柱整列虚线圆位 + 「时辰未知」;无字段错误
+  4 从格(1961-11-07 10:00 北京 女):旺衰显示 Special pattern / 從格,喜忌留空
+  5 429:先连打接口把公开桶打满,再提交 → 原地 rateLimited 错误态 + 倒计时的重试按钮,不显示假数据
+  6 500:拦截接口回 500 → serverError;解除拦截点重试 → 成功
+  7 断网:context.set_offline → networkError;恢复 → 重试成功
+  8 坏响应:接口回非 JSON → badResponse
+  9 无 JS:新上下文关 JS → <noscript> 说明可见;提交原生表单后地址带参、仍无结果、无假数据
+ 10 带参网址直达(首页原生表单的落点):回填并自动排盘
+ 11 城市列表首次 focus 才拉 cities.json;Network 面板口径——除排盘端点与同站静态文件外没有别的请求
+ 12 术语释义卡:结果区里运行时插入的 .term 悬停能弹卡(enhance.ts 事件委托)
+ 13 减少动态效果:四柱不播晕墨,直接可见
+ 14 日主查询页:出生日期 + 出生地 + 半夜答「否」→ 日主甲、链到日主页 + 该页 In short 那句;
+    23:00–24:00 的说明一行在页面上
+ 15 繁中双胞胎页同样排一次(2 / 3 / 4 / 14 的 zh-hant 版)
+
+用法(仓库根;先起本地后端并按本地端点构建——部署前须重跑默认构建):
+    cd backend && JWT_SECRET_KEY=dev-local-only \\
+      PUBLIC_CORS_ALLOWED_ORIGINS=https://knowfate.app,http://localhost:4321,http://127.0.0.1:8936 \\
+      python3 ../tools/backend_python.py -- -m uvicorn app.main:app --port 8000 &
+    cd site && PUBLIC_API_BASE_URL=http://127.0.0.1:8000 npm run build
+    python3 site/tests/calculator_visual.py [--dist site/dist] [--port 8936] [--executable <chromium>] [--screens <dir>]
+端点基址从页面数据岛读(构建期 PUBLIC_API_BASE_URL 烘进产物);走查开始前先探活,不通就报怎么起。
+"""
+from __future__ import annotations
+
+import argparse
+import http.server
+import json
+import mimetypes
+import re
+import socketserver
+import sys
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+REPO = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from faq_anchor_visual import find_executable, serve  # noqa: E402  同一套产物路由与浏览器定位
+
+PORT = 8936
+VIEWPORT = {"width": 1280, "height": 900}
+MOBILE = {"width": 390, "height": 844}
+GOLDEN = {"year": "壬申", "month": "甲辰", "day": "甲子", "hour": "己巳", "luck_first": "乙巳"}
+SPECIAL = {"date": "1961-11-07", "time": "10:00"}
+PUBLIC_PATH = "/api/public/chart"
+
+
+def read_island(dist: Path, page_path: str) -> dict:
+    html = (dist / (page_path.lstrip("/") + ".html")).read_text(encoding="utf-8")
+    m = re.search(r'<script type="application/json" data-calc-data>(.*?)</script>', html, re.S)
+    if not m:
+        raise SystemExit(f"FAIL: {page_path} 没有数据岛 data-calc-data(模板没渲染?)")
+    return json.loads(m.group(1))
+
+
+def probe_backend(base: str) -> None:
+    try:
+        urllib.request.urlopen(f"{base}/api/health", timeout=5).read()
+    except (urllib.error.URLError, OSError) as e:
+        raise SystemExit(
+            f"FAIL: 本地后端不可达({base}/api/health:{e})。按本文件 docstring 起后端,并用 "
+            "PUBLIC_API_BASE_URL=<同一基址> 重新 npm run build(走查产物不要部署)")
+
+
+def fill_birth(page, lang: str, *, date: str, time: str | None, city: str, gender: str,
+               late: str | None = None, pick: int = 0) -> None:
+    """填生辰帖(不提交)。time=None 表示时辰未知(late = no / yes / unsure 必答)。"""
+    page.fill('input[name="d"]', date)
+    if time is None:
+        page.check('input[name="nt"]', force=True)
+        page.wait_for_timeout(100)
+        page.click(f'input[name="ln"][value="{late}"]', force=True)
+    else:
+        page.fill('input[name="t"]', time)
+    page.click('input[name="c"]')
+    page.wait_for_timeout(400)
+    page.type('input[name="c"]', city, delay=25)
+    page.wait_for_selector('[data-city-list] li[role="option"]', timeout=10000)
+    for _ in range(pick):
+        page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(200)
+    page.click(f'input[name="g"][value="{gender}"]', force=True)
+
+
+def submit_and_wait(page) -> None:
+    page.click('button[type="submit"]')
+    page.wait_for_selector(".pillars, .calc-error", timeout=20000)
+    page.wait_for_timeout(1500)  # 晕墨走完再截图 / 量终态
+
+
+def fill_and_cast(page, lang: str, **kw) -> None:
+    fill_birth(page, lang, **kw)
+    submit_and_wait(page)
+
+
+def burst_until_429(ctx, api_base: str) -> int:
+    """把公开限流桶打满(同 IP;走 Playwright 的请求上下文,不经页面),返回最后一次的状态码。"""
+    last = None
+    for _ in range(45):
+        last = ctx.request.post(f"{api_base}{PUBLIC_PATH}", data=json.dumps(
+            {"birth_datetime": "1992-04-18T09:30:00", "timezone": "Asia/Shanghai", "gender": "male", "longitude": 116.4074}),
+            headers={"Content-Type": "application/json"})
+        if last.status == 429:
+            break
+    return last.status if last else 0
+
+
+def wait_for_bucket(ctx, api_base: str, max_s: float = 25.0) -> bool:
+    """限流桶按 30 次 / 分钟回填:探到一次 200 说明又开始放行——但那一探本身用掉了刚回填的名额,
+    所以再等 2.5 秒让下一个名额回来,随后的真实排盘才不会又撞 429。"""
+    import time
+    deadline = time.monotonic() + max_s
+    while time.monotonic() < deadline:
+        r = ctx.request.post(f"{api_base}{PUBLIC_PATH}", data=json.dumps(
+            {"birth_datetime": "1992-04-18T09:30:00", "timezone": "Asia/Shanghai", "gender": "male", "longitude": 116.4074}),
+            headers={"Content-Type": "application/json"})
+        if r.status == 200:
+            time.sleep(2.6)
+            return True
+        time.sleep(1.0)
+    return False
+
+
+def pillar_ganzhi(page) -> list[str]:
+    return page.evaluate(
+        "() => [...document.querySelectorAll('.pillars .gz:not(.unset-cell) .gz-ch')].map((e) => e.textContent.trim())")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dist", default=str(REPO / "site" / "dist"))
+    parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--executable", default=None)
+    parser.add_argument("--screens", default=str(Path.home() / ".claude" / "jobs" / "seo-batch-2026-12-21" / "task45-screens"))
+    args = parser.parse_args()
+    dist = Path(args.dist).resolve()
+    screens = Path(args.screens)
+    screens.mkdir(parents=True, exist_ok=True)
+    base = f"http://127.0.0.1:{args.port}"
+    api_base = read_island(dist, "/en/bazi-calculator")["apiBaseUrl"]
+    probe_backend(api_base)
+    httpd = serve(dist, args.port)
+    problems: list[str] = []
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        print(("PASS: " if ok else "FAIL: ") + name + (f" — {detail}" if detail else ""))
+        if not ok:
+            problems.append(name)
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=find_executable(args.executable))
+
+            def new_page(viewport=VIEWPORT, **ctx_kwargs):
+                ctx = browser.new_context(viewport=viewport, device_scale_factor=1, **ctx_kwargs)
+                page = ctx.new_page()
+                reqs: list[str] = []
+                errors: list[str] = []
+                page.on("request", lambda r: reqs.append(r.url))
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                page.reqs = reqs  # type: ignore[attr-defined]
+                page.errors = errors  # type: ignore[attr-defined]
+                return ctx, page
+
+            def shot(page, name: str, selector: str | None = None, full: bool = False) -> None:
+                path = screens / f"{name}.png"
+                if selector:
+                    page.locator(selector).first.screenshot(path=str(path))
+                else:
+                    page.screenshot(path=str(path), full_page=full)
+                print(f"  截图 {path}")
+
+            def no_foreign_requests(page, origin: str) -> list[str]:
+                return sorted({u.split("?")[0] for u in page.reqs
+                               if not u.startswith(origin) and not u.startswith(api_base)})
+
+            # ---------- 1 空态 + 脚本只在两页加载 ----------
+            calc_chunk = sorted({Path(u).name for u in re.findall(
+                r'src="(/_astro/[^"]*CalculatorPage[^"]*\.js)"',
+                (dist / "en" / "bazi-calculator.html").read_text(encoding="utf-8"))})
+            referencing = sorted(
+                str(f.relative_to(dist)) for f in dist.rglob("*.html")
+                if any(c in f.read_text(encoding="utf-8") for c in calc_chunk))
+            has_finder = (dist / "en" / "day-master-calculator.html").exists()
+            expected = ["en/bazi-calculator.html", "zh-hant/bazi-calculator.html"] + (
+                ["en/day-master-calculator.html", "zh-hant/day-master-calculator.html"] if has_finder else [])
+            check("1a 排盘器脚本 chunk 只被排盘器页 / 日主查询页引用", referencing == expected,
+                  f"引用页 {referencing}")
+            ctx, page = new_page()
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            check("1b 首屏不加载城市数据", not any("cities" in u for u in page.reqs))
+            check("1c 空态:无四柱、无错误、空态文案可见",
+                  page.evaluate("() => document.querySelector('[data-calc-output]').innerHTML === '' "
+                                "&& !document.querySelector('[data-calc-empty]').hidden "
+                                "&& document.querySelector('noscript') !== null "
+                                "&& !document.querySelector('.calc-error')"))
+            check("1d 干净网址无 noindex", page.evaluate("() => !document.querySelector('meta[name=robots]')"))
+            shot(page, "en-calculator-empty-top")
+            shot(page, "en-calculator-empty-calc", selector=".calc")
+            ctx.close()
+
+            # ---------- 2 排盘 1992-04-18 09:30 北京 男 ----------
+            for lang, labels in (("en", {"weak": "Weak", "dm": "Day Master: Jia Wood", "hour_unknown": "Hour unknown"}),
+                                 ("zh-hant", {"weak": "弱", "dm": "日主:甲木", "hour_unknown": "時辰未知"})):
+                ctx, page = new_page()
+                page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                page.click('input[name="c"]')
+                page.wait_for_timeout(600)
+                check(f"2a[{lang}] 第一次点开城市框才拉 cities.json", any("cities" in u for u in page.reqs))
+                page.reload(wait_until="networkidle")
+                fill_and_cast(page, lang, date="1992-04-18", time="09:30", city="Beijing", gender="m")
+                gz = pillar_ganzhi(page)  # 文档序:先整行天干,再整行地支
+                check(f"2b[{lang}] 1992-04-18 09:30 北京 男 → 天干 壬甲甲己 / 地支 申辰子巳",
+                      gz == ["壬", "甲", "甲", "己", "申", "辰", "子", "巳"], f"got {gz}")
+                cell = lambda sel: page.evaluate(f"() => document.querySelector('{sel}')?.textContent.trim() || ''")  # noqa: E731
+                check(f"2c[{lang}] 日柱整列高亮、日柱藏干「癸 正印」、首步大运乙巳 / 起运 7 岁",
+                      page.evaluate("() => document.querySelector('.pillars [data-col=\"day\"]').classList.contains('dm')")
+                      and page.evaluate("() => document.querySelector('.pillars [data-col=\"day\"].hide').textContent")
+                      .count("癸") >= 1 and (("Direct Resource" in page.evaluate("() => document.querySelector('.pillars [data-col=\"day\"].hide').textContent")) if lang == "en" else ("正印" in page.evaluate("() => document.querySelector('.pillars [data-col=\"day\"].hide').textContent")))
+                      and page.evaluate("() => document.querySelector('.luck-item .g').textContent.trim()") == GOLDEN["luck_first"]
+                      and page.evaluate("() => document.querySelector('.luck-item .age').textContent.trim()") == "7")
+                check(f"2d[{lang}] 旺衰 / 日主 chip / 锁框 / 晕墨",
+                      labels["weak"] in cell(".strength") and labels["dm"] in cell(".res-chips")
+                      and not page.evaluate("() => document.querySelector('[data-calc-reading]').hidden")
+                      and page.evaluate("() => document.querySelector('.pillars').classList.contains('cast')"))
+                cond = page.evaluate(f"""() => [
+                  document.querySelector('.res-chips a.chip')?.getAttribute('href'),
+                  !!document.querySelector('.pillars a.god-link[href="/{lang}/ten-gods/indirect-resource"]'),
+                  !!document.querySelector('.res-chips .chip.not-launched'),
+                  !!document.querySelector('[aria-labelledby="res-stars"] .chip.not-launched'),
+                  document.querySelector('.res-chips a.chip')?.getAttribute('href') === '/{lang}/day-master/jia-wood',
+                ]""")
+                check(f"2e[{lang}] 日主 chip 链到日主页,十神链到十神页,神煞 / 生肖灰显",
+                      cond[0] == f"/{lang}/day-master/jia-wood" and cond[1] and cond[2] and cond[3], f"cond={cond}")
+                url = page.url
+                from urllib.parse import parse_qs, urlsplit
+                q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+                check(f"2f[{lang}] 地址栏换成带参网址 + noindex,follow",
+                      q.get("d") == "1992-04-18" and q.get("t") == "09:30" and q.get("g") == "m"
+                      and q.get("c", "").startswith("Beijing,")
+                      and page.evaluate("() => document.querySelector('meta[name=robots]')?.content") == "noindex, follow",
+                      f"url={url}")
+                check(f"2g[{lang}] 排盘只打了 1 次公开端点,且无第三方请求",
+                      sum(1 for u in page.reqs if u.endswith(PUBLIC_PATH)) == 1 and not no_foreign_requests(page, base),
+                      f"foreign={no_foreign_requests(page, base)}")
+                check(f"2h[{lang}] 无控制台错误", page.errors == [], str(page.errors))
+                shot(page, f"{lang}-calculator-result", selector=".calc")
+                if lang == "en":
+                    # 12 术语释义卡(运行时插入的 .term)
+                    page.hover('.pillars a.term')
+                    page.wait_for_timeout(500)
+                    check("12 结果区的 .term 悬停弹释义卡(事件委托)",
+                          page.evaluate("() => document.querySelector('.pop')?.classList.contains('show') "
+                                        "&& document.querySelector('.pop .pt').textContent.includes('Indirect Resource')"))
+                ctx.close()
+
+            # ---------- 3 时辰未知 ----------
+            for lang, label in (("en", "Hour unknown"), ("zh-hant", "時辰未知")):
+                ctx, page = new_page()
+                page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                page.check('input[name="nt"]', force=True)
+                check(f"3a[{lang}] 勾选不知道时辰 → 半夜问题出现、时间输入隐藏",
+                      page.evaluate("() => !document.querySelector('[data-late-night]').hidden && document.querySelector('[data-time-field]').hidden"))
+                fill_and_cast(page, lang, date="1990-03-15", time=None, city="Beijing", gender="f", late="no")
+                check(f"3b[{lang}] 时柱整列虚线圆位 + {label},年月日三柱照常",
+                      page.evaluate("() => document.querySelectorAll('.pillars .unset-cell').length === 6 "
+                                    f"&& document.querySelector('.pillars').textContent.includes('{label}')")
+                      and len(pillar_ganzhi(page)) == 6 and not page.query_selector(".calc-error"))
+                check(f"3c[{lang}] 时辰未知 → 喜忌未判定,不猜",
+                      ("Not judged" in page.evaluate("() => document.querySelector('.strength').textContent"))
+                      if lang == "en" else ("未判定" in page.evaluate("() => document.querySelector('.strength').textContent")))
+                shot(page, f"{lang}-calculator-hour-unknown", selector=".calc")
+                ctx.close()
+
+            # ---------- 4 从格 ----------
+            for lang, label in (("en", "Special pattern"), ("zh-hant", "從格")):
+                ctx, page = new_page()
+                page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                fill_and_cast(page, lang, date=SPECIAL["date"], time=SPECIAL["time"], city="Beijing", gender="f")
+                strength = page.evaluate("() => document.querySelector('.strength').textContent")
+                check(f"4[{lang}] 1961-11-07 10:00 北京 女 → 从格:{label},喜忌留空不猜",
+                      label in strength and (("left open" in strength) if lang == "en" else ("留空不猜" in strength)),
+                      strength[:120])
+                shot(page, f"{lang}-calculator-special-pattern", selector=".calc")
+                ctx.close()
+
+            # ---------- 5 429(把公开桶打满后再提交)----------
+            ctx, page = new_page()
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            # 先把表单填好,再把桶打满、立刻提交——桶按 30 次 / 分钟回填,先打满再填表会缓过来
+            fill_birth(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
+            status = burst_until_429(ctx, api_base)
+            check("5a 公开桶能被打到 429(真实限流路径)", status == 429, f"last={status}")
+            submit_and_wait(page)
+            err = page.evaluate("() => document.querySelector('.calc-error')?.dataset.error || ''")
+            check("5b 提交 → 原地 rateLimited 错误态,重试按钮倒计时且不可点,无假数据",
+                  err == "rateLimited" and page.evaluate(
+                      "() => { const b = document.querySelector('.calc-error .retry'); return b && b.disabled && /\\(\\d+\\)/.test(b.textContent); }")
+                  and page.evaluate("() => !document.querySelector('.pillars')"),
+                  f"error={err}")
+            shot(page, "en-calculator-429", selector=".calc")
+            ctx.close()
+
+            # ---------- 6 / 7 / 8 接口失败三态 ----------
+            def fail_case(name: str, route_handler, expect: str, lang: str = "en") -> None:
+                c, pg = new_page()
+                pg.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
+                pg.route(f"**{PUBLIC_PATH}", route_handler)
+                fill_and_cast(pg, lang, date="1992-04-18", time="09:30", city="Beijing", gender="m")
+                got = pg.evaluate("() => document.querySelector('.calc-error')?.dataset.error || ''")
+                check(f"{name} → 原地 {expect} 错误态,无假数据",
+                      got == expect and pg.evaluate("() => !document.querySelector('.pillars')"), f"got={got}")
+                return c, pg
+
+            ctx, page = fail_case("6a 500", lambda r: r.fulfill(status=500, body="{}"), "serverError")
+            page.unroute(f"**{PUBLIC_PATH}")
+            wait_for_bucket(ctx, api_base)  # 5 刚把桶打满:等它回填出一个名额再重试
+            page.click(".calc-error .retry")
+            page.wait_for_selector(".pillars", timeout=20000)
+            check("6b 解除拦截后点重试 → 成功排盘", pillar_ganzhi(page) == ["壬", "甲", "甲", "己", "申", "辰", "子", "巳"])
+            shot(page, "en-calculator-server-error-retried", selector=".calc")
+            ctx.close()
+
+            ctx, page = new_page()
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            fill_birth(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
+            ctx.set_offline(True)  # 城市数据已拉到;只让排盘请求断网
+            submit_and_wait(page)
+            got = page.evaluate("() => document.querySelector('.calc-error')?.dataset.error || ''")
+            check("7a 断网 → networkError 错误态", got == "networkError", f"got={got}")
+            shot(page, "en-calculator-offline", selector=".calc")
+            ctx.set_offline(False)
+            wait_for_bucket(ctx, api_base)
+            page.click(".calc-error .retry")
+            page.wait_for_selector(".pillars", timeout=20000)
+            check("7b 恢复联网后重试 → 成功", len(pillar_ganzhi(page)) == 8)
+            ctx.close()
+
+            ctx, page = fail_case("8 坏响应(非 JSON)", lambda r: r.fulfill(status=200, content_type="text/html", body="<html>oops</html>"), "badResponse")
+            ctx.close()
+            ctx, page = fail_case("8b 坏响应(缺字段)", lambda r: r.fulfill(status=200, content_type="application/json", body='{"pillars":{}}'), "badResponse")
+            ctx.close()
+
+            # ---------- 9 无 JS ----------
+            ctx, page = new_page(java_script_enabled=False)
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            check("9a 无 JS:<noscript> 说明可见(引擎把它解析成真实节点),结果区为空",
+                  page.locator("noscript .noscript-box").count() == 1
+                  and page.locator("[data-calc-empty]").is_visible() and page.locator(".pillars").count() == 0)
+            page.fill('input[name="d"]', "1992-04-18")
+            page.fill('input[name="t"]', "09:30")
+            page.fill('input[name="c"]', "Beijing, China")
+            page.check('input[name="g"][value="m"]', force=True)  # 单选带 required,不选原生校验不放行
+            page.click('button[type="submit"]')
+            page.wait_for_load_state("networkidle")
+            check("9b 无 JS 提交原生表单 → 带参重载,仍只有 <noscript> 说明、没有任何结果",
+                  "d=1992-04-18" in page.url and page.locator(".pillars").count() == 0
+                  and page.locator("noscript .noscript-box").count() == 1
+                  and page.locator(".calc-error").count() == 0)
+            shot(page, "en-calculator-nojs", full=False)
+            ctx.close()
+
+            # ---------- 10 带参网址直达 ----------
+            ctx, page = new_page()
+            page.goto(f"{base}/en/bazi-calculator?d=1992-04-18&t=09:30&c=Beijing%2C%20China&g=m", wait_until="networkidle")
+            page.wait_for_selector(".pillars", timeout=20000)
+            check("10 带参网址直达 → 回填 + 自动排盘(壬申 甲辰)",
+                  pillar_ganzhi(page) == ["壬", "甲", "甲", "己", "申", "辰", "子", "巳"]
+                  and page.input_value('input[name="c"]').startswith("Beijing,")
+                  and page.evaluate("() => document.querySelector('meta[name=robots]')?.content") == "noindex, follow")
+            ctx.close()
+
+            # ---------- 13 减少动态效果 ----------
+            ctx, page = new_page(reduced_motion="reduce")
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            fill_and_cast(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
+            page.wait_for_timeout(100)
+            ops = page.evaluate("() => [...document.querySelectorAll('.pillars .reveal-col')].map((e) => getComputedStyle(e).opacity)")
+            check("13 减少动态效果:四柱不播晕墨,直接可见", len(ops) == 8 and set(ops) == {"1"}, f"opacity={set(ops)}")
+            ctx.close()
+
+            # ---------- 手机宽度截图(结果态)----------
+            ctx, page = new_page(viewport=MOBILE, is_mobile=True, has_touch=True)
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            shot(page, "en-calculator-mobile-empty", full=True)
+            fill_and_cast(page, "en", date="1992-04-18", time="09:30", city="Beijing", gender="m")
+            overflow = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
+            check("M 手机宽度排盘成功且无横向溢出(布局视口没有被内容撑宽)", overflow[0] <= MOBILE["width"] + 1 and overflow[1] == MOBILE["width"],
+                  f"scrollWidth={overflow[0]} innerWidth={overflow[1]}")
+            shot(page, "en-calculator-mobile-result", full=True)
+            ctx.close()
+
+            # ---------- 14 日主查询页(45.4;页面存在才跑)----------
+            if (dist / "en" / "day-master-calculator.html").exists():
+                for lang, expect in (("en", ("Jia Wood", "jia-wood", "Your day pillar's stem")),
+                                     ("zh-hant", ("甲木", "jia-wood", "日柱天干為甲"))):
+                    ctx, page = new_page()
+                    page.goto(f"{base}/{lang}/day-master-calculator", wait_until="networkidle")
+                    check(f"14a[{lang}] 日主查询页:只填日期 + 出生地 + 半夜问题(没有时间输入)",
+                          page.locator('input[name="t"]').count() == 0 and page.locator('input[name="d"]').count() == 1)
+                    page.fill('input[name="d"]', "1992-04-18")
+                    page.click(f'input[name="ln"][value="no"]', force=True)
+                    page.click('input[name="c"]')
+                    page.wait_for_timeout(400)
+                    page.type('input[name="c"]', "Beijing", delay=25)
+                    page.wait_for_selector('[data-city-list] li[role="option"]', timeout=10000)
+                    page.keyboard.press("Enter")
+                    page.click('[data-dm-finder] button[type="submit"]')
+                    page.wait_for_selector(".dm-result", timeout=20000)
+                    page.wait_for_timeout(800)
+                    txt = page.evaluate("() => document.querySelector('.dm-result').textContent")
+                    href = page.evaluate("() => document.querySelector('.dm-result a[href*=\"/day-master/\"]')?.getAttribute('href')")
+                    check(f"14b[{lang}] 1992-04-18 → 日主 {expect[0]},链到日主页,带该页 In short",
+                          expect[0] in txt and expect[2] in txt and href == f"/{lang}/day-master/{expect[1]}", f"href={href} text={txt[:120]}")
+                    body = page.evaluate("() => document.body.textContent")
+                    check(f"14c[{lang}] 页面有 23:00–24:00 日柱属次日的说明一行",
+                          ("23:00" in body and ("next day" in body)) if lang == "en" else ("23:00" in body and "次日" in body))
+                    shot(page, f"{lang}-day-master-result")
+                    ctx.close()
+            else:
+                print("SKIP: 14 日主查询页尚未构建(45.4 未做)")
+
+            browser.close()
+    finally:
+        httpd.shutdown()
+
+    if problems:
+        print(f"\ncalculator_visual: {len(problems)} 项失败", file=sys.stderr)
+        return 1
+    print("\ncalculator_visual: 全部通过")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

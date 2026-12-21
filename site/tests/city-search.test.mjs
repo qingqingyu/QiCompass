@@ -57,8 +57,8 @@ test("索引:cities.json 形态与自洽性(列序 / 排序 / 时区下标 / 国
   }
   // 人口门槛:子集里低于 15 万的只能是补进来的首都(数量与 _meta 一致)
   assert.equal(index.cities.filter((c) => c.pop < 150000).length, data._meta.counts.capitalsAdded);
-  assert.throws(() => createCityIndex({ cities: [] }), /结构不符/);
-  assert.throws(() => createCityIndex({ ...data, _meta: { columns: ["x"] } }), /列序/);
+  assert.throws(() => createCityIndex({ cities: [] }), /unexpected cities.json shape/);
+  assert.throws(() => createCityIndex({ ...data, _meta: { columns: ["x"] } }), /column order/);
 });
 
 test("金标准:期望城市在子集里的条目,网页排序与 iOS 一致(第 1 名 / 前 top 名)", () => {
@@ -137,6 +137,6 @@ test("展示文案:en / zh-hant 两种语言的地区串、回显与偏移标签
   assert.equal(hkTw.region, "中國香港");
   assert.equal(hkTw.value, "Hong Kong, 中國香港");
   // 繁体国家名缺失(页面数据岛没覆盖)显式报错,不回落英文
-  assert.throws(() => placeLabels(index, bj, "zh-hant", {}), /繁体国家名缺 CN/);
-  assert.throws(() => placeLabels(index, bj, "ja", {}), /语言未登记/);
+  assert.throws(() => placeLabels(index, bj, "zh-hant", {}), /no zh-Hant country name for CN/);
+  assert.throws(() => placeLabels(index, bj, "ja", {}), /language not registered/);
 });

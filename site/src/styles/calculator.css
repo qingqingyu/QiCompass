@@ -1,0 +1,236 @@
+/* ==========================================================================
+   排盘器页 + 日主查询页(TASK-45.3 / 45.4)——移植设计稿 calculator.html 的页内样式。
+   token(纸 / 墨 / 朱红 / hairline / 五行色)与 .pillars / .elbar / .chip / .locked-box /
+   .input / .field / .check / .btn 的基础形态都在 global.css;这里只放这两个页面才有的:
+   两栏 .calc、生辰帖 .slip、城市自动补全 .ac、结果区各块、晕墨、错误态。
+   只由这两个页面 import(不进全站 CSS);运行时由脚本插入的节点用的类名也定义在这里
+   (Astro 组件级 <style> 会加作用域,脚本拼的 HTML 拿不到作用域属性)。
+   ========================================================================== */
+
+.calc {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+  border-top: 1px solid var(--hairline);
+  padding-top: 40px;
+}
+.calc > * { min-width: 0; }
+@media (max-width: 1000px) { .calc { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+
+/* ---------- 生辰帖 ---------- */
+.slip {
+  position: sticky;
+  top: 92px;
+  background: var(--paper-raised);
+  border-radius: var(--r-md);
+  padding: 28px 28px 24px 64px;
+}
+.slip-label {
+  position: absolute;
+  left: 22px;
+  top: 28px;
+  writing-mode: vertical-rl;
+  font: 15px var(--f-zh);
+  letter-spacing: .5em;
+  color: var(--ink-muted);
+}
+.slip::after {
+  content: "";
+  position: absolute;
+  left: 48px;
+  top: 28px;
+  bottom: 28px;
+  width: 1px;
+  background: var(--hairline);
+}
+.slip form { display: grid; gap: 18px; position: relative; }
+.field-error { color: var(--cinnabar); font-size: 13.5px; line-height: 1.5; margin: 0; }
+.field-error:empty { display: none; }
+.input[aria-invalid="true"] { border-color: var(--cinnabar); }
+@media (max-width: 1000px) { .slip { position: relative; top: 0; } }
+@media (max-width: 640px) {
+  .slip { padding: 24px 18px 20px 52px; }
+  .slip-label { left: 16px; font-size: 13px; }
+  .slip::after { left: 38px; }
+}
+
+fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.field legend { font-size: 12.5px; letter-spacing: .08em; color: var(--ink-muted); padding: 0; margin-bottom: 8px; }
+.rule { font-size: 12.5px; color: var(--ink-muted); line-height: 1.5; border-top: 1px solid var(--hairline); padding-top: 14px; margin: 0; }
+
+/* 时辰未知的半夜问题:勾选后才显示(hidden 属性由脚本摘;无 JS 时整页不可用,见 <noscript>) */
+.late-night { display: grid; gap: 8px; }
+.late-night[hidden] { display: none; }
+.late-night .q { font-size: 14.5px; color: var(--ink); margin: 0; }
+
+/* 性别 / 半夜答案的分段选择 */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--hairline); border-radius: var(--r-sm); overflow: hidden; }
+.seg.seg-3 { grid-auto-columns: 1fr; }
+.seg label { position: relative; text-align: center; padding: 11px 6px; font-size: 14.5px; cursor: pointer; color: var(--ink-muted); }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--ink-deep); color: var(--on-ink-deep); }
+.seg label:has(input:focus-visible) { outline: 1.5px solid var(--cinnabar); outline-offset: -3px; }
+
+/* ---------- 城市自动补全(combobox)---------- */
+.ac { position: relative; }
+.ac-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  z-index: 5;
+  max-height: 320px;
+  overflow-y: auto;
+  box-shadow: 0 1px 0 var(--hairline);
+}
+.ac-list[hidden] { display: none; }
+.ac-list li {
+  padding: 10px 14px;
+  font-size: 14.5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+  cursor: pointer;
+}
+.ac-list li:hover, .ac-list li[aria-selected="true"] { background: var(--cinnabar-soft); }
+.ac-list li .n { color: var(--ink); }
+.ac-list li .n small { display: block; color: var(--ink-muted); font-size: 12.5px; }
+.ac-list li .h { color: var(--ink-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ac-list li.status { cursor: default; color: var(--ink-muted); font-size: 13.5px; }
+.ac-list li.status:hover { background: transparent; }
+.ac-list li.error { color: var(--cinnabar); }
+
+/* ---------- 结果区 ---------- */
+.calc-empty { color: var(--ink-muted); font-size: 16px; line-height: 1.6; border-top: 1px solid var(--hairline); padding-top: 24px; max-width: 40em; }
+.res-meta { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: baseline; margin-bottom: 26px; }
+.res-meta .when { font: 400 24px/1.2 var(--f-serif); }
+.res-block { margin-top: 48px; }
+.res-block > header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.res-block > header h2 { font: 400 22px/1.2 var(--f-serif); display: flex; gap: 12px; align-items: baseline; }
+.res-block > header h2 .zh { white-space: nowrap; font-size: 15px; color: var(--ink-muted); letter-spacing: .2em; }
+.res-chips .chip .zh { font-size: 15px; }
+.res-chips .chip .pos { color: var(--ink-muted); }
+.chip.not-launched, .god-link.not-launched { opacity: .45; }
+.calc-note { margin: 16px 0 0; }
+.res-block .calc-note:first-child { margin-top: 0; }
+
+/* 四柱表:global.css 的 .pillars 基础形态 + 这里的补充 */
+.pillars .gz-ch { font-family: var(--f-zh); font-weight: 500; }
+.pillars a { text-decoration: none; }
+.pillars a:hover { text-decoration: underline; text-decoration-color: var(--hairline); }
+.pillars .god-link { font-size: 13px; }
+.pillars .dm-tag { color: var(--cinnabar); font-size: 13px; }
+.pillars .hide { display: grid; gap: 4px; justify-items: center; }
+.pillars .hide-row { white-space: nowrap; font: 13px/1.5 var(--f-zh); color: var(--ink-muted); }
+.pillars .hide-row .zh { font-size: 14px; }
+.pillars .hide-row .god-link { font-family: var(--f-sans); font-size: 12.5px; }
+.pillars .hide-row .n-zh { display: none; }
+.pillars .unset { display: grid; justify-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.35; }
+/* 虚线圆位:dashed = 未知 / 不确定(DESIGN.md 虚线语义;与 NumeralBadge 锁定态同一笔法) */
+.pillars .unset-circle {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px dashed var(--hairline-dashed);
+}
+.pillars .gz.unset-cell .unset-circle { width: 46px; height: 46px; }
+
+/* 窄屏(en 页):藏干行的十神只显示两个字的简体名——英文名 nowrap 会把四柱表撑出视口
+   (整页被手机浏览器按内容宽度缩小,2026-12-21 走查实测 390 宽的页被撑到 573) */
+@media (max-width: 640px) {
+  .pillars .hide-row .n-en { display: none; }
+  .pillars .hide-row .n-zh { display: inline; font-family: var(--f-zh); }
+}
+
+/* 晕墨:四柱天干 / 地支两行按列 0 / .3 / .6 / .9s 依次显现(reveal-col 由脚本拼进 HTML;
+   .cast 在插入后下一帧加上,动画才开始;减少动态效果 → 同时显示) */
+.js .calc-result .pillars .reveal-col { opacity: 0; filter: blur(7px); }
+.calc-result .pillars.cast .reveal-col { animation: inkIn 1.1s var(--ease-ink) forwards; }
+.calc-result .pillars.cast .c1 { animation-delay: .05s; }
+.calc-result .pillars.cast .c2 { animation-delay: .35s; }
+.calc-result .pillars.cast .c3 { animation-delay: .65s; }
+.calc-result .pillars.cast .c4 { animation-delay: .95s; }
+@media (prefers-reduced-motion: reduce) {
+  .js .calc-result .pillars .reveal-col { opacity: 1; filter: none; animation: none; }
+}
+
+/* 五行比例条:global.css 的 .elbar / .ellegend */
+.ellegend .zh { margin-left: 2px; }
+
+/* 旺衰与喜忌 */
+.strength { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--hairline); }
+.strength > div { padding: 16px 16px 16px 0; }
+.strength > div + div { padding-left: 16px; border-left: 1px solid var(--hairline); }
+.strength b { display: block; font: 400 22px/1.3 var(--f-serif); margin-top: 6px; }
+.strength b.els { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 20px; }
+.strength .el-chip { display: inline-flex; gap: 6px; align-items: baseline; color: inherit; text-decoration: none; }
+.strength .el-chip .zh { font-size: 24px; }
+.strength .el-chip span:last-child { font-size: 14px; color: var(--ink-muted); font-family: var(--f-sans); }
+.strength .el-chip.not-launched { opacity: 1; }
+.strength .el-chip.not-launched span:last-child { opacity: .45; }
+@media (max-width: 640px) {
+  .strength { grid-template-columns: 1fr; }
+  .strength > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--hairline); }
+}
+
+/* 大运横轴 */
+.luck { display: grid; grid-template-columns: repeat(9, minmax(64px, 1fr)); overflow-x: auto; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); scrollbar-width: thin; }
+.luck-item { text-align: center; padding: 14px 4px 12px; position: relative; }
+.luck-item + .luck-item { border-left: 1px solid var(--hairline); }
+.luck .age { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.luck .g { font: 500 24px/1.25 var(--f-zh); display: block; margin: 8px 0 6px; }
+.luck .g span + span::before { content: ""; }
+.luck .y { font-size: 11px; color: var(--ink-muted-2); font-variant-numeric: tabular-nums; }
+.luck-item.cur { background: var(--cinnabar-soft); }
+.luck-item.cur::before { content: ""; position: absolute; top: 8px; right: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--cinnabar); }
+@media (max-width: 640px) { .luck { grid-template-columns: repeat(9, 72px); } }
+
+/* 神煞 chips:global.css 的 .chip */
+.star-chip .zh { margin-right: 2px; }
+
+/* ---------- 「The reading」锁框(虚线 = 锁定,DESIGN.md)---------- */
+.reading { margin-top: 56px; }
+.reading-head { display: flex; gap: 14px; align-items: center; }
+.reading h2 { margin-top: 16px; font-size: 26px; }
+.reading ol { list-style: none; padding: 0; margin: 18px 0 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.reading li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; }
+.reading li small { display: block; color: var(--ink-muted); font-size: 12.5px; }
+.reading .foot { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .reading ol { grid-template-columns: 1fr; } }
+
+/* ---------- 错误态(原地、可重试;绝不显示假数据)---------- */
+.calc-error { border: 1px solid var(--hairline); border-left: 2px solid var(--cinnabar); border-radius: var(--r-sm); padding: 18px 20px; display: grid; gap: 12px; justify-items: start; }
+.calc-error p { margin: 0; max-width: 40em; }
+.calc-error .btn { height: 40px; }
+
+/* ---------- 无 JS 说明 ---------- */
+.noscript-box { max-width: 680px; }
+.noscript-box .h3 { margin: 16px 0 10px; }
+.noscript-box p { margin: 0 0 18px; max-width: 36em; }
+
+/* ---------- 日主查询小工具(独立页 + 日主页右栏同款)---------- */
+.dm-finder { display: grid; gap: 14px; }
+.dm-finder .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dm-finder .row.one { grid-template-columns: 1fr; }
+.dm-finder .btn { width: 100%; height: 48px; }
+.dm-finder .caption.privacy { margin: 0; }
+.dm-result { border-top: 1px solid var(--hairline); padding-top: 20px; margin-top: 6px; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
+.dm-result .glyph { font: 500 56px/1 var(--f-zh); }
+.dm-result .kicker { margin: 0 0 6px; }
+.dm-result .nm { font: 400 22px/1.2 var(--f-serif); }
+.dm-result .dp { margin-top: 6px; }
+.dm-result .ins { margin: 10px 0 0; font-family: var(--f-serif); font-size: 16px; line-height: 1.5; }
+.dm-result .link-arrow { margin-top: 12px; }
+.dm-result.unsettled .glyph { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px dashed var(--hairline-dashed); }
+.dm-result .unset-note { grid-column: 1 / -1; margin: 0; }
+.rail-list + .dm-finder { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+.rail-r .dm-finder { font-size: 14px; }

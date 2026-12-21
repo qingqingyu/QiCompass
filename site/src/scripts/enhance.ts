@@ -151,9 +151,12 @@ import { FAQ_ANCHOR_PREFIX } from "../lib/faq-anchor.mjs";
     const docLang = document.documentElement.lang || "en";
     const readLabel = docLang.toLowerCase().startsWith("zh") ? "閱讀完整條目" : "Read the full entry";
     let hideTimer: number | undefined;
+    // 当前卡对应的术语(委托版用它跳过同一术语的重复 mouseover);声明在 showPop 之前,两个闭包共用
+    let currentTerm: HTMLElement | null = null;
     function hidePop(): void {
       hideTimer = window.setTimeout(function () {
         pop.classList.remove("show");
+        currentTerm = null;
       }, 180);
     }
     function showPop(term: HTMLElement): void {
@@ -161,8 +164,10 @@ import { FAQ_ANCHOR_PREFIX } from "../lib/faq-anchor.mjs";
       const def = term.getAttribute("data-def");
       if (!def) {
         pop.classList.remove("show"); // 防御:无释义时收回上一张已显示的卡
+        currentTerm = null;
         return;
       }
+      currentTerm = term;
       pop.innerHTML = "";
       const h = document.createElement("p"); // .pt(非标题:避免文章大纲层级跳跃)
       h.className = "pt";
@@ -200,16 +205,34 @@ import { FAQ_ANCHOR_PREFIX } from "../lib/faq-anchor.mjs";
       term.setAttribute("aria-describedby", "term-pop");
       pop.classList.add("show");
     }
-    document.querySelectorAll<HTMLElement>(".term[data-def]").forEach(function (term) {
-      term.addEventListener("mouseenter", function () {
-        showPop(term);
-      });
-      term.addEventListener("mouseleave", hidePop);
-      // 键盘可达(规格 §10:focus 显示 / blur 隐藏,与设计稿 site.js 一致)
-      term.addEventListener("focus", function () {
-        showPop(term);
-      });
-      term.addEventListener("blur", hidePop);
+    // 事件委托(TASK-45.3:排盘器结果区的 .term 由脚本在运行时插入,逐个绑会漏):mouseover / mouseout /
+    // focusin / focusout 都冒泡。术语内部子节点之间移动不算离开(relatedTarget 仍在术语内);
+    // 同一术语重复的 mouseover 不重绘卡。键盘:焦点落进术语显示、离开隐藏(规格 §10,与设计稿一致)
+    function termOf(target: EventTarget | null): HTMLElement | null {
+      const el = target instanceof Element ? target.closest<HTMLElement>(".term[data-def]") : null;
+      return el && document.documentElement.contains(el) ? el : null;
+    }
+    function showFor(target: EventTarget | null): void {
+      const term = termOf(target);
+      if (!term) return;
+      if (term === currentTerm) {
+        window.clearTimeout(hideTimer); // 隐藏计时器在走时又回到同一术语:只取消隐藏,不重绘
+        return;
+      }
+      showPop(term);
+    }
+    document.addEventListener("mouseover", function (e) {
+      showFor(e.target);
+    });
+    document.addEventListener("mouseout", function (e) {
+      const term = termOf(e.target);
+      if (term && !(e.relatedTarget instanceof Node && term.contains(e.relatedTarget))) hidePop();
+    });
+    document.addEventListener("focusin", function (e) {
+      showFor(e.target);
+    });
+    document.addEventListener("focusout", function (e) {
+      if (termOf(e.target)) hidePop();
     });
     pop.addEventListener("mouseenter", function () {
       window.clearTimeout(hideTimer);

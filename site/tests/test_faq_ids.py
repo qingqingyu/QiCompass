@@ -24,8 +24,9 @@
       两种报错带文件:行号且指明该补什么
     K --check:有缺 id → exit 1 且不写文件
   口径锁:
-    L 页面代码里的问答(pages/{en,zh-hant}/{index,bazi-calculator,support}.astro 手写 id):
-      每条都有、格式合法、同页唯一、en / zh-hant 按位置相等
+    L 页面代码里的问答(pages/{en,zh-hant}/{index,support}.astro 手写 id;
+      L' 排盘器页在 components/CalculatorPage.astro 的 PAGE 表里,TASK-45.3 起):
+      每条都有、格式合法、同页唯一、en / zh-hant 按位置相等(L' 另与产物锚点集合比对)
     M faq id 的正则与上限四份实现相等:content.config.ts 的 faqId = checker 的
       FAQ_ID_RE / FAQ_ID_MAX = 生成脚本的 MAX_LEN = 渲染前校验 src/lib/faq-anchor.mjs 的
       FAQ_ID_RE / FAQ_ID_MAX(纯标准库脚本不 import checker、组件不 import zod schema,只能锁);
@@ -384,7 +385,10 @@ def load_checker():
 def page_code_cases() -> None:
     # L 页面代码里的问答(规格 39.1.3 手写 id):每条都有、格式合法、同页唯一、双胞胎按位置相等
     checker = load_checker()
-    for name in ("index", "bazi-calculator", "support"):
+    # TASK-45.3 起排盘器页的问答数组在 components/CalculatorPage.astro(PAGE 表里按语言各一份,单行写法),
+    # pages/{lang}/bazi-calculator.astro 只是传语言的壳——那一页由 L' 组单独锁
+    page_code_component_cases(checker)
+    for name in ("index", "support"):
         ids: dict[str, list[str]] = {}
         every_item_has_id = True
         for lang in ("en", "zh-hant"):
@@ -398,6 +402,34 @@ def page_code_cases() -> None:
                all(checker.FAQ_ID_RE.fullmatch(i) and len(i) <= checker.FAQ_ID_MAX for i in ids["en"])
                and len(set(ids["en"])) == len(ids["en"]), f"ids={ids}")
         expect(f"L {name}: en / zh-hant 按位置同 id", ids["en"] == ids["zh-hant"], f"ids={ids}")
+
+
+def page_code_component_cases(checker) -> None:
+    # L' 组件里的双份问答(TASK-45.3:components/CalculatorPage.astro 的 PAGE.en / PAGE["zh-hant"]
+    #    各一组 faq,单行对象写法 `{ q: …, a: …, id: "…" },`):位置一一对应、id 相同;与产物对得上
+    src = (REPO / "site" / "src" / "components" / "CalculatorPage.astro").read_text(encoding="utf-8")
+    ids: dict[str, list[str]] = {}
+    for lang in ("en", '"zh-hant"'):
+        block = re.search(rf"^  {re.escape(lang)}: \{{\n(.*?)^  \}},", src, re.S | re.M)
+        assert block is not None, f"夹具自检失败:CalculatorPage.astro 的 {lang} 页面文案块形态变了,测试同步改"
+        faq_block = re.search(r"    faq: \[\n(.*?)^    \],", block.group(1), re.S | re.M)
+        assert faq_block is not None, f"夹具自检失败:CalculatorPage.astro 的 {lang} faq 数组形态变了,测试同步改"
+        ids[lang] = re.findall(r'^\s+\{ q: ".*?", a: ".*?", id: "([^"]*)" \},?$', faq_block.group(1), re.M)
+        n_q = len(re.findall(r"^\s+\{ q: ", faq_block.group(1), re.M))
+        expect(f"L' bazi-calculator({lang}): 每条都有 id", len(ids[lang]) == n_q and n_q >= 2, f"ids={ids[lang]} q={n_q}")
+    expect("L' bazi-calculator(CalculatorPage.astro): 格式合法且同页唯一",
+           all(checker.FAQ_ID_RE.fullmatch(i) and len(i) <= checker.FAQ_ID_MAX for i in ids["en"])
+           and len(set(ids["en"])) == len(ids["en"]), f"ids={ids}")
+    expect("L' bazi-calculator(CalculatorPage.astro): en / zh-hant 按位置同 id",
+           ids["en"] == ids['"zh-hant"'], f"ids={ids}")
+    # 与构建产物对得上(两腿页面的问答锚点集合 = 字面量 id;dist 不存在时跳过)
+    for lang in ("en", "zh-hant"):
+        page = REPO / "site" / "dist" / lang / "bazi-calculator.html"
+        if not page.exists():
+            continue
+        found = set(re.findall(r'<details\b[^>]*\bid="(faq-[^"]+)"', page.read_text(encoding="utf-8")))
+        expect(f"L' {lang}/bazi-calculator.html 的问答锚点 = 字面量 id",
+               found == {f"faq-{i}" for i in ids["en"]}, f"dist={sorted(found)} literal={ids['en']}")
 
 
 def ts_contract_cases() -> None:

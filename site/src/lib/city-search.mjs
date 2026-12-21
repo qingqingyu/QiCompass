@@ -15,7 +15,7 @@
 /** 归一化键(与 build_city_db.normalize_key / Swift normalizeKey 同规则)。 */
 export function normalizeKey(raw) {
   if (typeof raw !== "string") {
-    throw new TypeError(`normalizeKey: 须传字符串,收到 ${typeof raw}`);
+    throw new TypeError(`normalizeKey: expected a string, got ${typeof raw}`);
   }
   const nfkd = raw.normalize("NFC").normalize("NFKD");
   let s = "";
@@ -42,22 +42,22 @@ export function queryPrefersChina(normalizedQuery) {
 export function createCityIndex(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.cities) || !Array.isArray(data.tz)
       || !data.countries || typeof data.countries !== "object") {
-    throw new Error("city-search: cities.json 结构不符(须含 cities[] / tz[] / countries{})");
+    throw new Error("city-search: unexpected cities.json shape (needs cities[] / tz[] / countries{})");
   }
   const cols = data._meta?.columns;
   const expected = ["geoname_id", "name_en", "name_zh", "country_code", "admin1_en",
     "latitude", "longitude", "tz_index", "population", "search_keys"];
   if (!Array.isArray(cols) || cols.join() !== expected.join()) {
-    throw new Error(`city-search: cities.json 的 _meta.columns 与本模块预期的列序不一致(${JSON.stringify(cols)});导出脚本改列序时同步改这里`);
+    throw new Error(`city-search: cities.json _meta.columns differs from the expected column order (${JSON.stringify(cols)}); update this module when the exporter changes the order`);
   }
   const cities = data.cities.map((row, i) => {
     if (!Array.isArray(row) || row.length !== expected.length) {
-      throw new Error(`city-search: cities[${i}] 不是 ${expected.length} 列的数组`);
+      throw new Error(`city-search: cities[${i}] is not a ${expected.length}-column array`);
     }
     const [id, name, nameZh, cc, admin1, lat, lon, tzIndex, pop, keys] = row;
     const tz = data.tz[tzIndex];
     if (typeof tz !== "string" || !Array.isArray(keys) || keys.length === 0) {
-      throw new Error(`city-search: cities[${i}](${name})tz_index 越界或没有搜索键`);
+      throw new Error(`city-search: cities[${i}](${name}) has an out-of-range tz_index or no search keys`);
     }
     return { id, name, nameZh, cc, admin1, lat, lon, tz, pop, keys };
   });
@@ -108,7 +108,7 @@ export function searchCities(index, rawQuery, limit = 8) {
 function countryOf(index, city) {
   const entry = index.countries[city.cc];
   if (!Array.isArray(entry) || entry.length !== 2) {
-    throw new Error(`city-search: countries 表缺 ${city.cc}(导出子集与国家表不同步?)`);
+    throw new Error(`city-search: countries table lacks ${city.cc} (exported subset and country table out of sync?)`);
   }
   return { en: entry[0], zh: entry[1] };
 }
@@ -175,12 +175,12 @@ export function utcOffsetLabel(tz, now = new Date()) {
  */
 export function countryDisplayName(index, city, lang, countryNamesZhHant) {
   if (lang !== "en" && lang !== "zh-hant") {
-    throw new Error(`countryDisplayName: 语言未登记 ${lang}`);
+    throw new Error(`countryDisplayName: language not registered: ${lang}`);
   }
   if (lang === "en") return countryOf(index, city).en;
   const hant = Object.hasOwn(countryNamesZhHant, city.cc) ? countryNamesZhHant[city.cc] : undefined;
   if (typeof hant !== "string" || hant === "") {
-    throw new Error(`countryDisplayName: 繁体国家名缺 ${city.cc}(页面数据岛没覆盖导出子集里的全部国家码)`);
+    throw new Error(`countryDisplayName: no zh-Hant country name for ${city.cc} (page data island does not cover every country code of the exported subset)`);
   }
   return hant;
 }

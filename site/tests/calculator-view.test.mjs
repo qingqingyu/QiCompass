@@ -1,0 +1,281 @@
+// TASK-45.3:排盘器结果区纯函数(site/src/lib/calculator-view.mjs / calculator-strings.mjs /
+// calculator-data.mjs)的回归。响应夹具 = fixtures/public-chart/*.json(本地后端 POST /api/public/chart
+// 的真实响应:1992 金样本 / 时辰未知 / 从格 / 立春日时辰未知 / 夏令时跳过段 / 春节立春口径不一致)。
+// 这里锁的是「渲染只读响应、不在浏览器推断」:各态的显示、内链与灰显、查表缺键显式报错、转义。
+// 运行:node --test site/tests/calculator-view.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  assertChartResponse, birthQueryString, buildChartRequest, buildDayMasterRequest, clockOf, currentLuckIndex,
+  dateLabel, offsetLabel, parseBirthParams, renderChart, renderError,
+} from "../src/lib/calculator-view.mjs";
+import { CALC_STRINGS, fill, pickStrings } from "../src/lib/calculator-strings.mjs";
+import { buildCalculatorData, serializeCalculatorData } from "../src/lib/calculator-data.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const siteRoot = join(here, "..");
+const fixture = (name) => JSON.parse(readFileSync(join(here, "fixtures", "public-chart", `${name}.json`), "utf8"));
+const sources = {
+  terms: JSON.parse(readFileSync(join(siteRoot, "src", "data", "terms.json"), "utf8")),
+  zodiac: JSON.parse(readFileSync(join(siteRoot, "src", "data", "zodiac.json"), "utf8")),
+  termDefs: JSON.parse(readFileSync(join(siteRoot, "src", "data", "term-defs.json"), "utf8")),
+  siteCountries: JSON.parse(readFileSync(join(siteRoot, "src", "data", "site-countries.json"), "utf8")),
+};
+const DATA = { en: buildCalculatorData("en", sources), "zh-hant": buildCalculatorData("zh-hant", sources) };
+const beijing = {
+  id: 1816670, name: "Beijing", latitude: 39.9075, longitude: 116.3972, timezone: "Asia/Shanghai",
+  countryEn: "China", label: "Beijing, Beijing, China",
+};
+const ctxFor = (lang, extra = {}) => ({
+  lang, glossary: DATA[lang].glossary, links: DATA[lang].links, now: new Date("2026-06-01T00:00:00Z"),
+  form: { date: "1992-04-18", time: "09:30", hourKnown: true }, placeLabel: beijing.label, ...extra,
+});
+const F = CALC_STRINGS.en.form;
+
+test("请求体:表单状态 → PublicChartRequest(裸钟面 + IANA 时区 + 经纬度,不带 utc_offset_seconds)", () => {
+  const r = buildChartRequest({ date: "1992-04-18", time: "09:30", hourKnown: true, lateNight: undefined, gender: "male", place: beijing }, F);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.body, {
+    birth_datetime: "1992-04-18T09:30:00", timezone: "Asia/Shanghai", gender: "male", longitude: 116.3972,
+    latitude: 39.9075, place_name: "Beijing", geoname_id: 1816670, hour_known: true,
+  });
+  assert.ok(!("utc_offset_seconds" in r.body));
+  // 时辰未知:钟面用 12:00 占位(服务端只取日期),late_night 三态原样传
+  const u = buildChartRequest({ date: "1990-03-15", time: "", hourKnown: false, lateNight: null, gender: "female", place: beijing }, F);
+  assert.equal(u.body.birth_datetime, "1990-03-15T12:00:00");
+  assert.equal(u.body.hour_known, false);
+  assert.equal(u.body.late_night, null);
+  // 校验:日期 / 时间 / 半夜问题 / 出生地 / 性别 各自点名字段
+  assert.deepEqual(buildChartRequest({ date: "1992-02-30", time: "09:30", hourKnown: true, gender: "male", place: beijing }, F),
+    { ok: false, field: "date", message: F.dateRequired });
+  assert.deepEqual(buildChartRequest({ date: "1992-04-18", time: "25:00", hourKnown: true, gender: "male", place: beijing }, F),
+    { ok: false, field: "time", message: F.timeRequired });
+  assert.equal(buildChartRequest({ date: "1992-04-18", time: "", hourKnown: false, lateNight: undefined, gender: "male", place: beijing }, F).field, "lateNight");
+  assert.equal(buildChartRequest({ date: "1992-04-18", time: "09:30", hourKnown: true, gender: "male", place: null }, F).field, "place");
+  assert.equal(buildChartRequest({ date: "1992-04-18", time: "09:30", hourKnown: true, gender: null, place: beijing }, F).field, "gender");
+  // 日主查询:恒 hour_known=false
+  const dm = buildDayMasterRequest({ date: "1992-04-18", lateNight: false, gender: "female", place: beijing }, F);
+  assert.equal(dm.body.hour_known, false);
+  assert.equal(dm.body.late_night, false);
+});
+
+test("网址参数:解析 ↔ 序列化往返;nt / ln / g 三种缩写;没有 d → null", () => {
+  assert.equal(parseBirthParams(""), null);
+  assert.equal(parseBirthParams("?utm=x"), null);
+  const state = { date: "1992-04-18", time: "09:30", hourKnown: true, lateNight: undefined, gender: "female" };
+  const qs = birthQueryString(state, beijing);
+  assert.deepEqual(parseBirthParams(`?${qs}`), { ...state, lateNight: undefined, placeText: "Beijing, China" });
+  const unknown = { date: "1990-03-15", time: "", hourKnown: false, lateNight: true, gender: "male" };
+  const qs2 = birthQueryString(unknown, beijing);
+  assert.ok(qs2.includes("nt=1") && qs2.includes("ln=yes") && qs2.includes("g=m") && !/(^|&)t=/.test(qs2), qs2);
+  assert.equal(parseBirthParams("?d=1990-03-15&nt=1&ln=unsure").lateNight, null);
+  assert.equal(parseBirthParams("?d=1990-03-15&nt=1").lateNight, undefined);
+  // 首页原生表单的形态:?d=&t=&c=Beijing,+China(空格是 +)
+  const home = parseBirthParams("?d=1992-04-18&t=09%3A30&c=Beijing%2C+China&nt=on");
+  assert.deepEqual(home, { date: "1992-04-18", time: "09:30", hourKnown: false, lateNight: undefined, placeText: "Beijing, China", gender: null });
+  // 残缺 / 非法参数不抛,交表单校验
+  assert.equal(parseBirthParams("?d=1992-13-99&t=99").date, "");
+  assert.equal(parseBirthParams("?d=1992-13-99&t=99").time, "");
+});
+
+test("文案小件:偏移量标签 / 钟面切片 / 当前大运下标 / 日期回显", () => {
+  const t = CALC_STRINGS.en.result;
+  assert.equal(offsetLabel(-13.63, t), "−14 min");
+  assert.equal(offsetLabel(5.4, t), "+5 min");
+  assert.equal(offsetLabel(0, t), "±0 min");
+  assert.equal(offsetLabel(-13.63, CALC_STRINGS["zh-hant"].result), "−14 分鐘");
+  assert.equal(clockOf("1992-04-18T09:16:22+08:00"), "09:16");
+  assert.equal(clockOf(null), "");
+  assert.equal(clockOf("short"), "");
+  const luck = [{ start_year: 1998, end_year: 2007 }, { start_year: 2008, end_year: 2017 }, { start_year: 2018, end_year: 2027 }];
+  assert.equal(currentLuckIndex(luck, new Date("2026-06-01T00:00:00Z")), 2);
+  assert.equal(currentLuckIndex(luck, new Date("2030-01-01T00:00:00Z")), -1);
+  assert.equal(dateLabel("1992-04-18", "en"), "18 Apr 1992");
+  assert.equal(dateLabel("1992-04-18", "zh-hant"), "1992 年 4 月 18 日");
+  assert.equal(fill("{a} and {b}", { a: 1, b: "x" }), "1 and x");
+  assert.throws(() => fill("{a} {missing}", { a: 1 }), /missing param/);
+  assert.throws(() => pickStrings("en", "nope"), /missing copy key/);
+  assert.throws(() => pickStrings("ja", "form"), /language not registered/);
+});
+
+test("响应形状:缺关键字段显式报错", () => {
+  assert.throws(() => assertChartResponse(null), /not an object/);
+  assert.throws(() => assertChartResponse({ pillars: {} }), /element_balance missing/);
+  assert.throws(() => assertChartResponse({ pillars: {}, element_balance: {}, luck_pillars: "x" }), /luck_pillars missing/);
+  for (const name of ["golden-1992-beijing", "hour-unknown-beijing", "lichun-day-hour-unknown"]) {
+    assert.doesNotThrow(() => assertChartResponse(fixture(name)));
+  }
+});
+
+test("金样本 1992-04-18 09:30 北京 男:四柱 / 大运 / 内链 / 灰显 / 真太阳时注记(en)", () => {
+  const html = renderChart(fixture("golden-1992-beijing"), ctxFor("en"));
+  const stems = [...html.matchAll(/class="gz reveal-col c\d[^"]*" data-col="(year|month|day|hour)">.*?<span class="gz-ch[^"]*">(.)<\/span>/gs)]
+    .map((m) => `${m[1]}:${m[2]}`);
+  assert.deepEqual(stems.filter((s) => !s.includes("unset")), ["year:壬", "month:甲", "day:甲", "hour:己", "year:申", "month:辰", "day:子", "hour:巳"]);
+  assert.match(html, /Day Master: Jia Wood/);
+  assert.match(html, /<a[^>]*class="chip" href="\/en\/day-master\/jia-wood"/);
+  assert.match(html, /href="\/en\/ten-gods\/indirect-resource"[^>]*data-zh="偏印" data-title="Indirect Resource" data-def="/);
+  // 生肖 / 神煞分区未上线 → 灰显 span,不是链接
+  assert.match(html, /<span class="chip not-launched">Year of the Monkey/);
+  assert.match(html, /<span class="chip star-chip not-launched"><span class="zh">文昌<\/span> Academic Star<span class="pos"> · Hour<\/span><\/span>/);
+  assert.doesNotMatch(html, /href="\/en\/zodiac\//);
+  // 真太阳时:09:16(−14 min),钟表时柱与真太阳时柱同支 → still 巳时
+  assert.match(html, /True Solar Time ≈ 09:16 \(−14 min\) · <span class="zh">still 巳时<\/span>/);
+  // 大运:首步乙巳 7 岁;访客 2026 年落在第三步(2018–2027)→ 朱点
+  assert.match(html, /Ten-year cycles · start age 7/);
+  assert.match(html, /<div class="luck-item cur" aria-current="true"><span class="age">27<\/span>.*?2018 · now<\/span>/);
+  assert.equal((html.match(/luck-item cur/g) || []).length, 1);
+  // 旺衰弱,喜木水、忌火土金(喜忌 chips 灰显到五行页,五行字着色)
+  assert.match(html, /<b>Weak<\/b>/);
+  assert.match(html, /<span class="zh el-wood">木<\/span> <span>Wood<\/span>/);
+  // 元信息回显
+  assert.match(html, /<span class="when">18 Apr 1992 · 09:30 · Beijing, Beijing, China<\/span>/);
+  // 藏干行:en 页同时带英文与简体两个 span(窄屏由 CSS 切换)
+  assert.match(html, /<span class="hide-row"><a class="zh el-water"[^>]*>癸<\/a> <a class="god-link term"[^>]*><span class="n-en">Direct Resource<\/span><span class="n-zh">正印<\/span><\/a><\/span>/);
+  // 不含任何历法推断:页面上没有「方向 forward / backward」之类需要天干顺序才能算的字样
+  assert.doesNotMatch(html, /forward|backward/i);
+});
+
+test("金样本 zh-hant:日主 chip / 真太阳时注记 / 术语繁体 / 不叠简体", () => {
+  const html = renderChart(fixture("golden-1992-beijing"), ctxFor("zh-hant", { placeLabel: "Beijing, Beijing, 中國" }));
+  assert.match(html, /日主:甲木/);
+  assert.match(html, /真太陽時 ≈ 09:16\(−14 分鐘\) · <span class="zh">仍是巳時<\/span>/);
+  assert.match(html, /日柱天干為甲|甲 · 陽木/);
+  assert.match(html, /<span class="zh el-earth">土<\/span>(?! <span>)/); // 五行 chips 只有一个汉字
+  assert.match(html, /<span class="chip star-chip not-launched">太極貴人<span class="pos"> · 日柱<\/span>/);
+  assert.match(html, /納音/);
+  assert.match(html, /<div class="god" data-col="year">劍鋒金<\/div>/);
+  assert.match(html, /十二長生/);
+  assert.match(html, /<span class="caption">旺衰<\/span><b>弱<\/b>/);
+  // 繁中页不出现简体术语(神煞键是简体,只做查表)
+  assert.doesNotMatch(html, /太极贵人|剑锋金|七杀|华盖|驿马/); // 偏印 / 天德 等简繁同形,不在此列
+  // 十神链接的释义卡属性:zh-hant 页 data-zh 是繁体名、无 data-title
+  assert.match(html, /href="\/zh-hant\/ten-gods\/indirect-resource" data-zh="偏印"/);
+});
+
+test("时辰未知:时柱整列虚线圆位(6 格)+ 标签只说一次;喜忌未判定,不猜", () => {
+  const res = fixture("hour-unknown-beijing");
+  const html = renderChart(res, ctxFor("en", { form: { date: "1990-03-15", time: "", hourKnown: false } }));
+  assert.equal((html.match(/unset-cell/g) || []).length, 6);
+  assert.equal((html.match(/Hour unknown<\/span>/g) || []).length, 1);
+  assert.match(html, /<span class="when">15 Mar 1990 · hour unknown · Beijing, Beijing, China<\/span><\/div>/);
+  assert.match(html, /<b>Not judged — hour unknown<\/b>/);
+  assert.match(html, /Preferences need all eight characters; the hour is unknown\./);
+  assert.match(html, /Hour-based stars are missing — the hour is unknown\./);
+  assert.doesNotMatch(html, /True Solar Time/);
+});
+
+test("立春日 + 时辰未知:年 / 月柱不确定(接口 null),页面上说明并保留日柱", () => {
+  const html = renderChart(fixture("lichun-day-hour-unknown"), ctxFor("en", { form: { date: "1990-02-04", time: "", hourKnown: false } }));
+  assert.equal((html.match(/unset-cell/g) || []).length, 6 * 3); // 年 / 月 / 时三列不确定
+  assert.match(html, /Born on a solar-term boundary with the hour unknown: the Year \/ Month can't be settled\. Cast again with a time\./);
+  assert.match(html, /Luck pillars need the month pillar, which can't be settled without the hour\./);
+  // 年柱不确定 → 没有生肖 chip;按可用柱查到的神煞照常列出(此处 将星 · Day)
+  assert.doesNotMatch(html, /Year of the/);
+});
+
+test("从格:旺衰 Special pattern,喜忌 left open;zh-hant 從格 · 留空不猜", () => {
+  const res = fixture("special-pattern-beijing");
+  const en = renderChart(res, ctxFor("en", { form: { date: "1961-11-07", time: "10:00", hourKnown: true } }));
+  assert.match(en, /<b>Special pattern<\/b>/);
+  assert.equal((en.match(/<b class="els">left open<\/b>/g) || []).length, 2);
+  assert.match(en, /Special pattern — the rule engine doesn't guess preferences here\./);
+  const hant = renderChart(res, ctxFor("zh-hant"));
+  assert.match(hant, /從格 · 專旺\(特殊格局\)/);
+  assert.equal((hant.match(/留空不猜/g) || []).length, 2); // 喜 / 忌两格
+});
+
+test("夏令时跳过段 / 春节立春口径不一致:只读响应里的显式标记", () => {
+  const dst = renderChart(fixture("dst-gap-detroit"), ctxFor("en", { placeLabel: "Detroit, Michigan, United States" }));
+  assert.match(dst, /This clock time didn't exist on that date \(daylight-saving change\)/);
+  assert.match(dst, /Daylight-saving time changed that day/);
+  const lny = renderChart(fixture("lunar-new-year-mismatch"), ctxFor("en"));
+  assert.match(lny, /By the lunar-new-year reckoning this is 乙丑 \(Ox\); BaZi switches the year at Lichun instead\./);
+  const lnyHant = renderChart(fixture("lunar-new-year-mismatch"), ctxFor("zh-hant"));
+  assert.match(lnyHant, /按春節換年是乙丑\(牛\)年;八字以立春換年。/);
+});
+
+test("查表缺键 / 未知枚举:抛错点名(不静默漏项)", () => {
+  const res = fixture("golden-1992-beijing");
+  const badStar = { ...res, shensha: [{ name: "不存在的神煞", position: "年柱" }] };
+  assert.throws(() => renderChart(badStar, ctxFor("en")), /glossary\.shensha lacks "不存在的神煞"/);
+  const badStrength = { ...res, day_master_strength: "very_strong" };
+  assert.throws(() => renderChart(badStrength, ctxFor("en")), /day_master_strength value not registered: very_strong/);
+  const badDst = { ...res, dst_flags: ["dst_wat"] };
+  assert.throws(() => renderChart(badDst, ctxFor("en")), /dst_flags value not registered: dst_wat/);
+  const badGz = { ...res, luck_pillars: [{ gan_zhi: "X", start_year: 1, end_year: 2, start_age: 1, end_age: 2 }] };
+  assert.throws(() => renderChart(badGz, ctxFor("en")), /malformed luck pillar gan_zhi/);
+  const badBalance = { ...res, element_balance: { wood: 1 } };
+  assert.throws(() => renderChart(badBalance, ctxFor("en")), /element_balance lacks fire/);
+  assert.throws(() => renderChart(res, { lang: "ja", glossary: DATA.en.glossary, links: {} }), /language not registered/);
+});
+
+test("转义:城市名 / 术语值里的 HTML 不进 DOM", () => {
+  const res = fixture("golden-1992-beijing");
+  const html = renderChart(res, ctxFor("en", { placeLabel: '<img src=x onerror="alert(1)">, China' }));
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;, China/);
+  const evil = { ...ctxFor("en"), glossary: JSON.parse(JSON.stringify(DATA.en.glossary)) };
+  evil.glossary.nayin["剑锋金"] = { name: '<script>alert(1)</script>' };
+  const html2 = renderChart(res, evil);
+  assert.doesNotMatch(html2, /<script>alert/);
+});
+
+test("错误态:五种失败的文案与重试按钮;未登记的类型抛错", () => {
+  for (const [kind, expect] of [["rateLimited", /try again in 30 s/], ["serverError", /Nothing was stored/],
+    ["networkError", /Can't reach the chart service/], ["timeout", /took too long/], ["badResponse", /unexpected answer/]]) {
+    const html = renderError(kind, { lang: "en" }, { s: 30 });
+    assert.match(html, new RegExp(`class="calc-error" role="alert" data-error="${kind}"`));
+    assert.match(html, expect);
+    assert.match(html, /<button type="button" class="btn btn-ghost retry">Try again<\/button>/);
+  }
+  assert.match(renderError("badRequest", { lang: "en" }, { msg: "body.timezone: <bad>" }), /isn't valid: body\.timezone: &lt;bad&gt;/);
+  assert.match(renderError("rateLimited", { lang: "zh-hant" }, { s: 12 }), /請 12 秒後再試。/);
+  assert.throws(() => renderError("nope", { lang: "en" }), /unregistered error kind/);
+});
+
+test("数据岛:glossary 覆盖接口会返回的全部键;不可达目标灰显;序列化转义键与 <", () => {
+  // 四份夹具里出现过的全部术语键都在表里(接口值域 ⊆ 术语表)
+  const names = ["golden-1992-beijing", "hour-unknown-beijing", "special-pattern-beijing", "lichun-day-hour-unknown", "dst-gap-detroit", "lunar-new-year-mismatch"];
+  const groups = { stems: "gan", nayin: "nayin", stages: "dishi" };
+  for (const lang of ["en", "zh-hant"]) {
+    const g = DATA[lang].glossary;
+    for (const name of names) {
+      for (const p of Object.values(fixture(name).pillars)) {
+        if (!p) continue;
+        for (const [group, field] of Object.entries(groups)) assert.ok(Object.hasOwn(g[group], p[field]), `${lang} ${group} ${p[field]}`);
+        assert.ok(Object.hasOwn(g.tenGods, p.shishen_gan));
+        for (const god of p.shishen_zhi) assert.ok(Object.hasOwn(g.tenGods, god));
+        assert.ok(Object.hasOwn(g.branches, p.zhi));
+      }
+      for (const s of fixture(name).shensha) assert.ok(Object.hasOwn(g.shensha, s.name));
+    }
+    assert.equal(g.tenGods["日主"].path, null);
+    assert.equal(Object.keys(g.elements).sort().join(), "earth,fire,metal,water,wood");
+    assert.equal(g.elementsByZh["木"].key, "wood");
+    assert.equal(g.stems["甲"].polarity, "yang");
+    assert.equal(g.stems["乙"].polarity, "yin");
+    assert.equal(g.branches["申"].path, "/zodiac/monkey");
+    assert.equal(g.branches["申"].element, "metal");
+  }
+  assert.equal(DATA.en.links["/day-master/jia-wood"], true);
+  assert.equal(DATA.en.links["/ten-gods/companion"], true);
+  assert.equal(DATA.en.links["/zodiac/monkey"], false);
+  assert.equal(DATA.en.links["/stars/nobleman"], false);
+  assert.equal(DATA["zh-hant"].links["/five-elements/wood"], false);
+  // 序列化:不显示的键转义成 \uXXXX(JSON.parse 后仍是原字),< 转义,round-trip 相等,确定性
+  const text = serializeCalculatorData(DATA.en);
+  const parsed = JSON.parse(text);
+  assert.equal(parsed.glossary.nayin["剑锋金"].name, "Sword Metal");
+  assert.ok(!text.includes("剑锋金") && text.includes("\\u5251\\u950b\\u91d1"));
+  assert.ok(text.includes('"七杀"')); // en 页十神键显示在释义卡头 → 保留字面
+  const hant = serializeCalculatorData(DATA["zh-hant"]);
+  assert.ok(!hant.includes('"七杀"') && JSON.parse(hant).glossary.tenGods["七杀"].name === "七殺");
+  assert.equal(serializeCalculatorData(DATA.en), text);
+  const withLt = serializeCalculatorData({ ...DATA.en, escapeKeyGroups: [], countryNames: { X: "<b>" } });
+  assert.ok(!withLt.includes("<b>") && JSON.parse(withLt).countryNames.X === "<b>");
+  assert.ok(!/undefined/.test(text));
+});
