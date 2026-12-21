@@ -222,8 +222,9 @@ def main() -> int:
         assert m0, "fixture: 找不到第 0 片的 @font-face"
         # 最后一片尾片按清单取(片数随内容变:生肖页上线后会到 19–20 片),不写死序号
         cov = json.loads((FONTS / "coverage.json").read_text(encoding="utf-8"))
-        last_name = max((e["file"] for e in cov["fonts"] if isinstance(e, dict) and e.get("slice", 0)),
-                        key=lambda n: int(re.search(r"knowfate-tc-(\d+)\.woff2", n).group(1)))
+        tails = [e["file"] for e in cov["fonts"] if isinstance(e, dict) and e.get("slice", 0) > 0]
+        assert tails, "fixture: coverage.json 里没有尾片"
+        last_name = max(tails, key=lambda n: int(re.search(r"knowfate-tc-(\d+)\.woff2", n).group(1)))
         last_tail = re.search(r"@font-face\s*\{[^{}]*" + re.escape(last_name) + r"[^{}]*\}", text)
         assert last_tail, f"fixture: 找不到最后一片尾片 {last_name} 的 @font-face"
         moved = text[:m0.start()] + text[m0.end():]
