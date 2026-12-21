@@ -211,3 +211,107 @@
 5. 存量影响(第 1 条附带修正的延伸):1902–1980 中立春落 2 月 5 日的年份,流年干支由错转对;只影响很老用户在过去年份上的节点句 / T17 对照,已落库的存档不因此触发重算。是否需要别的处理,请用户定。
 6. lunar_python 节气表的「立春」键按公历年编表;取法 `Solar.fromYmdHms(Y, 2, 4, 12, 0, 0).getLunar().getJieQiTable()["立春"]`,并校验返回年份 == Y(导出与 `test_past_nodes.py` 都是这么取)。
 7. `zodiac.json` 带进 龍馬雞豬 四个繁体字;页面建好后繁体字体链按产物扫字重建(TASK-48 的 600 KB 预算)。
+
+### 46.2–46.4 生肖页草稿(2026-12-21)
+
+实施方:Claude,工作树 `.worktrees/shengxiao`(分支 `task46`,基于 main `ceea5a5`)。本节只做 46.2 / 46.3 / 46.4 与分区登记、site-copy 模板;**46.5 生肖查询与 46.6 发布未动**,`launch.json` 一个字未改,全部新页 `published: false`、无 `reviewedBy`。文件不改名、README 状态表未动。
+
+#### 提交
+
+| 提交 | 内容 |
+|---|---|
+| `08454f6` feat(site) | 46.2 地支链接改生肖网址 + 守护栏「无 `/zodiac/{拼音}` 链接」 |
+| `9c78eca` feat(site) | 46.3 页面与模板 + 30 个草稿 + 分区登记 / site-copy 第四分区 / Library 与页脚入口 / llms 排序 / 合盘总览导流 |
+| `cf8c9b7` feat(site) | 46.4 守护栏:年份页事实对照 + 生肖页独有正文 + 负向夹具挂进统一入口 |
+| (本条) docs(tasks) | 本实施记录 |
+| 双 review 修复 | 见「双 review」 |
+
+#### 做了什么
+
+1. **46.2 地支链接**:`tools/export_site_terms.py` 新增 `branch_animal_slugs()`(AST 静态解析 `pillars.py::ZODIAC_NAME`,英文名转小写;键集合须与地支表相等、网址段纯小写字母且互不重复,不符即抛错,不回落拼音),`earthlyBranches.path` 由 `/zodiac/{拼音}` 改为 `/zodiac/{animal}`,重跑导出。已发布 20 个日主页季节表等处 **256 条**链接用一次性脚本统一换掉(映射取自 git 里新旧 `terms.json`,不手写表;只改链接地址,可见文字与 `updated` / `reviewedBy` 不动;脚本在仓库外跑完即删)。守护栏:`check_site_content.py` 规则 11 扫 `site/src` 与 `site/dist` 的文本文件,出现 `/{lang}/zodiac/{拼音}` 即 FAIL 并报文件:行号(拼音表由 `terms.json` 的 en 译名推导,与导出脚本同一 slugify 规则);`tools/tests/test_export_site_terms.py`(新)锁 terms.json ↔ zodiac.json 的生肖网址段逐支相等。
+2. **路由**:`pages/[lang]/zodiac.astro`(总览,`overview` 集合 `slug=zodiac`)+ `pages/[lang]/zodiac/[slug].astro`(生肖页与年份页**共用**:`zodiac` / `zodiac-year` 两集合合并出路径,按集合分发给 `ZodiacPage` / `ZodiacYearPage`;同语言撞 slug、或内容集合占用 TASK-47 的保留段 `compatibility` → 抛错)。不用 `[...slug]`,静态段优先,`/zodiac/compatibility/…` 留给 TASK-47 的静态目录。`reachability.mjs::contentRoute` 与 `check_site_content.py::content_route()` 对 `zodiac-year` 同步特例(`/{lang}/zodiac/{slug}`),两处不得分叉;`test_launch.py` 的翻转夹具改走新网址并临时打开 zodiac 区块(finally 还原)。
+3. **页面层**(版式沿用 `ArticleLayout`,不另起视觉):`lib/zodiac.mjs`(`createZodiac`:zodiac.json ↔ terms.json 两份数据一致性校验 + 查表;年份表 / 关系表 / 三年对照表渲染成 HTML 字符串;`injectBlock` 要求占位恰好出现一次)、`lib/zodiac-data.mjs`(组件侧入口)、`ZodiacPage` / `ZodiacYearPage` / `ZodiacOverviewPage` / `ZodiacRail`。**事实全部取 zodiac.json 与 terms.json,md 只放叙述**:正文里留 `<!-- zodiac-years -->`(生肖页年份表)/ `<!-- zodiac-relations -->`(年份页 12 生肖关系表)/ `<!-- zodiac-animals -->`、`<!-- zodiac-lookup -->`、`<!-- zodiac-lichun -->`(总览三块),页面层替换;frontmatter 的 `friends` / `clash` 整字段省略。事实格 8 格(生肖页:地支 / 五行 / 阴阳 / 藏干 / 节气月 / 时辰 / 好朋友 / 需磨合;年份页:年柱 / 纳音 / 开始 / 结束(北京时间并注 UTC)/ 春节对照 / 生肖 / 五行 / 阴阳)。措辞:英文 Natural friends / Needs patience,繁中 好朋友 / 需磨合;年份页关系标签 `RELATION_LABELS`(本命 / 六合 / 三合 / 六冲 / 相害 / 相刑,相害 / 相刑写成 Needs more communication / Needs more patience、需要多溝通 / 需要多點耐性)。
+4. **内容(30 个 md,全草稿)**:12 生肖页 × en / zh-hant(六节:地支与五行 / 性格倾向 / 好朋友与需磨合 / 年份表 / 生肖按立春换年不按春节 / 生肖只是八字的一个字 + 3 条 FAQ;立春例子每个生肖用自己年份表里的两年,带时刻;正文提到别名 Rat(Mouse)/ Ox(Cow, Buffalo, Bull)/ Goat(Sheep, Ram)/ Pig(Boar)/ Rooster(Chicken)与越南 Cat);总览 × 2(12 个真实 `<a>` 入口 / 怎么查 / 三年对照表 2026–2028 / 生肖查询工具位置——46.5 前是一句说明 + 排盘工具入口 / 链 TASK-47 配对总览 `title="future"`);年份页 `year-of-the-horse-2026` / `year-of-the-goat-2027` × 2(年柱与纳音 / 起止北京时间并注 UTC / 与春节算法的差别 / 12 生肖与该年的关系 / 本命年只作说明;不写犯太岁 / 化解,不写当年运势)。合盘总览「生肖与地支」段各加一句链到生肖总览(`title="future"`;`updated` 改 2026-12-21,`reviewedBy` 未动,等抽审)。faq id 由 `add_faq_ids.py` 生成。
+5. **分区登记 + site-copy 第四分区**:`sections.mjs` 加 `zodiac`(en:Chinese Zodiac / the 12 Chinese zodiac animals / Zodiac;zh-hant:生肖 / 十二生肖 / 生肖);`section-order.mjs` 加生肖名次(子→亥经 `terms.json earthlyBranches` path 末段,年份页 `[1, 年份]` 排在 12 生肖之后;TASK-47 的配对页届时要在这里登记,否则 `gen-llms` 抛「认不出」);`site-copy.mjs` 首页描述候选扩成 [富 / 尾长] × [heading / 短名] 四个,Library 标题加裸标题退让(四个分区都上线时 en 连短名版 + 后缀 = 66 > 60,按规格 §6 超长去后缀,主词自身仍 ≤ 60;三个分区及以下的行为与 TASK-42.1 完全相同);`library-jsonld.mjs` Library 描述加「宽版(短名)」与「简版换短名」两个候选。四个分区的 **15 种组合**全部落带(只有十神一个分区上线的形态 Library 描述不落带,属 TASK-42.1 之前的既有边界,没有为它新写永远不显示的句子)。
+6. **入口**:Library 两语言页加生肖 12 格(照日主行写法;**只在生肖分区已上线且总览页已发布时渲染**——分区关着时 12 格全灰没有信息量,且 en 页的生肖简体字不在当前 SC 子集里,现在渲染会让默认构建的缺字检查变红);页脚加「Chinese Zodiac / 生肖」列(`foot-grid` 5 → 6 列;总览行 + 12 生肖,分区未开按可达性灰显;en 腿只放英文名);`site.ts` 加 `colZodiac` / `colZodiacOverview` 词条。
+7. **46.4 守护栏**:`check_site_content.py` 规则 4c(`zodiac-year` 的 `year / yearPillar / startsAt / endsAt / slug` 与 `zodiac.json yearPages[]` 一致,缺字段 / 年份不在 / 任一值不同 / slug 不同 → FAIL 点名);独有正文 `UNIQUE_BODY_COLLECTIONS` 加 `zodiac`,名字遮盖表多 `earthlyBranches` 组与生肖名(en / en 小写 / zh / zhHant)。`tools/check.py` 新增 `site-zodiac-pages`(= `site/tests/test_zodiac_pages.py`,12 用例:P1–P3 地支链接口径 + U-A–C 独有正文 + Y-A/B 年份页事实对照,全部带负向夹具);CLAUDE.md「官网内容守护栏」加一条。
+
+#### 页面清单(全部 `published: false`)
+
+| 内容文件 | 网址 | 篇数 |
+|---|---|---|
+| `site/src/content/zodiac/{en,zh-hant}/{rat,ox,tiger,rabbit,dragon,snake,horse,goat,monkey,rooster,dog,pig}.md` | `/{lang}/zodiac/{animal}` | 24 |
+| `site/src/content/overview/{en,zh-hant}/zodiac.md` | `/{lang}/zodiac` | 2 |
+| `site/src/content/zodiac-year/{en,zh-hant}/year-of-the-{horse-2026,goat-2027}.md` | `/{lang}/zodiac/year-of-the-{animal}-{year}` | 4 |
+
+字数(正文 body,去链接语法;括号内为去掉模板句后的独有量,即 46.4 的计数口径):生肖页 en 826–957 词(718–920)、zh-hant 1007–1133 字(859–1051);年份页 en 631–696 词、zh-hant 719–767 字;总览 en 668 词、zh-hant 814 字。门槛 en 300 词 / zh-hant 500 字没有卡住任何一页。
+
+#### 标题表(**待用户过目**;长度已核对,title ≤ 60,英文超过 55 的不加品牌后缀)
+
+| 页面 | 英文(title 长度) | 繁中 | 竖排题签 en / 繁中 |
+|---|---|---|---|
+| 生肖页 | `Chinese Zodiac {Rat}: Personality, Years & Compatibility`(54–58) | `屬{鼠}:{子}水生肖的性格傾向、年份與配對`(18;五行字随生肖:子水 / 丑土 / 寅木 / 卯木 / 辰土 / 巳火 / 午火 / 未土 / 申金 / 酉金 / 戌土 / 亥水) | 鼠咬天开 / 鼠咬天開、丑牛耕春、寅虎生风 / 寅虎生風、玉兔东升 / 玉兔東升、辰龙行云 / 辰龍行雲、灵蛇含珠 / 靈蛇含珠、午马奔腾 / 午馬奔騰、未羊知恩、申猴摘月、酉鸡司晨 / 酉雞司晨、戌狗守夜、亥猪满圈 / 亥豬滿圈 |
+| 总览 | `Chinese Zodiac: Find Your Animal by Birth Date (Lichun)`(55) | `十二生肖:按立春查你的生肖` | 十二生肖 / 十二生肖 |
+| 年份页 | `Year of the Horse 2026: Dates, Element & Each Animal` / `Year of the Goat 2027: …`(52 / 51) | `2026 丙午馬年:起止時間、納音與各生肖` / `2027 丁未羊年:…` | 丙午天河水 / 丁未天河水 |
+
+#### site-copy 第四分区新句子(**待用户过目**;四个分区都上线后自动生效,现在不显示)
+
+| 位置 | 语言 | 句子 |
+|---|---|---|
+| 首页描述 | en | Deterministic BaZi charts with True Solar Time, plus a plain-English library of Day Masters, Ten Gods, Pairs and Zodiac. No predictions, no labels.(147;富版 169 / 尾长版 196 出带,所以换成短名) |
+| 首页描述 | zh-hant | 確定性八字排盤(真太陽時修正、23:00 換日),附日主、十神、合盤配對與生肖的繁體中文知識庫;AI 只潤色不判斷,不作預測,不貼標籤。(68;同一模板多一个分区) |
+| Library 标题 | en | The BaZi Library — Day Masters, Ten Gods, Pairs, Zodiac(55,**不带品牌后缀**——短名版 + `\| KnowFate` = 66 超 60;备选 `Library — Day Masters, Ten Gods, Pairs, Zodiac \| KnowFate`(57,保留后缀但丢掉 BaZi),要换请说) |
+| Library 标题 | zh-hant | 八字知識庫——日主、十神、合盤配對、生肖 \| 觀命 KnowFate(34) |
+| Library 描述 | en | Every term in a BaZi chart, explained plainly: Day Masters, Ten Gods, Pairs and Zodiac, each with a one-line definition and a note on its classical source.(155;富版 187 / 简版 228 出带) |
+| Library 描述 | zh-hant | 命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神、55 組日主合盤配對,以及十二生肖——每頁開頭一句簡答,附出處,持續增補。(67;同一模板多一个分区) |
+| 合盘总览新增句 | en | Each of the twelve animals has its own page — with the Lichun rule for where the zodiac year begins — in the [Chinese zodiac overview](future)。 |
+| 合盘总览新增句 | zh-hant | 十二生肖各有專頁,也說明了生肖年從立春起算的規則,見[生肖總覽](future)。 |
+| 页脚新列 | en / zh-hant | 列头 Chinese Zodiac / 生肖;首行 All 12 animals / 十二生肖總覽 |
+| Library 新分区 | en / zh-hant | Chinese Zodiac 生肖 / 生肖 Chinese Zodiac(分区上线后才渲染) |
+| 总览「生肖查询」说明 | en | A small birth-date zodiac lookup will appear here. Until then, use the Lichun rule below, or let the free BaZi calculator read your year branch from a birth date. |
+| 总览「生肖查询」说明 | zh-hant | 輸入出生日期就能查出生肖的小工具將放在這裡。在那之前,按下面的立春規則自己對照,或用免費排盤工具從出生日期讀出年支。 |
+| 页面模板文案 | — | 事实格标签(好朋友 / 需磨合、节气月、納音…)、年份页关系标签(本命年(同一生肖) / 好朋友(六合) / 需磨合(六沖) / 需要多溝通(相害) / 需要多點耐性(相刑))、CTA 问句(「你屬馬嗎?」)、来源句——与其他页同一套写法 |
+
+#### 抽样与截图
+
+- 抽样脚本固定种子 **20261221**(照 TASK-37 `sample_pairs.py` 的做法,脚本在仓库外):从 12 生肖抽 **dog / ox / rat**,每页 en + zh-hant,加生肖总览两语言、两个年份页两语言,共 12 页:
+
+  | 页 | 英文 | 繁中 |
+  |---|---|---|
+  | 属狗 / 属牛 / 属鼠 | `site/src/content/zodiac/en/{dog,ox,rat}.md` | `site/src/content/zodiac/zh-hant/{dog,ox,rat}.md` |
+  | 生肖总览 | `site/src/content/overview/en/zodiac.md` | `site/src/content/overview/zh-hant/zodiac.md` |
+  | 2026 马年 / 2027 羊年 | `site/src/content/zodiac-year/en/year-of-{horse-2026,goat-2027}.md` | `site/src/content/zodiac-year/zh-hant/year-of-{horse-2026,goat-2027}.md` |
+
+- 截图(无头 Chrome,深色,桌面 1280 + 手机 390 两版,另加一张 en Library 页脚新列):`/Users/TWJ/.claude/jobs/seo-batch-2026-12-21/task46-screens/`,文件名 `{lang}_zodiac_{animal}-desktop.png` / `-mobile.png`、`{lang}_zodiac-desktop.png`(总览)、`{lang}_zodiac_year-of-the-horse-2026-…`。
+- **本地预览命令**(仓库根):`cd site && SITE_PREVIEW_DRAFTS=1 npm run build`。提交的字体产物不含草稿页的新字,这一步会在链尾的缺字检查变红(dist 已生成);要看页面接着跑 `python3 tools/build_site_fonts.py && python3 tools/build_site_og.py` 再跑一次预览构建即全绿(字体必须对着**含草稿的 dist** 重建,对着默认 dist 重建会漏掉草稿页用字——TASK-37 记过的同一个坑);看完 **`git checkout -- site/public/fonts site/public/og` 还原后重跑默认 `npm run build`**(字体 / OG 产物不提交,TASK-48 发布前统一重建)。起静态服务 `cd site/dist && python3 -m http.server 4399 --bind 127.0.0.1`,开 `http://127.0.0.1:4399/en/zodiac.html`(静态服务不认 `/en/zodiac` 这种无 `.html` 的站内链接,地址栏要带 `.html`)。预览里指向生肖页 / 年份页 / 总览的链接全是灰的——`launch.json` 的 zodiac 分区还关着,可达性按「分区已上线 ∧ 页面存在」判;页面本身都在。
+- 验收核对(`factcheck_zodiac.py`,仓库外):① 好朋友 / 需磨合 `zodiac.json` ↔ iOS `ZodiacHelper.swift` 的 liuhe / liuchong / sanheGroups 表 **12 支全比一致**;抽查 3 页产物事实格——属狗 Natural friends = Rabbit, Tiger, Horse / Needs patience = Dragon;属牛 好朋友 = 鼠、蛇、雞 / 需磨合 = 羊;属鼠 Natural friends = Ox, Dragon, Monkey / Needs patience = Horse;② 2026 马年页 Starts = 2026-02-04 04:02 (Beijing time) · 2026-02-03 20:02 UTC,Ends = 2027-02-04 09:46 · 01:46 UTC。
+
+#### 检查与构建
+
+- 预览构建(`SITE_PREVIEW_DRAFTS=1`,本地重建字体后):**200 页**,`gen-sitemap: 168 页 / 5 shard`(草稿 noindex,不进 sitemap / llms),`check_site_seo` PASS,`check_site_glyphs` PASS。
+- 默认构建:**170 页 / 209 个产物文件**,与改前一致(只有 `_astro/compatibility.*.css` 因页脚样式改了换了哈希名);`check_site_seo` / `check_site_glyphs` / `check_site_content`(186 个文件)/ `check_term_sync` PASS。
+- 测试:node 114 过(+6 `zodiac.test.mjs`,开发中抓到年份表年份链少写了 `the-` 的 bug);`test_s06` 71 过(+2 生肖 llms 顺序,有可收录页时才比);`test_launch` 7 过;`test_zodiac_pages` 12 过;`test_compat_unique` 10 过;`test_content_future` 12 过;`test_faq_ids` / `test_s02` 全过;tools/tests 130 过。`python3 tools/check.py` 汇总行见最终报告。
+- **含草稿页的 TC 字体大小**:`knowfate-tc.woff2` 603,764 字节 = **589.6 KB**(1990 字形;提交版 585,284 字节 = 571.6 KB,1900 字形),在 600 KB 预算内;`knowfate-sc.woff2` 95,704 字节 = 93.5 KB(提交版 88,308 字节)。新字来源:繁中正文 60 个 + en 页生肖简体字(鼠牛虎兔龙蛇猴鸡猪、肖)与竖排题签。
+
+#### 偏离任务书与自定项
+
+1. **Library 12 格「分区关着时不显示」按字面做**:整段只在分区已上线且总览页已发布时渲染,而不是照五行 / 神煞那样灰着渲染。理由见上(SC 子集缺生肖简体字)。副作用:默认构建的 Library 页与改前逐字节相同。
+2. **en Library 标题四个分区时去掉品牌后缀**(裸标题退让),与 TASK-42.1「保证后缀不被剥」的口径不同;备选句见待过目表。`pickLibraryTitle` 新增 `libraryTitleHasSuffix()` 供测试区分。
+3. **Library 描述也加了候选**(任务书只点名首页描述与 Library 标题):四个分区都上线时 `pickDescription` 同样出带(46.1 记录里的注意事项 2),不加就开不了分区。
+4. **规则 4c 多锁了 slug**(`year-of-the-{animal}-{year}` 由导出决定),任务书只说三个字段。
+5. **年份页与生肖页共用一个动态路由文件**(任务书允许二选一),保留段 `compatibility` 在路由层显式拒绝。
+6. **en 页 inShort 去掉汉字**:checker 与 `content.config.ts` 见到 CJK 就按中文 ≤120 字符量,英文定义句带「(午)」「(丙午)」必超;日主页的 inShort 短所以没撞上。
+7. 总览三年对照表的年份是常量 `[2026, 2027, 2028]`(`LICHUN_EXAMPLE_YEARS`),对应任务书顶部对照表;46.6 之后逐年滚动时改这一处。
+8. 事实格用 8 格(日主页 4 格),生肖页多出节气月 / 时辰 / 藏干 / 好朋友 / 需磨合。
+9. 关系标签英文名沿用 backend `COMPAT_TERMS_EN` 的 Six Harmony / Three Harmony / Six Clash / Harm / Punishment 放在括号里;这些标签不在 terms.json 七组里,登记在 `lib/zodiac.mjs::RELATION_LABELS`(TASK-47 共用)。
+10. `test_launch.py` 的翻转夹具改到 `/en/zodiac/year-of-the-horse-2026` 并临时开 zodiac 区块(年份页网址归 zodiac 分区管后,原夹具的「无区块恒上线」前提不成立)。
+11. 生肖名遮盖连 en 小写一起遮(`horse` 与 `Horse`):英文正文两种写法都常见,不遮小写会让「The horse year begins …」换个动物每页都算独有。
+12. 写作上的自定:英文正文用英制拼法(colouring / centre / favour);H2 英文标题每个生肖前缀地支拼音(如「Wu, the Horse's branch and element」);别名 Cat(越南)写在属兔 FAQ。
+
+#### 46.6 发布清单(本次未做)
+
+1. 用户抽审上面 12 页 + 标题表 + site-copy 新句子;通过后 **同一次改动**里:30 个 md 改 `published: true` + `reviewedBy`(日期填抽审通过日,reviewer 沿用 `qingqingyu`)+ 合盘总览两页的 `reviewedBy` 改当天 + **`launch.json` 的 `zodiac` 改 `enabled: true`**(TASK-38.1 规则:只发页不开分区 = 30 个孤页,构建失败)。
+2. **TASK-47 的配对总览链接**:总览页里 `/zodiac/compatibility "future"` 在总览页发布后要过 checker 的 future 合理性校验——该路由目前不在规划路由全集(没有内容文件,也不是固定路由),**46.6 构建前要么 TASK-47 的配对页草稿已进 content(规划全集自动收录),要么先把这一句删掉 / 改成 46.5 的查询工具说明**。同理 TASK-47 发布前要在 `section-order.mjs` 登记配对页名次(`gen-llms` 遇到认不出的 slug 直接抛错),并在 `test_s06.py` 的 8l' 生肖顺序断言里补期望顺序。
+3. 字体:合入 TASK-48 的繁体字体拆片后按新链重建(`build_site_fonts.py` → `build_site_og.py` → `--check`),对着**含已发布页的 dist**;TC 子集预计 ≈ 590 KB。
+4. `cd site && npm run build` PASS → `python3 tools/check_site_content.py` → `python3 tools/check.py` → 合入 main → 按 `docs/官网-上线操作手册.md` 部署;核对:首页描述 / Library 标题与描述换成第四分区句子(`site-copy.test.mjs` / `library-jsonld.test.mjs` 的锁定句要同步改成四个分区的句子)、Library 生肖 12 格点亮、页脚生肖列点亮、日主页季节表的地支链接点亮、sitemap 新增 `zodiac` shard 30 个网址、`llms.txt` 多出 `## Chinese Zodiac` / `### 生肖` 小节且顺序为子→亥 → 年份页。
+5. 46.5 生肖查询工具(总览 + 每个生肖页右栏,调 TASK-45.1 的 `POST /api/public/chart`):总览的 `<!-- zodiac-lookup -->` 占位与 `ZodiacOverviewPage` 里的 `lookupHtml` 是它的落点。
