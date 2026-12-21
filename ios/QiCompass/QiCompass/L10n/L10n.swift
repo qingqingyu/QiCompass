@@ -648,7 +648,8 @@ enum L10n {
 
         // -- S4 问事窗(2026-10-25,今日问事.html;消费方 DailyAskView)--
 
-        /// sheet 标题 / AI 气泡署名 / 问事窄条标题。zh: "问事";en: "Ask"
+        /// 聊天页临时会话的顶栏标题 / 问事窄条标题(AI 气泡内的署名小标 2026-12-20
+        /// 退役,TASK-43)。zh: "问事";en: "Ask"
         static let askTitle = String(localized: "dailyfortune.ask.title")
 
         /// 问事窄条短引导格式(@=十神显示名,如 "比肩";2026-11-03 窄条化
@@ -660,8 +661,8 @@ enum L10n {
         /// zh: "这里的盘我看好了:%1$@当值，宜%2$@，忌%3$@。挑一条问，或直接说你的事。"
         static let askOpeningFormat = String(localized: "dailyfortune.ask.opening")
 
-        /// 输入框占位。zh: "说你的事——时间、对象、纠结的点";
-        /// en: "Your matter — the when, the who, the sticking point"
+        /// 输入框占位(2026-12-20 TASK-43 改短:开场白已交代「挑一条问，或直接
+        /// 说你的事」，占位只留一句)。zh: "说你的事";en: "Ask about your day"
         static let askInputPlaceholder = String(localized: "dailyfortune.ask.inputPlaceholder")
 
         /// 作答降级告知(S4c 起 ServicePendingAskAnswerer = 上下文不可组装
@@ -669,13 +670,18 @@ enum L10n {
         /// zh: "今天的盘面还没就绪——稍候片刻，再回来问。"
         static let askPendingReply = String(localized: "dailyfortune.ask.pendingReply")
 
-        /// 作答失败气泡(网络/端点错误,原文进日志)。
+        /// 作答失败气泡(网络/端点错误,原文进日志)。失败态消息:不进对话上文、
+        /// 不落盘,作最后一条时可重试(TASK-43,2026-12-20)。
         /// zh: "这一条没能作答，稍后再试。";en: "That one couldn't be answered — try again in a moment."
         static let askReplyFailed = String(localized: "dailyfortune.ask.replyFailed")
 
         /// 命盘信息不完整气泡(存档快照缺出生信息;恢复路径 = 重新排盘)。
         /// zh: "命盘信息不完整——请重新排盘后再问。"
         static let askReplyBirthUnavailable = String(localized: "dailyfortune.ask.replyBirthUnavailable")
+
+        /// 失败气泡下方的「重试」按钮(TASK-43,2026-12-20)。zh: "重试";
+        /// en: "Retry"
+        static let askRetry = String(localized: "dailyfortune.ask.retry")
 
         /// 余额签(问事窄条行内尾部 + 聊天页 header 副题;%ld = 试用+已购合计)。
         /// zh: "剩余 %ld 问";en 带复数变体(one "%ld question left" / other
