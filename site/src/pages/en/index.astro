@@ -1,8 +1,9 @@
 ---
 // 首页(S04,home.html 移植):hero + 今日条 + 什么是八字 + 三承诺 +
 // 十日主 + 五行 + 指南 + App + FAQ。
-// 一期形态(day-master/ten-gods/guides/day-pillar 未上线,launch.json):
-// 词条卡/指南行一律非链接灰显;.term 弹层无箭头;死链规则见 checker。
+// 一期形态(guides/day-pillar 未上线,launch.json):指南行一律非链接灰显;.term 弹层无箭头;
+// 死链规则见 checker。hero 2026-12-21 TASK-45.5 起是排盘速填表单(QuickBirthForm,原生 GET 到
+// 排盘器;一期是 NotifyOrAppStore 邮箱表单 + 「Browse the library」,随 features.calculator 翻回)。
 // 今日条数据 build 期生成(calendar.json,lunar_python + setSect(1)),
 // 本页只做展示格式化,浏览器不算历法。构建期按 calendar.json 的 buildDay 渲染
 // (无 JS 回落);浏览器按访客的东八区当天从内联的 400 天窗口重取
@@ -12,6 +13,7 @@ import Kicker from "../../components/Kicker.astro";
 import Numeral from "../../components/Numeral.astro";
 import Seal from "../../components/Seal.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
+import QuickBirthForm from "../../components/QuickBirthForm.astro";
 import ShichenDial from "../../components/ShichenDial.astro";
 import WuxingCycle from "../../components/WuxingCycle.astro";
 import { numerals } from "../../data/numerals.mjs";
@@ -57,8 +59,8 @@ const faq = [
 assertFaqItems(faq, "首页 FAQ");
 const canonical = SITE.domain + "/en"; // FAQPage 的 Question.url = 规范网址 + 页内锚点(TASK-39.2)
 
-// JSON-LD:WebSite + Organization + FAQPage(镜像页面可见 FAQ;无 WebApplication,
-// 排盘器一期为锁框版,不虚构软件交互)
+// JSON-LD:WebSite + Organization + FAQPage(镜像页面可见 FAQ;WebApplication 在排盘器页自己声明,
+// 首页不重复)
 const jsonld = [
   {
     "@context": "https://schema.org",
@@ -102,7 +104,7 @@ const guides = [
 
 <Base
   {lang}
-  title="BaZi (Four Pillars of Destiny), read honestly"
+  title="Free BaZi Calculator & Chinese Astrology Birth Chart"
   description={homeDescription(lang)}
   path="/en"
   ogImage={SITE.domain + ogPath("home", lang)}
@@ -118,10 +120,7 @@ const guides = [
         <Kicker text="Four Pillars of Destiny" zh="八字排盘" dot class="ink-in" />
         <h1 class="display ink-in d1" style="margin-top:18px">Free BaZi Calculator <em>— the Four Pillars, read honestly.</em></h1>
         <p class="lede ink-in d2">Enter your birth date, time and place. You get the same chart every time — corrected to True Solar Time — and plain-English notes on what each part means. No predictions. No labels.</p>
-        <div class="hero-cta ink-in d3" id="notify">
-          <NotifyOrAppStore {lang} source="home-notify" />
-          <a class="btn btn-ghost" href="/en/library">Browse the library</a>
-        </div>
+        <QuickBirthForm {lang} />
       </div>
       <div class="dial-col">
         <ShichenDial {lang} />

@@ -416,6 +416,45 @@ def main() -> int:
             shot(page, "en-calculator-mobile-result", full=True)
             ctx.close()
 
+            # ---------- 15 首页速填表单 → 排盘器(45.5;hero 是原生 GET,首页零 JS)----------
+            for lang, gender_err in (("en", "Select sex at birth."), ("zh-hant", "請選擇出生性別。")):
+                ctx, page = new_page()
+                page.goto(f"{base}/{lang}", wait_until="networkidle")
+                check(f"15a[{lang}] 首页 hero 是排盘速填表单(原生 GET 到排盘器),不再有邮箱表单",
+                      page.evaluate("() => { const f = document.querySelector('form.quick'); return !!f "
+                                    f"&& f.getAttribute('action') === '/{lang}/bazi-calculator' && f.method === 'get' "
+                                    "&& !document.querySelector('form.notify'); }")
+                      and not any("cities" in u for u in page.reqs))
+                page.fill("form.quick input[name=d]", "1992-04-18")
+                page.fill("form.quick input[name=t]", "09:30")
+                page.fill("form.quick input[name=c]", "Beijing, China")
+                page.click("form.quick button[type=submit]")
+                page.wait_for_load_state("networkidle")
+                page.wait_for_timeout(1200)
+                q = dict(re.findall(r"[?&]([a-z]+)=([^&]*)", page.url))
+                check(f"15b[{lang}] 提交 → 落到排盘器带参网址,表单回填,城市解析成功,性别未选被点名(不自动排)",
+                      page.url.startswith(f"{base}/{lang}/bazi-calculator?") and q.get("d") == "1992-04-18"
+                      and page.evaluate("() => document.querySelector('input[name=\"c\"]').value.startsWith('Beijing,')")
+                      and page.evaluate(f"() => document.querySelector('[data-err=\"gender\"]').textContent") == gender_err
+                      and page.evaluate("() => !document.querySelector('.pillars')"),
+                      f"url={page.url}")
+                page.click('input[name="g"][value="m"]', force=True)
+                submit_and_wait(page)
+                check(f"15c[{lang}] 选性别后排盘成功(壬申 甲辰)", pillar_ganzhi(page)[:4] == ["壬", "甲", "甲", "己"])
+                ctx.close()
+            ctx, page = new_page()
+            page.goto(f"{base}/en", wait_until="networkidle")
+            page.fill("form.quick input[name=d]", "1990-03-15")
+            page.check("form.quick input[name=nt]", force=True)
+            page.fill("form.quick input[name=c]", "Beijing, China")
+            page.click("form.quick button[type=submit]")
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(1200)
+            check("15d 首页勾「不知道时辰」→ 排盘器切到时辰未知态并追问半夜问题",
+                  "nt=1" in page.url and page.evaluate("() => document.querySelector('input[name=\"nt\"]').checked "
+                  "&& !document.querySelector('[data-late-night]').hidden"))
+            ctx.close()
+
             # ---------- 14 日主查询页(45.4;页面存在才跑)----------
             if (dist / "en" / "day-master-calculator.html").exists():
                 for lang, expect in (("en", ("Jia Wood", "jia-wood", "Your day pillar's stem")),

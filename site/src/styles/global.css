@@ -473,6 +473,13 @@ div.not-launched {
 .hero .lede { margin: 28px 0 36px; }
 .hero-cta { display: flex; gap: 14px; align-items: center; max-width: 640px; flex-wrap: wrap; }
 .hero-cta .notify { flex: 1 1 360px; }
+/* hero 排盘速填表单(TASK-45.5,设计稿 home.html 的 .quick):原生 GET 到排盘器,首页零 JS;
+   勾选框在表单内(设计稿把它放在表单外的 foot 行,那样提交不上去) */
+.quick { display: grid; grid-template-columns: 1.1fr .8fr 1.3fr; gap: 10px; max-width: 640px; }
+.quick .btn { grid-column: 1 / -1; height: 54px; font-size: 16px; }
+.quick-foot { grid-column: 1 / -1; display: flex; gap: 18px; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+@media (max-width: 900px) { .quick { grid-template-columns: 1fr 1fr; } .quick .city { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .quick { grid-template-columns: 1fr; } .quick .city { grid-column: auto; } .quick .btn { height: 50px; } }
 .dial { position: relative; width: 100%; max-width: 460px; margin-left: auto; aspect-ratio: 1; }
 .dial-svg { width: 100%; height: 100%; overflow: visible; }
 .dial-svg .b text { font: 400 19px var(--f-zh); fill: var(--ink-muted); transition: fill .3s; }

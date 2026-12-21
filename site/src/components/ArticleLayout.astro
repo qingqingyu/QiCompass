@@ -106,6 +106,9 @@ interface Props {
   citation?: string;
   /** 默认插槽(可选):正文之后、FAQ 之前——数据驱动的页面专属区块
    *  (如合盘总览页的 55 对入口表);现有页面不传,版式不变。 */
+  /** 文中 / 文末 CTA 在排盘器上线后的 prelaunch 态是否直指排盘器(TASK-45.5;默认是;
+   *  合盘页的 CTA 说的是 App,传 false)。 */
+  calculatorCta?: boolean;
 }
 const props = Astro.props as Props;
 const {
@@ -113,6 +116,7 @@ const {
   html, toc, readMinutes, hero, byline, crumbs, texts, facts, cta,
   neighbors, neighborsLabel, sourcesHtml, aboutTerm, citation,
 } = props;
+const calculatorCta = props.calculatorCta ?? true;
 
 // OG 图:显式传 ogImage 优先;否则按集合名推页面类型,推不出直接抛错
 // (错误显式传播——静默缺 og:image 到 check_site_seo 才红,不如构建期炸)。
@@ -264,6 +268,7 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
             labelPrelaunch={cta.inline.labelPrelaunch}
             glyphClass={cta.inline.glyphClass}
             glyphChar={cta.inline.glyphChar}
+            calculatorCta={calculatorCta}
           />
         )}
         <Fragment set:html={htmlAfter} />
@@ -290,6 +295,7 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
           formButton={cta.panel.formButton}
           formCaption={cta.panel.formCaption}
           buttonApp={cta.panel.buttonApp}
+          calculatorCta={calculatorCta}
         />
 
         {neighbors && <NeighborsNav label={neighborsLabel} prev={neighbors.prev} next={neighbors.next} />}

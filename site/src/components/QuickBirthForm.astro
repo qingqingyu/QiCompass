@@ -1,0 +1,47 @@
+---
+// 首页 hero 的排盘速填表单(TASK-45.5;规格 S10 第 9 条「首页 hero 换回排盘表单」,设计稿 home.html 的 .quick)。
+// 纯原生 GET 表单:提交到 /{lang}/bazi-calculator?d=&t=&c=[&nt=1],排盘器页的脚本按参数回填——时辰
+// 未知时勾选框一并提交,排盘器会切到「不知道时辰」并追问半夜那一问;性别首页不问,到排盘器再选。
+// 首页零 JS:没有城市自动补全(城市数据只在排盘器页点开城市框才加载),这里只是一个文本框,
+// 排盘器页用同一份城市索引解析「City, Country」自由文本。带参网址 robots.txt 已禁抓 + noindex,follow。
+// 一期(排盘器未上线)这里是 NotifyOrAppStore 邮箱表单 + 「Browse the library」次按钮,见 config.mjs。
+import { langPath, type Lang } from "../data/site";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = lang === "en"
+  ? {
+      date: "Birth date", time: "Time", place: "Birthplace", placeholder: "City, e.g. Taipei",
+      submit: "Cast my chart — free", unknown: "I don't know my birth time", foot: "No sign-up · Nothing stored",
+      ariaLabel: "Quick BaZi chart",
+    }
+  : {
+      date: "出生日期", time: "出生時間", place: "出生地", placeholder: "城市,例如台北",
+      submit: "免費排我的命盤", unknown: "不知道出生時辰", foot: "免註冊 · 不保存任何資料",
+      ariaLabel: "快速排盤",
+    };
+const id = (name: string) => `q-${name}-${lang}`;
+---
+
+<form class="quick ink-in d3" action={langPath(lang, "/bazi-calculator")} method="get" aria-label={T.ariaLabel}>
+  <div class="field">
+    <label for={id("d")}>{T.date}</label>
+    <input class="input num" id={id("d")} name="d" type="date" min="1900-01-01" required />
+  </div>
+  <div class="field">
+    <label for={id("t")}>{T.time}</label>
+    <input class="input num" id={id("t")} name="t" type="time" step="60" />
+  </div>
+  <div class="field city">
+    <label for={id("c")}>{T.place}</label>
+    <input class="input" id={id("c")} name="c" placeholder={T.placeholder} autocomplete="off" required />
+  </div>
+  <button class="btn" type="submit">{T.submit}<span class="seal-dot" aria-hidden="true"></span></button>
+  <div class="quick-foot ink-in d4">
+    <label class="check"><input type="checkbox" name="nt" value="1" /> {T.unknown}</label>
+    <span class="caption">{T.foot}</span>
+  </div>
+</form>

@@ -3,6 +3,8 @@
 // 归因 ?ct={type}-{slug}-inline(本文内 CTA 槽位固定为 inline;不设 slot prop,
 // Astro 里 slot 是保留属性,传了也进不了 props);一期 prelaunch 指向
 // Library(排盘器未上线),live 指向排盘器页——切 config.mjs 全站同步换。
+// 2026-12-21 TASK-45.5:排盘器上线后(prelaunch + features.calculator=on)也直指排盘器
+// (规格 README §7:「Is your Day Master Jia?」→ 排盘器);合盘页的 CTA 说的是 App,传 calculatorCta=false。
 import { CONFIG } from "../config.mjs";
 import { langPath, type Lang } from "../data/site";
 
@@ -20,14 +22,18 @@ interface Props {
   /** 左侧字形(甲/壹…):class + 字符,kitchen-sink 用 numeral、文章用天干字 */
   glyphClass?: string;
   glyphChar?: string;
+  /** 排盘器上线后(TASK-45.5,features.calculator=on)prelaunch 态的按钮是否直指排盘器并用 labelLive
+   *  (「Check your chart」);合盘页的 CTA 说的是 App(「Open the app」),传 false 保持原两态 */
+  calculatorCta?: boolean;
 }
 const { lang, type, slug, question, caption, labelLive, labelPrelaunch,
-        glyphClass, glyphChar } = Astro.props;
+        glyphClass, glyphChar, calculatorCta = true } = Astro.props;
 
 const live = CONFIG.cta.state === "live";
-const target = live ? "/bazi-calculator" : "/library";
+const calcCta = calculatorCta && CONFIG.features.calculator === "on";
+const target = live || calcCta ? "/bazi-calculator" : "/library";
 const href = `${langPath(lang, target)}?ct=${type}-${slug}-inline`;
-const label = live ? labelLive : labelPrelaunch;
+const label = live || calcCta ? labelLive : labelPrelaunch;
 ---
 
 <aside class="cta-inline">

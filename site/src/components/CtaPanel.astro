@@ -24,15 +24,20 @@ interface Props {
   formCaption: string;
   /** live 态 App 入口文案(ghost 按钮,指向 /app) */
   buttonApp?: string;
+  /** 排盘器上线后 prelaunch 态是否也给出「Calculate my chart」按钮(TASK-45.5;合盘页传 false) */
+  calculatorCta?: boolean;
 }
 const { lang, type, slug, kicker, title, bodyLive, buttonLive,
-        emailPlaceholder, formButton, formCaption, buttonApp } = Astro.props;
+        emailPlaceholder, formButton, formCaption, buttonApp, calculatorCta = true } = Astro.props;
 
 const live = CONFIG.cta.state === "live";
+const calcCta = calculatorCta && CONFIG.features.calculator === "on";
 // NOTIFY_FORM=false(prelaunch 且 notifyForm=false):表单位置渲染静态「即将上线」,
 // 文案取 UI.comingSoonCta(与 NotifyOrAppStore 同一份)
 // 文末面板槽位固定 end(不设 slot prop:Astro 里 slot 是保留属性)
 const ct = (name: string) => `${langPath(lang, name)}?ct=${type}-${slug}-end`;
+// 排盘器上线后的 prelaunch 态(TASK-45.5):先给排盘按钮,再是「即将上线」/ 邮箱表单
+const showCalcButton = calcCta && Boolean(buttonLive);
 ---
 
 <section class="cta-panel">
@@ -53,9 +58,26 @@ const ct = (name: string) => `${langPath(lang, name)}?ct=${type}-${slug}-end`;
         </div>
       </>
     ) : !NOTIFY_FORM ? (
-      <p class="caption form-cap">{UI[lang].comingSoonCta}</p>
+      /* prelaunch 且邮箱表单下线:排盘器已上线时先给排盘按钮,再是「即将上线 App Store」静态文案 */
+      <>
+        {bodyLive && showCalcButton && <p class="caption body-live">{bodyLive}</p>}
+        {showCalcButton && (
+          <a class="btn" href={ct("/bazi-calculator")}>
+            {buttonLive}
+            <span class="seal-dot" aria-hidden="true" />
+          </a>
+        )}
+        <p class="caption form-cap">{UI[lang].comingSoonCta}</p>
+      </>
     ) : (
       <>
+        {bodyLive && showCalcButton && <p class="caption body-live">{bodyLive}</p>}
+        {showCalcButton && (
+          <a class="btn" href={ct("/bazi-calculator")}>
+            {buttonLive}
+            <span class="seal-dot" aria-hidden="true" />
+          </a>
+        )}
         <form class="notify" method="post" action={BUTTONDOWN_ACTION}>
           <label class="sr-only" for="cta-panel-email">Email</label>
           <input class="input" id="cta-panel-email" type="email" name="email" placeholder={emailPlaceholder} required />

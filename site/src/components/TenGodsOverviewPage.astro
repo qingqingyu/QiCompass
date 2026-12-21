@@ -44,7 +44,9 @@ if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
 }
 
 const live = CONFIG.cta.state === "live";
-const ctaTarget = live ? "/bazi-calculator" : "/library";
+// 排盘器上线后(TASK-45.5,features.calculator=on)prelaunch 态的吸底条 / 事实格链接也直指排盘器
+const calcOn = live || CONFIG.features.calculator === "on";
+const ctaTarget = calcOn ? "/bazi-calculator" : "/library";
 const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=ten-gods-index-${slotName}`;
 
 // 阅读时长:CJK 按 400 字/分,拉丁词按 200 词/分,加权求和
@@ -96,7 +98,9 @@ const L = {
     kicker: "Ten Gods",
     inline: {
       question: "Where do your ten gods sit?",
-      caption: "The app reads all ten gods from a birth date and hour — free, no sign-up.",
+      caption: calcOn
+        ? "The free calculator reads all ten gods from a birth date and hour — no sign-up."
+        : "The app reads all ten gods from a birth date and hour — free, no sign-up.",
       labelLive: "Check your chart",
       labelPrelaunch: "Explore the library",
     },
@@ -126,7 +130,7 @@ const L = {
     kicker: "十神",
     inline: {
       question: "你的命局裡,十神落在哪裡?",
-      caption: "App 從出生日期與時辰讀出全部十神——免費、免註冊。",
+      caption: calcOn ? "免費排盤器從出生日期與時辰讀出全部十神——免註冊。" : "App 從出生日期與時辰讀出全部十神——免費、免註冊。",
       labelLive: "排我的命盤",
       labelPrelaunch: "瀏覽知識庫",
     },
