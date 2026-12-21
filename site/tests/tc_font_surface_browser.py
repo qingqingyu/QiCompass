@@ -14,14 +14,17 @@ site/tests/visual_check.py),要真实 dist 与本地静态服务,不进 tools/ch
 (字形仍然正确,只是多一个请求 + 晚一点换上),所以这条复核是性能护栏,不是正确性护栏。
 
 用法(仓库根):python3 site/tests/tc_font_surface_browser.py [--dist site/dist] [--port 8791]
+跑之前先 cd site && npm run build(读的是构建产物;开始时拷一份快照,中途有人重建也不受影响)。
 """
 from __future__ import annotations
 
 import argparse
 import http.server
 import json
+import shutil
 import socketserver
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -121,7 +124,11 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8791)
     ap.add_argument("--executable", default=None, help="Chromium 可执行文件(默认取 ms-playwright 缓存里最新的)")
     args = ap.parse_args()
-    dist = args.dist.resolve()
+    # dist 先拷到临时目录再服务:跑的过程中有人 npm run build 会先删掉 dist,页面读到一半 404
+    # (2026-12-21 实测:与另一次构建并行时 net::ERR_HTTP_RESPONSE_CODE_FAILURE)
+    snapshot = tempfile.TemporaryDirectory(prefix="tc-surface-")
+    dist = Path(snapshot.name) / "dist"
+    shutil.copytree(args.dist.resolve(), dist)
 
     coverage = json.loads((args.fonts / "coverage.json").read_text(encoding="utf-8"))
     slices = {e["slice"]: set(e["codepoints"]) for e in coverage["fonts"] if isinstance(e, dict) and "slice" in e}
@@ -167,6 +174,7 @@ def main() -> int:
             browser.close()
     finally:
         httpd.shutdown()
+        snapshot.cleanup()
 
     if problems:
         print("FAIL:")
