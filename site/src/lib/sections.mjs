@@ -26,6 +26,13 @@ export const SECTIONS = [
     en: { heading: "Compatibility pairs", mention: "the 55 Day Master compatibility pairs" },
     "zh-hant": { heading: "合盤配對", mention: "55 組日主合盤配對" },
   },
+  // TASK-46.1 先登记、分区开关仍关(launch.json zodiac=false):没有已发布页时不算上线,
+  // llms.txt 与 Library 描述不会带上;46.6 发布时页面与开关同一次改动打开。
+  {
+    key: "zodiac",
+    en: { heading: "Chinese Zodiac", mention: "the 12 Chinese zodiac animals" },
+    "zh-hant": { heading: "生肖", mention: "十二生肖" },
+  },
 ];
 
 /** 分区总览页(/{lang}/{key})与站务页两组的标题(不是内容分区,不进「站上有哪些内容」那句)。 */

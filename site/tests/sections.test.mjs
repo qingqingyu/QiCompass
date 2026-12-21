@@ -22,6 +22,7 @@ test("每个分区都有 en / zh-hant 两腿的 heading 与 mention,key 互不�
 test("isSection:只认表内的 key", () => {
   assert.equal(isSection("day-master"), true);
   assert.equal(isSection("compatibility"), true);
+  assert.equal(isSection("zodiac"), true); // TASK-46.1 先登记;分区开关关着、无已发布页 → 不算上线(见下)
   assert.equal(isSection("guides"), false); // 规划中,尚未登记(有页时须登记,gen-llms 才认得)
   assert.equal(isSection("Day-Master"), false);
 });
@@ -31,6 +32,8 @@ test("sectionIsLive:总览页或任一详情页、任一语言腿有页即算上
   assert.equal(sectionIsLive(byKey["day-master"], routes), true); // en 详情页
   assert.equal(sectionIsLive(byKey["ten-gods"], routes), true);   // zh-hant 总览页
   assert.equal(sectionIsLive(byKey.compatibility, routes), false);
+  assert.equal(sectionIsLive(byKey.zodiac, new Set(["/en/zodiac-calculator/x", "/en/zoo"])), false);
+  assert.equal(sectionIsLive(byKey.zodiac, new Set(["/zh-hant/zodiac/rat"])), true);
   assert.equal(sectionIsLive(byKey["day-master"], new Set(["/en/day-master-calculator/x"])), false); // 前缀相同不算
   assert.equal(sectionIsLive(byKey["ten-gods"], new Set(["/en/ten-gods-overview"])), false);
 });

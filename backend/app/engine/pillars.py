@@ -38,6 +38,29 @@ ZODIAC_NAME: dict[str, str] = {
     "申": "Monkey", "酉": "Rooster", "戌": "Dog", "亥": "Pig",
 }
 
+# 地支 → 简体生肖名(展示层用;2026-12-21 TASK-46.1 起 backend 是简繁生肖名的单一来源,
+# 官网生肖页 / 年份页的 zodiac.json 自这两张表导出)。三种写法同处一个文件才好对齐。
+# 简体与 lunar_python LunarUtil.SHENGXIAO 逐项相同(backend/tests/test_zodiac_names.py 锁)。
+ZODIAC_NAME_ZH: dict[str, str] = {
+    "子": "鼠", "丑": "牛", "寅": "虎", "卯": "兔",
+    "辰": "龙", "巳": "蛇", "午": "马", "未": "羊",
+    "申": "猴", "酉": "鸡", "戌": "狗", "亥": "猪",
+}
+
+# 地支 → 繁体生肖名(异形字只有 龍 / 馬 / 雞 / 豬 四个,其余与简体同形)。iOS 的同形表在
+# ZodiacHelper.swift(zodiacToChar / zodiacToCharHant),backend/tests/test_zodiac_names.py
+# 用纯文本解析锁两侧一致;任一侧改字须同时改(iOS 那份暂不改成生成)。
+ZODIAC_NAME_ZH_HANT: dict[str, str] = {
+    "子": "鼠", "丑": "牛", "寅": "虎", "卯": "兔",
+    "辰": "龍", "巳": "蛇", "午": "馬", "未": "羊",
+    "申": "猴", "酉": "雞", "戌": "狗", "亥": "豬",
+}
+
+# 三张生肖表键集合同步守卫(不同步即 import 报错,不等到某条路径取不到才炸)
+assert set(ZODIAC_NAME) == set(ZODIAC_NAME_ZH) == set(ZODIAC_NAME_ZH_HANT), (
+    "ZODIAC_NAME / ZODIAC_NAME_ZH / ZODIAC_NAME_ZH_HANT 键集合不同步(engine/pillars.py)")
+
+
 def year_pillar_ganzhi(year: int) -> str:
     """某公历年的流年干支(按立春切换,与 current.py 流年口径一致)。
 

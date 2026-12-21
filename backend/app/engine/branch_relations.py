@@ -119,6 +119,45 @@ def compute_friends_and_clash(year_zhi: str) -> tuple[list[str], str]:
     clash = _pair_with(LIUCHONG, year_zhi)
     return [liuhe, *sanhe_two], clash
 
+
+# ---------- 两支关系全集(2026-12-21 TASK-46.1,官网生肖年份页导出用)----------
+
+# relations_between 的标签固定输出序(全部命中都列,按此序)
+PAIR_RELATION_ORDER: tuple[str, ...] = ("本命", "六合", "三合", "六冲", "相害", "相刑")
+
+
+def relations_between(zhi_a: str, zhi_b: str) -> list[str]:
+    """两地支之间的全部关系标签(按 PAIR_RELATION_ORDER 序;没有关系返回空列表)。
+
+    只读本模块既有的表,不新增关系种类:
+    - 同支 → ["本命"](本命年口径);不同支不计自刑(自刑是四柱同支重复的概念,见 ZIXING)
+    - 六合 / 六冲 / 相害:二支表直接查
+    - 三合:两支同属 SANHE 某组——成对口径,与 compute_friends_and_clash 的三合两友
+      一致;analyze_natal_branch_relations 的组层条目要三支齐全,是另一种口径,不混用
+    - 相刑:两支同属 SANXING 某组(寅巳申 / 丑戌未 两两成刑,子卯)
+    与 analyze_natal_branch_relations 的单标签优先序不同:这里全部列出(寅巳 = 相害 +
+    相刑,寅申 = 六冲 + 相刑,巳申 = 六合 + 相刑),怎么讲由页面决定。
+    未知地支 → ValueError(错误显式传播)。
+    """
+    for zhi in (zhi_a, zhi_b):
+        if zhi not in ZHI_ORDER:
+            raise ValueError(f"未知地支: {zhi!r}")
+    if zhi_a == zhi_b:
+        return ["本命"]
+    pair = frozenset((zhi_a, zhi_b))
+    hits: set[str] = set()
+    if pair in LIUHE:
+        hits.add("六合")
+    if pair in LIUCHONG:
+        hits.add("六冲")
+    if pair in XIANGHAI:
+        hits.add("相害")
+    if any(zhi_a in group and zhi_b in group for group in SANHE):
+        hits.add("三合")
+    if any(zhi_a in group and zhi_b in group for group in SANXING):
+        hits.add("相刑")
+    return [label for label in PAIR_RELATION_ORDER if label in hits]
+
 # ---------- 单盘四柱地支关系分析(2026-11-07 借鉴项②)----------
 
 # 柱位序(年→月→日→时;与 chart pillars 键一致,稳定输出用)
