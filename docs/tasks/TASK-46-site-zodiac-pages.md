@@ -136,6 +136,7 @@
 3. **导出类 `zodiac`**(`tools/export_site_programmatic.py`):`CATEGORIES` 加一项 → `site/src/data/zodiac.json`(42 KB,进 git)。事实经 backend venv subprocess 取(新通用入口 `run_backend`,原 `backend_facts` 改走它);好朋友 / 需磨合直接读 `terms.json` 的 `branchRelations`;立春取 lunar_python 节气表、秒截断到分,逐年对账「年柱 = 立春时刻干支」,春节两种取法互验;纳音须在 `terms.json nayin` 组。`main()` 的「已写入」摘要改成每类自述(`SUMMARIES`),不再写死 `len(pairs)`。
 4. **`--check` 映射**:`tools/check.py` 的 `site-compat-data` 改名 `site-programmatic-data`,触发条件加 `site/src/data/zodiac.json` 与 `backend/app/engine/branch_relations.py`(其余保持);`tools/tests/test_check.py` 同步并锁「旧项名不残留」;CLAUDE.md「官网内容守护栏」那一句同步。
 5. **分区登记**:`site/src/lib/sections.mjs` 的 `SECTIONS` 加 `zodiac`(en `Chinese Zodiac` / `the 12 Chinese zodiac animals`;zh-hant `生肖` / `十二生肖`,排在 `compatibility` 之后)。**`launch.json` 未改**(开关仍 `false`)。没有已发布页 → `sectionIsLive` 为 false,`llms.txt` 与 Library 描述不变;`gen-llms.mjs` 只对「有页却未登记的分区」抛错,对「已登记无页面」不抛(看过 `classify` 的逻辑,`npm run build` 也过了)。`site/tests/sections.test.mjs` 补了登记与未上线判定。
+   > **2026-12-21 合入 main 前更正(主 agent)**:并行会话当天把 TASK-42 合进 main(`9043c7f`),它重写了 `sections.mjs`——每个分区多一个 `title` 短名,首页描述 / Library 标题由 `site/src/lib/site-copy.mjs` 按已上线分区拼句子。把 `zodiac` 登记进去后 7 条 node 测试变红(缺 `title`;四个分区都上线时首页描述 en 富版 187 / 简版 228 字符,超出 140–160 分带,`pickHomeDescription` 会抛错)。所以**这次合入把分区登记撤回**,挪到 46.3 与 `site-copy.mjs` 的第四分区模板(含新句子)一起做——那句首页描述是要交用户过目的文案,归 46.6 抽审;TASK-47 的草稿页(`published: false`)不进 dist,不依赖这条登记。
 
 #### `zodiac.json` 结构(46.3 / 46.4 / TASK-47 照它取数)
 
