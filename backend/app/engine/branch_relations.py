@@ -158,6 +158,7 @@ def relations_between(zhi_a: str, zhi_b: str) -> list[str]:
         hits.add("相刑")
     return [label for label in PAIR_RELATION_ORDER if label in hits]
 
+
 # ---------- 单盘四柱地支关系分析(2026-11-07 借鉴项②)----------
 
 # 柱位序(年→月→日→时;与 chart pillars 键一致,稳定输出用)

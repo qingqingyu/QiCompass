@@ -31,10 +31,12 @@ def _swift_dict(table: str) -> dict[str, str]:
     都断言失败并点名——任何一种都不是「跳过」的理由。
     """
     src = ZODIAC_HELPER.read_text(encoding="utf-8")
+    # 先剥 // 注释再匹配:字面量 [ … ] 只取到第一个 ] 为止,表内注释里若出现 ] 会把表截短
+    # (截短后项数不足同样报错,但报的是「解析出 N 项」而不是真实原因)
+    src = "\n".join(line.split("//", 1)[0] for line in src.splitlines())
     m = re.search(rf"\b{table}\s*:\s*\[\s*String\s*:\s*String\s*\]\s*=\s*\[(.*?)\]", src, flags=re.S)
     assert m, f"ZodiacHelper.swift 里找不到 `{table}: [String: String] = [`(表改名或写法变了?同步本测试)"
-    body = "\n".join(line.split("//", 1)[0] for line in m.group(1).splitlines())
-    pairs = re.findall(r'"([^"]+)"\s*:\s*"([^"]+)"', body)
+    pairs = re.findall(r'"([^"]+)"\s*:\s*"([^"]+)"', m.group(1))
     assert len(pairs) == 12, f"ZodiacHelper.swift 的 {table} 解析出 {len(pairs)} 项(应 12)"
     parsed = dict(pairs)
     assert len(parsed) == 12, f"{table} 有重复 key:{pairs}"

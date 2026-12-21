@@ -42,14 +42,9 @@ def _zodiac() -> dict:
 
 
 def _venv_json(code: str, payload) -> object:
-    """经 backend venv 执行一行式查询(与 exp.run_backend 同一解释器定位;env 最小化)。"""
-    proc = subprocess.run(
-        [*exp.backend_python_cmd(), "-c", code, json.dumps(payload, ensure_ascii=False)],
-        capture_output=True, text=True, timeout=120,
-        env={"JWT_SECRET_KEY": "unit-test-only", "PATH": "/usr/bin:/bin"})
-    if proc.returncode != 0:
-        raise AssertionError(f"backend venv 不可用或查表失败:{proc.stderr[-400:]}")
-    return json.loads(proc.stdout)
+    """经 backend venv 执行一行式查询,走被测的 exp.run_backend(解释器定位 / 报错口径同生产;
+    backend 路径按既有写法用 %r 填进源码)。venv 缺失时 run_backend 抛 ValueError = 测试失败,不 skip。"""
+    return exp.run_backend(code, json.dumps(payload, ensure_ascii=False))
 
 
 class PairShapeTest(unittest.TestCase):
@@ -360,8 +355,11 @@ class ZodiacBuildTest(unittest.TestCase):
         cls.terms = _terms()
 
     def _build(self, facts=None, terms=None):
-        with mock.patch.object(exp, "zodiac_facts", return_value=facts or self.facts), \
-                mock.patch.object(exp, "load_terms", return_value=terms or self.terms):
+        # is None 判断而不是 or:传 {} 这类假值就是要测「空结构」,不能被真数据顶替
+        facts = self.facts if facts is None else facts
+        terms = self.terms if terms is None else terms
+        with mock.patch.object(exp, "zodiac_facts", return_value=facts), \
+                mock.patch.object(exp, "load_terms", return_value=terms):
             return exp.build_zodiac()
 
     def _mutated(self, part: str, index: int, **changes):
@@ -450,6 +448,14 @@ class ZodiacBuildTest(unittest.TestCase):
         del terms["groups"]["nayin"]
         with self.assertRaisesRegex(ValueError, "groups.nayin"):
             self._build(terms=terms)
+        terms = copy.deepcopy(self.terms)
+        terms["groups"]["branchRelations"]["子"] = "丑辰申"  # 不是对象:不能等到 .get 才 AttributeError
+        with self.assertRaisesRegex(ValueError, "结构异常"):
+            self._build(terms=terms)
+        terms = copy.deepcopy(self.terms)
+        terms["groups"]["branchRelations"]["子"]["clash"] = ["午"]  # 需磨合应是单个地支
+        with self.assertRaisesRegex(ValueError, "结构异常"):
+            self._build(terms=terms)
 
     def test_relation_labels_must_be_canonical(self):
         facts = copy.deepcopy(self.facts)
@@ -463,6 +469,10 @@ class ZodiacBuildTest(unittest.TestCase):
         facts = copy.deepcopy(self.facts)
         facts["yearPages"][0]["relations"][0]["relations"] = ["本命"]  # 非同支却标本命
         with self.assertRaisesRegex(ValueError, "关系标签异常"):
+            self._build(facts)
+        facts = copy.deepcopy(self.facts)
+        facts["yearPages"][0]["relations"][0] = "子"  # 条目不是对象:点名,不是 AttributeError 裸栈
+        with self.assertRaisesRegex(ValueError, "relations 应为子→亥 12 条"):
             self._build(facts)
 
     def test_mirrored_relation_labels_match_backend(self):

@@ -68,8 +68,11 @@ def year_pillar_ganzhi(year: int) -> str:
     (生肖屏节点句引擎需要过去年份)。锚点取该年 6 月 1 日正午:立春恒在 2 月 3–5 日,
     6 月 1 日必已过本年立春、未到次年立春,getYearInGanZhiByLiChun() 即该年干支。
     2026-12-21 TASK-46.1 修正:此前锚在 2 月 4 日正午,立春落在 2 月 5 日的年份
-    (1924–1980 共 20 年,如 1924-02-05 09:49)正午仍在立春之前,取到上一年干支
-    (1924 返回 癸亥,实为 甲子);导出 1924–2043 生肖年份表时暴露。
+    (1900–2100 内是 1902–1980 共 34 年,如 1924-02-05 09:49;导出窗 1924–2043 内
+    20 年)正午仍在立春之前,取到上一年干支(1924 返回 癸亥,实为 甲子);导出
+    1924–2043 生肖年份表时暴露。调用方 bazi_engine.born_before_lichun 与
+    past_nodes 在这些年份上的结果随之由错转对;不涉及 calc_rule_snapshot,
+    已落库的存档不因此触发重算。
     """
     solar = Solar.fromYmdHms(year, 6, 1, 12, 0, 0)
     return solar.getLunar().getYearInGanZhiByLiChun()
