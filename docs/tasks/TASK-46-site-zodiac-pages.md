@@ -227,7 +227,9 @@
 | `e500c08` fix(site) | 双 review 第 1 轮修复(年份页 `{CALC}` 占位漏出 / 繁中「化解」/ future 写法统一 / zodiac.json 数据形状守卫 / Library 描述死候选) |
 | `50080cf` fix(site) | 双 review 第 2 轮修复(四个生肖页的年份表范围写错 / 规则 11 补扫 `.js` `.css` / 形状守卫补 null 与报错定位) |
 | `6e4c6af` test(site) | 双 review 第 2 轮补 `content_route ↔ reachability.contentRoute` 逐文件 parity 用例 |
-| (本条) docs(tasks) | 实施记录补双 review 一节 |
+| `e0bcb90` docs(tasks) | 实施记录补双 review 一节 |
+| `c7e8772` Merge main into task46 | 并入 main `47ffba86`(热修 inkIn / TASK-48 繁中字体拆片 / 46.1);无冲突(global.css 两处改动不同 hunk),并入后在新基线上重跑全部检查与双 review |
+| (本条) docs(tasks) | 实施记录按新基线更新(字体按片实测 / 检查数字 / 并入后的 review 轮) |
 
 #### 做了什么
 
@@ -286,15 +288,15 @@
   | 2026 马年 / 2027 羊年 | `site/src/content/zodiac-year/en/year-of-{horse-2026,goat-2027}.md` | `site/src/content/zodiac-year/zh-hant/year-of-{horse-2026,goat-2027}.md` |
 
 - 截图(无头 Chrome,深色,桌面 1280 + 手机 390 两版,另加一张 en Library 页脚新列):`/Users/TWJ/.claude/jobs/seo-batch-2026-12-21/task46-screens/`,文件名 `{lang}_zodiac_{animal}-desktop.png` / `-mobile.png`、`{lang}_zodiac-desktop.png`(总览)、`{lang}_zodiac_year-of-the-horse-2026-…`。
-- **本地预览命令**(仓库根):`cd site && SITE_PREVIEW_DRAFTS=1 npm run build`。提交的字体产物不含草稿页的新字,这一步会在链尾的缺字检查变红(dist 已生成);要看页面接着跑 `python3 tools/build_site_fonts.py && python3 tools/build_site_og.py` 再跑一次预览构建即全绿(字体必须对着**含草稿的 dist** 重建,对着默认 dist 重建会漏掉草稿页用字——TASK-37 记过的同一个坑);看完 **`git checkout -- site/public/fonts site/public/og` 还原后重跑默认 `npm run build`**(字体 / OG 产物不提交,TASK-48 发布前统一重建)。起静态服务 `cd site/dist && python3 -m http.server 4399 --bind 127.0.0.1`,开 `http://127.0.0.1:4399/en/zodiac.html`(静态服务不认 `/en/zodiac` 这种无 `.html` 的站内链接,地址栏要带 `.html`)。预览里指向生肖页 / 年份页 / 总览的链接全是灰的——`launch.json` 的 zodiac 分区还关着,可达性按「分区已上线 ∧ 页面存在」判;页面本身都在。
+- **本地预览命令**(仓库根):`cd site && SITE_PREVIEW_DRAFTS=1 npm run build`。提交的字体产物不含草稿页的新字,这一步会在链尾的缺字检查变红(dist 已生成);要看页面接着跑 `python3 tools/build_site_fonts.py && python3 tools/build_site_og.py` 再跑一次预览构建即全绿(字体必须对着**含草稿的 dist** 重建,对着默认 dist 重建会漏掉草稿页用字——TASK-37 记过的同一个坑);看完 **`git checkout -- site/public/fonts site/public/og site/src/styles/tc-font-faces.generated.css` 还原后重跑默认 `npm run build`**(字体 / OG 产物不提交,发布时由主 agent 按 TASK-48 的新链统一重建;并入 main 之后预览构建的字体重建就是新链:`build_site_fonts.py` 产 18 片 + `tc-font-faces.generated.css`)。起静态服务 `cd site/dist && python3 -m http.server 4399 --bind 127.0.0.1`,开 `http://127.0.0.1:4399/en/zodiac.html`(静态服务不认 `/en/zodiac` 这种无 `.html` 的站内链接,地址栏要带 `.html`)。预览里指向生肖页 / 年份页 / 总览的链接全是灰的——`launch.json` 的 zodiac 分区还关着,可达性按「分区已上线 ∧ 页面存在」判;页面本身都在。
 - 验收核对(`factcheck_zodiac.py`,仓库外):① 好朋友 / 需磨合 `zodiac.json` ↔ iOS `ZodiacHelper.swift` 的 liuhe / liuchong / sanheGroups 表 **12 支全比一致**;抽查 3 页产物事实格——属狗 Natural friends = Rabbit, Tiger, Horse / Needs patience = Dragon;属牛 好朋友 = 鼠、蛇、雞 / 需磨合 = 羊;属鼠 Natural friends = Ox, Dragon, Monkey / Needs patience = Horse;② 2026 马年页 Starts = 2026-02-04 04:02 (Beijing time) · 2026-02-03 20:02 UTC,Ends = 2027-02-04 09:46 · 01:46 UTC。
 
 #### 检查与构建
 
 - 预览构建(`SITE_PREVIEW_DRAFTS=1`,本地重建字体后):**200 页**,`gen-sitemap: 168 页 / 5 shard`(草稿 noindex,不进 sitemap / llms),`check_site_seo` PASS,`check_site_glyphs` PASS。
-- 默认构建:**170 页 / 209 个产物文件**,与改前一致(只有 `_astro/compatibility.*.css` 因页脚样式改了换了哈希名);`check_site_seo` / `check_site_glyphs` / `check_site_content`(186 个文件)/ `check_term_sync` PASS。
-- 测试(双 review 收敛后):node 114 过(+6 `zodiac.test.mjs`,开发中抓到年份表年份链少写了 `the-` 的 bug);`test_s06` 71 过(+2 生肖 llms 顺序,有可收录页时才比);`test_launch` 7 过;`test_zodiac_pages` 13 过(12 + 路由口径 parity);`test_compat_unique` 10 过;`test_content_future` 12 过;`test_faq_ids` / `test_s02` 全过;tools/tests 130 过。`python3 tools/check.py`(基准 `ceea5a5`,87 个改动文件,命中 13 项)全部 PASS:term-sync / rule-version / site-build / site-launch / site-future / site-faq-ids / site-compat-unique / site-zodiac-pages / site-programmatic-data / site-seo-tests / site-node-tests / commit-format / check-self。
-- **含草稿页的 TC 字体大小**:`knowfate-tc.woff2` 603,764 字节 = **589.6 KB**(1990 字形;提交版 585,284 字节 = 571.6 KB,1900 字形),在 600 KB 预算内;`knowfate-sc.woff2` 95,704 字节 = 93.5 KB(提交版 88,308 字节)。新字来源:繁中正文 60 个 + en 页生肖简体字(鼠牛虎兔龙蛇猴鸡猪、肖)与竖排题签。
+- 默认构建(并入 main `47ffba86` 之后):**170 页 / 226 个产物文件**(209 + TASK-48 的 17 个繁体尾片);`check_site_seo` / `check_site_glyphs`(22 字体清单、繁体 18 片三方一致)/ `check_site_content`(186 个文件)/ `check_term_sync` PASS。并入前在同一基线上量过:170 页 / 209 个文件,与改前一致(只有 `_astro/compatibility.*.css` 因页脚样式改了换了哈希名)。
+- 测试(双 review 收敛后,新基线):node 114 过(+6 `zodiac.test.mjs`,开发中抓到年份表年份链少写了 `the-` 的 bug);`test_s06` 71 过(+2 生肖 llms 顺序,有可收录页时才比);`test_launch` 7 过;`test_zodiac_pages` 13 过(12 + 路由口径 parity);`test_compat_unique` 10 过;`test_content_future` 12 过;`test_faq_ids` / `test_s02` / `test_tc_font_slices` 全过;tools/tests 133 过。`python3 tools/check.py`(并入后基准 `02e9258e`,125 个改动文件,命中 15 项)全部 PASS:term-sync / rule-version / site-build / site-launch / site-future / site-faq-ids / site-compat-unique / site-zodiac-pages / site-programmatic-data / site-seo-tests / site-glyph-tests / site-og-fonts / site-node-tests / commit-format / check-self。
+- **含草稿页的繁体字体(并入 TASK-48 的拆片链之后按新链实测;整包已不存在)**:`knowfate-tc-*` 仍是 **18 片**——第 0 片(实际渲染面 ∪ 保险集,唯一预载)**97,860 字节 = 95.6 KiB**(入库版 90,988 字节 = 88.9 KiB;生肖页的竖排题签 / 印章 / 大写数字带进 22 个渲染面字符),17 个尾片合计 621,424 字节、**最大尾片 46,656 字节 = 45.6 KiB**(预算第 0 片 ≤ 120 KB、尾片 ≤ 100 KB,都在内),18 片合计 719,284 字节 = 702.4 KiB;2003 字形(入库 1990 → 草稿页新字进尾片,访客不下载)。`knowfate-sc.woff2` 95,704 字节 = 93.5 KB(入库版 88,308 字节;en 页生肖简体字 鼠牛虎兔龙蛇猴鸡猪、肖 与竖排题签)。并入前按旧的整包链量过:TC 603,764 字节 = 589.6 KB(入库 571.6 KB),也在 600 KB 预算内。
 
 #### 偏离任务书与自定项
 
@@ -313,13 +315,14 @@
 
 #### 双 review(`three-check` + `code-review-expert` 交替,范围 `git diff ceea5a5..HEAD`)
 
-3 轮收敛,无互相矛盾的结论。第 1 轮的 Three Check 由子 agent 执行到一半时被推理网关熔断打断(网关当天两次熔断;之后按主 agent 的约束改成在本 agent 内串行调用两个 skill,一轮一个,每轮修复落盘),Three Check 累计发现 13 / 修复 13,code-review-expert 发现 1 / 修复 1;修复在 `e500c08` `50080cf` `6e4c6af`。
+3 轮收敛 + 并入 main 后复核 1 轮,无互相矛盾的结论。第 1 轮的 Three Check 由子 agent 执行到一半时被推理网关熔断打断(网关当天两次熔断;之后按主 agent 的约束改成在本 agent 内串行调用两个 skill,一轮一个,每轮修复落盘),Three Check 累计发现 13 / 修复 13,code-review-expert 发现 1 / 修复 1;修复在 `e500c08` `50080cf` `6e4c6af`。
 
 | 轮 | Three Check | code-review-expert |
 |---|---|---|
 | 1 | 10:两个年份页「本命年」一节把链接写成字面 `{CALC}`(生成脚本那一行不是 f-string,占位原样进 md;**页面会显示 `{CALC}` 四个字符**);繁中同段带 CONTENT_GUIDE 禁词「化解」×2;指向年份页的链接一半 `future` 一半当已发布写(总览 / 生肖页 / 年份页互链);繁中 12 页 frontmatter 注释夹简体「由页面层替换」;`lib/zodiac.mjs` 对 zodiac.json 只校验骨架——字段坏了会渲染成 undefined、polarity 坏值会被三元式静默落到「陰」(补 animals / years / yearPages 逐字段形状守卫,含与 years[] 的互验:起点 = 当年立春、止点 = 次年立春、年柱同);`library-jsonld.mjs` 的 zh-hant 宽版与简版逐字相同(死候选,删);`GANZHI_RE` 字面 CJK 区间端点(改 `\u` 转义,否则 build_site_fonts 会把端点当正文用字);子 agent 中断前未跑测试,续做时发现它新加的年份页网址段校验把 `year-of-the-horse-2026` 写成 `year-of-horse-2026`(与 46.3 开发中同一个坑),按 `YEAR_SLUG_RE` 捕获组比对修正 | 未跑(网关熔断) |
 | 2 | 3:猴 / 鸡 / 狗 / 猪四页(两语言 8 处)年份表引言的年份范围写成「首年 + 108」(1932–2044 等),导出窗口 1924–2043 内这四个生肖只到 2040 / 2041 / 2042 / 2043——逐句核对正文里全部立春 / 春节日期与时刻(en 87 处 + 繁中 49 处)只有这一类错;规则 11 的扫描后缀漏 `.js` `.css`(组件链接编进 `dist/_astro/*.js`,只扫 .html 看不见;补上并给 P2 夹具加两条);形状守卫 `checkAnimal` 遇 null 条目抛裸 TypeError、years 报错定位在校验 year 之前取值 | 1:「`content_route()` 与 `contentRoute()` 两处不得分叉」只有注释没有锁(overview 特例 S07 批次五靠人眼发现漏过,这次又加 zodiac-year 特例)→ `test_zodiac_pages.py` 加 case R:临时全开分区、预览模式下 node 跑 `knownReachableRoutes()`,186 个内容文件逐个比对 + 点名四条特例路由在集合里(首跑实测 guides 被开关过滤造成假分叉,所以分区必须全开) |
 | 3 | 0 | 0(收敛) |
+| 4(并入 main `47ffba86` 之后,范围 `git diff 47ffba86..HEAD`) | 0:核对合并面——main 在 `global.css` 只改了 inkIn 热修(与页脚六列不同 hunk),`sections.mjs` / `site-copy.mjs` 自 `ceea5a5` 起 main 无改动,合并后 zodiac 登记、四个候选、`foot-grid` 六列都在;新基线上全部套件与 `check.py` 15 项重跑全绿 | 0 |
 
 核对过、没改的:名字遮盖表把 `earthlyBranches` 的 en 译名(含 `You`)按整词遮盖——英文句首的代词 You 也会被遮成占位符,只会让比对更保守(多剔不会少剔),与 TASK-38.7 天干遮盖同一取舍;`ZodiacPage` 事实格的链接 HTML 由 zodiac.json / terms.json(导生产物)拼出、不经 `esc()`,与日主页 / 配对页同一写法;`LICHUN_EXAMPLE_YEARS = [2026, 2027, 2028]` 是常量(46.6 之后逐年滚动时改这一处)。
 
