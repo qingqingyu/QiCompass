@@ -485,6 +485,12 @@ def run_site_compat_unique() -> Result:
     return run_cmd([sys.executable, "-I", "site/tests/test_compat_unique.py"])
 
 
+def run_site_zodiac_pages() -> Result:
+    # 生肖类检查的负向夹具(TASK-46.2 地支链接口径 / 46.4 年份页事实对照 + 生肖页独有正文;
+    # 纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pages.py"])
+
+
 def run_site_programmatic_data() -> Result:
     # site/src/data/{compat-pairs,zodiac}.json 与 backend 重算结果逐字节一致(export_site_
     # programmatic.py --check,逐类;TASK-37.1 挂进来,TASK-46.1 改成通用项名并加 zodiac
@@ -746,6 +752,15 @@ CHECKS: tuple[Check, ...] = (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
         "site/tests/test_compat_unique.py",
     ), source="官网内容(合盘配对页:独有正文 + 配对 slug)"),
+    Check("site-zodiac-pages", (
+        "tools/check_site_content.py",  # 规则 11(地支链接口径)与 46.4 两条检查都在 checker 里
+        "site/tests/test_zodiac_pages.py",
+        # 46.4:生肖页独有正文(UNIQUE_BODY_COLLECTIONS 含 zodiac)/ 年份页 yearPillar·startsAt·
+        # endsAt 对照 zodiac.json yearPages——改内容或改数据都要跑负向夹具
+        "site/src/content/zodiac/**", "site/src/content/zodiac-year/**", "site/src/data/zodiac.json",
+        # 拼音表由 terms.json earthlyBranches 的 en 译名推导,改了要跑
+        "site/src/data/terms.json",
+    ), source="官网内容(生肖页:地支链接口径 + 年份页事实对照 + 独有正文)"),
     Check("site-programmatic-data", (
         "tools/export_site_programmatic.py",
         "site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
@@ -826,6 +841,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-future": lambda: run_site_future(),
         "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
+        "site-zodiac-pages": lambda: run_site_zodiac_pages(),
         "site-programmatic-data": lambda: run_site_programmatic_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),
         "site-og-fonts": lambda: run_site_og_fonts(),

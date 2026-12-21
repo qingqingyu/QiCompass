@@ -40,6 +40,13 @@
   9. overview 分区总览页必须有对应页面文件 pages/[lang]/{slug}.astro:
      该集合由页面文件硬映射驱动(见 content.config.ts overview 注释),
      漏建 = 页面静默不构建(发布态也不进 dist),任何其他闸门都不拦
+  11. 地支链接口径(TASK-46.2,2026-12-21):site/src 源码与 dist 产物里不得有
+     /{lang}/zodiac/{拼音} 链接——地支与生肖合一,地支页就是生肖页
+     /{lang}/zodiac/{animal}(terms.json earthlyBranches.path 挂动物名)。拼音网址
+     不在规划路由全集,留一条 = 永久灰链(future 声明豁免死链,却豁免不了「目标
+     不存在」);正文 markdown 由规则 7 的 future 合理性校验兜,组件 / 数据文件 /
+     产物由本规则兜。只在真实内容目录模式下扫(site/src + site/dist),--dir 夹具
+     模式下由 site/tests/test_zodiac_pages.py 直调本函数
 
 用法(仓库根):
     python3 tools/check_site_content.py                 # 校验 site/src/content
@@ -389,6 +396,69 @@ def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> l
                     f"{TEMPLATE_SENTENCE_MIN_PAGES} 页以上重复、已按模板文字不计入"
                     + (f";同页重复 {in_page_dupes} 句只算一次)" if in_page_dupes else ")"))
     return failures
+
+
+# ---------- 地支链接口径(TASK-46.2):全站不得有 /{lang}/zodiac/{拼音} 链接 ----------
+# 地支与生肖合一(规格 README §3):地支页就是生肖页 /{lang}/zodiac/{animal}。terms.json
+# earthlyBranches.path 自 TASK-46.2 起挂动物名;此前挂拼音(/zodiac/yin),已发布的 20 个
+# 日主页季节表手写过这批链接(2026-12-21 用一次性脚本统一换掉)。拼音网址不在规划路由
+# 全集,留一条就是永久灰链,渲染层降级与产物死链扫描都看不见——所以源码与产物都扫。
+# 拼音表 = terms.json earthlyBranches 各条 en 译名 slugify(与 tools/export_site_terms.py
+# 的 slugify 同一规则;标准库脚本不 import 它),与动物名相同的拼法不算(那是合法网址)。
+PINYIN_LINK_SCAN_EXTS = (".md", ".astro", ".mjs", ".mts", ".ts", ".json", ".css", ".html", ".txt", ".xml")
+PINYIN_LINK_SCAN_NAMES = ("_redirects",)
+PINYIN_LINK_SKIP_DIRS = ("node_modules",)
+
+
+def _slugify(en: str) -> str:
+    """英文译名 → URL slug(与 export_site_terms.py 的 slugify 同一规则)。"""
+    return re.sub(r"[^a-z0-9]+", "-", en.lower()).strip("-")
+
+
+def branch_pinyin_slugs(terms: dict) -> set[str]:
+    """曾用作地支网址段的拼音(earthlyBranches 的 en 译名小写),剔掉与动物名相同的。"""
+    group = terms.get("groups", {}).get("earthlyBranches")
+    if not isinstance(group, dict) or not group:
+        raise RuntimeError("terms.json 缺 groups.earthlyBranches(地支拼音表无从推导)")
+    animals = set()
+    pinyins = set()
+    for entry in group.values():
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise RuntimeError("terms.json earthlyBranches 条目结构异常(缺 path,动物名网址段无从取)")
+        animals.add(entry["path"].rstrip("/").split("/")[-1])
+    for entry in group.values():
+        slug = _slugify(entry.get("en", "") if isinstance(entry.get("en"), str) else "")
+        if slug and slug not in animals:
+            pinyins.add(slug)
+    if not pinyins:
+        raise RuntimeError("地支拼音表为空(terms.json earthlyBranches 的 en 译名与动物名全部相同?)")
+    return pinyins
+
+
+def pinyin_zodiac_link_failures(roots, terms: dict) -> list[str]:
+    """扫描若干目录里的文本文件,报出每条 /{en|zh-hant}/zodiac/{拼音} 链接。
+
+    roots = [(标签, 目录), …]:标签进报错前缀(如 site/src、site/dist)。跳过 node_modules;
+    只看 PINYIN_LINK_SCAN_EXTS 后缀与 PINYIN_LINK_SCAN_NAMES 文件名。拼音表为空或
+    terms.json 结构异常 → RuntimeError(main() 转 exit 2),不静默放行。"""
+    pinyins = branch_pinyin_slugs(terms)
+    pattern = re.compile(
+        r"/(?:en|zh-hant)/zodiac/(" + "|".join(re.escape(p) for p in sorted(pinyins)) + r")(?![a-z0-9-])")
+    out: list[str] = []
+    for label, root in roots:
+        for path in sorted(Path(root).rglob("*")):
+            if not path.is_file() or any(part in PINYIN_LINK_SKIP_DIRS for part in path.parts):
+                continue
+            if path.suffix not in PINYIN_LINK_SCAN_EXTS and path.name not in PINYIN_LINK_SCAN_NAMES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for m in pattern.finditer(text):
+                line = text.count("\n", 0, m.start()) + 1
+                out.append(
+                    f"{label}/{path.relative_to(root).as_posix()}:{line}: 地支链接仍是拼音网址 {m.group(0)}"
+                    "(地支与生肖合一,应写生肖网址 /{lang}/zodiac/{animal};拼音网址不在规划路由,"
+                    "上线后永远灰链)")
+    return out
 
 
 # ---------- 迷你 YAML 解析(只支持 CONTENT_GUIDE.md 约定的形态;越界即报错) ----------
@@ -958,6 +1028,14 @@ def main() -> int:
                 if not (target.exists() or target.with_suffix(".html").exists()
                         or (target / "index.html").exists()):
                     failures.append(f"{page.relative_to(dist)} -> {href}(产物死链)")
+
+        # 11. 地支链接口径(TASK-46.2):源码 + 产物都不得有 /{lang}/zodiac/{拼音}
+        try:
+            failures.extend(pinyin_zodiac_link_failures(
+                (("site/src", ROOT / "site" / "src"), ("site/dist", dist)), terms))
+        except RuntimeError as e:
+            print(f"脚本自身错误: {e}", file=sys.stderr)
+            return 2
 
         # 8. 草稿不进 dist(S03 草稿豁免的前提,2026-11-27):published:false 的页面
         #    内链未按路由解析,进 dist 就是上线死链。getStaticPaths 按 published 过滤是

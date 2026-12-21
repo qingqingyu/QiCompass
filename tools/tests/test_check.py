@@ -49,6 +49,21 @@ class SelectCheckTest(unittest.TestCase):
         # 旧项名不残留(改名只改一半 = 文档 / 脚本各说各的)
         self.assertNotIn("site-compat-data", {c.check_id for c in check_mod.CHECKS})
 
+    def test_zodiac_content_selects_zodiac_pages_check(self):
+        # TASK-46.2 / 46.4:生肖页 / 年份页正文、zodiac.json、checker 本体改动 → 跑
+        # 地支链接口径 + 年份页事实对照 + 生肖页独有正文的负向夹具
+        for changed in ("site/src/content/zodiac/en/horse.md",
+                        "site/src/content/zodiac-year/zh-hant/year-of-the-goat-2027.md",
+                        "site/src/data/zodiac.json", "site/src/data/terms.json",
+                        "site/tests/test_zodiac_pages.py", "tools/check_site_content.py"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-zodiac-pages", ids, changed)
+        # 年份页正文也是 site/src/content 的一员:构建 + 规划路由校验照跑
+        ids = check_mod.select_check_ids(["site/src/content/zodiac-year/en/year-of-the-horse-2026.md"],
+                                         check_mod.CHECKS)
+        self.assertIn("site-build", ids)
+        self.assertIn("site-future", ids)
+
     def test_pbxproj_only_change_still_selects_pbxproj_check(self):
         # 撞号检查与「有没有新增 .swift」无关:只改 project.pbxproj(解冲突 / 重编号)的
         # 提交也要过(此前只按 ios/**/*.swift 触发,单改 pbxproj 时不选)
