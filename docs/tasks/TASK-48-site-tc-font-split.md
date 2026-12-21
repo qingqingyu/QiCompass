@@ -168,8 +168,9 @@ preset,参数等价(同 S04 当年的跑法)。本地静态服务器两种:任�
 4. **片数 18(1 + 17)、尾片每片 ≤ 100 码位**:100 码位 ≈ 25–45 KiB,是「片数不过多」与「万一
    静态分析漏判一个字,不要连带拖下太多」的折中;实测 0 漏判,这个折中没有被用到。
 5. **构建链检查比任务书多两条**:规则 8 三方一致(清单 ↔ dist 字体 ↔ dist CSS 的 range 逐
-   码位、片间不相交、第 0 片不得带 range)、规则 9 只预载第 0 片——生成物有四样(片文件 /
-   coverage.json / 生成的 CSS / preload 标签),靠人记得同步不现实。
+   码位、片间不相交、第 0 片不得带 range 且先于所有尾片声明、各片在同一张样式表里)、规则 9
+   只预载第 0 片——生成物有四样(片文件 / coverage.json / 生成的 CSS / preload 标签),靠人
+   记得同步不现实。
 6. **`tools/check.py` 新增 `site-glyph-tests`**:此前 `site/tests/test_glyphs_*.py` 四个负向夹具
    根本没挂进统一入口(改守护栏要同步映射表,顺手补上)。
 7. **Lighthouse 的跑法**(programmatic API)与**截图的改前 dist 是重建的**,见上;都是环境限制,
@@ -204,9 +205,9 @@ preset,参数等价(同 S04 当年的跑法)。本地静态服务器两种:任�
 - 两种 `PYTHONHASHSEED`(1 / 99999)各重建一次,与默认 seed 的产物比:22 个 woff2 +
   coverage.json + 生成的 CSS 共 24 个文件 sha256 逐字节一致;`PYTHONHASHSEED=random` 下
   `--verify` PASS。
-- 新增测试:`test_tc_font_slices.py` 31 用例、`test_glyphs_tc_slices.py` 12 条夹具(含双 review
-  补的 at 语句 / 嵌套规则 / range 越界 / 畸形声明 / 带前导零片名);原有三个 glyphs 夹具
-  3 / 5 / 5 照绿;tools 自检 128 用例(并入 main 后)。
+- 新增测试:`test_tc_font_slices.py` 31 用例、`test_glyphs_tc_slices.py` 13 条夹具(含双 review
+  补的 at 语句 / 嵌套规则 / range 越界 / 畸形声明 / 带前导零片名 / 第 0 片声明顺序);原有三个
+  glyphs 夹具 3 / 5 / 5 照绿;tools 自检 128 用例(并入 main 后)。
 
 ### 给下一批内容(生肖页约 90 个繁中页)的提示
 
