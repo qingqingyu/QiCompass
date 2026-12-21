@@ -223,6 +223,11 @@ img, svg { display: block; max-width: 100%; }
    否则 .js .reveal{opacity:0} 的元素永远回不来。 */
 .ink-in { filter: blur(7px); animation: inkInHero var(--t-ink) var(--ease-ink) forwards; }
 @keyframes inkInHero { to { filter: blur(0); } }
+/* 滚动揭示用的 inkIn(§17 .reveal 初态 opacity:0,只能由动画带回终态)。2026-11-28 把 hero 改成
+   blur-only 时这条关键帧被一并删掉,.js .reveal.in 从此引用一个不存在的动画——有 JS 的浏览器里
+   首页全部 .reveal 区块永远 opacity:0 + blur(7px)(2026-12-21 TASK-45.3 实测,本地 dist 与线上同);
+   设计稿 site.css 的定义原样恢复。排盘器结果四柱的晕墨(site/src/styles/calculator.css)也复用它 */
+@keyframes inkIn { to { opacity: 1; filter: blur(0); } }
 .d1 { animation-delay: .15s; } .d2 { animation-delay: .3s; } .d3 { animation-delay: .45s; } .d4 { animation-delay: .6s; } .d5 { animation-delay: .75s; }
 
 /* 4.4 大写数字 numeral badge — solid = readable, dashed = locked */
