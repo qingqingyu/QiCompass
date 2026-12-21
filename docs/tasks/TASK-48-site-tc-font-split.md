@@ -204,8 +204,9 @@ preset,参数等价(同 S04 当年的跑法)。本地静态服务器两种:任�
 - 两种 `PYTHONHASHSEED`(1 / 99999)各重建一次,与默认 seed 的产物比:22 个 woff2 +
   coverage.json + 生成的 CSS 共 24 个文件 sha256 逐字节一致;`PYTHONHASHSEED=random` 下
   `--verify` PASS。
-- 新增测试:`test_tc_font_slices.py` 24 用例、`test_glyphs_tc_slices.py` 10 条夹具;原有三个
-  glyphs 夹具 3 / 5 / 5 照绿;tools 自检 105 用例。
+- 新增测试:`test_tc_font_slices.py` 31 用例、`test_glyphs_tc_slices.py` 12 条夹具(含双 review
+  补的 at 语句 / 嵌套规则 / range 越界 / 畸形声明 / 带前导零片名);原有三个 glyphs 夹具
+  3 / 5 / 5 照绿;tools 自检 128 用例(并入 main 后)。
 
 ### 给下一批内容(生肖页约 90 个繁中页)的提示
 
