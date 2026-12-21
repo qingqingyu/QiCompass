@@ -66,7 +66,8 @@ PUBLIC_PATH = "/api/public/chart"
 
 def read_island(dist: Path, page_path: str) -> dict:
     html = (dist / (page_path.lstrip("/") + ".html")).read_text(encoding="utf-8")
-    m = re.search(r'<script type="application/json" data-calc-data>(.*?)</script>', html, re.S)
+    # 查表数据岛是 vendor 类型(application/json 会被 TASK-48 的分片工具当成渲染面整包放进第 0 片)
+    m = re.search(r'<script type="application/vnd\.knowfate\.data\+json" data-calc-data>(.*?)</script>', html, re.S)
     if not m:
         raise SystemExit(f"FAIL: {page_path} 没有数据岛 data-calc-data(模板没渲染?)")
     return json.loads(m.group(1))

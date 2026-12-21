@@ -5,7 +5,7 @@
 // 运行:node --test site/tests/calculator-view.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -13,7 +13,9 @@ import {
   dateLabel, offsetLabel, parseBirthParams, renderChart, renderDayMasterResult, renderError,
 } from "../src/lib/calculator-view.mjs";
 import { CALC_STRINGS, fill, pickStrings, stringsFor } from "../src/lib/calculator-strings.mjs";
-import { buildCalculatorData, buildDayMasterData, serializeCalculatorData } from "../src/lib/calculator-data.mjs";
+import {
+  DATA_ISLAND_TYPE, SURFACE_ISLAND_TYPE, buildCalculatorData, buildDayMasterData, buildSurfaceIsland, serializeCalculatorData,
+} from "../src/lib/calculator-data.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const siteRoot = join(here, "..");
@@ -370,4 +372,28 @@ test("日主查询结果:日柱不确定(半夜答「不确定」)→ 诚实留�
   assert.throws(() => renderDayMasterResult(fixture("golden-1992-beijing"), dmCtx("en", {
     dayMasters: {}, dateLabel: "x", placeLabel: "y",
   })), /dayMasters lacks "甲"/);
+});
+
+test("数据岛与 TASK-48 字体分片的配合:查表岛用 vendor 类型(不进第 0 片),渲染面小岛只列真正走 TC 字体的运行时文案", () => {
+  // tools/tc_font_slices.page_json_data_chars 把 type="application/json" 数据块的全部字符串值当成渲染面
+  // 整包放进繁中唯一预载的第 0 片——排盘器查表岛有一千多个汉字,实测把第 0 片从 91KB 撑到 249KB
+  assert.notEqual(DATA_ISLAND_TYPE, "application/json");
+  assert.equal(SURFACE_ISLAND_TYPE, "application/json");
+  assert.equal(buildSurfaceIsland("en", DATA.en), null); // en 腿不分片,不需要
+  const surface = buildSurfaceIsland("zh-hant", DATA["zh-hant"]);
+  assert.deepEqual(Object.keys(surface), ["zh"]);
+  assert.ok(surface.zh.includes(CALC_STRINGS["zh-hant"].result.hourStill));
+  assert.ok(surface.zh.includes(CALC_STRINGS["zh-hant"].result.hourMoves));
+  for (const star of Object.values(DATA["zh-hant"].glossary.shensha)) assert.ok(surface.zh.includes(star.name), star.name);
+  assert.ok(surface.zh.length <= 2 + 20 + 2); // 两句注记 + 20 个神煞名(去重后更少),不该把整张表都塞进来
+  // 产物层面:zh-hant 排盘器页的 application/json 数据块只有渲染面小岛,查表岛是 vendor 类型(构建后才有 dist)
+  const page = join(siteRoot, "dist", "zh-hant", "bazi-calculator.html");
+  if (existsSync(page)) {
+    const html = readFileSync(page, "utf-8");
+    const jsonBlocks = [...html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.equal(jsonBlocks.length, 1, `zh-hant 排盘器页应有且只有 1 个 application/json 数据块(渲染面小岛),实际 ${jsonBlocks.length}`);
+    const parsed = JSON.parse(jsonBlocks[0]);
+    assert.deepEqual(parsed, surface);
+    assert.ok(html.includes(`type="${DATA_ISLAND_TYPE}" data-calc-data`));
+  }
 });

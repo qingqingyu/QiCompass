@@ -61,7 +61,9 @@ def copy_fonts_with_codepoints(tmp: Path, name: str, font_file: str, word: str) 
     字体子集按真实用字构建:测试往页面里注入的词只要站点正文没用到,它的字就不在子集里,
     规则 2(缺字)会抢在规则 7 前面报错,测不到规则 7 的作用域。注入哪个腿就补哪个腿:
     en 页 CJK ⊆ SC(knowfate-sc.woff2);繁中页 ⊆ TC ∪ SC,但注入的词只补 TC 腿
-    (knowfate-tc.woff2)——补 SC 会让「伙」同时进 en 腿的覆盖面,与 en 页用例的前提混淆。
+    (繁体第 0 片 knowfate-tc-0.woff2,TASK-48 起繁体按片拆;第 0 片不带 unicode-range,
+    只补清单码位就能过规则 8 的三方一致)——补 SC 会让「伙」同时进 en 腿的覆盖面,
+    与 en 页用例的前提混淆。
     """
     d = tmp / name
     shutil.copytree(FONTS, d)
@@ -147,7 +149,7 @@ def main() -> int:
         # TC 腿码位夹具内补「伙」:TASK-29 把全站 伙伴 改成 夥伴后,TC 子集不再含「伙」,
         # 不补则规则 2 缺字抢跑(2026-12-17 TASK-39 验收时发现本用例在 main 上就是红的)
         d = copy_dist(tmp, "dist-dataq")
-        fonts = copy_fonts_with_codepoints(tmp, "fonts-dataq", "knowfate-tc.woff2", WORD)
+        fonts = copy_fonts_with_codepoints(tmp, "fonts-dataq", "knowfate-tc-0.woff2", WORD)
         target = d / "zh-hant.html"
         text = target.read_text(encoding="utf-8")
         injected = text.replace("<p>", f'<p data-q="{WORD}">', 1)
@@ -169,7 +171,7 @@ def main() -> int:
 
         # 4 边界:「伙食」(繁体正确写法)→ 仍 PASS(按词匹配,不误伤);TC 腿码位同上补「伙」
         d = copy_dist(tmp, "dist-huoshi")
-        fonts = copy_fonts_with_codepoints(tmp, "fonts-huoshi", "knowfate-tc.woff2", WORD_OK)
+        fonts = copy_fonts_with_codepoints(tmp, "fonts-huoshi", "knowfate-tc-0.woff2", WORD_OK)
         target = d / "zh-hant.html"
         text = target.read_text(encoding="utf-8")
         injected = inject_before_close_p(text, WORD_OK)

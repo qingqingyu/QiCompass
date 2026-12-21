@@ -24,7 +24,9 @@ import { numerals } from "../data/numerals.mjs";
 import { chaptersWithNumerals } from "../data/chapters.mjs";
 import { assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
 import { isReachable } from "../data/reachability.mjs";
-import { buildCalculatorData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import {
+  DATA_ISLAND_TYPE, SURFACE_ISLAND_TYPE, buildCalculatorData, buildSurfaceIsland, serializeCalculatorData,
+} from "../lib/calculator-data.mjs";
 import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
 import terms from "../data/terms.json";
 import zodiac from "../data/zodiac.json";
@@ -167,11 +169,13 @@ const jsonld = {
 // set:html 不转义:文案里的 `</script>` 序列会截断标签,统一转 <(JSON 等价)
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 
-// 数据岛:术语表 / 可达集 / 国家名 + 端点基址(构建期 PUBLIC_API_BASE_URL 可覆盖,见 config.mjs)
-const island = serializeCalculatorData({
-  ...buildCalculatorData(lang, { terms, zodiac, termDefs, siteCountries }),
-  apiBaseUrl: CONFIG.api.baseUrl,
-});
+// 数据岛:术语表 / 可达集 / 国家名 / 文案 + 端点基址(构建期 PUBLIC_API_BASE_URL 可覆盖,见 config.mjs)。
+// 类型用 vendor(DATA_ISLAND_TYPE):application/json 会被 TASK-48 的分片工具当成渲染面整包放进繁体
+// 第 0 片(calculator-data.mjs 头注);真正用 TC 字体渲染的运行时文案另放一个小的「渲染面」数据岛
+const calcData = buildCalculatorData(lang, { terms, zodiac, termDefs, siteCountries });
+const island = serializeCalculatorData({ ...calcData, apiBaseUrl: CONFIG.api.baseUrl });
+const surface = buildSurfaceIsland(lang, calcData);
+const surfaceJson = surface ? JSON.stringify(surface).replace(/</g, "\\u003c") : "";
 const cityListId = `city-list-${lang}`;
 // 日主查询页(TASK-45.4)可达时在导语下给一个入口(内链 + 只想要日主的人少填两项)
 const finderPath = langPath(lang, "/day-master-calculator");
@@ -200,8 +204,10 @@ const finderLinkable = isReachable(finderPath);
       <span class="vtext" aria-hidden="true">{T.vtext}</span>
     </header>
 
-    <!-- 数据岛:浏览器脚本(scripts/calculator.ts)读;不进 JS bundle(字体子集按 HTML 取字) -->
-    <script type="application/json" data-calc-data set:html={island} />
+    <!-- 数据岛:浏览器脚本(scripts/calculator.ts)读;不进 JS bundle(字体子集按 HTML 取字)。
+         渲染面小岛(繁中才有):结果区里走 TC 字体的几句运行时文案,给 TASK-48 的分片工具收进第 0 片 -->
+    <script type={DATA_ISLAND_TYPE} data-calc-data set:html={island} />
+    {surface && <script type={SURFACE_ISLAND_TYPE} data-calc-surface set:html={surfaceJson} />}
 
     <div class="calc">
       <!-- ======== 生辰帖(原生 GET 表单;有 JS 时拦截提交)======== -->

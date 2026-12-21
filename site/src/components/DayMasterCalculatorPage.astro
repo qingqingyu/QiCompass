@@ -13,7 +13,7 @@ import { SITE, ogPath, langPath, type Lang } from "../data/site";
 import { numerals } from "../data/numerals.mjs";
 import { isReachable } from "../data/reachability.mjs";
 import { assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
-import { buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import { DATA_ISLAND_TYPE, buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
 import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
 import { CONFIG } from "../config.mjs";
 import { getCollection } from "astro:content";
@@ -183,7 +183,7 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
     </header>
 
     <!-- 数据岛:浏览器脚本(scripts/day-master-finder.ts)读 -->
-    <script type="application/json" data-dm-data set:html={island} />
+    <script type={DATA_ISLAND_TYPE} data-dm-data set:html={island} />
 
     <div class="calc">
       <aside class="slip" aria-label={T.asideLabel}>

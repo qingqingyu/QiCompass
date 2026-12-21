@@ -246,8 +246,13 @@ def main() -> int:
     httpd = serve(dist, args.port)
     problems: list[str] = []
 
-    tc_font = dist / "fonts" / "knowfate-tc.woff2"
-    tc_cmap = TTFont(str(tc_font)).getBestCmap() if tc_font.exists() else None
+    # 繁体腿 2026-12-21(TASK-48)起是 knowfate-tc-<n>.woff2 多片(同一 family,尾片带
+    # unicode-range):码位 = 各片 cmap 并集;一片都没有 = 字体没构建
+    tc_slices = sorted((dist / "fonts").glob("knowfate-tc-*.woff2"))
+    tc_cmap: dict | None = {}
+    for f in tc_slices:
+        tc_cmap.update(TTFont(str(f)).getBestCmap())  # 片间码位不相交(构建链核对过)
+    tc_cmap = tc_cmap or None
 
     # 0. 404.html 必须存在(缺它 Cloudflare Pages 走 SPA fallback,未知路径 200 返回根内容)
     f404 = dist / "404.html"

@@ -1,7 +1,25 @@
 {
   "fonts": {
     "knowfate-sc.woff2": "959066e3110367024b5052bec2678c8029093bdffcdf403be63a68192dca37c5",
-    "knowfate-tc.woff2": "5b7e01c5805079497bf9f3a57f0a8d7f6b8525b6a63e5e67def4d58c3145f066",
+    "knowfate-tc-0.woff2": "55b0678e01e60b95cd5594b92471466b6da9bd228c6c8500e12d8efbbd980ca4",
+    "knowfate-tc-1.woff2": "19ef0a2006788d95d22cac7338c50f3dbf801ba6daff42a6c52733be96fd9895",
+    "knowfate-tc-10.woff2": "f7e219b20d4b589218b7145cf5f0d21f94ce8922f04119e1e2b5c926fd707e6c",
+    "knowfate-tc-11.woff2": "8b785a3f49b5d405606dbdb7bb746ed6963f5e226f0f8a2e2a2dffc1cc26dfa3",
+    "knowfate-tc-12.woff2": "b3896a30b9d13242050b27a270f04e62b795a8bee98f857d19d8a40b0c6e2ac2",
+    "knowfate-tc-13.woff2": "c68af778af331ea5d788deb29d4da0c1a8500b2dae8c0892e2aba4691ae53d19",
+    "knowfate-tc-14.woff2": "34516168d7183a99f8b5e6ada0a7677d2f6a05395daf350c372795c2e5fa09a8",
+    "knowfate-tc-15.woff2": "c5e6eae2377123b82538e7a3ea229e8af404e8fdabac6e16a45252ee648426b8",
+    "knowfate-tc-16.woff2": "cf63f8939c554e804e4da9d7bad7dc0daa98a3938bebf8c315f9e8410f744528",
+    "knowfate-tc-17.woff2": "4938637c844265c775463f3eeadc3539355273b89c0c99cf97fae66475757e41",
+    "knowfate-tc-2.woff2": "d2f9513f0f667f587575ba9930d695530bdc5ebf244759fd08a6db83881c41a0",
+    "knowfate-tc-3.woff2": "1d882d21fa3c21f4cc0218c09c884e846773fe04606460c3a65bfff51e4a574d",
+    "knowfate-tc-4.woff2": "a904ed61329e2cef6526531eaec3b4356717a1c26e046060f77b295e678c6835",
+    "knowfate-tc-5.woff2": "0194d815395930518d190d33cb067b56eb780bb40c8229ba135b75203ff71d2b",
+    "knowfate-tc-6.woff2": "cb9290f061412d7604363a5cd1a3ee8ac05cfa1bfcd5af71864af8ad146bbc8b",
+    "knowfate-tc-7.woff2": "fa9ccccdc9433ffadccd46e51ff677da60408818b2e717873da20edc479b6536",
+    "knowfate-tc-8.woff2": "d8d270c2fa86e70836649ce017c903f673a064172af88880da931b6db6c957e6",
+    "knowfate-tc-9.woff2": "69274918976c86a583d28ad0b9348d186b2f9df56eeb57324d07ca0e40191c6b",
+    "newsreader-300.woff2": "46f5313292ae08568022ad6ec2c27d1deb31dff688458b2a70619614900fe21b",
     "newsreader-400.woff2": "b4e63b460149d3bc2a2c6bd25d8f360253d8817558d56f47f2e861af03f8929a",
     "newsreader-italic-300.woff2": "550d4278e091a87ca5d332b47e088489a47d8675ca4445d939940153a5255cf2"
   },
@@ -19,5 +37,5 @@
     "ten-gods-en.png": "5b1f68afd52a956272e5144ba8a3976d8d1528639acd6f74921cf2bd6229523b",
     "ten-gods-zh-hant.png": "ef170fce9f72df25c2d29bc1693bf2d0855228fc441c0936a481c5ee6d2a825e"
   },
-  "script_sha": "23fd6010b82d044e08e06ba81ad2fcd6f17de954b94ecdc773c9f16162b99c9c"
+  "script_sha": "cfc17eaf4323363027d6cb33494196d3b9e2a2b94f20e04dbf63a3ea137d470f"
 }

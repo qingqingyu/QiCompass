@@ -11,20 +11,18 @@
 /* ---------- 0. Self-hosted fonts ---------- */
 /* SC 腿 = en 页面的点缀中文(kicker / 页脚干支),font-display: optional:
    首访未就绪就静默用系统宋体,不触发 swap 重排(241KB+ 的重排只为装饰字不值);
-   缓存命中时照常使用。TC 腿是 zh-hant 页面的正文主字体,必须 swap。 */
+   缓存命中时照常使用。
+   TC 腿(zh-hant 页面的点缀中文:品牌字 / 朱印 / 大写数字 / 日主字 / 竖排题签……)2026-12-21
+   (TASK-48)起按 unicode-range 拆成多片,各片的 @font-face 在生成物
+   tc-font-faces.generated.css(由 tools/build_site_fonts.py 写出,Base.astro import,随本样式表
+   一起加载;勿手改)。同一个 font-family,浏览器只下载页面上真的用 TC 渲染到的字所在的片;
+   繁中页只预载第 0 片(BaseHead.astro)。 */
 @font-face {
   font-family: "QiSongti Web";
   src: url("/fonts/knowfate-sc.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: optional;
-}
-@font-face {
-  font-family: "QiSongti Web TC";
-  src: url("/fonts/knowfate-tc.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
 }
 @font-face {
   font-family: "Newsreader";

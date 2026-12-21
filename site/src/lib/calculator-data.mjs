@@ -1,10 +1,19 @@
 // 排盘器 / 日主查询页面的数据岛(TASK-45.3 / 45.4):把结果区脚本要查的表在**构建期**算好,
-// 作为 <script type="application/json"> 放进页面 HTML,浏览器脚本不再 import terms.json /
+// 作为 <script type=DATA_ISLAND_TYPE> 放进页面 HTML,浏览器脚本不再 import terms.json /
 // zodiac.json(它们只在构建期读一次,产物里是给脚本读的数据岛,不是第二个 JS bundle)。
 //
 // 为什么放 HTML 而不是打进 JS:字体子集按「zh-hant 页面 HTML ∪ 页面引用的 _astro/*.js」取字,
 // 数据岛在 HTML 里,繁体术语(劍鋒金 / 釵釧金 …)与繁体国家名才会进繁体字体子集;放 JS 里
 // en 页面的简体十神字反而扫不到(SC 腿只扫 HTML)。
+//
+// 为什么是 vendor 类型而不是 application/json(TASK-48 合并后,2026-12-22):繁体字体拆片的
+// tools/tc_font_slices.page_json_data_chars 把每个 type="application/json" 数据块的**全部字符串值**
+// 当成「客户端脚本会渲染到页面上、走 TC 字体」的渲染面,整包放进繁中页唯一预载的第 0 片——
+// 那条规则是为首页今日条那种几十字的小数据写的;排盘器的查表数据岛(国家名 / 术语 / 界面文案)
+// 有一千多个汉字,实测把第 0 片从 91 KB 撑到 249 KB(预算 120 KB)。查表数据岛用 vendor 类型:
+// 不进第 0 片,仍按页面文字进尾片(check_site_glyphs 的全页 CJK 比对照旧);真正用 TC 字体渲染的
+// 运行时文案(结果区里 .zh 的那几句:真太阳时注记、神煞名)另放一个小的 application/json
+// 「渲染面」数据岛(buildSurfaceIsland),这才是那条规则本来要收的东西。
 //
 // 单一事实源:术语译名 = terms.json(export_site_terms.py 的产物)、生肖 slug = zodiac.json
 // (export_site_programmatic.py 的产物)、释义 = term-defs.json、国家名 = site-countries.json
@@ -17,6 +26,11 @@ import { stringsFor } from "./calculator-strings.mjs";
 import { isReachable } from "../data/reachability.mjs";
 
 const ELEMENT_KEYS = { 木: "wood", 火: "fire", 土: "earth", 金: "metal", 水: "water" };
+
+/** 查表数据岛的 <script type>(见文件头:application/json 会被 TASK-48 的分片工具当成渲染面整包进第 0 片)。 */
+export const DATA_ISLAND_TYPE = "application/vnd.knowfate.data+json";
+/** 「渲染面」数据岛的 <script type>:必须是 application/json,分片工具靠它认。 */
+export const SURFACE_ISLAND_TYPE = "application/json";
 
 function group(sources, name) {
   const g = sources.terms.groups && sources.terms.groups[name];
@@ -129,6 +143,21 @@ export function buildCalculatorData(lang, sources) {
     // 字体子集按 HTML 取字,查表用的键不该被当成正文用字收进字体
     escapeKeyGroups: lang === "en" ? ["nayin", "stages"] : ["nayin", "stages", "tenGods"],
   };
+}
+
+/**
+ * 「渲染面」数据岛(TASK-48 合并后补):排盘器结果区里由 TC 字体(.zh)渲染、却只在运行时才进 DOM
+ * 的文案——真太阳时注记两句(仍是巳時 / 時柱由X時改為Y時)与 20 个神煞的繁体名(chips 里的 .zh)。
+ * 静态分析看不见运行时 DOM,这些字若不进第 0 片,繁中用户排完第一次盘会去拉尾片。只对 zh-hant
+ * 有意义(en 腿是不分片的简体单文件,这些字本来就在页面文字里)→ en 返回 null,模板不输出。
+ * 返回 { zh: string[] };四柱 / 日柱 / 五行字在分片工具的保险集里(干支 22 字 + 五行),不列。
+ */
+export function buildSurfaceIsland(lang, data) {
+  if (lang === "en") return null;
+  if (lang !== "zh-hant") throw new Error(`calculator-data: language not registered: ${lang}`);
+  const { result } = data.strings;
+  const stars = Object.values(data.glossary.shensha).map((s) => s.name);
+  return { zh: [result.hourStill, result.hourMoves, ...stars] };
 }
 
 /**

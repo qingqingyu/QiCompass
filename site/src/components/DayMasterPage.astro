@@ -7,7 +7,7 @@ import DayMasterFinder from "./DayMasterFinder.astro";
 import { SITE, langPath, ogPath, type Lang } from "../data/site";
 import { CONFIG } from "../config.mjs";
 import { getCollection } from "astro:content";
-import { buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import { DATA_ISLAND_TYPE, buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
 import zodiac from "../data/zodiac.json";
 import termDefs from "../data/term-defs.json";
 import siteCountries from "../data/site-countries.json";
@@ -242,7 +242,7 @@ for (const it of toc) {
 >
   <Fragment slot="rail">
   {/* 数据岛 + 右栏小工具(TASK-45.4):排盘一律 POST /api/public/chart;右栏实例不改本页网址 */}
-  <script type="application/json" data-dm-data set:html={dmIsland} />
+  <script type={DATA_ISLAND_TYPE} data-dm-data set:html={dmIsland} />
   <DayMasterFinder lang={lang} variant="rail" idPrefix="dm-rail" />
   <nav class="rail-list" aria-label={t.railLabel}>
     <p class="kicker rail-h">{t.railLabel}</p>
