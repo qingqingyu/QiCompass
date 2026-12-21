@@ -1,0 +1,142 @@
+// TASK-45.2:网页城市搜索(site/src/lib/city-search.mjs)对 iOS 金标准的回归。
+// 数据 = tools/export_site_cities.py 的产物 site/src/data/cities.json(人口 ≥ 15 万 ∪ 全部首都),
+// 金标准 = tools/city-data/golden_queries.json(iOS XCTest GoldenQueriesTests 与
+// tools/check_golden_queries.py 读的同一份)。三端(iOS Swift / Python 复刻 / 网页 JS)各写一份
+// 排序,靠这份表防漂移:
+//   - 期望城市在导出子集里的条目:top=1 的网页第 1 名必须命中;top>1 的须落在前 top 名内
+//     (子集是全库的真子集,去掉竞争者只会让名次持平或前移,不会后退)
+//   - 至少 N 条被覆盖(防「子集空了 / 金标准换了键」导致的空转通过)
+// 运行:node --test site/tests/city-search.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  createCityIndex, normalizeKey, placeLabels, resolvePlaceText, searchCities,
+} from "../src/lib/city-search.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const siteRoot = join(here, "..");
+const data = JSON.parse(readFileSync(join(siteRoot, "src", "data", "cities.json"), "utf8"));
+const golden = JSON.parse(readFileSync(join(siteRoot, "..", "tools", "city-data", "golden_queries.json"), "utf8"));
+const index = createCityIndex(data);
+const MIN_EXERCISED = 80; // 105 条里实测 98 条的期望城市落在子集;低于 80 说明子集或金标准变了
+
+/** 被查的条目数不够就说明这份测试在空转——单独一条用例点名 */
+test(`金标准覆盖面:至少 ${MIN_EXERCISED} 条 golden query 的期望城市在导出子集里`, () => {
+  const subset = new Set(index.cities.map((c) => `${c.name}|${c.cc}`));
+  const exercised = golden.filter((q) => q.expect.some((e) => subset.has(`${e[0]}|${e[1]}`)));
+  assert.ok(exercised.length >= MIN_EXERCISED,
+    `只有 ${exercised.length} / ${golden.length} 条的期望城市在子集里(cities.json 变了?或 golden_queries.json 换了键)`);
+});
+
+test("归一化:与 build_city_db.normalize_key / Swift normalizeKey 同规则", () => {
+  const cases = [
+    ["Xi'an", "xian"], ["XI’AN", "xian"], ["Xi-an", "xian"], ["  beijing  ", "beijing"],
+    ["Ürümqi", "urumqi"], ["São Paulo", "saopaulo"], ["Straße", "strasse"], ["ΣΊΣΥΦΟΣ", "σισυφοσ"],
+    ["Ｔｏｋｙｏ", "tokyo"], ["北京", "北京"], ["台北, 台灣", "台北台灣"], ["", ""], ["···", ""],
+  ];
+  for (const [raw, key] of cases) assert.equal(normalizeKey(raw), key, `normalizeKey(${JSON.stringify(raw)})`);
+  assert.throws(() => normalizeKey(null), TypeError);
+});
+
+test("索引:cities.json 形态与自洽性(列序 / 排序 / 时区下标 / 国家表)", () => {
+  assert.equal(data._meta.columns.length, 10);
+  assert.equal(data._meta.counts.cities, index.cities.length);
+  assert.equal(data._meta.counts.searchKeys, index.cities.reduce((n, c) => n + c.keys.length, 0));
+  const ids = index.cities.map((c) => c.id);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b), "cities 须按 geoname_id 升序");
+  for (const c of index.cities) {
+    assert.ok(c.keys.length > 0 && c.keys.every((k) => k === normalizeKey(k) && k !== ""), `${c.name}: 搜索键须是归一化形态`);
+    assert.ok(index.tz.includes(c.tz) && c.tz.includes("/"), `${c.name}: 时区须是 IANA 名`);
+    assert.ok(Array.isArray(index.countries[c.cc]) && index.countries[c.cc].length === 2, `${c.name}: 国家表缺 ${c.cc}`);
+    // 人口可以是 0(法理首都在库里人口为 0,如蒙特塞拉特 Plymouth;「全部首都」照收)
+    assert.ok(Math.abs(c.lon) <= 180 && Math.abs(c.lat) <= 90 && Number.isInteger(c.pop) && c.pop >= 0,
+      `${c.name}: 坐标 / 人口异常`);
+  }
+  // 人口门槛:子集里低于 15 万的只能是补进来的首都(数量与 _meta 一致)
+  assert.equal(index.cities.filter((c) => c.pop < 150000).length, data._meta.counts.capitalsAdded);
+  assert.throws(() => createCityIndex({ cities: [] }), /结构不符/);
+  assert.throws(() => createCityIndex({ ...data, _meta: { columns: ["x"] } }), /列序/);
+});
+
+test("金标准:期望城市在子集里的条目,网页排序与 iOS 一致(第 1 名 / 前 top 名)", () => {
+  const subset = new Set(index.cities.map((c) => `${c.name}|${c.cc}`));
+  const misses = [];
+  for (const q of golden) {
+    const expected = q.expect.filter((e) => subset.has(`${e[0]}|${e[1]}`));
+    if (expected.length === 0) continue;
+    const results = searchCities(index, q.query, 30);
+    const top = results.slice(0, q.top ?? 1).map((c) => `${c.name}|${c.cc}`);
+    for (const e of expected) {
+      if (!top.includes(e.join("|"))) {
+        misses.push(`${JSON.stringify(q.query)}(${q.note}):期望 ${e} 在前 ${q.top ?? 1} 名,实际 ${top.slice(0, 6)}`);
+      }
+    }
+  }
+  assert.deepEqual(misses, [], `网页排序与 iOS 金标准漂移:\n${misses.join("\n")}`);
+});
+
+test("搜索:空查询 / 上限 / 确定性 / 中国加权", () => {
+  assert.deepEqual(searchCities(index, ""), []);
+  assert.deepEqual(searchCities(index, "   "), []);
+  assert.deepEqual(searchCities(index, "zzzzqqqq"), []);
+  assert.equal(searchCities(index, "san", 5).length, 5);
+  assert.deepEqual(searchCities(index, "beijing", 8), searchCities(index, "beijing", 8));
+  // 同一城市:前缀命中永远排在包含命中之前("木齐" 是包含命中,不会混进 "乌鲁" 的前缀层前面)
+  const w = searchCities(index, "乌鲁木齐", 8);
+  assert.equal(w[0].name, "Ürümqi");
+  // 汉字查询触发中国优先(公式第 3 层):金标准里的单字前缀全部第 1 名命中,这里抽一条
+  assert.equal(searchCities(index, "\u5317", 1)[0].name, "Beijing");
+});
+
+test("自由文本解析:'城市, 国家' 提示 / 精确命中标记 / 解析不到", () => {
+  const bj = resolvePlaceText(index, "Beijing, China");
+  assert.equal(bj.city.name, "Beijing");
+  assert.equal(bj.city.cc, "CN");
+  assert.equal(bj.exact, true);
+  // 首页表单的国家提示能把同名城市挑到正确国家(London:英国 / 加拿大)
+  assert.equal(resolvePlaceText(index, "London").city.cc, "GB");
+  assert.equal(resolvePlaceText(index, "London, Canada").city.cc, "CA");
+  assert.equal(resolvePlaceText(index, "London, 加拿大").city.cc, "CA");
+  assert.equal(resolvePlaceText(index, "London, CA").city.cc, "CA");
+  // 提示对不上任何结果 → 退回第一名,不报错
+  assert.equal(resolvePlaceText(index, "London, Atlantis").city.cc, "GB");
+  // 前缀 / 包含命中不算 exact(排盘器据此不自动排盘,等用户从列表里选)
+  assert.equal(resolvePlaceText(index, "Beij").exact, false);
+  assert.equal(resolvePlaceText(index, "   "), null);
+  assert.equal(resolvePlaceText(index, "zzzzqqqq"), null);
+  assert.equal(resolvePlaceText(index, 42), null);
+});
+
+test("展示文案:en / zh-hant 两种语言的地区串、回显与偏移标签", () => {
+  const hant = JSON.parse(readFileSync(join(siteRoot, "src", "data", "site-countries.json"), "utf8"))["zh-hant"];
+  // 子集里每个国家码都要有繁体名(页面数据岛直接取这张表,缺一个 = 繁中页城市列表构建期炸)
+  for (const cc of Object.keys(index.countries)) {
+    assert.equal(typeof hant[cc], "string", `site-countries.json 缺 ${cc} 的繁体名`);
+  }
+  const springfield = index.cities.find((c) => c.name === "Springfield" && c.admin1 === "Missouri");
+  const bj = index.cities.find((c) => c.name === "Beijing");
+  const hk = index.cities.find((c) => c.name === "Hong Kong");
+  assert.ok(springfield && bj && hk, "子集里应有 Springfield(Missouri)/ Beijing / Hong Kong(夹具自检)");
+  const jan = new Date("2026-01-15T00:00:00Z");
+  const en = placeLabels(index, springfield, "en", {}, jan);
+  assert.equal(en.name, "Springfield");
+  assert.equal(en.region, "Missouri, United States");
+  assert.equal(en.value, "Springfield, Missouri, United States");
+  assert.equal(en.hint, "UTC−6 · 93.30°W");
+  // zh-hant:英文城市名 + 英文一级行政区 + 繁体国家名(没有简体城市名)
+  const tw = placeLabels(index, bj, "zh-hant", hant, jan);
+  assert.equal(tw.name, "Beijing");
+  assert.equal(tw.region, "Beijing, 中國");
+  assert.equal(tw.value, "Beijing, Beijing, 中國");
+  assert.equal(tw.hint, "UTC+8 · 116.40°E");
+  // 没有一级行政区的城市(城市国家 / .00 伪码)只给国家名
+  const hkTw = placeLabels(index, hk, "zh-hant", hant, jan);
+  assert.equal(hkTw.region, "中國香港");
+  assert.equal(hkTw.value, "Hong Kong, 中國香港");
+  // 繁体国家名缺失(页面数据岛没覆盖)显式报错,不回落英文
+  assert.throws(() => placeLabels(index, bj, "zh-hant", {}), /繁体国家名缺 CN/);
+  assert.throws(() => placeLabels(index, bj, "ja", {}), /语言未登记/);
+});

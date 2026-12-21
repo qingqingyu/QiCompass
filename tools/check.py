@@ -496,6 +496,14 @@ def run_site_programmatic_data() -> Result:
     return run_cmd([sys.executable, "tools/export_site_programmatic.py", "--check"])
 
 
+def run_site_cities_data() -> Result:
+    # 官网城市子集 site/src/data/{cities,site-countries}.json 与 cities.sqlite + 四张静态表
+    # (capitals / admin1_en / countries_zh_hant / countries_zh)重算一致(export_site_cities.py
+    # --check;TASK-45.2 挂进来——不挂的话手改 JSON / 重建城市库后统一入口照样全绿)。
+    # 纯标准库脚本,不需要 backend venv;-I 下脚本自己把 tools/ 垫进 sys.path
+    return run_cmd([sys.executable, "-I", "tools/export_site_cities.py", "--check"])
+
+
 def run_site_faq_ids() -> Result:
     # faq 固定 id(TASK-39.1):checker 规则 2b 的负向夹具 + 生成脚本的幂等 / 报错用例
     # (纯 stdlib,不需要 node_modules 与 dist)
@@ -756,6 +764,15 @@ CHECKS: tuple[Check, ...] = (
         "backend/app/engine/branch_relations.py",
         "site/src/lib/daymaster.mjs", "site/src/data/terms.json",
     ), source="官网数据(compat-pairs.json / zodiac.json 与 backend 重算一致)"),
+    Check("site-cities-data", (
+        "tools/export_site_cities.py",
+        "site/src/data/cities.json", "site/src/data/site-countries.json",
+        # 输入:城市库(ios bundle 内产物)+ 四张静态表(首都 / 一级行政区英文名 / 国家繁体名 /
+        # 国家简英文名)——任一改了都要重算比对;网页搜索逻辑(city-search.mjs)不在这里,
+        # 由 site-node-tests 的金标准测试兜
+        "**/cities.sqlite", "tools/city-data/capitals.tsv", "tools/city-data/admin1_en.tsv",
+        "tools/city-data/countries_zh_hant.tsv", "tools/city-data/countries_zh.tsv",
+    ), source="官网数据(城市子集 cities.json / site-countries.json 与城市库重算一致)"),
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/scripts/gen-llms.mjs", "site/src/lib/sections.mjs",  # llms.txt / llms-full.txt 构建时生成(TASK-39.4)
@@ -827,6 +844,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
         "site-programmatic-data": lambda: run_site_programmatic_data(),
+        "site-cities-data": lambda: run_site_cities_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),
         "site-og-fonts": lambda: run_site_og_fonts(),
         "site-node-tests": lambda: run_site_node_tests(),

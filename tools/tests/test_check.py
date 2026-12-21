@@ -49,6 +49,21 @@ class SelectCheckTest(unittest.TestCase):
         # 旧项名不残留(改名只改一半 = 文档 / 脚本各说各的)
         self.assertNotIn("site-compat-data", {c.check_id for c in check_mod.CHECKS})
 
+    def test_site_cities_inputs_select_site_cities_data(self):
+        # TASK-45.2:官网城市子集(cities.json / site-countries.json)的导出脚本、两份产物、
+        # 城市库与四张静态表任一改了都要重算比对(--check 挂进统一入口,纯标准库不需要 venv)
+        for changed in ("tools/export_site_cities.py",
+                        "site/src/data/cities.json", "site/src/data/site-countries.json",
+                        "ios/QiCompass/QiCompass/Resources/cities.sqlite",
+                        "tools/city-data/capitals.tsv", "tools/city-data/admin1_en.tsv",
+                        "tools/city-data/countries_zh_hant.tsv", "tools/city-data/countries_zh.tsv"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-cities-data", ids, changed)
+        # 只改搜索逻辑(网页侧 mjs)不触发重导出:那由 site-node-tests 的金标准测试兜
+        ids = check_mod.select_check_ids(["site/src/lib/city-search.mjs"], check_mod.CHECKS)
+        self.assertNotIn("site-cities-data", ids)
+        self.assertIn("site-node-tests", ids)
+
     def test_pbxproj_only_change_still_selects_pbxproj_check(self):
         # 撞号检查与「有没有新增 .swift」无关:只改 project.pbxproj(解冲突 / 重编号)的
         # 提交也要过(此前只按 ios/**/*.swift 触发,单改 pbxproj 时不选)
