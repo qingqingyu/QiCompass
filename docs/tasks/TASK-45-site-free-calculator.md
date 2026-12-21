@@ -100,3 +100,72 @@
 - 不加依赖(`CORSMiddleware` 属于已有的 Starlette)。
 - 错误显式传播;提交三段式。
 - 八字计算只走后端;`setSect(1)`;大运跳过 index=0。
+
+## 实施记录
+
+### 45.1 后端公开端点(2026-12-21)
+
+分支 `task45`(基于 origin/main `0fb72ab`),两个提交:`b61f6a0` feat + `f3fb480` fix(双 review 修复)。
+
+**做了什么**
+
+- `POST /api/public/chart`(`backend/app/api/public_chart.py`):与 `/api/bazi/calculate` 经同一个 `context_assembler.compute_chart`(钟面 → 绝对时刻 → `BaziEngine.calculate`,`setSect(1)`,大运跳过 index=0)排盘,`run_in_threadpool` 包;不签 token、不调 LLM、不写库、不鉴权。
+- 请求体 `PublicChartRequest`(`backend/app/models/public_chart.py`):继承 App 的 `BaziCalculateRequest`(未知字段 422 等校验全部沿用),另禁 `utc_offset_seconds`(见下方偏离 1)。
+- 响应 `PublicChartResponse` 白名单(`extra="forbid"` + `from_engine_result` 显式挑字段,19 个字段):`true_solar_time` / `true_solar_offset_minutes` / `pillars`(干支、十神、藏干、纳音、长生、旬空)/ `element_balance` / 喜忌六字段(`favorable_elements` / `unfavorable_elements` / `day_master_strength` / `pattern_hint` / `tiaoshou_applied` / `xiji_method`)/ `shensha` / `shensha_incomplete` / `luck_pillars` / `year_branch_zodiac` / `lunar_new_year_year` / `pillar_ambiguity` / `clock_time_pillars` / `dst_flags` / `calc_rule_snapshot`。没有 `content_hash`(错误体里也没有)、`utc_offset_seconds`、命宫 / 身宫 / 胎元、`anchor_sentence`、`meta` / `ten_god_weights` / `useful_god_candidates`、生肖关系、`born_before_lichun`、`past_node`、`current_*`、`boundary_warning`。不加 `Cache-Control`。
+- 限流:第三个桶 `app.state.rate_limit_public`,依赖 `rate_limit_public`(不看 Authorization,恒按 IP 计,键 `public:<摘要>`);新变量 `RATE_LIMIT_PUBLIC_BURST`(默认 30,下限 10)/ `RATE_LIMIT_PUBLIC_PER_MIN`(默认 30);`startup ok` 日志末尾多了 `rate_limit_public=<容量>/<每分钟>`。
+- CORS:`PublicApiCorsMiddleware`(`backend/app/main.py`,Starlette `CORSMiddleware` 子类):来源白名单 `PUBLIC_CORS_ALLOWED_ORIGINS`(默认只有 `https://knowfate.app`),只放行 POST 与 `Content-Type` 头(Starlette 会把 CORS 安全清单的 Accept / Accept-Language / Content-Language 一并列出,浏览器本来就不为它们预检),预检 `max-age=86400`,非白名单来源预检与实际请求都不返回任何 `Access-Control-*` 头。
+- 日志不含出生信息:本端点只记 `request_id` / `hour_known` / `dst_flags` / 耗时 / 错误码 / 异常类型与帧(`_frames_only`,不记异常消息);422 路径记一条只含字段名 + 错误类型的 warning(`public.chart.invalid`);引擎里带 `content_hash` 的四条审计日志对公开请求关闭(`compute_chart(..., audit_log=False)`——`content_hash` 是出生信息的无密钥 sha256,拿到日志即可枚举反推)。任何异常都在路由层收口成脱敏 500,不落到全局兜底 handler 的 `logging.exception`。
+- 文档:`docs/后端部署设计决策.md`(§3 表两行、§3.1 挂载清单与说明、新增 §3.2、§5 发版提示)、`backend/.env.example`、`backend/README.md`、`CLAUDE.md` 限流守护栏三句(八条路由 / 七个变量 / 六个阈值)。
+
+**偏离任务书的地方与理由**
+
+1. 请求体是 `BaziCalculateRequest` 的子类、禁 `utc_offset_seconds`(任务书写「复用」):D2 规定偏移永远来自服务端响应、不从表单来;官网表单没有存档偏移可回传,端点只排一次盘,所以偏移恒由服务端按 `timezone` 解析。带了偏移 → 422(测试锁)。
+2. 响应比 S09 第 3 条多带了 `true_solar_time` / `clock_time_pillars` / `dst_flags` 与喜忌块的后三个字段(`pattern_hint` / `tiaoshou_applied` / `xiji_method`):设计稿 `calculator.html` 的「True Solar Time ≈ 09:16 (−14 min) · still 巳时」要渲染修正后的钟面与「是否跨时辰」,浏览器零历法计算的红线下只能后端给(`clock_time_pillars` 也是真太阳时跨时辰 / 跨日的唯一结构化信号);夏令时跳过段 / 重复段不改成结构化码官网没法本地化提示;喜忌六字段是引擎 `compute_xiji` 的整块输出,拆开只取三个反而随意。
+3. CORS 中间件按 `/api/public/` 前缀收窄(任务书预期全局挂 + 写清判断):全局挂会顺带给 `/api/*` 其他路由对 `knowfate.app` 来源放开跨域读(带 `Content-Type` 的 POST),收窄后其他路由与改动前逐字节一致(测试锁 `/api/bazi/calculate` 对白名单来源不带任何 CORS 头)。
+4. 任务书没要求、但为了「不写日志」这句话成立而做的:引擎 `audit_log` 门控(否则每次公开请求都会写一条带 `content_hash` 的 `bazi.xiji` / `bazi.shensha` 审计行);路由层三层脱敏边界(路由函数 `except Exception`、`_PublicRoute` 的 422 日志与响应序列化守卫)。
+5. 部署文档多加了一个 §3.2 小节(任务书只要求 §3.1 / §5 提一句):CORS / 隐私 / curl 验证需要一个能被发版人找到的位置。
+
+**自定项**
+
+- 环境变量名:`PUBLIC_CORS_ALLOWED_ORIGINS`(逗号分隔的 Origin;启动期校验形态,大小写不敏感、默认端口省略——与浏览器发 Origin 头的形态一致)。
+- 公开桶默认 30 / 30(沿用 S09 规格的「30 次 / 分钟」;每个 worker 各自计数,`WEB_CONCURRENCY=2` 时实际 60)。
+- 响应组装 / 序列化 / 引擎外的内部错误复用错误码 `BAZI_CALCULATION_FAILED`(500),文案「公开排盘失败(内部错误,按 request_id 查服务端日志)」。
+- `tools/check.py` 的 `context-assembly` 映射**没有**加 `backend/app/api/public_chart.py`(任务书限定 CLAUDE.md 只改限流那几句,两处要同步改,留给主 agent 决定;`backend-tests` 已覆盖)。
+
+**测试**
+
+- `cd backend && python3 ../tools/backend_python.py -- -m pytest -q` → **2076 passed**(基线 1974,新增 102:`tests/test_public_chart.py` 94 条新文件,`tests/test_rate_limit.py` 58 → 66)。
+- `python3 tools/check.py` → backend-tests / prompt-sync / context-assembly / rule-version / commit-format 五项全 PASS。
+- 验收落点:10 条 upstream 对盘夹具(EightCharTest 7 + YunTest 3)直接对柱 / 首步大运 + 与 App 端点逐字段相等;另 18 个输入逐字段相等(含时辰未知、立春当天、23:30、南半球 Sydney / São Paulo、从格、西偏、夏令时跳过段、农历新年口径不一致);1992-04-18 09:30 北京男 → 壬申 甲辰 甲子 己巳、首步大运乙巳;无 `content_hash`;429 带 `Retry-After`;非白名单来源无 CORS 头(预检 / 实际各一条);永不 401;日志测试覆盖 200 / 422 / 引擎 500 / 组装 500 / 非 BaziError 500 / 序列化 500 六条路径。
+
+**双 review(Three Check + code-review-expert 交替,5 轮收敛)**
+
+| 轮 | Three Check | code-review-expert |
+|---|---|---|
+| 1 | 3 项:非 BaziError 异常会落到全局 `logging.exception`(改 `except Exception` 全量收口);Origin 配 `:443` 静默永不匹配、端口不可解析时报错不带变量名(拆 `_normalize_origin`);两处手写小限流器样板(收成 fixture) | 1 项 P2:响应**序列化**失败(`ResponseValidationError` / `PydanticSerializationError`)漏在脱敏边界外(`_PublicRoute` 增守卫,转带 CORS 头的 500) |
+| 2 | 2 项 🟢:10 条夹具补「公开 vs App 逐字段」对拍;`.env.example` 补 Origin 归一说明 | 0 |
+| 3 | 1 项 🟡:非白名单预检仍带 `Allow-Methods` / `Max-Age` / `Allow-Headers`(Starlette 原生),与「不返回任何 CORS 头」不符 → 覆写 `preflight_response` 摘头,测试收紧为「没有任何 `Access-Control-*`」 | 1 项 P3:一处测试 docstring 不准;补「有效 JWT 照常 200」用例 |
+| 4 | 2 项 🟢:`_isoformat_whole_second` 的理由写成 iOS;导入未按字母序 | 0 |
+| 5 | 0 | 0 → 收敛 |
+
+累计:Three Check 发现 8 / 修复 8,code-review-expert 发现 2 / 修复 2;无互相矛盾的结论。
+
+**给用户的提示(部署)**
+
+- 服务器 `.env` **不必加**任何变量:`RATE_LIMIT_PUBLIC_BURST` / `RATE_LIMIT_PUBLIC_PER_MIN`(默认 30 / 30)与 `PUBLIC_CORS_ALLOWED_ORIGINS`(默认 `https://knowfate.app`)不配即生效。要放行别的来源(如 Cloudflare Pages 预览域名 `*.knowfate-site.pages.dev`)或调阈值再加,改了 `.env` 须重建容器(`deploy.sh` 会 `--force-recreate`)。
+- 部署后(`backend/deploy.sh <user@host>`)核对 `startup ok` 行末尾有 `rate_limit_public=30/30`,然后:
+  ```
+  # 预检(期望 200 + allow-origin: https://knowfate.app / allow-methods: POST / max-age: 86400)
+  curl -s -o /dev/null -D - -X OPTIONS https://api.knowfate.app/api/public/chart \
+    -H 'Origin: https://knowfate.app' -H 'Access-Control-Request-Method: POST' \
+    -H 'Access-Control-Request-Headers: Content-Type' | grep -i access-control
+  # 实际请求(期望 200 + allow-origin)
+  curl -s -X POST https://api.knowfate.app/api/public/chart -H 'Content-Type: application/json' \
+    -d '{"birth_datetime":"1992-04-18T09:30:00","timezone":"Asia/Shanghai","gender":"male","longitude":116.4074}' \
+    -H 'Origin: https://knowfate.app' -D - -o /dev/null | grep -i access-control-allow-origin
+  # 非白名单来源(期望输出 0)
+  curl -s -o /dev/null -D - -X OPTIONS https://api.knowfate.app/api/public/chart \
+    -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: POST' | grep -ci access-control-
+  ```
+- 官网侧(45.3)两条约束:fetch 只打 `POST /api/public/chart`、出生信息只在 JSON 请求体里——**不要放进 URL 查询串**(uvicorn access log 记查询串;这正是规格 GET 改 POST 的原因);请求不带 `Authorization` 也行,带了也按 IP 计。
+- 45.4 日主查询 / 46.5 生肖查询用同一端点时,请求仍须带 `timezone` 与 `longitude`(模型必填,不默认 UTC+8);时辰未知走 `hour_known=false`,立春日年柱不确定时看 `pillar_ambiguity.year` 与 `year_branch_zodiac=null`。
