@@ -340,6 +340,9 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site/scripts/gen-llms.mjs", by_id("site-seo-tests"))
         self.assertIn("site/src/lib/sections.mjs", by_id("site-seo-tests"))
         self.assertNotIn("site/public/llms.txt", by_id("site-seo-tests"))
+        # TASK-42.2:llms 条目顺序规则与两个生成脚本共用的 slug ↔ 天干表,改了要跑 test_s06
+        self.assertIn("site/src/lib/section-order.mjs", by_id("site-seo-tests"))
+        self.assertIn("site/src/lib/daymaster.mjs", by_id("site-seo-tests"))
         # 端到端:只改这几个文件,对应检查被选中
         self.assertIn("tools/add_faq_ids.py", by_id("site-faq-ids"))
         self.assertIn("site/tests/test_faq_ids.py", by_id("site-faq-ids"))
@@ -360,6 +363,8 @@ class MappingTest(unittest.TestCase):
             ("site/tests/test_content_future.py", "site-future"),
             ("site/scripts/gen-llms.mjs", "site-seo-tests"),
             ("site/src/lib/sections.mjs", "site-seo-tests"),
+            ("site/src/lib/section-order.mjs", "site-seo-tests"),
+            ("site/src/lib/daymaster.mjs", "site-seo-tests"),
             ("tools/add_faq_ids.py", "site-faq-ids"),
             ("site/tests/test_faq_ids.py", "site-faq-ids"),
             ("site/src/content.config.ts", "site-faq-ids"),

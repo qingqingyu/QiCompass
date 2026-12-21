@@ -10,7 +10,10 @@
 // /{lang}/{section} 是分区总览页或站务页;分区名与「分区已上线」判定取
 // src/lib/sections.mjs(TASK-39.5 的 Library 页描述、TASK-42.1 的标题 / 首页描述共用同一份),
 // 没登记的分区 → 抛错。
-// 输出按网址排序,确定:重跑逐字节相同(site/tests/test_s06.py 锁)。
+// 顺序(TASK-42.2):输入按网址字母排;日主、十神、合盘配对三个分区的详情页改按领域顺序
+// (甲→癸 / 十神表 / 配对的两个天干,src/lib/section-order.mjs),其余保持网址顺序——
+// llms.txt 各分区小节与 llms-full.txt 的整表同一套顺序;认不出的 slug → 抛错。输出确定:
+// 重跑逐字节相同(site/tests/test_s06.py 锁)。
 // 错误显式传播:缺 canonical / 缺 <title> / 文章页缺 In short / 问答缺锚点或缺问答文本 / 未登记
 // 或非法的 HTML 实体 / 未登记的分区 → 抛错终止构建并点名页面(本脚本挂在 check_site_seo 之前,
 // SEO checker 再按产物反向校验这两个文件里的每个网址与锚点)。
@@ -19,6 +22,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "
 import { join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PAGE_GROUPS, isSection, joinEn, liveSections, sectionName } from "../src/lib/sections.mjs";
+import { buildSectionOrder, orderPages } from "../src/lib/section-order.mjs";
 // 锚点前缀 / 答案框 id 直接取唯一实现,不在这里另抄一份(faq-anchor.mjs 是纯 ESM,裸 Node 能 import;
 // check_site_seo.py 那份副本是因为 stdlib 脚本 import 不了 mjs)
 import { FAQ_ANCHOR_PREFIX, IN_SHORT_ID } from "../src/lib/faq-anchor.mjs";
@@ -61,6 +65,11 @@ function readSiteConsts() {
   };
 }
 const { domain: DOMAIN, brandSuffix: BRAND_SUFFIX } = readSiteConsts();
+
+// 三个术语分区的名次规则(甲→癸 / 十神表 / 配对天干),取 terms.json 的三个组;与
+// gen-pair-redirects.mjs 同一份数据、同一张 slug ↔ 天干表(daymaster.mjs 的 stemSlugRanks)
+const TERMS = JSON.parse(readFileSync(join(siteRoot, "src/data/terms.json"), "utf8"));
+const rankerOfSection = buildSectionOrder(TERMS.groups);
 
 const ROBOTS_RE = /<meta name="robots" content="([^"]*)"/;
 const CANONICAL_RE = /<link rel="canonical" href="([^"]*)"/;
@@ -192,7 +201,8 @@ function collectPages() {
   }
   if (pages.length === 0) throw new Error("dist 中没有任何可收录页——llms 无从生成");
   pages.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
-  return pages;
+  // 网址顺序打底,再把日主 / 十神 / 配对三个分区的详情页换成领域顺序(两个文件共用这一份)
+  return orderPages(pages, rankerOfSection);
 }
 
 function renderLlms(pages) {
