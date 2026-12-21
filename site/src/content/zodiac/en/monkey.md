@@ -48,7 +48,7 @@ That is a difference of method, not a verdict. The [Day Master compatibility](/e
 
 ## 肆|Years of the Monkey
 
-Monkey years come one year after each Horse year. The ten below run from 1932 to 2044 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
+Monkey years come one year after each Horse year. The ten below run from 1932 to 2040 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
 
 <!-- zodiac-years -->
 

@@ -433,7 +433,8 @@ def unique_body_failures(content_dir: Path, files: list[Path], terms: dict, zodi
 # 全集,留一条就是永久灰链,渲染层降级与产物死链扫描都看不见——所以源码与产物都扫。
 # 拼音表 = terms.json earthlyBranches 各条 en 译名 slugify(与 tools/export_site_terms.py
 # 的 slugify 同一规则;标准库脚本不 import 它),与动物名相同的拼法不算(那是合法网址)。
-PINYIN_LINK_SCAN_EXTS = (".md", ".astro", ".mjs", ".mts", ".ts", ".json", ".css", ".html", ".txt", ".xml")
+# .js 必须在列:组件里的链接会编进 dist/_astro/*.js,只扫 .html 看不见它们
+PINYIN_LINK_SCAN_EXTS = (".md", ".astro", ".mjs", ".mts", ".ts", ".js", ".json", ".css", ".html", ".txt", ".xml")
 PINYIN_LINK_SCAN_NAMES = ("_redirects",)
 PINYIN_LINK_SKIP_DIRS = ("node_modules",)
 

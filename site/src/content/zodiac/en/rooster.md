@@ -48,7 +48,7 @@ A six-clash pair is a description of different rhythms, not of a pair that canno
 
 ## 肆|Years of the Rooster
 
-Rooster years follow the Monkey every twelve years. Below are ten from 1933 to 2045 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
+Rooster years follow the Monkey every twelve years. Below are ten from 1933 to 2041 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
 
 <!-- zodiac-years -->
 

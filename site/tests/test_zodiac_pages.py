@@ -63,7 +63,7 @@ def main() -> int:
                 r"site/src/content/day-master/en/jia-wood\.md:5: 地支链接仍是拼音网址 /en/zodiac/yin", "\n".join(out)):
             failures.append(f"case P1 应 FAIL 并报文件:行号与网址:{out}")
 
-    # ---- case P2:dist 产物里的 HTML 链接 → FAIL;动物名 / 伪前缀 / 非扫描后缀不报 ----
+    # ---- case P2:dist 产物里的 HTML / _redirects / 编译 .js / .css 链接 → FAIL;动物名 / 伪前缀 / 非扫描后缀不报 ----
     with tempfile.TemporaryDirectory() as td:
         dist = Path(td) / "dist"
         write(dist, "en/day-master/jia-wood.html",
@@ -71,10 +71,13 @@ def main() -> int:
               '<a href="/zh-hant/zodiac/hai/">亥</a></p>')
         write(dist, "en/og/page-en.png", "binary-ish /en/zodiac/wu")
         write(dist, "_redirects", "/en/zodiac/xu /en/zodiac/dog 301\n")
+        write(dist, "_astro/rail.js", 'const h="/en/zodiac/shen";const ok="/en/zodiac/monkey";')
+        write(dist, "_astro/page.css", ".x{background:url(/en/zodiac/you)}")
         out = checker.pinyin_zodiac_link_failures([("site/dist", dist)], terms)
         hits = sorted(re.findall(r"/(?:en|zh-hant)/zodiac/[a-z]+", " ".join(out)))
-        if hits != ["/en/zodiac/xu", "/zh-hant/zodiac/hai"]:
-            failures.append(f"case P2 应只报 亥(HTML)与 戌(_redirects)两条拼音网址,实得 {hits}:{out}")
+        # HTML 的 亥、_redirects 的 戌、编译脚本里的 申、CSS 里的 酉 都要报;动物名(monkey)与非扫描后缀(png)不报
+        if hits != ["/en/zodiac/shen", "/en/zodiac/xu", "/en/zodiac/you", "/zh-hant/zodiac/hai"]:
+            failures.append(f"case P2 应报 亥(HTML)/ 戌(_redirects)/ 申(.js)/ 酉(.css)四条拼音网址,实得 {hits}:{out}")
         if not any("en/day-master/jia-wood.html:1:" in line for line in out):
             failures.append(f"case P2 报错应带 dist 相对路径与行号:{out}")
 

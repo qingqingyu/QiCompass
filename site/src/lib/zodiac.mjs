@@ -95,6 +95,7 @@ function requireObject(v, where) {
 
 /** animals[] 单条:名字 / 五行 / 阴阳 / 藏干 / 月份 / 时辰 / 好朋友 / 需磨合 逐字段。 */
 function checkAnimal(a) {
+  requireObject(a, "zodiac.json animals[] 条目");
   const where = `zodiac.json animals[${a.branch}]`;
   requireText(a.en, `${where}.en`);
   requireText(a.zh, `${where}.zh`);
@@ -121,7 +122,7 @@ function checkAnimal(a) {
 function checkYears(years, bySlug) {
   years.forEach((y, i) => {
     requireObject(y, `zodiac.json years[${i}]`);
-    const where = `zodiac.json years[${i}](${y.year})`;
+    const where = `zodiac.json years[${i}](year=${JSON.stringify(y.year)})`;
     if (!Number.isInteger(y.year)) fail(`${where} .year 应为整数`);
     if (i > 0 && y.year !== years[i - 1].year + 1) fail(`${where} 公历年应连续升序(上一行 ${years[i - 1].year})`);
     const animal = bySlug.get(y.animal);

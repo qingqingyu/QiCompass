@@ -48,7 +48,7 @@ Two Earth branches clash slowly and for a long time rather than sharply. The [Da
 
 ## 肆|Years of the Dog
 
-Dog years come one year after each Rooster year. The table lists ten from 1934 to 2046 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
+Dog years come one year after each Rooster year. The table lists ten from 1934 to 2042 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
 
 <!-- zodiac-years -->
 

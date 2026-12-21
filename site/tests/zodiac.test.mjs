@@ -46,7 +46,7 @@ test("createZodiac:animals 不是 12 条 / 不是子→亥 / terms.json 地支 p
   assert.throws(() => createZodiac(bad4, groups), /slug=year-of-the-horse-2026 与 animal=horse \/ year=2025 对不上/);
   // years[] 年支与生肖不一致 / 立春格式坏 → 点名
   const bad5 = clone(zodiacJson); bad5.years[0].lichun = "1924-02-05";
-  assert.throws(() => createZodiac(bad5, groups), /years\[0\]\(1924\)\.lichun 应为YYYY-MM-DDTHH:mm/);
+  assert.throws(() => createZodiac(bad5, groups), /years\[0\]\(year=1924\)\.lichun 应为YYYY-MM-DDTHH:mm/);
   const bad6 = clone(zodiacJson); bad6.animals[0].polarity = "yang ";
   assert.throws(() => createZodiac(bad6, groups), /animals\[子\]\.polarity 应为 yang \/ yin/);
 });

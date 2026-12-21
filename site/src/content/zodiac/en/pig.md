@@ -48,7 +48,7 @@ Six clash describes a difference of rhythm, not an impossibility. The [Day Maste
 
 ## 肆|Years of the Pig
 
-Pig years come one year after each Dog year and close the twelve-year cycle. The ten below run from 1935 to 2047 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
+Pig years come one year after each Dog year and close the twelve-year cycle. The ten below run from 1935 to 2043 with the year pillar and Na Yin, the Lichun moment at which each begins in Beijing time, and the Spring Festival date for comparison.
 
 <!-- zodiac-years -->
 
