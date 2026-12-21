@@ -8,7 +8,8 @@
 // 数据源 = dist(与 gen-sitemap 同一事实源),只取可收录页:robots meta 含 noindex 的页
 // (组件演示页 / 404 / 草稿)不进。分区按路径:/{lang}/{section}/{slug} 是分区详情页,
 // /{lang}/{section} 是分区总览页或站务页;分区名与「分区已上线」判定取
-// src/lib/sections.mjs(TASK-39.5 的 Library 页描述共用同一份),没登记的分区 → 抛错。
+// src/lib/sections.mjs(TASK-39.5 的 Library 页描述、TASK-42.1 的标题 / 首页描述共用同一份),
+// 没登记的分区 → 抛错。
 // 输出按网址排序,确定:重跑逐字节相同(site/tests/test_s06.py 锁)。
 // 错误显式传播:缺 canonical / 缺 <title> / 文章页缺 In short / 问答缺锚点或缺问答文本 / 未登记
 // 或非法的 HTML 实体 / 未登记的分区 → 抛错终止构建并点名页面(本脚本挂在 check_site_seo 之前,
@@ -17,7 +18,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SECTIONS, PAGE_GROUPS, isSection, sectionIsLive } from "../src/lib/sections.mjs";
+import { PAGE_GROUPS, isSection, joinEn, liveSections, sectionName } from "../src/lib/sections.mjs";
 // 锚点前缀 / 答案框 id 直接取唯一实现,不在这里另抄一份(faq-anchor.mjs 是纯 ESM,裸 Node 能 import;
 // check_site_seo.py 那份副本是因为 stdlib 脚本 import 不了 mjs)
 import { FAQ_ANCHOR_PREFIX, IN_SHORT_ID } from "../src/lib/faq-anchor.mjs";
@@ -194,19 +195,15 @@ function collectPages() {
   return pages;
 }
 
-/** 英文并列:A, B and C(「站上有哪些内容」那句只有英文;繁中 mention 留给 TASK-39.5 的 Library 描述)。 */
-function joinEn(items) {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-}
-
 function renderLlms(pages) {
-  const paths = pages.map((p) => p.path);
-  const liveSections = SECTIONS.filter((s) => sectionIsLive(s, paths));
+  const live = liveSections(pages.map((p) => p.path));
   const out = [];
   out.push("# KnowFate", "");
+  // 分区名一律经 sectionName 取(下面的分区标题同):字段缺失在那里抛错——直接下标取到 undefined
+  // 会静默拼出「## undefined」「library of …, undefined.」,构建照绿
   // 「站上有哪些内容」= 有可收录页的分区;一个分区都没有时整个介词短语不写(句子照旧成立),
-  // 而不是留个「of .」——那是 joinEn([]) 的空串直接拼进去的结果
-  const libraryOf = liveSections.length ? ` of ${joinEn(liveSections.map((s) => s.en.mention))}` : "";
+  // 而不是留个「of .」——sections.mjs 的 joinEn 对空列表直接抛错,不许把空串拼进去
+  const libraryOf = live.length ? ` of ${joinEn(live.map((s) => sectionName(s, "en", "mention")))}` : "";
   out.push(
     `> KnowFate (Chinese name 觀命 / 观命) is an honest BaZi (Four Pillars of Destiny, 八字) site: ` +
     `deterministic chart calculation plus a plain-language knowledge library${libraryOf}. ` +
@@ -219,8 +216,8 @@ function renderLlms(pages) {
   const byGroup = (lang, group, section) =>
     pages.filter((p) => p.lang === lang && p.group === group && (group !== "section" || p.section === section));
   // 英文:每个分区一个 H2,再总览页、站务页
-  for (const s of liveSections) {
-    out.push(`## ${s.en.heading}`, "");
+  for (const s of live) {
+    out.push(`## ${sectionName(s, "en", "heading")}`, "");
     for (const p of byGroup("en", "section", s.key)) out.push(`- [${p.title}](${p.url}): ${p.summary}`);
     out.push("");
   }
@@ -232,8 +229,8 @@ function renderLlms(pages) {
   out.push("");
   // 繁中:单独一节,格式相同(分区用 H3)
   out.push("## Traditional Chinese pages (繁體中文頁面)", "");
-  for (const s of liveSections) {
-    out.push(`### ${s["zh-hant"].heading}`, "");
+  for (const s of live) {
+    out.push(`### ${sectionName(s, "zh-hant", "heading")}`, "");
     for (const p of byGroup("zh-hant", "section", s.key)) out.push(`- [${p.title}](${p.url}): ${p.summary}`);
     out.push("");
   }
