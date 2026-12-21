@@ -705,6 +705,7 @@ CHECKS: tuple[Check, ...] = (
         "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
         "backend/app/api/daily_ask.py",  # 问事窗同走 birth 重算组装
+        "backend/app/api/public_chart.py",  # 官网公开排盘同走 compute_chart(TASK-45.1)
         "backend/app/module_registry.py",  # 模块族归属(family)从注册表派生
         "backend/app/models/interpret.py",  # birth_shape_check
         "backend/tests/fixtures/prompt_snapshots/**",  # 合盘 / 每日 prompt 字节锚(D6)

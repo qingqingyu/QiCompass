@@ -11,7 +11,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette.responses import Response
 
 from .ai.cache import InterpretationCache
 from .ai.image_cache import DailyImageCache
@@ -29,6 +32,7 @@ from .api import interpret as interpret_api
 from .api import webhooks as webhooks_api
 from .api import auth as auth_api
 from .api import sync as sync_api
+from .api import public_chart as public_chart_api
 from .auth.apple_revocation import missing_apple_auth_vars, verify_key_signs
 from .config import (
     AI_PROVIDER,
@@ -53,9 +57,12 @@ from .config import (
     OPENAI_API_KEY,
     OPENAI_BASE_URL,
     OPENAI_MODEL,
+    PUBLIC_CORS_ALLOWED_ORIGINS,
     RATE_LIMIT_IP_BURST,
     RATE_LIMIT_IP_PER_MIN,
     RATE_LIMIT_MAX_KEYS,
+    RATE_LIMIT_PUBLIC_BURST,
+    RATE_LIMIT_PUBLIC_PER_MIN,
     RATE_LIMIT_USER_BURST,
     RATE_LIMIT_USER_PER_MIN,
     apple_env_configured,
@@ -81,6 +88,48 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        return response
+
+
+# 官网公开端点的路径前缀(TASK-45.1):CORS 只对它生效
+PUBLIC_API_PATH_PREFIX = "/api/public/"
+# 预检结果在浏览器里缓存的秒数(任务书 45.1 第 5 条:86400 = 1 天)
+PUBLIC_CORS_MAX_AGE = 86400
+
+
+class PublicApiCorsMiddleware(CORSMiddleware):
+    """只对 /api/public/ 前缀生效的 CORS;其他路径原样透传,不带任何 CORS 头。
+
+    CORSMiddleware 本身是全局的:直接 add_middleware 会顺带给 /api/* 其他路由对白名单
+    来源放开跨域读(带 Content-Type 的 POST)。官网只调公开排盘端点,所以按路径前缀收窄——
+    其他路由的跨域行为与加这个中间件之前完全一致(tests/test_public_chart.py 锁)。
+
+    挂在 RequestIdMiddleware **外层**(后 add 的在外):预检 OPTIONS 不进路由器就应答;
+    429 / 422 等由异常 handler 生成的响应穿过本层时也带上 CORS 头,浏览器里 JS 才读得到
+    错误体。(未捕获异常走 ServerErrorMiddleware 的 500 在本层之外,带不上 CORS 头——
+    浏览器按网络失败处理,官网的错误态文案对 5xx 与断网同一套。)
+
+    非白名单来源**一个 CORS 头都不返回**(任务书 45.1 第 5 条):Starlette 对不放行的预检回 400
+    时仍原样带 Access-Control-Allow-Methods / Max-Age / Allow-Headers(preflight_headers 整份拷贝,
+    只省掉 Allow-Origin),这里在 preflight_response 里把它们摘掉。
+    """
+
+    def __init__(self, app, *, path_prefix: str, **kwargs) -> None:
+        super().__init__(app, **kwargs)
+        self._path_prefix = path_prefix
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and not scope["path"].startswith(self._path_prefix):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+    def preflight_response(self, request_headers: Headers) -> Response:
+        response = super().preflight_response(request_headers)
+        if not self.is_allowed_origin(request_headers["origin"]):
+            for name in list(response.headers.keys()):
+                if name.lower().startswith("access-control-"):
+                    del response.headers[name]
         return response
 
 
@@ -237,7 +286,8 @@ async def lifespan(app: FastAPI):
     logger.info(
         "startup ok db_path=%s ai_provider=%s ai_model=%s "
         "selected_api_key_configured=%s apple_server_api=%s "
-        "ai_route_modules=%d rate_limit_user=%d/%d rate_limit_ip=%d/%d",
+        "ai_route_modules=%d rate_limit_user=%d/%d rate_limit_ip=%d/%d "
+        "rate_limit_public=%d/%d",
         DB_PATH,
         ai_client.provider,
         ai_client.model,
@@ -246,6 +296,7 @@ async def lifespan(app: FastAPI):
         ai_route_count,
         RATE_LIMIT_USER_BURST, RATE_LIMIT_USER_PER_MIN,
         RATE_LIMIT_IP_BURST, RATE_LIMIT_IP_PER_MIN,
+        RATE_LIMIT_PUBLIC_BURST, RATE_LIMIT_PUBLIC_PER_MIN,
     )
     yield
     # 后台计数任务收尾(2026-10-10 监控后台化):优雅停机时 join 在飞的
@@ -416,10 +467,12 @@ from app.monitoring.store import LLMOutcomeStore  # noqa: E402
 # 应用内令牌桶限流(TASK-32.6 / D4):每个 worker 进程各一份,只存在内存里。
 # 测试夹具按需把 app.state 上的这几个换成小容量 + 注入时钟的实例
 from .api.rate_limit import (  # noqa: E402
-    _LogThrottle, build_ip_limiter, build_user_limiter, check_cost_fits,
+    _LogThrottle, build_ip_limiter, build_public_limiter, build_user_limiter, check_cost_fits,
 )
 app.state.rate_limit_user = build_user_limiter()
 app.state.rate_limit_ip = build_ip_limiter()
+# 官网公开排盘端点的独立桶(TASK-45.1):不参与改绑按项数扣,不进 check_cost_fits
+app.state.rate_limit_public = build_public_limiter()
 app.state.rate_limit_log_throttle = _LogThrottle(RATE_LIMIT_MAX_KEYS)
 # 改绑按项数扣令牌(单请求最多 REBIND_MAX_ITEMS 项):桶容量比它小是配置错误,启动即抛
 check_cost_fits(
@@ -447,6 +500,16 @@ app.state.image_client = ImageGenClient(
 )
 app.state.image_singleflight = SingleflightCoalescer()
 app.add_middleware(RequestIdMiddleware)
+# 官网公开端点的 CORS(TASK-45.1):只放行配置的来源、只放行 POST 与 Content-Type 头、
+# 预检缓存 1 天;非白名单来源不返回任何 CORS 头。后 add 的在外层——见类注释
+app.add_middleware(
+    PublicApiCorsMiddleware,
+    path_prefix=PUBLIC_API_PATH_PREFIX,
+    allow_origins=list(PUBLIC_CORS_ALLOWED_ORIGINS),
+    allow_methods=["POST"],
+    allow_headers=["Content-Type"],
+    max_age=PUBLIC_CORS_MAX_AGE,
+)
 
 app.include_router(health_api.router)
 app.include_router(bazi_api.router)
@@ -459,6 +522,7 @@ app.include_router(entitlement_api.router)
 app.include_router(webhooks_api.router)
 app.include_router(auth_api.router)
 app.include_router(sync_api.router)
+app.include_router(public_chart_api.router)
 
 
 # ---------- 异常 handler(错误显式传播,统一响应结构)----------
