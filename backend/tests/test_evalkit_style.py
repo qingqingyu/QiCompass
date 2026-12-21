@@ -178,6 +178,23 @@ def test_screenshot_zh_hant_scores_like_zh():
         assert hant.metric(code).count == zh.metric(code).count, code
 
 
+def test_advice_hit_on_chapter_closing_paragraph_is_tagged_but_counted():
+    """D3 允许合盘「整章至多一句提醒,放章末」——这一句正落在 S-ADV 量的位置(末段末句)。
+    计数照 plan §S1 口径不变(基线 run 才可比),只给各章最后一段的命中片段尾部加「 [章末]」,
+    读报告的人能把模板允许的那一句和段段教练腔分开看(2026-12-22 总 review 补)。"""
+    body = "别催她，越问越缩。\n\n她要时间。\n\n留半天再谈。\n\n大事别当场定。\n"
+    titled = lint_text("第一章 相处\n\n别催她，越问越缩。\n\n她要时间。\n\n"
+                       "第二章 总览\n\n留半天再谈。\n\n大事别当场定。\n",
+                      language="zh", module="compatibility_free", names=())
+    adv = titled.metric("S-ADV")
+    assert adv.count == 3 and adv.denominator == 4
+    assert adv.hits == ("¶1 别催她，越问越缩。", "¶3 留半天再谈。", "¶4 大事别当场定。 [章末]")
+    # 同样四段没有标题行(整篇是引言区)→ 没有「章末」:计数不变,都不带标记
+    untitled = lint_text(body, language="zh", module="compatibility_free", names=())
+    assert untitled.metric("S-ADV").count == 3
+    assert not any(h.endswith("[章末]") for h in untitled.metric("S-ADV").hits)
+
+
 # ===== 对照:用户认可方向的参考稿 =====
 
 
@@ -311,6 +328,41 @@ def test_en_advice_and_symmetric_opening():
     assert report.metric("S-ADV").count == 1
     # 末句「Try giving her space.」短且无盘面事实——按 plan 定义同时算收尾金句
     assert report.metric("S-PUNCH").count == 1
+
+
+def _en_advice(last_sentence: str) -> int:
+    text = f"Chapter 1 Basics\n\nXiao Li holds back. {last_sentence}\n"
+    return lint_text(text, language="en", module="compatibility_free",
+                     names=("you", "Xiao Li")).metric("S-ADV").count
+
+
+@pytest.mark.parametrize("sentence", [
+    "You should give her more room.",             # 模板点名的 you should
+    "You could try waiting a day.",
+    "You might want to let him answer first.",
+    "It's better to say it tomorrow.",
+    "It’d be best to wait.",
+    "Give it a day before you decide.",           # 模板点名的 give it a day before
+    "Waiting a day works better than pushing.",   # 模板点名的 works better than(句中)
+    "Let her come to you.",
+    "Perhaps you could name it first.",
+])
+def test_en_advice_markers_cover_coaching_forms_named_by_the_template(sentence):
+    """en 合盘模板「How to write」点名禁止 you should / give it a day before / works better than,
+    词表要量得到(2026-12-22 去 AI 味总 review 补):此前只认句首 Try / Consider / Make sure /
+    Don't / Give … space,模板禁了尺子不量。只补 en——zh / zh-hant 的 adv 条目与基线 run 的
+    metrics.json 口径绑定,不在这里动。"""
+    assert _en_advice(sentence) == 1, sentence
+
+
+@pytest.mark.parametrize("sentence", [
+    "You tend to speak first.",
+    "Xiao Li usually answers by the next day.",
+    "Give her the same answer and the loop repeats.",
+])
+def test_en_advice_markers_leave_description_alone(sentence):
+    """补条只收指点句式:平铺直叙(含不带 space 的 Give …)不算段尾建议。"""
+    assert _en_advice(sentence) == 0, sentence
 
 
 @pytest.mark.parametrize("clause_a,clause_b", [

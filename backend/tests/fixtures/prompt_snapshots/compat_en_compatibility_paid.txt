@@ -27,7 +27,7 @@ How to write (these take priority over the chapter notes below):
 - Stop when the point is made. No closing summary sentence, no quotable last line.
 - Let paragraph length follow the content: a paragraph can be one sentence or five. Do not open every paragraph with "你 …; 小丽 …".
 - Use plain written English. No forced folksiness, and no self-help vocabulary (navigate, journey, resonate, dance, thrive, tapestry, unlock, delve, at the end of the day).
-- The first time a term appears in a chapter, gloss it in half a sentence ("Ding Fire, strong — quick to speak, quick to react"); do not explain it again later.
+- The first time a term appears in a chapter, gloss it in half a sentence ("Ding Fire, strong, meaning eager to speak and quick to react"); do not explain it again later.
 - At most one em dash per chapter.
 
 Writing requirements (paid 4 chapters, 120-180 words each, 480-720 words total):

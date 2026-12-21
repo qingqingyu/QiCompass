@@ -17,6 +17,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/官网-上线操作手册.md` — 官网已上线(2026-12-18,`https://knowfate.app`;Cloudflare Pages 项目 `knowfate-site`,本机构建直传、不连 GitHub):现状 / **发版流程**(`cd site && npm run build` 后 `npx -y wrangler@3 pages deploy dist …`;本机必须用 `wrangler@3`,v4 在 Node v23.5 上崩)/ 报错处理 / 已知缺口(首页「今日」条不自动换日)/ 待做的 Search Console。官网改完要重新部署时照这里
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 品牌印「观」(图标 2026-12-17 改为无字「混沌与清晰」,见 DESIGN.md)/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
+- `docs/去AI味-合盘与问事-plan.md` — 合盘 + 问事去 AI 味(2026-12-21 拍板 D1–D9:S1 风格检测器 `backend/evalkit/checks/style.py` + 词表 `style_words.tsv`、S2 采样脚本 `evalkit/style_sample.py`、S4–S6 三语模板 `compatibility_*` v7 / `daily_ask` v4 已落地;S7 = 用户跑改后一轮 + `--compare` / `--blind` 盲评,待做)。改 `compatibility_*` / `daily_ask` 模板先看这份;文末「实施记录」列了执行偏差与基线观察
 
 ## 全局约束（继承 ~/.claude/CLAUDE.md）
 
@@ -51,7 +52,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **iOS `ModuleDefinitions.swift` 的 `ModuleID` case 列表与 `requiredChainFields` 在生成区**（D6，2026-12-04）：由 `tools/gen_swift_contracts.py` 从 `module_registry.MODULES`（family `chapter`）+ `REQUIRED_FIELDS` 写回——**加 / 改章节模块只改后端，再跑 `python3 tools/gen_swift_contracts.py` 写回**（`dependencies` / `displayName` 等仍是手写）；`check_prompt_sync.py` 规则 ②③ 的 iOS 侧 = `--check` 无 diff
 - **强制**：动了以下任一文件，必须跑 `python3 tools/check_prompt_sync.py` 且 PASS 才算完成——backend `app/ai/prompts.py`（REQUIRED_FIELDS / PROMPT_VERSIONS / 模板）、`app/module_registry.py`（模块属性单一声明处）、`app/context_assembler.py`（组装器输出键）、iOS `ModuleDefinitions.swift`、promo `context_builder.py` / `v1_chain.py`
 - 校验内容：① 合盘 / 每日 REQUIRED ⊆ 组装器运行时输出键，并与 promo builder 输出键比对；② 章节模块 ID 集合 backend = iOS = promo；③ v1 链式字段 REQUIRED 减固定集 = iOS `requiredChainFields`；promo 缺失（CI 场景）自动 SKIP
-- **去 AI 味风格采样（2026-12-21，人工步骤）**：改 `compatibility_free` / `compatibility_paid` / `daily_ask` 模板后，用 `cd backend && python -m evalkit.style_sample`（真实 API，花小钱；`--dry-run` 不调 AI）在改前（现行模板）与改后各跑一轮，`--compare <基线> <新>` 看文风指标、`--blind <基线> <新>` 出盲评表；检测器 `evalkit/checks/style.py` 只是信号不是门禁，最终以用户盲评为准（`docs/去AI味-合盘与问事-plan.md`，`tools/check.py` 的 `style-sample-manual` 项只做提醒）
+- **去 AI 味风格采样（2026-12-21，人工步骤）**：改 `compatibility_free` / `compatibility_paid` / `daily_ask` 模板时，基线要在**动模板之前**用现行模板跑一轮（模板目录只留现役版本，改完就生成不出旧版 prompt），改后再跑一轮：`cd backend && python -m evalkit.style_sample --languages zh`（真实 API，花小钱；`--dry-run` 不调 AI），`--compare <基线> <新>` 看文风指标、`--blind <基线> <新>` 出盲评表（run 目录 `backend/evalkit/runs/style/<UTC>_<模块=版本串>`，gitignore；两个参数写目录名〔在当前 `runs/style/` 下找〕或路径都行）；两次 run 之间不要改 `style_words.tsv`（`meta.json` 不记词表版本，compare 察觉不到口径变化；要改就先重算旧 run 或重跑基线）；检测器 `evalkit/checks/style.py` 只是信号不是门禁，最终以用户盲评为准（`docs/去AI味-合盘与问事-plan.md`；`tools/check.py` 的 `style-sample-manual` 项只做提醒——它出现在你改完模板之后，那时还没有基线的话，用合并前的 main 跑）
 - 不接 GitHub Actions（用户工作流本地优先，2026-08-14 决定），拦截靠本规则
 
 ### 城市数据库守护栏（2026-08-15，城市搜索 S06）

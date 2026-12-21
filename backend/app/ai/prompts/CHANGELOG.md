@@ -1,11 +1,13 @@
 # prompt 模板版本历史(CHANGELOG)
 
 > 从 `backend/app/ai/prompts.py` 里 `PROMPT_VERSIONS` 上方的版本注释原样搬出(TASK-30.7,2026-12-02)。
-> 按模块分节,每节内时间倒序;条目正文照搬当时的注释,不改写、不补写。
+> 按模块分节,每节内时间倒序;搬入的条目正文照搬当时的注释,不改写、不补写
+> (2026-12-04 D2 起新条目直接写在这里,`prompts.py` 每行只留一句当前版本说明)。
 > v1 prompt 系统(M0–M7)的共享 header 升版对 8 个模块同时生效,只记在共享一节,不逐模块重复。
 > m5_wealth / m6_dynamics / m7_manual 没有模块单独的历史,只有共享一节里的升版。
 >
-> 改模板 = 新建三语 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{N+1}.md`
+> 改模板 = `git mv` 三语 `backend/app/ai/prompts/{zh,zh-hant,en}/{module}_v{N}.md` → `_v{N+1}.md` 后改正文
+> (目录只留现役版本,历史只在本文件与 git 历史;见 `README.md`)
 > + bump `PROMPT_VERSIONS` + 在对应小节顶部记一条。
 
 ## 共享(M0–M7 header / 上下文,D6 注记)
