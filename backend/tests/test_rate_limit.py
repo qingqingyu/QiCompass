@@ -2,8 +2,9 @@
 
 入口 Caddy 不限流;每日额度只数真烧 LLM 的请求。排盘一次约 55–80 ms,2 核机器每秒
 几十个纯计算请求就能占满 CPU。这里锁:桶的语义(补充 / 容量 / 淘汰)、键的口径
-(登录按用户、匿名按 IP、IPv6 /64)、七条路由都挂上了且没挂的不受影响、429 的形状
-(错误码 + Retry-After)、改绑按项数扣、超限日志的节流与脱敏、配置校验。
+(登录按用户、匿名按 IP、IPv6 /64)、八条路由都挂上了且没挂的不受影响、429 的形状
+(错误码 + Retry-After)、改绑按项数扣、超限日志的节流与脱敏、配置校验、官网公开排盘
+端点的独立桶(TASK-45.1:与 App 的 IP 桶互不挤占、不看 Authorization、永不 401)。
 """
 
 from __future__ import annotations
@@ -35,7 +36,10 @@ from tests.test_entitlement_redeem import (  # noqa: F401
 from tests.test_interpret_server_context import BIRTH_A, M0_JSON, _hash
 
 BIRTH = dict(BIRTH_A)  # 可直接 JSON 化的排盘请求体
-_LIMITER_STATE_ATTRS = ("rate_limit_user", "rate_limit_ip", "rate_limit_log_throttle")
+# 公开端点请求体:与 BIRTH 同盘,去掉 utc_offset_seconds(公开端点禁带,偏移由服务端解析)
+PUBLIC_BIRTH = {k: v for k, v in BIRTH_A.items() if k != "utc_offset_seconds"}
+_LIMITER_STATE_ATTRS = ("rate_limit_user", "rate_limit_ip", "rate_limit_public",
+                        "rate_limit_log_throttle")
 
 
 def _expired_token(user_id: str) -> str:
@@ -145,6 +149,8 @@ def test_bucket_is_thread_safe():
     ("RATE_LIMIT_USER_BURST", 30), ("RATE_LIMIT_USER_PER_MIN", 60),
     ("RATE_LIMIT_IP_BURST", 60), ("RATE_LIMIT_IP_PER_MIN", 120),
     ("RATE_LIMIT_MAX_KEYS", 50000),
+    # 官网公开排盘端点的独立桶(TASK-45.1):沿用 S09 规格的 30 次 / 分钟
+    ("RATE_LIMIT_PUBLIC_PER_MIN", 30),
 ])
 def test_rate_limit_config_defaults(monkeypatch, name, default):
     monkeypatch.delenv(name, raising=False)
@@ -160,6 +166,22 @@ def test_rate_limit_config_rejects_non_positive_integers(monkeypatch, bad):
         config._positive_int_env("RATE_LIMIT_IP_BURST", 60)
 
 
+def test_public_bucket_capacity_defaults_to_30_with_a_floor_of_ten(monkeypatch):
+    """公开桶容量:缺省 30;下限 10(任务书 45.1 第 4 条,与 App 两个桶同口径)——配 9 不是
+    「抬到 10」而是启动失败。它不参与改绑按项数扣,所以下限在 config 里直接校验
+    (不借 check_cost_fits 那条讲改绑的报错文案)。"""
+    monkeypatch.delenv("RATE_LIMIT_PUBLIC_BURST", raising=False)
+    assert config._int_env_at_least("RATE_LIMIT_PUBLIC_BURST", 30, minimum=10) == 30
+    monkeypatch.setenv("RATE_LIMIT_PUBLIC_BURST", "10")
+    assert config._int_env_at_least("RATE_LIMIT_PUBLIC_BURST", 30, minimum=10) == 10
+    monkeypatch.setenv("RATE_LIMIT_PUBLIC_BURST", "9")
+    with pytest.raises(ValueError, match="RATE_LIMIT_PUBLIC_BURST 必须 ≥ 10"):
+        config._int_env_at_least("RATE_LIMIT_PUBLIC_BURST", 30, minimum=10)
+    monkeypatch.setenv("RATE_LIMIT_PUBLIC_BURST", "abc")
+    with pytest.raises(ValueError, match="RATE_LIMIT_PUBLIC_BURST 必须是正整数"):
+        config._int_env_at_least("RATE_LIMIT_PUBLIC_BURST", 30, minimum=10)
+
+
 # ---------- 依赖:键的口径(直接构造 Request)----------
 
 def _request(path: str = "/api/bazi/calculate", host: str = "1.2.3.4") -> Request:
@@ -170,7 +192,7 @@ def _request(path: str = "/api/bazi/calculate", host: str = "1.2.3.4") -> Reques
 
 
 def _install_small_limiters() -> tuple[dict, _Clock]:
-    """把 app.state 上的三个限流器换成小容量 + 固定时钟(每秒补 1 个)的实例。
+    """把 app.state 上的三个桶 + 日志节流表换成小容量 + 固定时钟(每秒补 1 个)的实例。
 
     返回 (原值, 时钟)。用完必须 `_restore_limiters(原值)` 还原——固定时钟的实例
     漏给后面的测试,会让它们的令牌永远不补充。
@@ -182,6 +204,8 @@ def _install_small_limiters() -> tuple[dict, _Clock]:
     app.state.rate_limit_user = TokenBucketLimiter(
         capacity=2, refill_per_sec=1.0, max_keys=50, clock=clock)
     app.state.rate_limit_ip = TokenBucketLimiter(
+        capacity=2, refill_per_sec=1.0, max_keys=50, clock=clock)
+    app.state.rate_limit_public = TokenBucketLimiter(
         capacity=2, refill_per_sec=1.0, max_keys=50, clock=clock)
     app.state.rate_limit_log_throttle = rl._LogThrottle(50, clock=clock)
     return saved, clock
@@ -378,6 +402,8 @@ async def _drain(client, path: str) -> None:
 RATE_LIMITED_ROUTES = [
     "/api/bazi/calculate", "/api/bazi/compatibility", "/api/bazi/daily-fortune",
     "/api/bazi/daily-ask", "/api/interpret", "/api/interpret/translate",
+    # 官网公开排盘端点(TASK-45.1):独立桶 rate_limit_public,按 IP、不鉴权
+    "/api/public/chart",
 ]
 UNTHROTTLED_ROUTES = [
     "/api/health", "/api/entitlement/redeem", "/api/interpret/feedback",
@@ -447,6 +473,99 @@ async def test_bad_token_on_chart_endpoint_falls_to_ip_bucket_not_401(limited_cl
     assert resp.status_code == 200, resp.text
 
 
+# ---------- 官网公开排盘端点的独立桶(TASK-45.1)----------
+
+async def _drain_public(client) -> None:
+    for _ in range(2):
+        resp = await client.post("/api/public/chart", json=PUBLIC_BIRTH)
+        assert resp.status_code == 200, resp.text  # 用尽公开桶之前的两次不被限流
+
+
+async def test_public_chart_bucket_is_independent_of_the_app_ip_bucket(limited_client):
+    """官网流量不挤占 App 排盘的匿名 IP 桶,反过来也一样:两个桶各自 2 个令牌。"""
+    client, clock = limited_client
+    await _drain(client, "/api/bazi/calculate")       # App 匿名桶用尽
+    assert (await client.post("/api/bazi/calculate", json={})).status_code == 429
+    await _drain_public(client)                        # 公开桶原封未动:照常放行 2 次
+    assert (await client.post("/api/public/chart", json=PUBLIC_BIRTH)).status_code == 429
+
+    clock.now += 60  # 两个桶都补满;这次先用光公开桶
+    await _drain_public(client)
+    assert (await client.post("/api/public/chart", json=PUBLIC_BIRTH)).status_code == 429
+    resp = await client.post("/api/bazi/calculate", json=BIRTH)   # App 匿名桶没被官网动过
+    assert resp.status_code == 200, resp.text
+
+
+async def test_public_chart_never_returns_401_whatever_the_token(limited_client, auth_headers):
+    """不鉴权:不带 / 畸形 / 过期 / 有效 JWT 都按 IP 计进公开桶——前两次放行 200,桶用尽后过期 /
+    有效 JWT 的请求拿到的是 429 而不是 401;永不进用户桶(同一个有效 JWT 打 App 端点照常放行)。"""
+    client, _ = limited_client
+    tokens = [
+        {},                                                      # 不带
+        {"Authorization": "Bearer not-a-jwt"},                    # 畸形
+        {"Authorization": "Bearer " + _expired_token(TEST_USER_ID)},  # 过期
+        auth_headers,                                            # 有效 JWT:官网没有登录态,照样按 IP 计
+    ]
+    for headers in tokens[:2]:
+        resp = await client.post("/api/public/chart", json=PUBLIC_BIRTH, headers=headers)
+        assert resp.status_code == 200, resp.text
+    for headers in tokens[2:]:
+        resp = await client.post("/api/public/chart", json=PUBLIC_BIRTH, headers=headers)
+        assert resp.status_code == 429, resp.text   # 公开桶已被前两次用尽;不是 401
+        assert resp.json()["error"]["code"] == "RATE_LIMITED"
+    # 公开请求没碰用户桶:同一个用户的**有效** JWT 打 App 端点照常放行
+    resp = await client.post("/api/bazi/calculate", json=BIRTH, headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+
+
+async def test_public_chart_bucket_key_is_the_ip_digest_with_public_prefix(small_limiters):
+    """键 = public:<带密钥摘要>(IP 归一化口径与匿名桶相同,只换前缀:共用的超限日志节流表按键节流,
+    不把同一位访客在两个桶里的超限并成一条)。桶里不出现明文 IP。"""
+    from app.main import app
+
+    request = _attach_app(_request(path="/api/public/chart", host="2001:db8:1:2:3:4:5:6"))
+    await rl._rate_limit_public(request)
+    expected = "public:" + ip_digest("2001:db8:1:2::/64", RATE_LIMIT_IP_PURPOSE)
+    assert list(app.state.rate_limit_public._buckets) == [expected]
+    assert "2001:db8" not in expected
+    assert len(app.state.rate_limit_ip) == 0 and len(app.state.rate_limit_user) == 0
+
+
+async def test_public_chart_exceeded_log_names_the_public_bucket(limited_client, caplog):
+    client, clock = limited_client
+    await _drain_public(client)
+    with caplog.at_level(logging.WARNING, logger="app.api.rate_limit"):
+        resp = await client.post("/api/public/chart", json=PUBLIC_BIRTH)
+    assert resp.status_code == 429
+    assert resp.headers["Retry-After"].isdigit() and int(resp.headers["Retry-After"]) >= 1
+    exceeded = [r.getMessage() for r in caplog.records if "rate_limit.exceeded" in r.getMessage()]
+    assert len(exceeded) == 1
+    line = exceeded[0]
+    assert "bucket=public" in line and "path=/api/public/chart" in line
+    assert line.split("key=")[1].split()[0].startswith("public:")
+    assert len(line.split("key=")[1].split()[0]) == 12  # 只记键的前 12 位
+    clock.now += 60
+    assert (await client.post("/api/public/chart", json=PUBLIC_BIRTH)).status_code == 200
+
+
+async def test_public_chart_rate_limited_request_does_not_compute(limited_client, monkeypatch):
+    """被限流的请求不进端点:不排盘(限流是路由依赖,排在端点之前)。"""
+    import app.api.public_chart as public_chart
+
+    calls = []
+    real = public_chart.compute_chart
+
+    def counting(req, **kw):
+        calls.append(1)
+        return real(req, **kw)
+
+    monkeypatch.setattr(public_chart, "compute_chart", counting)
+    client, _ = limited_client
+    await _drain_public(client)
+    assert (await client.post("/api/public/chart", json=PUBLIC_BIRTH)).status_code == 429
+    assert len(calls) == 2  # 只算了放行的那两次
+
+
 def _every_api_route():
     """app.api 下所有路由(含子包):逐个模块取 router.routes。"""
     import importlib
@@ -463,7 +582,7 @@ def _every_api_route():
 
 
 def test_limiter_is_never_mounted_directly_as_a_dependency():
-    """限流只能经三个包装依赖挂到路由上。
+    """限流只能经三个包装依赖挂到路由上(用户 / 匿名两桶的两个 + 公开桶的一个)。
 
     直接挂 `Depends(require_rate_limit)` 时 FastAPI 把 cost / current_user_id 当 query
     参数:`?cost=0` → 500,`?current_user_id=x` → 客户端自己挑桶(换个值就是新的满桶)。
@@ -471,7 +590,8 @@ def test_limiter_is_never_mounted_directly_as_a_dependency():
     """
     from app.api import entitlement
 
-    allowed = {rl._rate_limit_strict, rl._rate_limit_lenient, entitlement._rebind_rate_limit}
+    allowed = {rl._rate_limit_strict, rl._rate_limit_lenient, rl._rate_limit_public,
+               entitlement._rebind_rate_limit}
     mounted = [dep.dependency for route in _every_api_route() for dep in route.dependencies]
     assert rl.require_rate_limit not in mounted
     assert set(mounted) == allowed  # 新增包装依赖时在这里登记,并同步文档 §3.1

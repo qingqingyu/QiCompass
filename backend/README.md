@@ -58,17 +58,31 @@
 ### 应用内令牌桶限流(2026-12-13 TASK-32.6 / D4;改 `.env` 后重启生效)
 
 与每日额度是两套东西:额度数「今天烧了几次 LLM」,限流挡「这一会儿请求太快」(排盘 / 合盘 /
-每日这类纯计算也计)。挂在排盘、合盘、每日、问事、解读、翻译、改绑七条路由上;超限 429
-`RATE_LIMITED` 并带 `Retry-After`。每个 worker 各自计数。
+每日这类纯计算也计)。挂在排盘、合盘、每日、问事、解读、翻译、改绑七条路由,以及官网公开排盘
+`POST /api/public/chart`(`app/api/public_chart.py`,TASK-45.1)上;超限 429 `RATE_LIMITED` 并带
+`Retry-After`。每个 worker 各自计数。
 
 | 变量 | 默认 | 口径 |
 |---|---|---|
 | `RATE_LIMIT_USER_BURST` / `RATE_LIMIT_USER_PER_MIN` | `30` / `60` | 登录用户桶的容量 / 每分钟补充数 |
 | `RATE_LIMIT_IP_BURST` / `RATE_LIMIT_IP_PER_MIN` | `60` / `120` | 匿名 IP 桶(IPv6 收敛到 /64);比用户桶宽:国内移动网络大量用户共用出口 IP |
+| `RATE_LIMIT_PUBLIC_BURST` / `RATE_LIMIT_PUBLIC_PER_MIN` | `30` / `30` | 官网公开排盘端点的独立桶:只按 IP 计(访客不登录,带 token 也按 IP),与 App 的两个桶互不挤占 |
 | `RATE_LIMIT_MAX_KEYS` | `50000` | 每个桶最多记多少个键;超过淘汰最久未用的键 |
 
-五个值都必须是正整数,两个桶的容量不能小于 10(改绑按项数扣),否则启动即失败。挂载清单、
-与额度的关系、已知边界见 `docs/后端部署设计决策.md` §3.1。
+七个值都必须是正整数,三个桶的容量都不能小于 10(改绑按项数扣;公开桶是任务书 45.1 的同口径
+下限,在 `config.py` 单独校验),否则启动即失败。挂载清单、与额度的关系、已知边界见
+`docs/后端部署设计决策.md` §3.1。
+
+### 官网公开排盘端点 `POST /api/public/chart`(2026-12-21 TASK-45.1)
+
+官网 knowfate.app 免费排盘器用的端点(`app/api/public_chart.py`):与 `/api/bazi/calculate` 同盘
+(同一个 `compute_chart`),响应是白名单裁剪(`app/models/public_chart.py`,无 `content_hash` /
+prompt 字段 / App 专用字段),不签 token、不调 LLM、不写库、不鉴权(永不 401)。限流走上表的
+独立桶。CORS 来源白名单 `PUBLIC_CORS_ALLOWED_ORIGINS`(默认只有 `https://knowfate.app`;本地开发
+官网加 `http://localhost:4321`),只放行 POST 与 `Content-Type` 头,中间件只对 `/api/public/` 前缀
+生效。**日志不含出生信息**(官网承诺不写日志):本端点只记 request_id / hour_known / 耗时 /
+错误码 / 异常帧,不记异常消息;引擎带 `content_hash` 的审计日志对公开请求关闭。测试
+`tests/test_public_chart.py` + `tests/test_rate_limit.py`。
 
 ### LLM 监控(2026-10-09 A 档 + 10-10 鉴权收口)
 

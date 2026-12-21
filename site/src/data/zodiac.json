@@ -1,0 +1,1722 @@
+{
+  "_meta": {
+    "source": "backend app.engine.pillars(ZODIAC_NAME / ZODIAC_NAME_ZH / ZODIAC_NAME_ZH_HANT / ZHI_ELEMENT / EN2ZH / year_pillar_ganzhi)+ app.engine.branch_relations.relations_between + lunar_python(节气表 / LunarUtil.NAYIN / ZHI_HIDE_GAN / EightChar.MONTH_ZHI;venv subprocess);好朋友 / 需磨合自 terms.json branchRelations(不重算)",
+    "generator": "tools/export_site_programmatic.py",
+    "order": "animals 按地支顺序子→亥;years 按公历年升序(1924–2043,120 年,每个生肖 10 行,筛 animal 即得);yearPages 按年升序;勿手改,重跑生成器",
+    "conventions": {
+      "year": "一律按立春换年(与 App / 排盘引擎一致,不按春节):公历年 Y 的年柱 = 当年立春时刻起的干支;springFestival 是农历年 Y 正月初一的公历日期,只作对照——按春节换年的网站从那天起算下一个生肖",
+      "time": "北京时间墙钟 YYYY-MM-DDTHH:mm(与 content.config.ts 的 isoMoment 同格式;lunar_python 节气表,秒截断不舍入);Utc 字段 = 减 8 小时(立春在 2 月,不在夏时制期间)",
+      "relations": "relations = 该生肖地支与年支的全部关系标签,固定序 本命 → 六合 → 三合 → 六冲 → 相害 → 相刑;同支记「本命」,三合 / 相刑按成对口径(同属一组即计,与好朋友的三合同口径);一个生肖可同时有多种关系(如猴年的虎 = 六冲 + 相刑)"
+    },
+    "fields": {
+      "animals[].slug": "生肖网址段 /{lang}/zodiac/{slug}(ZODIAC_NAME 英文名转小写)",
+      "animals[].en / zh / zhHant": "生肖英文名 / 简体名 / 繁体名",
+      "animals[].branch": "地支(译名与内链走 terms.json groups.earthlyBranches)",
+      "animals[].element / elementZh": "地支五行:英文 key(pillars.ZHI_ELEMENT)与 terms.json fiveElements 键(zodiac 内容集 frontmatter 的 element 填后者)",
+      "animals[].polarity": "地支阴阳:地支序号(子 = 0)偶数 yang、奇数 yin",
+      "animals[].hideGan": "地支藏干(主气在前;译名走 terms.json heavenlyStems)",
+      "animals[].month": "节气月序号:寅 = 1(正月,立春起)… 丑 = 12",
+      "animals[].hour": "时辰起止(北京时间墙钟,end 不含;子时 23:00–01:00 跨午夜)",
+      "animals[].friends / clash": "好朋友(六合 1 + 三合 2)与需磨合(六冲 1),地支,= terms.json branchRelations 原值;zodiac 内容集的 friends / clash 可整字段省略,手填则须与它相同",
+      "years[].animal": "该年年支对应的生肖网址段",
+      "years[].yearPillar / nayin": "年柱干支与纳音(纳音译名走 terms.json nayin)",
+      "years[].lichun / lichunUtc": "该年立春时刻 = 该生肖年开始(止点 = 下一行的 lichun)",
+      "yearPages[].slug": "年份页网址段 year-of-the-{生肖}-{年}",
+      "yearPages[].startsAt / endsAt": "当年立春 → 次年立春(zodiac-year 内容集的 yearPillar / startsAt / endsAt 照它填,对应 *Utc 字段是同一时刻的 UTC 写法)",
+      "yearPages[].relations[]": "12 个生肖(子→亥)与该年年支的关系;本命年只作说明"
+    }
+  },
+  "animals": [
+    {
+      "slug": "rat",
+      "en": "Rat",
+      "zh": "鼠",
+      "zhHant": "鼠",
+      "branch": "子",
+      "element": "water",
+      "elementZh": "水",
+      "polarity": "yang",
+      "hideGan": [
+        "癸"
+      ],
+      "month": 11,
+      "hour": {
+        "start": "23:00",
+        "end": "01:00"
+      },
+      "friends": [
+        "丑",
+        "辰",
+        "申"
+      ],
+      "clash": "午"
+    },
+    {
+      "slug": "ox",
+      "en": "Ox",
+      "zh": "牛",
+      "zhHant": "牛",
+      "branch": "丑",
+      "element": "earth",
+      "elementZh": "土",
+      "polarity": "yin",
+      "hideGan": [
+        "己",
+        "癸",
+        "辛"
+      ],
+      "month": 12,
+      "hour": {
+        "start": "01:00",
+        "end": "03:00"
+      },
+      "friends": [
+        "子",
+        "巳",
+        "酉"
+      ],
+      "clash": "未"
+    },
+    {
+      "slug": "tiger",
+      "en": "Tiger",
+      "zh": "虎",
+      "zhHant": "虎",
+      "branch": "寅",
+      "element": "wood",
+      "elementZh": "木",
+      "polarity": "yang",
+      "hideGan": [
+        "甲",
+        "丙",
+        "戊"
+      ],
+      "month": 1,
+      "hour": {
+        "start": "03:00",
+        "end": "05:00"
+      },
+      "friends": [
+        "亥",
+        "午",
+        "戌"
+      ],
+      "clash": "申"
+    },
+    {
+      "slug": "rabbit",
+      "en": "Rabbit",
+      "zh": "兔",
+      "zhHant": "兔",
+      "branch": "卯",
+      "element": "wood",
+      "elementZh": "木",
+      "polarity": "yin",
+      "hideGan": [
+        "乙"
+      ],
+      "month": 2,
+      "hour": {
+        "start": "05:00",
+        "end": "07:00"
+      },
+      "friends": [
+        "戌",
+        "未",
+        "亥"
+      ],
+      "clash": "酉"
+    },
+    {
+      "slug": "dragon",
+      "en": "Dragon",
+      "zh": "龙",
+      "zhHant": "龍",
+      "branch": "辰",
+      "element": "earth",
+      "elementZh": "土",
+      "polarity": "yang",
+      "hideGan": [
+        "戊",
+        "乙",
+        "癸"
+      ],
+      "month": 3,
+      "hour": {
+        "start": "07:00",
+        "end": "09:00"
+      },
+      "friends": [
+        "酉",
+        "子",
+        "申"
+      ],
+      "clash": "戌"
+    },
+    {
+      "slug": "snake",
+      "en": "Snake",
+      "zh": "蛇",
+      "zhHant": "蛇",
+      "branch": "巳",
+      "element": "fire",
+      "elementZh": "火",
+      "polarity": "yin",
+      "hideGan": [
+        "丙",
+        "庚",
+        "戊"
+      ],
+      "month": 4,
+      "hour": {
+        "start": "09:00",
+        "end": "11:00"
+      },
+      "friends": [
+        "申",
+        "丑",
+        "酉"
+      ],
+      "clash": "亥"
+    },
+    {
+      "slug": "horse",
+      "en": "Horse",
+      "zh": "马",
+      "zhHant": "馬",
+      "branch": "午",
+      "element": "fire",
+      "elementZh": "火",
+      "polarity": "yang",
+      "hideGan": [
+        "丁",
+        "己"
+      ],
+      "month": 5,
+      "hour": {
+        "start": "11:00",
+        "end": "13:00"
+      },
+      "friends": [
+        "未",
+        "寅",
+        "戌"
+      ],
+      "clash": "子"
+    },
+    {
+      "slug": "goat",
+      "en": "Goat",
+      "zh": "羊",
+      "zhHant": "羊",
+      "branch": "未",
+      "element": "earth",
+      "elementZh": "土",
+      "polarity": "yin",
+      "hideGan": [
+        "己",
+        "丁",
+        "乙"
+      ],
+      "month": 6,
+      "hour": {
+        "start": "13:00",
+        "end": "15:00"
+      },
+      "friends": [
+        "午",
+        "卯",
+        "亥"
+      ],
+      "clash": "丑"
+    },
+    {
+      "slug": "monkey",
+      "en": "Monkey",
+      "zh": "猴",
+      "zhHant": "猴",
+      "branch": "申",
+      "element": "metal",
+      "elementZh": "金",
+      "polarity": "yang",
+      "hideGan": [
+        "庚",
+        "壬",
+        "戊"
+      ],
+      "month": 7,
+      "hour": {
+        "start": "15:00",
+        "end": "17:00"
+      },
+      "friends": [
+        "巳",
+        "子",
+        "辰"
+      ],
+      "clash": "寅"
+    },
+    {
+      "slug": "rooster",
+      "en": "Rooster",
+      "zh": "鸡",
+      "zhHant": "雞",
+      "branch": "酉",
+      "element": "metal",
+      "elementZh": "金",
+      "polarity": "yin",
+      "hideGan": [
+        "辛"
+      ],
+      "month": 8,
+      "hour": {
+        "start": "17:00",
+        "end": "19:00"
+      },
+      "friends": [
+        "辰",
+        "丑",
+        "巳"
+      ],
+      "clash": "卯"
+    },
+    {
+      "slug": "dog",
+      "en": "Dog",
+      "zh": "狗",
+      "zhHant": "狗",
+      "branch": "戌",
+      "element": "earth",
+      "elementZh": "土",
+      "polarity": "yang",
+      "hideGan": [
+        "戊",
+        "辛",
+        "丁"
+      ],
+      "month": 9,
+      "hour": {
+        "start": "19:00",
+        "end": "21:00"
+      },
+      "friends": [
+        "卯",
+        "寅",
+        "午"
+      ],
+      "clash": "辰"
+    },
+    {
+      "slug": "pig",
+      "en": "Pig",
+      "zh": "猪",
+      "zhHant": "豬",
+      "branch": "亥",
+      "element": "water",
+      "elementZh": "水",
+      "polarity": "yin",
+      "hideGan": [
+        "壬",
+        "甲"
+      ],
+      "month": 10,
+      "hour": {
+        "start": "21:00",
+        "end": "23:00"
+      },
+      "friends": [
+        "寅",
+        "卯",
+        "未"
+      ],
+      "clash": "巳"
+    }
+  ],
+  "years": [
+    {
+      "year": 1924,
+      "animal": "rat",
+      "yearPillar": "甲子",
+      "branch": "子",
+      "nayin": "海中金",
+      "lichun": "1924-02-05T09:49",
+      "lichunUtc": "1924-02-05T01:49",
+      "springFestival": "1924-02-05"
+    },
+    {
+      "year": 1925,
+      "animal": "ox",
+      "yearPillar": "乙丑",
+      "branch": "丑",
+      "nayin": "海中金",
+      "lichun": "1925-02-04T15:36",
+      "lichunUtc": "1925-02-04T07:36",
+      "springFestival": "1925-01-24"
+    },
+    {
+      "year": 1926,
+      "animal": "tiger",
+      "yearPillar": "丙寅",
+      "branch": "寅",
+      "nayin": "炉中火",
+      "lichun": "1926-02-04T21:38",
+      "lichunUtc": "1926-02-04T13:38",
+      "springFestival": "1926-02-13"
+    },
+    {
+      "year": 1927,
+      "animal": "rabbit",
+      "yearPillar": "丁卯",
+      "branch": "卯",
+      "nayin": "炉中火",
+      "lichun": "1927-02-05T03:30",
+      "lichunUtc": "1927-02-04T19:30",
+      "springFestival": "1927-02-02"
+    },
+    {
+      "year": 1928,
+      "animal": "dragon",
+      "yearPillar": "戊辰",
+      "branch": "辰",
+      "nayin": "大林木",
+      "lichun": "1928-02-05T09:16",
+      "lichunUtc": "1928-02-05T01:16",
+      "springFestival": "1928-01-23"
+    },
+    {
+      "year": 1929,
+      "animal": "snake",
+      "yearPillar": "己巳",
+      "branch": "巳",
+      "nayin": "大林木",
+      "lichun": "1929-02-04T15:08",
+      "lichunUtc": "1929-02-04T07:08",
+      "springFestival": "1929-02-10"
+    },
+    {
+      "year": 1930,
+      "animal": "horse",
+      "yearPillar": "庚午",
+      "branch": "午",
+      "nayin": "路旁土",
+      "lichun": "1930-02-04T20:51",
+      "lichunUtc": "1930-02-04T12:51",
+      "springFestival": "1930-01-30"
+    },
+    {
+      "year": 1931,
+      "animal": "goat",
+      "yearPillar": "辛未",
+      "branch": "未",
+      "nayin": "路旁土",
+      "lichun": "1931-02-05T02:40",
+      "lichunUtc": "1931-02-04T18:40",
+      "springFestival": "1931-02-17"
+    },
+    {
+      "year": 1932,
+      "animal": "monkey",
+      "yearPillar": "壬申",
+      "branch": "申",
+      "nayin": "剑锋金",
+      "lichun": "1932-02-05T08:29",
+      "lichunUtc": "1932-02-05T00:29",
+      "springFestival": "1932-02-06"
+    },
+    {
+      "year": 1933,
+      "animal": "rooster",
+      "yearPillar": "癸酉",
+      "branch": "酉",
+      "nayin": "剑锋金",
+      "lichun": "1933-02-04T14:09",
+      "lichunUtc": "1933-02-04T06:09",
+      "springFestival": "1933-01-26"
+    },
+    {
+      "year": 1934,
+      "animal": "dog",
+      "yearPillar": "甲戌",
+      "branch": "戌",
+      "nayin": "山头火",
+      "lichun": "1934-02-04T20:03",
+      "lichunUtc": "1934-02-04T12:03",
+      "springFestival": "1934-02-14"
+    },
+    {
+      "year": 1935,
+      "animal": "pig",
+      "yearPillar": "乙亥",
+      "branch": "亥",
+      "nayin": "山头火",
+      "lichun": "1935-02-05T01:48",
+      "lichunUtc": "1935-02-04T17:48",
+      "springFestival": "1935-02-04"
+    },
+    {
+      "year": 1936,
+      "animal": "rat",
+      "yearPillar": "丙子",
+      "branch": "子",
+      "nayin": "涧下水",
+      "lichun": "1936-02-05T07:29",
+      "lichunUtc": "1936-02-04T23:29",
+      "springFestival": "1936-01-24"
+    },
+    {
+      "year": 1937,
+      "animal": "ox",
+      "yearPillar": "丁丑",
+      "branch": "丑",
+      "nayin": "涧下水",
+      "lichun": "1937-02-04T13:25",
+      "lichunUtc": "1937-02-04T05:25",
+      "springFestival": "1937-02-11"
+    },
+    {
+      "year": 1938,
+      "animal": "tiger",
+      "yearPillar": "戊寅",
+      "branch": "寅",
+      "nayin": "城头土",
+      "lichun": "1938-02-04T19:14",
+      "lichunUtc": "1938-02-04T11:14",
+      "springFestival": "1938-01-31"
+    },
+    {
+      "year": 1939,
+      "animal": "rabbit",
+      "yearPillar": "己卯",
+      "branch": "卯",
+      "nayin": "城头土",
+      "lichun": "1939-02-05T01:10",
+      "lichunUtc": "1939-02-04T17:10",
+      "springFestival": "1939-02-19"
+    },
+    {
+      "year": 1940,
+      "animal": "dragon",
+      "yearPillar": "庚辰",
+      "branch": "辰",
+      "nayin": "白蜡金",
+      "lichun": "1940-02-05T07:07",
+      "lichunUtc": "1940-02-04T23:07",
+      "springFestival": "1940-02-08"
+    },
+    {
+      "year": 1941,
+      "animal": "snake",
+      "yearPillar": "辛巳",
+      "branch": "巳",
+      "nayin": "白蜡金",
+      "lichun": "1941-02-04T12:49",
+      "lichunUtc": "1941-02-04T04:49",
+      "springFestival": "1941-01-27"
+    },
+    {
+      "year": 1942,
+      "animal": "horse",
+      "yearPillar": "壬午",
+      "branch": "午",
+      "nayin": "杨柳木",
+      "lichun": "1942-02-04T18:48",
+      "lichunUtc": "1942-02-04T10:48",
+      "springFestival": "1942-02-15"
+    },
+    {
+      "year": 1943,
+      "animal": "goat",
+      "yearPillar": "癸未",
+      "branch": "未",
+      "nayin": "杨柳木",
+      "lichun": "1943-02-05T00:40",
+      "lichunUtc": "1943-02-04T16:40",
+      "springFestival": "1943-02-05"
+    },
+    {
+      "year": 1944,
+      "animal": "monkey",
+      "yearPillar": "甲申",
+      "branch": "申",
+      "nayin": "泉中水",
+      "lichun": "1944-02-05T06:22",
+      "lichunUtc": "1944-02-04T22:22",
+      "springFestival": "1944-01-25"
+    },
+    {
+      "year": 1945,
+      "animal": "rooster",
+      "yearPillar": "乙酉",
+      "branch": "酉",
+      "nayin": "泉中水",
+      "lichun": "1945-02-04T12:19",
+      "lichunUtc": "1945-02-04T04:19",
+      "springFestival": "1945-02-13"
+    },
+    {
+      "year": 1946,
+      "animal": "dog",
+      "yearPillar": "丙戌",
+      "branch": "戌",
+      "nayin": "屋上土",
+      "lichun": "1946-02-04T18:03",
+      "lichunUtc": "1946-02-04T10:03",
+      "springFestival": "1946-02-02"
+    },
+    {
+      "year": 1947,
+      "animal": "pig",
+      "yearPillar": "丁亥",
+      "branch": "亥",
+      "nayin": "屋上土",
+      "lichun": "1947-02-04T23:50",
+      "lichunUtc": "1947-02-04T15:50",
+      "springFestival": "1947-01-22"
+    },
+    {
+      "year": 1948,
+      "animal": "rat",
+      "yearPillar": "戊子",
+      "branch": "子",
+      "nayin": "霹雳火",
+      "lichun": "1948-02-05T05:42",
+      "lichunUtc": "1948-02-04T21:42",
+      "springFestival": "1948-02-10"
+    },
+    {
+      "year": 1949,
+      "animal": "ox",
+      "yearPillar": "己丑",
+      "branch": "丑",
+      "nayin": "霹雳火",
+      "lichun": "1949-02-04T11:22",
+      "lichunUtc": "1949-02-04T03:22",
+      "springFestival": "1949-01-29"
+    },
+    {
+      "year": 1950,
+      "animal": "tiger",
+      "yearPillar": "庚寅",
+      "branch": "寅",
+      "nayin": "松柏木",
+      "lichun": "1950-02-04T17:20",
+      "lichunUtc": "1950-02-04T09:20",
+      "springFestival": "1950-02-17"
+    },
+    {
+      "year": 1951,
+      "animal": "rabbit",
+      "yearPillar": "辛卯",
+      "branch": "卯",
+      "nayin": "松柏木",
+      "lichun": "1951-02-04T23:13",
+      "lichunUtc": "1951-02-04T15:13",
+      "springFestival": "1951-02-06"
+    },
+    {
+      "year": 1952,
+      "animal": "dragon",
+      "yearPillar": "壬辰",
+      "branch": "辰",
+      "nayin": "长流水",
+      "lichun": "1952-02-05T04:52",
+      "lichunUtc": "1952-02-04T20:52",
+      "springFestival": "1952-01-27"
+    },
+    {
+      "year": 1953,
+      "animal": "snake",
+      "yearPillar": "癸巳",
+      "branch": "巳",
+      "nayin": "长流水",
+      "lichun": "1953-02-04T10:45",
+      "lichunUtc": "1953-02-04T02:45",
+      "springFestival": "1953-02-14"
+    },
+    {
+      "year": 1954,
+      "animal": "horse",
+      "yearPillar": "甲午",
+      "branch": "午",
+      "nayin": "沙中金",
+      "lichun": "1954-02-04T16:30",
+      "lichunUtc": "1954-02-04T08:30",
+      "springFestival": "1954-02-03"
+    },
+    {
+      "year": 1955,
+      "animal": "goat",
+      "yearPillar": "乙未",
+      "branch": "未",
+      "nayin": "沙中金",
+      "lichun": "1955-02-04T22:17",
+      "lichunUtc": "1955-02-04T14:17",
+      "springFestival": "1955-01-24"
+    },
+    {
+      "year": 1956,
+      "animal": "monkey",
+      "yearPillar": "丙申",
+      "branch": "申",
+      "nayin": "山下火",
+      "lichun": "1956-02-05T04:11",
+      "lichunUtc": "1956-02-04T20:11",
+      "springFestival": "1956-02-12"
+    },
+    {
+      "year": 1957,
+      "animal": "rooster",
+      "yearPillar": "丁酉",
+      "branch": "酉",
+      "nayin": "山下火",
+      "lichun": "1957-02-04T09:54",
+      "lichunUtc": "1957-02-04T01:54",
+      "springFestival": "1957-01-31"
+    },
+    {
+      "year": 1958,
+      "animal": "dog",
+      "yearPillar": "戊戌",
+      "branch": "戌",
+      "nayin": "平地木",
+      "lichun": "1958-02-04T15:49",
+      "lichunUtc": "1958-02-04T07:49",
+      "springFestival": "1958-02-18"
+    },
+    {
+      "year": 1959,
+      "animal": "pig",
+      "yearPillar": "己亥",
+      "branch": "亥",
+      "nayin": "平地木",
+      "lichun": "1959-02-04T21:42",
+      "lichunUtc": "1959-02-04T13:42",
+      "springFestival": "1959-02-08"
+    },
+    {
+      "year": 1960,
+      "animal": "rat",
+      "yearPillar": "庚子",
+      "branch": "子",
+      "nayin": "壁上土",
+      "lichun": "1960-02-05T03:23",
+      "lichunUtc": "1960-02-04T19:23",
+      "springFestival": "1960-01-28"
+    },
+    {
+      "year": 1961,
+      "animal": "ox",
+      "yearPillar": "辛丑",
+      "branch": "丑",
+      "nayin": "壁上土",
+      "lichun": "1961-02-04T09:22",
+      "lichunUtc": "1961-02-04T01:22",
+      "springFestival": "1961-02-15"
+    },
+    {
+      "year": 1962,
+      "animal": "tiger",
+      "yearPillar": "壬寅",
+      "branch": "寅",
+      "nayin": "金箔金",
+      "lichun": "1962-02-04T15:17",
+      "lichunUtc": "1962-02-04T07:17",
+      "springFestival": "1962-02-05"
+    },
+    {
+      "year": 1963,
+      "animal": "rabbit",
+      "yearPillar": "癸卯",
+      "branch": "卯",
+      "nayin": "金箔金",
+      "lichun": "1963-02-04T21:07",
+      "lichunUtc": "1963-02-04T13:07",
+      "springFestival": "1963-01-25"
+    },
+    {
+      "year": 1964,
+      "animal": "dragon",
+      "yearPillar": "甲辰",
+      "branch": "辰",
+      "nayin": "覆灯火",
+      "lichun": "1964-02-05T03:04",
+      "lichunUtc": "1964-02-04T19:04",
+      "springFestival": "1964-02-13"
+    },
+    {
+      "year": 1965,
+      "animal": "snake",
+      "yearPillar": "乙巳",
+      "branch": "巳",
+      "nayin": "覆灯火",
+      "lichun": "1965-02-04T08:46",
+      "lichunUtc": "1965-02-04T00:46",
+      "springFestival": "1965-02-02"
+    },
+    {
+      "year": 1966,
+      "animal": "horse",
+      "yearPillar": "丙午",
+      "branch": "午",
+      "nayin": "天河水",
+      "lichun": "1966-02-04T14:37",
+      "lichunUtc": "1966-02-04T06:37",
+      "springFestival": "1966-01-21"
+    },
+    {
+      "year": 1967,
+      "animal": "goat",
+      "yearPillar": "丁未",
+      "branch": "未",
+      "nayin": "天河水",
+      "lichun": "1967-02-04T20:30",
+      "lichunUtc": "1967-02-04T12:30",
+      "springFestival": "1967-02-09"
+    },
+    {
+      "year": 1968,
+      "animal": "monkey",
+      "yearPillar": "戊申",
+      "branch": "申",
+      "nayin": "大驿土",
+      "lichun": "1968-02-05T02:07",
+      "lichunUtc": "1968-02-04T18:07",
+      "springFestival": "1968-01-30"
+    },
+    {
+      "year": 1969,
+      "animal": "rooster",
+      "yearPillar": "己酉",
+      "branch": "酉",
+      "nayin": "大驿土",
+      "lichun": "1969-02-04T07:58",
+      "lichunUtc": "1969-02-03T23:58",
+      "springFestival": "1969-02-17"
+    },
+    {
+      "year": 1970,
+      "animal": "dog",
+      "yearPillar": "庚戌",
+      "branch": "戌",
+      "nayin": "钗钏金",
+      "lichun": "1970-02-04T13:45",
+      "lichunUtc": "1970-02-04T05:45",
+      "springFestival": "1970-02-06"
+    },
+    {
+      "year": 1971,
+      "animal": "pig",
+      "yearPillar": "辛亥",
+      "branch": "亥",
+      "nayin": "钗钏金",
+      "lichun": "1971-02-04T19:25",
+      "lichunUtc": "1971-02-04T11:25",
+      "springFestival": "1971-01-27"
+    },
+    {
+      "year": 1972,
+      "animal": "rat",
+      "yearPillar": "壬子",
+      "branch": "子",
+      "nayin": "桑柘木",
+      "lichun": "1972-02-05T01:20",
+      "lichunUtc": "1972-02-04T17:20",
+      "springFestival": "1972-02-15"
+    },
+    {
+      "year": 1973,
+      "animal": "ox",
+      "yearPillar": "癸丑",
+      "branch": "丑",
+      "nayin": "桑柘木",
+      "lichun": "1973-02-04T07:04",
+      "lichunUtc": "1973-02-03T23:04",
+      "springFestival": "1973-02-03"
+    },
+    {
+      "year": 1974,
+      "animal": "tiger",
+      "yearPillar": "甲寅",
+      "branch": "寅",
+      "nayin": "大溪水",
+      "lichun": "1974-02-04T13:00",
+      "lichunUtc": "1974-02-04T05:00",
+      "springFestival": "1974-01-23"
+    },
+    {
+      "year": 1975,
+      "animal": "rabbit",
+      "yearPillar": "乙卯",
+      "branch": "卯",
+      "nayin": "大溪水",
+      "lichun": "1975-02-04T18:59",
+      "lichunUtc": "1975-02-04T10:59",
+      "springFestival": "1975-02-11"
+    },
+    {
+      "year": 1976,
+      "animal": "dragon",
+      "yearPillar": "丙辰",
+      "branch": "辰",
+      "nayin": "沙中土",
+      "lichun": "1976-02-05T00:39",
+      "lichunUtc": "1976-02-04T16:39",
+      "springFestival": "1976-01-31"
+    },
+    {
+      "year": 1977,
+      "animal": "snake",
+      "yearPillar": "丁巳",
+      "branch": "巳",
+      "nayin": "沙中土",
+      "lichun": "1977-02-04T06:33",
+      "lichunUtc": "1977-02-03T22:33",
+      "springFestival": "1977-02-18"
+    },
+    {
+      "year": 1978,
+      "animal": "horse",
+      "yearPillar": "戊午",
+      "branch": "午",
+      "nayin": "天上火",
+      "lichun": "1978-02-04T12:26",
+      "lichunUtc": "1978-02-04T04:26",
+      "springFestival": "1978-02-07"
+    },
+    {
+      "year": 1979,
+      "animal": "goat",
+      "yearPillar": "己未",
+      "branch": "未",
+      "nayin": "天上火",
+      "lichun": "1979-02-04T18:12",
+      "lichunUtc": "1979-02-04T10:12",
+      "springFestival": "1979-01-28"
+    },
+    {
+      "year": 1980,
+      "animal": "monkey",
+      "yearPillar": "庚申",
+      "branch": "申",
+      "nayin": "石榴木",
+      "lichun": "1980-02-05T00:09",
+      "lichunUtc": "1980-02-04T16:09",
+      "springFestival": "1980-02-16"
+    },
+    {
+      "year": 1981,
+      "animal": "rooster",
+      "yearPillar": "辛酉",
+      "branch": "酉",
+      "nayin": "石榴木",
+      "lichun": "1981-02-04T05:55",
+      "lichunUtc": "1981-02-03T21:55",
+      "springFestival": "1981-02-05"
+    },
+    {
+      "year": 1982,
+      "animal": "dog",
+      "yearPillar": "壬戌",
+      "branch": "戌",
+      "nayin": "大海水",
+      "lichun": "1982-02-04T11:45",
+      "lichunUtc": "1982-02-04T03:45",
+      "springFestival": "1982-01-25"
+    },
+    {
+      "year": 1983,
+      "animal": "pig",
+      "yearPillar": "癸亥",
+      "branch": "亥",
+      "nayin": "大海水",
+      "lichun": "1983-02-04T17:39",
+      "lichunUtc": "1983-02-04T09:39",
+      "springFestival": "1983-02-13"
+    },
+    {
+      "year": 1984,
+      "animal": "rat",
+      "yearPillar": "甲子",
+      "branch": "子",
+      "nayin": "海中金",
+      "lichun": "1984-02-04T23:18",
+      "lichunUtc": "1984-02-04T15:18",
+      "springFestival": "1984-02-02"
+    },
+    {
+      "year": 1985,
+      "animal": "ox",
+      "yearPillar": "乙丑",
+      "branch": "丑",
+      "nayin": "海中金",
+      "lichun": "1985-02-04T05:11",
+      "lichunUtc": "1985-02-03T21:11",
+      "springFestival": "1985-02-20"
+    },
+    {
+      "year": 1986,
+      "animal": "tiger",
+      "yearPillar": "丙寅",
+      "branch": "寅",
+      "nayin": "炉中火",
+      "lichun": "1986-02-04T11:07",
+      "lichunUtc": "1986-02-04T03:07",
+      "springFestival": "1986-02-09"
+    },
+    {
+      "year": 1987,
+      "animal": "rabbit",
+      "yearPillar": "丁卯",
+      "branch": "卯",
+      "nayin": "炉中火",
+      "lichun": "1987-02-04T16:51",
+      "lichunUtc": "1987-02-04T08:51",
+      "springFestival": "1987-01-29"
+    },
+    {
+      "year": 1988,
+      "animal": "dragon",
+      "yearPillar": "戊辰",
+      "branch": "辰",
+      "nayin": "大林木",
+      "lichun": "1988-02-04T22:42",
+      "lichunUtc": "1988-02-04T14:42",
+      "springFestival": "1988-02-17"
+    },
+    {
+      "year": 1989,
+      "animal": "snake",
+      "yearPillar": "己巳",
+      "branch": "巳",
+      "nayin": "大林木",
+      "lichun": "1989-02-04T04:27",
+      "lichunUtc": "1989-02-03T20:27",
+      "springFestival": "1989-02-06"
+    },
+    {
+      "year": 1990,
+      "animal": "horse",
+      "yearPillar": "庚午",
+      "branch": "午",
+      "nayin": "路旁土",
+      "lichun": "1990-02-04T10:14",
+      "lichunUtc": "1990-02-04T02:14",
+      "springFestival": "1990-01-27"
+    },
+    {
+      "year": 1991,
+      "animal": "goat",
+      "yearPillar": "辛未",
+      "branch": "未",
+      "nayin": "路旁土",
+      "lichun": "1991-02-04T16:08",
+      "lichunUtc": "1991-02-04T08:08",
+      "springFestival": "1991-02-15"
+    },
+    {
+      "year": 1992,
+      "animal": "monkey",
+      "yearPillar": "壬申",
+      "branch": "申",
+      "nayin": "剑锋金",
+      "lichun": "1992-02-04T21:48",
+      "lichunUtc": "1992-02-04T13:48",
+      "springFestival": "1992-02-04"
+    },
+    {
+      "year": 1993,
+      "animal": "rooster",
+      "yearPillar": "癸酉",
+      "branch": "酉",
+      "nayin": "剑锋金",
+      "lichun": "1993-02-04T03:37",
+      "lichunUtc": "1993-02-03T19:37",
+      "springFestival": "1993-01-23"
+    },
+    {
+      "year": 1994,
+      "animal": "dog",
+      "yearPillar": "甲戌",
+      "branch": "戌",
+      "nayin": "山头火",
+      "lichun": "1994-02-04T09:30",
+      "lichunUtc": "1994-02-04T01:30",
+      "springFestival": "1994-02-10"
+    },
+    {
+      "year": 1995,
+      "animal": "pig",
+      "yearPillar": "乙亥",
+      "branch": "亥",
+      "nayin": "山头火",
+      "lichun": "1995-02-04T15:12",
+      "lichunUtc": "1995-02-04T07:12",
+      "springFestival": "1995-01-31"
+    },
+    {
+      "year": 1996,
+      "animal": "rat",
+      "yearPillar": "丙子",
+      "branch": "子",
+      "nayin": "涧下水",
+      "lichun": "1996-02-04T21:07",
+      "lichunUtc": "1996-02-04T13:07",
+      "springFestival": "1996-02-19"
+    },
+    {
+      "year": 1997,
+      "animal": "ox",
+      "yearPillar": "丁丑",
+      "branch": "丑",
+      "nayin": "涧下水",
+      "lichun": "1997-02-04T03:01",
+      "lichunUtc": "1997-02-03T19:01",
+      "springFestival": "1997-02-07"
+    },
+    {
+      "year": 1998,
+      "animal": "tiger",
+      "yearPillar": "戊寅",
+      "branch": "寅",
+      "nayin": "城头土",
+      "lichun": "1998-02-04T08:56",
+      "lichunUtc": "1998-02-04T00:56",
+      "springFestival": "1998-01-28"
+    },
+    {
+      "year": 1999,
+      "animal": "rabbit",
+      "yearPillar": "己卯",
+      "branch": "卯",
+      "nayin": "城头土",
+      "lichun": "1999-02-04T14:57",
+      "lichunUtc": "1999-02-04T06:57",
+      "springFestival": "1999-02-16"
+    },
+    {
+      "year": 2000,
+      "animal": "dragon",
+      "yearPillar": "庚辰",
+      "branch": "辰",
+      "nayin": "白蜡金",
+      "lichun": "2000-02-04T20:40",
+      "lichunUtc": "2000-02-04T12:40",
+      "springFestival": "2000-02-05"
+    },
+    {
+      "year": 2001,
+      "animal": "snake",
+      "yearPillar": "辛巳",
+      "branch": "巳",
+      "nayin": "白蜡金",
+      "lichun": "2001-02-04T02:28",
+      "lichunUtc": "2001-02-03T18:28",
+      "springFestival": "2001-01-24"
+    },
+    {
+      "year": 2002,
+      "animal": "horse",
+      "yearPillar": "壬午",
+      "branch": "午",
+      "nayin": "杨柳木",
+      "lichun": "2002-02-04T08:24",
+      "lichunUtc": "2002-02-04T00:24",
+      "springFestival": "2002-02-12"
+    },
+    {
+      "year": 2003,
+      "animal": "goat",
+      "yearPillar": "癸未",
+      "branch": "未",
+      "nayin": "杨柳木",
+      "lichun": "2003-02-04T14:05",
+      "lichunUtc": "2003-02-04T06:05",
+      "springFestival": "2003-02-01"
+    },
+    {
+      "year": 2004,
+      "animal": "monkey",
+      "yearPillar": "甲申",
+      "branch": "申",
+      "nayin": "泉中水",
+      "lichun": "2004-02-04T19:56",
+      "lichunUtc": "2004-02-04T11:56",
+      "springFestival": "2004-01-22"
+    },
+    {
+      "year": 2005,
+      "animal": "rooster",
+      "yearPillar": "乙酉",
+      "branch": "酉",
+      "nayin": "泉中水",
+      "lichun": "2005-02-04T01:43",
+      "lichunUtc": "2005-02-03T17:43",
+      "springFestival": "2005-02-09"
+    },
+    {
+      "year": 2006,
+      "animal": "dog",
+      "yearPillar": "丙戌",
+      "branch": "戌",
+      "nayin": "屋上土",
+      "lichun": "2006-02-04T07:27",
+      "lichunUtc": "2006-02-03T23:27",
+      "springFestival": "2006-01-29"
+    },
+    {
+      "year": 2007,
+      "animal": "pig",
+      "yearPillar": "丁亥",
+      "branch": "亥",
+      "nayin": "屋上土",
+      "lichun": "2007-02-04T13:18",
+      "lichunUtc": "2007-02-04T05:18",
+      "springFestival": "2007-02-18"
+    },
+    {
+      "year": 2008,
+      "animal": "rat",
+      "yearPillar": "戊子",
+      "branch": "子",
+      "nayin": "霹雳火",
+      "lichun": "2008-02-04T19:00",
+      "lichunUtc": "2008-02-04T11:00",
+      "springFestival": "2008-02-07"
+    },
+    {
+      "year": 2009,
+      "animal": "ox",
+      "yearPillar": "己丑",
+      "branch": "丑",
+      "nayin": "霹雳火",
+      "lichun": "2009-02-04T00:49",
+      "lichunUtc": "2009-02-03T16:49",
+      "springFestival": "2009-01-26"
+    },
+    {
+      "year": 2010,
+      "animal": "tiger",
+      "yearPillar": "庚寅",
+      "branch": "寅",
+      "nayin": "松柏木",
+      "lichun": "2010-02-04T06:47",
+      "lichunUtc": "2010-02-03T22:47",
+      "springFestival": "2010-02-14"
+    },
+    {
+      "year": 2011,
+      "animal": "rabbit",
+      "yearPillar": "辛卯",
+      "branch": "卯",
+      "nayin": "松柏木",
+      "lichun": "2011-02-04T12:32",
+      "lichunUtc": "2011-02-04T04:32",
+      "springFestival": "2011-02-03"
+    },
+    {
+      "year": 2012,
+      "animal": "dragon",
+      "yearPillar": "壬辰",
+      "branch": "辰",
+      "nayin": "长流水",
+      "lichun": "2012-02-04T18:22",
+      "lichunUtc": "2012-02-04T10:22",
+      "springFestival": "2012-01-23"
+    },
+    {
+      "year": 2013,
+      "animal": "snake",
+      "yearPillar": "癸巳",
+      "branch": "巳",
+      "nayin": "长流水",
+      "lichun": "2013-02-04T00:13",
+      "lichunUtc": "2013-02-03T16:13",
+      "springFestival": "2013-02-10"
+    },
+    {
+      "year": 2014,
+      "animal": "horse",
+      "yearPillar": "甲午",
+      "branch": "午",
+      "nayin": "沙中金",
+      "lichun": "2014-02-04T06:03",
+      "lichunUtc": "2014-02-03T22:03",
+      "springFestival": "2014-01-31"
+    },
+    {
+      "year": 2015,
+      "animal": "goat",
+      "yearPillar": "乙未",
+      "branch": "未",
+      "nayin": "沙中金",
+      "lichun": "2015-02-04T11:58",
+      "lichunUtc": "2015-02-04T03:58",
+      "springFestival": "2015-02-19"
+    },
+    {
+      "year": 2016,
+      "animal": "monkey",
+      "yearPillar": "丙申",
+      "branch": "申",
+      "nayin": "山下火",
+      "lichun": "2016-02-04T17:46",
+      "lichunUtc": "2016-02-04T09:46",
+      "springFestival": "2016-02-08"
+    },
+    {
+      "year": 2017,
+      "animal": "rooster",
+      "yearPillar": "丁酉",
+      "branch": "酉",
+      "nayin": "山下火",
+      "lichun": "2017-02-03T23:34",
+      "lichunUtc": "2017-02-03T15:34",
+      "springFestival": "2017-01-28"
+    },
+    {
+      "year": 2018,
+      "animal": "dog",
+      "yearPillar": "戊戌",
+      "branch": "戌",
+      "nayin": "平地木",
+      "lichun": "2018-02-04T05:28",
+      "lichunUtc": "2018-02-03T21:28",
+      "springFestival": "2018-02-16"
+    },
+    {
+      "year": 2019,
+      "animal": "pig",
+      "yearPillar": "己亥",
+      "branch": "亥",
+      "nayin": "平地木",
+      "lichun": "2019-02-04T11:14",
+      "lichunUtc": "2019-02-04T03:14",
+      "springFestival": "2019-02-05"
+    },
+    {
+      "year": 2020,
+      "animal": "rat",
+      "yearPillar": "庚子",
+      "branch": "子",
+      "nayin": "壁上土",
+      "lichun": "2020-02-04T17:03",
+      "lichunUtc": "2020-02-04T09:03",
+      "springFestival": "2020-01-25"
+    },
+    {
+      "year": 2021,
+      "animal": "ox",
+      "yearPillar": "辛丑",
+      "branch": "丑",
+      "nayin": "壁上土",
+      "lichun": "2021-02-03T22:58",
+      "lichunUtc": "2021-02-03T14:58",
+      "springFestival": "2021-02-12"
+    },
+    {
+      "year": 2022,
+      "animal": "tiger",
+      "yearPillar": "壬寅",
+      "branch": "寅",
+      "nayin": "金箔金",
+      "lichun": "2022-02-04T04:50",
+      "lichunUtc": "2022-02-03T20:50",
+      "springFestival": "2022-02-01"
+    },
+    {
+      "year": 2023,
+      "animal": "rabbit",
+      "yearPillar": "癸卯",
+      "branch": "卯",
+      "nayin": "金箔金",
+      "lichun": "2023-02-04T10:42",
+      "lichunUtc": "2023-02-04T02:42",
+      "springFestival": "2023-01-22"
+    },
+    {
+      "year": 2024,
+      "animal": "dragon",
+      "yearPillar": "甲辰",
+      "branch": "辰",
+      "nayin": "覆灯火",
+      "lichun": "2024-02-04T16:27",
+      "lichunUtc": "2024-02-04T08:27",
+      "springFestival": "2024-02-10"
+    },
+    {
+      "year": 2025,
+      "animal": "snake",
+      "yearPillar": "乙巳",
+      "branch": "巳",
+      "nayin": "覆灯火",
+      "lichun": "2025-02-03T22:10",
+      "lichunUtc": "2025-02-03T14:10",
+      "springFestival": "2025-01-29"
+    },
+    {
+      "year": 2026,
+      "animal": "horse",
+      "yearPillar": "丙午",
+      "branch": "午",
+      "nayin": "天河水",
+      "lichun": "2026-02-04T04:02",
+      "lichunUtc": "2026-02-03T20:02",
+      "springFestival": "2026-02-17"
+    },
+    {
+      "year": 2027,
+      "animal": "goat",
+      "yearPillar": "丁未",
+      "branch": "未",
+      "nayin": "天河水",
+      "lichun": "2027-02-04T09:46",
+      "lichunUtc": "2027-02-04T01:46",
+      "springFestival": "2027-02-06"
+    },
+    {
+      "year": 2028,
+      "animal": "monkey",
+      "yearPillar": "戊申",
+      "branch": "申",
+      "nayin": "大驿土",
+      "lichun": "2028-02-04T15:31",
+      "lichunUtc": "2028-02-04T07:31",
+      "springFestival": "2028-01-26"
+    },
+    {
+      "year": 2029,
+      "animal": "rooster",
+      "yearPillar": "己酉",
+      "branch": "酉",
+      "nayin": "大驿土",
+      "lichun": "2029-02-03T21:20",
+      "lichunUtc": "2029-02-03T13:20",
+      "springFestival": "2029-02-13"
+    },
+    {
+      "year": 2030,
+      "animal": "dog",
+      "yearPillar": "庚戌",
+      "branch": "戌",
+      "nayin": "钗钏金",
+      "lichun": "2030-02-04T03:08",
+      "lichunUtc": "2030-02-03T19:08",
+      "springFestival": "2030-02-03"
+    },
+    {
+      "year": 2031,
+      "animal": "pig",
+      "yearPillar": "辛亥",
+      "branch": "亥",
+      "nayin": "钗钏金",
+      "lichun": "2031-02-04T08:58",
+      "lichunUtc": "2031-02-04T00:58",
+      "springFestival": "2031-01-23"
+    },
+    {
+      "year": 2032,
+      "animal": "rat",
+      "yearPillar": "壬子",
+      "branch": "子",
+      "nayin": "桑柘木",
+      "lichun": "2032-02-04T14:48",
+      "lichunUtc": "2032-02-04T06:48",
+      "springFestival": "2032-02-11"
+    },
+    {
+      "year": 2033,
+      "animal": "ox",
+      "yearPillar": "癸丑",
+      "branch": "丑",
+      "nayin": "桑柘木",
+      "lichun": "2033-02-03T20:41",
+      "lichunUtc": "2033-02-03T12:41",
+      "springFestival": "2033-01-31"
+    },
+    {
+      "year": 2034,
+      "animal": "tiger",
+      "yearPillar": "甲寅",
+      "branch": "寅",
+      "nayin": "大溪水",
+      "lichun": "2034-02-04T02:41",
+      "lichunUtc": "2034-02-03T18:41",
+      "springFestival": "2034-02-19"
+    },
+    {
+      "year": 2035,
+      "animal": "rabbit",
+      "yearPillar": "乙卯",
+      "branch": "卯",
+      "nayin": "大溪水",
+      "lichun": "2035-02-04T08:31",
+      "lichunUtc": "2035-02-04T00:31",
+      "springFestival": "2035-02-08"
+    },
+    {
+      "year": 2036,
+      "animal": "dragon",
+      "yearPillar": "丙辰",
+      "branch": "辰",
+      "nayin": "沙中土",
+      "lichun": "2036-02-04T14:19",
+      "lichunUtc": "2036-02-04T06:19",
+      "springFestival": "2036-01-28"
+    },
+    {
+      "year": 2037,
+      "animal": "snake",
+      "yearPillar": "丁巳",
+      "branch": "巳",
+      "nayin": "沙中土",
+      "lichun": "2037-02-03T20:11",
+      "lichunUtc": "2037-02-03T12:11",
+      "springFestival": "2037-02-15"
+    },
+    {
+      "year": 2038,
+      "animal": "horse",
+      "yearPillar": "戊午",
+      "branch": "午",
+      "nayin": "天上火",
+      "lichun": "2038-02-04T02:03",
+      "lichunUtc": "2038-02-03T18:03",
+      "springFestival": "2038-02-04"
+    },
+    {
+      "year": 2039,
+      "animal": "goat",
+      "yearPillar": "己未",
+      "branch": "未",
+      "nayin": "天上火",
+      "lichun": "2039-02-04T07:52",
+      "lichunUtc": "2039-02-03T23:52",
+      "springFestival": "2039-01-24"
+    },
+    {
+      "year": 2040,
+      "animal": "monkey",
+      "yearPillar": "庚申",
+      "branch": "申",
+      "nayin": "石榴木",
+      "lichun": "2040-02-04T13:39",
+      "lichunUtc": "2040-02-04T05:39",
+      "springFestival": "2040-02-12"
+    },
+    {
+      "year": 2041,
+      "animal": "rooster",
+      "yearPillar": "辛酉",
+      "branch": "酉",
+      "nayin": "石榴木",
+      "lichun": "2041-02-03T19:25",
+      "lichunUtc": "2041-02-03T11:25",
+      "springFestival": "2041-02-01"
+    },
+    {
+      "year": 2042,
+      "animal": "dog",
+      "yearPillar": "壬戌",
+      "branch": "戌",
+      "nayin": "大海水",
+      "lichun": "2042-02-04T01:12",
+      "lichunUtc": "2042-02-03T17:12",
+      "springFestival": "2042-01-22"
+    },
+    {
+      "year": 2043,
+      "animal": "pig",
+      "yearPillar": "癸亥",
+      "branch": "亥",
+      "nayin": "大海水",
+      "lichun": "2043-02-04T06:58",
+      "lichunUtc": "2043-02-03T22:58",
+      "springFestival": "2043-02-10"
+    }
+  ],
+  "yearPages": [
+    {
+      "year": 2026,
+      "slug": "year-of-the-horse-2026",
+      "animal": "horse",
+      "en": "Horse",
+      "zh": "马",
+      "zhHant": "馬",
+      "yearPillar": "丙午",
+      "branch": "午",
+      "nayin": "天河水",
+      "startsAt": "2026-02-04T04:02",
+      "endsAt": "2027-02-04T09:46",
+      "startsAtUtc": "2026-02-03T20:02",
+      "endsAtUtc": "2027-02-04T01:46",
+      "springFestival": "2026-02-17",
+      "relations": [
+        {
+          "branch": "子",
+          "animal": "rat",
+          "relations": [
+            "六冲"
+          ]
+        },
+        {
+          "branch": "丑",
+          "animal": "ox",
+          "relations": [
+            "相害"
+          ]
+        },
+        {
+          "branch": "寅",
+          "animal": "tiger",
+          "relations": [
+            "三合"
+          ]
+        },
+        {
+          "branch": "卯",
+          "animal": "rabbit",
+          "relations": []
+        },
+        {
+          "branch": "辰",
+          "animal": "dragon",
+          "relations": []
+        },
+        {
+          "branch": "巳",
+          "animal": "snake",
+          "relations": []
+        },
+        {
+          "branch": "午",
+          "animal": "horse",
+          "relations": [
+            "本命"
+          ]
+        },
+        {
+          "branch": "未",
+          "animal": "goat",
+          "relations": [
+            "六合"
+          ]
+        },
+        {
+          "branch": "申",
+          "animal": "monkey",
+          "relations": []
+        },
+        {
+          "branch": "酉",
+          "animal": "rooster",
+          "relations": []
+        },
+        {
+          "branch": "戌",
+          "animal": "dog",
+          "relations": [
+            "三合"
+          ]
+        },
+        {
+          "branch": "亥",
+          "animal": "pig",
+          "relations": []
+        }
+      ]
+    },
+    {
+      "year": 2027,
+      "slug": "year-of-the-goat-2027",
+      "animal": "goat",
+      "en": "Goat",
+      "zh": "羊",
+      "zhHant": "羊",
+      "yearPillar": "丁未",
+      "branch": "未",
+      "nayin": "天河水",
+      "startsAt": "2027-02-04T09:46",
+      "endsAt": "2028-02-04T15:31",
+      "startsAtUtc": "2027-02-04T01:46",
+      "endsAtUtc": "2028-02-04T07:31",
+      "springFestival": "2027-02-06",
+      "relations": [
+        {
+          "branch": "子",
+          "animal": "rat",
+          "relations": [
+            "相害"
+          ]
+        },
+        {
+          "branch": "丑",
+          "animal": "ox",
+          "relations": [
+            "六冲",
+            "相刑"
+          ]
+        },
+        {
+          "branch": "寅",
+          "animal": "tiger",
+          "relations": []
+        },
+        {
+          "branch": "卯",
+          "animal": "rabbit",
+          "relations": [
+            "三合"
+          ]
+        },
+        {
+          "branch": "辰",
+          "animal": "dragon",
+          "relations": []
+        },
+        {
+          "branch": "巳",
+          "animal": "snake",
+          "relations": []
+        },
+        {
+          "branch": "午",
+          "animal": "horse",
+          "relations": [
+            "六合"
+          ]
+        },
+        {
+          "branch": "未",
+          "animal": "goat",
+          "relations": [
+            "本命"
+          ]
+        },
+        {
+          "branch": "申",
+          "animal": "monkey",
+          "relations": []
+        },
+        {
+          "branch": "酉",
+          "animal": "rooster",
+          "relations": []
+        },
+        {
+          "branch": "戌",
+          "animal": "dog",
+          "relations": [
+            "相刑"
+          ]
+        },
+        {
+          "branch": "亥",
+          "animal": "pig",
+          "relations": [
+            "三合"
+          ]
+        }
+      ]
+    }
+  ]
+}

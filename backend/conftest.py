@@ -15,10 +15,16 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret-fixed-for-pytest-do-not-use
 os.environ.setdefault("QICOMPASS_ALLOW_MOCK_APPLE", "1")
 # TASK-32.6:限流阈值设得足够大——全量测试里同一个客户端地址会发上千个请求,
 # 默认的 30/60 与 60/120 桶会把无关测试打红;限流自己的测试用注入时钟的小容量实例。
-# 这里直接覆盖而不是 setdefault:终端 source 过 .env 且调过阈值时,测试结果不能跟着变
+# TASK-45.1:官网公开排盘的独立桶同口径。这里直接覆盖而不是 setdefault:终端 source 过
+# .env 且调过阈值时,测试结果不能跟着变
 for _name in ("RATE_LIMIT_USER_BURST", "RATE_LIMIT_USER_PER_MIN",
-             "RATE_LIMIT_IP_BURST", "RATE_LIMIT_IP_PER_MIN"):
+             "RATE_LIMIT_IP_BURST", "RATE_LIMIT_IP_PER_MIN",
+             "RATE_LIMIT_PUBLIC_BURST", "RATE_LIMIT_PUBLIC_PER_MIN"):
     os.environ[_name] = "100000000"
+# TASK-45.1:公开端点 CORS 白名单钉死为「生产官网 + 本地 dev server」两项——CORS 测试
+# 按这两个来源断言放行、按别的来源断言不放行;同样是覆盖而不是 setdefault,防终端里
+# source 过的 .env 把白名单换掉
+os.environ["PUBLIC_CORS_ALLOWED_ORIGINS"] = "https://knowfate.app,http://localhost:4321"
 
 import pytest  # noqa: E402
 
