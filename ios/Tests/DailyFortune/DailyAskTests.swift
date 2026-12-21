@@ -12,7 +12,7 @@ import SwiftData
 /// - **对话流**:首发即收候选、作答中双闸(候选/草稿均拦)、草稿只在
 ///   成功发出时清、作答失败走可见失败气泡(接缝 DailyAskAnswering 注入);
 ///   失败气泡是失败态消息——不进对话上文、不落盘、作末条时可重试
-///   (TASK-42,2026-12-20)。
+///   (TASK-43,2026-12-20)。
 ///
 /// 语言口径:组装走 AppLanguage.current,测试基线设备为 zh——只断言 zh
 /// 分支(对齐 chongLabel 测试的既定模式);EN 拼音副题等语言敏感分支不在此锁。
@@ -293,10 +293,10 @@ final class DailyAskTests: XCTestCase {
             L10n.DailyFortune.askReplyFailed,
             "失败走可见失败气泡(原文进日志;断言对 L10n 值，语言无关)"
         )
-        XCTAssertEqual(model.messages.last?.isFailure, true, "失败气泡是失败态消息(TASK-42)")
+        XCTAssertEqual(model.messages.last?.isFailure, true, "失败气泡是失败态消息(TASK-43)")
     }
 
-    // MARK: - TASK-42 失败气泡:不进上文、不落盘、可重试(2026-12-20)
+    // MARK: - TASK-43 失败气泡:不进上文、不落盘、可重试(2026-12-20)
 
     /// 失败文案不是 AI 说的话:第二问的上文含被失败的那条问题、不含失败文案。
     @MainActor
@@ -1168,7 +1168,7 @@ final class DailyAskTests: XCTestCase {
         await waitUntilAnswered(reopened)
         XCTAssertEqual(record.turns.map(\.role), ["ai", "user", "ai", "user", "ai"], "既有线只追加，顺序不乱")
 
-        // 通用失败气泡不入库(TASK-42):流里可见,记录里只留那条没有回答的问题
+        // 通用失败气泡不入库(TASK-43):流里可见,记录里只留那条没有回答的问题
         let failing = DailyAskModel.make(
             response: makeResponse(),
             interpretState: .fetching,

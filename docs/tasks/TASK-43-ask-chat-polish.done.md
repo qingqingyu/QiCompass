@@ -1,4 +1,6 @@
-# TASK-42 问事聊天页:字号封顶、header 压成两行、失败气泡可重试且不进上文
+# TASK-43 问事聊天页:字号封顶、header 压成两行、失败气泡可重试且不进上文
+
+> **改号说明(2026-12-21,实施方)**:本任务书原编号 TASK-42。与同日合入 main 的官网任务「TASK-42 官网标题 / 描述只写已上线内容」撞号,按 2026-12-17 两份 TASK-39 撞号时 TASK-39→TASK-40 的先例顺延为 **TASK-43**(已在 main 的任务保号);正文与子任务号随之改为 43.x,代码提交信息里的「TASK-42.1 / 42.2」即本任务的 43.1 / 43.2。
 
 > 来源:用户 2026-12-19 真机截图(问事聊天页,暗色)反馈「字太大、header 太高」。review 方查代码后的结论与改法,用户 2026-12-20 同意按此出任务书。
 >
@@ -53,11 +55,11 @@
 - `QiCompassTests` 全量跑,全绿才算完成。
 - 不新建 .swift 文件(避免 pbxproj 四处登记);测试加进现有的 `ios/Tests/DailyFortune/DailyAskTests.swift`。
 - 停止条件:发现要改后端、要加新依赖、要改 SwiftData 模型字段,或口径 1–7 与代码现状冲突,停下来写进实施记录。
-- 做完把本文件改名为 `TASK-42-ask-chat-polish.done.md`,文末补「实施记录」,并在 `docs/tasks/README-2026-11-27.md` 末尾加一节 TASK-42 的状态表。
+- 做完把本文件改名为 `TASK-43-ask-chat-polish.done.md`,文末补「实施记录」,并在 `docs/tasks/README-2026-11-27.md` 末尾加一节 TASK-43 的状态表。
 
 ---
 
-## 42.1 字号封顶 + header 两行 + 去小标 + 提示语
+## 43.1 字号封顶 + header 两行 + 去小标 + 提示语
 
 按口径 1–4 改。DESIGN.md Decisions Log 加 2026-12-20 一条:问事聊天页 Dynamic Type 封顶 `.large`(理由:打包宋体随 Dynamic Type 放大而 sans chrome 不放大,比例失调;代价如口径 1);header 两行;AI 气泡去小标。
 
@@ -67,7 +69,7 @@
 - 默认档下 header 两行,含余额;EN 下干支段过长时截断的是干支段,余额完整。
 - 往日只读线、余额 nil 时第二行只有干支段。
 
-## 42.2 失败气泡:不进上文、不落盘、可重试
+## 43.2 失败气泡:不进上文、不落盘、可重试
 
 按口径 5–7 改。
 
@@ -104,29 +106,30 @@
 
 | 子任务 | commit | 内容 |
 |---|---|---|
-| 任务书 | `56a3a34` | review 方的 TASK-42 任务书(自远端分支 cherry-pick,内容未改) |
-| 42.1 | `faf2a99` | `DailyAskChatView` 根视图 `.dynamicTypeSize(...DynamicTypeSize.large)`;header 第二行改「干支段(可截断)· 余额段(fixedSize + layoutPriority,不截断)」,两段 sans 11 / inkMuted / tracking 1,上下 padding 10 / 14 → 8 / 10;AI 气泡去 `askTitle` 小标行;`dailyfortune.ask.inputPlaceholder` 三语改短;DESIGN.md Decisions Log 2026-12-20 一行 |
-| 42.2 | `cc84832` | `Message.isFailure`;`performReply` 通用失败分支追加的气泡标失败态、不再 `persistAITurn`;对话上文收口成 `conversationHistory`(排除开场白与失败态消息,截末 20 轮,send 与重试共用);`retryableFailureID` / `canRetry` / `retryLastFailure()`(与 65 分钟到期重发同一个执行体 `performReply`);失败气泡下「重试」文字按钮;新键 `dailyfortune.ask.retry`;`DailyAskTests` +7 例 |
+| 任务书 | `56a3a34` | review 方的任务书(原编号 TASK-42,自远端分支 cherry-pick;正文未改) |
+| 43.1 | `faf2a99` | `DailyAskChatView` 根视图 `.dynamicTypeSize(...DynamicTypeSize.large)`;header 第二行改「干支段(可截断)· 余额段(fixedSize + layoutPriority,不截断)」,两段 sans 11 / inkMuted / tracking 1,上下 padding 10 / 14 → 8 / 10;AI 气泡去 `askTitle` 小标行;`dailyfortune.ask.inputPlaceholder` 三语改短;DESIGN.md Decisions Log 2026-12-20 一行 |
+| 43.2 | `cc84832` | `Message.isFailure`;`performReply` 通用失败分支追加的气泡标失败态、不再 `persistAITurn`;对话上文收口成 `conversationHistory`(排除开场白与失败态消息,截末 20 轮,send 与重试共用);`retryableFailureID` / `canRetry` / `retryLastFailure()`(与 65 分钟到期重发同一个执行体 `performReply`);失败气泡下「重试」文字按钮;新键 `dailyfortune.ask.retry`;`DailyAskTests` +7 例 |
 | 双 review 修复 | `49c3474` | three-check + code-review-expert 3 轮收敛后的修复,清单见「双 review 修复」 |
 | 收口 | 本提交 | 任务书改名 `.done.md`、本记录、`README-2026-11-27.md` 状态表、验收截图入 `docs/design-ref/ask-chat/shots/` |
+| 并入 origin/main + 改号 | 本合并提交 | 推远端前发现 origin/main 已有另一个 TASK-42(官网标题 / 描述),本任务改号 TASK-43;README 保留两节;合并后全量复跑 1098/1098,见「改号与并入 origin/main」 |
 
 ### 验收证据
 
 **测试**
 
-- `DailyAskTests`:35 例 → **44 例**(42.2 新增 7 例:不进上文 / 不落盘与重开 / `canRetry` 三态 / 往日只读线不可重试 / 重试复用问题与上文并清自动重试档案 / 重试再失败不叠加 / 余额 0 不出网;双 review 补 2 例:重试遇 402 / 重试遇 503)。既有用例 `test多会话_既有线追问与失败气泡_同口径落盘` 断言的正是「失败气泡入库」,与口径 5 相反——断言随口径改为不入库,用例改名 `test多会话_既有线追问与402_同口径落盘_失败气泡不入库`。
-- 全量:`QiCompassTests` **1098 条全绿**(双 review 修复提交 `49c3474` 上跑;专用模拟器 QiCompass-task42-a7c3 = iPhone 16 Pro / iOS 18.3,`xcodebuild test -parallel-testing-enabled NO`,225s)。main `3b9a5ec` 为 1089,本任务净增 9。
+- `DailyAskTests`:35 例 → **44 例**(43.2 新增 7 例:不进上文 / 不落盘与重开 / `canRetry` 三态 / 往日只读线不可重试 / 重试复用问题与上文并清自动重试档案 / 重试再失败不叠加 / 余额 0 不出网;双 review 补 2 例:重试遇 402 / 重试遇 503)。既有用例 `test多会话_既有线追问与失败气泡_同口径落盘` 断言的正是「失败气泡入库」,与口径 5 相反——断言随口径改为不入库,用例改名 `test多会话_既有线追问与402_同口径落盘_失败气泡不入库`。
+- 全量:`QiCompassTests` **1098 条全绿**(双 review 修复提交 `49c3474` 上跑;专用模拟器 QiCompass-task42-a7c3 = iPhone 16 Pro / iOS 18.3,`xcodebuild test -parallel-testing-enabled NO`,225s)。main `3b9a5ec` 为 1089,本任务净增 9。并入 origin/main 并改号后的最终树上复跑:仍 **1098 条全绿**(225s),问事相关三类 74/74。
 - `python3 tools/check.py`(分支全部改动,基准 main):rule-version / songti / pbxproj(无新增 .swift)/ commit-format 四项 PASS;两项 MANUAL——ios-tests 即上面的全量,songti-manual 见下一条。
 - 字体:新增的中文词条字(说 / 說 / 试 / 試)由 `build_songti_fonts.py --verify` 核对在两份宋体子集的硬性字符集内(PASS)。Swift 文件里新增的 CJK(注释与日志文案,共 425 字)逐字核对:全部在 `QiSongti-Regular.otf` 的 cmap 内;`QiSongtiTC-Regular.otf` 缺其中 94 个简体字——与既有注释同况(TW 源字体无简体字形,建子集时本就并入不了),全量重建不会改变两份产物。源字体不在本机,全量重建未跑(同 TASK-41)。
 
-**42.1 验收**(截图见下一节)
+**43.1 验收**(截图见下一节)
 
 - 系统字号最大档 vs 默认档:把模拟器的系统「文字大小」真调到最大档(`simctl ui … content_size accessibility-extra-extra-extra-large`)与默认档各截一组,**五张 zh 截图两组逐字节相同**(`cmp` 核对);`01` / `02` 即其中一对。另一组对照:同一行宋体 17pt 在最大档下未封顶高 192pt、封顶后 78.7pt——封顶确实生效,不是字号本来就不变。
 - 默认档 header 两行含余额(`01`);EN 下干支段过长时截的是干支段、余额完整(`03`:「Wu-Chen day · Hurting… · 3 questions left」)。
 - 往日只读线第二行只有干支段(`05` / `05b`)。
 - 封顶不外溢到购买墙 sheet:用探针实测(见「偏离」1)。
 
-**42.2 验收**(对应任务书七条,`DailyAskTests`)
+**43.2 验收**(对应任务书七条,`DailyAskTests`)
 
 | 任务书验收 | 用例 |
 |---|---|
@@ -150,6 +153,10 @@
 
 截图里两处不是版式问题:①宿主窗口没有状态栏内容与 tab 栏,顶上空出约 54pt 安全区;②短对话靠底对齐(`defaultScrollAnchor(.bottom)`),上方留白属常态。EN 截图里的会话内容是夹具:开场白与界面文案随宿主语言切到 EN,问答正文与落盘的副题(「丁卯日 · 食神」是记录定版值)仍是中文。
 
+### 改号与并入 origin/main(2026-12-21,推远端前)
+
+推远端前 fetch 发现 origin/main 在本分支合并之后被推进 2 个提交:review 方 2026-12-21 直接合入了另一个 **TASK-42**「官网标题 / 描述只写已上线内容」(`docs/tasks/TASK-42-site-copy-live-sections.md`),与本任务撞号。按 2026-12-17 两份 TASK-39 撞号时的处理(TASK-39→TASK-40):已在 main 的任务保号,本任务顺延为 **TASK-43**——任务书 `git mv` 为 `TASK-43-ask-chat-polish.done.md`,文首加改号说明,正文与子任务号 42.x 改为 43.x;`README-2026-11-27.md` 冲突按任务号顺序保留两节(先官网 TASK-42,后本任务);DESIGN.md 2026-12-20 一行与代码注释里的 `TASK-42` 同步改为 `TASK-43`(仅注释)。此前四个代码提交的信息里仍写「TASK-42.1 / 42.2」——未重写历史,即本任务的 43.1 / 43.2。合并后的树上问事相关三类 74/74、全量 1098/1098 复跑通过。
+
 ### 偏离与实施方自定项(请 review 方确认)
 
 1. **封顶挂在根视图,与任务书一致;补了一条实测**:任务书口径 1 写「在根视图加」,实施时担心它会随环境漏进本页拉起的购买墙 sheet(付费墙本就不跟随系统字号,漏进去也看不出,但日后若让付费墙跟随会变成「从聊天页开被封顶、从别处开不被封顶」)。用临时 XCTest 探针把模拟器系统字号调到最大档实测:封顶挂在根视图、挂在内层内容、哪都不挂,sheet 内读到的都是系统档(`accessibility5`)——**sheet 的字号环境取系统设置,不继承呈现方**,按任务书原话挂根视图即可。真机未复核。
@@ -160,7 +167,7 @@
 6. **既有用例断言随口径改**:见「验收证据 · 测试」第一条——不是口径冲突,是旧断言写的正是被本任务推翻的行为。
 7. **重试在飞期间**复用既有的作答在飞呈现(三点气泡 +「思考中 · 约需 1 分钟」),没有为重试另做等待态。
 
-### 双 review 修复(2026-12-21;42.2 提交之后,单独提交 `49c3474`)
+### 双 review 修复(2026-12-21;43.2 提交之后,单独提交 `49c3474`)
 
 three-check + code-review-expert 交替审查,3 轮收敛(第 3 轮两个 skill 都是 0 问题);Three Check 累计 6 处、code-review-expert 1 处,均未改口径 1–7,无两个 skill 互相矛盾的发现:
 
