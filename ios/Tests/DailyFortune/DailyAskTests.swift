@@ -10,7 +10,9 @@ import SwiftData
 ///   宜忌词条与 HeroYiJiColumns 词表同源(2026-11-03 窄条化:候选只在
 ///   聊天页,问事条单行入口)。
 /// - **对话流**:首发即收候选、作答中双闸(候选/草稿均拦)、草稿只在
-///   成功发出时清、作答失败走可见失败气泡(接缝 DailyAskAnswering 注入)。
+///   成功发出时清、作答失败走可见失败气泡(接缝 DailyAskAnswering 注入);
+///   失败气泡是失败态消息——不进对话上文、不落盘、作末条时可重试
+///   (TASK-43,2026-12-20)。
 ///
 /// 语言口径:组装走 AppLanguage.current,测试基线设备为 zh——只断言 zh
 /// 分支(对齐 chongLabel 测试的既定模式);EN 拼音副题等语言敏感分支不在此锁。
@@ -149,6 +151,7 @@ final class DailyAskTests: XCTestCase {
         var error: Error? = nil
         private(set) var callCount = 0
         private(set) var recordedHistories: [[DailyAskTurn]] = []
+        private(set) var recordedQuestions: [String] = []
 
         nonisolated init(
             replyText: String = "已按盘面作答",
@@ -167,6 +170,7 @@ final class DailyAskTests: XCTestCase {
         func reply(to question: String, history: [DailyAskTurn]) async throws -> DailyAskReply {
             callCount += 1
             recordedHistories.append(history)
+            recordedQuestions.append(question)
             if let error { throw error }
             return DailyAskReply(text: replyText, followUps: followUps, cached: false, balance: balance, chargedFrom: chargedFrom)
         }
@@ -289,6 +293,259 @@ final class DailyAskTests: XCTestCase {
             L10n.DailyFortune.askReplyFailed,
             "失败走可见失败气泡(原文进日志;断言对 L10n 值，语言无关)"
         )
+        XCTAssertEqual(model.messages.last?.isFailure, true, "失败气泡是失败态消息(TASK-43)")
+    }
+
+    // MARK: - TASK-43 失败气泡:不进上文、不落盘、可重试(2026-12-20)
+
+    /// 失败文案不是 AI 说的话:第二问的上文含被失败的那条问题、不含失败文案。
+    @MainActor
+    func test失败气泡_不进对话上文_被失败的问题保留() async {
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertEqual(answerer.recordedHistories.first, [], "第一问的上文为空(只有开场白)")
+
+        answerer.error = nil
+        model.sendOffer("第二问？")
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(
+            answerer.recordedHistories.last?.map(\.text),
+            ["第一问？"],
+            "上文含被失败的那条问题(用户确实问过)，不含失败文案"
+        )
+        XCTAssertEqual(answerer.recordedHistories.last?.map(\.role), ["user"])
+    }
+
+    /// 失败文案不入会话记录;重开只看到那条没有回答的问题——它是普通 AI
+    /// 消息之外的「悬空问句」,不是失败态(无重试入口),旧版已落盘的失败文本
+    /// 同样不迁移(开发数据,App 未上线)。
+    @MainActor
+    func test失败气泡_不落盘_重开只见未答的问题() async throws {
+        let container = try makeAskContainer()
+        let context = container.mainContext
+        let today = AskDayKey.of(Date())
+        var registered: AskConversation?
+        let model = DailyAskModel.make(
+            response: makeResponse(),
+            interpretState: .fetching,
+            answerer: FakeAnswerer(error: BoomError()),
+            persistence: makePersistence(context: context, dateKey: today) { registered = $0 },
+            todayKeyProvider: { today }
+        )
+        model.sendOffer("这一问会失败？")
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(model.messages.count, 3, "流里仍有可见的失败气泡")
+        let record = try XCTUnwrap(registered)
+        XCTAssertEqual(record.turns.map(\.role), ["ai", "user"], "开场白 + 问;失败文案不入库")
+        XCTAssertEqual(record.turns.last?.text, "这一问会失败？")
+
+        // 重开:开场白 + 那条没有回答的问题;没有失败气泡,也就没有重试入口
+        let reopened = DailyAskModel.make(
+            response: makeResponse(),
+            interpretState: .fetching,
+            persistence: makePersistence(context: context, record: record, dateKey: today),
+            todayKeyProvider: { today }
+        )
+        XCTAssertEqual(reopened.messages.map(\.role), [.ai, .user])
+        XCTAssertEqual(reopened.messages.last?.text, "这一问会失败？")
+        XCTAssertFalse(reopened.canRetry, "重开的流里没有失败态消息")
+
+        // 旧版落盘的失败文本(开发数据):读出来是普通 AI 消息,不迁移成失败态
+        record.append(role: AskConversation.AskTurnRecord.roleAI, text: L10n.DailyFortune.askReplyFailed)
+        let legacy = DailyAskModel.make(
+            response: makeResponse(),
+            interpretState: .fetching,
+            persistence: makePersistence(context: context, record: record, dateKey: today),
+            todayKeyProvider: { today }
+        )
+        XCTAssertEqual(legacy.messages.last?.isFailure, false, "已落盘的失败文本不迁移(保持现状)")
+        XCTAssertFalse(legacy.canRetry)
+    }
+
+    /// canRetry:最后一条是失败气泡 → 真;作答在飞 / 之后追加任何消息 → 假。
+    @MainActor
+    func test重试_canRetry_末条失败气泡才为真() async {
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer)
+        XCTAssertFalse(model.canRetry, "开场态没有可重试项")
+
+        model.sendOffer("第一问？")
+        XCTAssertFalse(model.canRetry, "作答在飞期间为假")
+        await waitUntilAnswered(model)
+        XCTAssertTrue(model.canRetry, "最后一条是失败气泡")
+        XCTAssertEqual(model.retryableFailureID, model.messages.last?.id, "可重试的就是最后那条")
+
+        answerer.error = nil
+        model.sendOffer("第二问？")
+        XCTAssertFalse(model.canRetry, "追加任何消息后,旧失败气泡不再是最后一条")
+        await waitUntilAnswered(model)
+        XCTAssertFalse(model.canRetry, "作答成功后末条是回答")
+    }
+
+    /// 往日只读线不显示重试:重发必被只读闸拦下,不可操作的信息不上屏
+    /// (跨午夜翻转复现:今天失败 → 过了午夜旧线转只读)。
+    @MainActor
+    func test重试_往日只读线不可重试() async {
+        var today = AskDayKey.of(Date())
+        let model = DailyAskModel.make(
+            response: makeResponse(),
+            interpretState: .fetching,
+            answerer: FakeAnswerer(error: BoomError()),
+            todayKeyProvider: { today }
+        )
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertTrue(model.canRetry, "当日线:失败气泡可重试")
+
+        today = AskDayKey.of(Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+        XCTAssertTrue(model.isReadOnly, "跨午夜后旧线转只读")
+        XCTAssertFalse(model.canRetry, "只读线不显示重试")
+    }
+
+    /// 重试用当初的问题与当初的上文重发;失败气泡先移除;成功后流里是
+    /// 「问题 → 回答」;成功清掉自动重试档案(503 失败登记过的 65 分钟条目)。
+    @MainActor
+    func test重试_复用当初的问题与上文_成功后流为问答_清档案() async {
+        defer { GenerationRetryScheduler.shared.clear(.askAnswer) }
+        let answerer = FakeAnswerer()
+        let model = makeChatModel(answerer: answerer)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertEqual(answerer.recordedHistories.last?.map(\.text), [])
+
+        // 第二问 503 失败:登记 65 分钟自动重试 + 可重试的失败气泡
+        answerer.error = APIError.httpError(statusCode: 503, body: nil)
+        model.sendOffer("第二问？")
+        await waitUntilAnswered(model)
+        let originalHistory = answerer.recordedHistories.last
+        XCTAssertEqual(originalHistory?.map(\.text), ["第一问？", "已按盘面作答"], "当初的上文")
+        XCTAssertNotNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "503 登记自动重试")
+        XCTAssertEqual(model.messages.count, 5, "开场 + 问1 + 答1 + 问2 + 失败气泡")
+
+        answerer.error = nil
+        model.retryLastFailure()
+        XCTAssertTrue(model.isAnswering, "重发在飞")
+        XCTAssertFalse(model.canRetry, "在飞期间不可再点")
+        XCTAssertEqual(model.messages.count, 4, "失败气泡先移除:流尾是问2")
+        XCTAssertEqual(model.messages.last?.text, "第二问？")
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(answerer.callCount, 3)
+        XCTAssertEqual(answerer.recordedQuestions.last, "第二问？", "问题与当初相同")
+        XCTAssertEqual(answerer.recordedHistories.last, originalHistory, "上文与当初逐字相同")
+        XCTAssertEqual(
+            model.messages.map(\.text),
+            [model.messages[0].text, "第一问？", "已按盘面作答", "第二问？", "已按盘面作答"],
+            "成功后流里是「问题 → 回答」,不再有失败气泡"
+        )
+        XCTAssertFalse(model.messages.contains(where: \.isFailure))
+        XCTAssertFalse(model.canRetry)
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "成功清自动重试档案")
+    }
+
+    /// 重试再失败:流里仍只有一个失败气泡(不叠加),且仍可再重试。
+    @MainActor
+    func test重试_再失败_不叠加失败气泡() async {
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        model.retryLastFailure()
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(answerer.callCount, 2, "重发恰好一次")
+        XCTAssertEqual(model.messages.count, 3, "开场 + 问 + 一条失败气泡")
+        XCTAssertEqual(model.messages.filter(\.isFailure).count, 1, "不叠加第二条失败气泡")
+        XCTAssertEqual(model.messages.last?.isFailure, true)
+        XCTAssertTrue(model.canRetry, "仍可再重试")
+    }
+
+    /// 余额 0 时重试不出网、置购买卡片态;失败气泡保留——买完余额回正后
+    /// 重试入口还在。
+    @MainActor
+    func test重试_余额0_不出网_置购买卡片_气泡保留() async {
+        let wallet = makeWallet(1)
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer, wallet: wallet)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertEqual(answerer.callCount, 1)
+
+        wallet.apply(0)
+        model.retryLastFailure()
+        XCTAssertEqual(answerer.callCount, 1, "0 余额重试不出网")
+        XCTAssertTrue(model.creditsExhausted, "置购买卡片态")
+        XCTAssertFalse(model.isAnswering, "短路路径不置在飞态")
+        XCTAssertEqual(model.messages.count, 3, "失败气泡保留")
+        XCTAssertTrue(model.canRetry, "买完即可再点")
+
+        answerer.error = nil
+        wallet.apply(3)
+        model.resetCreditsExhausted()
+        model.retryLastFailure()
+        await waitUntilAnswered(model)
+        XCTAssertEqual(answerer.callCount, 2, "余额回正后重试出网")
+        XCTAssertEqual(model.messages.map(\.text), [model.messages[0].text, "第一问？", "已按盘面作答"])
+    }
+
+    /// 重试遇 402:失败气泡已先移除,卡片就是回应——流尾回到那条没有回答的
+    /// 问题,不补失败气泡、无重试入口(与首发 402 同口径)。
+    @MainActor
+    func test重试_遇402_气泡已移除_置购买卡片_无重试入口() async {
+        let wallet = makeWallet(1)
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer, wallet: wallet)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertTrue(model.canRetry, "首发通用失败:可重试")
+
+        answerer.error = APIError.backendError(code: "ASK_CREDITS_REQUIRED", message: "次数尽", requestId: "t")
+        model.retryLastFailure()
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(model.messages.map(\.role), [.ai, .user], "失败气泡已移除,402 不补气泡——流尾是那条问题")
+        XCTAssertFalse(model.messages.contains(where: \.isFailure))
+        XCTAssertTrue(model.creditsExhausted, "卡片就是回应(拍板:不自动弹墙)")
+        XCTAssertEqual(wallet.balance, 0, "402 后钱包归零(与后端口径一致)")
+        XCTAssertFalse(model.canRetry, "无失败气泡 → 无重试入口(买完由用户重新提问)")
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "402 终态清档案")
+    }
+
+    /// 重试遇 503:只补回一条失败态气泡(不叠加)、仍可重试,并登记 65 分钟
+    /// 兜底——「重试不动自动重试档案」的口径对「重试自身再 503」同样成立
+    /// (兜底仍是同一问题,上文仍与当初相同)。
+    @MainActor
+    func test重试_遇503_补回一条失败气泡_仍可重试并登记兜底() async {
+        defer { GenerationRetryScheduler.shared.clear(.askAnswer) }
+        GenerationRetryScheduler.shared.clear(.askAnswer)
+        let answerer = FakeAnswerer(error: BoomError())
+        let model = makeChatModel(answerer: answerer)
+
+        model.sendOffer("第一问？")
+        await waitUntilAnswered(model)
+        XCTAssertNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "首发非 503:无兜底")
+
+        answerer.error = APIError.httpError(statusCode: 503, body: nil)
+        model.retryLastFailure()
+        XCTAssertFalse(model.canRetry, "重发在飞:入口先关")
+        await waitUntilAnswered(model)
+
+        XCTAssertEqual(answerer.callCount, 2, "重发恰好一次")
+        XCTAssertEqual(answerer.recordedQuestions.last, "第一问？")
+        XCTAssertEqual(answerer.recordedHistories.last, [], "重发的上文仍与当初相同")
+        XCTAssertEqual(model.messages.count, 3, "开场 + 问 + 一条失败气泡(不叠加)")
+        XCTAssertEqual(model.messages.filter(\.isFailure).count, 1)
+        XCTAssertTrue(model.canRetry, "仍可再点重试")
+        XCTAssertNotNil(GenerationRetryScheduler.shared.nextRetryAt(.askAnswer), "503 登记 65 分钟兜底")
     }
 
     // MARK: - 503/429 长周期自动重试(2026-11-26 Ask 接入)
@@ -328,7 +585,7 @@ final class DailyAskTests: XCTestCase {
         )
         XCTAssertEqual(
             answerer.recordedHistories.last, [],
-            "重发复用原 history——不把失败回合(问题+失败气泡)重复注入对话上下文"
+            "重发复用原 history——不把流里那条失败的问题重复注入对话上下文(失败气泡本就不进上文)"
         )
         XCTAssertFalse(model.isAnswering, "重发后 isAnswering 复位(defer 路径)")
         XCTAssertNil(
@@ -884,7 +1141,7 @@ final class DailyAskTests: XCTestCase {
     }
 
     @MainActor
-    func test多会话_既有线追问与失败气泡_同口径落盘() async throws {
+    func test多会话_既有线追问与402_同口径落盘_失败气泡不入库() async throws {
         let container = try makeAskContainer()
         let context = container.mainContext
         let today = AskDayKey.of(Date())
@@ -911,7 +1168,7 @@ final class DailyAskTests: XCTestCase {
         await waitUntilAnswered(reopened)
         XCTAssertEqual(record.turns.map(\.role), ["ai", "user", "ai", "user", "ai"], "既有线只追加，顺序不乱")
 
-        // 失败气泡入库:重开回看可见当时那条失败线
+        // 通用失败气泡不入库(TASK-43):流里可见,记录里只留那条没有回答的问题
         let failing = DailyAskModel.make(
             response: makeResponse(),
             interpretState: .fetching,
@@ -921,7 +1178,9 @@ final class DailyAskTests: XCTestCase {
         )
         failing.sendOffer("第三问？")
         await waitUntilAnswered(failing)
-        XCTAssertEqual(record.turns.last?.text, L10n.DailyFortune.askReplyFailed, "失败气泡随行入库")
+        XCTAssertEqual(failing.messages.last?.isFailure, true, "流里有可见的失败气泡")
+        XCTAssertEqual(record.turns.map(\.role), ["ai", "user", "ai", "user", "ai", "user"], "失败文案不入库")
+        XCTAssertEqual(record.turns.last?.text, "第三问？", "记录里只留问题")
 
         // 402:用户问入库、无 AI 尾(与消息流同口径——卡片才是回应)
         let exhausted = DailyAskModel.make(
@@ -936,7 +1195,7 @@ final class DailyAskTests: XCTestCase {
         )
         exhausted.sendOffer("第四问？")
         await waitUntilAnswered(exhausted)
-        XCTAssertEqual(record.turns.last?.role, "user", "402 无 AI 气泡入库")
+        XCTAssertEqual(record.turns.last?.text, "第四问？", "402 无 AI 气泡入库(末条仍是用户问)")
     }
 
     @MainActor
