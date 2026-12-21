@@ -38,15 +38,17 @@ ZODIAC_NAME: dict[str, str] = {
     "申": "Monkey", "酉": "Rooster", "戌": "Dog", "亥": "Pig",
 }
 
-
 def year_pillar_ganzhi(year: int) -> str:
     """某公历年的流年干支(按立春切换,与 current.py 流年口径一致)。
 
     2026-10-20 从 compatibility._build_year_pillar_for_future 泛化改名而来
-    (生肖屏节点句引擎需要过去年份):Solar(year, 2, 4, 12, 0, 0) 落在该年
-    立春日正午,getYearInGanZhiByLiChun() 即该年干支;跨年稳定性 spike 已验证。
+    (生肖屏节点句引擎需要过去年份)。锚点取该年 6 月 1 日正午:立春恒在 2 月 3–5 日,
+    6 月 1 日必已过本年立春、未到次年立春,getYearInGanZhiByLiChun() 即该年干支。
+    2026-12-21 TASK-46.1 修正:此前锚在 2 月 4 日正午,立春落在 2 月 5 日的年份
+    (1924–1980 共 20 年,如 1924-02-05 09:49)正午仍在立春之前,取到上一年干支
+    (1924 返回 癸亥,实为 甲子);导出 1924–2043 生肖年份表时暴露。
     """
-    solar = Solar.fromYmdHms(year, 2, 4, 12, 0, 0)
+    solar = Solar.fromYmdHms(year, 6, 1, 12, 0, 0)
     return solar.getLunar().getYearInGanZhiByLiChun()
 
 

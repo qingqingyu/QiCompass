@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from lunar_python import Solar
 
 from app.engine.bazi_engine import BaziEngine
 from app.engine.pillars import year_pillar_ganzhi
@@ -173,10 +174,42 @@ def test_half_day_pillar_raises():
 
 @pytest.mark.parametrize("year,gz", [
     (1990, "庚午"), (2016, "丙申"), (2024, "甲辰"), (2025, "乙巳"),
+    # 立春落在 2 月 5 日的年份(2026-12-21 TASK-46.1):旧锚点 2 月 4 日正午还在立春之前,
+    # 这些年份此前取成上一年干支(1924 返回 癸亥)
+    (1924, "甲子"), (1948, "戊子"), (1960, "庚子"), (1976, "丙辰"), (1980, "庚申"),
 ])
 def test_year_pillar_ganzhi_known_values(year: int, gz: str):
     """立春口径流年干支已知值(选点判定的地基,锁死口径漂移)。"""
     assert year_pillar_ganzhi(year) == gz
+
+
+def _lichun_solar(year: int) -> Solar:
+    """该公历年的立春时刻(lunar_python 节气表;与 export_site_programmatic.py 同一取法)。"""
+    table = Solar.fromYmdHms(year, 2, 4, 12, 0, 0).getLunar().getJieQiTable()
+    lichun = table["立春"]
+    assert lichun.getYear() == year, f"{year} 年节气表里的立春落在 {lichun.toYmdHms()}"
+    return lichun
+
+
+def _shift(solar: Solar, delta: timedelta) -> Solar:
+    """北京时间墙钟加减(lunar_python 的 Solar 只到 nextHour,没有分钟级 next)。"""
+    t = datetime(solar.getYear(), solar.getMonth(), solar.getDay(),
+                 solar.getHour(), solar.getMinute(), solar.getSecond()) + delta
+    return Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, t.second)
+
+
+def test_year_pillar_ganzhi_switches_exactly_at_lichun_across_export_window():
+    """1924–2043(官网生肖年份表导出窗)每年:年柱 = 立春时刻的干支,立春前一分钟仍是上一年。
+
+    按定义对账(立春 instant 走 getYearInGanZhiExact,与 EightChar.getYear() 同源),
+    锚点怎么选都不许偏——旧实现「2 月 4 日正午」在本窗内 20 个年份偏了一年。
+    """
+    for year in range(1924, 2044):
+        lichun = _lichun_solar(year)
+        at = lichun
+        before = _shift(lichun, timedelta(minutes=-1))
+        assert at.getLunar().getYearInGanZhiExact() == year_pillar_ganzhi(year), year
+        assert before.getLunar().getYearInGanZhiExact() == year_pillar_ganzhi(year - 1), year
 
 
 # ===== 全链路接线(BaziEngine → BaziCalculateResponse) =====
