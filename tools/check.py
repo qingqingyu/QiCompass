@@ -706,6 +706,7 @@ CHECKS: tuple[Check, ...] = (
         "backend/app/context_assembler.py", "backend/app/api/interpret/**",
         "backend/app/api/bazi.py", "backend/app/api/compatibility.py", "backend/app/api/daily_fortune.py",
         "backend/app/api/daily_ask.py",  # 问事窗同走 birth 重算组装
+        "backend/app/api/public_chart.py",  # 官网公开排盘同走 compute_chart(TASK-45.1)
         "backend/app/module_registry.py",  # 模块族归属(family)从注册表派生
         "backend/app/models/interpret.py",  # birth_shape_check
         "backend/tests/fixtures/prompt_snapshots/**",  # 合盘 / 每日 prompt 字节锚(D6)
@@ -758,6 +759,9 @@ CHECKS: tuple[Check, ...] = (
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/scripts/gen-llms.mjs", "site/src/lib/sections.mjs",  # llms.txt / llms-full.txt 构建时生成(TASK-39.4)
+        # 两个生成脚本共用的 slug ↔ 天干表(daymaster.mjs stemSlugRanks)与 llms 条目顺序规则
+        # (section-order.mjs,TASK-42.2):改了不跑 test_s06 = 排序 / 认不出 slug 的报错没人验
+        "site/src/lib/daymaster.mjs", "site/src/lib/section-order.mjs",
         "site/public/robots.txt", "site/src/data/site.ts",
         # 官网 SEO 守护栏:动了上述任一须 test_s06.py 全绿;只改 test_s06.py 自己
         # 也要跑它(此前只被 site-build 兜底,而 site-build 并不跑它;TASK-38 总 review)

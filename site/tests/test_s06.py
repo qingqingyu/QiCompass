@@ -22,7 +22,9 @@
      非规范(http://)网址、llms-full.txt 锚点不存在 → FAIL;gen-llms 在 dist 副本上连跑两次,
      与真实 dist 的两个文件逐字节相同(确定性);产物里问答缺锚点 / 文章页缺 In short /
      未登记的命名实体 / 非法数值实体 / 缺 canonical / 页面缺 <title> / 未登记的分区 / 撞原型链的
-     语言段 → gen-llms 非零退出并点名页面;一个分区都没有可收录页时简介那句不残缺、构建照常通过
+     语言段 → gen-llms 非零退出并点名页面;一个分区都没有可收录页时简介那句不残缺、构建照常通过;
+     条目顺序(TASK-42.2):日主甲→癸、十神按 terms.json 条目顺序、配对按两个天干,llms.txt 与
+     llms-full.txt 同一套,总览页 / 站务页仍按网址;三个分区里认不出的 slug → gen-llms 非零退出并点名页面
 
 源文件变更(terms.json / site.ts)均 finally 原文回写;dist 变更全部在临时
 副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d)
@@ -583,6 +585,80 @@ def main() -> int:
                r.returncode == 0 and "plus a plain-language knowledge library. No predictions" in intro
                and "library of " not in intro,
                f"rc={r.returncode}")
+
+        # 8m 三个术语分区里认不出的 slug → gen-llms 非零退出并点名页面(TASK-42.2:不静默排到末尾)。
+        #    期望值不在这里算——夹具页的 slug 对不上 terms.json 就是「认不出」
+        for label, rel, canonical in (
+            ("日主", "en/day-master/zz-fake.html", "https://knowfate.app/en/day-master/zz-fake"),
+            ("十神", "en/ten-gods/zz-fake.html", "https://knowfate.app/en/ten-gods/zz-fake"),
+            ("合盘配对", "en/compatibility/jia-wood-and-zz-fake.html",
+             "https://knowfate.app/en/compatibility/jia-wood-and-zz-fake"),
+        ):
+            d = copy_dist(tmp / f"order-{rel.split('/')[1]}")
+            p = d / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            write(p, f'<html><head><title>Fixture | KnowFate</title>'
+                     f'<link rel="canonical" href="{canonical}">'
+                     f'<meta name="description" content="fixture"></head><body></body></html>')
+            r = run(["node", str(GEN_LLMS), "--dist", str(d)], cwd=SITE)
+            record(f"gen_llms_unknown_slug_in_{rel.split('/')[1]}_throws",
+                   r.returncode != 0 and "认不出" in r.stderr and rel in r.stderr,
+                   f"{label} rc={r.returncode} stderr={r.stderr.strip()[-160:]}")
+
+    # 8l 条目顺序(TASK-42.2,真实 dist):期望值按 terms.json + STEM_ORDER 在这里另算一遍(Python 侧
+    #    的独立实现,不 import 生成器)——日主甲→癸、十神按 tenGods 条目顺序(别名同路径只算一个)、
+    #    合盘配对按「第一个天干、第二个天干」;llms.txt 各语言小节与 llms-full.txt 整表同一套;
+    #    总览页 / 站务页仍是网址顺序。分区下线(整表里没有它的页)时跳过该分区的断言;有页而
+    #    llms.txt 小节标题对不上(SECTIONS 改名、这里没同步)→ FAIL 点名,不许因找不到小节静默跳过
+    stem_slug = [terms["groups"]["heavenlyStems"][st]["path"].split("/")[-1] for st in stems]
+    god_slug: list[str] = []
+    for t in terms["groups"]["tenGods"].values():
+        g = t["path"].split("/")[-1]
+        if g not in god_slug:
+            god_slug.append(g)
+    # 55 个正序配对(a ≤ b,含 10 个自配对),反序网址是 301 规则、没有页面
+    pair_slug = [f"{a}-and-{b}" for i, a in enumerate(stem_slug) for b in stem_slug[i:]]
+    llms = read(DIST / "llms.txt")
+    full = read(DIST / "llms-full.txt")
+    # 42.3:Method 一句不提未上线的术语表(措辞经用户过目,改句同步这里;全站没有 glossary 分区的页,
+    # 两个文件里都不该出现这个词)
+    record("llms_method_line_no_unlaunched_glossary",
+           "shared with the app and every page on this site." in llms
+           and "glossary" not in llms.lower() and "glossary" not in full.lower())
+
+    def llms_block(text: str, heading: str) -> list[str] | None:
+        """llms.txt 里 heading 那一行之后、下一个 H2 / H3 之前的条目网址(路径形态);小节不在 = None。"""
+        m = re.search(re.escape(heading) + r"\n(.*?)(?=\n#{2,3} )", text, re.S)
+        return None if m is None else re.findall(r"\]\(https://knowfate\.app(/[^)#]+)\)", m.group(1))
+
+    def full_urls(prefix: str) -> list[str]:
+        """llms-full.txt 里某分区页面自己的网址行(不带锚点的那些),按出现顺序。"""
+        found = re.findall(r"^URL: (https://knowfate\.app" + re.escape(prefix) + r"[^#\s]*)$", full, re.M)
+        return [u[len("https://knowfate.app"):] for u in found]
+
+    for lang, heads in (("en", ("## Day Masters", "## Ten Gods", "## Compatibility Pairs")),
+                        ("zh-hant", ("### 日主", "### 十神", "### 合盤配對"))):
+        for section, slug_list, head in (("day-master", stem_slug, heads[0]), ("ten-gods", god_slug, heads[1]),
+                                         ("compatibility", pair_slug, heads[2])):
+            want_all = [f"/{lang}/{section}/{g}" for g in slug_list]
+            got_full = full_urls(f"/{lang}/{section}/")
+            if got_full:  # 整表里有这个分区的页 = 分区有可收录页 → 两处都要有、同一套顺序
+                got = llms_block(llms, head)
+                # 期望 = 领域顺序里仍在 dist 的那几页:本用例只管顺序,单页暂时下线(改稿)不该在这里
+                # 误报;「llms 是否列全」是 checker 规则 16(用例 8a–8d)的职责
+                present = set(got_full)
+                want = [p for p in want_all if p in present]
+                record(f"llms_txt_order_{lang}_{section}",
+                       got is not None and got == want,
+                       f"llms.txt 找不到小节「{head}」(SECTIONS 改名后同步这里?)" if got is None
+                       else f"{len(got)} 条;期望前 3 {want[:3]} 实际前 3 {got[:3]}")
+                record(f"llms_full_order_{lang}_{section}", got_full == want,
+                       f"{len(got_full)} 条;期望前 3 {want[:3]} 实际前 3 {got_full[:3]}")
+    for lang, heads in (("en", ("## Overviews", "## Site pages")), ("zh-hant", ("### 總覽", "### 站務頁"))):
+        for head in heads:
+            got = llms_block(llms, head)
+            record(f"llms_txt_url_order_{lang}_{head.strip('# ')}",
+                   got is not None and got == sorted(got), f"{got}")
 
     # 5 OG 枚举双源漂移(site.ts 塞假类型 → checker 报漂移;真实 dist,源级检查)
     ts = SITE / "src" / "data" / "site.ts"

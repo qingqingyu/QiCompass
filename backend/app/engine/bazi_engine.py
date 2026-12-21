@@ -102,7 +102,8 @@ class BaziEngine:
                   birth_timezone: str,
                   dst_flags: frozenset[str] = frozenset(),
                   hour_known: bool = True,
-                  late_night: bool | None = None) -> dict[str, Any]:
+                  late_night: bool | None = None,
+                  audit_log: bool = True) -> dict[str, Any]:
         """主流程。返回结构化 dict(API 层转 BaziCalculateResponse)。
 
         Args:
@@ -131,6 +132,10 @@ class BaziEngine:
                    23:00 换日点(见 true_solar_time.day_pillar_ambiguous
                    场景表:西偏答「是」确定、东偏答「否」歧义)。
                    True 路径(hour_known=true)本参数被忽略且零改动
+            audit_log: 是否记带 content_hash 的审计日志(bazi.xiji / bazi.shensha /
+                   bazi.pillar_ambiguity / bazi.day_pillar_unknown)。默认 True。
+                   官网公开排盘端点传 False(TASK-45.1):content_hash 是出生信息的
+                   无密钥 sha256,官网对访客承诺不写日志。只影响日志,不影响返回值
 
         Raises:
             BaziCalculationFailedError: lunar_python 内部异常(不吞,向上抛)
@@ -237,7 +242,8 @@ class BaziEngine:
             )
 
             # 歧义审计留痕(S02):任一柱命中 → 记录终态与来源参数
-            if pillar_ambiguity is not None and (
+            # (audit_log=False 的调用方——官网公开排盘——不记:见 calculate 的参数说明)
+            if audit_log and pillar_ambiguity is not None and (
                 pillar_ambiguity.year or pillar_ambiguity.month
                 or pillar_ambiguity.day
             ):
@@ -253,19 +259,20 @@ class BaziEngine:
             xiji_start = time.perf_counter()
             xiji = compute_xiji(pillars, element_balance)
             xiji_elapsed_ms = (time.perf_counter() - xiji_start) * 1000
-            # day_element 仅用于日志;build_pillars 已校验 gan ∈ GAN_ELEMENT,
-            # compute_xiji 内部 _element_of_gan 也会再次校验,这里不重复抛错
-            day_gan = pillars.day.gan if pillars.day is not None else None
-            day_element = GAN_ELEMENT.get(day_gan) if day_gan else None
-            month_zhi = pillars.month.zhi if pillars.month is not None else None
-            logger.info(
-                "bazi.xiji content_hash=%s day_gan=%s day_element=%s month_zhi=%s "
-                "strength=%s score=%.2f tiaoshou=%s pattern=%s elapsed_ms=%.2f",
-                content_hash, day_gan, day_element, month_zhi,
-                xiji.day_master_strength, xiji.score, xiji.tiaoshou_applied,
-                xiji.pattern_hint, xiji_elapsed_ms,
-            )
-            if day_pillar_unknown:
+            if audit_log:
+                # day_element 仅用于日志;build_pillars 已校验 gan ∈ GAN_ELEMENT,
+                # compute_xiji 内部 _element_of_gan 也会再次校验,这里不重复抛错
+                day_gan = pillars.day.gan if pillars.day is not None else None
+                day_element = GAN_ELEMENT.get(day_gan) if day_gan else None
+                month_zhi = pillars.month.zhi if pillars.month is not None else None
+                logger.info(
+                    "bazi.xiji content_hash=%s day_gan=%s day_element=%s month_zhi=%s "
+                    "strength=%s score=%.2f tiaoshou=%s pattern=%s elapsed_ms=%.2f",
+                    content_hash, day_gan, day_element, month_zhi,
+                    xiji.day_master_strength, xiji.score, xiji.tiaoshou_applied,
+                    xiji.pattern_hint, xiji_elapsed_ms,
+                )
+            if day_pillar_unknown and audit_log:
                 # 审计留痕:日柱为何置 null(D3 区间测试命中,判据单一事实源
                 # true_solar_time.day_pillar_ambiguous;命中输入与终态见
                 # bazi.pillar_ambiguity 日志)。真太阳时候选区间用绝对分钟,
@@ -287,10 +294,11 @@ class BaziEngine:
             shensha_start = time.perf_counter()
             shensha_items = compute_shensha(pillars, gender)
             shensha_elapsed_ms = (time.perf_counter() - shensha_start) * 1000
-            logger.info(
-                "bazi.shensha content_hash=%s hit_count=%d elapsed_ms=%.2f",
-                content_hash, len(shensha_items), shensha_elapsed_ms,
-            )
+            if audit_log:
+                logger.info(
+                    "bazi.shensha content_hash=%s hit_count=%d elapsed_ms=%.2f",
+                    content_hash, len(shensha_items), shensha_elapsed_ms,
+                )
 
             # 4. 大运(跳 index=0)。时辰未知时干支序列照给(依赖表:不依赖时柱;
             #    起运年龄按区间中点占位换算,弱依赖误差 ±2-3 个月,v1 接受不加
