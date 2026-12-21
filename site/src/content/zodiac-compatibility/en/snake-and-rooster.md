@@ -17,7 +17,7 @@ faq:
     a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Snake is warm to a few and formal with the many; a Rooster is exacting with itself and expects the same from others — those are the parts of the pair a full reading would weigh."
     id: snake-compatible-rooster
   - q: "What is the three harmony (三合) between a Snake and a Rooster?"
-    a: "The two branches belong to the same three harmony group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
+    a: "The two branches belong to the same three harmony (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-snake-rooster
   - q: "Snake is Fire and Rooster is Metal — does one outweigh the other?"
     a: "On the branch level, Snake's Fire calms Rooster's Metal a little. That is a tendency, not a ranking: a chart with plenty of Metal barely notices, and a chart short of it notices a great deal. A Snake keeps its own counsel and speaks in careful sentences, and a Rooster notices the detail everyone else walked past — the crooked frame, the wrong number — no element ranking captures either of those."
@@ -28,7 +28,7 @@ faq:
 
 A Snake and a Rooster both notice everything, and both are exact. The Rooster announces what it sees; the Snake says what it means.
 
-[Snake](/en/zodiac/snake "future") is the branch 巳 (Si), yin [Fire](/en/five-elements/fire "future"); [Rooster](/en/zodiac/rooster "future") is 酉 (You), yin [Metal](/en/five-elements/metal "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
+[Snake](/en/zodiac/snake "future") is the branch 巳 (Si), yin [Fire](/en/five-elements/fire "future"); [Rooster](/en/zodiac/rooster "future") is 酉 (You), yin [Metal](/en/five-elements/metal "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
 On the element level, Snake's Fire softens Rooster's Metal — heat softening what was hard.
 

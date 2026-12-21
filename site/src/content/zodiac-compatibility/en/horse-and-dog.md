@@ -17,7 +17,7 @@ faq:
     a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Horse warms to a new idea fast and cools to an old routine just as fast; a Dog holds a grudge against unfairness longer than against people — those are the parts of the pair a full reading would weigh."
     id: horse-compatible-dog
   - q: "What is the three harmony (三合) between a Horse and a Dog?"
-    a: "The two branches belong to the same three harmony group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
+    a: "The two branches belong to the same three harmony (三合) group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-horse-dog
   - q: "Horse is Fire and Dog is Earth — does one outweigh the other?"
     a: "On the branch level, Horse's Fire feeds Dog's Earth. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Horse is happiest with company and open space, and a Dog watches the door and knows who belongs — no element ranking captures either of those."
@@ -28,7 +28,7 @@ faq:
 
 A Horse and a Dog: the Horse runs the field and the Dog watches the gate. One brings the day's news; the other makes sure there is a home to bring it to.
 
-[Horse](/en/zodiac/horse "future") is the branch 午 (Wu), yang [Fire](/en/five-elements/fire "future"); [Dog](/en/zodiac/dog "future") is 戌 (Xu), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
+[Horse](/en/zodiac/horse "future") is the branch 午 (Wu), yang [Fire](/en/five-elements/fire "future"); [Dog](/en/zodiac/dog "future") is 戌 (Xu), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
 On the element level, Horse's Fire turns into Dog's Earth — what burns leaving soil behind.
 

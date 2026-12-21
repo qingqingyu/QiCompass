@@ -17,7 +17,7 @@ faq:
     a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Ox works to a steady rhythm and trusts what has already been tried; a Snake is warm to a few and formal with the many — those are the parts of the pair a full reading would weigh."
     id: ox-compatible-snake
   - q: "What is the three harmony (三合) between a Ox and a Snake?"
-    a: "The two branches belong to the same three harmony group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
+    a: "The two branches belong to the same three harmony (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-ox-snake
   - q: "Ox is Earth and Snake is Fire — does one outweigh the other?"
     a: "On the branch level, Snake's Earth feeds Ox's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Ox carries more than most people notice, and carries it for a long time, and a Snake keeps its own counsel and speaks in careful sentences — no element ranking captures either of those."
@@ -28,7 +28,7 @@ faq:
 
 An Ox and a Snake are two slow-burning convictions. The Ox does not move and the Snake does not need to; between them the plan just gets quieter and more certain.
 
-[Ox](/en/zodiac/ox "future") is the branch 丑 (Chou), yin [Earth](/en/five-elements/earth "future"); [Snake](/en/zodiac/snake "future") is 巳 (Si), yin [Fire](/en/five-elements/fire "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
+[Ox](/en/zodiac/ox "future") is the branch 丑 (Chou), yin [Earth](/en/five-elements/earth "future"); [Snake](/en/zodiac/snake "future") is 巳 (Si), yin [Fire](/en/five-elements/fire "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Si–You–Chou), three branches that share one element (Metal) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
 On the element level, Snake's Fire turns into Ox's Earth — what burns leaving soil behind.
 

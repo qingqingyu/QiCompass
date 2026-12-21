@@ -17,7 +17,7 @@ faq:
     a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Dragon is proud but not petty, and would rather lift people than push them down — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-dragon
   - q: "What is the three harmony (三合) between a Rat and a Dragon?"
-    a: "The two branches belong to the same three harmony group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
+    a: "The two branches belong to the same three harmony (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-rat-dragon
   - q: "Rat is Water and Dragon is Earth — does one outweigh the other?"
     a: "On the branch level, Dragon's Water calms Rat's Earth a little. That is a tendency, not a ranking: a chart with plenty of Earth barely notices, and a chart short of it notices a great deal. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Dragon likes to be seen doing something that matters — no element ranking captures either of those."
@@ -28,7 +28,7 @@ faq:
 
 A Rat and a Dragon: the Dragon thinks in weather and the Rat in floor plans. Together the big plan acquires a door that somebody can actually use.
 
-[Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Dragon](/en/zodiac/dragon "future") is 辰 (Chen), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
+[Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Dragon](/en/zodiac/dragon "future") is 辰 (Chen), yang [Earth](/en/five-elements/earth "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
 On the element level, Dragon's Earth channels Rat's Water — an embankment that holds the water back or turns it aside.
 

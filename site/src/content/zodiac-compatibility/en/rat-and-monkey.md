@@ -17,7 +17,7 @@ faq:
     a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Rat prefers the quiet corner of the room, listening, to the centre of it; a Monkey is loyal once it has chosen, but it does the choosing — those are the parts of the pair a full reading would weigh."
     id: rat-compatible-monkey
   - q: "What is the three harmony (三合) between a Rat and a Monkey?"
-    a: "The two branches belong to the same three harmony group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
+    a: "The two branches belong to the same three harmony (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-rat-monkey
   - q: "Rat is Water and Monkey is Metal — does one outweigh the other?"
     a: "On the branch level, Monkey's Water feeds Rat's Metal. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Rat keeps a private stash — money, plans, a way out — and does not show all of it, and a Monkey is bored by routine and lively around a puzzle — no element ranking captures either of those."
@@ -28,7 +28,7 @@ faq:
 
 A Rat and a Monkey are the two quickest hands in the room: the Rat finds the gap, the Monkey tries three ways through it at once, and neither of them is ever bored.
 
-[Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Monkey](/en/zodiac/monkey "future") is 申 (Shen), yang [Metal](/en/five-elements/metal "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
+[Rat](/en/zodiac/rat "future") is the branch 子 (Zi), yang [Water](/en/five-elements/water "future"); [Monkey](/en/zodiac/monkey "future") is 申 (Shen), yang [Metal](/en/five-elements/metal "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Shen–Zi–Chen), three branches that share one element (Water) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
 On the element level, Monkey's Metal gathers Rat's Water — a cold surface gathering what was in the air.
 

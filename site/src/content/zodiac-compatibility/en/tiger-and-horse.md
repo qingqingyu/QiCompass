@@ -17,7 +17,7 @@ faq:
     a: "The tables put these two down as natural friends: two branches of the same three harmony group, a team rather than a mirror image. A Tiger goes quiet just before making a move; a Horse warms to a new idea fast and cools to an old routine just as fast — those are the parts of the pair a full reading would weigh."
     id: tiger-compatible-horse
   - q: "What is the three harmony (三合) between a Tiger and a Horse?"
-    a: "The two branches belong to the same three harmony group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
+    a: "The two branches belong to the same three harmony (三合) group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's natural friends list. A three harmony is a working friendship: each brings a different piece of the same project."
     id: three-harmony-tiger-horse
   - q: "Tiger is Wood and Horse is Fire — does one outweigh the other?"
     a: "On the branch level, Tiger's Wood feeds Horse's Fire. That is a tendency, not a ranking: how much it matters depends on how much of each element is in each chart and on what each chart actually needs. A Tiger needs room to roam and a hill worth climbing, and a Horse is happiest with company and open space — no element ranking captures either of those."
@@ -28,7 +28,7 @@ faq:
 
 A Tiger and a Horse are two engines with no brakes between them. One goes at the hill and the other covers the plain, and both are back by dark with a story.
 
-[Tiger](/en/zodiac/tiger "future") is the branch 寅 (Yin), yang [Wood](/en/five-elements/wood "future"); [Horse](/en/zodiac/horse "future") is 午 (Wu), yang [Fire](/en/five-elements/fire "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
+[Tiger](/en/zodiac/tiger "future") is the branch 寅 (Yin), yang [Wood](/en/five-elements/wood "future"); [Horse](/en/zodiac/horse "future") is 午 (Wu), yang [Fire](/en/five-elements/fire "future"). Here is what the classical tables record: The two branches belong to the same **three harmony** (三合) group (Yin–Wu–Xu), three branches that share one element (Fire) and read as a team. Any two of the three count; this is the other half of the app's **natural friends** list.
 
 On the element level, Tiger's Wood feeds Horse's Fire — wood on a fire, giving the flame something to burn.
 
