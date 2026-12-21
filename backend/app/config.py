@@ -3,6 +3,7 @@
 import os
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from .module_registry import MODULES
 
@@ -494,9 +495,65 @@ def _positive_int_env(name: str, default: int) -> int:
     return value
 
 
+def _int_env_at_least(name: str, default: int, *, minimum: int) -> int:
+    """正整数配置 + 下限校验:低于 `minimum` 同样启动即失败(不静默抬到下限)。"""
+    value = _positive_int_env(name, default)
+    if value < minimum:
+        raise ValueError(f"{name} 必须 ≥ {minimum}(收到 {value};缺省 {default})")
+    return value
+
+
+def _origin_list_env(name: str, *, default: tuple[str, ...]) -> tuple[str, ...]:
+    """逗号分隔的 Origin 列表(CORS 白名单);缺省用默认值,任一项不是合法 Origin 就抛错。
+
+    协议与主机统一小写:两者大小写不敏感(RFC 3986 §3.1 / §6.2.2),浏览器序列化
+    Origin 头时一律小写——配置写成大写而中间件按字符串精确匹配,会静默永不命中。
+    """
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    origins: list[str] = []
+    for item in raw.split(","):
+        origin = item.strip()
+        if not origin:
+            continue
+        parts = urlsplit(origin)
+        if (parts.scheme not in ("http", "https") or not parts.netloc
+                or "@" in parts.netloc or parts.path or parts.query or parts.fragment):
+            raise ValueError(
+                f"{name} 的每一项必须是 Origin(协议://主机[:端口],不带路径 / 尾斜杠 / "
+                f"查询串),收到 {origin!r};缺省 {','.join(default)}")
+        origins.append(f"{parts.scheme.lower()}://{parts.netloc.lower()}")
+    if not origins:
+        raise ValueError(f"{name} 配置了但没有任何有效项(缺省 {','.join(default)})")
+    return tuple(origins)
+
+
 RATE_LIMIT_USER_BURST = _positive_int_env("RATE_LIMIT_USER_BURST", 30)
 RATE_LIMIT_USER_PER_MIN = _positive_int_env("RATE_LIMIT_USER_PER_MIN", 60)
 RATE_LIMIT_IP_BURST = _positive_int_env("RATE_LIMIT_IP_BURST", 60)
 # 匿名 IP 桶比用户桶宽:国内移动网络大量用户共用一个出口 IP
 RATE_LIMIT_IP_PER_MIN = _positive_int_env("RATE_LIMIT_IP_PER_MIN", 120)
 RATE_LIMIT_MAX_KEYS = _positive_int_env("RATE_LIMIT_MAX_KEYS", 50000)
+
+
+# ---------- 官网公开排盘端点 POST /api/public/chart(TASK-45.1,S09)----------
+# 官网 knowfate.app 的免费排盘器调这条端点(不登录、不签 token、不调 LLM、不落库)。
+# 限流走**独立桶**:官网流量不挤占 App 排盘的匿名 IP 桶,App 也不会被官网的爬虫拖慢。
+# 官网访客没有登录态,所以只按 IP 计,没有用户桶维度(带了 JWT 也照样按 IP 计)。
+# 默认 30 / 30 沿用 S09 规格的「30 次 / 分钟」:访客一次访问通常排 1–5 次盘,
+# 共享出口 IP(公司 / 学校 / 咖啡馆)下几个人同时用也够;每个 worker 各自计数。
+
+# 容量下限 10:与上面两个桶同口径(任务书 45.1 第 4 条)。公开桶不参与改绑的
+# 按项数扣,所以不走 main.py 的 check_cost_fits(那条的报错文案讲的是改绑),在这里直接校验。
+RATE_LIMIT_PUBLIC_BURST_MIN = 10
+RATE_LIMIT_PUBLIC_BURST = _int_env_at_least(
+    "RATE_LIMIT_PUBLIC_BURST", 30, minimum=RATE_LIMIT_PUBLIC_BURST_MIN)
+RATE_LIMIT_PUBLIC_PER_MIN = _positive_int_env("RATE_LIMIT_PUBLIC_PER_MIN", 30)
+
+# 允许跨域调用公开端点的来源(浏览器请求头 Origin 的精确匹配,逗号分隔)。默认只有生产
+# 官网;本地开发(Astro dev server)在 .env 里加 http://localhost:4321。
+# 每项必须是「协议://主机[:端口]」:带路径 / 尾斜杠 / 查询串的值浏览器永远不会以这种形态
+# 发 Origin,配了等于静默永不匹配——启动期直接报错,不静默降级成「跨域全挂」。
+PUBLIC_CORS_ALLOWED_ORIGINS: tuple[str, ...] = _origin_list_env(
+    "PUBLIC_CORS_ALLOWED_ORIGINS", default=("https://knowfate.app",))

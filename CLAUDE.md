@@ -128,12 +128,12 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 
 ### 应用内限流守护栏(2026-12-13,TASK-32.6,D4)
 
-- 限流是路由依赖:依赖在 `backend/app/api/rate_limit.py`(`rate_limit_strict` / `rate_limit_lenient`),桶在 `backend/app/core/rate_limit.py`,只用标准库;超限 429 `RATE_LIMITED` 带 `Retry-After`
-- **强制**:动了 `backend/app/api/rate_limit.py`、`backend/app/core/rate_limit.py`、`backend/app/core/client_ip.py`,或给任何路由挂 / 摘限流,必须 `python3 tools/check.py` 的 backend-tests 命中项 PASS,并核对 `docs/后端部署设计决策.md` §3.1 的挂载清单与 `backend/tests/test_rate_limit.py` 的 `RATE_LIMITED_ROUTES` / `UNTHROTTLED_ROUTES` 三处一致(目前七条:排盘 / 合盘 / 每日宽松,问事 / 解读 / 翻译 / 改绑严格;登录、同步、兑换、webhook、健康检查、图片接口不挂)
+- 限流是路由依赖:依赖在 `backend/app/api/rate_limit.py`(`rate_limit_strict` / `rate_limit_lenient` / `rate_limit_public`),桶在 `backend/app/core/rate_limit.py`,只用标准库;超限 429 `RATE_LIMITED` 带 `Retry-After`
+- **强制**:动了 `backend/app/api/rate_limit.py`、`backend/app/core/rate_limit.py`、`backend/app/core/client_ip.py`,或给任何路由挂 / 摘限流,必须 `python3 tools/check.py` 的 backend-tests 命中项 PASS,并核对 `docs/后端部署设计决策.md` §3.1 的挂载清单与 `backend/tests/test_rate_limit.py` 的 `RATE_LIMITED_ROUTES` / `UNTHROTTLED_ROUTES` 三处一致(目前八条:排盘 / 合盘 / 每日宽松,问事 / 解读 / 翻译 / 改绑严格,官网公开排盘 `POST /api/public/chart` 用独立桶 `rate_limit_public`——按 IP、不鉴权、永不 401,不挤占 App 的额度,TASK-45.1;登录、同步、兑换、webhook、健康检查、图片接口不挂)
 - 依赖怎么选:本就解析 JWT 的路由用 strict(与端点共用同一次 `get_current_user_id`,坏 token 照旧 401);此前不鉴权的路由用 lenient(验不过按匿名 IP 桶计,**不得新增 401**——存量 iOS 带着 token 过期的请求要照常排盘);要按项数扣就包一层依赖再挂(改绑的 `_rebind_rate_limit`),**不得直接挂 `Depends(require_rate_limit)`**——FastAPI 会把 `cost` / `current_user_id` 当 query 参数,客户端可自行挑桶(`test_limiter_is_never_mounted_directly_as_a_dependency` 拦)
 - 键的口径只有一份实现:IP 归一化 `core/client_ip.normalize_client_ip`(额度与限流共用,不各写一份);Bearer 拆法 `auth/dependencies.bearer_token`(可选登录与宽松依赖共用);匿名键是带密钥摘要,日志只记前 12 位
 - 限流不得改变每日额度的计数 / 扣费 / 退款 / peek;`RATE_LIMITED` 与 `QUOTA_EXCEEDED` 是两个错误码,只有前者带 `Retry-After`
-- 五个 `RATE_LIMIT_*` 必须是正整数、两个桶的容量 ≥ 10(改绑按项数扣),否则启动失败;`backend/conftest.py` 把四个阈值设成 1e8,限流自己的测试用注入时钟的小容量实例,teardown 必须还原 `app.state` 上的三个限流器
+- 七个 `RATE_LIMIT_*` 必须是正整数、三个桶的容量都 ≥ 10(App 两个桶是改绑按项数扣;公开桶是任务书 45.1 的同口径下限,在 `config.py` 单独校验),否则启动失败;`backend/conftest.py` 把六个阈值设成 1e8,限流自己的测试用注入时钟的小容量实例,teardown 必须还原 `app.state` 上的三个限流器与日志节流表
 - 已知边界(不修,记在部署文档 §3.1):请求体在限流之前解析,JSON 解析不出的请求到不了限流(422,约 0.6 ms,不排盘)
 
 ### SwiftData
