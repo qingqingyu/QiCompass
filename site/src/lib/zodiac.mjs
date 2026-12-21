@@ -17,10 +17,6 @@ export const EL_CLASS = {
   木: "el-wood", 火: "el-fire", 土: "el-earth", 金: "el-metal", 水: "el-water",
 };
 
-/** 生肖分区路径段:总览页 /{lang}/zodiac,生肖页 /{lang}/zodiac/{animal},年份页
- *  /{lang}/zodiac/year-of-{animal}-{year}(TASK-47 的生肖配对在 /{lang}/zodiac/compatibility/…)。 */
-export const ZODIAC_PATH = "/zodiac";
-
 /** 年份页网址的形态 year-of-the-{animal}-{year}(与 zodiac.json yearPages[].slug 同一规则;
  *  section-order.mjs 排序也认它;捕获组 = 生肖网址段、年份)。 */
 export const YEAR_SLUG_RE = /^year-of-(?:[a-z]+-)*?([a-z]+)-(\d{4})$/;
@@ -69,6 +65,119 @@ function fail(msg) {
   throw new Error(`zodiac.mjs: ${msg}`);
 }
 
+// ---------- 数据形状守卫 ----------
+// zodiac.json 由导出脚本生成、tools/tests 锁过结构,但站点侧仍逐字段校验:页面层直接拿这些
+// 字段渲染,缺了 / 坏了要在构建期点名,不能渲染成「undefined–undefined」、不能让 polarity 的
+// 二元三元式把坏值静默落到「陰」(错误显式传播)。格式与 zodiac.json _meta.conventions 同口径。
+const HOUR_RE = /^\d{2}:\d{2}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_MINUTE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/; // content.config.ts 的 isoMoment 同格式
+const GANZHI_RE = /^[\u4e00-\u9fff]{2}$/; // 端点用 \u 转义(字面区间端点会被 build_site_fonts 当正文用字扫进字体)
+
+function requireText(v, where) {
+  if (typeof v !== "string" || v === "") fail(`${where} 应为非空字符串(实得 ${JSON.stringify(v) ?? String(v)})`);
+  return v;
+}
+function requireMatch(re, v, where, shape) {
+  if (typeof v !== "string" || !re.test(v)) fail(`${where} 应为${shape}(实得 ${JSON.stringify(v) ?? String(v)})`);
+  return v;
+}
+function requireBranchList(v, n, where) {
+  if (!Array.isArray(v) || v.length !== n || v.some((b) => !BRANCH_ORDER.includes(b))) {
+    fail(`${where} 应为 ${n} 个地支的数组(实得 ${JSON.stringify(v) ?? String(v)})`);
+  }
+  return v;
+}
+function requireObject(v, where) {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) fail(`${where} 应为对象(实得 ${JSON.stringify(v) ?? String(v)})`);
+  return v;
+}
+
+/** animals[] 单条:名字 / 五行 / 阴阳 / 藏干 / 月份 / 时辰 / 好朋友 / 需磨合 逐字段。 */
+function checkAnimal(a) {
+  const where = `zodiac.json animals[${a.branch}]`;
+  requireText(a.en, `${where}.en`);
+  requireText(a.zh, `${where}.zh`);
+  requireText(a.zhHant, `${where}.zhHant`);
+  requireText(a.element, `${where}.element`);
+  if (!EL_CLASS[a.elementZh]) fail(`${where}.elementZh=${a.elementZh} 不在五行着色表里`);
+  if (a.polarity !== "yang" && a.polarity !== "yin") {
+    fail(`${where}.polarity 应为 yang / yin(实得 ${JSON.stringify(a.polarity) ?? String(a.polarity)})`);
+  }
+  if (!Array.isArray(a.hideGan) || a.hideGan.length === 0 || a.hideGan.some((s) => typeof s !== "string" || s === "")) {
+    fail(`${where}.hideGan 应为非空字符串数组(实得 ${JSON.stringify(a.hideGan) ?? String(a.hideGan)})`);
+  }
+  if (!Number.isInteger(a.month) || a.month < 1 || a.month > 12) {
+    fail(`${where}.month 应为 1–12 的整数(实得 ${JSON.stringify(a.month) ?? String(a.month)})`);
+  }
+  requireObject(a.hour, `${where}.hour`);
+  requireMatch(HOUR_RE, a.hour.start, `${where}.hour.start`, "HH:MM");
+  requireMatch(HOUR_RE, a.hour.end, `${where}.hour.end`, "HH:MM");
+  requireBranchList(a.friends, 3, `${where}.friends`);
+  if (!BRANCH_ORDER.includes(a.clash)) fail(`${where}.clash 应为地支(实得 ${JSON.stringify(a.clash) ?? String(a.clash)})`);
+}
+
+/** years[] 逐行:公历年连续升序、年柱两字、年支与生肖一致、立春 / 春节格式。 */
+function checkYears(years, bySlug) {
+  years.forEach((y, i) => {
+    requireObject(y, `zodiac.json years[${i}]`);
+    const where = `zodiac.json years[${i}](${y.year})`;
+    if (!Number.isInteger(y.year)) fail(`${where} .year 应为整数`);
+    if (i > 0 && y.year !== years[i - 1].year + 1) fail(`${where} 公历年应连续升序(上一行 ${years[i - 1].year})`);
+    const animal = bySlug.get(y.animal);
+    if (!animal) fail(`${where} .animal=${JSON.stringify(y.animal)} 不是生肖网址段`);
+    requireMatch(GANZHI_RE, y.yearPillar, `${where}.yearPillar`, "两个汉字的干支");
+    if (y.yearPillar[1] !== animal.branch || y.branch !== animal.branch) {
+      fail(`${where} 年支 ${y.yearPillar[1]}(branch=${y.branch})与生肖 ${y.animal} 的地支 ${animal.branch} 不一致`);
+    }
+    requireMatch(ISO_MINUTE_RE, y.lichun, `${where}.lichun`, "YYYY-MM-DDTHH:mm");
+    requireMatch(ISO_MINUTE_RE, y.lichunUtc, `${where}.lichunUtc`, "YYYY-MM-DDTHH:mm");
+    requireMatch(ISO_DATE_RE, y.springFestival, `${where}.springFestival`, "YYYY-MM-DD");
+  });
+}
+
+/**
+ * yearPages[] 单条:网址段 = year-of-{animal}-{year}、起止时刻格式、与 years[] 同源互验
+ * (起点 = 当年立春、止点 = 次年立春、年柱同)、relations 12 条子→亥各一且标签都已登记。
+ * yearByNum = years[] 的 year → 行。 */
+function checkYearPage(p, i, bySlug, byBranch, yearByNum) {
+  requireObject(p, `zodiac.json yearPages[${i}]`);
+  const where = `zodiac.json yearPages[${i}]`;
+  if (!Number.isInteger(p.year)) fail(`${where}.year 应为整数`);
+  const slugMatch = typeof p.slug === "string" ? p.slug.match(YEAR_SLUG_RE) : null;
+  if (!slugMatch) fail(`${where}.slug 网址段异常(应形如 year-of-the-{animal}-{year}):${JSON.stringify(p.slug)}`);
+  const animal = bySlug.get(p.animal);
+  if (!animal) fail(`${where}.animal=${JSON.stringify(p.animal)} 不是生肖网址段`);
+  // 网址段里的生肖与年份须与字段一致(网址段前缀的 the- 等修饰词不参与比对,由导出脚本决定)
+  if (slugMatch[1] !== p.animal || Number(slugMatch[2]) !== p.year) {
+    fail(`${where}.slug=${p.slug} 与 animal=${p.animal} / year=${p.year} 对不上`);
+  }
+  requireMatch(GANZHI_RE, p.yearPillar, `${where}.yearPillar`, "两个汉字的干支");
+  if (p.branch !== animal.branch || p.yearPillar[1] !== animal.branch) {
+    fail(`${where} 年支 ${p.yearPillar[1]}(branch=${p.branch})与生肖 ${p.animal} 的地支 ${animal.branch} 不一致`);
+  }
+  for (const k of ["startsAt", "endsAt", "startsAtUtc", "endsAtUtc"]) {
+    requireMatch(ISO_MINUTE_RE, p[k], `${where}.${k}`, "YYYY-MM-DDTHH:mm");
+  }
+  if (!(p.startsAt < p.endsAt)) fail(`${where} 起止颠倒:${p.startsAt} → ${p.endsAt}`);
+  requireMatch(ISO_DATE_RE, p.springFestival, `${where}.springFestival`, "YYYY-MM-DD");
+  const row = yearByNum.get(p.year);
+  const next = yearByNum.get(p.year + 1);
+  if (!row || !next) fail(`${where} 的 ${p.year} / ${p.year + 1} 不在 years[] 里(起止时刻无从互验)`);
+  if (row.yearPillar !== p.yearPillar || row.lichun !== p.startsAt || next.lichun !== p.endsAt) {
+    fail(`${where} 与 years[] 对不上(年柱 ${row.yearPillar};立春 ${row.lichun} → ${next.lichun})`);
+  }
+  if (!Array.isArray(p.relations) || p.relations.map((r) => r && r.branch).join("") !== BRANCH_ORDER.join("")) {
+    fail(`${where}.relations 应为子→亥 12 条各一(实得 ${JSON.stringify(p.relations && p.relations.map((r) => r && r.branch))})`);
+  }
+  for (const r of p.relations) {
+    if (r.animal !== byBranch.get(r.branch).slug) fail(`${where}.relations[${r.branch}].animal=${JSON.stringify(r.animal)} 与地支对不上`);
+    if (!Array.isArray(r.relations) || r.relations.some((l) => !Object.hasOwn(RELATION_LABELS, l))) {
+      fail(`${where}.relations[${r.branch}] 的关系标签未登记(实得 ${JSON.stringify(r.relations)})`);
+    }
+  }
+}
+
 /**
  * 由 zodiac.json 与 terms.json 的 groups 建一份查表对象(构建进程内调用一次即可;
  * 校验两份数据互相一致,任一处对不上立即抛错)。
@@ -80,15 +189,15 @@ export function createZodiac(zodiacData, groups) {
   if (!Array.isArray(animals) || animals.length !== 12) {
     fail(`zodiac.json animals 应为 12 条(实得 ${Array.isArray(animals) ? animals.length : typeof animals})`);
   }
-  if (animals.map((a) => a.branch).join("") !== BRANCH_ORDER.join("")) {
-    fail(`zodiac.json animals 不是子→亥 12 支各一条:${animals.map((a) => a.branch)}`);
+  if (animals.map((a) => a && a.branch).join("") !== BRANCH_ORDER.join("")) {
+    fail(`zodiac.json animals 不是子→亥 12 支各一条:${JSON.stringify(animals.map((a) => a && a.branch))}`);
   }
   const seenSlugs = new Set();
   for (const a of animals) {
-    if (typeof a.slug !== "string" || !/^[a-z]+$/.test(a.slug)) fail(`地支 ${a.branch} 的网址段异常:${a.slug}`);
+    if (typeof a.slug !== "string" || !/^[a-z]+$/.test(a.slug)) fail(`地支 ${a.branch} 的网址段异常:${JSON.stringify(a.slug)}`);
     if (seenSlugs.has(a.slug)) fail(`生肖网址段重复:${a.slug}`);
     seenSlugs.add(a.slug);
-    if (!EL_CLASS[a.elementZh]) fail(`地支 ${a.branch} 的五行 ${a.elementZh} 不在五行着色表里`);
+    checkAnimal(a);
   }
   // terms.json 的地支链接 ↔ zodiac.json 的生肖网址段:两支导出同一张 backend 表,逐支对不上即抛
   const branchEntries = groups?.earthlyBranches;
@@ -104,10 +213,6 @@ export function createZodiac(zodiacData, groups) {
   const yearPages = zodiacData?.yearPages;
   if (!Array.isArray(years) || years.length === 0) fail("zodiac.json years 缺失或为空");
   if (!Array.isArray(yearPages) || yearPages.length === 0) fail("zodiac.json yearPages 缺失或为空");
-  for (const p of yearPages) {
-    if (typeof p.slug !== "string" || !YEAR_SLUG_RE.test(p.slug)) fail(`yearPages 的网址段异常:${p.slug}`);
-    if (!Array.isArray(p.relations) || p.relations.length !== 12) fail(`yearPages ${p.slug} 的 relations 应为 12 条`);
-  }
 
   /** 12 生肖(子→亥),每条 = zodiac.json animals[] 原样。 */
   const ANIMALS = animals;
@@ -118,6 +223,9 @@ export function createZodiac(zodiacData, groups) {
 
   const bySlug = new Map(ANIMALS.map((a) => [a.slug, a]));
   const byBranch = new Map(ANIMALS.map((a) => [a.branch, a]));
+  checkYears(years, bySlug);
+  const yearByNum = new Map(years.map((y) => [y.year, y]));
+  yearPages.forEach((p, i) => checkYearPage(p, i, bySlug, byBranch, yearByNum));
 
   return {
     ANIMALS,

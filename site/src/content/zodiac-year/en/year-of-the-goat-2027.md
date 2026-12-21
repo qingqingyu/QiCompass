@@ -42,7 +42,7 @@ Spring Festival 2027 is on 6 February, two days after Lichun. The gap is short t
 
 A baby born on 5 February 2027 has the year pillar 丁未 and is a Goat by Lichun; on a site that follows the lunar calendar the same baby is a Horse until 6 February. At the end of the year the gap runs the other way: Chinese New Year 2028 is 26 January, before Lichun on 4 February, so births from 26 January to 4 February 2028 before 15:31 are Monkey by the lunar calendar and Goat by Lichun.
 
-The [Year of the Horse 2026](/en/zodiac/year-of-the-horse-2026) page describes the previous boundary, where the two dates were thirteen days apart. Because the rule depends on a minute, not a day, a birth time is needed whenever the date falls within a day of a solar term.
+The [Year of the Horse 2026](/en/zodiac/year-of-the-horse-2026 "future") page describes the previous boundary, where the two dates were thirteen days apart. Because the rule depends on a minute, not a day, a birth time is needed whenever the date falls within a day of a solar term.
 
 ## 肆|Each animal in the 2027 Goat year
 
@@ -56,4 +56,4 @@ In 2027 the [Horse](/en/zodiac/horse "future") is the Goat's six-harmony partner
 
 For people born in a Goat year, 2027 is their **benming year (本命年)**, the year whose branch matches their own. Chinese custom treats the benming year as a time to be careful and to keep good habits; the red clothing tradition belongs to that custom, not to BaZi.
 
-A shared branch is one fact. The other seven characters of the chart, the month and hour pillars of the year and the luck pillars all take part in how a year reads; this site sells nothing and makes no forecasts. For the complete four pillars, the free {CALC} needs only a birth date and hour.
+A shared branch is one fact. The other seven characters of the chart, the month and hour pillars of the year and the luck pillars all take part in how a year reads; this site sells nothing and makes no forecasts. For the complete four pillars, the free [BaZi calculator](/en/bazi-calculator) needs only a birth date and hour.

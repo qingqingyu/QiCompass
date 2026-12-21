@@ -44,7 +44,7 @@ Most websites change the animal at Chinese New Year, the first day of the lunar 
 
 <!-- zodiac-lichun -->
 
-The table shows three years at a time. In 2026 a child born on 10 February is a Horse by Lichun and a Snake by the lunar calendar; in 2028 a child born on 1 February is a Monkey by the lunar calendar and a Goat by Lichun. This site and the app follow Lichun because the year pillar is a solar construct: the whole BaZi calendar is built from the sun's position, with the month pillar changing at every solar term. The [Year of the Horse 2026](/en/zodiac/year-of-the-horse-2026) and [Year of the Goat 2027](/en/zodiac/year-of-the-goat-2027 "future") pages work through two consecutive boundaries in full.
+The table shows three years at a time. In 2026 a child born on 10 February is a Horse by Lichun and a Snake by the lunar calendar; in 2028 a child born on 1 February is a Monkey by the lunar calendar and a Goat by Lichun. This site and the app follow Lichun because the year pillar is a solar construct: the whole BaZi calendar is built from the sun's position, with the month pillar changing at every solar term. The [Year of the Horse 2026](/en/zodiac/year-of-the-horse-2026 "future") and [Year of the Goat 2027](/en/zodiac/year-of-the-goat-2027 "future") pages work through two consecutive boundaries in full.
 
 ## 肆|The zodiac is one character out of eight
 
@@ -54,6 +54,6 @@ That is why this site describes tendencies and stops there. The animal pages say
 
 ## 伍|Where to go next: animal pages and zodiac pairs
 
-Start with your own animal above: every page lists its element, hidden stems, natural friends, its ten years from 1924 to 2043 with the exact Lichun time, and the Lichun rule worked through with that animal's own years. The [Year of the Horse 2026](/en/zodiac/year-of-the-horse-2026) and [Year of the Goat 2027](/en/zodiac/year-of-the-goat-2027 "future") pages do the same for a single year and all twelve animals at once.
+Start with your own animal above: every page lists its element, hidden stems, natural friends, its ten years from 1924 to 2043 with the exact Lichun time, and the Lichun rule worked through with that animal's own years. The [Year of the Horse 2026](/en/zodiac/year-of-the-horse-2026 "future") and [Year of the Goat 2027](/en/zodiac/year-of-the-goat-2027 "future") pages do the same for a single year and all twelve animals at once.
 
 Zodiac compatibility between two animals has its own section: the [zodiac pairs overview](/en/zodiac/compatibility "future") lists all 78 pairs, and the [Day Master compatibility](/en/compatibility) pages do the same for the ten Day Masters.

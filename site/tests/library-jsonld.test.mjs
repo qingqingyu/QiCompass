@@ -223,7 +223,7 @@ test("pickDescription:四个分区都上线(TASK-46.3 生肖分区登记后)→ 
   }
 });
 
-test("pickDescription:四个模板都出带 / 分区为 0 / 语言未登记(含撞原型链)→ 抛错点名", () => {
+test("pickDescription:所有模板都出带 / 分区为 0 / 语言未登记(含撞原型链)→ 抛错点名", () => {
   // 繁中两个分区若把末项换成很长的 mention 使简版也超 90:这里用超长 mention 直接构造
   const tooLong = ["十日主".repeat(30), "十神".repeat(30)];
   assert.throws(() => pickDescription("zh-hant", tooLong), /生成的描述长度超出 60–90\(候选 \d+ 字 \/ \d+ 字/);

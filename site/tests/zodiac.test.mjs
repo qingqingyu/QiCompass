@@ -40,7 +40,15 @@ test("createZodiac:animals 不是 12 条 / 不是子→亥 / terms.json 地支 p
   const g = clone(groups); g.earthlyBranches["午"].path = "/zodiac/wu";
   assert.throws(() => createZodiac(zodiacJson, g), /earthlyBranches\.午\.path=\/zodiac\/wu 与 zodiac\.json 网址段 horse 对不上/);
   const bad3 = clone(zodiacJson); bad3.yearPages[0].relations.pop();
-  assert.throws(() => createZodiac(bad3, groups), /relations 应为 12 条/);
+  assert.throws(() => createZodiac(bad3, groups), /relations 应为子→亥 12 条各一/);
+  // 年份页网址段里的生肖 / 年份与字段对不上 → 抛错(网址段前缀 the- 不参与比对)
+  const bad4 = clone(zodiacJson); bad4.yearPages[0].year = 2025;
+  assert.throws(() => createZodiac(bad4, groups), /slug=year-of-the-horse-2026 与 animal=horse \/ year=2025 对不上/);
+  // years[] 年支与生肖不一致 / 立春格式坏 → 点名
+  const bad5 = clone(zodiacJson); bad5.years[0].lichun = "1924-02-05";
+  assert.throws(() => createZodiac(bad5, groups), /years\[0\]\(1924\)\.lichun 应为YYYY-MM-DDTHH:mm/);
+  const bad6 = clone(zodiacJson); bad6.animals[0].polarity = "yang ";
+  assert.throws(() => createZodiac(bad6, groups), /animals\[子\]\.polarity 应为 yang \/ yin/);
 });
 
 test("relationText / YEAR_SLUG_RE / PLACEHOLDERS", () => {
