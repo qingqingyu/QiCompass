@@ -6,6 +6,15 @@ import Footer from "../components/Footer.astro";
 import { SITE, UI, type Lang } from "../data/site";
 import { CONFIG } from "../config.mjs";
 import "../styles/global.css";
+// 繁体腿各片的 @font-face(TASK-48):生成物,由 tools/build_site_fonts.py 写出——与
+// site/public/fonts/*.woff2、coverage.json 同一次产出;放在单独的生成文件而不是并进
+// global.css,是为了让「生成物」与「手写样式」在文件层面分开(--verify 逐字节校验它)。
+// 第 0 片不带 unicode-range(主字体面),尾片带、精确列举本片码位(约 12KB)。这 12KB 随
+// 主样式表加载:试过三种不进主样式表的写法——连续码位带、media=print 异步表、load 后
+// 注入——Lighthouse 移动端两个口径下 LCP / Performance 都与随主样式表加载在噪声内没有
+// 差别,却分别带来「第 0 片下载期间 17 片尾片全被取走」「关键窗口仍被挤占」「采集收尾
+// 竞态(NO_TTI)」(见 TASK-48 实施记录),所以选最简单的这个。
+import "../styles/tc-font-faces.generated.css";
 
 interface Props {
   lang: Lang;
