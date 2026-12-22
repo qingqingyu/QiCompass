@@ -7,11 +7,14 @@
 //                       问答,每条问答带锚点网址 `网址#faq-{id}`
 // 数据源 = dist(与 gen-sitemap 同一事实源),只取可收录页:robots meta 含 noindex 的页
 // (组件演示页 / 404 / 草稿)不进。分区按路径:/{lang}/{section}/{slug} 是分区详情页,
-// /{lang}/{section} 是分区总览页或站务页;分区名与「分区已上线」判定取
+// /{lang}/{section} 是分区总览页或站务页;分区内小节(/{lang}/{section}/{小节}/{slug},SECTIONS 的
+// subsections,TASK-47 生肖配对)归所属分区、llms.txt 里另起一行小节标题,/{lang}/{section}/{小节}
+// 是分区内总览页、归 Overviews;分区名与「分区已上线」判定取
 // src/lib/sections.mjs(TASK-39.5 的 Library 页描述、TASK-42.1 的标题 / 首页描述共用同一份),
 // 没登记的分区 → 抛错。
-// 顺序(TASK-42.2):输入按网址字母排;日主、十神、合盘配对三个分区的详情页改按领域顺序
-// (甲→癸 / 十神表 / 配对的两个天干,src/lib/section-order.mjs),其余保持网址顺序——
+// 顺序(TASK-42.2):输入按网址字母排;日主、十神、合盘配对、生肖四个分区的详情页改按领域顺序
+// (甲→癸 / 十神表 / 配对的两个天干 / 生肖子→亥 → 年份页 → 生肖配对,src/lib/section-order.mjs),
+// 其余保持网址顺序——
 // llms.txt 各分区小节与 llms-full.txt 的整表同一套顺序;认不出的 slug → 抛错。输出确定:
 // 重跑逐字节相同(site/tests/test_s06.py 锁)。
 // 错误显式传播:缺 canonical / 缺 <title> / 文章页缺 In short / 问答缺锚点或缺问答文本 / 未登记
@@ -66,10 +69,11 @@ function readSiteConsts() {
 }
 const { domain: DOMAIN, brandSuffix: BRAND_SUFFIX } = readSiteConsts();
 
-// 三个术语分区的名次规则(甲→癸 / 十神表 / 配对天干),取 terms.json 的三个组;与
-// gen-pair-redirects.mjs 同一份数据、同一张 slug ↔ 天干表(daymaster.mjs 的 stemSlugRanks)
+// 名次规则:三个术语分区(甲→癸 / 十神表 / 配对天干)取 terms.json 的三个组,与 gen-pair-redirects.mjs
+// 同一份数据、同一张 slug ↔ 天干表(daymaster.mjs 的 stemSlugRanks);生肖分区(TASK-46 的生肖页 / 年份页
+// 按 terms.json earthlyBranches,TASK-47 的生肖配对页)按子→亥名次取 zodiac-pairs.json 的 animals
+// (buildSectionOrder 的第二个参数,与 gen-pair-redirects 同一份)
 const TERMS = JSON.parse(readFileSync(join(siteRoot, "src/data/terms.json"), "utf8"));
-// 生肖配对页的子→亥名次取 zodiac-pairs.json 的 animals(TASK-47;与 gen-pair-redirects 同一份)
 const ZODIAC_PAIRS = JSON.parse(readFileSync(join(siteRoot, "src/data/zodiac-pairs.json"), "utf8"));
 const rankerOfSection = buildSectionOrder(TERMS.groups, ZODIAC_PAIRS.animals);
 
@@ -193,7 +197,8 @@ function classify(path, rel) {
 }
 
 /** 某分区在某语言下的页面,按 llms.txt 的写法:分区正文页(不带小节)在前,然后每个登记的小节
- *  各带一行小节标题(该小节没有可收录页就不写)。pages 已按名次排好,这里只分段。 */
+ *  各带一行小节标题(该小节没有可收录页就不写,不留空小节)。pages 已按名次排好,这里只分段;
+ *  分区自己没有正文页、只有小节页时,小节标题直接跟在分区标题后面(不先垫一个空行)。 */
 function sectionBlocks(lang, section, pages, subHeading) {
   const own = pages.filter((p) => !p.subsection);
   const line = (p) => `- [${p.title}](${p.url}): ${p.summary}`;
@@ -201,7 +206,8 @@ function sectionBlocks(lang, section, pages, subHeading) {
   for (const key of Object.keys(section.subsections ?? {})) {
     const sub = pages.filter((p) => p.subsection === key);
     if (sub.length === 0) continue;
-    out.push("", `${subHeading} ${subsectionName(section, lang, key)}`, "", ...sub.map(line));
+    if (out.length > 0) out.push("");
+    out.push(`${subHeading} ${subsectionName(section, lang, key)}`, "", ...sub.map(line));
   }
   return out;
 }
@@ -224,7 +230,7 @@ function collectPages() {
   }
   if (pages.length === 0) throw new Error("dist 中没有任何可收录页——llms 无从生成");
   pages.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
-  // 网址顺序打底,再把日主 / 十神 / 配对三个分区的详情页换成领域顺序(两个文件共用这一份)
+  // 网址顺序打底,再把日主 / 十神 / 配对 / 生肖四个分区的详情页换成领域顺序(两个文件共用这一份)
   return orderPages(pages, rankerOfSection);
 }
 

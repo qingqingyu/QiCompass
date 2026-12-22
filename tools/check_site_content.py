@@ -327,8 +327,10 @@ ZODIAC_PAIRS_JSON = ROOT / "site" / "src" / "data" / "zodiac-pairs.json"
 
 def zodiac_pairs_animals() -> list[dict]:
     """zodiac-pairs.json 的 animals 段(TASK-47;export_site_programmatic.py 导出):12 条、子→亥序,
-    每条带互异的 slug 与非空的 en / zh / zhHant。生肖配对的顺序事实源、路由推导与独有正文的
-    生肖名遮盖都从这一份取。读不到 / 结构不符 → 抛 RuntimeError(main() 转 exit 2),不静默跳过。"""
+    每条带互异的 slug 与非空的 en / zh / zhHant。生肖配对的顺序事实源(规则 3c 链接正序 / 规则 4d
+    frontmatter 正序)与规划路由推导从这一份取;独有正文的生肖名遮盖另取 zodiac.json 的 animals[]
+    (TASK-46 × TASK-47 集成统一到那一份,见 zodiac_animal_names)。读不到 / 结构不符 → 抛
+    RuntimeError(main() 转 exit 2),不静默跳过。"""
     try:
         data = json.loads(ZODIAC_PAIRS_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
@@ -341,7 +343,7 @@ def zodiac_pairs_animals() -> list[dict]:
     for a in animals:
         for key in ("slug", "en", "zh", "zhHant"):
             if not isinstance(a.get(key), str) or not a[key]:
-                raise RuntimeError(f"zodiac-pairs.json animals 条目缺 {key} 或为空:{a}(生肖名遮盖 / 正序校验无从推导)")
+                raise RuntimeError(f"zodiac-pairs.json animals 条目缺 {key} 或为空:{a}(生肖配对的正序校验 / 规划路由无从推导)")
     slugs = [a["slug"] for a in animals]
     if len(set(slugs)) != 12:
         raise RuntimeError(f"zodiac-pairs.json animals 的 slug 须互异(实得 {slugs})")
@@ -373,7 +375,8 @@ def zodiac_pair_routes(ordered_slugs: list[str]) -> set[str]:
 #     链接只留锚文本、HTML 标签剥掉
 #   - 按句切;在**同一集合、同一语言**里有 3 页以上出现的句子视为模板文字,不计入
 #     (导航句、免责句、章节引导句可以复用,但撑不起一页)。比对前先把天干 / 五行 /
-#     十神 / 地支与生肖(TASK-47:zodiac-pairs.json animals 的 en / zh / zhHant)
+#     十神 / 地支与生肖(TASK-46.4 / TASK-47:zodiac.json animals[] 的 en / en 小写 / zh / zhHant,
+#     三个目标集合同一张遮盖表;配对页的正序校验另取 zodiac-pairs.json 的 animals)
 #     的名字遮盖成同一个占位符(TASK-38.7:只认逐字相同的话,「X 把 Y 看作七杀」
 #     换个名字每页都算独有);**计数仍按原句文字**
 #   - 同一页里遮盖后相同的句子只算一次(TASK-38.7)
@@ -418,7 +421,7 @@ def zodiac_animal_names(zodiac: dict | None) -> set[str]:
     return names
 
 
-def _name_mask_re(terms: dict, extra_names: frozenset[str] | set[str] | tuple[str, ...] = frozenset()) -> re.Pattern[str]:
+def _name_mask_re(terms: dict, extra_names: frozenset[str] | set[str] = frozenset()) -> re.Pattern[str]:
     """天干 / 地支 / 五行 / 十神名字(terms.json 四组)+ 生肖名(extra_names,来自 zodiac.json animals[];
     对 compatibility / zodiac / zodiac-compatibility 三个集合的正文同样生效)的遮盖正则
     (长的先替换;ASCII 名字按整词匹配,免得 `Ji` 吃掉 `Jin` 这类词的一部分)。"""
@@ -716,13 +719,15 @@ def _fm_published(path: Path) -> bool:
 
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                slugs_seen: dict, failures: list[str], draft_routes: set[str],
-               all_content_routes: set[str], planned_routes: set[str],
+               all_content_routes: set[str], planned_routes: set[str], *,
                pair_slugs: list[str], zodiac_slugs: list[str], faq_ids: dict,
                zodiac: dict | None = None) -> None:
     """单个内容文件的全部规则;失败项追加到 failures。
 
     pair_slugs = 天干 slug(STEM_ORDER 序),zodiac_slugs = 生肖网址段(子→亥序;zodiac-pairs.json);
-    两者分别供合盘 / 生肖配对链接的正序校验与 slug 规则使用。
+    两者分别供合盘 / 生肖配对链接的正序校验与 slug 规则使用,类型相同、只差顺序——所以从 pair_slugs
+    起一律关键字传参(2026-12-22 TASK-46 × TASK-47 集成:两张表在同一次合并里凑到一起,按位置传
+    调换了也不报 TypeError)。
 
     faq_ids:跨文件共享,(collection, slug) → {lang: (相对路径, [(id, 行号), …])},
     只登记 id 全部合法的页面,供 main() 做双胞胎页按位置比对。"""
@@ -901,7 +906,7 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                             f"照 zodiac.json yearPages[] 的 {year} 条填)")
                 if slug != hit.get("slug"):
                     failures.append(f"{where}: slug={slug!r} ≠ zodiac.json {hit.get('slug')!r}(年份页网址段由导出决定)")
-    # 4c. 生肖配对页(TASK-47):animalA / animalB 须是 zodiac-pairs.json 的生肖网址段(子→亥序)、
+    # 4d. 生肖配对页(TASK-47):animalA / animalB 须是 zodiac-pairs.json 的生肖网址段(子→亥序)、
     #     A 不晚于 B,slug = {a}-and-{b}(与 content.config.ts 的 superRefine 同口径;自配对合法);
     #     配对总览页 slug 固定(zodiac-compatibility-overview 一页两腿,URL 不带 slug)
     if len(parts) == 3 and parts[0] == "zodiac-compatibility":
@@ -1169,7 +1174,8 @@ def main() -> int:
     faq_ids: dict = {}
     for path in files:
         check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
-                   all_content_routes, planned_routes, pair_slugs, zodiac_slugs, faq_ids, zodiac)
+                   all_content_routes, planned_routes,
+                   pair_slugs=pair_slugs, zodiac_slugs=zodiac_slugs, faq_ids=faq_ids, zodiac=zodiac)
     failures.extend(faq_twin_failures(faq_ids))
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27

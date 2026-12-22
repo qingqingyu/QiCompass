@@ -104,8 +104,9 @@ function staticRoutes() {
   return routes;
 }
 
-// URL 不走默认 /{lang}/{collection}/{slug} 的集合 → 路由函数(TASK-47 生肖配对:配对页与总览页
-// 都挂在 /zodiac 前缀下,归 zodiac 分区管)。新增特例只在这里登记一行
+// URL 不走默认 /{lang}/{collection}/{slug} 的集合 → 路由函数:TASK-46.3 的年份页(与生肖页同一个
+// 动态路由)、TASK-47 的生肖配对页与配对总览(都挂在 /zodiac 前缀下,归 zodiac 分区管)。
+// 新增特例只在这里登记一行(2026-12-22 两条分支合并时把年份页的特例也收进这张表)
 const CONTENT_ROUTE_RULES = {
   // 年份页(TASK-46.3):/{lang}/zodiac/year-of-…,与生肖页同一个动态路由
   // pages/[lang]/zodiac/[slug].astro(产物 zodiac/{slug}.html)

@@ -489,6 +489,8 @@ def run_site_zodiac_pages() -> Result:
     # 生肖类检查的负向夹具(TASK-46.2 地支链接口径 / 46.4 年份页事实对照 + 生肖页独有正文;
     # 纯 stdlib,不需要 node_modules 与 dist)
     return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pages.py"])
+
+
 def run_site_zodiac_pair_unique() -> Result:
     # 生肖配对页(TASK-47)的独有正文 / 链接正序 / frontmatter 正序三条检查的负向夹具
     # (纯 stdlib,不需要 node_modules 与 dist)
@@ -788,6 +790,9 @@ CHECKS: tuple[Check, ...] = (
         "site/src/content/zodiac/**", "site/src/content/zodiac-year/**", "site/src/data/zodiac.json",
         # 拼音表由 terms.json earthlyBranches 的 en 译名推导,改了要跑
         "site/src/data/terms.json",
+        # TASK-46 × TASK-47 集成:夹具走 checker --dir 的完整 main(),同一次会加载 zodiac-pairs.json
+        # (生肖配对的正序表 / 规划路由;结构不对 → exit 2,全部用例连带红),改它也要跑
+        "site/src/data/zodiac-pairs.json",
     ), source="官网内容(生肖页:地支链接口径 + 年份页事实对照 + 独有正文)"),
     Check("site-zodiac-pair-unique", (
         "tools/check_site_content.py", "site/src/content/zodiac-compatibility/**",
@@ -795,6 +800,9 @@ CHECKS: tuple[Check, ...] = (
         # 夹具用的生肖网址段(rat / ox / horse / goat / pig)与正序规则取自真实的 zodiac-pairs.json:
         # 重导出换了网址段,夹具本身还成不成立要靠这组负向夹具验(site-build 只验正文)
         "site/src/data/zodiac-pairs.json",
+        # TASK-46 × TASK-47 集成:独有正文的生肖名遮盖统一取 zodiac.json animals[](case B 三页只换
+        # 生肖名 → 遮盖后全同),夹具走 main() 也加载它;只改 zodiac.json(改生肖名)同样要跑
+        "site/src/data/zodiac.json",
     ), source="官网内容(生肖配对页:独有正文 + 链接正序 + frontmatter 正序)"),
     Check("site-programmatic-data", (
         "tools/export_site_programmatic.py",

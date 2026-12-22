@@ -8,7 +8,9 @@
 //   compatibility  正序配对的两个天干,先比第一个再比第二个
 //   zodiac         生肖页按子→亥(slug ↔ 地支取 terms.json earthlyBranches 的 path 末段,
 //                  TASK-46.2 起是动物名),年份页 year-of-the-{animal}-{year} 排在全部生肖页
-//                  之后、按年升序(TASK-46.3);TASK-47 的生肖配对页另在这里登记名次规则
+//                  之后、按年升序(TASK-46.3),生肖配对页 compatibility/{a}-and-{b} 再排在全部
+//                  年份页之后、先第一生肖再第二生肖(TASK-47,子→亥取 zodiac-pairs.json 的 animals;
+//                  2026-12-22 TASK-46 × TASK-47 集成时接进来)
 // 四个分区里出现认不出的 slug → 抛错点名页面、终止构建,不静默排到末尾。
 //
 // 纯函数:terms 由调用方读入传入(gen-llms.mjs 是裸 Node 脚本;本模块可在 node --test 里
@@ -124,7 +126,8 @@ export function orderPages(pages, rankerOf) {
       if (ranks === null) {
         throw new Error(
           `${pages[i].rel}: 分区 ${section} 的 slug「${lastSegment(pages[i].path)}」认不出` +
-          `(日主 / 十神 / 配对 / 生肖页的 slug 须对得上 terms.json;新页面类型请在 section-order.mjs 登记名次规则)`);
+          `(日主 / 十神 / 合盘配对 / 生肖页 / 年份页的 slug 须对得上 terms.json,生肖配对页须对得上 zodiac-pairs.json;` +
+          `新页面类型请在 section-order.mjs 登记名次规则)`);
       }
       return { i, ranks };
     });

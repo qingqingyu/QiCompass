@@ -13,7 +13,7 @@
 #     case M:生肖名认不出(rat-and-zz)→ FAIL 点名
 #     case N:正序链接标 future、目标页在夹具里不存在 → PASS(规划路由全集含 78 对)
 #     case O:反序网址标 future → 仍 FAIL(反序不在规划路由全集,也不是「目标未发布」)
-#   配对 frontmatter(规则 4c,与 content.config.ts superRefine 同口径):
+#   配对 frontmatter(规则 4d,与 content.config.ts superRefine 同口径;4c 是 TASK-46 的年份页事实对照):
 #     case P:animalA 晚于 animalB(反序)→ FAIL,提示写正序
 #     case Q:slug 与两个生肖对不上 → FAIL
 #     case R:animalA 不是 zodiac-pairs.json 的生肖网址段 → FAIL 点名
@@ -140,7 +140,7 @@ def main() -> int:
                 .replace("animalA: rat\nanimalB: ox\n", "stem: 甲\nelement: 木\npolarity: yang\n"))
         code, out = run_checker(tmp)
         if code != 0:
-            failures.append(f"case E 应 PASS(独有正文只管 compatibility / zodiac-compatibility 集合):exit={code}\n{out}")
+            failures.append(f"case E 应 PASS(独有正文只管 compatibility / zodiac / zodiac-compatibility 三个集合):exit={code}\n{out}")
 
     # ---- case K–O:生肖配对链接(规则 3c;夹具页 published: true 才会逐条解析链接) ----
     def one_link(slug: str, a: str, b: str, link_markup: str) -> tuple[int, str]:
@@ -174,7 +174,7 @@ def main() -> int:
         if code != 0:
             failures.append(f"case N 正序 future 链接应 PASS(规划路由全集含 78 对):exit={code}\n{out}")
 
-    # ---- case F / P / Q / R / S:配对 frontmatter(规则 4c) ----
+    # ---- case F / P / Q / R / S:配对 frontmatter(规则 4d) ----
     def one(slug: str, a: str, b: str, collection: str = ZDIR, title: str = "Fixture zodiac pair page for the site checker tests") -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

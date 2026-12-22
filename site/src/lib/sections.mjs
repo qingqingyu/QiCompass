@@ -96,7 +96,11 @@ export function subsectionName(section, lang, key) {
   if (!hasSubsection(section, key)) {
     throw new Error(`sections.mjs: 分区 ${section.key} 没登记小节 ${key}(在 SECTIONS 的 subsections 登记)`);
   }
-  const names = section.subsections[key][lang] ?? section.subsections[key].en;
+  const sub = section.subsections[key];
+  if (sub === null || typeof sub !== "object") {
+    throw new Error(`sections.mjs: 分区 ${section.key} 的小节 ${key} 须是 { en: { heading }, "zh-hant": { heading } } 形态`);
+  }
+  const names = sub[lang] ?? sub.en;
   const name = names?.heading;
   if (typeof name !== "string" || name.trim() === "") {
     throw new Error(`sections.mjs: 分区 ${section.key} 的小节 ${key} 缺 ${lang}.heading`);
