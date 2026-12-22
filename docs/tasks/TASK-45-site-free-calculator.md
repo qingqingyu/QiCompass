@@ -242,3 +242,81 @@
 - 422 的后端校验原文只进 `console.warn`,页面文案说人话;底层 fetch / 解析异常同样留一条 `console.warn`(不静默丢弃)。
 - 右栏小工具的提交按钮无 JS 时 disabled + `<noscript>` 一行说明;三种实例(排盘器 / 独立页 / 右栏)的出生日期上限都由脚本设为访客当天。
 - 字段错误槽位 `aria-describedby` 关联控件、`aria-live="polite"` 播报。
+
+### 合并 main 与第二轮双 review(2026-12-22)
+
+分支提交一览(相对 main):`7e37942` 45.2 / `eeffd15a` inkIn 热修(主 agent 已单独合 main `63d03704`)/ `806c398` 45.3 / `f391b5e` 45.4 / `02850388` 45.5 / `f3f3db2` 走查补繁中截图 / `6eb278b` 第一轮双 review 修复 / `43bf7a59` **Merge main(`47ffba86`)** / `81d8b052` 第二轮修复 / `4bd45344` 字体生成物 / `a3e9427b` 第二轮修复(续)。**未合 main、未 push。**
+
+**合并 main 的适配(TASK-48 繁体字体拆片)**:冲突只在生成物(`coverage.json` / `knowfate-tc.woff2` / `og/manifest.json`),按新链重跑(`npm run build` → `build_site_fonts.py` → `build_site_og.py` → `npm run build`)。合并时发现拆片工具的 `tools/tc_font_slices.page_json_data_chars` 把每个 `type="application/json"` 数据块的**全部字符串值**当成「客户端脚本渲染到页面、走 TC 字体」的渲染面整包放进繁中唯一预载的第 0 片——排盘器查表数据岛(国家名 / 术语 / 界面文案)一千多个汉字,实测把第 0 片从 91 KB 撑到 249 KB(预算 120 KB)。处理:查表数据岛改 vendor 类型 `application/vnd.knowfate.data+json`(不进第 0 片,仍按页面文字进尾片),真正用 TC 字体渲染的运行时整句(结果区 `.zh` 的真太阳时注记两句)另放一个小的 `application/json` 渲染面小岛(`buildSurfaceIsland`;第二轮 review 把神煞名从中移出——繁中页神煞 chip 不走 TC 字体)。最终第 0 片 **304 码位 / 92,164 B(90.0 KiB;main 297 / 91 KB)**,尾片 18 片;`tc_font_surface_browser.py` 172 页 × 视口全部只渲染第 0 片、尾片 0 请求;繁中排盘器排完盘(接口夹具)也只取第 0 片。
+
+**第二轮(合并 main 后,串行:子 agent 跑完第 1 轮被网关熔断打断,其余由主 agent 接着做)**
+
+| 轮 | Three Check | code-review-expert |
+|---|---|---|
+| 1 | 11 项,两项要紧:**勾「不知道时辰」后时间框其实没藏住**(作者样式 `.field { display: grid }` 压过浏览器默认 `[hidden] { display: none }`,此前走查只查 hidden 属性没查计算样式);渲染面小岛把 20 个神煞名也列进去(白背几十个字)。其余:繁中神煞键没转义、`buildDayMasterData` 的多余 extra 参数、注释 / 文档滞后、`offsetLabel` −0、`lunar_new_year_year` 与大运数字字段不校验、不确定格标签跟着进 TC 渲染面、`tools/check.py` 的 `site-faq-ids` 映射没登记两个组件 | 8 项:两页 JSON-LD 骨架重复 → `lib/tool-jsonld.mjs`;`live ∨ features.calculator` 五处各写一遍 → `config.mjs` 的 `CALCULATOR_CTA`;`splitPlaceText` 从末尾拆段(城市名可含逗号)、`open(query)`、`setSubmitBusy` / `limitDateToToday` 收进 calc-form、`resolvePlaceText` 认繁体国名等 |
+| 2 | 3 项:**城市框 keydown 不看 `isComposing`**(Safari 上输入法确认候选的 Enter 是 key "Enter" + isComposing=true,会选中第一项并吞掉候选提交——繁中页的主要输入方式);blur 路径 `resolvePlaceText` 没传 countryNames(手打「London, 英國」再离开选不中);勾「不知道时辰」清掉全部字段错误 / 日主查询带参不齐时静默 | 2 项(P3):en 页数据岛白带 252 个国家名(en 路径走 cities.json 的 countries 表)→ 置空;`resolveText` 晚到结果覆盖用户刚输入的内容 → 发起时记「输入框是否为空」 |
+| 3 | 1 项:CtaPanel live 分支仍直接看 `features.calculator`,与 prelaunch 分支的 `calcCta` 口径不一 | 0 |
+| 4 | 1 项:走查脚本 docstring 第 17 项(繁中字体面)与新加的「城市框边角」块编号撞车 → 改 18 并补 docstring | 0 |
+| 5 | 0 | 0 → 收敛 |
+
+累计:Three Check 发现 16 / 修复 16,code-review-expert 发现 10 / 修复 10;无互相矛盾的结论。有意延后同第一轮的 2 项(`features.calculator=off` 的 CTA 分支不可达、`test_faq_ids.py` L' 用正则解析 .astro)。
+
+**最终检查(合并 main + 两轮 review 之后)**:`python3 tools/check.py --all` → 除 `city-db`(本机无 GeoNames 缓存,已拍板保留)外全 PASS:backend-tests 2224 / prompt-sync / template-parity / template-current / evalkit-dry / term-sync / sku-sync / swift-contracts / context-assembly 99 / rule-version / site-build 156 文件 / site-launch 7 / site-future 12 / site-faq-ids / site-compat-unique 10 / site-programmatic-data / site-cities-data / site-seo-tests 71 / site-glyph-tests 5 脚本 / site-og-fonts / site-node-tests 131 / songti / pbxproj / commit-format / check-self;MANUAL(evalkit-real / ios-tests / songti-manual)属环境与真人步骤。
+
+### Lighthouse(移动端,本机 programmatic API,每页两轮,合并 main 后的最终构建)
+
+| 页面 | Performance | LCP | FCP | CLS | TBT |
+|---|---|---|---|---|---|
+| en/bazi-calculator | 100 / 100 | 1353 / 1352 ms | 1353 ms | 0.007 | 0 |
+| zh-hant/bazi-calculator | 100 / 100 | 1356 / 1352 ms | 1356 ms | 0.001 | 0 |
+| en/day-master-calculator | 100 / 100 | 1353 / 1352 ms | 1353 ms | 0.001 | 0 |
+| zh-hant/day-master-calculator | 100 / 100 | 1352 / 1353 ms | 1352 ms | 0.001 | 0 |
+| en 首页(参照) | 100 / 100 | 1354 / 1353 ms | 1354 ms | 0.001 | 0 |
+| zh-hant 首页(参照) | 100 / 100 | 1353 / 1352 ms | 1353 ms | 0.033 | 0 |
+
+环境:arm64 `chrome-headless-shell` 1254、mobile 模拟节流(simulate,4× CPU / 1638 Kbps)、`benchmarkIndex 3036.5`、本地静态服务(faq_anchor_visual 同款产物路由)。本机 Node 是 x64,Lighthouse CLI 的 arch-check 拒绝启动,走 programmatic API(与 `--preset=perf --form-factor=mobile` 等价,报告 `configSettings.throttlingMethod=simulate` 核过)。合并前(整包 TC 字体 603 KB 时)en 排盘器 98 / 100、LCP 1204 / 1352 ms;拆片后两页都 100。排盘器脚本只在排盘器页加载、城市数据不计入首屏(走查 1a / 1b 锁)。
+
+### 走查结果
+
+`python3 site/tests/calculator_visual.py --screens <目录>`(Playwright + ms-playwright 缓存里的 Chromium 1255,系统 Chrome 可用 `--executable` 指定;手动跑,不进 check.py,不加依赖):**79 项全部通过**——空态与懒加载 / 两语各排一次(壬申 甲辰 甲子 己巳,首步乙巳 7 岁)/ 时辰未知(量 computed display)/ 从格 / 真实 429(两语)/ 500 拦截 → 重试成功 / 断网 → 恢复重试 / 坏响应两种 / 无 JS(两语)/ 带参直达(含城市名带逗号的回显、同名城市解析不唯一时列表按城市名搜)/ 释义卡 / reduce-motion / 手机宽度无横向溢出 / 日主查询两语 / 首页速填 → 排盘器回填两语 + 勾「不知道时辰」/ 右栏小工具两语 + 无 JS / 繁中结果区字体面(CDP 实测只渲染第 0 片、0 尾片)/ 输入法组合期 Enter 与繁中国名 blur 路径。Network 面板口径(走查 2g):除 `POST /api/public/chart` 与同站静态文件外没有任何其他请求。
+
+一处操作瑕疵,如实记:合并后第一次跑走查时忘了先用本地基址构建,默认构建的产物指向生产端点,那一轮走查(含 429 场景的 ~40 次打桶请求)打到了 `https://api.knowfate.app`(全部 200 / 429,量在公开桶的限流之内;这说明用户已部署含 45.1 端点的后端)。之后的走查都按 docstring 先 `PUBLIC_API_BASE_URL=http://127.0.0.1:8000` 构建。
+
+**截图**(无头 Chrome,`/Users/TWJ/.claude/jobs/seo-batch-2026-12-21/task45-screens/`,英文繁中各一套):`{en,zh-hant}-calculator-empty-{top,calc}.png` 空态 / `-calculator-result.png` 结果态(1992-04-18 09:30 北京 男)/ `-calculator-hour-unknown.png` / `-calculator-special-pattern.png`(1961-11-07 10:00 北京 女)/ `-calculator-429.png` / `-calculator-nojs.png` / `-calculator-mobile-{empty,result}.png` / `-day-master-{empty-top,empty-calc,result}.png`;另英文 `-calculator-offline.png`、`-calculator-server-error-retried.png`,首页 `{en,zh-hant}-home-hero{,-mobile}.png`(45.5 的新 hero),`en-day-master-jia-wood-rail.png`(日主页右栏小工具)、`en-jia-wood-cta-panel.png`(知识页文末 CTA 新形态)。共 36 张。
+
+### 待用户过目的文案表
+
+长度按 `tools/check_site_seo.py` 规则核过(标题 ≤ 60;en 描述 140–160;zh-hant 描述 60–90)。完整文案表在 `site/src/lib/calculator-strings.mjs`(界面话术,两语)与两个组件的 `PAGE` 表(页面正文);下面是搜索结果与转化路径上最要紧的那些。
+
+| # | 位置 | 语言 | 文案 | 长度 | 来源 |
+|---|---|---|---|---|---|
+| 1 | 排盘器 `<title>` | en | Free BaZi Calculator: Four Pillars & Five Elements Chart | 56 | 任务书草稿 |
+| 2 | 排盘器 description | en | Free BaZi calculator: enter your birth date, time and city to see your Four Pillars, Day Master, Ten Gods and Five Elements on True Solar Time. No sign-up. | 155 | 任务书草稿 |
+| 3 | 排盘器 `<title>`(主词) | zh-hant | 免費八字排盤:四柱命盤、五行與十神,真太陽時修正(成品带后缀「| 觀命 KnowFate」共 38) | 25 | 任务书草稿 |
+| 4 | 排盘器 description | zh-hant | 免費八字排盤器,免註冊:輸入出生日期、時間與城市,即看四柱、日主、十神、五行強弱與大運,真太陽時修正、確定性引擎計算,不作預測。 | 64 | 本次起草 |
+| 5 | 日主查询 `<title>`(主词) | en | Day Master Calculator: What Is My Day Master?(成品带后缀共 56) | 45 | 任务书草稿 |
+| 6 | 日主查询 description | en | Free Day Master calculator: enter your birth date and city to find the stem of the day you were born — your Day Master — and what it means. No sign-up. | 151 | 本次起草 |
+| 7 | 日主查询 `<title>`(主词) | zh-hant | 日主查詢:輸入出生日期,查出你的日主(成品带后缀共 32) | 16 | 本次起草 |
+| 8 | 日主查询 description | zh-hant | 免費日主查詢,免註冊:輸入出生日期與出生地,查出你出生那天的天干——你的日主,看它是十日主中的哪一個、代表什麼、該從哪裡讀起。 | 63 | 本次起草 |
+| 9 | 首页 `<title>` | en | Free BaZi Calculator & Chinese Astrology Birth Chart | 52 | 任务书草稿(替换 TASK-44 过渡标题) |
+| 10 | 隐私政策 §2 新条 | en | **Web calculator** — the free calculator on this website sends the birth details you type to our server to compute the chart. They are not saved, not written to logs and not used for anything else. | — | 本次起草 |
+| 11 | 隐私政策 §2 新条 | zh-hant | **網頁排盤器**:本網站的免費排盤器把你輸入的出生資料傳到我們的伺服器計算命盤:不保存、不寫進日誌,也不用於其他用途。 | — | 本次起草(事实源 `tmp/app-store-launch/privacy-policy.md` 同步一句简体) |
+| 12 | 首页 hero 表单 | en | Birth date · Time · Birthplace(City, e.g. Taipei)· Cast my chart — free · I don't know my birth time · No sign-up · Nothing stored | — | 设计稿 home.html 原文 |
+| 13 | 首页 hero 表单 | zh-hant | 出生日期 · 出生時間 · 出生地(城市,例如台北)· 免費排我的命盤 · 不知道出生時辰 · 免註冊 · 不保存任何資料 | — | 本次起草 |
+| 14 | 排盘器页 H1 / 导语 / 5 条问答 / 方法论 / 锁框 | en / zh-hant | `CalculatorPage.astro` 的 `PAGE` 表(问答:Is the BaZi calculator free? / Why is my hour pillar different on another site? / What does the calculator show? / I don't know my birth time — can I still use it? / Does the calculator keep my birth details?;繁中對譯;锁框 CTA「Read chapters 1–2 free / 免費讀第 1–2 章」) | — | 一期文案沿用 + 3 条改写(「即将开放」→ 已开放) |
+| 15 | 排盘器界面话术 | en / zh-hant | 生辰帖字段名、半夜问题(No / Yes / Not sure)、结果区各块标题、旺衰五态、错误态五句(Too many charts in a minute — try again in {s} s. / The chart service hit an error… / Can't reach the chart service… / took too long… / sent an unexpected answer…)、无 JS 说明 | — | `calculator-strings.mjs`(半夜问法照搬 iOS `birthform.lateNight.*`) |
+| 16 | 日主查询页正文 | en / zh-hant | 答案框 + 三节(What a Day Master is / How this finder works / Once you know your Day Master)+ 3 条问答 + 「23:00 到 24:00 之間出生?你的日柱屬於次日,請用完整排盤器確認。」 | — | 本次起草 |
+| 17 | 知识页 CTA 说明句 | en | The free calculator reads it from a birth date and hour — no sign-up.(日主页)/ …reads all ten gods…(十神页) | — | 本次改写(原「The app reads… — free, no sign-up.」;按开关二选一,关掉排盘器时回原文) |
+| 18 | 知识页 CTA 说明句 | zh-hant | 免費排盤器從出生日期與時辰讀出——免註冊。/ 免費排盤器從出生日期與時辰讀出全部十神——免註冊。 | — | 本次改写(同上) |
+| 19 | 首页导语下的入口 | en / zh-hant | Only want your Day Master? Use the Day Master calculator (date only). / 只想查日主?用日主查詢(只要出生日期)。 | — | 本次起草 |
+
+### 本地预览方法
+
+这些是静态页,不需要 `SITE_PREVIEW_DRAFTS`:`cd site && npm run build && npm run preview` 即可看空态与首页;要在浏览器里真的排一盘,得有后端——按 `site/tests/calculator_visual.py` 开头 docstring 起本地后端(含 CORS 放行 `http://localhost:4321`)并用 `PUBLIC_API_BASE_URL=http://127.0.0.1:8000 npm run build`;看完重跑一次默认构建(走查脚本每次都断言产物里的端点基址可达,所以带本地基址的产物别拿去发)。
+
+### 用户步骤(部署顺序)
+
+1. **先部署后端**(`backend/deploy.sh <user@host>`,含 hash 自检与 AI 自检;45.1 已合 main,核对命令见上方 45.1 记录)。走查误打生产那一轮返回 200 / 429,看起来后端已经是含该端点的版本——仍以 curl 核对为准。后端没部署就发官网,排盘器只会显示「排盘服務出錯」的错误态(不显示假数据)。
+2. **再部署官网**(按 `docs/官网-上线操作手册.md` 发版流程;手册已补「排盘器 / 日主查询」一节):在 main 最新、干净的检出里 `cd site && npm run build`(**不要带 `PUBLIC_API_BASE_URL`**),`npx -y wrangler@3 pages deploy dist --project-name knowfate-site --branch main`;验证多两条 curl(`/en/bazi-calculator`、`/en/day-master-calculator` 均 200)并在手机浏览器排一次盘。首页首屏以下区块不可见的线上 bug 由热修 `63d03704` 修,随同一次官网部署生效。
+3. 文案过目后如需改动:标题 / 描述在 `CalculatorPage.astro` / `DayMasterCalculatorPage.astro` 的 `PAGE` 表与 `pages/en/index.astro`;隐私新句在 `pages/{en,zh-hant}/privacy.astro`(事实源 `tmp/app-store-launch/privacy-policy.md` 同步);改了繁中可见文字要按 TASK-48 的字体链重建。
+4. App 上架后(另开小任务):`NotifyOrAppStore` 切 App Store、Smart App Banner、知识页 CTA 的 `cta.state` 两态;`features.calculator=off` 分支与 `test_faq_ids.py` 的正则解析两项延后由用户拍板。
