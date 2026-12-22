@@ -3,8 +3,14 @@
 // + terms.json(单一事实源)派生全部展示数据;lang 相关文案集中在本文件的
 // L 表。模板 ArticleLayout 不写死任何日主内容(红线),内容都从这里喂。
 import ArticleLayout from "./ArticleLayout.astro";
+import DayMasterFinder from "./DayMasterFinder.astro";
 import { SITE, langPath, ogPath, type Lang } from "../data/site";
-import { CONFIG } from "../config.mjs";
+import { CALCULATOR_CTA, CONFIG } from "../config.mjs";
+import { getCollection } from "astro:content";
+import { DATA_ISLAND_TYPE, buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import zodiac from "../data/zodiac.json";
+import termDefs from "../data/term-defs.json";
+import siteCountries from "../data/site-countries.json";
 import { STEM_ORDER, STEM_ELEMENT, ELEMENT_SEASON, STEM_COMBINE, stemNeighbor, type ElementKey } from "../lib/daymaster.mjs";
 import { sectionTocFromBody } from "../lib/headings.mjs";
 import { isReachable } from "../data/reachability.mjs";
@@ -45,8 +51,10 @@ if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
   throw new Error(`DayMasterPage(${slug}): entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
 }
 
-const live = CONFIG.cta.state === "live";
-const ctaTarget = live ? "/bazi-calculator" : "/library";
+// 排盘器上线后(TASK-45.5,features.calculator=on)prelaunch 态的吸底条 / 事实格链接也直指排盘器
+// (live 态本来就是;派生值在 config.mjs)
+const calcOn = CALCULATOR_CTA;
+const ctaTarget = calcOn ? "/bazi-calculator" : "/library";
 const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=day-master-${slug}-${slotName}`;
 
 // 阅读时长:CJK 按 400 字/分,拉丁词按 200 词/分,加权求和
@@ -117,7 +125,9 @@ const L = {
     kicker: "Day Master",
     inline: {
       question: `Is ${stemKey} (${nameEn}) your day master?`,
-      caption: "The app reads it from a birth date and hour — free, no sign-up.",
+      caption: calcOn
+        ? "The free calculator reads it from a birth date and hour — no sign-up."
+        : "The app reads it from a birth date and hour — free, no sign-up.",
       labelLive: "Check your chart",
       labelPrelaunch: "Explore the library",
     },
@@ -148,7 +158,7 @@ const L = {
     kicker: "日主",
     inline: {
       question: `你的日主是${stemKey}(${nameZh})嗎?`,
-      caption: "App 從出生日期與時辰讀出——免費、免註冊。",
+      caption: calcOn ? "免費排盤器從出生日期與時辰讀出——免註冊。" : "App 從出生日期與時辰讀出——免費、免註冊。",
       labelLive: "排我的命盤",
       labelPrelaunch: "瀏覽知識庫",
     },
@@ -171,6 +181,13 @@ const L = {
   },
 } as const;
 const t = L[lang];
+
+// 右栏日主查询小工具的数据岛(TASK-45.4):日主表取本语言的 day-master 条目(In short 那句随条目走)
+const dmEntries = (await getCollection("day-master")).filter((e) => e.data.lang === lang);
+const dmIsland = serializeCalculatorData({
+  ...buildDayMasterData(lang, { terms, zodiac, termDefs, siteCountries }, dmEntries),
+  apiBaseUrl: CONFIG.api.baseUrl,
+});
 
 // 目录:与 rehype 插件同一解析源(lib/headings.mjs),id 必然一致
 const toc = sectionTocFromBody(body);
@@ -223,7 +240,11 @@ for (const it of toc) {
   aboutTerm={t.aboutTerm}
   citation={t.citation}
 >
-  <nav class="rail-list" slot="rail" aria-label={t.railLabel}>
+  <Fragment slot="rail">
+  {/* 数据岛 + 右栏小工具(TASK-45.4):排盘一律 POST /api/public/chart;右栏实例不改本页网址 */}
+  <script type={DATA_ISLAND_TYPE} data-dm-data set:html={dmIsland} />
+  <DayMasterFinder lang={lang} variant="rail" idPrefix="dm-rail" />
+  <nav class="rail-list" aria-label={t.railLabel}>
     <p class="kicker rail-h">{t.railLabel}</p>
     <ul>
       {STEM_ORDER.map((s) => {
@@ -245,9 +266,15 @@ for (const it of toc) {
       })}
     </ul>
   </nav>
+  </Fragment>
 </ArticleLayout>
 
+<script>
+  import "../scripts/day-master-finder";
+</script>
+
 <style>
+  /* 小工具在清单上方(TASK-45.4):样式在 calculator.css(脚本拼的结果 HTML 拿不到作用域) */
   .rail-list .rail-h {
     font: 500 11px/1 var(--f-sans);
     letter-spacing: 0.24em;

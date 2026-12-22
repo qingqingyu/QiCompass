@@ -336,9 +336,10 @@ def main() -> int:
         d = copy_dist(tmp / "faq-url")
         p = d / "en" / "bazi-calculator.html"
         src = read(p)
-        assert '#faq-calculator-open"' in src and 'id="faq-calculator-show"' in src, \
+        # TASK-45.3 起排盘器页第一条问答的 id 是 calculator-free(原 calculator-open 随「即将开放」文案退役)
+        assert '#faq-calculator-free"' in src and 'id="faq-calculator-show"' in src, \
             "fixture: bazi-calculator.html 的问答 id 变了(页面代码改了?)"
-        src = src.replace('#faq-calculator-open"', '#faq-nope"', 1)
+        src = src.replace('#faq-calculator-free"', '#faq-nope"', 1)
         src = re.sub(r'<details id="faq-calculator-show">.*?</details>', "", src, count=1, flags=re.S)
         write(p, src)
         r = checker(d)

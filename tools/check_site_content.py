@@ -230,6 +230,7 @@ def _route_launched(route: str, sections: dict[str, dict]) -> bool:
 KNOWN_STATIC_ROUTES = {
     "/", "/en", "/zh-hant",
     "/en/bazi-calculator", "/zh-hant/bazi-calculator",
+    "/en/day-master-calculator", "/zh-hant/day-master-calculator",
     "/en/library", "/zh-hant/library",
     "/en/guides", "/zh-hant/guides",
     "/en/today", "/zh-hant/today",

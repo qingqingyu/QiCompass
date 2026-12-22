@@ -1,0 +1,197 @@
+---
+// 日主查询独立页(TASK-45.4;规格 S10 第 8 条):/{lang}/day-master-calculator。en / zh-hant 同一模板。
+// 页面自己有内容(什么是日主 / 怎么查 / 查到之后读什么 + 问答),不是一个孤零零的表单;表单与日主页
+// 右栏小工具同款(components/DayMasterFinder.astro)。排盘一律走 POST /api/public/chart
+// (hour_known=false),浏览器端零历法计算;出生数据只在表单内存与网址参数里。
+import Base from "../layouts/Base.astro";
+import DayMasterFinder from "./DayMasterFinder.astro";
+import DayMasterGrid from "./DayMasterGrid.astro";
+import Numeral from "./Numeral.astro";
+import AnswerBox from "./AnswerBox.astro";
+import FaqBlock from "./FaqBlock.astro";
+import { SITE, ogPath, langPath, type Lang } from "../data/site";
+import { numerals } from "../data/numerals.mjs";
+import { isReachable } from "../data/reachability.mjs";
+import { assertFaqItems } from "../lib/faq-anchor.mjs";
+import { toolPageJsonld } from "../lib/tool-jsonld.mjs";
+import { DATA_ISLAND_TYPE, buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
+import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
+import { CONFIG } from "../config.mjs";
+import { getCollection } from "astro:content";
+import terms from "../data/terms.json";
+import zodiac from "../data/zodiac.json";
+import termDefs from "../data/term-defs.json";
+import siteCountries from "../data/site-countries.json";
+import "../styles/calculator.css";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const path = langPath(lang, "/day-master-calculator");
+const canonical = SITE.domain + path;
+const S = CALC_STRINGS[lang];
+const N = numerals(lang);
+const calcPath = langPath(lang, "/bazi-calculator");
+
+// 标题 / 描述是 TASK-45.5 任务书草稿(en 标题)与本次起草(zh-hant 两条),待用户过目;长度按
+// check_site_seo 规则核过(标题 ≤ 60、en 描述 140–160、zh-hant 描述 60–90)
+const PAGE = {
+  en: {
+    title: "Day Master Calculator: What Is My Day Master?",
+    description:
+      "Free Day Master calculator: enter your birth date and city to find the stem of the day you were born — your Day Master — and what it means. No sign-up.",
+    h1: "What is my Day Master?",
+    h1Sub: "Find the stem of the day you were born — free, no sign-up",
+    crumb: "Day Master Calculator",
+    slipLabel: "生辰帖",
+    vtext: "日主查询",
+    asideLabel: "Day Master finder",
+    inShort:
+      "Your Day Master is the Heavenly Stem of your birth day — the one character every other part of the chart is read against. Enter your birth date below to see which of the ten Day Masters you are.",
+    sections: [
+      {
+        kicker: "The basics",
+        title: "What a Day Master is",
+        html: 'In BaZi (八字, "eight characters") the moment of birth is written as four pillars — year, month, day and hour — each with a Heavenly Stem and an Earthly Branch. The stem of the <strong>day pillar</strong> is your Day Master: it stands for you, and the other seven characters are read as support, output, pressure or resources in relation to it. There are exactly ten Day Masters, one per Heavenly Stem — five elements, each in a Yang and a Yin form.',
+      },
+      {
+        kicker: "How it works",
+        title: "How this finder works",
+        html: 'You enter a birth date, your birthplace and one answer to a late-night question. The day pillar is the stem of the <em>calendar</em> day, so the date is usually enough — but BaZi changes the day at 23:00 (子初换日), and the True Solar Time correction depends on your birthplace\'s longitude, which is why both are asked. The result is computed by the same deterministic engine as the app; nothing is guessed in the browser.',
+      },
+      {
+        kicker: "Next",
+        title: "Once you know your Day Master",
+        html: 'Each of the ten Day Masters has its own page: what it describes, how the birth season shapes it, how it reads strong or weak, and how it pairs with the others. Your Day Master is the entry point — the full chart adds the month, the elements balance and the luck pillars.',
+      },
+    ],
+    midnightNote: "Born between 23:00 and 24:00? Your day pillar belongs to the next day — confirm it with the full calculator.",
+    gridTitle: "The ten Day Masters",
+    faqTitle: "Day Master questions",
+    faq: [
+      { q: "Do I need my birth time to find my Day Master?", a: "No. The Day Master is the stem of the calendar day, so the date is enough — unless you were born within an hour of midnight, which is why the finder asks one late-night question.", id: "day-master-need-birth-time" },
+      { q: "Why does my Day Master differ on another site?", a: "Usually the 23:00 rule. BaZi changes the day at 23:00, not at midnight: a birth at 23:30 counts as the next day here. Sites that split early and late Rat hours can show the other day.", id: "day-master-differs-another-site" },
+      { q: "Is the Day Master finder free?", a: "Yes. The Day Master, the day pillar and the link to its page are free with no sign-up — and so is the full chart with Four Pillars, elements and luck pillars.", id: "day-master-finder-free" },
+    ],
+    webAppName: "Day Master Calculator",
+  },
+  "zh-hant": {
+    title: "日主查詢:輸入出生日期,查出你的日主",
+    description:
+      "免費日主查詢,免註冊:輸入出生日期與出生地,查出你出生那天的天干——你的日主,看它是十日主中的哪一個、代表什麼、該從哪裡讀起。",
+    h1: "我的日主是什麼?",
+    h1Sub: "輸入出生日期,查出你出生那天的天干——免費,免註冊",
+    crumb: "日主查詢",
+    slipLabel: "生辰帖",
+    vtext: "日主查詢",
+    asideLabel: "日主查詢",
+    inShort: "日主是你出生那一天的天干——命盤裡其他七個字都以它為參照來讀。在下方輸入出生日期,看看你是十日主中的哪一個。",
+    sections: [
+      {
+        kicker: "基本概念",
+        title: "什麼是日主",
+        html: "八字把出生時刻寫成四柱——年、月、日、時,每柱一個天干、一個地支。<strong>日柱</strong>的天干就是你的日主:它代表你,其餘七個字都相對於它讀成生扶、輸出、壓力或資源。日主正好十個,一天干一個——五行各分陽與陰兩種。",
+      },
+      {
+        kicker: "怎麼查",
+        title: "這個查詢怎麼算",
+        html: "你輸入出生日期、出生地,並回答半夜那一問。日柱是<em>曆日</em>當天的天干,所以多數時候有日期就夠——但八字 23:00 換日(子初換日),真太陽時修正又取決於出生地經度,所以兩樣都問。結果由與 App 同一套確定性引擎計算,瀏覽器不猜任何東西。",
+      },
+      {
+        kicker: "下一步",
+        title: "知道日主之後",
+        html: "十日主各有一頁:它描述什麼、出生季節怎麼影響它、旺與弱怎麼讀、與其他日主怎麼搭配。日主是入口——完整命盤再加上月令、五行強弱與大運。",
+      },
+    ],
+    midnightNote: "23:00 到 24:00 之間出生?你的日柱屬於次日,請用完整排盤器確認。",
+    gridTitle: "十日主",
+    faqTitle: "日主常見問題",
+    faq: [
+      { q: "查日主需要出生時辰嗎?", a: "不需要。日主是曆日當天的天干,有日期就夠——除非你出生在午夜前後一小時內,所以查詢會多問一句半夜那一問。", id: "day-master-need-birth-time" },
+      { q: "為什麼我的日主和別的網站不一樣?", a: "多數是 23:00 換日的差異。八字在 23:00 換日,不是午夜:23:30 出生在這裡算次日。分早晚子時的網站可能顯示另一天。", id: "day-master-differs-another-site" },
+      { q: "日主查詢是免費的嗎?", a: "是。日主、日柱與該頁的連結都免費、無需註冊——四柱、五行與大運的完整命盤也免費。", id: "day-master-finder-free" },
+    ],
+    webAppName: "日主查詢",
+  },
+} as const;
+const T = PAGE[lang];
+const faq = T.faq as readonly { q: string; a: string; id: string }[];
+assertFaqItems(faq, "日主查询页 FAQ");
+if (T.sections.length > N.length) throw new Error("DayMasterCalculatorPage: 章节数超出大写数字表");
+
+// 数据岛:日主表(名称 / 路径 / 该页 In short / 可达)+ 术语 / 可达集 / 国家名 + 端点基址
+const entries = (await getCollection("day-master")).filter((e) => e.data.lang === lang);
+const island = serializeCalculatorData({
+  ...buildDayMasterData(lang, { terms, zodiac, termDefs, siteCountries }, entries),
+  apiBaseUrl: CONFIG.api.baseUrl,
+});
+const calcLinkable = isReachable(calcPath);
+
+const jsonld = toolPageJsonld({
+  lang, domain: SITE.domain, canonical, home: SITE.domain + langPath(lang, "/"),
+  name: T.webAppName, crumb: T.crumb, faq,
+});
+const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
+---
+
+<Base {lang} title={T.title} description={T.description} {path} ogImage={SITE.domain + ogPath("calculator", lang)}>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={jsonldJson} />
+  </Fragment>
+
+  <div class="wrap">
+    <ol class="crumbs">
+      <li><a href={langPath(lang, "/")}>{lang === "en" ? "Home" : "首頁"}</a></li>
+      <li aria-current="page">{T.crumb}</li>
+    </ol>
+
+    <header class="calc-head">
+      <div>
+        <h1 class="h1">{T.h1} <span class="muted" style="font-weight:300;display:block">{T.h1Sub}</span></h1>
+        <p class="lede muted">{S.finder.midnightNote}</p>
+      </div>
+      <span class="vtext" aria-hidden="true">{T.vtext}</span>
+    </header>
+
+    <!-- 数据岛:浏览器脚本(scripts/day-master-finder.ts)读 -->
+    <script type={DATA_ISLAND_TYPE} data-dm-data set:html={island} />
+
+    <div class="calc">
+      <aside class="slip" aria-label={T.asideLabel}>
+        <span class="slip-label" aria-hidden="true">{T.slipLabel}</span>
+        <DayMasterFinder {lang} variant="page" idPrefix="dm-page" />
+      </aside>
+
+      <div class="dm-page-body">
+        <AnswerBox label={lang === "en" ? "In short" : "簡答"} text={T.inShort} />
+        {T.sections.map((sec, i) => (
+          <section class="dm-section">
+            <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><Numeral char={N[i]} /><span class="kicker">{sec.kicker}</span></div>
+            <h2 class="h2">{sec.title}</h2>
+            <div class="prose-simple" set:html={sec.html} />
+            {i === 1 && calcLinkable && (
+              <p class="caption" style="margin-top:4px"><a href={calcPath}>{lang === "en" ? "Cast the full chart instead" : "改排完整命盤"}</a></p>
+            )}
+          </section>
+        ))}
+        <section class="dm-section">
+          <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><Numeral char={N[T.sections.length]} /><span class="kicker">{lang === "en" ? "Library" : "知識庫"}</span></div>
+          <h2 class="h2">{T.gridTitle}</h2>
+          <DayMasterGrid {lang} />
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <section class="section-tight">
+    <div class="wrap" style="max-width:880px">
+      <h2 class="h2" style="margin-bottom:28px">{T.faqTitle}</h2>
+      <FaqBlock {lang} items={faq} />
+    </div>
+  </section>
+</Base>
+
+<script>
+  import "../scripts/day-master-finder";
+</script>

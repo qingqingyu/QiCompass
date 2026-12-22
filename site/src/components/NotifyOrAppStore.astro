@@ -2,15 +2,16 @@
 // 两态转化组件(规格 README §7;config.mjs 的 cta.state 切换,S05):
 // prelaunch = Buttondown 邮箱表单(原生 POST,关 JS 可提交;隐藏字段记录来源页;
 //   cta.notifyForm=false 时换成静态「即将上线」文案,见下);
-// live = App Store 徽章链接(appStoreUrl)。供首页 #notify 锚点与排盘器锁框等
-// 独立 CTA 位使用;文末面板的同类两态在 CtaPanel(带标题槽位),表单端点
+// live = App Store 徽章链接(appStoreUrl)。供首页 App 区(#app)与 /app 页等独立 CTA 位使用
+// (首页 hero 2026-12-21 TASK-45.5 起是排盘表单,排盘器锁框已随完整版退役);
+// 文末面板的同类两态在 CtaPanel(带标题槽位),表单端点
 // 两处共用 config.mjs 的 BUTTONDOWN_ACTION,不复制第二份 URL。
 import { BUTTONDOWN_ACTION, CONFIG, NOTIFY_FORM } from "../config.mjs";
 import { type Lang, UI } from "../data/site";
 
 interface Props {
   lang: Lang;
-  /** 表单隐藏 source 字段(转化归因;如 "home-notify" / "calculator-lock") */
+  /** 表单隐藏 source 字段(转化归因;如 "app-notify") */
   source: string;
   /** 覆盖默认文案(一般不传,组件内双语缺省) */
   emailPlaceholder?: string;

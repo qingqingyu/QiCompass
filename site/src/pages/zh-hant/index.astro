@@ -10,6 +10,7 @@ import Kicker from "../../components/Kicker.astro";
 import Numeral from "../../components/Numeral.astro";
 import Seal from "../../components/Seal.astro";
 import NotifyOrAppStore from "../../components/NotifyOrAppStore.astro";
+import QuickBirthForm from "../../components/QuickBirthForm.astro";
 import ShichenDial from "../../components/ShichenDial.astro";
 import WuxingCycle from "../../components/WuxingCycle.astro";
 import { numerals } from "../../data/numerals.mjs";
@@ -115,10 +116,7 @@ const guides = [
         <Kicker text="KnowFate" zh="八字排盤" dot class="ink-in" />
         <h1 class="display ink-in d1" style="margin-top:18px">免費八字排盤<em>——四柱,誠實解讀。</em></h1>
         <p class="lede ink-in d2">輸入出生日期、時辰與地點。同一輸入永遠得到同一張盤——經真太陽時修正——並附上每個部分的白話釋義。不作預測,不貼標籤。</p>
-        <div class="hero-cta ink-in d3" id="notify">
-          <NotifyOrAppStore {lang} source="home-notify" />
-          <a class="btn btn-ghost" href="/zh-hant/library">瀏覽知識庫</a>
-        </div>
+        <QuickBirthForm {lang} />
       </div>
       <div class="dial-col">
         <ShichenDial {lang} />
