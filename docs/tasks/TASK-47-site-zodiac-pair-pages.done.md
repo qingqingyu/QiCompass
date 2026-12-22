@@ -183,3 +183,12 @@
 4. 字体:发布前按 TASK-48 的新链重建(`npm run build` → `build_site_fonts.py` → `build_site_og.py` → 再 `npm run build`);顺序仍是先让 dist 含新页(预览构建,或发布后的默认构建)再重建字体。按本次实测,发布后第 0 片约 90 KiB、尾片 17 片最大 43 KiB,都在预算内。
 5. 内链(发布当天从已发布页加):46 的生肖页「好朋友 / 需磨合」名单链到对应配对页(本页正文里已有反向链接);46 的生肖总览链到配对总览;日主配对总览 `/{lang}/compatibility` 提一句并链到生肖配对总览。配对页的面包屑在 `/en/zodiac` 可达后自动多一层「Chinese Zodiac / 生肖」。
 6. 构建、合入 main,用户按上线手册部署;发布后核对:sitemap +158 个网址、`_redirects` 132 条生肖归一规则 + 90 条日主规则 = 222 条、`llms.txt` 列出 158 页。
+
+## 发布记录(2026-12-22,47.5 第 2–5 步,类级)
+
+- **抽审**:固定种子 20261221 分层抽 8 对(六合 龍×雞 / 三合 虎×狗 / 三会 猴×雞 / 六冲+相刑 虎×猴 / 相害 鼠×羊 / 相刑 鼠×兔 / 无 龍×馬 / 自配對 馬×馬),每对 en + zh-hant 共 16 页;用户 2026-12-22 在本地预览(集成分支的发布态预演产物)过目,**内容按现状通过**。
+- **标题拍板**:英文 `{Rat} and {Horse} Compatibility in Chinese Zodiac`、总览两语标题不变;**繁中改用任务书原稿首选的「合不合?」写法** `屬{鼠}和屬{馬}合不合?生肖配對`(自配对 `屬{狗}和屬{狗}合不合?生肖配對`),78 页标题由脚本按 zodiac-pairs.json animals 的 zhHant 重写(`49d0c898`),互不相同、最长 15 字;只改 `title`,description / 正文 / faq id 不动。
+- **集成**:与 TASK-46.2–46.4 在分支 `zodiac-publish` 上合并(`f5d5c120`,4 处冲突按「两边都加」解;生肖配对名次接进 `buildSectionOrder`、llms.txt 单独成小节 en「Chinese Zodiac Compatibility」/ 繁中「生肖配對」),集成经双 review 4 轮收敛(`edbe9253` / `90a64c60` / `dbaa04ef`:review 抓到 llms 顺序测试在发布态必红的正则笔误等 21 处)。
+- **发布提交 `47458181`**:158 页(156 配对 + 2 总览)`published: true` + `reviewedBy: { date: "2026-12-22", reviewer: "qingqingyu" }`、`updated` 2026-12-22;与 46 的 30 页、`launch.json` 的 `zodiac` 开关**同一次改动**;46 的生肖页「好朋友 / 需磨合」名单改为链到对应配对页(47.5 第 4 步);产物锁定句测试(`site-copy.test.mjs` / `library-jsonld.test.mjs`)改成按站点状态选四分区句子。字体按 TASK-48 新链对含已发布页的 dist 重建(`e6b39647`,繁体 19 片)。
+- **构建核对**(默认 `npm run build`):358 页;`gen-sitemap: 356 页 / 6 shard(zodiac=188)`;`gen-pair-redirects: 222 条归一规则`(90 日主 + 132 生肖);`gen-llms: 356 页 / 1052 条问答`;`check_site_seo: PASS`(含孤页检查);`check_site_glyphs: PASS`;`check_site_content.py` 344 个文件 PASS;node 120、`test_s06` 101、`test_zodiac_pair_pages` 16 全过。
+- **没做 / 留后续**:日主配对总览 `/{lang}/compatibility`「提一句并链到生肖配对总览」(47.5 第 4 步的第三处内链)——新增一句文案须用户过目,待句子里转后再加;官网部署与 Search Console 提交是用户步骤。写作素材与生成器在仓库外 `/Users/TWJ/.claude/jobs/seo-batch-2026-12-21/task47-writing/`(不进 git)。

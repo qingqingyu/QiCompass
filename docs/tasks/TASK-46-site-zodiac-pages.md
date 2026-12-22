@@ -333,3 +333,11 @@
 3. 字体:合入 TASK-48 的繁体字体拆片后按新链重建(`build_site_fonts.py` → `build_site_og.py` → `--check`),对着**含已发布页的 dist**;TC 子集预计 ≈ 590 KB。
 4. `cd site && npm run build` PASS → `python3 tools/check_site_content.py` → `python3 tools/check.py` → 合入 main → 按 `docs/官网-上线操作手册.md` 部署;核对:首页描述 / Library 标题与描述换成第四分区句子(`site-copy.test.mjs` / `library-jsonld.test.mjs` 的锁定句要同步改成四个分区的句子)、Library 生肖 12 格点亮、页脚生肖列点亮、日主页季节表的地支链接点亮、sitemap 新增 `zodiac` shard 30 个网址、`llms.txt` 多出 `## Chinese Zodiac` / `### 生肖` 小节且顺序为子→亥 → 年份页。
 5. 46.5 生肖查询工具(总览 + 每个生肖页右栏,调 TASK-45.1 的 `POST /api/public/chart`):总览的 `<!-- zodiac-lookup -->` 占位与 `ZodiacOverviewPage` 里的 `lookupHtml` 是它的落点。
+
+### 46.6 发布(2026-12-22,第 1–3 步;46.5 查询工具未做)
+
+- **抽审**:固定种子 20261221 抽 属狗 / 属牛 / 属鼠 × en + zh-hant、生肖总览 × 2、2026 马年 / 2027 羊年 × 2 共 12 页;用户 2026-12-22 在本地预览过目,**内容与三类标题按现状通过**。第四分区上线后生成的句子里,Library 英文标题拍板用「保 BaZi 去后缀」版 `The BaZi Library — Day Masters, Ten Gods, Pairs, Zodiac`(备选「Library — … | KnowFate」不采用),首页描述 / Library 描述 / 合盘总览新增句 / 页脚列 / 总览占位句按现状。
+- **发布提交 `47458181`**(与 TASK-47 的 158 页、`launch.json` 的 `zodiac: enabled: true` 同一次改动,在集成分支 `zodiac-publish` 上):30 页(12 生肖 × 2 + 总览 × 2 + 年份页 × 4)`published: true` + `reviewedBy: { date: "2026-12-22", reviewer: "qingqingyu" }`、`updated` 2026-12-22;头注释改成发布事实。构建 358 页、sitemap `zodiac=188`、孤页检查 PASS、字体重建后缺字检查 PASS(字体 / OG 生成物 `e6b39647`,繁体 19 片)。
+- **分区登记与 site-copy 第四分区模板**随 46.3 落地(`9c78eca2`),发布态下首页描述 / Library 标题 / 描述自动换成四分区版;两处产物锁定句测试改成按站点状态选。
+- **46.5 生肖查询工具**:等 TASK-45 官网部分合入后,复用其公开端点请求代码在集成分支上补做(总览 `<!-- zodiac-lookup -->` 与 `ZodiacOverviewPage` 的 `lookupHtml` 是落点);不卡 2027-01-10 上线。
+- **用户步骤**:合入 main 后按 `docs/官网-上线操作手册.md` 部署官网;Search Console 重新提交 sitemap。
