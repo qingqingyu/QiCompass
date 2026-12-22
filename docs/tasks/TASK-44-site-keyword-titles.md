@@ -90,7 +90,7 @@
 
 分支 `guanwang`(基于 main `b577a3e5`,含生肖分区发布),两个提交:`0c22a27f`(44.1–44.4 标题 + 44.6 分享图副题)、`d9723068`(44.5 链接文字);并入 main `c5ae9b88`(TASK-45)后再做 44.5。
 
-**双 review(2026-12-22,Three Check + code-review-expert 交替)**:第 1 轮 Three Check 查出实施记录 4 处与事实不符(英文对照表 23 个占位页仍写意象版、合计行仍是「6 页」;粘贴进来的干跑文件自带第二个 H1 与「未写入,等确认」;兜底长度区间 43–47 实为 42–47;「以 description 首句顺序为准」对 6 页不成立),在 `b57ac0ff` 收口——四张对照表按已提交的 frontmatter 重新生成,其余三张与原表逐行相同;code-review-expert 对代码 / 数据未发现需要改的问题。标题 / 副题 / 链接文字(用户拍板的文案)一字未动。
+**双 review(2026-12-22,Three Check + code-review-expert 交替)**:没有查出代码 / 数据问题——130 个标题逐页对 `terms.json` / `compat-pairs.json` / 各页 `polarity` 核过,`<title>` / H1 / og:title / JSON-LD headline 与 frontmatter 一致,manifest 三向哈希(script / 12 张 PNG / 24 个字体)独立复核一致;修的只有文档:第 1 轮 Three Check 查出实施记录 4 处与事实不符(英文对照表 23 个占位页仍写意象版、合计行仍是「6 页」;粘贴进来的干跑文件自带第二个 H1 与「未写入,等确认」;兜底长度区间 43–47 实为 42–47;「以 description 首句顺序为准」对 6 页不成立),`b57ac0ff` 收口——四张对照表按已提交的 frontmatter 重新生成,其余三张与原表逐行相同;第 2 轮 Three Check 补本段(`9407d844`);第 2 轮 code-review-expert 查出 `README-2026-11-27.md` 状态表本任务仍写「待实施」,随本提交同步。标题 / 副题 / 链接文字(用户拍板的文案)一字未动。
 
 **用户逐题拍板(2026-12-22,一题一题问)**
 1. 占位意象的 23 个英文配对页 → 用兜底写法 `{A} and {B} Compatibility in BaZi`(与 6 页超长页同款,共 29 页;其余 26 页保留真意象)。
