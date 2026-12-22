@@ -65,6 +65,25 @@ function fail(msg) {
   throw new Error(`zodiac.mjs: ${msg}`);
 }
 
+/**
+ * 配对页网址段(/{lang}/zodiac/compatibility/{a}-and-{b};TASK-47.5 第 4 步起生肖页事实格的
+ * 「好朋友 / 需磨合」名单链到这里)。配对页只按地支顺序(子→亥)建页——反序网址只有 301
+ * (gen-pair-redirects.mjs)没有页面,所以两个生肖先按地支序排好再拼:入参顺序无关,自配对
+ * (a、b 同支)合法。a / b = 带 branch 与 slug 的生肖(zodiac.json animals[] 条目)。任一地支不在
+ * BRANCH_ORDER → 抛错点名:indexOf 的 −1 若不拦,认不出的支会被静默排到前面,拼出一个只有
+ * 301 没有页面的网址。与 zodiac-pairs.json pairs[].slug 同一规则(site/tests/zodiac.test.mjs
+ * 锁 12 × 12 恰好 78 个、与它逐一相等)。
+ */
+export function pairSlug(a, b) {
+  const ia = BRANCH_ORDER.indexOf(a?.branch);
+  const ib = BRANCH_ORDER.indexOf(b?.branch);
+  if (ia === -1 || ib === -1) {
+    fail(`配对页网址段无从拼:地支 ${JSON.stringify([a?.branch, b?.branch])} 不在子→亥 12 支里`);
+  }
+  const [first, second] = ia <= ib ? [a, b] : [b, a];
+  return `${first.slug}-and-${second.slug}`;
+}
+
 // ---------- 数据形状守卫 ----------
 // zodiac.json 由导出脚本生成、tools/tests 锁过结构,但站点侧仍逐字段校验:页面层直接拿这些
 // 字段渲染,缺了 / 坏了要在构建期点名,不能渲染成「undefined–undefined」、不能让 polarity 的

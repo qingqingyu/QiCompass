@@ -1,12 +1,13 @@
 // 生肖取数与区块渲染(src/lib/zodiac.mjs,TASK-46.3)的单元用例:createZodiac 的两份数据一致性校验、
-// 年份表 / 关系表 / 三年对照表的渲染、占位注入的「恰好一次」、年份页网址形态。
-// 运行:node --test site/tests/zodiac.test.mjs(读真实 zodiac.json / terms.json,不另写夹具数据)
+// 年份表 / 关系表 / 三年对照表的渲染、占位注入的「恰好一次」、年份页网址形态、配对页网址段 pairSlug
+// (TASK-47.5 第 4 步,生肖页事实格的链接;与 zodiac-pairs.json 的 78 个 slug 锁相等)。
+// 运行:node --test site/tests/zodiac.test.mjs(读真实 zodiac.json / terms.json / zodiac-pairs.json,不另写夹具数据)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   createZodiac, relationText, injectBlock, renderYearsTable, renderRelationsTable, renderLichunTable,
-  YEAR_SLUG_RE, PLACEHOLDERS, EL_CLASS,
+  YEAR_SLUG_RE, PLACEHOLDERS, EL_CLASS, pairSlug,
 } from "../src/lib/zodiac.mjs";
 
 const zodiacJson = JSON.parse(readFileSync(new URL("../src/data/zodiac.json", import.meta.url), "utf-8"));
@@ -62,6 +63,32 @@ test("relationText / YEAR_SLUG_RE / PLACEHOLDERS", () => {
   assert.equal(YEAR_SLUG_RE.test("compatibility"), false);
   for (const [k, v] of Object.entries(PLACEHOLDERS)) assert.match(v, /^<!-- zodiac-[a-z]+ -->$/, k);
   assert.deepEqual(Object.keys(EL_CLASS).sort(), ["土", "木", "水", "火", "金"].sort());
+});
+
+test("pairSlug:入参顺序无关、拼出地支序的正序配对网址段;12 × 12 恰好 78 个且与 zodiac-pairs.json 的 pairs[].slug 逐一相等;地支认不出 → 抛错点名", () => {
+  const Z = createZodiac(zodiacJson, groups);
+  const rank = new Map(Z.ANIMALS.map((a, i) => [a.slug, i]));
+  const got = new Set();
+  for (const a of Z.ANIMALS) {
+    for (const b of Z.ANIMALS) {
+      const s = pairSlug(a, b);
+      assert.equal(pairSlug(b, a), s, `${a.slug} / ${b.slug}:网址段应与入参顺序无关`);
+      const [x, y] = s.split("-and-");
+      assert.ok(rank.get(x) <= rank.get(y), `${s} 应按地支序(前一个不晚于后一个)——反序网址只有 301 没有页面`);
+      got.add(s);
+    }
+  }
+  assert.equal(got.size, 78, "66 个不同生肖组合 + 12 个自配对");
+  const pairsJson = JSON.parse(readFileSync(new URL("../src/data/zodiac-pairs.json", import.meta.url), "utf-8"));
+  assert.deepEqual([...got].sort(), pairsJson.pairs.map((p) => p.slug).sort(), "与 zodiac-pairs.json(配对页内容集合 slug 的来源)逐一相等");
+  // 生肖页事实格(TASK-47.5 第 4 步):狗的好朋友 兔 / 虎 / 马与需磨合 龙;自配对合法
+  const dog = Z.animalBySlug("dog");
+  assert.deepEqual([...dog.friends, dog.clash].map((br) => pairSlug(dog, Z.animalByBranch(br))),
+    ["rabbit-and-dog", "tiger-and-dog", "horse-and-dog", "dragon-and-dog"]);
+  assert.equal(pairSlug(dog, dog), "dog-and-dog");
+  // 认不出的地支不静默排前(indexOf 的 −1):抛错点名
+  assert.throws(() => pairSlug(dog, { branch: "X", slug: "x" }), /配对页网址段无从拼:地支 \["戌","X"\] 不在子→亥 12 支里/);
+  assert.throws(() => pairSlug(null, dog), /zodiac\.mjs: 配对页网址段无从拼/);
 });
 
 test("renderYearsTable:10 行、2026 行的年份链到年份页、纳音取 en 译名、占位不被当成数据", () => {

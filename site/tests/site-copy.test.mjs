@@ -32,7 +32,8 @@ for (let mask = 1; mask < 1 << SECTIONS.length; mask += 1) {
 const distDir = new URL("../dist/", import.meta.url);
 const hasDist = existsSync(distDir);
 
-// 锁定句(2026-12-21 用户过目):三个分区都上线 = 当前站点状态
+// 锁定句(2026-12-21 用户过目):三个分区(日主 / 十神 / 合盘配对)上线、生肖分区未上线时的句子;
+// 生肖分区 2026-12-22 发布后当前站点状态是下面的 LOCKED_FOUR——这一组只在生肖分区关着时被产物锁选中
 const LOCKED = {
   "en": {
     title: "The BaZi Library — Day Masters, Ten Gods, Pairs",
@@ -166,7 +167,7 @@ test("pickHomeDescription:三个分区都上线 → 锁定句;只有日主上线
   }
 });
 
-test("pickHomeDescription:四个分区都上线 → en 退到短名版富版(待过目句),zh-hant 仍是富版;都在分带内", () => {
+test("pickHomeDescription:四个分区都上线 → en 退到短名版富版(用户 2026-12-22 过目),zh-hant 仍是富版;都在分带内", () => {
   for (const lang of ["en", "zh-hant"]) {
     const [min, max] = DESC_BAND[lang];
     const all = pickHomeDescription(lang, SECTIONS);

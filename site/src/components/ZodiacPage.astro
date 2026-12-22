@@ -14,14 +14,17 @@ import { STEM_ELEMENT } from "../lib/daymaster.mjs";
 import { sectionTocFromBody } from "../lib/headings.mjs";
 import { isReachable } from "../data/reachability.mjs";
 import { Z } from "../lib/zodiac-data.mjs";
-import { BRANCH_ORDER, EL_CLASS, injectBlock, PLACEHOLDERS, renderYearsTable } from "../lib/zodiac.mjs";
+import { EL_CLASS, injectBlock, pairSlug, PLACEHOLDERS, renderYearsTable } from "../lib/zodiac.mjs";
 import type { CollectionEntry } from "astro:content";
 
 interface Props {
   entry: CollectionEntry<"zodiac">;
 }
-// 事实格链接用的生肖最小字段(注解不嵌 {} 字面量,理由同 TenGodsRail.astro)
+// 事实格链接用的生肖最小字段(注解不嵌 {} 字面量,理由同 TenGodsRail.astro)。branch / slug 是
+// pairSlug(配对页网址段)读的字段,en / zh / zhHant 是链接文字——接口要与实际读到的字段一致
+// (构建链不跑 astro check,少声明不会在构建期报错,只在 IDE / astro check 里是 TS2339)
 interface AnimalRef {
+  branch: string;
   slug: string;
   en: string;
   zh: string;
@@ -71,13 +74,11 @@ const overviewHref = langPath(lang, "/zodiac");
 // 与 markdown 侧同口径(isReachable 单一事实源)
 const link = (rest: string, inner: string) =>
   isReachable(langPath(lang, rest)) ? `<a href="${langPath(lang, rest)}">${inner}</a>` : `<span class="not-launched">${inner}</span>`;
-// 好朋友 / 需磨合名单里的每个生肖链到它与本生肖的配对页(TASK-47.5 第 4 步):配对页只按地支
-// 顺序(子→亥)建页,反序网址只有 301,所以这里先按地支序排好再拼 slug;配对页未发布 /
-// 分区未开时由 link() 灰显(可达性单一事实源)
-const pairLink = (a: AnimalRef, b: AnimalRef) => {
-  const [first, second] = BRANCH_ORDER.indexOf(a.branch) <= BRANCH_ORDER.indexOf(b.branch) ? [a, b] : [b, a];
-  return link(`/zodiac/compatibility/${first.slug}-and-${second.slug}`, lang === "en" ? `${b.en} · <span class="zh">${b.zh}</span>` : b.zhHant);
-};
+// 好朋友 / 需磨合名单里的每个生肖链到它与本生肖的配对页(TASK-47.5 第 4 步):网址段由 pairSlug
+// 按地支序拼(配对页只按子→亥建页,反序网址只有 301);配对页未发布 / 分区未开时由 link() 灰显
+// (可达性单一事实源)
+const pairLink = (a: AnimalRef, b: AnimalRef) =>
+  link(`/zodiac/compatibility/${pairSlug(a, b)}`, lang === "en" ? `${b.en} · <span class="zh">${b.zh}</span>` : b.zhHant);
 const stemLink = (stem: string) => {
   const st = Z.stemTerm(stem);
   const el = STEM_ELEMENT[stem];

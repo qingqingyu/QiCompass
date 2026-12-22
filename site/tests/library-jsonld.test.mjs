@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { libraryDescription, pickDescription, definedTermSetNode } from "../src/lib/library-jsonld.mjs";
-import { SECTIONS, sectionIsLive } from "../src/lib/sections.mjs";
+import { SECTIONS, liveSections, sectionIsLive } from "../src/lib/sections.mjs";
 import { knownReachableRoutes } from "../src/data/reachability.mjs";
 
 const DOMAIN = "https://knowfate.app";
@@ -160,7 +160,7 @@ test("libraryDescription:返回锁定句(en / zh-hant;文案经用户过目,改�
   if (!hasDist) return; // 可达集来自真实站点状态,与 dist 构建同源
   // 锁定句按真实站点状态选:三个分区(TASK-42 用户过目)/ 四个分区(生肖分区 2026-12-22 发布,
   // 用户 2026-12-22 过目:富版 187 / 简版 228 出带,退到下面的短名版)
-  const zodiacLive = SECTIONS.filter((s) => sectionIsLive(s, knownReachableRoutes())).some((s) => s.key === "zodiac");
+  const zodiacLive = liveSections(knownReachableRoutes()).some((s) => s.key === "zodiac"); // 与 site-copy.test.mjs 同一条判定
   const [en, hant] = zodiacLive
     ? ["Every term in a BaZi chart, explained plainly: Day Masters, Ten Gods, Pairs and Zodiac, each with a one-line definition and a note on its classical source.",
        "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神、55 組日主合盤配對,以及十二生肖——每頁開頭一句簡答,附出處,持續增補。"]
@@ -201,7 +201,7 @@ test("pickDescription:富版在带内取富版;富版出带、简版在带内退
     "Plain-English BaZi reference: the ten Day Masters and the Ten Gods — one-line definitions with classical sources, from a deterministic engine, no predictions.");
 });
 
-test("pickDescription:四个分区都上线(TASK-46.3 生肖分区登记后)→ en 退到宽版(短名,待过目句),zh-hant 仍是富版", () => {
+test("pickDescription:四个分区都上线(TASK-46.3 生肖分区登记后)→ en 退到宽版(短名;用户 2026-12-22 过目),zh-hant 仍是富版", () => {
   const en = ["the ten Day Masters", "the Ten Gods", "the 55 Day Master compatibility pairs", "the 12 Chinese zodiac animals"];
   const enShort = ["Day Masters", "Ten Gods", "Pairs", "Zodiac"];
   const hant = ["十日主", "十神", "55 組日主合盤配對", "十二生肖"];
