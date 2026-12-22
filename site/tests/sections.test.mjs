@@ -37,7 +37,7 @@ test("每个分区都有 en / zh-hant 两腿的 heading / mention / title,key �
         for (const lang of LANGS) {
           const heading = names?.[lang]?.heading;
           assert.ok(typeof heading === "string" && heading.trim() === heading && heading !== "",
-          `${s.key}.subsections.${subKey}.${lang}.heading 缺失 / 为空 / 带首尾空白`);
+            `${s.key}.subsections.${subKey}.${lang}.heading 缺失 / 为空 / 带首尾空白`);
         }
       }
     }

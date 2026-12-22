@@ -326,11 +326,12 @@ ZODIAC_PAIRS_JSON = ROOT / "site" / "src" / "data" / "zodiac-pairs.json"
 
 
 def zodiac_pairs_animals() -> list[dict]:
-    """zodiac-pairs.json 的 animals 段(TASK-47;export_site_programmatic.py 导出):12 条、子→亥序,
-    每条带互异的 slug 与非空的 en / zh / zhHant。生肖配对的顺序事实源(规则 3c 链接正序 / 规则 4d
-    frontmatter 正序)与规划路由推导从这一份取;独有正文的生肖名遮盖另取 zodiac.json 的 animals[]
-    (TASK-46 × TASK-47 集成统一到那一份,见 zodiac_animal_names)。读不到 / 结构不符 → 抛
-    RuntimeError(main() 转 exit 2),不静默跳过。"""
+    """zodiac-pairs.json 的 animals 段(TASK-47;export_site_programmatic.py 导出):12 条、子→亥序。
+    本 checker 只消费每条的 slug(生肖配对的顺序事实源:规则 3c 链接正序 / 规则 4d frontmatter 正序,
+    以及规划路由推导);独有正文的生肖名遮盖另取 zodiac.json 的 animals[](TASK-46 × TASK-47 集成统一到
+    那一份,见 zodiac_animal_names),所以这里不再校验 en / zh / zhHant——那几个字段的形状由
+    export_site_programmatic.py --check(逐字节比对导出结果)兜。读不到 / 结构不符 → 抛 RuntimeError
+    (main() 转 exit 2),不静默跳过。"""
     try:
         data = json.loads(ZODIAC_PAIRS_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
@@ -341,9 +342,8 @@ def zodiac_pairs_animals() -> list[dict]:
             f"zodiac-pairs.json animals 应是 12 条生肖(实得 {len(animals) if isinstance(animals, list) else type(animals).__name__});"
             "生肖配对的路由 / 正序校验无从推导")
     for a in animals:
-        for key in ("slug", "en", "zh", "zhHant"):
-            if not isinstance(a.get(key), str) or not a[key]:
-                raise RuntimeError(f"zodiac-pairs.json animals 条目缺 {key} 或为空:{a}(生肖配对的正序校验 / 规划路由无从推导)")
+        if not isinstance(a.get("slug"), str) or not a["slug"]:
+            raise RuntimeError(f"zodiac-pairs.json animals 条目缺 slug 或为空:{a}(生肖配对的正序校验 / 规划路由无从推导)")
     slugs = [a["slug"] for a in animals]
     if len(set(slugs)) != 12:
         raise RuntimeError(f"zodiac-pairs.json animals 的 slug 须互异(实得 {slugs})")

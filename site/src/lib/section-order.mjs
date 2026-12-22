@@ -13,7 +13,7 @@
 //                  2026-12-22 TASK-46 × TASK-47 集成时接进来)
 // 四个分区里出现认不出的 slug → 抛错点名页面、终止构建,不静默排到末尾。
 //
-// 纯函数:terms 由调用方读入传入(gen-llms.mjs 是裸 Node 脚本;本模块可在 node --test 里
+// 纯函数:terms / animals 由调用方读入传入(gen-llms.mjs 是裸 Node 脚本;本模块可在 node --test 里
 // 直接测,site/tests/section-order.test.mjs)。名次只在同一语言、同一分区的详情页之间比较,
 // 页面在整体列表里占的位置不变(llms-full.txt 因此与 llms.txt 同一套顺序)。
 import { stemSlugRanks } from "./daymaster.mjs";
