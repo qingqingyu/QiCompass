@@ -291,9 +291,12 @@ test("buildSectionOrder 的 zodiac 分区(TASK-46 × TASK-47 集成):三类页�
   // animals 是必填:不给(或不是数组)在建名次规则时就抛,不留到某页「认不出」
   assert.throws(() => buildSectionOrder(groups), /animals 不是数组/);
   assert.throws(() => buildSectionOrder(groups, [{ slug: "rat" }]), /应是 12 生肖\(实得 1\)/);
-  // 三类页混在一起时 llms-full 的整段顺序(输入按网址排,配对页在前):12 生肖 → 年份页 → 配对页(子→亥),
-  // 整体位置不变、两语言各自成段、重排幂等。名次数组长度不同(生肖页 / 年份页 2 个、配对页 3 个)不会让
-  // 两类页排错:compareRanks 先比第一个元素,0 / 1 / 2 已把三类分开;同类内长度相同,按元素逐个比
+});
+
+test("orderPages:生肖分区三类页混排——12 生肖 → 年份页 → 配对页(子→亥);名次数组长度不同不错排;整体位置不变、两语言各自成段、幂等", () => {
+  // 输入按网址排(配对页在最前):名次数组长度不同(生肖页 / 年份页 2 个、配对页 3 个)不会让两类页排错——
+  // compareRanks 先比第一个元素,0 / 1 / 2 已把三类分开;同类内长度相同,按元素逐个比
+  const groups = JSON.parse(readFileSync(new URL("../src/data/terms.json", import.meta.url), "utf-8")).groups;
   const rankerOf = buildSectionOrder(groups, ANIMALS);
   const input = [
     page("https://knowfate.app/en", "pages"),

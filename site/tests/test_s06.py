@@ -31,7 +31,7 @@
      (TASK-46 × TASK-47 集成,2026-12-22):夹具页验三类页混排顺序、llms.txt 的小节标题(en ### /
      zh-hant ####,落在生肖段内)、配对总览归 Overviews、没有配对页不写空小节——用夹具而不是真实 dist,
      因为默认构建里没有可收录的生肖页、8l' 的整表比对整段跳过,集成的 classify / sectionBlocks
-     小节分支就没有任何用例走到;llms_section_block 的切分规则另做直测(不依赖 dist)
+     小节分支就没有任何用例走到;取段函数的切分规则另做直测(不依赖 dist)
 
 源文件变更(terms.json / site.ts)均 finally 原文回写;dist 变更全部在临时
 副本上做(真实 dist 只读)。gen-pair-redirects 的用例(3 / 4 / 4b / 4c / 4d / 4e–4h)
@@ -135,10 +135,15 @@ def llms_urls(text: str, heading: str) -> list[str] | None:
     return block_urls(_block_after(text, heading, r"#{2,3}"))
 
 
-def llms_section_block(text: str, heading: str, level: int) -> str | None:
+def llms_section_text(text: str, heading: str, level: int) -> str | None:
     """llms.txt 里 heading(等级 level)那一行之后、下一个「同等级或更高级」标题之前的原文;更深的小节
     标题(如生肖配对的 ### / ####)不打断本段。小节不在 = None。"""
     return _block_after(text, heading, r"#{1," + str(level) + "}")
+
+
+def llms_section_urls(text: str, heading: str, level: int) -> list[str] | None:
+    """同 llms_section_text,直接给条目网址(路径形态);小节不在 = None。"""
+    return block_urls(llms_section_text(text, heading, level))
 
 
 def full_urls(text: str, prefix: str) -> list[str]:
@@ -740,8 +745,8 @@ def main() -> int:
                 own_want = [f"/{lang}/zodiac/{s}" for s in Z_OWN] if own else []
                 pairs_want = [f"/{lang}/zodiac/compatibility/{s}" for s in Z_PAIRS] if pairs else []
                 want = own_want + pairs_want
-                block = llms_section_block(short, head, level)
-                got = block_urls(block)
+                block = llms_section_text(short, head, level)
+                got = llms_section_urls(short, head, level)
                 if pairs:
                     # 整表:配对总览留在网址位(配对页之前),剔掉后与 llms.txt 同一套顺序
                     got_full = [u for u in full_urls(full, f"/{lang}/zodiac/") if u != f"/{lang}/zodiac/compatibility"]
@@ -770,22 +775,29 @@ def main() -> int:
                            r.returncode == 0 and got == want and f"\n{sub_head}\n" not in short,
                            f"rc={r.returncode} got={got} 小节标题仍在={sub_head in short}")
 
-    # 8o llms_section_block 的切分规则直测(纯函数,不依赖 dist):同等级或更高级的标题切断本段,更深的
-    #    小节标题不打断;小节不在 → None。此前量词后的空格写在了花括号里(`#{1,2 }`),整段被当成
-    #    字面量、函数恒返回 None——8l' 只在发布态(有可收录生肖页)才跑,所以没暴露
+    # 8o 取段函数的切分规则直测(纯函数,不依赖 dist):同等级或更高级的标题切断本段,更深的小节标题
+    #    不打断;小节不在 → None;段后没有别的标题时切到文末。此前量词后的空格写在了花括号里(`#{1,2 }`),
+    #    整段被当成字面量、函数恒返回 None——8l' 只在发布态(有可收录生肖页)才跑,所以没暴露
     sample = ("# KnowFate\n\n## Z\n\n- [a](https://knowfate.app/en/zodiac/a)\n\n"
               "### Sub\n\n- [b](https://knowfate.app/en/zodiac/compatibility/b)\n\n## Next\n\n- [c](https://knowfate.app/en/c)\n")
     sample_h = ("# KnowFate\n\n### 生肖\n\n- [a](https://knowfate.app/zh-hant/zodiac/a)\n\n"
                 "#### 生肖配對\n\n- [b](https://knowfate.app/zh-hant/zodiac/compatibility/b)\n\n### 總覽\n\n- [c](https://knowfate.app/zh-hant/c)\n")
-    record("llms_section_block_deeper_heading_does_not_cut",
-           block_urls(llms_section_block(sample, "## Z", 2)) == ["/en/zodiac/a", "/en/zodiac/compatibility/b"]
-           and block_urls(llms_section_block(sample_h, "### 生肖", 3)) == ["/zh-hant/zodiac/a", "/zh-hant/zodiac/compatibility/b"],
-           f"en={block_urls(llms_section_block(sample, '## Z', 2))} zh-hant={block_urls(llms_section_block(sample_h, '### 生肖', 3))}")
-    record("llms_section_block_same_or_higher_heading_cuts",
-           block_urls(llms_section_block(sample, "## Z", 3)) == ["/en/zodiac/a"]
-           and block_urls(llms_section_block(sample, "## Next", 2)) == ["/en/c"])
-    record("llms_section_block_missing_heading_is_none",
-           llms_section_block(sample, "## Nope", 2) is None and block_urls(None) is None)
+    en_urls = llms_section_urls(sample, "## Z", 2)
+    hant_urls = llms_section_urls(sample_h, "### 生肖", 3)
+    record("llms_section_text_deeper_heading_does_not_cut",
+           en_urls == ["/en/zodiac/a", "/en/zodiac/compatibility/b"]
+           and hant_urls == ["/zh-hant/zodiac/a", "/zh-hant/zodiac/compatibility/b"],
+           f"en={en_urls} zh-hant={hant_urls}")
+    record("llms_section_text_same_or_higher_heading_cuts",
+           llms_section_urls(sample, "## Z", 3) == ["/en/zodiac/a"]
+           and llms_section_urls(sample, "## Next", 2) == ["/en/c"]
+           # llms_urls 切到 H2 / H3:对 H2 分区段,### 小节标题会切断它——所以 8l' 的生肖段必须用
+           # llms_section_text(…, level=2),不能退回 llms_urls
+           and llms_urls(sample, "## Z") == ["/en/zodiac/a"],
+           f"level3={llms_section_urls(sample, '## Z', 3)} next={llms_section_urls(sample, '## Next', 2)} h2h3={llms_urls(sample, '## Z')}")
+    record("llms_section_text_missing_heading_is_none",
+           llms_section_text(sample, "## Nope", 2) is None and block_urls(None) is None
+           and llms_section_urls(sample, "## Nope", 2) is None)
 
     # 8l 条目顺序(TASK-42.2,真实 dist):期望值按 terms.json + STEM_ORDER 在这里另算一遍(Python 侧
     #    的独立实现,不 import 生成器)——日主甲→癸、十神按 tenGods 条目顺序(别名同路径只算一个)、
@@ -808,8 +820,9 @@ def main() -> int:
            "shared with the app and every page on this site." in llms
            and "glossary" not in llms.lower() and "glossary" not in full.lower())
 
-    # 取段 / 取条目的实现是模块级 llms_urls(切到下一个 H2 / H3)/ llms_section_block(切到下一个同等级或
-    # 更高级的标题,更深的小节不打断)+ block_urls / full_urls;8n 的夹具用例与这里的真实 dist 比对共用
+    # 取段 / 取条目的实现是模块级 llms_urls(切到下一个 H2 / H3)/ llms_section_text(切到下一个同等级或
+    # 更高级的标题,更深的小节不打断)+ block_urls / llms_section_urls / full_urls;8n 的夹具用例与这里的
+    # 真实 dist 比对共用
     for lang, heads in (("en", ("## Day Masters", "## Ten Gods", "## Compatibility Pairs")),
                         ("zh-hant", ("### 日主", "### 十神", "### 合盤配對"))):
         for section, slug_list, head in (("day-master", stem_slug, heads[0]), ("ten-gods", god_slug, heads[1]),
@@ -850,8 +863,8 @@ def main() -> int:
                         + [f"/{lang}/zodiac/compatibility/{g}" for g in pair_slug])
             present = set(got_full)
             want = [p for p in want_all if p in present]
-            block = llms_section_block(llms, head, level)
-            got = block_urls(block)
+            block = llms_section_text(llms, head, level)
+            got = llms_section_urls(llms, head, level)
             has_pairs = any(p.startswith(f"/{lang}/zodiac/compatibility/") for p in got_full)
             sub_ok = ((block is not None and f"\n{sub_head}\n" in block) if has_pairs
                       else (f"\n{sub_head}\n" not in llms))
