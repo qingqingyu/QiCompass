@@ -1,7 +1,7 @@
 ---
 # S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Bing Fire Day Master (丙火)"
+title: "Bing Fire (Yang Fire) Day Master: Personality & Strengths"
 description: "Bing Fire (丙火) is Yang Fire, pictured as the sun — open, warm, giving light without asking for return. How its season, strength and Ten-God pairs are read."
 slug: bing-fire
 lang: en

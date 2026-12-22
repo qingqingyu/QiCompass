@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丙火與庚金:只看日主的一對"
+title: "丙火與庚金合盤配對:偏財與七殺"
 description: "庚金看丙火是七殺,丙火看庚金是偏財;五行上火剋金,兩干無合也無沖。這道落在庚金身上的熱,讀起來是鍛鍊還是損耗,兩張盤怎麼決定,本頁說明。"
 slug: bing-fire-and-geng-metal
 lang: zh-hant

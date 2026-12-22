@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "戊土與壬水:堤防與大江"
+title: "戊土與壬水合盤配對:偏財與七殺"
 description: "戊土看壬水是偏財,壬水看戊土是七殺;五行土剋水,兩干無合也無沖。這一對的重量落在哪裡,兩張完整命盤怎麼決定,該往哪裡看,本頁說明。"
 slug: wu-earth-and-ren-water
 lang: zh-hant

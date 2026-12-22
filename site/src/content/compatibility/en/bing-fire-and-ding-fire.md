@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Bing Fire and Ding Fire: Sun and Lamp"
+title: "Bing Fire and Ding Fire Compatibility: Sun and Lamp"
 description: "Two Fire Day Masters of opposite polarity: each reads the other as Rob Wealth. No combination, no clash — the interest is in who lights the room."
 slug: bing-fire-and-ding-fire
 lang: en

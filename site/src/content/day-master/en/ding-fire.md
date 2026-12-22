@@ -1,7 +1,7 @@
 ---
 # S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Ding Fire Day Master (丁火)"
+title: "Ding Fire (Yin Fire) Day Master: Personality & Strengths"
 description: "Ding Fire (丁火) is Yin Fire, pictured as a lamp — focused, attentive, lighting what is close at hand. How season, strength and its Ten-God pairs are read."
 slug: ding-fire
 lang: en

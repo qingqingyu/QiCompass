@@ -1,7 +1,7 @@
 ---
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
-title: "Two Geng Metals: Two Blades, One Whetstone"
+title: "Geng Metal and Geng Metal Compatibility in BaZi"
 description: "Two Geng Metal Day Masters read each other as Companion — the same blunt metal, the same edge. What a same-stem pair shares and where it rubs."
 slug: geng-metal-and-geng-metal
 lang: en

@@ -1,7 +1,7 @@
 ---
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
-title: "Two Yi Woods: Vines on the Same Trellis"
+title: "Yi Wood and Yi Wood Compatibility: Vines on the Same Trellis"
 description: "Two Yi Wood Day Masters read each other as Companion — same element, same bend. Where a same-stem pair understands without explaining, and where it competes."
 slug: yi-wood-and-yi-wood
 lang: en

@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "甲木與乙木:同一種五行的兩個人"
+title: "甲木與乙木合盤配對:劫財與劫財"
 description: "甲木與乙木互看對方是劫財——同屬木,陰陽相反。一個是樹幹,一個是藤蔓,根扎在同一片土裡;這一對怎麼互看、合盤又該往哪裡看,本頁說明。"
 slug: jia-wood-and-yi-wood
 lang: zh-hant

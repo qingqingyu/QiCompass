@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "乙木與辛金:花與剪"
+title: "乙木與辛金合盤配對:七殺與偏財"
 description: "乙木看辛金是七殺,辛金看乙木是偏財;兩干相沖。相沖是節奏不同,不是結論——這一對的兩個方向,以及完整合盤該看什麼,本頁說明。"
 slug: yi-wood-and-xin-metal
 lang: zh-hant

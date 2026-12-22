@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "甲木與戊土:大樹與山"
+title: "甲木與戊土合盤配對:偏財與七殺"
 description: "甲木看戊土是偏財,戊土看甲木是七殺;五行木剋土,兩干無合也無沖。這一對只看日主是什麼樣子,完整的命盤又補上什麼,本頁說明。"
 slug: jia-wood-and-wu-earth
 lang: zh-hant

@@ -1,7 +1,7 @@
 ---
 # S07 批次三(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Seven Killings (七杀) in Your BaZi Chart"
+title: "Seven Killings (七杀) in BaZi: Meaning & How to Find It"
 description: "Seven Killings (七杀) is the stem that controls your Day Master head-on. Classical texts read its pressure as drive and decisiveness — here is how to find yours."
 slug: seven-killings
 lang: en

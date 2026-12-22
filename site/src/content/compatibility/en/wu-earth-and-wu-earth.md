@@ -1,7 +1,7 @@
 ---
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
-title: "Two Wu Earths: A Same-Stem BaZi Pair"
+title: "Wu Earth and Wu Earth Compatibility in BaZi"
 description: "Two Wu Earth Day Masters read each other as Companion — two cliffs facing across a valley. Steady, slow, and both waiting for the other to move first."
 slug: wu-earth-and-wu-earth
 lang: en

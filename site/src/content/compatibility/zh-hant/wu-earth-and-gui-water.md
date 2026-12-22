@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "戊土與癸水:只看日主的一對"
+title: "戊土與癸水合盤配對:正財與正官"
 description: "戊土看癸水是正財,癸水看戊土是正官;兩干又屬五合。一道堤和它攔住的雨。這一對在日主這一層長什麼樣子,本頁說明,也點出它漏了什麼。"
 slug: wu-earth-and-gui-water
 lang: zh-hant

@@ -1,7 +1,7 @@
 ---
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
-title: "Two Ji Earths: Neighboring Gardens"
+title: "Ji Earth and Ji Earth Compatibility: Neighboring Gardens"
 description: "Two Ji Earth Day Masters read each other as Companion — the same soil, turned the same way. What a same-stem pair shares, and where the charts diverge."
 slug: ji-earth-and-ji-earth
 lang: en

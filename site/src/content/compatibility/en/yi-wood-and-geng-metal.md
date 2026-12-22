@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Yi Wood and Geng Metal: The Vine and the Blade"
+title: "Yi Wood and Geng Metal Compatibility: The Vine and the Blade"
 description: "Geng Metal reads Yi Wood as Direct Wealth; Yi Wood reads Geng Metal as Direct Officer. The stems also combine. What this pair holds — and what it leaves out."
 slug: yi-wood-and-geng-metal
 lang: en

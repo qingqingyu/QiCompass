@@ -1,7 +1,7 @@
 ---
 # S07 批次二(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Ji Earth Day Master (己土)"
+title: "Ji Earth (Yin Earth) Day Master: Personality & Strengths"
 description: "Ji Earth (己土) is the Yin form of Earth, pictured as garden soil — practical, nurturing, the medium things grow in. How its season, roots and pairs are read."
 slug: ji-earth
 lang: en

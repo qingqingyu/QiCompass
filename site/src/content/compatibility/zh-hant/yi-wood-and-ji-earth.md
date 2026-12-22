@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "乙木與己土:只看日主的一對"
+title: "乙木與己土合盤配對:偏財與七殺"
 description: "乙木看己土是偏財,己土看乙木是七殺;木剋土,無合也無沖。一片草地和一畝田土,兩個方向讀起來差很多,本頁說清楚,也點出它漏了什麼。"
 slug: yi-wood-and-ji-earth
 lang: zh-hant

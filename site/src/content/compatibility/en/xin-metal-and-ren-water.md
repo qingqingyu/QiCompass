@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Xin Metal and Ren Water: Needle in the River"
+title: "Xin Metal and Ren Water Compatibility: Needle in the River"
 description: "Xin Metal sees Ren Water as Hurting Officer; Ren Water sees Xin Metal as Direct Resource. Metal feeds Water, with no combination or clash. What the charts add."
 slug: xin-metal-and-ren-water
 lang: en

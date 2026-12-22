@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "乙木與壬水:只看日主的一對"
+title: "乙木與壬水合盤配對:正印與傷官"
 description: "乙木看壬水是正印,壬水看乙木是傷官;水生木,像江水與岸邊的藤蔓。這一對只看日主是什麼模樣,以及還有哪些得交給完整的命盤。"
 slug: yi-wood-and-ren-water
 lang: zh-hant

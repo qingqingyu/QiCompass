@@ -1,7 +1,7 @@
 ---
 # S07 批次三(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Direct Officer (正官) in Your BaZi Chart"
+title: "Direct Officer (正官) in BaZi: Meaning & How to Find It"
 description: "Direct Officer (正官) is the stem that disciplines your Day Master fairly — structure, duty, legitimate order. Classical texts read it as the fair governor."
 slug: direct-officer
 lang: en

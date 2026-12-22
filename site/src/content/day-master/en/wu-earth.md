@@ -1,7 +1,7 @@
 ---
 # S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Wu Earth Day Master (戊土)"
+title: "Wu Earth (Yang Earth) Day Master: Personality & Strengths"
 description: "Wu Earth (戊土) is Yang Earth, pictured as a mountain — stable, protective, slow to move and hard to shake. How season, strength and its pairs are read."
 slug: wu-earth
 lang: en

@@ -1,7 +1,7 @@
 ---
 # S07 批次二(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Ren Water Day Master (壬水)"
+title: "Ren Water (Yang Water) Day Master: Personality & Strengths"
 description: "Ren Water (壬水) is Yang Water, pictured as a great river — expansive, restless, carrying ideas a long way. How its season, strength and Ten-God pairs are read."
 slug: ren-water
 lang: en

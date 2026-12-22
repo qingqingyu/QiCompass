@@ -1,7 +1,7 @@
 ---
 # S07 批次四(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Rob Wealth (劫财) in Your BaZi Chart"
+title: "Rob Wealth (劫财) in BaZi: Meaning & How to Find It"
 description: "Rob Wealth (劫财) is your Day Master's sibling stem — sharing, bargaining, competition. Classical texts read it as daring energy that must be given terms."
 slug: rob-wealth
 lang: en
