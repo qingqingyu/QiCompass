@@ -12,6 +12,7 @@ import {
 
 const zodiacJson = JSON.parse(readFileSync(new URL("../src/data/zodiac.json", import.meta.url), "utf-8"));
 const groups = JSON.parse(readFileSync(new URL("../src/data/terms.json", import.meta.url), "utf-8")).groups;
+const pairsJson = JSON.parse(readFileSync(new URL("../src/data/zodiac-pairs.json", import.meta.url), "utf-8"));
 const link = (href, inner) => `<a href="/en${href}">${inner}</a>`;
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -79,7 +80,6 @@ test("pairSlug:入参顺序无关、拼出地支序的正序配对网址段;12 �
     }
   }
   assert.equal(got.size, 78, "66 个不同生肖组合 + 12 个自配对");
-  const pairsJson = JSON.parse(readFileSync(new URL("../src/data/zodiac-pairs.json", import.meta.url), "utf-8"));
   assert.deepEqual([...got].sort(), pairsJson.pairs.map((p) => p.slug).sort(), "与 zodiac-pairs.json(配对页内容集合 slug 的来源)逐一相等");
   // 生肖页事实格(TASK-47.5 第 4 步):狗的好朋友 兔 / 虎 / 马与需磨合 龙;自配对合法
   const dog = Z.animalBySlug("dog");
