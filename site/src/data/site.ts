@@ -72,6 +72,9 @@ type UiStrings = {
     tagline: string;
     colDayMasters: string;
     colTenGods: string;
+    /** 生肖列(TASK-46.3):12 生肖入口 + 总览 */
+    colZodiac: string;
+    colZodiacOverview: string;
     colElements: string;
     colTools: string;
     allDayPillars: string;
@@ -95,6 +98,8 @@ export const UI: Record<Lang, UiStrings> = {
       tagline: 'A BaZi (Four Pillars) reference and free calculator. Deterministic charts, careful words — for self-reflection, not prediction.',
       colDayMasters: 'Day Masters',
       colTenGods: 'Ten Gods',
+      colZodiac: 'Chinese Zodiac',
+      colZodiacOverview: 'All 12 animals',
       colElements: 'Elements & Stars',
       colTools: 'Tools & Guides',
       allDayPillars: 'All 60 day pillars',
@@ -116,6 +121,8 @@ export const UI: Record<Lang, UiStrings> = {
       tagline: '八字(四柱)知識站與免費排盤器。確定性排盤,措辭克制——供自我認識,不作預測。',
       colDayMasters: '十日主',
       colTenGods: '十神',
+      colZodiac: '生肖',
+      colZodiacOverview: '十二生肖總覽',
       colElements: '五行與神煞',
       colTools: '工具與指南',
       allDayPillars: '六十甲子日柱',

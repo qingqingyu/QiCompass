@@ -9,7 +9,7 @@
 // heading = 分区标题;mention = 句子里用的名词短语(带数量,数量是领域事实:十天干、
 // 十神、55 对、5 行、20 颗、60 柱);title = <title> 里用的短名(<title> 连同品牌后缀
 // 须 ≤ 60 字符,heading 放不下时靠它——en 的「Compatibility Pairs」连同另外两个分区放不进
-// 60,用「Pairs」;与 heading 相同就写同一个词)。
+// 60,用「Pairs」;与 heading 相同就写同一个词;生肖分区同理用「Zodiac」)。
 
 export const LANGS = ["en", "zh-hant"];
 
@@ -29,6 +29,20 @@ export const SECTIONS = [
     key: "compatibility",
     en: { heading: "Compatibility Pairs", mention: "the 55 Day Master compatibility pairs", title: "Pairs" },
     "zh-hant": { heading: "合盤配對", mention: "55 組日主合盤配對", title: "合盤配對" },
+  },
+  {
+    // TASK-46.3(2026-12-21):生肖 12 页 + 总览 + 年份页;title 用短名 Zodiac——四个分区的
+    // heading 连同品牌后缀放不进 60 字符(site-copy.mjs 的 Library 标题按需退到短名版)
+    key: "zodiac",
+    en: { heading: "Chinese Zodiac", mention: "the 12 Chinese zodiac animals", title: "Zodiac" },
+    "zh-hant": { heading: "生肖", mention: "十二生肖", title: "生肖" },
+    // 分区内的小节(TASK-47 生肖配对,2026-12-22 接入):/{lang}/zodiac/compatibility/{a}-and-{b} 归
+    // zodiac 分区管(launch.json 的同一个前缀开关),但 llms.txt 里单独成小节;key = 分区之后的
+    // 网址段。gen-llms 的 classify 与小节标题都从这里取;分区内总览页 /{lang}/zodiac/compatibility
+    // (比详情页少一段)按 overview 组列
+    subsections: {
+      compatibility: { en: { heading: "Chinese Zodiac Compatibility" }, "zh-hant": { heading: "生肖配對" } },
+    },
   },
 ];
 
@@ -70,6 +84,28 @@ export function sectionIsLive(section, routes) {
  */
 export function liveSections(routes) {
   return SECTIONS.filter((s) => sectionIsLive(s, routes));
+}
+
+/** 分区是否登记了某个小节(key = 分区之后的网址段;见 SECTIONS 的 subsections)。 */
+export function hasSubsection(section, key) {
+  return Object.hasOwn(section.subsections ?? {}, key);
+}
+
+/** 分区内小节的标题按语言取;分区没登记该小节 / 缺标题 → 抛错点名(不静默拼出「### undefined」)。 */
+export function subsectionName(section, lang, key) {
+  if (!hasSubsection(section, key)) {
+    throw new Error(`sections.mjs: 分区 ${section.key} 没登记小节 ${key}(在 SECTIONS 的 subsections 登记)`);
+  }
+  const sub = section.subsections[key];
+  if (sub === null || typeof sub !== "object") {
+    throw new Error(`sections.mjs: 分区 ${section.key} 的小节 ${key} 须是 { en: { heading }, "zh-hant": { heading } } 形态`);
+  }
+  const names = sub[lang] ?? sub.en;
+  const name = names?.heading;
+  if (typeof name !== "string" || name.trim() === "") {
+    throw new Error(`sections.mjs: 分区 ${section.key} 的小节 ${key} 缺 ${lang}.heading`);
+  }
+  return name;
 }
 
 /** 分区名按语言取(field = heading / mention / title)。缺该语言回落 en;字段本身缺失 / 为空

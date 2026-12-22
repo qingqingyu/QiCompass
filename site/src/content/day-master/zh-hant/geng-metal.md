@@ -64,10 +64,10 @@ faq:
 
 | 季節 | 月支 | 變化 |
 | ---- | ---- | ---- |
-| 春 | [寅](/zh-hant/zodiac/yin "future") [卯](/zh-hant/zodiac/mao "future") [辰](/zh-hant/zodiac/chen "future") | 金剋木——財旺之季,但春木茂盛,刀刃辛苦。 |
-| 夏 | [巳](/zh-hant/zodiac/si "future") [午](/zh-hant/zodiac/wu "future") [未](/zh-hant/zodiac/wei "future") | 火剋金——最烈的壓力。濕土與水的支持通常最要緊。 |
-| 秋 | [申](/zh-hant/zodiac/shen "future") [酉](/zh-hant/zodiac/you "future") [戌](/zh-hant/zodiac/xu "future") | 金當令:全力。通常尋火來成形、水來表達。 |
-| 冬 | [亥](/zh-hant/zodiac/hai "future") [子](/zh-hant/zodiac/zi "future") [丑](/zh-hant/zodiac/chou "future") | 寒金。取暖之火通常是第一需要——調候。 |
+| 春 | [寅](/zh-hant/zodiac/tiger "future") [卯](/zh-hant/zodiac/rabbit "future") [辰](/zh-hant/zodiac/dragon "future") | 金剋木——財旺之季,但春木茂盛,刀刃辛苦。 |
+| 夏 | [巳](/zh-hant/zodiac/snake "future") [午](/zh-hant/zodiac/horse "future") [未](/zh-hant/zodiac/goat "future") | 火剋金——最烈的壓力。濕土與水的支持通常最要緊。 |
+| 秋 | [申](/zh-hant/zodiac/monkey "future") [酉](/zh-hant/zodiac/rooster "future") [戌](/zh-hant/zodiac/dog "future") | 金當令:全力。通常尋火來成形、水來表達。 |
+| 冬 | [亥](/zh-hant/zodiac/pig "future") [子](/zh-hant/zodiac/rat "future") [丑](/zh-hant/zodiac/ox "future") | 寒金。取暖之火通常是第一需要——調候。 |
 
 ## 肆|身強與身弱的庚金
 

@@ -104,14 +104,30 @@ function staticRoutes() {
   return routes;
 }
 
+// URL 不走默认 /{lang}/{collection}/{slug} 的集合 → 路由函数:TASK-46.3 的年份页(与生肖页同一个
+// 动态路由)、TASK-47 的生肖配对页与配对总览(都挂在 /zodiac 前缀下,归 zodiac 分区管)。
+// 新增特例只在这里登记一行(2026-12-22 两条分支合并时把年份页的特例也收进这张表)
+const CONTENT_ROUTE_RULES = {
+  // 年份页(TASK-46.3):/{lang}/zodiac/year-of-…,与生肖页同一个动态路由
+  // pages/[lang]/zodiac/[slug].astro(产物 zodiac/{slug}.html)
+  'zodiac-year': (langName, slug) => `/${langName}/zodiac/${slug}`,
+  // 78 对配对页:/{lang}/zodiac/compatibility/{a}-and-{b}
+  'zodiac-compatibility': (langName, slug) => `/${langName}/zodiac/compatibility/${slug}`,
+  // 配对总览:/{lang}/zodiac/compatibility(URL 无 slug 段,页面在 pages/[lang]/zodiac/compatibility.astro)
+  'zodiac-compatibility-overview': (langName) => `/${langName}/zodiac/compatibility`,
+};
+
 /** 内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};overview 集合是
  *  分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
- *  pages/[lang]/{section}.astro)——与 tools/check_site_content.py 的
- *  content_route() 同口径,两处不得分叉(漏特例 = 总览页永久灰链,
- *  S07 批次五 review 修)。 */
+ *  pages/[lang]/{section}.astro);其余特例(年份页 / 生肖配对页与配对总览)见
+ *  CONTENT_ROUTE_RULES——与
+ *  tools/check_site_content.py 的 content_route() 同口径,两处不得分叉
+ *  (漏特例 = 总览页永久灰链,S07 批次五 review 修)。 */
 function contentRoute(colName, langName, fileName) {
   const slug = fileName.replace(/\.md$/, '');
-  return colName === 'overview' ? `/${langName}/${slug}` : `/${langName}/${colName}/${slug}`;
+  if (colName === 'overview') return `/${langName}/${slug}`;
+  const rule = Object.hasOwn(CONTENT_ROUTE_RULES, colName) ? CONTENT_ROUTE_RULES[colName] : undefined;
+  return rule ? rule(langName, slug) : `/${langName}/${colName}/${slug}`;
 }
 
 /** 单个内容文件的「已发布」判定——全站唯一一份(published: true 的正则只许

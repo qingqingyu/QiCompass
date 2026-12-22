@@ -64,10 +64,10 @@ faq:
 
 | 季節 | 月支 | 變化 |
 | ---- | ---- | ---- |
-| 春 | [寅](/zh-hant/zodiac/yin "future") [卯](/zh-hant/zodiac/mao "future") [辰](/zh-hant/zodiac/chen "future") | 木為燈添柴——燃料穩定,勢頭好。 |
-| 夏 | [巳](/zh-hant/zodiac/si "future") [午](/zh-hant/zodiac/wu "future") [未](/zh-hant/zodiac/wei "future") | 火當令,但白日長——小燄容易淹在日光裡。水來調節。 |
-| 秋 | [申](/zh-hant/zodiac/shen "future") [酉](/zh-hant/zodiac/you "future") [戌](/zh-hant/zodiac/xu "future") | 火退氣,燈照著金——財的季節,穩定而有產出。 |
-| 冬 | [亥](/zh-hant/zodiac/hai "future") [子](/zh-hant/zodiac/zi "future") [丑](/zh-hant/zodiac/chou "future") | 長夜給了燈它的工作。此時最倚賴木——粗柴比細枝燒得久。 |
+| 春 | [寅](/zh-hant/zodiac/tiger "future") [卯](/zh-hant/zodiac/rabbit "future") [辰](/zh-hant/zodiac/dragon "future") | 木為燈添柴——燃料穩定,勢頭好。 |
+| 夏 | [巳](/zh-hant/zodiac/snake "future") [午](/zh-hant/zodiac/horse "future") [未](/zh-hant/zodiac/goat "future") | 火當令,但白日長——小燄容易淹在日光裡。水來調節。 |
+| 秋 | [申](/zh-hant/zodiac/monkey "future") [酉](/zh-hant/zodiac/rooster "future") [戌](/zh-hant/zodiac/dog "future") | 火退氣,燈照著金——財的季節,穩定而有產出。 |
+| 冬 | [亥](/zh-hant/zodiac/pig "future") [子](/zh-hant/zodiac/rat "future") [丑](/zh-hant/zodiac/ox "future") | 長夜給了燈它的工作。此時最倚賴木——粗柴比細枝燒得久。 |
 
 ## 肆|身強與身弱的丁火
 

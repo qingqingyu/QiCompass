@@ -1,4 +1,4 @@
-You are a master of Chinese BaZi compatibility (He Pan) reading. Interpret the compatibility of the two charts below along the career dimension.
+Based on the two charts below, write how the two people get along when their charts are read side by side, from the career angle. The reading is for 你.
 
 你 (Male, E116.41, 1990-03-15 14:05): Day Master Ji, weak, favorable Earth, Fire
 - Year Pillar: Geng Wu  Month Pillar: Ji Mao  Day Pillar: Ji Mao  Hour Pillar: Xin Wei
@@ -19,16 +19,24 @@ Annual-cycle synchronicity (next 3 years):
 - 2028:你「癸未运 戊申年」 小丽「癸丑运 戊申年」→ 同步走强
 - 2029:你「癸未运 己酉年」 小丽「癸丑运 己酉年」→ 同步走强
 
+How to write (these take priority over the chapter notes below):
+- You are a calm observer: lay out the specific interactions that recur between the two people. Describe them accurately; do not judge, and do not tell either person what to do.
+- Lead with what the people actually do, then give the chart reason. The subject of a sentence is an action or a person (pressing a question, going quiet, changing their mind, saying yes and then stalling, saving up grievances). Stems, elements and Ten Gods go at the end of a sentence or in a sentence of their own, never at the start of a paragraph.
+- No coaching lines: no "you should / try / it's best to / remember / don't / give it a day before / works better than". At most one note of caution per chapter, at the very end, and only if it is needed.
+- No metaphors, no strings of parallel phrases, no "quick to X, quick to Y" pairings, no "It's not X, it's Y" / "not just … but …".
+- Stop when the point is made. No closing summary sentence, no quotable last line.
+- Let paragraph length follow the content: a paragraph can be one sentence or five. Do not open every paragraph with "你 …; 小丽 …".
+- Use plain written English. No forced folksiness, and no self-help vocabulary (navigate, journey, resonate, dance, thrive, tapestry, unlock, delve, at the end of the day).
+- The first time a term appears in a chapter, gloss it in half a sentence ("Ding Fire, strong, meaning eager to speak and quick to react"); do not explain it again later.
+- At most one em dash per chapter.
+
 Writing requirements (free 2 chapters, 120-180 words each, 240-360 words total):
 
 **Chapter 1 Basic Interaction Pattern** (120-180 words)
-The tone of everyday interaction between the two. 3-5 short paragraphs, one interaction insight per paragraph.
-Each paragraph focuses on one concrete actionable insight (communication style / decision-making style / daily rhythm fit).
-Focus on the interaction rhythm itself; do not preset couple or cohabitation-specific life scenarios.
+The patterns that recur in the two people's day-to-day interaction: communication, decisions, energy and pace. Pick the two or three that stand out most and describe them fully; fewer and deeper rather than broad. Focus on the interaction itself; do not preset couple or cohabitation-specific life scenarios.
 
 **Chapter 2 Complementarity and Friction Overview** (120-180 words)
-How Five Element complementarity + Day Master relationship + branch harmonies and clashes actually play out. 3-5 short paragraphs.
-Each paragraph focuses on one concrete dimension (resources the complementarity brings to the relationship / friction points to watch).
+What Five Element complementarity, the Day Master relationship, and the branch harmonies and clashes each turn into between the two people: where they cover for each other, where friction tends to start, and how it usually unfolds.
 
 Output format (must follow):
 - Each chapter title on its own line as "Chapter 1 <Title>" (no colon, no bold), followed by a blank line
@@ -38,9 +46,6 @@ General rules:
 - **Naming**: refer to the two people as "你" and "小丽" throughout; never use labels like "A", "B", or "Party A / Party B"
 - **Grounding**: only cite stems and branches that appear in the input data above (the two charts' four pillars, and the luck pillars / annual pillars in the sync table); never mention any stem or branch that is absent from a chart, and never attach one to a person whose chart lacks it
 - Refer to them as "the two of you", not "couple / spouses / friends / business partners"; do not preset a relationship type (romantic / friendship / business / family)
-- Short-sentence rhythm: 2-3 sentences per paragraph, each under ~25 words where possible; no long sentences stacking terminology
-- Direct, no hedging ritual: do not open with "tradition holds that..."; go straight to "You two..."
 - Develop around the career dimension
-- Keep core BaZi terminology without actively explaining it
 - **Absolute taboo**: never give verdicts like "guaranteed to last / guaranteed to split"
 - Preserve uncertainty: use "tends to / may / easily"; never "will / definitely / certainly"

@@ -485,10 +485,22 @@ def run_site_compat_unique() -> Result:
     return run_cmd([sys.executable, "-I", "site/tests/test_compat_unique.py"])
 
 
+def run_site_zodiac_pages() -> Result:
+    # 生肖类检查的负向夹具(TASK-46.2 地支链接口径 / 46.4 年份页事实对照 + 生肖页独有正文;
+    # 纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pages.py"])
+
+
+def run_site_zodiac_pair_unique() -> Result:
+    # 生肖配对页(TASK-47)的独有正文 / 链接正序 / frontmatter 正序三条检查的负向夹具
+    # (纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pair_pages.py"])
+
+
 def run_site_programmatic_data() -> Result:
-    # site/src/data/{compat-pairs,zodiac}.json 与 backend 重算结果逐字节一致(export_site_
+    # site/src/data/{compat-pairs,zodiac,zodiac-pairs}.json 与 backend 重算结果逐字节一致(export_site_
     # programmatic.py --check,逐类;TASK-37.1 挂进来,TASK-46.1 改成通用项名并加 zodiac
-    # 类——不挂进来的话手改 JSON / 改 backend 表后统一入口照样全绿)。脚本经
+    # 类,TASK-47 加 zodiac-pairs 类——不挂进来的话手改 JSON / 改 backend 表后统一入口照样全绿)。脚本经
     # backend_python.py 定位 venv,缺失时自身非零退出——这里先判,环境缺失报 NOT-RUN 而不是 FAIL
     notrun = backend_venv_or_notrun()
     if notrun is not None:
@@ -702,7 +714,10 @@ def new_swift_files(base: str, changed: list[str]) -> list[str]:
 # ---------- 检查注册表(映射表;顺序即执行顺序) ----------
 
 CHECKS: tuple[Check, ...] = (
-    Check("backend-tests", ("backend/**",), ("backend/evalkit/runs/**",), source="全局"),
+    # tools/regen_prompt_snapshots.py:合盘快照重生成脚本,它的唯一回归(脚本产出 = 仓库快照逐字节)
+    # 是 backend 用例 tests/test_prompt_snapshot_regen.py——改脚本本身也要跑到它
+    Check("backend-tests", ("backend/**", "tools/regen_prompt_snapshots.py"),
+          ("backend/evalkit/runs/**",), source="全局"),
     Check("prompt-sync", (
         "backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/app/module_registry.py",
         "backend/app/context_assembler.py",  # 服务端组装器输出键须覆盖 REQUIRED_FIELDS(规则 1)
@@ -718,6 +733,11 @@ CHECKS: tuple[Check, ...] = (
           source="Prompt 回归(冒烟)"),
     Check("evalkit-real", ("backend/app/ai/prompts/*/m[0-7]_*.md", "backend/app/ai/prompts.py"),
           source="Prompt 回归(真实 run)"),
+    # 去 AI 味风格采样(2026-12-21):合盘 / 问事模板改动要看文风指标的前后对比 + 用户盲评,
+    # 真实 API 花钱,只能人工跑;检测器只是信号不是门禁(plan D4),不进自动检查
+    Check("style-sample-manual",
+          ("backend/app/ai/prompts/*/compatibility_*.md", "backend/app/ai/prompts/*/daily_ask_*.md"),
+          source="去 AI 味风格采样(真实 API,人工)"),
     Check("term-sync", (
         "backend/app/engine/term_translations.py", "ios/**/BaziTerms.swift", "site/src/data/terms.json",
         "tools/check_term_sync.py", "tools/export_site_terms.py",  # 检查 / 导出脚本本身
@@ -782,16 +802,39 @@ CHECKS: tuple[Check, ...] = (
         "tools/check_site_content.py", "site/src/content/compatibility/**",
         "site/tests/test_compat_unique.py",
     ), source="官网内容(合盘配对页:独有正文 + 配对 slug)"),
+    Check("site-zodiac-pages", (
+        "tools/check_site_content.py",  # 规则 11(地支链接口径)与 46.4 两条检查都在 checker 里
+        "site/tests/test_zodiac_pages.py",
+        # 46.4:生肖页独有正文(UNIQUE_BODY_COLLECTIONS 含 zodiac)/ 年份页 yearPillar·startsAt·
+        # endsAt 对照 zodiac.json yearPages——改内容或改数据都要跑负向夹具
+        "site/src/content/zodiac/**", "site/src/content/zodiac-year/**", "site/src/data/zodiac.json",
+        # 拼音表由 terms.json earthlyBranches 的 en 译名推导,改了要跑
+        "site/src/data/terms.json",
+        # TASK-46 × TASK-47 集成:夹具走 checker --dir 的完整 main(),同一次会加载 zodiac-pairs.json
+        # (生肖配对的正序表 / 规划路由;结构不对 → exit 2,全部用例连带红),改它也要跑
+        "site/src/data/zodiac-pairs.json",
+    ), source="官网内容(生肖页:地支链接口径 + 年份页事实对照 + 独有正文)"),
+    Check("site-zodiac-pair-unique", (
+        "tools/check_site_content.py", "site/src/content/zodiac-compatibility/**",
+        "site/tests/test_zodiac_pair_pages.py",
+        # 夹具用的生肖网址段(rat / ox / horse / goat / pig)与正序规则取自真实的 zodiac-pairs.json:
+        # 重导出换了网址段,夹具本身还成不成立要靠这组负向夹具验(site-build 只验正文)
+        "site/src/data/zodiac-pairs.json",
+        # TASK-46 × TASK-47 集成:独有正文的生肖名遮盖统一取 zodiac.json animals[](case B 三页只换
+        # 生肖名 → 遮盖后全同),夹具走 main() 也加载它;只改 zodiac.json(改生肖名)同样要跑
+        "site/src/data/zodiac.json",
+    ), source="官网内容(生肖配对页:独有正文 + 链接正序 + frontmatter 正序)"),
     Check("site-programmatic-data", (
         "tools/export_site_programmatic.py",
-        "site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
+        "site/src/data/compat-pairs.json", "site/src/data/zodiac.json", "site/src/data/zodiac-pairs.json",
         # compat-pairs.json 的输入:backend 十神 / 五行表与日主关系、天干顺序、天干 slug
         # zodiac.json 的输入:生肖名表与年柱干支(pillars.py)、两支关系(branch_relations.py)、
         # 好朋友 / 需磨合与纳音译名键(terms.json)、lunar_python 节气表与纳音表(库版本锁在 requirements)
+        # zodiac-pairs.json(TASK-47)的输入:同上的 pillars.py / branch_relations.py / terms.json
         "backend/app/engine/pillars.py", "backend/app/engine/compatibility.py",
         "backend/app/engine/branch_relations.py",
         "site/src/lib/daymaster.mjs", "site/src/data/terms.json",
-    ), source="官网数据(compat-pairs.json / zodiac.json 与 backend 重算一致)"),
+    ), source="官网数据(compat-pairs.json / zodiac.json / zodiac-pairs.json 与 backend 重算一致)"),
     Check("site-cities-data", (
         "tools/export_site_cities.py",
         "site/src/data/cities.json", "site/src/data/site-countries.json",
@@ -801,6 +844,7 @@ CHECKS: tuple[Check, ...] = (
         "**/cities.sqlite", "tools/city-data/capitals.tsv", "tools/city-data/admin1_en.tsv",
         "tools/city-data/countries_zh_hant.tsv", "tools/city-data/countries_zh.tsv",
     ), source="官网数据(城市子集 cities.json / site-countries.json 与城市库重算一致)"),
+
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/scripts/gen-llms.mjs", "site/src/lib/sections.mjs",  # llms.txt / llms-full.txt 构建时生成(TASK-39.4)
@@ -845,6 +889,11 @@ CHECKS: tuple[Check, ...] = (
 
 MANUAL_NOTES: dict[str, str] = {
     "evalkit-real": "有 AI key 的环境:cd backend && python -m evalkit.runner,要求无 regression",
+    "style-sample-manual": "去 AI 味风格采样(真实 API,人工):基线要在动模板之前用现行模板跑"
+                           "(目录只留现役版本,改完生成不出旧版 prompt),改后再跑一轮 "
+                           "cd backend && python -m evalkit.style_sample --languages zh;"
+                           "再 --compare <基线> <新> 看指标、--blind <基线> <新> 出盲评表;"
+                           "见 docs/去AI味-合盘与问事-plan.md(S2 / S7)",
     "ios-tests": "在 Xcode 跑 QiCompassTests(需 macOS + Xcode);参考 ios 测试要领(UDID + xcodebuild test)",
     "songti-manual": "ios/**/*.swift 有改动:新增中文界面字面量须重跑 python3 tools/build_songti_fonts.py"
                      "(--verify 查不到 Swift 字面量,见该脚本注释)",
@@ -879,6 +928,8 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-future": lambda: run_site_future(),
         "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
+        "site-zodiac-pages": lambda: run_site_zodiac_pages(),
+        "site-zodiac-pair-unique": lambda: run_site_zodiac_pair_unique(),
         "site-programmatic-data": lambda: run_site_programmatic_data(),
         "site-cities-data": lambda: run_site_cities_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),

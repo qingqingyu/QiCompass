@@ -283,3 +283,44 @@ python -m evalkit.style_sample --languages zh
 - S3 是用户步骤。**S4 开工前先问用户基线 run 是否已跑**,没跑就停在 S2
 - 真实 API 调用只在用户明确让你跑时才跑(花钱);默认只跑 `--dry-run`
 - 不部署、不推 main;在用户指定的分支上提交
+
+---
+
+## 实施记录（2026-12-21 / 22，执行 AI）
+
+| Slice | 状态 | 落点 |
+|---|---|---|
+| S1 | 完成，双 review 4 轮收敛 | `backend/evalkit/checks/style.py` + `style_words.tsv` + 88 单测（commit `5a6f8eb`，已合 main 已推；总 review 后 101） |
+| S2 | 完成，双 review 6 轮收敛 | `backend/evalkit/style_sample.py` + `style_fixtures.py` + 42 单测；`api/daily_ask.py` 抽 `build_daily_ask_prompt`（行为零变化）（commit `f27f8b7`，已合 main 已推） |
+| S3 | 用户已跑 | run `20261221T151252Z_compatibility_free=6,compatibility_paid=6,daily_ask=3`（主仓 `backend/evalkit/runs/style/`，24/24 成功，z.ai glm-5.3） |
+| S4–S6 | 完成，同一 commit | 三语 `compatibility_{free,paid}_v6→v7`、`daily_ask_v3→v4`；`PROMPT_VERSIONS` / CHANGELOG / 6 个合盘快照 / 版本钉值与锚点测试 / `bazi-app-design-doc.md` §AI Voice / `CLAUDE.md` / `tools/check.py` 人工提醒；S4、S5 各过一轮双 review，S6 收口另过双 review 多轮收敛 |
+| S7 | 待做 | 用户跑新一轮 `--languages zh`，再 `--compare <基线> <新>` / `--blind <基线> <新>`。实操（2026-12-22 补）：本 worktree 的 `backend/` 既没有 `.env` 也没有 `.venv`——先 `set -a; source <主仓>/backend/.env; set +a`，命令用 `python3 ../tools/backend_python.py -- -m evalkit.style_sample …`（自动借主仓 venv 并 `arch -arm64`；直接 `python -m …` 行不行取决于 PATH 上的 python 是不是那个 venv）；基线 run 除主仓那份外**已拷一份到本 worktree 的 `backend/evalkit/runs/style/` 同名目录**（gitignore，不进 git），所以在 worktree 的 `backend/` 下两个参数都写目录名即可；参数也接受路径（基线没拷时写主仓那边的路径，`--compare` / `--blind` 不调 AI）。有条目失败（退出码 1）就原样重跑同一条命令——成功的条目走 `runs/style/.cache` 不再花钱，拿全 24 条的新目录去比（`--compare` 不检查两边成功条数是否相等）。`--compare` 表只有 10 项指标、不含篇幅，D7 的字数预算要在盲评时顺带看长短（见下方补记） |
+
+执行偏差（相对本文；除用户拍板的条目外，均在「措辞执行者可微调」之内；每条都有单测 / 快照锁或 docstring 记录）：
+
+- 合盘开头句：「你在为{name_a}解读…」→「请基于以下两人命盘，从 {context_label} 角度，为{name_a}解读两张命盘放在一起时的相处方式。」——name_a=「你」时原句渲染成「你在为你解读」。
+- 付费第三章「谁拍板」→「谁做决定」——「拍板」是同一节写作方式点名禁用的俗语例词。
+- zh-hant 写作方式里两处大陆口语改成台湾说法（用户 2026-12-22 拍板；v7 尚未发布故不另 bump）：
+  「……比……管用」→「……比……有效」、「不為了顯得接地氣」→「不為了顯得親切」；俗语例词「掂量」「倔勁」「拍板」
+  仍按 §S5「逐句转繁」保留。
+- S1 判据相对 §S1 指标表放宽三处（S-ADV 补「留+数量词」「省力 / 管用」；S-LEAD 补「五行+旺弱」「天干生克天干」与十神；S-SYM 首分句容 3 字话题前缀），否则 §S1 自带的截图断言过不了；详见 `style.py` 模块 docstring。
+- S2：en 采样 A 方称呼用 `you`（镜像 iOS `hepan.names.self`）；并发默认 4；timeout / network / rate_limit 退避重试；问事「今日解读」用三语固定文本。
+- 合盘快照重生成脚本进仓库：`python3 tools/regen_prompt_snapshots.py`（与 `test_context_assembler.py` 的 `_pin_now` 共用同一份钉法——fixture `_pinned_now` 抽成普通函数 `_pin_now(mp)`；`test_prompt_snapshot_regen.py` 锁「脚本产出 = 仓库快照」逐字节，只改脚本也会在 `tools/check.py` 里选中 backend-tests）。每日快照不在脚本范围。
+- 新增守护：`test_i18n.py::test_zh_hant_template_files_have_no_simplified_only_glyphs`（S5 review 指出 zh-hant 模板此前没有简体字形检查）。
+- 基线观察：当前模型（z.ai glm-5.3 开思考）的基线比 §1 截图轻得多——合盘免费 S-ADV 0.30、S-SYM 0.04、S-LEAD 0.21（截图 3/4、3/4、3/4），付费 S-ADV 0.10、S-SYM 0.01；S7「至少减半」里 S-SYM 会落在噪声里，最终以盲评为准。
+
+总 review 补记（2026-12-22，Three Check + code-review-expert 交替审 5 轮收敛——第 5 轮双方 0 问题；切片各自的 review 看不到的跨切片问题记在这里）：
+
+- **代码 / 模板改动（文档同步见末条）**：① en 合盘模板的术语释义示例原为 `"Ding Fire, strong — quick to speak, quick to react"`，同时违反同一节的两条规则（at most one em dash / no "quick to X, quick to Y" pairings），模型照抄会被 S-DASH、S-PAR 量到——改为 `"Ding Fire, strong, meaning eager to speak and quick to react"`（en 快照已重生成，diff 只有这一行）；② 尺子补 en S-ADV：此前只认句首 Try / Consider / Make sure / Don't / Give … space，量不到 en 模板点名的 you should / give it a day before / works better than（`style_words.tsv` en adv 加两条 + 单测）；③ zh-hant 写作方式按 §S5「逐句转繁」保留了大陆口语「管用」「接地氣」（只是指令文字，不面向用户；输出仍受「全文用繁體中文書寫，不得夾雜簡體字與英文單詞」约束）——S5 review 提过，按计划未改，要让指令也用台湾用语是下一轮 bump 时的事。**同日更新**：用户拍板不等下一轮 bump，在尚未发布的 v7 内直接改成台湾说法（见上方「执行偏差」），本条「按计划未改」自此作废。另更正：这里原引的约束行写作「全文用繁體中文（台灣慣用語）書寫」，多了「（台灣慣用語）」——合盘模板没有这条用语要求，「台灣慣用語」只在问事 / 每日 / M0–M7 / translate 模板里。
+- **S-ADV 会把 D3 允许的那一句也算进去（读 S7 时最要紧的一条）**：D3 允许合盘「整章至多一句提醒，只能放在章末」，而 S-ADV 量的正是段落末句——那句提醒只要用了 别 / 不要 / 建议 这类词就会命中。基线里免费 16 次命中有 5 次落在章末，付费 11 次 0 次在章末；新模板下 12 个免费章 / 24 个付费章若每章都用这一句，光这一项就是 12 / 24 次——付费 S-ADV 很可能**上升**，这是合规不是变差。计数口径不改（plan §S1，基线才可比），改的是可读性：落在各章最后一段的命中片段尾部带「 [章末]」，报告出处带「·章末」；**只数不带标记的**再和基线比。短的章末提醒同时会被 S-PUNCH 计一次，同理。
+- **问事 S-PUNCH 也量不准「金句」**：S-PUNCH 的判据是「最后一句 ≤14 字且不含盘面事实」，分不清金句和短的做法句。基线的 2 次命中（2/12）本身就是做法句——「点到即止，等他接了话再往下走。」「守好界限再签，这约才立得稳。」——不是金句；新模板把「做法」放在 answer 最后一句，短的做法句照样会计入。所以 §S7「问事 S-PUNCH 明显下降」在 12 条样本上既可能是 2→0，也可能是 2→4，两个方向都说明不了金句有没有去掉，以盲评为准。
+- **改前改后只差模板文字**：2026-12-22 用新模板组装 24 条 zh prompt，命盘 / 定性评估 / 流年同步表（2027–2029）/ 问事问题 / 固定今日解读的数据块与基线 `prompts/` 里的逐字节相同；`evalkit/cases.py` 自 2026-11-09 未改。两个前提要在 S7 里保持：别在跑之前改 `cases.py`（`FIXTURES_HASH` 只含下标与用例规格，不含盘本身，改了 compare / blind 都不会报），别跨年到 2027 再跑（流年同步表按 now 取年，会换一批年份）。
+- **zh / zh-hant 词表一个字没动**：基线 run 的 `metrics.json` 是按当时词表算的，`meta.json` 不记词表版本、`--compare` 察觉不到口径变化——动 zh 侧会让 S7 对比悄悄变成两把尺子。2026-12-22 用当前词表重算基线 24 条，与 `metrics.json` 逐项一致。以后两轮 run 之间要改词表，先重算旧 run 或重跑基线。
+- **尺子 ↔ 模板对不上的地方（S7 解读时用）**：
+  - 模板禁了、尺子不量：问事「不写客服腔」没有对应指标，只能盲评；合盘「不写段尾总结句」只量章末句（S-PUNCH），非末段不管；「不用比喻」只认带 像 / 如同 / as if 这类标记的明喻；合盘指点句只量**段末句**（S-ADV），段中的不管。
+  - 尺子量了、模板例词没列：zh S-ADV 还收 不要 / 不必 / 没必要 / 试着 / 就行 / 再定 / 省力、比…有效·效率高·更稳·更好（规则「不写指点句」本意覆盖，只是例词没点到；S7 若 S-ADV 没降够，先看命中片段是不是这几个）；en S-CLI 收 testament（模板词表没列）。
+  - zh S-PAR 的「两个四字短语相接」会把盘面事实并列也算进去（基线付费 13 次里有「甲己相合，正财贴身」「喜土喜火，正盼有人托底」这类），该项降不下读命中片段再判。
+- **噪声量级**（S7「至少减半」在这些项上说明不了问题）：合盘免费 S-SYM 2/53、S-PAR 3 次；问事 S-PUNCH 2/12（见上条）。合盘 S-PUNCH（不在 §S7 期望清单里）基线免费 2/12、付费 6/24，新模板「不写金句」应当往下走。
+- **`--compare` 表只有 10 项指标，不含篇幅**：D7「字数预算基本不变」要盲评时顺带看长短（`outputs.jsonl` 每条有 `text`，`metrics.json` 的 per_item 有 char_count）；给 compare 加篇幅行是增强，不在 §S2 第 6 条的范围里，没做。
+- 文档同步：`CLAUDE.md` 关键文档列表补本文件、风格采样一条理顺时序（基线须在动模板之前跑）；`docs/ONBOARDING.md` 事实源表补快照重生成与风格采样；`prompts/README.md` 改模板流程补第 4 / 5 步、evalkit.runner 一条收窄到 M0–M7（守护栏本来的口径）；`prompts/CHANGELOG.md` 头部「新建 _v{N+1}.md」改为 git mv 口径；`bazi-app-design-doc.md` §AI Voice 的「直言不绕弯」注更正为整行删除、compat 表行「爱情」更正为「五行共振」（2026-08-14 已换）；`docs/prompt评测机设计决策.md` 补记风格检测同目录不同机。
+- 采样脚本两处读数改进（不改任何计数）：`--compare` 表末尾加「读数提示」（即上面 S-ADV 章末 / 问事 S-PUNCH 两条），A / B 两列按全表最宽的值撑开（原来定宽 20，「2.1(13 次 / 6340 字)」正好占满，两列贴在一起）。

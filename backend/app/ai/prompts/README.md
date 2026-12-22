@@ -30,10 +30,18 @@
    `tools/check.py` 的 `template-current` 项 FAIL)
 2. bump `PROMPT_VERSIONS[module]`(老缓存自然失效;漏 bump = 改了模板老用户仍命中旧解读)
 3. 在 `prompts/CHANGELOG.md` 对应小节顶部记一条(历史与动机只写在那里)
+4. 合盘(`compatibility_free` / `compatibility_paid`):跑 `python3 tools/regen_prompt_snapshots.py [zh zh-hant en]`
+   重生成 `backend/tests/fixtures/prompt_snapshots/compat_*.txt`(与 `tests/test_context_assembler.py` 同一固定 now),
+   `git diff` 自查只有模板文字行变——命盘数据 / 定性评估 / 流年同步表逐字节不变,变了说明动到了组装格式
+5. 合盘 / 问事(`compatibility_*` / `daily_ask`):动模板**之前**先用现行模板跑一轮去 AI 味风格采样基线
+   (目录只留现役版本,改完就生成不出旧版 prompt),改完再跑一轮 `--compare` / `--blind`
+   (真实 API,人工步骤;`docs/去AI味-合盘与问事-plan.md`)
 
 ## 改模板要过的检查
 
 - `python3 tools/check_prompt_sync.py`:合盘 / 每日必填字段 ⊆ 组装器 / promo builder 输出键
-- backend pytest(三语 parity、渲染占位符、从格条款等模板内容断言)
-- `cd backend && python -m evalkit.runner`:真实 run 要求无 regression(`--dry-run` 只渲染不调 AI)
+- backend pytest(三语 parity、渲染占位符、从格条款等模板内容断言;合盘模板还有 6 个字节快照,见上面第 4 步)
+- `cd backend && python -m evalkit.runner`:动的是 M0–M7 模板(`m[0-7]_*.md`)或 `render_prompt` 的渲染逻辑时,
+  真实 run 要求无 regression(CLAUDE.md「Prompt 回归守护栏」;`--dry-run` 只渲染不调 AI)。
+  合盘 / 问事模板不在主 runner 范围,走上面第 5 步的风格采样
 - 统一入口 `python3 tools/check.py` 会按改动文件挑出该跑的检查

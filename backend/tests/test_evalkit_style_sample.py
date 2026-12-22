@@ -506,7 +506,8 @@ async def test_three_language_run_groups_every_module_language(tmp_path):
 
 
 def test_aggregate_top_hits_merge_same_snippet_across_items():
-    """同一句式出现在不同条目的不同段位 → 聚成一条 ×2,出处带「用例¶段号」。"""
+    """同一句式出现在不同条目的不同段位 → 聚成一条 ×2,出处带「用例¶段号」;
+    落在章末的那一处(「 [章末]」标记,plan D3 允许的那一句提醒)照样并入同一句,出处追加「·章末」。"""
     from evalkit.checks.style import MetricSpec
 
     text_a = ("第一章 A\n\n留半天缓冲，她的真实意思才出得来。\n\n她先说。\n\n"
@@ -514,10 +515,13 @@ def test_aggregate_top_hits_merge_same_snippet_across_items():
     text_b = "第一章 A\n\n她先说。\n\n留半天缓冲，她的真实意思才出得来。"
     items = [("compat_free_01", lint_text(text_a, language="zh", module="compatibility_free")),
              ("compat_free_02", lint_text(text_b, language="zh", module="compatibility_free"))]
+    # text_b 里那一段是该章最后一段 → 单条命中片段带「 [章末]」;text_a 里同一句不在章末
+    assert items[0][1].metric("S-ADV").hits[0] == "¶1 留半天缓冲，她的真实意思才出得来。"
+    assert items[1][1].metric("S-ADV").hits[0] == "¶2 留半天缓冲，她的真实意思才出得来。 [章末]"
     adv = next(a for a in style_sample.aggregate_reports(items) if a.code == "S-ADV")
     assert adv.count == 3 and adv.denominator == 6
     assert adv.top_hits[0] == ("留半天缓冲，她的真实意思才出得来。", 2,
-                               ("compat_free_01¶1", "compat_free_02¶2"))
+                               ("compat_free_01¶1", "compat_free_02¶2·章末"))
     assert adv.top_hits[1][:2] == ("记得先问。", 1)
     assert style_sample.aggregate_reports([]) == []
     # 汇总口径只有 ratio / per_1k / per_100w / count:尺子加了别的 unit 要显式报错,
@@ -751,7 +755,9 @@ async def test_compare_table_pads_columns_by_display_width(tmp_path):
     run_a, run_b = await _two_runs(tmp_path)
     result = compare_runs(run_a, run_b, runs_dir=tmp_path)
     lines = format_compare(result).splitlines()
-    widths = (22, 20, 20, 9)
+    val_w = style_sample._compare_value_width(result)
+    assert val_w >= style_sample._COMPARE_VALUE_MIN_WIDTH      # 值不超宽时就是最小列宽;超宽按值撑开
+    widths = (22, val_w, val_w, 9)
     header = next(line for line in lines if line.startswith("指标"))
     assert [c.strip() for c in _split_display(header, widths)[:4]] == ["指标", "A", "B", "变化"]
     rows = [line for line in lines if line.startswith("S-")]
@@ -765,6 +771,35 @@ async def test_compare_table_pads_columns_by_display_width(tmp_path):
     assert cells == expected
     assert style_sample.group_label("compatibility_free|zh") == "合盘免费·zh"
     assert style_sample.group_label("weird") == "weird·"     # 无分隔符的键不 IndexError
+
+
+def test_compare_table_widens_value_columns_when_a_cell_is_wide():
+    """「2.1(13 次 / 6340 字)」这种每千字值的显示宽度正好是定宽的 20 列,A、B 两列会贴在一起
+    (真实基线的 S-PAR / S-CLI 行就是这样,2026-12-22 总 review 发现):列宽按全表最宽的值
+    + 2 列撑开,每格仍按显示宽度切得出来。"""
+    def per_1k(count: int, denominator: int) -> style_sample.AggregatedMetric:
+        return style_sample.AggregatedMetric(
+            "S-PAR", "对仗 / 排比", "per_1k", True, count, denominator,
+            count / denominator * 1000)
+
+    long_a, short_b = per_1k(123, 12345), per_1k(1, 100)
+    assert style_sample.format_metric_value(long_a, "zh") == "10.0(123 次 / 12345 字)"
+    groups = {"compatibility_paid|zh": [
+        style_sample.MetricDelta(spec, long_a, short_b) for spec in style_sample.METRIC_SPECS]}
+    result = CompareResult(
+        run_a="a", run_b="b", versions_a={}, versions_b={}, models_a={}, models_b={},
+        same_version_modules=(), fixtures_match=True, models_match=True,
+        groups=groups, only_in_a=(), only_in_b=())
+    val_w = style_sample._compare_value_width(result)
+    assert val_w == style_sample._display_width("10.0(123 次 / 12345 字)") + 2
+    assert val_w > style_sample._COMPARE_VALUE_MIN_WIDTH
+    widths = (22, val_w, val_w, 9)
+    lines = format_compare(result).splitlines()
+    header = next(line for line in lines if line.startswith("指标"))
+    assert [c.strip() for c in _split_display(header, widths)[:4]] == ["指标", "A", "B", "变化"]
+    row = next(line for line in lines if line.startswith("S-PAR"))
+    assert tuple(c.strip() for c in _split_display(row, widths)[:4]) == (
+        "S-PAR 对仗 / 排比", "10.0(123 次 / 12345 字)", "10.0(1 次 / 100 字)", "+0%")
 
 
 def test_compare_missing_run_fails_loud(tmp_path):

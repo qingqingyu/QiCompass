@@ -137,6 +137,12 @@ zh-hant	lead	傷官|食神|正官|七殺|偏官|正財|偏財|正印|偏印|比�
 #
 # ---------- en ----------
 en	adv	^(?:Try|Consider|Make sure|Be sure to|Don['’]t|Do not|Avoid|Remember|Keep in mind|It['’]s best to|You['’]d better|Give\b[^.;:!?]*\bspace)\b
+# 下面两条补 en 合盘模板「How to write」点名的教练句式(2026-12-22 总 review):模板写明
+# no "you should / … / give it a day before / works better than",上面一条只认句首的 Try / Consider /
+# Make sure / Don't / Give … space,量不到这三样——模板禁了尺子不量。只加 en;zh / zh-hant 的
+# S-ADV 条目不动(基线 run 的 metrics.json 是按当时词表算的,改 zh 侧会让 S7 对比口径悄悄变)。
+en	adv	^(?:You (?:should|could|may want to|might want to|need to)|It(?:['’]s| is| would be|['’]d be) (?:better|best)|Perhaps you (?:should|could)|Let (?:him|her|them)|Give it a day)\b
+en	adv	\bworks better than\b
 en	adv	\bthe key is\b
 en	par	\bquick to \w+[^.;:!?]*?,? quick to \w+
 en	par	\b[a-z]+, [a-z]+, and [a-z]+\b

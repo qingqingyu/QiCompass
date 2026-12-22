@@ -9,6 +9,7 @@
 import { SITE, UI, langPath, stripLang, zhFamily, type Lang } from "../data/site";
 import { isReachable } from "../data/reachability.mjs";
 import terms from "../data/terms.json";
+import { Z } from "../lib/zodiac-data.mjs";
 
 interface Props {
   lang: Lang;
@@ -37,6 +38,10 @@ const stemName = (key: string, e: { en: string; zhHant: string }) => {
 // 偏官与七杀同页(en 名与 path 均同 /ten-gods/seven-killings)——按 path 去重
 // 取首个(七杀在前),页脚保持 10 条;全量渲染会出现两条同名同址链接。
 const tenGods = [...new Map(Object.values(g.tenGods).map((x) => [x.path, x])).values()];
+// 生肖列(TASK-46.3):12 生肖,名字取 zodiac.json(backend ZODIAC_NAME / _ZH_HANT 导出;en 腿只放
+// 英文名——生肖简体字 鼠牛虎兔龙… 不在当前 SC 子集里,不放 .zh-l 点缀),路径取 terms.json
+// earthlyBranches.path(/zodiac/{animal},与全站地支链接同一条;zodiac-data.mjs 已校验两份数据一致)
+const zodiac = Z.ANIMALS.map((a) => ({ path: Z.branchTerm(a.branch).path, name: lang === "en" ? a.en : a.zhHant }));
 const elements = Object.values(g.fiveElements);
 // 页脚只列 5 个代表神煞(设计稿口径);按导出 path 稳定挑选,不依赖中文键名。
 // 挑选是契约而非过滤:后端导出改 path 后失配 = 构建期报错,不静默缺条。
@@ -101,6 +106,22 @@ const toolName = (x: { name: string; nameHant: string }) => (lang === "en" ? x.n
             <li><a href={P(x.path)}>{nameOf(x)}</a></li>
           ) : (
             <li class="not-launched">{nameOf(x)}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">{t.footer.colZodiac}</h2>
+        <ul>
+          {/* 总览行:/{lang}/zodiac(分区开关关着或总览页未发布 → 灰显) */}
+          <li>
+            {isReachable(P("/zodiac"))
+              ? <a href={P("/zodiac")}>{t.footer.colZodiacOverview}</a>
+              : <span class="not-launched">{t.footer.colZodiacOverview}</span>}
+          </li>
+          {zodiac.map((a) => isReachable(P(a.path)) ? (
+            <li><a href={P(a.path)}>{a.name}</a></li>
+          ) : (
+            <li class="not-launched">{a.name}</li>
           ))}
         </ul>
       </div>

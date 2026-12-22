@@ -24,12 +24,17 @@ import { joinEn, joinZh, liveSections, sectionName } from "./sections.mjs";
 import { isReachable, knownReachableRoutes } from "../data/reachability.mjs";
 import { bandFor, pickByLength } from "./site-copy.mjs";
 
-// 句子模板:每语言「富」「简」两版。富版给多分区态;分区减少后富版会短于分带下限,
-// 退到简版(尾部更长,把句子撑回带内)。两个模板都出带 = 抛错点名长度与分带。
+// 句子模板:富 / 简两版每语言都有;宽版只有 en 有(TASK-46.3)。富版给多分区态;分区减少后
+// 富版会短于分带下限,退到简版(尾部更长,把句子撑回带内);分区多到富版 / 简版都超出上限
+// (四个分区都上线的 en:187 / 228 字符)退到宽版——富版句多带一段尾巴,分区名换短名
+// (sections.mjs 的 title 字段);最后一个候选是简版换短名(不新增句子)。都出带 = 抛错点名。
+// zh-hant 不设宽版:四个分区的富版 67 字在 60–90 带内,宽版用不上——此前这里放过一份与
+// 简版逐字相同的 wide,候选 3 恒等于候选 4(死候选),已删;不为用不上的形态写永远不显示的句子。
 const TEMPLATES = {
   en: {
     rich: (ms) => `Every term in a BaZi chart, explained plainly: ${joinEn(ms)}, each with a one-line definition.`,
     lean: (ms) => `Plain-English BaZi reference: ${joinEn(ms)} — one-line definitions with classical sources, from a deterministic engine, no predictions.`,
+    wide: (ms) => `Every term in a BaZi chart, explained plainly: ${joinEn(ms)}, each with a one-line definition and a note on its classical source.`,
   },
   "zh-hant": {
     rich: (ms) => `命盤裡的每一個字、每一個術語,用平實的話解釋:${joinZh(ms)}——每頁開頭一句簡答,附出處,持續增補。`,
@@ -38,12 +43,13 @@ const TEMPLATES = {
 };
 
 /**
- * 句子选择(纯函数):mentions = 已上线分区的名词短语(按展示顺序)。优先富版,出带退简版
- * (分区减少后富版短于分带下限,简版尾部更长把句子撑回带内);都出带 / mentions 为空 /
- * 语言未登记 → 抛错点名。长度带的取法与按长度选句在 site-copy.mjs(pickByLength),
- * 与 Library 页标题 / 首页描述同一份实现。
+ * 句子选择(纯函数):mentions = 已上线分区的名词短语(按展示顺序),shortNames = 同序的
+ * 短名(sections.mjs 的 title;缺省同 mentions)。优先富版,出带退简版(分区减少后富版短于
+ * 分带下限,简版尾部更长把句子撑回带内),再退宽版(有宽版的语言;分区增多后前两个都超上限)
+ * 与「简版换短名」;都出带 / mentions 为空 / 语言未登记 / 两份名单条数不等 → 抛错点名。长度带的取法与按长度选句在
+ * site-copy.mjs(pickByLength),与 Library 页标题 / 首页描述同一份实现。
  */
-export function pickDescription(lang, mentions) {
+export function pickDescription(lang, mentions, shortNames = mentions) {
   const where = `library-jsonld(${lang})`;
   // 语言段只认自有键:TEMPLATES[lang] 对 "constructor" 这类撞原型链的值不报错,带着
   // Object 函数往下走到 "t.rich is not a function"(gen-llms 的语言段同一教训)
@@ -55,8 +61,13 @@ export function pickDescription(lang, mentions) {
     // 拼进模板)——与下方「都出带抛错」同一态度:显式失败,不静默出垃圾句。
     throw new Error(`${where}: 已上线内容分区为 0,描述句无从生成(请复核 launch.json 分区开关与内容发布态)`);
   }
+  if (shortNames.length !== mentions.length) {
+    throw new Error(`${where}: 名词短语 ${mentions.length} 条与短名 ${shortNames.length} 条对不上(两份名单须同序同长)`);
+  }
   const t = TEMPLATES[lang];
   const candidates = [t.rich(mentions), t.lean(mentions)];
+  if (t.wide) candidates.push(t.wide(shortNames)); // 宽版只有登记了的语言才有(en;见 TEMPLATES 注)
+  candidates.push(t.lean(shortNames));
   return candidates[pickByLength(where, candidates, bandFor(lang, where), "描述")];
 }
 
@@ -65,7 +76,8 @@ export function pickDescription(lang, mentions) {
  * 与 Library 页标题 / 首页描述同一份名单)。句子选择见 pickDescription。
  */
 export function libraryDescription(lang) {
-  return pickDescription(lang, liveSections(knownReachableRoutes()).map((s) => sectionName(s, lang, "mention")));
+  const live = liveSections(knownReachableRoutes());
+  return pickDescription(lang, live.map((s) => sectionName(s, lang, "mention")), live.map((s) => sectionName(s, lang, "title")));
 }
 
 /**

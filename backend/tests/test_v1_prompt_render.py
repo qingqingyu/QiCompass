@@ -343,7 +343,10 @@ def test_compat_free_paid_zh_files_load():
     """
     for module in ("compatibility_free", "compatibility_paid"):
         tpl = _zh_template(module)
-        assert tpl.startswith("你是一位精通八字合婚/合盘的大师"), (
+        # v7(2026-12-21 去 AI 味):开头去掉「大师」身份包装(与设计文档「不得把 AI 润色写成
+        # 大师解读」对齐),改为直接说明任务——为 {name_a} 解读两人的相处方式(第三人称陈述,
+        # 不是对 {name_a} 说话;name_a 可以是「你」也可以是化名)
+        assert tpl.startswith("请基于以下两人命盘，从 {context_label} 角度，为{name_a}解读两张命盘放在一起时的相处方式"), (
             f"{module} zh 模板开头不合预期")
         assert "写作要求（" in tpl, f"{module} zh 模板缺写作要求块"
 

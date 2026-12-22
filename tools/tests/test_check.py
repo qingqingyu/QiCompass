@@ -38,8 +38,10 @@ class SelectCheckTest(unittest.TestCase):
 
         # TASK-37.1:compat-pairs.json 的任一输入改了都要重算比对(--check 挂进统一入口);
         # TASK-46.1:项名改通用的 site-programmatic-data,输入加上 zodiac.json 的三类
-        # (pillars.py 生肖名表 / branch_relations.py 两支关系 / terms.json)
+        # (pillars.py 生肖名表 / branch_relations.py 两支关系 / terms.json);
+        # TASK-47:zodiac-pairs.json 同一脚本同一项,输入同上三类
         for changed in ("site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
+                        "site/src/data/zodiac-pairs.json",
                         "tools/export_site_programmatic.py",
                         "backend/app/engine/compatibility.py", "backend/app/engine/pillars.py",
                         "backend/app/engine/branch_relations.py",
@@ -48,6 +50,35 @@ class SelectCheckTest(unittest.TestCase):
             self.assertIn("site-programmatic-data", ids, changed)
         # 旧项名不残留(改名只改一半 = 文档 / 脚本各说各的)
         self.assertNotIn("site-compat-data", {c.check_id for c in check_mod.CHECKS})
+        # TASK-47:生肖配对页正文 / checker 本体改动 → 跑生肖配对的负向夹具;夹具的生肖网址段与
+        # 正序规则读真实的 zodiac-pairs.json,重导出换了网址段也要跑;TASK-46 × TASK-47 集成后独有正文
+        # 的生肖名遮盖取 zodiac.json animals[](case B 只靠它把三页遮成同一篇),只改 zodiac.json 也要跑
+        for changed in ("site/src/content/zodiac-compatibility/zh-hant/rat-and-horse.md",
+                        "tools/check_site_content.py", "site/src/data/zodiac-pairs.json",
+                        "site/src/data/zodiac.json"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-zodiac-pair-unique", ids, changed)
+        ids = check_mod.select_check_ids(["site/src/content/zodiac-compatibility/zh-hant/rat-and-horse.md"],
+                                         check_mod.CHECKS)
+        self.assertIn("site-build", ids)
+
+    def test_zodiac_content_selects_zodiac_pages_check(self):
+        # TASK-46.2 / 46.4:生肖页 / 年份页正文、zodiac.json、checker 本体改动 → 跑
+        # 地支链接口径 + 年份页事实对照 + 生肖页独有正文的负向夹具
+        # TASK-46 × TASK-47 集成:夹具走 checker --dir 的完整 main(),生肖配对的正序表 / 规划路由取自
+        # zodiac-pairs.json(结构不对 → exit 2,全部用例连带红),只改它也要跑
+        for changed in ("site/src/content/zodiac/en/horse.md",
+                        "site/src/content/zodiac-year/zh-hant/year-of-the-goat-2027.md",
+                        "site/src/data/zodiac.json", "site/src/data/terms.json",
+                        "site/src/data/zodiac-pairs.json",
+                        "site/tests/test_zodiac_pages.py", "tools/check_site_content.py"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-zodiac-pages", ids, changed)
+        # 年份页正文也是 site/src/content 的一员:构建 + 规划路由校验照跑
+        ids = check_mod.select_check_ids(["site/src/content/zodiac-year/en/year-of-the-horse-2026.md"],
+                                         check_mod.CHECKS)
+        self.assertIn("site-build", ids)
+        self.assertIn("site-future", ids)
 
     def test_site_cities_inputs_select_site_cities_data(self):
         # TASK-45.2:官网城市子集(cities.json / site-countries.json)的导出脚本、两份产物、
@@ -139,6 +170,27 @@ class SelectCheckTest(unittest.TestCase):
             ["backend/app/ai/prompts/zh/m0_structure_v14.md"], check_mod.CHECKS)
         self.assertIn("template-current", ids)
         self.assertIn("template-parity", ids)
+
+    def test_style_sample_manual_selected_by_compat_or_ask_template(self):
+        """去 AI 味(2026-12-21):合盘 / 问事模板改动 → 人工跑风格采样前后对比 + 盲评。"""
+        for path in ("backend/app/ai/prompts/zh/compatibility_free_v7.md",
+                     "backend/app/ai/prompts/zh-hant/compatibility_paid_v7.md",
+                     "backend/app/ai/prompts/en/daily_ask_v4.md"):
+            ids = check_mod.select_check_ids([path], check_mod.CHECKS)
+            self.assertIn("style-sample-manual", ids, path)
+        self.assertIn("evalkit.style_sample", check_mod.MANUAL_NOTES["style-sample-manual"])
+        # 深度 M0–M7 / 每日运势模板不在去 AI 味范围:不提醒
+        for path in ("backend/app/ai/prompts/zh/m0_structure_v13.md",
+                     "backend/app/ai/prompts/zh/daily_fortune_v7.md",
+                     "backend/app/ai/prompts/zh/translate_v4.md"):
+            ids = check_mod.select_check_ids([path], check_mod.CHECKS)
+            self.assertNotIn("style-sample-manual", ids, path)
+
+    def test_regen_snapshot_tool_selects_backend_tests(self):
+        """合盘快照重生成脚本在 tools/ 下,但它的回归(产出 = 仓库快照逐字节)是 backend 用例
+        tests/test_prompt_snapshot_regen.py——只改脚本也要把 backend-tests 选出来。"""
+        ids = check_mod.select_check_ids(["tools/regen_prompt_snapshots.py"], check_mod.CHECKS)
+        self.assertIn("backend-tests", ids)
 
     def test_tmp_gitignore_whitelist(self):
         """D3:tmp/ 整体忽略,只有 promo-site / app-store-launch / social-seeding 三个白名单放行;

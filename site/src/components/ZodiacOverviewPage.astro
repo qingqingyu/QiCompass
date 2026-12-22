@@ -1,0 +1,273 @@
+---
+// 生肖分区总览页(/{lang}/zodiac 根路径,overview 集合 slug="zodiac" 驱动,TASK-46.3):
+// ArticleLayout 承载叙述正文(md);三块由 zodiac.json 渲染的事实区块替换正文里的占位注释——
+// 12 个生肖入口(真实 <a>,目标不可达时灰显)、生肖查询工具位置(46.5 前是一句说明)、
+// 三年立春 / 春节对照表。事实不手写进 md;占位缺了 / 多了 injectBlock 抛错。
+import ArticleLayout from "./ArticleLayout.astro";
+import ZodiacRail from "./ZodiacRail.astro";
+import { SITE, langPath, ogPath, type Lang } from "../data/site";
+import { CONFIG } from "../config.mjs";
+import { sectionTocFromBody } from "../lib/headings.mjs";
+import { isReachable } from "../data/reachability.mjs";
+import { Z } from "../lib/zodiac-data.mjs";
+import { EL_CLASS, PLACEHOLDERS, esc, injectBlock, renderLichunTable } from "../lib/zodiac.mjs";
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  entry: CollectionEntry<"overview">;
+}
+const { entry } = Astro.props as Props;
+const data = entry.data;
+const lang = data.lang as Lang;
+const zh = lang !== "en";
+const slug = "index"; // CTA 标识 / enso id 用;真实路径走 path 覆盖
+
+const body = entry.body;
+if (typeof body !== "string" || body.trim() === "") {
+  throw new Error("ZodiacOverviewPage: entry.body 缺失,拒绝渲染空文章页");
+}
+const rendered = entry.rendered?.html;
+if (typeof rendered !== "string" || rendered.trim() === "") {
+  throw new Error("ZodiacOverviewPage: entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页");
+}
+
+const live = CONFIG.cta.state === "live";
+const ctaTarget = live ? "/bazi-calculator" : "/library";
+const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=zodiac-index-${slotName}`;
+
+// 站内链接(注入区块用):可达 → <a>,否则灰 span(与 markdown 侧同口径)
+const link = (rest: string, inner: string) =>
+  isReachable(langPath(lang, rest)) ? `<a href="${langPath(lang, rest)}">${inner}</a>` : `<span class="not-launched">${inner}</span}`;
+
+if (Z.ANIMALS.length !== 12) throw new Error(`ZodiacOverviewPage: 生肖应为 12 个(实际 ${Z.ANIMALS.length})`);
+
+// 12 个生肖入口(子→亥):每格是真实 <a>;目标不可达(未发布 / 分区未上线)→ 灰 span 同款
+const animalsHtml = `<div class="zo-grid">${Z.ANIMALS.map((a) => {
+  const href = langPath(lang, `/zodiac/${a.slug}`);
+  const cell = `<span class="zh ${EL_CLASS[a.elementZh]}">${esc(a.branch)}</span><b>${esc(lang === "en" ? a.en : a.zhHant)}</b><i>${esc(lang === "en" ? `${a.zh} · ${Z.branchTerm(a.branch).en}` : `${a.en} · ${a.branch}`)}</i>`;
+  return isReachable(href) ? `<a class="zo-cell" href="${href}">${cell}</a>` : `<span class="zo-cell not-launched">${cell}</span>`;
+}).join("")}</div>`;
+
+// 生肖查询工具位置(TASK-46.5 的工具本身后补):先放一句说明 + 排盘器入口(排盘器可达才成链)
+const lookupHtml = zh
+  ? `<aside class="zo-lookup"><p class="zo-k">生肖查詢</p><p>輸入出生日期就能查出生肖的小工具將放在這裡。在那之前,按下面的立春規則自己對照,或用${link("/bazi-calculator", "免費排盤工具")}從出生日期讀出年支。</p></aside>`
+  : `<aside class="zo-lookup"><p class="zo-k">Zodiac lookup</p><p>A small birth-date zodiac lookup will appear here. Until then, use the Lichun rule below, or let the free ${link("/bazi-calculator", "BaZi calculator")} read your year branch from a birth date.</p></aside>`;
+
+// 三年对照表(任务书顶部「按立春换年」对照表):年份是常量,事实由 zodiac.json 推
+const LICHUN_EXAMPLE_YEARS = [2026, 2027, 2028];
+const lichunHtml = renderLichunTable(LICHUN_EXAMPLE_YEARS, lang, Z, link);
+
+let articleHtml = injectBlock(rendered, PLACEHOLDERS.animals, animalsHtml, "ZodiacOverviewPage");
+articleHtml = injectBlock(articleHtml, PLACEHOLDERS.lookup, lookupHtml, "ZodiacOverviewPage");
+articleHtml = injectBlock(articleHtml, PLACEHOLDERS.lichun, lichunHtml, "ZodiacOverviewPage");
+
+// 事实格(值是受控枚举派生的 HTML,不是正文)
+const facts = [
+  { dt: zh ? "生肖" : "Animals", html: zh ? "12 個,每個地支一個" : "12 — one per Earthly Branch" },
+  { dt: zh ? "換年時刻" : "New year at", html: zh ? "立春(2 月 3–5 日),不是春節" : "Lichun (Feb 3–5), not Spring Festival" },
+  { dt: zh ? "好朋友" : "Natural friends", html: zh ? "六合 + 三合,共 3 個生肖" : "Six Harmony + Three Harmony: 3 animals" },
+  { dt: zh ? "需磨合" : "Needs patience", html: zh ? "六沖,1 個生肖" : "Six Clash: 1 animal" },
+];
+
+// 邻页:总览在生肖环之外,只给 next(子 / Rat——从第一个生肖读起)
+const first = Z.ANIMALS[0];
+const next = { href: langPath(lang, `/zodiac/${first.slug}`), zh: first.branch, elClass: EL_CLASS[first.elementZh], name: lang === "en" ? first.en : first.zhHant };
+
+const L = {
+  en: {
+    homeCrumb: "Home",
+    crumbs: [{ label: "Library", href: langPath(lang, "/library") }],
+    toc: "On this page",
+    answer: "In short",
+    faqHeading: "Frequently asked",
+    byline: ["KnowFate editors", "Checked against the app's zodiac rules", `Updated ${data.updated}`, "MIN_READ min read"],
+    kicker: "Chinese Zodiac",
+    inline: {
+      question: "What is your Chinese zodiac sign?",
+      caption: "The app reads the year branch from a birth date, using the Lichun rule — free, no sign-up.",
+      labelLive: "Check your chart",
+      labelPrelaunch: "Explore the library",
+    },
+    panel: {
+      kicker: "Next",
+      title: "Your zodiac sign is one branch of eight characters. The app reads all eight.",
+      bodyLive: "Enter a birth date and hour; the chart takes about a minute.",
+      buttonLive: "Calculate my chart",
+      buttonApp: "Get the app",
+      emailPlaceholder: "you@example.com",
+      formButton: "Notify me",
+      formCaption: "One email when the app launches. No spam.",
+    },
+    sticky: { text: "What is your Chinese zodiac sign?", goLabel: "Find out", dismissLabel: "Dismiss" },
+    neighborsLabel: "The twelve animals",
+    sourcesHtml: `<strong>Sources.</strong> Branch–animal correspondences, natural friends and the Lichun year boundary follow classical Ziping (BaZi) method, cross-checked against the app's own engine and its solar-term tables. Tendencies only, no predictions. For entertainment and self-reflection only.`,
+    aboutTerm: "Chinese Zodiac (十二生肖)",
+    citation: "Classical Ziping method",
+  },
+  "zh-hant": {
+    homeCrumb: "首頁",
+    crumbs: [{ label: "知識庫", href: langPath(lang, "/library") }],
+    toc: "本頁目錄",
+    answer: "簡答",
+    faqHeading: "常見問題",
+    byline: ["觀命編輯部", "與 App 生肖規則交叉核對", `${data.updated} 更新`, "MIN_READ 分鐘"],
+    kicker: "生肖",
+    inline: {
+      question: "你屬什麼?",
+      caption: "App 從出生日期讀出年支,按立春換年——免費、免註冊。",
+      labelLive: "排我的命盤",
+      labelPrelaunch: "瀏覽知識庫",
+    },
+    panel: {
+      kicker: "下一步",
+      title: "生肖只是八個字裡的一個地支。App 讀的是全部八個字。",
+      bodyLive: "輸入出生日期與時辰,一分鐘左右排好。",
+      buttonLive: "排我的命盤",
+      buttonApp: "取得 App",
+      emailPlaceholder: "you@example.com",
+      formButton: "上線通知我",
+      formCaption: "上線時一封信,不發垃圾郵件。",
+    },
+    sticky: { text: "你屬什麼?", goLabel: "去看看", dismissLabel: "關閉" },
+    neighborsLabel: "十二生肖",
+    sourcesHtml: `<strong>資料來源。</strong>地支與生肖的對應、好朋友 / 需磨合與立春換年依古典子平法,與 App 引擎及其節氣表交叉核對。只談傾向,不作預測。內容僅供娛樂與自我省思。`,
+    aboutTerm: "十二生肖",
+    citation: "古典子平法",
+  },
+} as const;
+const t = L[lang];
+
+const readMinutes = (() => {
+  // 端点用 \u 转义(build_site_fonts.py 会把字面区间端点当正文用字扫进字体硬性要求)
+  const cjkRe = /[\u3000-\u9fff\uf900-\ufaff]/g;
+  const cjk = (body.match(cjkRe) ?? []).length;
+  const words = body.replace(cjkRe, " ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(cjk / 400 + words / 200));
+})();
+const byline = t.byline.map((line) => line.replace("MIN_READ", String(readMinutes)));
+
+const toc = sectionTocFromBody(body);
+for (const it of toc) {
+  if (!articleHtml.includes(`id="${it.id}"`)) {
+    throw new Error(
+      `ZodiacOverviewPage: 章节「${it.numeral}|${it.title}」渲染后无锚点 id="${it.id}"(标题含内联元素?请改纯文本标题)`
+    );
+  }
+}
+---
+
+<ArticleLayout
+  lang={lang}
+  collection="zodiac"
+  {slug}
+  path={langPath(lang, "/zodiac")}
+  title={data.title}
+  description={data.description}
+  ogImage={SITE.domain + ogPath("page", lang)}
+  published={data.published}
+  updated={data.updated}
+  inShort={data.inShort}
+  faq={data.faq}
+  html={articleHtml}
+  {toc}
+  {readMinutes}
+  hero={{
+    kicker: t.kicker,
+    kickerZh: "十二生肖",
+    glyph: "肖",
+    elClass: "",
+    sealChar: "肖",
+    vtext: data.vtext,
+  }}
+  byline={byline}
+  crumbs={[...t.crumbs]}
+  texts={{ homeCrumb: t.homeCrumb, toc: t.toc, answer: t.answer, faqHeading: t.faqHeading }}
+  {facts}
+  cta={{
+    inline: { type: "zodiac", ...t.inline, glyphClass: "", glyphChar: "肖" },
+    panel: { type: "zodiac", ...t.panel },
+    sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
+  }}
+  neighbors={{ next: { ...next, dirLabel: zh ? "下一篇" : "Next" } }}
+  neighborsLabel={t.neighborsLabel}
+  sourcesHtml={t.sourcesHtml}
+  aboutTerm={t.aboutTerm}
+  citation={t.citation}
+>
+  <ZodiacRail slot="rail" {lang} cur="overview" />
+</ArticleLayout>
+
+<style is:global>
+  /* 三个注入区块由页面层以 HTML 字符串写进正文(set:html 路径),带不上本组件的 scoped 标记,
+     只能写全局规则——选择器一律以 .zo- 前缀限定,不外溢。形态沿用 Library 日主行 / 文中 CTA。 */
+  .zo-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    margin: 28px 0;
+  }
+  .zo-cell {
+    display: grid;
+    gap: 4px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--ink);
+    padding: 20px 6px 16px;
+    transition: background .3s;
+  }
+  .zo-cell:nth-child(n + 7) {
+    border-top: 1px solid var(--hairline);
+  }
+  .zo-cell + .zo-cell {
+    border-left: 1px solid var(--hairline);
+  }
+  a.zo-cell:hover {
+    background: var(--paper-raised);
+  }
+  .zo-cell .zh {
+    font-size: 40px;
+    line-height: 1;
+  }
+  .zo-cell b {
+    font: 400 17px/1.3 var(--f-serif);
+  }
+  .zo-cell i {
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .zo-lookup {
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    padding: 18px 0 14px;
+    margin: 28px 0;
+  }
+  .zo-lookup p {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+  .zo-lookup .zo-k {
+    font: 500 11px/1.4 var(--f-sans);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  @media (max-width: 760px) {
+    .zo-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .zo-cell:nth-child(n + 7) {
+      border-top: 0;
+    }
+    .zo-cell:nth-child(n + 4) {
+      border-top: 1px solid var(--hairline);
+    }
+    .zo-cell:nth-child(3n + 1) {
+      border-left: 0;
+    }
+    .zo-cell .zh {
+      font-size: 32px;
+    }
+  }
+</style>

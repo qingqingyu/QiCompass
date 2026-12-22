@@ -128,10 +128,10 @@ test("金样本 1992-04-18 09:30 北京 男:四柱 / 大运 / 内链 / 灰显 / 
   assert.match(html, /Day Master: Jia Wood/);
   assert.match(html, /<a[^>]*class="chip" href="\/en\/day-master\/jia-wood"/);
   assert.match(html, /href="\/en\/ten-gods\/indirect-resource"[^>]*data-zh="偏印" data-title="Indirect Resource" data-def="/);
-  // 生肖 / 神煞分区未上线 → 灰显 span,不是链接
-  assert.match(html, /<span class="chip not-launched">Year of the Monkey/);
+  // 生肖分区 2026-12-22 上线(TASK-46.6)→ 生肖 chip 是链到生肖页的链接;神煞分区仍未上线 → 灰显 span
+  assert.match(html, /<a[^>]*class="chip" href="\/en\/zodiac\/monkey"[^>]*>[^<]*Year of the Monkey/);
+  assert.doesNotMatch(html, /not-launched">Year of the Monkey/);
   assert.match(html, /<span class="chip star-chip not-launched"><span class="zh">文昌<\/span> Academic Star<span class="pos"> · Hour<\/span><\/span>/);
-  assert.doesNotMatch(html, /href="\/en\/zodiac\//);
   // 真太阳时:09:16(−14 min),钟表时柱与真太阳时柱同支 → still 巳时
   assert.match(html, /True Solar Time ≈ 09:16 \(−14 min\) · <span class="zh">still 巳时<\/span>/);
   // 大运:首步乙巳 7 岁;访客 2026 年落在第三步(2018–2027)→ 朱点
@@ -296,7 +296,7 @@ test("数据岛:glossary 覆盖接口会返回的全部键;不可达目标灰显
   assert.equal(DM["zh-hant"].countryNames.CN, "中國");
   assert.equal(DATA.en.links["/day-master/jia-wood"], true);
   assert.equal(DATA.en.links["/ten-gods/companion"], true);
-  assert.equal(DATA.en.links["/zodiac/monkey"], false);
+  assert.equal(DATA.en.links["/zodiac/monkey"], true); // 生肖分区 2026-12-22 上线(TASK-46.6),可达
   assert.equal(DATA.en.links["/stars/nobleman"], false);
   assert.equal(DATA["zh-hant"].links["/five-elements/wood"], false);
   // 文案随数据岛下发(字体链的页面取字只看 HTML ∪ 页面直接引用的脚本;这些文案由系统无衬线渲染,

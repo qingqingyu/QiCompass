@@ -73,6 +73,7 @@ from app.engine.term_translations import translate_context
 from app.errors import AIProviderError
 
 from .checks.style import (
+    CHAPTER_CLOSING_TAG,
     COMPAT_MODULES,
     METRIC_SPECS,
     MODULES,
@@ -115,6 +116,8 @@ _WORSE_RELATIVE = 0.05
 _HIGHER_IS_BETTER: frozenset[str] = frozenset({"S-CV"})
 # report.md 每项指标列出的命中片段条数(plan S2 第 5 条)
 _TOP_HITS = 5
+# 对比表 A / B 两列的最小显示宽度;值更宽时按全表最宽的值 + 2 列撑开(_compare_value_width)
+_COMPARE_VALUE_MIN_WIDTH = 20
 _BLIND_SIDES = ("甲", "乙")
 # 段级指标(S-ADV / S-SYM / S-LEAD)的命中片段带「¶N 」段号前缀(checks/style.py 各 _lint_* 的
 # 约定);跨条目聚合同一句式时先剥掉段号,出处另行保留——否则条目 1 的 ¶1 与条目 2 的 ¶3
@@ -542,7 +545,9 @@ def aggregate_reports(items: Sequence[tuple[str, StyleReport]]) -> list[Aggregat
     比例 / 每千单位按分子分母分别求和后相除(池化,不取各条均值——段落少的条目会被
     等权放大);cv 取各条均值;count 取总和。top_hits = 出现次数最多的 5 条片段:段级
     指标的片段先剥掉「¶N 」段号再计次(同一句式跨条目才聚得起来),出处写成
-    「用例 id¶段号」不丢信息。
+    「用例 id¶段号」不丢信息。S-ADV 片段尾部的「 [章末]」(checks/style.CHAPTER_CLOSING_TAG,
+    plan D3 允许的那一句提醒)同样剥掉再计次——同一句话在一条里是章末、在另一条里不是,
+    仍是同一句式;出处里追加「·章末」。
     """
     if not items:
         return []
@@ -565,9 +570,13 @@ def aggregate_reports(items: Sequence[tuple[str, StyleReport]]) -> list[Aggregat
             for hit in metric.hits:
                 para = _PARA_PREFIX.match(hit)
                 snippet = hit[len(para.group(0)):] if para else hit
+                on_closing = snippet.endswith(CHAPTER_CLOSING_TAG)
+                if on_closing:
+                    snippet = snippet[:-len(CHAPTER_CLOSING_TAG)]
                 counter[snippet] += 1
                 case_ids.setdefault(snippet, []).append(
-                    f"{case_id}¶{para.group(1)}" if para else case_id)
+                    (f"{case_id}¶{para.group(1)}" if para else case_id)
+                    + ("·章末" if on_closing else ""))
         top = tuple((snippet, n, tuple(dict.fromkeys(case_ids[snippet])))
                     for snippet, n in counter.most_common(_TOP_HITS))
         out.append(AggregatedMetric(spec.code, spec.name, spec.unit, True, count,
@@ -900,6 +909,21 @@ def _pad(text: str, width: int, *, right: bool = False) -> str:
     return fill + text if right else text + fill
 
 
+def _compare_value_width(result: CompareResult) -> int:
+    """对比表 A / B 两列的宽度:至少 20 列,值更宽时取全表最宽的值 + 2 列。
+
+    定宽 20 时「2.1(13 次 / 6340 字)」这种每千字值正好占满,A、B 两列会贴在一起
+    (真实基线的 S-PAR / S-CLI 行就是这样);按最宽的值撑开,单元格之间至少留 2 格。"""
+    widest = _COMPARE_VALUE_MIN_WIDTH
+    for key, deltas in result.groups.items():
+        language = _split_group_key(key)[1]
+        for delta in deltas:
+            for side in (delta.a, delta.b):
+                if side is not None:
+                    widest = max(widest, _display_width(format_metric_value(side, language)) + 2)
+    return widest
+
+
 def format_compare(result: CompareResult) -> str:
     lines = ["=" * 72, "去 AI 味风格对比", f"A(基线):{result.run_a}", f"B(改后):{result.run_b}"]
     lines.append("模板版本 A:" + ", ".join(
@@ -922,21 +946,26 @@ def format_compare(result: CompareResult) -> str:
     if result.only_in_a or result.only_in_b:
         lines += ["", f"只在 A 里有的组:{', '.join(map(group_label, result.only_in_a)) or '无'};"
                   f"只在 B 里有的组:{', '.join(map(group_label, result.only_in_b)) or '无'}"]
+    val_w = _compare_value_width(result)
     for key, deltas in result.groups.items():
         language = _split_group_key(key)[1]
         lines += ["", "=" * 72, f"== {group_label(key)} ==",
-                  _pad("指标", 22) + _pad("A", 20, right=True)
-                  + _pad("B", 20, right=True) + _pad("变化", 9, right=True) + "  判定"]
+                  _pad("指标", 22) + _pad("A", val_w, right=True)
+                  + _pad("B", val_w, right=True) + _pad("变化", 9, right=True) + "  判定"]
         for delta in deltas:
             left = format_metric_value(delta.a, language) if delta.a else "缺"
             right = format_metric_value(delta.b, language) if delta.b else "缺"
             change = "—" if delta.change is None else f"{delta.change:+.0%}"
             name = f"{delta.spec.code} {delta.spec.name}"
-            lines.append(_pad(name, 22) + _pad(left, 20, right=True)
-                         + _pad(right, 20, right=True) + _pad(change, 9, right=True)
+            lines.append(_pad(name, 22) + _pad(left, val_w, right=True)
+                         + _pad(right, val_w, right=True) + _pad(change, 9, right=True)
                          + "  " + delta.verdict)
     lines += ["", "判定口径:除 S-CV(越高越好)外都是越低越好;相对变化 ≤ "
               f"{_WORSE_RELATIVE:.0%} 记「持平」。只是提示(plan D4),最终以盲评为准。",
+              # 两处判据与模板允许项重叠的地方(2026-12-22 总 review):不解释的话,合规输出会被读成变差
+              "读数提示:S-ADV 连各章最后一句一起数——合盘模板允许每章至多一句提醒放章末(plan D3),",
+              "    report.md 里出处带「·章末」的就是那一句,只数不带的再和基线比;",
+              "    问事 S-PUNCH 分不清金句和短的做法句(新模板把做法放在末句),升降都不作数,以盲评为准。",
               "=" * 72]
     return "\n".join(lines)
 

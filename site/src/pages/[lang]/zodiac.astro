@@ -1,0 +1,19 @@
+---
+// 生肖分区总览(/{lang}/zodiac 根路径,TASK-46.3)。走 dynamic [lang] 拿 getStaticPaths 的
+// 草稿门(published:false 不进 dist,同 ten-gods.astro / compatibility.astro);路由由
+// overview 集合 slug="zodiac" 驱动。生肖详情页与年份页在 [lang]/zodiac/[slug].astro;
+// TASK-47 的 /zodiac/compatibility/… 另建静态目录,静态段优先于 [slug],不冲突。
+import { getCollection } from "astro:content";
+import ZodiacOverviewPage from "../../components/ZodiacOverviewPage.astro";
+
+export async function getStaticPaths() {
+  const all = await getCollection("overview");
+  const preview = process.env.SITE_PREVIEW_DRAFTS === "1";
+  return all
+    .filter((e) => e.data.slug === "zodiac" && (preview || e.data.published))
+    .map((entry) => ({ params: { lang: entry.data.lang }, props: { entry } }));
+}
+const { entry } = Astro.props;
+---
+
+<ZodiacOverviewPage {entry} />
