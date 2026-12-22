@@ -765,10 +765,14 @@ CHECKS: tuple[Check, ...] = (
                            "tools/check_site_content.py",
                            # faq id 的正则 / 上限在 content.config.ts / checker / 生成脚本 /
                            # 渲染前校验 lib/faq-anchor.mjs 各有一份,test_faq_ids.py 锁四份相等
-                           # + 页面代码里手写 id 的双胞胎一致(首页 / 排盘器页 / 支持页的
-                           # faq 数组写在 .astro 里)
+                           # + 页面代码里手写 id 的双胞胎一致(首页 / 支持页的 faq 数组在
+                           # pages/*.astro;排盘器页 / 日主查询页的在 TASK-45.3 / 45.4 起搬进
+                           # components/{CalculatorPage,DayMasterCalculatorPage}.astro 的 PAGE 表,
+                           # 测试 L' 组读的就是这两个文件——只登记 pages/*.astro 时改它们不触发)
                            "site/src/content.config.ts", "site/src/lib/faq-anchor.mjs",
                            "site/src/pages/*.astro",
+                           "site/src/components/CalculatorPage.astro",
+                           "site/src/components/DayMasterCalculatorPage.astro",
                            # 锚点前缀 faq- / 答案框 in-short 在 check_site_seo.py 是镜像字面量
                            # (stdlib 脚本 import 不了 mjs),同一测试锁它等于 faq-anchor.mjs;
                            # A–F / I 各组用例全读 fixtures/content,改夹具也要跑

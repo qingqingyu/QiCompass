@@ -92,6 +92,8 @@ test("文案小件:偏移量标签 / 钟面切片 / 当前大运下标 / 日期�
   assert.equal(offsetLabel(-13.63, t), "−14 min");
   assert.equal(offsetLabel(5.4, t), "+5 min");
   assert.equal(offsetLabel(0, t), "±0 min");
+  assert.equal(offsetLabel(-0.4, t), "±0 min"); // 取整后是 0 → ±0,不是「−0」
+  assert.equal(offsetLabel(0.49, t), "±0 min");
   assert.equal(offsetLabel(-13.63, CALC_STRINGS["zh-hant"].result), "−14 分鐘");
   assert.equal(clockOf("1992-04-18T09:16:22+08:00"), "09:16");
   assert.equal(clockOf(null), "");
@@ -168,6 +170,9 @@ test("时辰未知:时柱整列虚线圆位(6 格)+ 标签只说一次;喜忌未
   const res = fixture("hour-unknown-beijing");
   const html = renderChart(res, ctxFor("en", { form: { date: "1990-03-15", time: "", hourKnown: false } }));
   assert.equal((html.match(/unset-cell/g) || []).length, 6);
+  // 不确定格保留所在行的类:天干 / 地支行是 gz(CSS 给大一号的虚线圆位),其余四行是 god
+  assert.deepEqual([...html.matchAll(/class="(god|gz) unset-cell" data-col="hour"/g)].map((m) => m[1]), ["god", "gz", "gz", "god", "god"]);
+  assert.equal((html.match(/class="[^"]*\bunset-cell\b[^"]*" data-col="(?!hour)/g) || []).length, 0); // 只有时柱一列不确定
   assert.equal((html.match(/Hour unknown<\/span>/g) || []).length, 1);
   assert.match(html, /<span class="when">15 Mar 1990 · hour unknown · Beijing, Beijing, China<\/span><\/div>/);
   assert.match(html, /<b>Not judged — hour unknown<\/b>/);
@@ -216,6 +221,15 @@ test("查表缺键 / 未知枚举:抛错点名(不静默漏项)", () => {
   assert.throws(() => renderChart(badDst, ctxFor("en")), /dst_flags value not registered: dst_wat/);
   const badGz = { ...res, luck_pillars: [{ gan_zhi: "X", start_year: 1, end_year: 2, start_age: 1, end_age: 2 }] };
   assert.throws(() => renderChart(badGz, ctxFor("en")), /malformed luck pillar gan_zhi/);
+  // 大运的起止年 / 起运年龄直接进 HTML 与比较:不是有限数字就报错,不让 NaN 或任意字符串落到页面上
+  assert.throws(() => renderChart({ ...res, luck_pillars: [{ gan_zhi: "乙巳", start_year: "soon", end_year: 2007, start_age: 7 }] }, ctxFor("en")),
+    /malformed luck pillar numbers/);
+  assert.throws(() => renderChart({ ...res, luck_pillars: [{ gan_zhi: "乙巳", start_year: 1998, end_year: 2007 }] }, ctxFor("en")),
+    /malformed luck pillar numbers/);
+  assert.throws(() => renderChart({ ...res, luck_pillars: [{ gan_zhi: "乙巳", start_year: NaN, end_year: 2007, start_age: 7 }] }, ctxFor("en")),
+    /malformed luck pillar numbers/);
+  // 农历新年口径对照块:形状不对按预期外内容报错,不把 undefined 拼进句子
+  assert.throws(() => renderChart({ ...res, lunar_new_year_year: { gan_zhi: "乙丑" } }, ctxFor("en")), /malformed lunar_new_year_year/);
   const badBalance = { ...res, element_balance: { wood: 1 } };
   assert.throws(() => renderChart(badBalance, ctxFor("en")), /element_balance lacks fire/);
   assert.throws(() => renderChart(res, { lang: "en", glossary: DATA.en.glossary, links: {} }), /copy table missing/); // 数据岛没带 strings
@@ -280,7 +294,8 @@ test("数据岛:glossary 覆盖接口会返回的全部键;不可达目标灰显
   assert.equal(DATA.en.links["/zodiac/monkey"], false);
   assert.equal(DATA.en.links["/stars/nobleman"], false);
   assert.equal(DATA["zh-hant"].links["/five-elements/wood"], false);
-  // 文案随数据岛下发(字体链只扫 HTML ∪ 页面直接引用的脚本,错误文案里的字才会进繁体子集)
+  // 文案随数据岛下发(字体链的页面取字只看 HTML ∪ 页面直接引用的脚本;这些文案由系统无衬线渲染,
+  // 查表岛是 vendor 类型不进繁体第 0 片——放 HTML 里只为缺字检查规则 3 的全页比对看得到)
   assert.equal(DATA.en.strings, CALC_STRINGS.en);
   assert.equal(DATA["zh-hant"].strings.errors.networkError, CALC_STRINGS["zh-hant"].errors.networkError);
   // 序列化:不显示的键转义成 \uXXXX(JSON.parse 后仍是原字),< 转义,round-trip 相等,确定性
@@ -291,9 +306,11 @@ test("数据岛:glossary 覆盖接口会返回的全部键;不可达目标灰显
   assert.equal(parsed.glossary.nayin["剑锋金"].name, "Sword Metal");
   assert.ok(!text.includes("剑锋金") && text.includes("\\u5251\\u950b\\u91d1"));
   assert.ok(text.includes('"七杀"')); // en 页十神键显示在释义卡头 → 保留字面
+  assert.ok(text.includes('"太极贵人"')); // en 页神煞键显示在 chip 的 .zh 里 → 保留字面
   const hant = serializeCalculatorData(DATA["zh-hant"]);
   assert.ok(!hant.includes('"七杀"') && JSON.parse(hant).glossary.tenGods["七杀"].name === "七殺");
-  assert.ok(!hant.includes('"时柱"') && hant.includes("請檢查網路連線後再試")); // 键转义、错误文案字面(进 TC 子集)
+  assert.ok(!hant.includes('"太极贵人"') && JSON.parse(hant).glossary.shensha["太极贵人"].name === "太極貴人"); // 繁中页神煞键不显示 → 转义(简体字不进字体)
+  assert.ok(!hant.includes('"时柱"') && hant.includes("請檢查網路連線後再試")); // 键转义、错误文案字面
   assert.deepEqual(JSON.parse(hant).strings, CALC_STRINGS["zh-hant"]);
   assert.equal(serializeCalculatorData(DATA.en), text);
   const withLt = serializeCalculatorData({ ...DATA.en, escapeKeyGroups: [], countryNames: { X: "<b>" } });
@@ -308,7 +325,7 @@ const dmEntries = {
 };
 dmEntries["zh-hant"] = dmEntries.en.map((e) => ({ data: { slug: e.data.slug, inShort: `日柱天干為測試:${e.data.slug}` } }));
 const DM = {
-  en: buildDayMasterData("en", sources, dmEntries.en, { apiBaseUrl: "https://api.example" }),
+  en: { ...buildDayMasterData("en", sources, dmEntries.en), apiBaseUrl: "https://api.example" }, // 端点基址由调用方展开(与 .astro 同一写法)
   "zh-hant": buildDayMasterData("zh-hant", sources, dmEntries["zh-hant"]),
 };
 const dmCtx = (lang, extra = {}) => ({
@@ -374,18 +391,26 @@ test("日主查询结果:日柱不确定(半夜答「不确定」)→ 诚实留�
   })), /dayMasters lacks "甲"/);
 });
 
-test("数据岛与 TASK-48 字体分片的配合:查表岛用 vendor 类型(不进第 0 片),渲染面小岛只列真正走 TC 字体的运行时文案", () => {
+test("数据岛与 TASK-48 字体分片的配合:查表岛用 vendor 类型(不进第 0 片),渲染面小岛只列真正走 TC 字体的运行时整句", () => {
   // tools/tc_font_slices.page_json_data_chars 把 type="application/json" 数据块的全部字符串值当成渲染面
   // 整包放进繁中唯一预载的第 0 片——排盘器查表岛有一千多个汉字,实测把第 0 片从 91KB 撑到 249KB
   assert.notEqual(DATA_ISLAND_TYPE, "application/json");
   assert.equal(SURFACE_ISLAND_TYPE, "application/json");
   assert.equal(buildSurfaceIsland("en", DATA.en), null); // en 腿不分片,不需要
+  assert.throws(() => buildSurfaceIsland("ja", DATA.en), /language not registered/);
+  const R = CALC_STRINGS["zh-hant"].result;
   const surface = buildSurfaceIsland("zh-hant", DATA["zh-hant"]);
-  assert.deepEqual(Object.keys(surface), ["zh"]);
-  assert.ok(surface.zh.includes(CALC_STRINGS["zh-hant"].result.hourStill));
-  assert.ok(surface.zh.includes(CALC_STRINGS["zh-hant"].result.hourMoves));
-  for (const star of Object.values(DATA["zh-hant"].glossary.shensha)) assert.ok(surface.zh.includes(star.name), star.name);
-  assert.ok(surface.zh.length <= 2 + 20 + 2); // 两句注记 + 20 个神煞名(去重后更少),不该把整张表都塞进来
+  // 只有真太阳时注记两句整句:结果区其余用 TC 渲染的都是单字(干支 22 字在分片工具的保险集里,五行字在
+  // 静态渲染面里);神煞 chip 在繁中页没有 .zh、由系统无衬线渲染,不列——列了只是让每个繁中页预载的
+  // 第 0 片多背几十个字
+  assert.deepEqual(surface, { zh: [R.hourStill, R.hourMoves] });
+  const hantChart = renderChart(fixture("golden-1992-beijing"), ctxFor("zh-hant"));
+  for (const star of Object.values(DATA["zh-hant"].glossary.shensha)) {
+    assert.ok(!surface.zh.some((s) => s.includes(star.name)), star.name);
+    assert.doesNotMatch(hantChart, new RegExp(`class="zh">${star.name}<`)); // 渲染器确实不给繁中神煞 chip 包 .zh
+  }
+  // 分区标题不带 .zh 副题(设计稿的「Luck pillars 大运」形态没有采用):结果区标题只有该语言的主词
+  assert.doesNotMatch(hantChart, /<h2 id="res-[a-z]+">[^<]*<span class="zh">/);
   // 产物层面:zh-hant 排盘器页的 application/json 数据块只有渲染面小岛,查表岛是 vendor 类型(构建后才有 dist)
   const page = join(siteRoot, "dist", "zh-hant", "bazi-calculator.html");
   if (existsSync(page)) {
@@ -395,5 +420,23 @@ test("数据岛与 TASK-48 字体分片的配合:查表岛用 vendor 类型(不�
     const parsed = JSON.parse(jsonBlocks[0]);
     assert.deepEqual(parsed, surface);
     assert.ok(html.includes(`type="${DATA_ISLAND_TYPE}" data-calc-data`));
+  }
+  // 字体层面:繁中页运行时真正用 TC 字体渲染的字 ⊆ 第 0 片(coverage.json 在 git 里)。小岛或文案改了而
+  // 字体没按链重建 → 在这里红,而不是等繁中用户排完第一次盘去拉尾片。运行时 TC 渲染面 = 注记两句
+  // (+ 地支字)+ 日主 / 日柱 / 年支 chip 的干支 + 四柱干支与藏干天干 + 喜忌五行字 + 大运干支 + 释义卡头的
+  // 十神繁体名(enhance.ts 把 data-zh 渲染进 .pop .zh);错误态 / 城市列表 / 神煞 chip 走系统字体,不计
+  const coveragePath = join(siteRoot, "public", "fonts", "coverage.json");
+  if (existsSync(coveragePath)) {
+    const cov = JSON.parse(readFileSync(coveragePath, "utf8"));
+    const entry = cov.fonts.find((f) => f.file === "knowfate-tc-0.woff2");
+    assert.ok(entry, "coverage.json 没有繁体第 0 片 knowfate-tc-0.woff2(字体产物变了?)");
+    const slice0 = new Set(entry.codepoints);
+    const g = DATA["zh-hant"].glossary;
+    const runtimeTc = [
+      ...surface.zh, ...Object.keys(g.stems), ...Object.keys(g.branches),
+      ...Object.values(g.elements).map((e) => e.name), ...Object.values(g.tenGods).map((t) => t.name),
+    ].join("").replace(/\{[a-z]+\}/g, ""); // 模板占位符运行时换成地支字(干支键已在集合里)
+    const missing = [...new Set(runtimeTc)].filter((ch) => !slice0.has(ch.codePointAt(0)));
+    assert.deepEqual(missing, [], `运行时用 TC 渲染却不在第 0 片的字(改了文案 / 小岛后要按字体链重建:build_site_fonts.py → build_site_og.py)`);
   }
 });

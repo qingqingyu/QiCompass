@@ -15,7 +15,8 @@ import { mountCityAutocomplete, type Place } from "./city-autocomplete";
 import type { CalcStrings, Lang } from "./public-chart";
 import { ensureNoindexFollow, fetchPublicChart } from "./public-chart";
 import {
-  checkRadio, clearFieldErrors, lateNightValue, mountErrorOutput, must, restorePlace, showFieldError,
+  checkRadio, clearFieldErrors, lateNightValue, limitDateToToday, mountErrorOutput, must, restorePlace,
+  setSubmitBusy, showFieldError,
 } from "./calc-form";
 
 type Island = {
@@ -114,10 +115,8 @@ function mount(root: HTMLElement): void {
   syncUnknown();
 
   // ---------- 排盘 ----------
-  // 换按钮文案走 innerHTML(与 day-master-finder 同一做法):按钮里的朱印小点 .seal-dot 要保留,textContent 会把它抹掉
   function setLoading(on: boolean): void {
-    submitBtn.disabled = on;
-    submitBtn.innerHTML = `${on ? S.form.casting : S.form.submit}<span class="seal-dot" aria-hidden="true"></span>`;
+    setSubmitBusy(submitBtn, on, on ? S.form.casting : S.form.submit);
     output.setAttribute("aria-busy", on ? "true" : "false");
   }
 
@@ -192,9 +191,7 @@ function mount(root: HTMLElement): void {
     cast();
   });
 
-  // 出生日期只接受过去(type=date 的原生校验;用访客本地日期,不是构建日)
-  const today = new Date();
-  dateInput.max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  limitDateToToday(dateInput);
 
   // ---------- 带参网址:回填,齐全则直接排 ----------
   const params = parseBirthParams(window.location.search);

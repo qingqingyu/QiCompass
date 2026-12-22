@@ -13,7 +13,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  countryOf, createCityIndex, normalizeKey, placeLabels, resolvePlaceText, searchCities, utcOffsetLabel,
+  countryOf, createCityIndex, normalizeKey, placeLabels, resolvePlaceText, searchCities, splitPlaceText,
+  utcOffsetLabel,
 } from "../src/lib/city-search.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -132,6 +133,35 @@ test("自由文本解析:'城市, 国家' 提示 / 精确命中标记 / 解析�
   assert.throws(() => countryOf({ countries: {} }, ma.city), /countries table lacks US/);
   // 前缀 / 包含命中不算 exact(排盘器据此不自动排盘,等用户从列表里选)
   assert.equal(resolvePlaceText(index, "Beij").exact, false);
+  // 城市名本身含逗号(库里 "Mianzhu, Deyang, Sichuan"):回显 "Mianzhu, Deyang, Sichuan, Sichuan, China"
+  // 要从末尾拆(倒数两段 = 一级行政区 + 国家,其余拼回城市名),按开头取「第一段 = 城市」会把它劈坏
+  assert.deepEqual(splitPlaceText("Mianzhu, Deyang, Sichuan, Sichuan, China"),
+    { query: "Mianzhu, Deyang, Sichuan", country: "china", admin1: "sichuan" });
+  assert.deepEqual(splitPlaceText("  Beijing, Beijing, China "), { query: "Beijing", country: "china", admin1: "beijing" });
+  assert.deepEqual(splitPlaceText("London, Canada"), { query: "London", country: "canada", admin1: "" });
+  assert.deepEqual(splitPlaceText("Taipei"), { query: "Taipei", country: "", admin1: "" });
+  assert.equal(splitPlaceText("  , , "), null);
+  assert.equal(splitPlaceText(42), null);
+  const mz = resolvePlaceText(index, "Mianzhu, Deyang, Sichuan, Sichuan, China");
+  assert.equal(mz.city.name, "Mianzhu, Deyang, Sichuan");
+  assert.equal(mz.exact, true); // 带参网址回填能直接排
+  // 繁体国家名提示:回显「Springfield, Massachusetts, 美國」里的国家段是繁体(cities.json 国家表只有英文 / 简体),
+  // 解析时要把页面数据岛的繁体名也算进去——否则国家提示失效,只剩一级行政区兜底
+  const hant = JSON.parse(readFileSync(join(siteRoot, "src", "data", "site-countries.json"), "utf8"))["zh-hant"];
+  assert.equal(resolvePlaceText(index, "Springfield, Massachusetts, 美國", hant).city.tz, "America/New_York");
+  // 没有一级行政区可兜底时(合成索引:两国同名的城市,人口大的那个不是要找的国家),只有认繁体国名才挑得对
+  const two = {
+    cities: [
+      { id: 1, name: "Xtown", nameZh: null, cc: "US", admin1: null, lat: 0, lon: 0, tz: "America/New_York", pop: 100, keys: ["xtown"] },
+      { id: 2, name: "Xtown", nameZh: null, cc: "GB", admin1: null, lat: 0, lon: 0, tz: "Europe/London", pop: 200, keys: ["xtown"] },
+    ],
+    tz: ["America/New_York", "Europe/London"],
+    countries: { US: ["United States", "美国"], GB: ["United Kingdom", "英国"] },
+  };
+  assert.equal(resolvePlaceText(two, "Xtown, 美國").city.cc, "GB"); // 不传繁体表:提示对不上 → 退回人口第一名
+  assert.equal(resolvePlaceText(two, "Xtown, 美國", hant).city.cc, "US"); // 传了 → 认「美國」
+  assert.equal(resolvePlaceText(two, "Xtown, 美國", hant).exact, true);
+  assert.equal(resolvePlaceText(two, "Xtown, United States").city.cc, "US"); // 英文提示照旧
   assert.equal(resolvePlaceText(index, "   "), null);
   assert.equal(resolvePlaceText(index, "zzzzqqqq"), null);
   assert.equal(resolvePlaceText(index, 42), null);

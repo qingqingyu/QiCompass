@@ -84,8 +84,10 @@ export type Autocomplete = {
   setPlace: (place: Place | null) => void;
   /** 把一段自由文本("Beijing, China")解析成城市:命中则选中并返回 exact 标记,否则 null */
   resolveText: (text: string) => Promise<{ exact: boolean } | null>;
-  /** 按输入框当前内容打开列表(没加载过就先加载):带参网址解析不出唯一城市时,让用户当场从列表里挑 */
-  open: () => void;
+  /** 打开列表(没加载过就先加载):默认按输入框当前内容搜;传 query 时按它搜——带参网址解析不出唯一城市
+   *  (如 "Springfield, Missouri, United States")时原文留在输入框、列表按其中的城市名搜出来供用户挑
+   *  (整串原文归一化后对不上任何搜索键,按它搜只会得到「找不到城市」) */
+  open: (query?: string) => void;
   /** 输入框节点 */
   input: HTMLInputElement;
 };
@@ -187,14 +189,14 @@ export function mountCityAutocomplete(
     else input.removeAttribute("aria-activedescendant");
   }
 
-  function runSearch(): void {
+  function runSearch(rawQuery: string = input.value): void {
     if (!index) return;
-    if (input.value.trim() === "") {
+    if (rawQuery.trim() === "") {
       results = [];
       close();
       return;
     }
-    results = searchCities(index, input.value, LIST_LIMIT);
+    results = searchCities(index, rawQuery, LIST_LIMIT);
     active = results.length ? 0 : -1;
     render();
   }
@@ -282,7 +284,7 @@ export function mountCityAutocomplete(
     resolveText(text) {
       return loadCityIndex().then((loaded) => {
         index = loaded;
-        const hit = resolvePlaceText(loaded, text);
+        const hit = resolvePlaceText(loaded, text, countryNames);
         if (!hit) return null;
         place = toPlace(loaded, hit.city, lang, countryNames);
         input.value = place.label;
@@ -293,12 +295,13 @@ export function mountCityAutocomplete(
         throw e;
       });
     },
-    open() {
+    open(query) {
       if (!index) {
         ensureLoaded();
         return;
       }
-      if (input.value.trim() !== "") runSearch();
+      const q = query ?? input.value;
+      if (q.trim() !== "") runSearch(q);
     },
   };
 }

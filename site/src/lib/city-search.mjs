@@ -116,32 +116,48 @@ export function countryOf(index, city) {
 const RESOLVE_CANDIDATES = 10; // 提示只在前若干名里挑(与列表上限同一量级;再往后用户也看不过来)
 
 /**
+ * 出生地文本三段拆解(从末尾数,不从开头数):placeLabels 的回显是「城市, 一级行政区, 国家」,而城市名
+ * 本身可以含逗号(库里有 "Mianzhu, Deyang, Sichuan")——按开头取「第一段 = 城市」会把它劈坏。
+ *   ≥3 段:最后一段 = 国家提示,倒数第二段 = 一级行政区提示,其余拼回查询词
+ *   2 段:  最后一段 = 国家提示,其余拼回查询词(首页速填表单「City, Country」的提示写法)
+ *   1 段:  整段是查询词,没有提示
+ * 提示都归一化(与搜索键 / admin1 同一归一化);空串 = 没有这一段提示。
+ */
+export function splitPlaceText(text) {
+  if (typeof text !== "string") return null;
+  const parts = text.trim().split(",").map((part) => part.trim()).filter((part) => part !== "");
+  if (parts.length === 0) return null;
+  const country = parts.length >= 2 ? normalizeKey(parts[parts.length - 1]) : "";
+  const admin1 = parts.length >= 3 ? normalizeKey(parts[parts.length - 2]) : "";
+  const query = parts.slice(0, parts.length - (parts.length >= 3 ? 2 : parts.length >= 2 ? 1 : 0)).join(", ");
+  return { query, country, admin1 };
+}
+
+/**
  * 解析自由文本为城市。三段写法「城市, 一级行政区, 国家」(表单回显 / 带参网址 c= 的形态)与
- * 两段写法「城市, 国家」(首页速填表单的提示)都认:第一段是查询词,最后一段是国家提示
- * (英文名 / 简体名 / 国家码,任一相等即可,不区分大小写),中间一段是一级行政区提示(英文,
- * 归一化后与城市的 admin1 相等)。提示只在前 RESOLVE_CANDIDATES 个结果里挑:国家 + 一级行政区
- * 都对上的优先,其次只对上国家的,再退回第一名——同名同国的城市(Springfield, Massachusetts /
- * Springfield, Missouri 时区不同)靠一级行政区才分得开。没有任何结果 → null(调用方按「城市未选」
- * 处理)。
+ * 两段写法「城市, 国家」(首页速填表单的提示)都认(拆法见 splitPlaceText):查询词搜城市,最后一段是
+ * 国家提示(cities.json 国家表的英文名 / 简体名、页面数据岛的繁体名 countryNames[国家码]、或国家码,
+ * 任一相等即可,不区分大小写),倒数第二段是一级行政区提示(英文,归一化后与城市的 admin1 相等)。
+ * 提示只在前 RESOLVE_CANDIDATES 个结果里挑:国家 + 一级行政区都对上的优先,其次只对上国家的,再退回
+ * 第一名——同名同国的城市(Springfield, Massachusetts / Springfield, Missouri 时区不同)靠一级行政区
+ * 才分得开。没有任何结果 → null(调用方按「城市未选」处理)。
  * 返回 { city, exact }:exact = **没有歧义**——查询词的归一化键正好等于该城市某个搜索键(前缀 / 包含
  * 命中不算),且套上提示之后前 RESOLVE_CANDIDATES 个结果里叫这个名字的只有它这一座(只写 "London"
  * 有英国 / 加拿大两座,不算;写全 "Springfield, Massachusetts, United States" 才算)。排盘器据它
  * 决定从带参网址进来时能不能直接排:不 exact 就让用户从列表里选,不替人猜城市。同名同时区的
  * 候选(库里的别名键所致)不算歧义——盘面一样。
  */
-export function resolvePlaceText(index, text) {
-  if (typeof text !== "string") return null;
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
-  const parts = trimmed.split(",").map((part) => part.trim()).filter((part) => part !== "");
-  if (parts.length === 0) return null;
-  const [query] = parts;
-  const countryHint = parts.length >= 2 ? normalizeKey(parts[parts.length - 1]) : "";
-  const admin1Hint = parts.length >= 3 ? normalizeKey(parts[1]) : "";
+export function resolvePlaceText(index, text, countryNames = {}) {
+  const split = splitPlaceText(text);
+  if (!split) return null;
+  const { query, country: countryHint, admin1: admin1Hint } = split;
   const results = searchCities(index, query, RESOLVE_CANDIDATES);
   if (results.length === 0) return null;
   const inCountry = (c) => {
     const names = Object.values(countryOf(index, c)).map(normalizeKey);
+    // 繁体国家名随页面数据岛来(回显「Beijing, Beijing, 中國」里的那一段),cities.json 的国家表没有它
+    const hant = Object.hasOwn(countryNames, c.cc) ? countryNames[c.cc] : "";
+    if (typeof hant === "string" && hant !== "") names.push(normalizeKey(hant));
     return names.includes(countryHint) || c.cc.toLowerCase() === countryHint;
   };
   // 提示圈定的范围:没有提示 = 全部结果;只有国家 = 该国的结果(对不上任何结果时退回全部);带一级行政区 = 那一座
@@ -213,7 +229,7 @@ export function countryDisplayName(index, city, lang, countryNamesZhHant) {
  *   name    城市英文名(两种语言都用英文城市名:城市库没有繁体城市名,任务书 45.2 繁中页不显示简体)
  *   region  「一级行政区, 国家」(没有一级行政区的城市只给国家;城市国家 / GeoNames 的 .00 伪码)
  *   value   表单回显 "城市, 一级行政区, 国家"(iOS 表单回显口径是「城市, 国家」,网页多带
- *           一级行政区,同名城市要靠它区分)
+ *           一级行政区,同名城市要靠它区分;resolvePlaceText / splitPlaceText 从末尾拆这段回显)
  *   hint    列表行右侧小字 "UTC+8 · 116.41°E"(偏移标签取不到时只有经度)
  */
 export function placeLabels(index, city, lang, countryNamesZhHant, now = new Date()) {

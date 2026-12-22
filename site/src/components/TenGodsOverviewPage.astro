@@ -10,7 +10,7 @@
 import ArticleLayout from "./ArticleLayout.astro";
 import TenGodsRail, { GOD_GLYPH_SC, GOD_GLYPH_TC } from "./TenGodsRail.astro";
 import { SITE, langPath, ogPath, type Lang } from "../data/site";
-import { CONFIG } from "../config.mjs";
+import { CALCULATOR_CTA } from "../config.mjs";
 import { sectionTocFromBody } from "../lib/headings.mjs";
 import terms from "../data/terms.json";
 import type { CollectionEntry } from "astro:content";
@@ -43,9 +43,9 @@ if (typeof articleHtml !== "string" || articleHtml.trim() === "") {
   throw new Error(`TenGodsOverviewPage: entry.rendered.html 缺失(渲染失败?),拒绝渲染空文章页`);
 }
 
-const live = CONFIG.cta.state === "live";
 // 排盘器上线后(TASK-45.5,features.calculator=on)prelaunch 态的吸底条 / 事实格链接也直指排盘器
-const calcOn = live || CONFIG.features.calculator === "on";
+// (live 态本来就是;派生值在 config.mjs)
+const calcOn = CALCULATOR_CTA;
 const ctaTarget = calcOn ? "/bazi-calculator" : "/library";
 const ctHref = (slotName: string) => `${langPath(lang, ctaTarget)}?ct=ten-gods-index-${slotName}`;
 

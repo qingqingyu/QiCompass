@@ -64,6 +64,10 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .late-night { display: grid; gap: 8px; }
 .late-night[hidden] { display: none; }
 .late-night .q { font-size: 14.5px; color: var(--ink); margin: 0; }
+/* 勾选「不知道时辰」后时间那一块整个藏起来。必须显式写:作者样式的 .field { display: grid }
+   (global.css)压过浏览器默认的 [hidden] { display: none },只设 hidden 属性时输入框照样显示
+   (2026-12-22 review 实测:computed display 仍是 grid、高 76px) */
+.field[hidden] { display: none; }
 
 /* 性别 / 半夜答案的分段选择 */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--hairline); border-radius: var(--r-sm); overflow: hidden; }
@@ -116,7 +120,6 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .res-block { margin-top: 48px; }
 .res-block > header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 .res-block > header h2 { font: 400 22px/1.2 var(--f-serif); display: flex; gap: 12px; align-items: baseline; }
-.res-block > header h2 .zh { white-space: nowrap; font-size: 15px; color: var(--ink-muted); letter-spacing: .2em; }
 .res-chips .chip .zh { font-size: 15px; }
 .res-chips .chip .pos { color: var(--ink-muted); }
 .chip.not-launched, .god-link.not-launched { opacity: .45; }
@@ -133,8 +136,11 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .pillars .hide-row .zh { font-size: 14px; }
 .pillars .hide-row .god-link { font-family: var(--f-sans); font-size: 12.5px; }
 .pillars .hide-row .n-zh { display: none; }
-.pillars .unset { display: grid; justify-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.35; }
-/* 虚线圆位:dashed = 未知 / 不确定(DESIGN.md 虚线语义;与 NumeralBadge 锁定态同一笔法) */
+/* 不确定 / 未知的柱(整列虚线圆位):标签走系统无衬线、常规字重——天干 / 地支行的不确定格带 .gz
+   (TC 字体 / 500 字重),不显式复位的话标签文字会跟着进 TC 渲染面(运行时才有,字体分片看不见) */
+.pillars .unset { display: grid; justify-items: center; gap: 8px; font-size: 12.5px; font-family: var(--f-sans); font-weight: 400; color: var(--ink-muted); line-height: 1.35; }
+/* 虚线圆位:dashed = 未知 / 不确定(DESIGN.md 虚线语义;与 NumeralBadge 锁定态同一笔法);
+   天干 / 地支行的大一格(与同行 40px 的字等量级)——渲染器给这两行的不确定格带 .gz(calculator-view.mjs unsetCell) */
 .pillars .unset-circle {
   display: block;
   width: 34px;
@@ -238,7 +244,6 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .dm-result .link-arrow { margin-top: 12px; }
 .dm-result .full-link { display: block; margin-top: 10px; }
 .dm-result.unsettled .glyph { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px dashed var(--hairline-dashed); }
-.dm-result .unset-note { grid-column: 1 / -1; margin: 0; }
 /* 日主页右栏实例(260px 栏):小工具在十日主清单上方;收紧尺寸,半夜问题的说明句在右栏不显示(问题本身还在) */
 .dm-finder + .rail-list { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hairline); }
 .dm-finder[data-dm-finder="rail"] { font-size: 14px; gap: 12px; }

@@ -383,12 +383,17 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site/tests/test_faq_ids.py", by_id("site-faq-ids"))
         # faq id 的正则 / 上限 TS 与 Python 各一份,content.config.ts 改了要跑 parity 锁;
         # 渲染前校验 site/src/lib/faq-anchor.mjs 是第四份(TASK-39.2),改了同样要跑;
-        # 首页 / 排盘器页 / 支持页的问答 id 手写在 .astro 里,改了要跑双胞胎一致用例;
+        # 首页 / 支持页的问答 id 手写在 pages/*.astro 里,排盘器页 / 日主查询页的在
+        # components/{CalculatorPage,DayMasterCalculatorPage}.astro 的 PAGE 表里(TASK-45.3 / 45.4;
+        # test_faq_ids.py 的 L' 组读这两个文件),改了要跑双胞胎一致用例——只登记 pages/*.astro
+        # 时改这两个组件不触发(2026-12-22 TASK-45 第二轮 review 补映射);
         # 锚点前缀 / 答案框 id 在 check_site_seo.py 是镜像字面量、A–F / I 各组用例全读
         # fixtures/content——两处改了同样要跑(TASK-39 总 review 补映射)
         self.assertIn("site/src/content.config.ts", by_id("site-faq-ids"))
         self.assertIn("site/src/lib/faq-anchor.mjs", by_id("site-faq-ids"))
         self.assertIn("site/src/pages/*.astro", by_id("site-faq-ids"))
+        self.assertIn("site/src/components/CalculatorPage.astro", by_id("site-faq-ids"))
+        self.assertIn("site/src/components/DayMasterCalculatorPage.astro", by_id("site-faq-ids"))
         self.assertIn("tools/check_site_seo.py", by_id("site-faq-ids"))
         self.assertIn("site/tests/fixtures/content/**", by_id("site-faq-ids"))
         for path, check_id in [
@@ -405,6 +410,8 @@ class MappingTest(unittest.TestCase):
             ("site/src/content.config.ts", "site-faq-ids"),
             ("site/src/lib/faq-anchor.mjs", "site-faq-ids"),
             ("site/src/pages/en/index.astro", "site-faq-ids"),
+            ("site/src/components/CalculatorPage.astro", "site-faq-ids"),
+            ("site/src/components/DayMasterCalculatorPage.astro", "site-faq-ids"),
             ("tools/check_site_seo.py", "site-faq-ids"),
             ("site/tests/fixtures/content/day-master/en/zz-fixture-a.md", "site-faq-ids"),
         ]:

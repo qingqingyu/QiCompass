@@ -11,9 +11,9 @@
 // 当成「客户端脚本会渲染到页面上、走 TC 字体」的渲染面,整包放进繁中页唯一预载的第 0 片——
 // 那条规则是为首页今日条那种几十字的小数据写的;排盘器的查表数据岛(国家名 / 术语 / 界面文案)
 // 有一千多个汉字,实测把第 0 片从 91 KB 撑到 249 KB(预算 120 KB)。查表数据岛用 vendor 类型:
-// 不进第 0 片,仍按页面文字进尾片(check_site_glyphs 的全页 CJK 比对照旧);真正用 TC 字体渲染的
-// 运行时文案(结果区里 .zh 的那几句:真太阳时注记、神煞名)另放一个小的 application/json
-// 「渲染面」数据岛(buildSurfaceIsland),这才是那条规则本来要收的东西。
+// 不进第 0 片,仍按页面文字进尾片(check_site_glyphs 的全页 CJK 比对照旧;这些文案在页面上由系统
+// 无衬线渲染,尾片不会被取);真正用 TC 字体渲染的运行时整句(结果区里 .zh 的真太阳时注记)另放
+// 一个小的 application/json「渲染面」数据岛(buildSurfaceIsland),这才是那条规则本来要收的东西。
 //
 // 单一事实源:术语译名 = terms.json(export_site_terms.py 的产物)、生肖 slug = zodiac.json
 // (export_site_programmatic.py 的产物)、释义 = term-defs.json、国家名 = site-countries.json
@@ -122,8 +122,8 @@ function buildLinks(lang, glossary) {
 
 /**
  * 页面数据岛:glossary(术语表)+ links(可达集)+ countryNames(该语言的国家展示名,城市列表用)
- * + strings(该语言的整份界面文案:结果区 / 错误态 / 城市列表的文案由浏览器脚本拼进 DOM,字体链
- * 只看产物 HTML ∪ 页面直接引用的脚本,文案必须在 HTML 里才进得了繁体子集——见 calculator-strings.mjs 头注)。
+ * + strings(该语言的整份界面文案:结果区 / 错误态 / 城市列表的文案由浏览器脚本拼进 DOM;文案放在
+ * HTML 里,字体链的页面取字才看得到——见 calculator-strings.mjs 头注)。
  * sources = { terms, zodiac, termDefs, siteCountries }(四份 site/src/data/*.json 的解析结果)。
  * 可达集经 reachability.mjs 在构建进程内取(纯 .mjs,node 测试同样可用)。
  */
@@ -138,26 +138,31 @@ export function buildCalculatorData(lang, sources) {
     links: buildLinks(lang, glossary),
     countryNames,
     strings: stringsFor(lang),
-    // 这些组的**键**页面不显示(纳音 / 十二长生的键是简体中文名,两种语言都只显示值;
-    // 繁中页十神键也是简体、只显示繁体值):序列化时把键里的非 ASCII 写成 \uXXXX——
-    // 字体子集按 HTML 取字,查表用的键不该被当成正文用字收进字体
-    escapeKeyGroups: lang === "en" ? ["nayin", "stages"] : ["nayin", "stages", "tenGods"],
+    // 这些组的**键**页面不显示(纳音 / 十二长生的键是简体中文名,两种语言都只显示值;繁中页十神与
+    // 神煞的键也是简体、只显示繁体值):序列化时把键里的非 ASCII 写成 \uXXXX——查表用的键不该被当成
+    // 正文用字收进字体(繁中页 HTML 里的简体字按「Big5 外归 SC 腿」进简体字体;en 页的十神 / 神煞键
+    // 要显示在释义卡头 / chip 里,保持字面)
+    escapeKeyGroups: lang === "en" ? ["nayin", "stages"] : ["nayin", "stages", "tenGods", "shensha"],
   };
 }
 
 /**
  * 「渲染面」数据岛(TASK-48 合并后补):排盘器结果区里由 TC 字体(.zh)渲染、却只在运行时才进 DOM
- * 的文案——真太阳时注记两句(仍是巳時 / 時柱由X時改為Y時)与 20 个神煞的繁体名(chips 里的 .zh)。
- * 静态分析看不见运行时 DOM,这些字若不进第 0 片,繁中用户排完第一次盘会去拉尾片。只对 zh-hant
- * 有意义(en 腿是不分片的简体单文件,这些字本来就在页面文字里)→ en 返回 null,模板不输出。
- * 返回 { zh: string[] };四柱 / 日柱 / 五行字在分片工具的保险集里(干支 22 字 + 五行),不列。
+ * 的**整句**文案——真太阳时注记两句(仍是巳時 / 時柱由X時改為Y時)。静态分析看不见运行时 DOM,
+ * 这些字若不进第 0 片,繁中用户排完第一次盘会去拉尾片。只对 zh-hant 有意义(en 腿是不分片的简体
+ * 单文件,这些字本来就在页面文字里)→ en 返回 null,模板不输出。
+ *
+ * 只列真正走 TC 字体的整句:结果区其余用 TC 渲染的都是单字——干支 22 字在分片工具的保险集里
+ * (date_varying_chars),五行字来自静态渲染面(首页五行图 / 日主页的点缀),不必在这里重复;
+ * 神煞 chip 在繁中页是 `<a class="chip star-chip">太極貴人…`,没有 .zh、`.chip` 不设字体 →
+ * 系统无衬线渲染,**不**列(列了只是让所有繁中页预载的第 0 片多背几十个字)。
+ * 返回 { zh: string[] }。
  */
 export function buildSurfaceIsland(lang, data) {
   if (lang === "en") return null;
   if (lang !== "zh-hant") throw new Error(`calculator-data: language not registered: ${lang}`);
   const { result } = data.strings;
-  const stars = Object.values(data.glossary.shensha).map((s) => s.name);
-  return { zh: [result.hourStill, result.hourMoves, ...stars] };
+  return { zh: [result.hourStill, result.hourMoves] };
 }
 
 /**
@@ -165,9 +170,10 @@ export function buildSurfaceIsland(lang, data) {
  * 不带纳音 / 长生 / 神煞 / 十神 / 生肖表(en 日主页会把简体键当正文用字收进 SC 字体子集,白背几十个字),
  * 可达集只留日主页与排盘器。dayMasters = 日主 → { name, path, inShort, reachable },inShort 取日主页
  * frontmatter 的答案框那句,entries = getCollection("day-master") 里**该语言**的条目;缺任何一个天干
- * 的条目 → 抛错(日主内容与术语表漂移)。
+ * 的条目 → 抛错(日主内容与术语表漂移)。端点基址 apiBaseUrl 由调用方在返回值上展开
+ * (与排盘器页同一写法:{ ...buildDayMasterData(...), apiBaseUrl })。
  */
-export function buildDayMasterData(lang, sources, entries, extra = {}) {
+export function buildDayMasterData(lang, sources, entries) {
   const base = buildCalculatorData(lang, sources);
   const glossary = {
     stems: base.glossary.stems,
@@ -193,7 +199,7 @@ export function buildDayMasterData(lang, sources, entries, extra = {}) {
   // 小工具只用到表单 / 结果 / 错误三组文案(排盘器结果区那组不带:en 日主页不为它背简体字)
   const S = base.strings;
   return {
-    lang, glossary, links, countryNames: base.countryNames, ...extra, dayMasters,
+    lang, glossary, links, countryNames: base.countryNames, dayMasters,
     strings: { form: S.form, finder: S.finder, errors: S.errors },
   };
 }

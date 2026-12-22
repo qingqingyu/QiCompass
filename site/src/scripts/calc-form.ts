@@ -4,6 +4,7 @@
 // (提交按钮的 .seal-dot 一边保留一边被 textContent 抹掉)。这里只有 ASCII:字体子集会把脚本里的
 // 中文字面当正文用字收进去。
 import { renderError } from "../lib/calculator-view.mjs";
+import { splitPlaceText } from "../lib/city-search.mjs";
 import type { Autocomplete } from "./city-autocomplete";
 import type { CalcStrings, ChartFailure, Lang } from "./public-chart";
 
@@ -27,6 +28,28 @@ export function lateNightValue(form: HTMLFormElement): LateNight {
 export function checkRadio(form: HTMLFormElement, name: string, value: string): void {
   const radio = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
   if (radio) radio.checked = true;
+}
+
+/**
+ * 出生日期只接受过去(type=date 的原生校验;用访客本地日期,不是构建日)——排盘器 / 日主查询独立页 /
+ * 日主页右栏小工具三种实例同一口径。
+ */
+export function limitDateToToday(input: HTMLInputElement): void {
+  const today = new Date();
+  input.max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * 提交按钮的忙碌态:禁用 + 换文案,末尾的朱印小点 .seal-dot 保留。走 DOM API 不拼 innerHTML——
+ * 文案来自页面数据岛,不必转义,更不该拿它拼 HTML(textContent 会把 .seal-dot 抹掉,所以两页曾各写一遍)。
+ */
+export function setSubmitBusy(button: HTMLButtonElement, busy: boolean, label: string): void {
+  button.disabled = busy;
+  button.textContent = label;
+  const dot = document.createElement("span");
+  dot.className = "seal-dot";
+  dot.setAttribute("aria-hidden", "true");
+  button.appendChild(dot);
 }
 
 /** 清掉全部字段错误文案与 aria-invalid。 */
@@ -100,12 +123,13 @@ export function restorePlace(
       onResolved();
       return;
     }
-    // 有结果但不止一座(London 英 / 加)或只是前缀命中:原文放回输入框,列表按它搜出来供用户挑
+    // 有结果但不止一座(London 英 / 加)或只是前缀命中:原文放回输入框,列表按其中的城市名搜出来供用户挑
+    // (错误句说「从列表里选」,列表就得已经开着的;整串原文归一化后对不上搜索键,不能拿它搜)
     autocomplete.input.value = placeText;
     autocomplete.setPlace(null);
     clearFieldErrors(form);
     showFieldError(form, "place", placePick, autocomplete.input, page);
-    autocomplete.open(); // 错误句说「从列表里选」,列表就得已经开着的
+    autocomplete.open(splitPlaceText(placeText)?.query);
   }, () => {
     autocomplete.input.value = placeText;
   });

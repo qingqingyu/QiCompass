@@ -59,3 +59,9 @@ if (!/^https?:\/\/[^\s/?#]+$/.test(CONFIG.api.baseUrl)) {
 // 站点是否渲染邮箱表单(prelaunch ∧ notifyForm;live 态恒 false——live 不看 notifyForm)。
 // 组件只读这一个派生值(NotifyOrAppStore / CtaPanel / Header / KitchenSink),不各自再写一遍判断。
 export const NOTIFY_FORM = CONFIG.cta.state !== "live" && CONFIG.cta.notifyForm;
+
+// 知识页 CTA 是否按「排盘器已上线」出(live 态,或 prelaunch 且 features.calculator=on;TASK-45.5):
+// 目标 /bazi-calculator、用 live 态文案。与 NOTIFY_FORM 同一口径——派生值只在这里算一次,
+// DayMasterPage / TenGods* / CtaInline / CtaPanel 不各写一遍 `live || features.calculator === "on"`。
+// 合盘页的 CTA 说的是 App,由各页传 calculatorCta=false 决定看不看这个值(CtaInline / CtaPanel)。
+export const CALCULATOR_CTA = CONFIG.cta.state === "live" || CONFIG.features.calculator === "on";

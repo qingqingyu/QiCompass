@@ -5,7 +5,7 @@
 // Library(排盘器未上线),live 指向排盘器页——切 config.mjs 全站同步换。
 // 2026-12-21 TASK-45.5:排盘器上线后(prelaunch + features.calculator=on)也直指排盘器
 // (规格 README §7:「Is your Day Master Jia?」→ 排盘器);合盘页的 CTA 说的是 App,传 calculatorCta=false。
-import { CONFIG } from "../config.mjs";
+import { CALCULATOR_CTA, CONFIG } from "../config.mjs";
 import { langPath, type Lang } from "../data/site";
 
 interface Props {
@@ -30,7 +30,7 @@ const { lang, type, slug, question, caption, labelLive, labelPrelaunch,
         glyphClass, glyphChar, calculatorCta = true } = Astro.props;
 
 const live = CONFIG.cta.state === "live";
-const calcCta = calculatorCta && CONFIG.features.calculator === "on";
+const calcCta = calculatorCta && CALCULATOR_CTA;
 const target = live || calcCta ? "/bazi-calculator" : "/library";
 const href = `${langPath(lang, target)}?ct=${type}-${slug}-inline`;
 const label = live || calcCta ? labelLive : labelPrelaunch;

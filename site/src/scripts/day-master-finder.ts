@@ -13,8 +13,8 @@ import { mountCityAutocomplete, type Place } from "./city-autocomplete";
 import type { CalcStrings, Lang } from "./public-chart";
 import { ensureNoindexFollow, fetchPublicChart } from "./public-chart";
 import {
-  checkRadio, clearFieldErrors, lateNightValue, mountErrorOutput, must, restorePlace, showFieldError,
-  type LateNight,
+  checkRadio, clearFieldErrors, lateNightValue, limitDateToToday, mountErrorOutput, must, restorePlace,
+  setSubmitBusy, showFieldError, type LateNight,
 } from "./calc-form";
 
 type Island = {
@@ -54,8 +54,7 @@ function mount(root: HTMLElement, island: Island) {
   // 右栏实例的提交按钮在模板里是 disabled(无 JS 时表单提交不了——提交只会带参重载日主页、什么也不出),
   // 有 JS 才启用;两种实例的出生日期都只接受过去(用访客本地日期,不是构建日)
   submitBtn.disabled = false;
-  const today = new Date();
-  dateInput.max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  limitDateToToday(dateInput);
 
   // 字段错误落在哪个控件上(aria-invalid);校验点名的字段都在表里,查不到按日期处理
   const errorControls: Record<string, HTMLElement> = {
@@ -82,8 +81,7 @@ function mount(root: HTMLElement, island: Island) {
   }
 
   function setLoading(on: boolean): void {
-    submitBtn.disabled = on;
-    submitBtn.innerHTML = `${on ? S.finder.searching : S.finder.submit}<span class="seal-dot" aria-hidden="true"></span>`;
+    setSubmitBusy(submitBtn, on, on ? S.finder.searching : S.finder.submit);
     output.setAttribute("aria-busy", on ? "true" : "false");
   }
 

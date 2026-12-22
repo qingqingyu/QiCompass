@@ -2,10 +2,12 @@
 // 问答)与浏览器脚本(结果区、错误态、城市列表)共用这一份——文案在 .mjs 而不是 .astro 里,
 // 是因为结果区由脚本在浏览器里拼(site/src/lib/calculator-view.mjs 是纯函数,node 测试直接跑)。
 // 浏览器脚本**不直接 import 这张表**:构建期由 lib/calculator-data.mjs 把当前语言的那一份放进
-// 页面数据岛(strings),脚本从数据岛读——字体子集按产物取字,而 TC 腿只扫 zh-hant 页面 HTML 与
-// 页面直接 <script src> 引用的脚本;这张表若打进 JS,会落在两个入口 chunk 共享的传递依赖 chunk 里
-// (不被扫描),只在错误文案里出现的字(檢 / 秒 / 逾)就进不了繁体字体,错误态掉系统字体
-// (2026-12-21 review 实测 coverage.json)。数据岛在 HTML 里,字体链才看得见。
+// 页面数据岛(strings),脚本从数据岛读。为什么放 HTML 而不是打进 JS:字体链按产物取字——TC 腿扫
+// zh-hant 页面 HTML 与页面直接 <script src> 引用的脚本,SC 腿只扫 en 页 HTML;这张表若打进 JS,
+// 会落在两个入口 chunk 共享的传递依赖 chunk 里,哪条腿都不扫描,页面缺字检查(check_site_glyphs
+// 规则 3 / 6)对它失明。注意(TASK-48 拆片后):这些文案在页面上由系统无衬线渲染(结果区 / 错误态 /
+// 城市列表都不设 TC 字体),查表数据岛又是 vendor 类型、不进第 0 片——所以它们只落尾片、访客从不
+// 为它们下载字体;真正走 TC 字体的运行时整句另见 calculator-data.mjs 的 buildSurfaceIsland。
 //
 // 用字口径:繁中用台湾教育部标准字形(伙伴 → 夥伴那类,见 CONTENT_GUIDE.md);术语译名
 // (十神 / 纳音 / 长生 / 神煞 / 五行)不在这里——取 site/src/data/terms.json 经页面数据岛传入

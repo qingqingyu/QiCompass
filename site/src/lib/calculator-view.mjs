@@ -147,10 +147,10 @@ export function assertChartResponse(res) {
 
 // ---------- 文案小件 ----------
 
-/** 偏移量标签:"−14 min" / "+6 分鐘";0 → "±0 min"。用 U+2212 负号(与设计稿的 −14 一致)。 */
+/** 偏移量标签:"−14 min" / "+6 分鐘";取整后为 0 → "±0 min"(−0.4 分钟显示 ±0,不是「−0」)。用 U+2212 负号(与设计稿的 −14 一致)。 */
 export function offsetLabel(minutes, t) {
   const n = Math.round(Math.abs(minutes));
-  const sign = minutes > 0 ? "+" : minutes < 0 ? "−" : "±";
+  const sign = n === 0 ? "±" : minutes < 0 ? "−" : "+";
   return fill(t.offsetMinutes, { sign, n });
 }
 
@@ -277,6 +277,11 @@ function renderChips(res, ctx) {
   let note = "";
   const lny = res.lunar_new_year_year;
   if (lny && typeof lny === "object") {
+    // 两口径年柱不同时才有这一块(后端 LunarNewYearYear:gan_zhi + 英文生肖名);形状不对按预期外内容报错,
+    // 不让 undefined 拼进句子
+    if (typeof lny.gan_zhi !== "string" || typeof lny.zodiac !== "string") {
+      throw new Error(`malformed lunar_new_year_year: ${JSON.stringify(lny)}`);
+    }
     const animal = lang === "en" ? lny.zodiac : lookup(g, "zodiacByEn", lny.zodiac).animal;
     note = `<p class="caption" style="margin:12px 0 0">${esc(fill(t.lunarNewYearNote, { gz: lny.gan_zhi, animal }))}</p>`;
   }
@@ -287,10 +292,11 @@ function pillarCells(res, ctx) {
   const { t, glossary: g } = ctx;
   // 每格 = 一个 div;日柱列整列 .dm(cinnabarSoft 通栏底 + 左右朱线,iOS 细目页同口径)
   const cell = (pos, cls, inner) => `<div class="${cls}${pos === "day" ? " dm" : ""}" data-col="${pos}">${inner}</div>`;
-  // 不确定 / 未知的柱:整列虚线圆位,文字只在该列第一格说一次(时辰未知 / 日柱歧义 / 节气交界)
-  const unsetCell = (pos, withLabel) => {
+  // 不确定 / 未知的柱:整列虚线圆位,文字只在该列第一格说一次(时辰未知 / 日柱歧义 / 节气交界)。
+  // 保留所在行的类(十神 / 纳音 / 长生行 = god,天干 / 地支行 = gz):CSS 按它给大一行的不确定圆位
+  const unsetCell = (pos, withLabel, rowCls) => {
     const label = pos === "hour" ? t.hourUnknown : pos === "day" ? t.dayUnsettled : t.pillarUnsettled;
-    return cell(pos, "god unset-cell", `<span class="unset"><i class="unset-circle" aria-hidden="true"></i>${withLabel ? esc(label) : ""}</span>`);
+    return cell(pos, `${rowCls} unset-cell`, `<span class="unset"><i class="unset-circle" aria-hidden="true"></i>${withLabel ? esc(label) : ""}</span>`);
   };
   let html = '<div class="rl hd" aria-hidden="true"></div>';
   for (const pos of PILLAR_ORDER) {
@@ -325,11 +331,11 @@ function pillarCells(res, ctx) {
     ["nayin", "god", (p) => ({ cls: "god", inner: esc(lookup(g, "nayin", p.nayin).name) })],
     ["stage", "god", (p) => ({ cls: "god muted", inner: esc(lookup(g, "stages", p.dishi).name) })],
   ];
-  rows.forEach(([rowKey, , render], rowIndex) => {
+  rows.forEach(([rowKey, rowCls, render], rowIndex) => {
     html += `<div class="rl">${esc(t.rows[rowKey])}</div>`;
     for (const pos of PILLAR_ORDER) {
       const p = res.pillars[pos];
-      if (!p) { html += unsetCell(pos, rowIndex === 0); continue; }
+      if (!p) { html += unsetCell(pos, rowIndex === 0, rowCls); continue; }
       const { cls, inner } = render(p, pos);
       html += cell(pos, cls, inner);
     }
@@ -392,12 +398,18 @@ function renderLuck(res, ctx) {
   const cur = currentLuckIndex(res.luck_pillars, ctx.now);
   const items = res.luck_pillars.map((p, i) => {
     if (typeof p.gan_zhi !== "string" || p.gan_zhi.length !== 2) throw new Error(`malformed luck pillar gan_zhi: ${p.gan_zhi}`);
+    // 起止年 / 起运年龄直接进 HTML 与算术(currentLuckIndex 比较 start_year),不是数字就按预期外内容报错——
+    // 不让 NaN / 任意字符串落到页面上
+    const { start_year: startYear, end_year: endYear, start_age: startAge } = p;
+    if (![startYear, endYear, startAge].every((n) => typeof n === "number" && Number.isFinite(n))) {
+      throw new Error(`malformed luck pillar numbers: ${p.gan_zhi}`);
+    }
     const stem = lookup(g, "stems", p.gan_zhi.charAt(0));
     const branch = lookup(g, "branches", p.gan_zhi.charAt(1));
     const isCur = i === cur;
-    const years = isCur ? `${p.start_year} · ${esc(t.luckNow)}` : `${p.start_year}–${p.end_year}`;
+    const years = isCur ? `${startYear} · ${esc(t.luckNow)}` : `${startYear}–${endYear}`;
     return `<div class="luck-item${isCur ? " cur" : ""}"${isCur ? ' aria-current="true"' : ""}>`
-      + `<span class="age">${Number(p.start_age)}</span>`
+      + `<span class="age">${startAge}</span>`
       + `<span class="g"><span class="${elClass(stem.element).trim()}">${esc(p.gan_zhi.charAt(0))}</span>`
       + `<span class="${elClass(branch.element).trim()}">${esc(p.gan_zhi.charAt(1))}</span></span>`
       + `<span class="y">${years}</span></div>`;
@@ -455,16 +467,16 @@ export function renderChart(res, ctx) {
   assertChartResponse(res);
   const c = { ...ctx, t: pickStrings(ctx.strings, "result") };
   const { t } = c;
-  const section = (id, title, zh, inner) => `<section class="res-block" aria-labelledby="${id}">`
-    + `<header><h2 id="${id}">${esc(title)}${zh ? ` <span class="zh">${esc(zh)}</span>` : ""}</h2></header>${inner}</section>`;
+  const section = (id, title, inner) => `<section class="res-block" aria-labelledby="${id}">`
+    + `<header><h2 id="${id}">${esc(title)}</h2></header>${inner}</section>`;
   return renderMeta(res, c)
     + renderChips(res, c)
-    + section("res-pillars", t.fourPillars, "", pillarCells(res, c))
+    + section("res-pillars", t.fourPillars, pillarCells(res, c))
     + renderNotes(res, c)
-    + section("res-elements", t.fiveElements, "", renderElements(res, c))
-    + section("res-strength", t.strength, "", renderStrength(res, c))
-    + section("res-luck", t.luck, "", renderLuck(res, c))
-    + section("res-stars", t.stars, "", renderStars(res, c))
+    + section("res-elements", t.fiveElements, renderElements(res, c))
+    + section("res-strength", t.strength, renderStrength(res, c))
+    + section("res-luck", t.luck, renderLuck(res, c))
+    + section("res-stars", t.stars, renderStars(res, c))
     + `<p class="caption calc-note">${esc(t.disclaimer)}</p>`;
 }
 

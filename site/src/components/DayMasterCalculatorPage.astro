@@ -12,7 +12,8 @@ import FaqBlock from "./FaqBlock.astro";
 import { SITE, ogPath, langPath, type Lang } from "../data/site";
 import { numerals } from "../data/numerals.mjs";
 import { isReachable } from "../data/reachability.mjs";
-import { assertFaqItems, faqAnchor } from "../lib/faq-anchor.mjs";
+import { assertFaqItems } from "../lib/faq-anchor.mjs";
+import { toolPageJsonld } from "../lib/tool-jsonld.mjs";
 import { DATA_ISLAND_TYPE, buildDayMasterData, serializeCalculatorData } from "../lib/calculator-data.mjs";
 import { CALC_STRINGS } from "../lib/calculator-strings.mjs";
 import { CONFIG } from "../config.mjs";
@@ -127,39 +128,10 @@ const island = serializeCalculatorData({
 });
 const calcLinkable = isReachable(calcPath);
 
-const jsonld = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebApplication",
-      name: T.webAppName,
-      url: canonical,
-      applicationCategory: "LifestyleApplication",
-      operatingSystem: "Any",
-      browserRequirements: "Requires JavaScript",
-      isAccessibleForFree: true,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      inLanguage: lang === "en" ? "en" : "zh-Hant",
-      publisher: { "@id": `${SITE.domain}/#org` },
-    },
-    {
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: lang === "en" ? "Home" : "首頁", item: SITE.domain + langPath(lang, "/") },
-        { "@type": "ListItem", position: 2, name: T.crumb, item: canonical },
-      ],
-    },
-    {
-      "@type": "FAQPage",
-      mainEntity: faq.map((f) => ({
-        "@type": "Question",
-        name: f.q,
-        url: `${canonical}#${faqAnchor(f.id)}`,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    },
-  ],
-};
+const jsonld = toolPageJsonld({
+  lang, domain: SITE.domain, canonical, home: SITE.domain + langPath(lang, "/"),
+  name: T.webAppName, crumb: T.crumb, faq,
+});
 const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 ---
 

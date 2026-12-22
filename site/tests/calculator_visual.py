@@ -8,14 +8,17 @@ playwright 包与 ms-playwright 缓存或系统 Chrome,同 faq_anchor_visual.py)
     排盘器页与日主查询页(dist 里引用该 chunk 的 HTML 只有这四页)
   2 排盘(1992-04-18 09:30 北京 男):四柱 壬申 甲辰 甲子 己巳、首步大运乙巳、日主 chip 链到日主页;
     地址栏换成带参网址且注入 noindex,follow;The reading 锁框出现;四柱按列晕墨(.cast)
-  3 时辰未知 + 半夜答「否」:时柱整列虚线圆位 + 「时辰未知」;无字段错误
+  3 时辰未知 + 半夜答「否」:时间那一块**真的**藏起来(量 computed display,不是只看 hidden 属性——
+    .field { display: grid } 会压过浏览器默认的 [hidden],2026-12-22 review 实测)、半夜问题出现;
+    时柱整列虚线圆位 + 「时辰未知」;无字段错误
   4 从格(1961-11-07 10:00 北京 女):旺衰显示 Special pattern / 從格,喜忌留空
   5 429:先连打接口把公开桶打满,再提交 → 原地 rateLimited 错误态 + 倒计时的重试按钮,不显示假数据
   6 500:拦截接口回 500 → serverError;解除拦截点重试 → 成功
   7 断网:context.set_offline → networkError;恢复 → 重试成功
   8 坏响应:接口回非 JSON → badResponse
   9 无 JS:新上下文关 JS → <noscript> 说明可见;提交原生表单后地址带参、仍无结果、无假数据
- 10 带参网址直达(首页原生表单的落点):回填并自动排盘
+ 10 带参网址直达(首页原生表单的落点):回填并自动排盘;城市名含逗号的回显(Mianzhu, Deyang, Sichuan)
+    从末尾拆回原城市;解析不出唯一城市时列表按城市名搜出候选(不是按整串原文搜到「找不到」)
  11 城市列表首次 focus 才拉 cities.json;Network 面板口径——除排盘端点与同站静态文件外没有别的请求
  12 术语释义卡:结果区里运行时插入的 .term 悬停能弹卡(enhance.ts 事件委托)
  13 减少动态效果:四柱不播晕墨,直接可见
@@ -24,6 +27,9 @@ playwright 包与 ms-playwright 缓存或系统 Chrome,同 faq_anchor_visual.py)
  15 首页速填表单 → 排盘器回填(45.5;两语)
  16 日主页右栏小工具(rail 变体):有 JS 时查出日主且**不改所在页网址**;无 JS 时提交按钮 disabled + 说明
     繁中双胞胎页同样排一次(2 / 3 / 4 / 14 / 15 / 16 的 zh-hant 版)
+ 17 繁中结果区的字体面(TASK-48 拆片):排完盘 / 查完日主(含释义卡悬停)后,实际由 "QiSongti Web TC"
+    渲染的字全在 coverage.json 第 0 片里,且全程没有取尾片——静态分析看不见运行时 DOM,
+    渲染面小岛(lib/calculator-data.mjs buildSurfaceIsland)漏一句只能在这里发现
 
 用法(仓库根;先起本地后端并按本地端点构建——部署前须重跑默认构建):
     cd backend && JWT_SECRET_KEY=dev-local-only \\
@@ -55,6 +61,7 @@ from playwright.sync_api import sync_playwright
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from faq_anchor_visual import find_executable, serve  # noqa: E402  同一套产物路由与浏览器定位
+from tc_font_surface_browser import tc_rendered_chars  # noqa: E402  CDP 取实际由 TC 渲染的字(第 17 组)
 
 PORT = 8936
 VIEWPORT = {"width": 1280, "height": 900}
@@ -62,6 +69,7 @@ MOBILE = {"width": 390, "height": 844}
 GOLDEN = {"year": "壬申", "month": "甲辰", "day": "甲子", "hour": "己巳", "luck_first": "乙巳"}
 SPECIAL = {"date": "1961-11-07", "time": "10:00"}
 PUBLIC_PATH = "/api/public/chart"
+FONTS_DIR = REPO / "site" / "public" / "fonts"
 
 
 def read_island(dist: Path, page_path: str) -> dict:
@@ -161,6 +169,14 @@ def main() -> int:
     probe_backend(api_base)
     httpd = serve(dist, args.port)
     problems: list[str] = []
+    # 繁体字体分片(TASK-48):第 0 片 = 繁中页唯一预载的片,运行时结果区由 TC 渲染的字必须都在里面
+    coverage = json.loads((FONTS_DIR / "coverage.json").read_text(encoding="utf-8"))
+    tc_slices = {f["slice"]: set(f["codepoints"]) for f in coverage["fonts"] if isinstance(f, dict) and "slice" in f}
+    if 0 not in tc_slices:
+        raise SystemExit(f"FAIL: {FONTS_DIR / 'coverage.json'} 没有繁体第 0 片(slice 0)")
+    slice0 = tc_slices[0]
+    all_tc = set().union(*tc_slices.values())
+    tail_re = re.compile(r"/knowfate-tc-([1-9]\d*)\.woff2$")
 
     def check(name: str, ok: bool, detail: str = "") -> None:
         print(("PASS: " if ok else "FAIL: ") + name + (f" — {detail}" if detail else ""))
@@ -194,6 +210,16 @@ def main() -> int:
             def no_foreign_requests(page, origin: str) -> list[str]:
                 return sorted({u.split("?")[0] for u in page.reqs
                                if not u.startswith(origin) and not u.startswith(api_base)})
+
+            def tc_surface_ok(ctx, page, label: str) -> None:
+                """繁中页运行时结果区:实际由 TC 字体渲染的字全在第 0 片,且没有取任何尾片(第 17 组)。"""
+                page.evaluate("() => document.fonts.ready")
+                cdp = ctx.new_cdp_session(page)
+                rendered = {ch for ch in tc_rendered_chars(page, cdp) if ord(ch) in all_tc}
+                missing = sorted(ch for ch in rendered if ord(ch) not in slice0)
+                tails = sorted({tail_re.search(u).group(1) for u in page.reqs if tail_re.search(u)})
+                check(f"{label} 结果区实际由 TC 字体渲染的字全在第 0 片,全程无尾片请求",
+                      not missing and not tails, f"missing={''.join(missing)} tails={tails}")
 
             # ---------- 1 空态 + 脚本只在两页加载 ----------
             def scripts_of(rel: str) -> set[str]:
@@ -279,13 +305,14 @@ def main() -> int:
                       f"foreign={no_foreign_requests(page, base)}")
                 check(f"2h[{lang}] 无控制台错误", page.errors == [], str(page.errors))
                 shot(page, f"{lang}-calculator-result", selector=".calc")
-                if lang == "en":
-                    # 12 术语释义卡(运行时插入的 .term)
-                    page.hover('.pillars a.term')
-                    page.wait_for_timeout(500)
-                    check("12 结果区的 .term 悬停弹释义卡(事件委托)",
-                          page.evaluate("() => document.querySelector('.pop')?.classList.contains('show') "
-                                        "&& document.querySelector('.pop .pt').textContent.includes('Indirect Resource')"))
+                # 12 术语释义卡(运行时插入的 .term);繁中页顺带把释义卡头的十神字(.pop .zh,TC 字体)也渲染出来再量字体面
+                page.hover('.pillars a.term')
+                page.wait_for_timeout(500)
+                check(f"12[{lang}] 结果区的 .term 悬停弹释义卡(事件委托)",
+                      page.evaluate("() => document.querySelector('.pop')?.classList.contains('show') "
+                                    "&& document.querySelector('.pop .pt').textContent.length > 0"))
+                if lang == "zh-hant":
+                    tc_surface_ok(ctx, page, "17a[zh-hant] 排盘结果区 + 释义卡")  # 第 17 组
                 ctx.close()
 
             # ---------- 3 时辰未知 ----------
@@ -293,8 +320,11 @@ def main() -> int:
                 ctx, page = new_page()
                 page.goto(f"{base}/{lang}/bazi-calculator", wait_until="networkidle")
                 page.check('input[name="nt"]', force=True)
-                check(f"3a[{lang}] 勾选不知道时辰 → 半夜问题出现、时间输入隐藏",
-                      page.evaluate("() => !document.querySelector('[data-late-night]').hidden && document.querySelector('[data-time-field]').hidden"))
+                check(f"3a[{lang}] 勾选不知道时辰 → 半夜问题出现、时间那一块真的藏起来(computed display)",
+                      page.evaluate("() => getComputedStyle(document.querySelector('[data-late-night]')).display !== 'none' "
+                                    "&& getComputedStyle(document.querySelector('[data-time-field]')).display === 'none' "
+                                    "&& document.querySelector('[data-time-field]').getBoundingClientRect().height === 0 "
+                                    "&& document.querySelector('input[name=\"t\"]').disabled"))
                 fill_and_cast(page, lang, date="1990-03-15", time=None, city="Beijing", gender="f", late="no")
                 check(f"3b[{lang}] 时柱整列虚线圆位 + {label},年月日三柱照常",
                       page.evaluate("() => document.querySelectorAll('.pillars .unset-cell').length === 6 "
@@ -406,6 +436,32 @@ def main() -> int:
                   and page.input_value('input[name="c"]').startswith("Beijing,")
                   and page.evaluate("() => document.querySelector('meta[name=robots]')?.content") == "noindex, follow")
             ctx.close()
+            ctx, page = new_page()
+            # 城市名本身含逗号(库里 "Mianzhu, Deyang, Sichuan"):排完盘地址栏里的 c= 是它的四段回显,
+            # 刷新 / 分享链接回来要能原样解析(splitPlaceText 从末尾拆,不把城市名劈坏)
+            page.goto(f"{base}/en/bazi-calculator?d=1992-04-18&t=10:00&c=Mianzhu%2C%20Deyang%2C%20Sichuan%2C%20Sichuan%2C%20China&g=m",
+                      wait_until="networkidle")
+            page.wait_for_selector(".pillars", timeout=20000)
+            check("10b 城市名含逗号的带参网址(Mianzhu, Deyang, Sichuan)→ 解析回原城市并自动排盘,回显四段原样",
+                  page.input_value('input[name="c"]') == "Mianzhu, Deyang, Sichuan, Sichuan, China"
+                  and pillar_ganzhi(page)[:3] == ["壬", "甲", "甲"]  # 同一天:年月日三柱的天干不变(时柱随地点 / 时刻变,不在此断言)
+                  and not page.query_selector(".calc-error"),
+                  f"c={page.input_value('input[name=c]')!r} err={page.evaluate('() => document.querySelector(".calc-error")?.dataset.error')!r}")
+            ctx.close()
+            ctx, page = new_page()
+            # 不精确的多段出生地(一级行政区对不上任何同名城市):不自动排,但列表要按其中的城市名搜出来
+            # 供用户挑——整串原文归一化后对不上任何搜索键,拿它搜只会得到「找不到城市」
+            page.goto(f"{base}/en/bazi-calculator?d=1992-04-18&t=09:30&c=Springfield%2C%20Atlantis%2C%20United%20States&g=m",
+                      wait_until="networkidle")
+            page.wait_for_timeout(600)
+            check("10c 多段出生地解析不出唯一城市 → 不自动排、点名出生地、列表按城市名搜出候选(不是「找不到」)",
+                  page.evaluate("() => !document.querySelector('.pillars') "
+                                "&& document.querySelector('[data-err=place]').textContent === 'Pick a city from the list' "
+                                "&& !document.querySelector('[data-city-list]').hidden "
+                                "&& document.querySelectorAll('[data-city-list] li[role=option]').length >= 2 "
+                                "&& document.querySelector('input[name=c]').value === 'Springfield, Atlantis, United States'"))
+            shot(page, "en-calculator-place-ambiguous-list", selector=".calc")
+            ctx.close()
 
             # ---------- 13 减少动态效果 ----------
             ctx, page = new_page(reduced_motion="reduce")
@@ -514,6 +570,8 @@ def main() -> int:
                     check(f"14c[{lang}] 页面有 23:00–24:00 日柱属次日的说明一行",
                           ("23:00" in body and ("next day" in body)) if lang == "en" else ("23:00" in body and "次日" in body))
                     shot(page, f"{lang}-day-master-result", selector=".calc")
+                    if lang == "zh-hant":
+                        tc_surface_ok(ctx, page, "17b[zh-hant] 日主查询结果")  # 第 17 组
                     ctx.close()
             else:
                 print("SKIP: 14 日主查询页尚未构建(45.4 未做)")
@@ -550,6 +608,8 @@ def main() -> int:
                       and parse_qs(urlsplit(full).query).get("c", [""])[0].startswith("Beijing, Beijing,"), f"href={full}")
                 check(f"16d[{lang}] 右栏小工具排盘无控制台错误", page.errors == [], str(page.errors))
                 shot(page, f"{lang}-day-master-rail-result", selector="aside.rail-r")
+                if lang == "zh-hant":
+                    tc_surface_ok(ctx, page, "17c[zh-hant] 日主页右栏小工具结果")  # 第 17 组
                 ctx.close()
             ctx, page = new_page(java_script_enabled=False)
             page.goto(f"{base}/en/day-master/jia-wood", wait_until="networkidle")
