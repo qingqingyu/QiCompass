@@ -64,10 +64,10 @@ faq:
 
 | 季節 | 月支 | 變化 |
 | ---- | ---- | ---- |
-| 春 | [寅](/zh-hant/zodiac/yin "future") [卯](/zh-hant/zodiac/mao "future") [辰](/zh-hant/zodiac/chen "future") | 水生木——雨落在新生長之上;輸出順暢,動能輕易。 |
-| 夏 | [巳](/zh-hant/zodiac/si "future") [午](/zh-hant/zodiac/wu "future") [未](/zh-hant/zodiac/wei "future") | 火季蒸發——雨未落地先變薄。金的支持通常最要緊——調候。 |
-| 秋 | [申](/zh-hant/zodiac/shen "future") [酉](/zh-hant/zodiac/you "future") [戌](/zh-hant/zodiac/xu "future") | 金生水——雨重新落下。通常尋火暖局。 |
-| 冬 | [亥](/zh-hant/zodiac/hai "future") [子](/zh-hant/zodiac/zi "future") [丑](/zh-hant/zodiac/chou "future") | 水當令:全力。通常尋火取暖、土作堤岸。 |
+| 春 | [寅](/zh-hant/zodiac/tiger "future") [卯](/zh-hant/zodiac/rabbit "future") [辰](/zh-hant/zodiac/dragon "future") | 水生木——雨落在新生長之上;輸出順暢,動能輕易。 |
+| 夏 | [巳](/zh-hant/zodiac/snake "future") [午](/zh-hant/zodiac/horse "future") [未](/zh-hant/zodiac/goat "future") | 火季蒸發——雨未落地先變薄。金的支持通常最要緊——調候。 |
+| 秋 | [申](/zh-hant/zodiac/monkey "future") [酉](/zh-hant/zodiac/rooster "future") [戌](/zh-hant/zodiac/dog "future") | 金生水——雨重新落下。通常尋火暖局。 |
+| 冬 | [亥](/zh-hant/zodiac/pig "future") [子](/zh-hant/zodiac/rat "future") [丑](/zh-hant/zodiac/ox "future") | 水當令:全力。通常尋火取暖、土作堤岸。 |
 
 ## 肆|身強與身弱的癸水
 

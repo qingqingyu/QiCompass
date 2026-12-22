@@ -22,6 +22,8 @@
 #           55 对正序 × 双语,自配对含在内)
 #   case L(TASK-27 复核):daymaster.mjs STEM_ORDER 与 terms.json 漂移 →
 #           checker exit 2(合盘顺序事实源解析失败显式传播,不静默跳过)
+# 生肖类 future 目标一律写动物名网址(TASK-46.2:terms.json earthlyBranches.path = /zodiac/{animal};
+# 拼音网址不再在规划路由全集内)
 import json
 import re
 import subprocess
@@ -64,10 +66,10 @@ faq:
 
 ## 壹|Fixture body
 
-Body with [one]({l1}) and [two]({l2}) and [three](/en/zodiac/mao "future")
-and [four](/en/zodiac/chen "future") and [five](/en/zodiac/si "future")
-and [six](/en/zodiac/wu "future") and [seven](/en/zodiac/wei "future")
-and [eight](/en/zodiac/shen "future") links.
+Body with [one]({l1}) and [two]({l2}) and [three](/en/zodiac/rabbit "future")
+and [four](/en/zodiac/dragon "future") and [five](/en/zodiac/snake "future")
+and [six](/en/zodiac/horse "future") and [seven](/en/zodiac/goat "future")
+and [eight](/en/zodiac/monkey "future") links.
 """
 
 
@@ -104,17 +106,17 @@ def main() -> int:
     # case A:两条未来链接都带 future 标记 → 全豁免 → PASS
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/zodiac/yin "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/zodiac/tiger "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code == 0, f"case A 应 PASS(豁免生效),退出码 {code}:\n{out}"
 
     # case B:漏标一条(指向不存在路由)→ FAIL 且报死链
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, "/en/zodiac/yin", '/en/zodiac/hai "future"')
+        write_page(tmp, "/en/zodiac/tiger", '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code != 0, "case B 应 FAIL(漏标死链必须拦)"
-        assert re.search(r"死链 /en/zodiac/yin", out), f"报错应点名死链:\n{out}"
+        assert re.search(r"死链 /en/zodiac/tiger", out), f"报错应点名死链:\n{out}"
         assert "future" in out, f"报错应提示 future 标记:\n{out}"
 
     # case C:future 标到已上线分区(app)里的规划外路由 = 疑似笔误 → FAIL。
@@ -123,7 +125,7 @@ def main() -> int:
     # (渲染层降级后产物扫描也看不见),必须源级拦。
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/app/typo-page "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/app/typo-page "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code != 0, "case C 应 FAIL(future 不能豁免笔误)"
         assert "app/typo-page" in out, f"报错应点名笔误目标:\n{out}"
@@ -131,11 +133,11 @@ def main() -> int:
 
     # case C2(TASK-22 收紧):未上线分区里的规划外路径 → FAIL。
     # 旧规则「落在未上线分区即可豁免」会放行闭区乱造路径(/en/zodiac/typo-branch);
-    # 新规则下 zodiac/yin 等真实规划路由(terms.json earthlyBranches)合法,
+    # 新规则下 zodiac/tiger 等真实规划路由(terms.json earthlyBranches,2026-12-21 起挂动物名)合法,
     # 而规划外路径按笔误拦。
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/zodiac/typo-branch "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/zodiac/typo-branch "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code != 0, "case C2 应 FAIL(未上线分区不再一把豁免,规划外路径仍拦)"
         assert "zodiac/typo-branch" in out, f"报错应点名规划外目标:\n{out}"
@@ -146,7 +148,7 @@ def main() -> int:
     # 内容未写」的发布批次中间态(真实状态属仓库数据,测试不落盘改动)。
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/five-elements/wood "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/five-elements/wood "future"', '/en/zodiac/pig "future"')
         orig = flip_section("fiveElements", True)
         try:
             code, out = run_checker(tmp)
@@ -158,7 +160,7 @@ def main() -> int:
     # checker 不拦;锚定这一既有行为,TASK-22 未改它)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/about "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/about "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code == 0, f"case E 应 PASS(已可达目标标 future 保持现状不报错),退出码 {code}:\n{out}"
 
@@ -166,7 +168,7 @@ def main() -> int:
     # 已并入规划全集(此前漏并,固定页 future 被误判笔误)→ PASS
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/guides "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/guides "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code == 0, f"case F 应 PASS(固定页在规划全集内),退出码 {code}:\n{out}"
 
@@ -174,7 +176,7 @@ def main() -> int:
     # 规划路由校验;拼错分区名 compatibilty + 拼错 slug jia-wod 都不在全集)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/zodiac/yin "future"', '/en/zodiac/hai "future"',
+        write_page(tmp, '/en/zodiac/tiger "future"', '/en/zodiac/pig "future"',
                    extra_html='\n<a href="/en/compatibilty/jia-wod-and-yi-wood" title="future">pair</a>\n')
         code, out = run_checker(tmp)
         assert code != 0, "case G 应 FAIL(HTML 链接的 future 也要落在规划路由全集)"
@@ -184,7 +186,7 @@ def main() -> int:
     # case H(TASK-27):手写 HTML 链接不可达、没标 future → FAIL(死链)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/zodiac/yin "future"', '/en/zodiac/hai "future"',
+        write_page(tmp, '/en/zodiac/tiger "future"', '/en/zodiac/pig "future"',
                    extra_html='\n<a href="/en/zodiac/typo-h">branch</a>\n')
         code, out = run_checker(tmp)
         assert code != 0, "case H 应 FAIL(HTML 死链必须拦)"
@@ -194,7 +196,7 @@ def main() -> int:
     # 报错里给出正序网址(bing(丙)排在 yi(乙)之后,应写 yi-wood-and-…)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/compatibility/yi-wood-and-jia-wood "future"', '/en/zodiac/hai "future"',
+        write_page(tmp, '/en/compatibility/yi-wood-and-jia-wood "future"', '/en/zodiac/pig "future"',
                    extra_html='\n<a href="/en/compatibility/bing-fire-and-yi-wood">pair</a>\n')
         code, out = run_checker(tmp)
         assert code != 0, "case I 应 FAIL(反序合盘链接必须拦)"
@@ -209,7 +211,7 @@ def main() -> int:
         tmp = Path(td)
         shadow = '[shadow](/en/compatibility/yi-wood-and-jia-wood "future")'
         bad_html = '<a href="/en/compatibility/bing-fire-and-yi-wood">pair</a>'
-        write_page(tmp, shadow, '/en/zodiac/hai "future"', extra_html=f"\n{bad_html}\n")
+        write_page(tmp, shadow, '/en/zodiac/pig "future"', extra_html=f"\n{bad_html}\n")
         text = (Path(td) / "day-master" / "en" / "test-future.md").read_text(encoding="utf-8")
         expected_line = len(text.splitlines())
         code, out = run_checker(tmp)
@@ -221,14 +223,14 @@ def main() -> int:
     # case J(TASK-27):正序合盘链接 + future → PASS(规划全集含 55 对正序 × 双语)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/compatibility/jia-wood-and-yi-wood "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/compatibility/jia-wood-and-yi-wood "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code == 0, f"case J 应 PASS(正序合盘在规划全集),退出码 {code}:\n{out}"
 
     # case K(TASK-27):自配对 + future → PASS(55 对含 10 个自配对)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/compatibility/wu-earth-and-wu-earth "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/compatibility/wu-earth-and-wu-earth "future"', '/en/zodiac/pig "future"')
         code, out = run_checker(tmp)
         assert code == 0, f"case K 应 PASS(自配对在规划全集),退出码 {code}:\n{out}"
 
@@ -240,7 +242,7 @@ def main() -> int:
     assert orig_dm.count('", "癸"') == 1, "fixture:daymaster.mjs STEM_ORDER 模式变化,改用例的漂移注入方式"
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        write_page(tmp, '/en/zodiac/yin "future"', '/en/zodiac/hai "future"')
+        write_page(tmp, '/en/zodiac/tiger "future"', '/en/zodiac/pig "future"')
         try:
             dm_path.write_text(orig_dm.replace('", "癸"', '"'), encoding="utf-8")
             code, out = run_checker(tmp)

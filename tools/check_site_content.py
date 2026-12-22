@@ -25,7 +25,8 @@
      ∪ 全部内容路由(含草稿)∪ terms.json 各组条目 path × 双语(TASK-22,
      2026-11-30;此前「草稿路由或未上线分区」的规则在分区打开后会把指向
      尚未编写页面的合法 future 误判成笔误)∪ 合盘 55 对正序 slug × 双语
-     (TASK-27,2026-11-30),不在全集内 = 疑似笔误 FAIL——
+     (TASK-27,2026-11-30)∪ 生肖配对 78 对正序 slug × 双语(TASK-47),
+     不在全集内 = 疑似笔误 FAIL——
      typo + future = 永久灰链,渲染层与产物扫描都看不见);
      published: false 的草稿豁免逐条解析(草稿区块可能整段未上线,
      2026-11-27 S03 拍板),但草稿绝不进 dist(规则 8)
@@ -33,13 +34,30 @@
      /{lang}/compatibility/{a}-and-{b} 链接(Markdown 或 HTML)若 a 排在
      b 之后 = FAIL 并给出正序网址——配对页只按天干顺序建页(55 对含
      10 个自配对),反序网址只做 301,反序链接上线后目标页不存在、永远灰链
+  3c. 生肖配对链接必须正序、生肖名已知(TASK-47):/{lang}/zodiac/compatibility/
+     {a}-and-{b}(Markdown 或 HTML)里 a 须按地支顺序(子→亥)排在 b 之前,且两个
+     都是 zodiac-pairs.json 的生肖网址段;反序 = FAIL 并给出正序网址,未知生肖 = FAIL
   4. zodiac 的 friends/clash 若手填,必须与 terms.json branchRelations 一致
+  4c. zodiac-year 的 year / yearPillar / startsAt / endsAt / slug 必须与 zodiac.json yearPages[]
+     一致(TASK-46.4:schema 注释写「引擎导出,不手填」,此前只有注释没有检查;三个字段缺一
+     不可,zodiac.json 读不到按脚本自身错误 exit 2)
+  4d. 生肖配对页(TASK-47):animalA / animalB 必须是 zodiac-pairs.json 里的生肖网址段、
+     按地支顺序(子→亥)A 不晚于 B,slug 必须等于 {a}-and-{b}(与 content.config.ts 同口径);
+     配对总览页 slug 固定为 zodiac-compatibility
   5. 关键字段取值必须在 terms.json 对应组内(stem/god/star/element/branch)
   8. 草稿不进 dist:published: false 的页面路由出现在 dist = FAIL
      (SITE_PREVIEW_DRAFTS=1 预览构建后忘了重跑默认 build 的兜底)
-  9. overview 分区总览页必须有对应页面文件 pages/[lang]/{slug}.astro:
-     该集合由页面文件硬映射驱动(见 content.config.ts overview 注释),
-     漏建 = 页面静默不构建(发布态也不进 dist),任何其他闸门都不拦
+  9. overview 分区总览页必须有对应页面文件 pages/[lang]/{slug}.astro,生肖配对总览页
+     (zodiac-compatibility-overview,TASK-47)必须有 pages/[lang]/zodiac/compatibility.astro:
+     这两个集合由页面文件硬映射驱动(见 content.config.ts 注释),漏建 = 页面静默不构建
+     (发布态也不进 dist),任何其他闸门都不拦
+  11. 地支链接口径(TASK-46.2,2026-12-21):site/src 源码与 dist 产物里不得有
+     /{lang}/zodiac/{拼音} 链接——地支与生肖合一,地支页就是生肖页
+     /{lang}/zodiac/{animal}(terms.json earthlyBranches.path 挂动物名)。拼音网址
+     不在规划路由全集,留一条 = 永久灰链(future 声明豁免死链,却豁免不了「目标
+     不存在」);正文 markdown 由规则 7 的 future 合理性校验兜,组件 / 数据文件 /
+     产物由本规则兜。只在真实内容目录模式下扫(site/src + site/dist),--dir 夹具
+     模式下由 site/tests/test_zodiac_pages.py 直调本函数
 
 用法(仓库根):
     python3 tools/check_site_content.py                 # 校验 site/src/content
@@ -52,19 +70,26 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 CONTENT = ROOT / "site" / "src" / "content"
 TERMS_JSON = ROOT / "site" / "src" / "data" / "terms.json"
+ZODIAC_JSON = ROOT / "site" / "src" / "data" / "zodiac.json"
 COLLECTIONS = ("day-master", "ten-gods", "five-elements", "stars", "guides", "zodiac", "zodiac-year",
                # overview = 分区总览页:slug 即路由段(/{lang}/{slug},无集合段,
                # 见 content_route() 特例),路由由 pages/[lang]/{section}.astro 出
                "overview",
                # 合盘配对页(TASK-37):/{lang}/compatibility/{a}-and-{b},55 对 × 双语;
                # 事实从 compat-pairs.json 取,frontmatter 只有 stemA / stemB
-               "compatibility")
+               "compatibility",
+               # 生肖配对页(TASK-47):/{lang}/zodiac/compatibility/{a}-and-{b},78 对 × 双语;
+               # 事实从 zodiac-pairs.json 取,frontmatter 只有 animalA / animalB。总览页
+               # zodiac-compatibility-overview 一页两腿 → /{lang}/zodiac/compatibility
+               # (两者的 URL 都走 content_route() 特例)
+               "zodiac-compatibility", "zodiac-compatibility-overview")
 CJK_RE = re.compile(r"[　-鿿豈-﫿]")
 # faq 条目固定 id(TASK-39.1):与 content.config.ts 的 faqId 同一正则 / 上限;渲染锚点
 # faq-{id} 是页内 DOM id,同页唯一,双胞胎页按位置相等(两种语言同一个锚点)
@@ -72,14 +97,33 @@ FAQ_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FAQ_ID_MAX = 48
 
 
+# URL 不走默认 /{lang}/{collection}/{slug} 的集合(TASK-47 生肖配对:配对页与总览页都挂在
+# /zodiac 前缀下)。新增特例只在这里登记一行;与 site/src/data/reachability.mjs 的
+# contentRoute / CONTENT_ROUTE_RULES 同口径,两侧不得分叉
+CONTENT_ROUTE_RULES: dict[str, Callable[[str, str], str]] = {
+    # 年份页(TASK-46.3):/{lang}/zodiac/year-of-…,与生肖页同一个动态路由 pages/[lang]/zodiac/[slug].astro
+    "zodiac-year": lambda lang, slug: f"/{lang}/zodiac/{slug}",
+    # 78 对配对页:/{lang}/zodiac/compatibility/{a}-and-{b}
+    "zodiac-compatibility": lambda lang, slug: f"/{lang}/zodiac/compatibility/{slug}",
+    # 配对总览:/{lang}/zodiac/compatibility(URL 无 slug 段,页面在 pages/[lang]/zodiac/compatibility.astro)
+    "zodiac-compatibility-overview": lambda lang, slug: f"/{lang}/zodiac/compatibility",
+}
+# 由页面文件硬映射驱动、页面文件名不从 slug 推的集合 → 页面文件(规则 9 的存在性检查)
+HARD_MAPPED_PAGE_FILES: dict[str, str] = {
+    "zodiac-compatibility-overview": "zodiac/compatibility.astro",
+}
+
+
 def content_route(collection: str, lang: str, slug: str) -> str:
     """内容文件 → 站点路由。普通集合 /{lang}/{collection}/{slug};overview 集合是
     分区总览页,slug 即路由段(/{lang}/{slug},URL 无集合段,页面在
-    pages/[lang]/{section}.astro)——main() 的路由推导与 check_file 的草稿
-    登记共用本函数,两处口径不得分叉。"""
+    pages/[lang]/{section}.astro);其余特例(年份页归 /zodiac、生肖配对页与配对总览)见
+    CONTENT_ROUTE_RULES——main() 的路由推导与
+    check_file 的草稿登记共用本函数,两处口径不得分叉。"""
     if collection == "overview":
         return f"/{lang}/{slug}"
-    return f"/{lang}/{collection}/{slug}"
+    rule = CONTENT_ROUTE_RULES.get(collection)
+    return rule(lang, slug) if rule else f"/{lang}/{collection}/{slug}"
 
 sys.path.insert(0, str(BACKEND))
 from app.ai.forbidden_words import scan as backend_scan  # noqa: E402  (纯词表扫描,无 pydantic 依赖)
@@ -278,21 +322,69 @@ def compatibility_pair_routes(ordered_slugs: list[str]) -> set[str]:
     return out
 
 
-# ---------- 独有正文检查(S11 验收项;TASK-37 起先只对 compatibility 集合生效) ----------
+ZODIAC_PAIRS_JSON = ROOT / "site" / "src" / "data" / "zodiac-pairs.json"
+
+
+def zodiac_pairs_animals() -> list[dict]:
+    """zodiac-pairs.json 的 animals 段(TASK-47;export_site_programmatic.py 导出):12 条、子→亥序。
+    本 checker 只消费每条的 slug(生肖配对的顺序事实源:规则 3c 链接正序 / 规则 4d frontmatter 正序,
+    以及规划路由推导);独有正文的生肖名遮盖另取 zodiac.json 的 animals[](TASK-46 × TASK-47 集成统一到
+    那一份,见 zodiac_animal_names),所以这里不再校验 en / zh / zhHant——那几个字段的形状由
+    export_site_programmatic.py --check(逐字节比对导出结果)兜。读不到 / 结构不符 → 抛 RuntimeError
+    (main() 转 exit 2),不静默跳过。"""
+    try:
+        data = json.loads(ZODIAC_PAIRS_JSON.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise RuntimeError(f"zodiac-pairs.json 读取失败 {e}(先跑 python3 tools/export_site_programmatic.py)") from e
+    animals = data.get("animals") if isinstance(data, dict) else None
+    if not isinstance(animals, list) or len(animals) != 12 or any(not isinstance(a, dict) for a in animals):
+        raise RuntimeError(
+            f"zodiac-pairs.json animals 应是 12 条生肖(实得 {len(animals) if isinstance(animals, list) else type(animals).__name__});"
+            "生肖配对的路由 / 正序校验无从推导")
+    for a in animals:
+        if not isinstance(a.get("slug"), str) or not a["slug"]:
+            raise RuntimeError(f"zodiac-pairs.json animals 条目缺 slug 或为空:{a}(生肖配对的正序校验 / 规划路由无从推导)")
+    slugs = [a["slug"] for a in animals]
+    if len(set(slugs)) != 12:
+        raise RuntimeError(f"zodiac-pairs.json animals 的 slug 须互异(实得 {slugs})")
+    return animals
+
+
+def zodiac_animal_slugs(animals: list[dict]) -> list[str]:
+    """12 个生肖网址段,按地支顺序子→亥(animals = zodiac_pairs_animals() 的返回,主流程只加载一次)。"""
+    return [a["slug"] for a in animals]
+
+
+def zodiac_pair_routes(ordered_slugs: list[str]) -> set[str]:
+    """生肖配对规划路由:78 对(66 个不同生肖组合 + 12 个自配对)正序 slug × 双语(TASK-47)。
+    配对页只按地支顺序建页,反序网址只做 301、没有页面,故规划全集只收正序;j 从 i 起。"""
+    out: set[str] = set()
+    for i in range(len(ordered_slugs)):
+        for j in range(i, len(ordered_slugs)):
+            pair = f"{ordered_slugs[i]}-and-{ordered_slugs[j]}"
+            for lang in PLANNED_LANGS:
+                out.add(f"/{lang}/zodiac/compatibility/{pair}")
+    return out
+
+
+# ---------- 独有正文检查(S11 验收项;TASK-37 起对 compatibility 集合生效,TASK-46.4 加 zodiac,
+# TASK-47 加 zodiac-compatibility) ----------
 # 程序化内容(55 对 × 两种语言)最容易写成「换个名词的同一篇」:每页看着有字,
 # 读者翻三页发现是同一篇。这条检查只看**这一页独有的正文**:
 #   - 正文 = md body(不含 frontmatter,frontmatter 由 parse_frontmatter 按行切);
 #     链接只留锚文本、HTML 标签剥掉
 #   - 按句切;在**同一集合、同一语言**里有 3 页以上出现的句子视为模板文字,不计入
 #     (导航句、免责句、章节引导句可以复用,但撑不起一页)。比对前先把天干 / 五行 /
-#     十神的名字遮盖成同一个占位符(TASK-38.7:只认逐字相同的话,「X 把 Y 看作七杀」
+#     十神 / 地支与生肖(TASK-46.4 / TASK-47:zodiac.json animals[] 的 en / en 小写 / zh / zhHant,
+#     三个目标集合同一张遮盖表;配对页的正序校验另取 zodiac-pairs.json 的 animals)
+#     的名字遮盖成同一个占位符(TASK-38.7:只认逐字相同的话,「X 把 Y 看作七杀」
 #     换个名字每页都算独有);**计数仍按原句文字**
 #   - 同一页里遮盖后相同的句子只算一次(TASK-38.7)
 #   - 剩下的独有句:en ≥300 词;zh-hant ≥500 个汉字(HAN_RE 只数汉字,句号、顿号、
 #     引号等标点不算;建议值,按中文一词约 1.5–2 字折算)
 # 不达标 → FAIL,点名页面与实际数量。不达标的页面多,说明写作模板化,该改模板或
 # 写作规范,不是逐页补字。
-UNIQUE_BODY_COLLECTIONS = ("compatibility",)
+UNIQUE_BODY_COLLECTIONS = ("compatibility", "zodiac", "zodiac-compatibility")
 UNIQUE_MIN_WORDS = {"en": 300, "zh-hant": 500}
 TEMPLATE_SENTENCE_MIN_PAGES = 3
 # 汉字(U+3400–U+4DBF 扩展 A / U+4E00–U+9FFF 基本区 / U+F900–U+FAFF 兼容区)。
@@ -302,18 +394,38 @@ HAN_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 # 遮盖名字用的占位符:不是汉字、不是字母数字,不会与正文撞车;它只出现在「比对用」
 # 的遮盖句里,计数一律用原句
 _NAME_PLACEHOLDER = "〓"
-# 名字来源:terms.json 三组的 键 / en / zhHant 三种写法
-_NAME_GROUPS = ("heavenlyStems", "fiveElements", "tenGods")
+# 名字来源:terms.json 四组的 键 / en / zhHant 三种写法(earthlyBranches 自 TASK-46.4 / TASK-47
+# 加入:生肖页与生肖配对页正文里的地支名也遮盖,只认逐字相同的话换个地支每页都算独有),另加
+# zodiac.json animals[] 的生肖名(en / en 小写 / zh / zhHant;英文正文里 "Horse" 与 "horse" 都常见,
+# 两种写法都遮盖——否则「The horse year begins …」换个动物每页都算独有)
+_NAME_GROUPS = ("heavenlyStems", "fiveElements", "tenGods", "earthlyBranches")
 # 句末标点(半角 / 全角)之后零宽切,换行处也切:中文句号后没有空格,标题与列表项
 # 各自成句。小数、缩写会被切碎,但碎片段(<12 字符)本来就丢掉,不影响按词 / 字计数
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？])\s*|\n+")
 _MIN_SENTENCE_CHARS = 12
 
 
-def _name_mask_re(terms: dict) -> re.Pattern[str]:
-    """天干 / 五行 / 十神名字的遮盖正则(长的先替换;ASCII 名字按整词匹配,
-    免得 `Ji` 吃掉 `Jin` 这类词的一部分)。"""
+def zodiac_animal_names(zodiac: dict | None) -> set[str]:
+    """zodiac.json animals[] 的生肖名(en / en 小写 / zh / zhHant);zodiac 为 None(调用方没给)→ 空集。
+    结构不对(animals 不是列表 / 条目缺字段)→ RuntimeError,不静默少遮一半名字。"""
+    if zodiac is None:
+        return set()
+    animals = zodiac.get("animals") if isinstance(zodiac, dict) else None
+    if not isinstance(animals, list):
+        raise RuntimeError("zodiac.json 结构异常(缺 animals 列表),生肖名无从取")
     names: set[str] = set()
+    for a in animals:
+        if not isinstance(a, dict) or not all(isinstance(a.get(k), str) and a[k] for k in ("en", "zh", "zhHant")):
+            raise RuntimeError(f"zodiac.json animals 条目缺 en / zh / zhHant:{a!r}")
+        names.update((a["en"], a["en"].lower(), a["zh"], a["zhHant"]))
+    return names
+
+
+def _name_mask_re(terms: dict, extra_names: frozenset[str] | set[str] = frozenset()) -> re.Pattern[str]:
+    """天干 / 地支 / 五行 / 十神名字(terms.json 四组)+ 生肖名(extra_names,来自 zodiac.json animals[];
+    对 compatibility / zodiac / zodiac-compatibility 三个集合的正文同样生效)的遮盖正则
+    (长的先替换;ASCII 名字按整词匹配,免得 `Ji` 吃掉 `Jin` 这类词的一部分)。"""
+    names: set[str] = set(extra_names)
     for group in _NAME_GROUPS:
         for key, entry in terms["groups"][group].items():
             names.update((key, entry["en"], entry["zhHant"]))
@@ -339,10 +451,12 @@ def _body_sentences(body: str) -> list[str]:
     return out
 
 
-def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> list[str]:
+def unique_body_failures(content_dir: Path, files: list[Path], terms: dict, zodiac: dict | None = None) -> list[str]:
     """逐页统计独有正文;不达标的返回 FAIL 行。非目标集合的文件不看。
 
-    terms = terms.json 解析结果,名字遮盖表取自它的 heavenlyStems / fiveElements / tenGods。"""
+    terms = terms.json 解析结果,名字遮盖表取自它的 heavenlyStems / earthlyBranches / fiveElements /
+    tenGods;zodiac = zodiac.json 解析结果(生肖名也遮盖——zodiac / zodiac-compatibility 两个生肖类集合的正文
+    里换个动物名不算独有;None = 不遮生肖名,只有 compatibility 目标时够用)。"""
     by_lang: dict[tuple[str, str], list[tuple[Path, str]]] = {}
     for path in files:
         rel = path.relative_to(content_dir)
@@ -350,7 +464,7 @@ def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> l
             continue
         by_lang.setdefault((rel.parts[0], rel.parts[1]), []).append((rel, path.read_text(encoding="utf-8")))
 
-    mask_re = _name_mask_re(terms)
+    mask_re = _name_mask_re(terms, zodiac_animal_names(zodiac))
     failures: list[str] = []
     for (collection, lang), pages in sorted(by_lang.items()):
         minimum = UNIQUE_MIN_WORDS.get(lang)
@@ -389,6 +503,70 @@ def unique_body_failures(content_dir: Path, files: list[Path], terms: dict) -> l
                     f"{TEMPLATE_SENTENCE_MIN_PAGES} 页以上重复、已按模板文字不计入"
                     + (f";同页重复 {in_page_dupes} 句只算一次)" if in_page_dupes else ")"))
     return failures
+
+
+# ---------- 地支链接口径(TASK-46.2):全站不得有 /{lang}/zodiac/{拼音} 链接 ----------
+# 地支与生肖合一(规格 README §3):地支页就是生肖页 /{lang}/zodiac/{animal}。terms.json
+# earthlyBranches.path 自 TASK-46.2 起挂动物名;此前挂拼音(/zodiac/yin),已发布的 20 个
+# 日主页季节表手写过这批链接(2026-12-21 用一次性脚本统一换掉)。拼音网址不在规划路由
+# 全集,留一条就是永久灰链,渲染层降级与产物死链扫描都看不见——所以源码与产物都扫。
+# 拼音表 = terms.json earthlyBranches 各条 en 译名 slugify(与 tools/export_site_terms.py
+# 的 slugify 同一规则;标准库脚本不 import 它),与动物名相同的拼法不算(那是合法网址)。
+# .js 必须在列:组件里的链接会编进 dist/_astro/*.js,只扫 .html 看不见它们
+PINYIN_LINK_SCAN_EXTS = (".md", ".astro", ".mjs", ".mts", ".ts", ".js", ".json", ".css", ".html", ".txt", ".xml")
+PINYIN_LINK_SCAN_NAMES = ("_redirects",)
+PINYIN_LINK_SKIP_DIRS = ("node_modules",)
+
+
+def _slugify(en: str) -> str:
+    """英文译名 → URL slug(与 export_site_terms.py 的 slugify 同一规则)。"""
+    return re.sub(r"[^a-z0-9]+", "-", en.lower()).strip("-")
+
+
+def branch_pinyin_slugs(terms: dict) -> set[str]:
+    """曾用作地支网址段的拼音(earthlyBranches 的 en 译名小写),剔掉与动物名相同的。"""
+    group = terms.get("groups", {}).get("earthlyBranches")
+    if not isinstance(group, dict) or not group:
+        raise RuntimeError("terms.json 缺 groups.earthlyBranches(地支拼音表无从推导)")
+    animals = set()
+    pinyins = set()
+    for entry in group.values():
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise RuntimeError("terms.json earthlyBranches 条目结构异常(缺 path,动物名网址段无从取)")
+        animals.add(entry["path"].rstrip("/").split("/")[-1])
+    for entry in group.values():
+        slug = _slugify(entry.get("en", "") if isinstance(entry.get("en"), str) else "")
+        if slug and slug not in animals:
+            pinyins.add(slug)
+    if not pinyins:
+        raise RuntimeError("地支拼音表为空(terms.json earthlyBranches 的 en 译名与动物名全部相同?)")
+    return pinyins
+
+
+def pinyin_zodiac_link_failures(roots, terms: dict) -> list[str]:
+    """扫描若干目录里的文本文件,报出每条 /{en|zh-hant}/zodiac/{拼音} 链接。
+
+    roots = [(标签, 目录), …]:标签进报错前缀(如 site/src、site/dist)。跳过 node_modules;
+    只看 PINYIN_LINK_SCAN_EXTS 后缀与 PINYIN_LINK_SCAN_NAMES 文件名。拼音表为空或
+    terms.json 结构异常 → RuntimeError(main() 转 exit 2),不静默放行。"""
+    pinyins = branch_pinyin_slugs(terms)
+    pattern = re.compile(
+        r"/(?:en|zh-hant)/zodiac/(" + "|".join(re.escape(p) for p in sorted(pinyins)) + r")(?![a-z0-9-])")
+    out: list[str] = []
+    for label, root in roots:
+        for path in sorted(Path(root).rglob("*")):
+            if not path.is_file() or any(part in PINYIN_LINK_SKIP_DIRS for part in path.parts):
+                continue
+            if path.suffix not in PINYIN_LINK_SCAN_EXTS and path.name not in PINYIN_LINK_SCAN_NAMES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for m in pattern.finditer(text):
+                line = text.count("\n", 0, m.start()) + 1
+                out.append(
+                    f"{label}/{path.relative_to(root).as_posix()}:{line}: 地支链接仍是拼音网址 {m.group(0)}"
+                    "(地支与生肖合一,应写生肖网址 /{lang}/zodiac/{animal};拼音网址不在规划路由,"
+                    "上线后永远灰链)")
+    return out
 
 
 # ---------- 迷你 YAML 解析(只支持 CONTENT_GUIDE.md 约定的形态;越界即报错) ----------
@@ -541,9 +719,15 @@ def _fm_published(path: Path) -> bool:
 
 def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
                slugs_seen: dict, failures: list[str], draft_routes: set[str],
-               all_content_routes: set[str], planned_routes: set[str],
-               pair_slugs: list[str], faq_ids: dict) -> None:
+               all_content_routes: set[str], planned_routes: set[str], *,
+               pair_slugs: list[str], zodiac_slugs: list[str], faq_ids: dict,
+               zodiac: dict | None = None) -> None:
     """单个内容文件的全部规则;失败项追加到 failures。
+
+    pair_slugs = 天干 slug(STEM_ORDER 序),zodiac_slugs = 生肖网址段(子→亥序;zodiac-pairs.json);
+    两者分别供合盘 / 生肖配对链接的正序校验与 slug 规则使用,类型相同、只差顺序——所以从 pair_slugs
+    起一律关键字传参(2026-12-22 TASK-46 × TASK-47 集成:两张表在同一次合并里凑到一起,按位置传
+    调换了也不报 TypeError)。
 
     faq_ids:跨文件共享,(collection, slug) → {lang: (相对路径, [(id, 行号), …])},
     只登记 id 全部合法的页面,供 main() 做双胞胎页按位置比对。"""
@@ -698,6 +882,51 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             elif slug != expected:
                 failures.append(f"{rel}: slug={slug!r} 应等于两干正序拼成的 {expected!r}")
 
+    # 4c. 年份页(TASK-46.4):year / yearPillar / startsAt / endsAt / slug 必须与 zodiac.json yearPages[]
+    #     一致(引擎导出,不手填)。缺任一字段 / 年份不在 yearPages / 任一值不同 → FAIL 点名字段与两边的值;
+    #     zodiac.json 缺失或结构异常由 main() 转 exit 2(zodiac=None 时这里报「无从比对」,不放行)。
+    if len(parts) == 3 and parts[0] == "zodiac-year":
+        where = f"{rel}: zodiac-year"
+        if zodiac is None:
+            failures.append(f"{where}: zodiac.json 不可用,yearPillar / startsAt / endsAt 无从比对")
+        else:
+            pages = zodiac.get("yearPages") if isinstance(zodiac, dict) else None
+            if not isinstance(pages, list):
+                raise RuntimeError("zodiac.json 结构异常(缺 yearPages 列表)")
+            year = fm.get("year")
+            hit = next((p for p in pages if isinstance(p, dict) and p.get("year") == year), None)
+            if not isinstance(year, int) or isinstance(year, bool) or hit is None:
+                failures.append(f"{where}: year={year!r} 不在 zodiac.json yearPages 里(年份页只建导出过的年份,先跑 export_site_programmatic.py)")
+            else:
+                for field in ("yearPillar", "startsAt", "endsAt"):
+                    got = fm.get(field)
+                    if got != hit.get(field):
+                        failures.append(
+                            f"{where}: {field}={got!r} ≠ zodiac.json {hit.get(field)!r}(引擎导出,不手填;"
+                            f"照 zodiac.json yearPages[] 的 {year} 条填)")
+                if slug != hit.get("slug"):
+                    failures.append(f"{where}: slug={slug!r} ≠ zodiac.json {hit.get('slug')!r}(年份页网址段由导出决定)")
+    # 4d. 生肖配对页(TASK-47):animalA / animalB 须是 zodiac-pairs.json 的生肖网址段(子→亥序)、
+    #     A 不晚于 B,slug = {a}-and-{b}(与 content.config.ts 的 superRefine 同口径;自配对合法);
+    #     配对总览页 slug 固定(zodiac-compatibility-overview 一页两腿,URL 不带 slug)
+    if len(parts) == 3 and parts[0] == "zodiac-compatibility":
+        a, b = fm.get("animalA"), fm.get("animalB")
+        animals = zodiac_slugs
+        if isinstance(a, str) and isinstance(b, str) and a in animals and b in animals:
+            ia, ib = animals.index(a), animals.index(b)
+            if ia > ib:
+                failures.append(
+                    f"{rel}: 配对反序 animalA={a!r} 应不晚于 animalB={b!r}"
+                    f"(应写 {b}-and-{a} 对应的正序 slug;反序网址只做 301,没有页面)")
+            elif slug != f"{a}-and-{b}":
+                failures.append(f"{rel}: slug={slug!r} 应等于两生肖正序拼成的 {a}-and-{b}")
+        else:
+            failures.append(
+                f"{rel}: animalA / animalB={a!r} / {b!r} 须是 zodiac-pairs.json 的生肖网址段"
+                f"({' / '.join(animals)})")
+    if len(parts) == 3 and parts[0] == "zodiac-compatibility-overview" and slug != "zodiac-compatibility":
+        failures.append(f"{rel}: 配对总览页 slug 须为 zodiac-compatibility(当前 {slug!r};URL 不带 slug 段)")
+
     # 5. zodiac friends/clash 手填值必须与导出一致(字段只要出现就比对;
     #    mini-YAML 只支持块状 `- ` 列表,行内 [丑, 辰] 会解析成裸字符串,同样要拦)
     if "friends" in fm or "clash" in fm:
@@ -796,6 +1025,26 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
             "S11 配对页只按天干顺序建页(55 对含 10 自配对),反序网址只做 301,"
             "反序链接的目标页不存在、上线后永远灰链)"
         )
+    # 3c. 生肖配对链接必须正序、生肖名已知(TASK-47,docstring 规则 3c)。与 3b 同一条规则:
+    #     页面只按地支顺序(子→亥 = zodiac-pairs.json animals 的序)建正序,反序网址只做 301;
+    #     生肖名认不出同样 FAIL(拼错的生肖上线后永远灰链,死链 / future 校验都看不见)。
+    for url, _is_future in links:
+        m_zpair = re.match(r"^/(en|zh-hant)/zodiac/compatibility/([a-z0-9]+)-and-([a-z0-9]+)(?:[?#].*)?$", url)
+        if not m_zpair:
+            continue
+        slug_a, slug_b = m_zpair.group(2), m_zpair.group(3)
+        unknown = [x for x in (slug_a, slug_b) if x not in zodiac_slugs]
+        if unknown:
+            failures.append(
+                f"{rel}:{fmt(line_of(url))}: 生肖配对链接 {url} 的生肖 {unknown} 不在 zodiac-pairs.json 内"
+                f"(生肖网址段:{' / '.join(zodiac_slugs)})")
+            continue
+        if zodiac_slugs.index(slug_a) > zodiac_slugs.index(slug_b):
+            fixed = f"/{m_zpair.group(1)}/zodiac/compatibility/{slug_b}-and-{slug_a}"
+            failures.append(
+                f"{rel}:{fmt(line_of(url))}: 生肖配对链接反序 {url}(应写 {fixed}——"
+                "TASK-47 配对页只按地支顺序建页(78 对含 12 自配对),反序网址只做 301,"
+                "反序链接的目标页不存在、上线后永远灰链)")
     if md_count < 8:
         failures.append(f"{rel}: 站内链接(Markdown 口径,HTML 链接同规则但不计入 ≥8){md_count} 条,要求 ≥ 8")
     if not published:
@@ -820,7 +1069,7 @@ def check_file(path: Path, content_dir: Path, terms: dict, routes: set[str],
         failures.append(
             f"{rel}:{fmt(line_of(target))}: future 标记的 {target} 不在规划路由全集"
             "(KNOWN_STATIC_ROUTES ∪ 内容路由(含草稿)∪ terms.json 各组 path × 双语"
-            "∪ 合盘 55 对正序 × 双语;"
+            "∪ 合盘 55 对正序 × 双语 ∪ 生肖配对 78 对正序 × 双语;"
             "疑似笔误——future 只能声明「目标页未发布/分区未上线」且目标必须是规划中的路由)"
         )
 
@@ -863,6 +1112,13 @@ def main() -> int:
         print(f"脚本自身错误: 内容目录不存在 {content_dir}", file=sys.stderr)
         return 2
 
+    # zodiac.json(年份页事实对照 + 生肖名遮盖;TASK-46.4):缺失 / 解析失败 = 脚本自身错误,不静默放行
+    try:
+        zodiac = json.loads(ZODIAC_JSON.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"脚本自身错误: zodiac.json 读取失败 {e}(先跑 python3 tools/export_site_programmatic.py)", file=sys.stderr)
+        return 2
+
     try:
         sections = load_launch_sections()
     except RuntimeError as e:
@@ -893,6 +1149,9 @@ def main() -> int:
     try:
         pair_slugs = compat_stem_slugs(terms)
         compat_routes = compatibility_pair_routes(pair_slugs)
+        zodiac_animals = zodiac_pairs_animals()
+        zodiac_slugs = zodiac_animal_slugs(zodiac_animals)
+        zodiac_pair_route_set = zodiac_pair_routes(zodiac_slugs)
     except RuntimeError as e:
         print(f"脚本自身错误: {e}", file=sys.stderr)
         return 2
@@ -903,10 +1162,11 @@ def main() -> int:
     # 指向 /en/guides 等规划中固定页的 future 被误判成笔误)∪ 全部内容路由
     # (含草稿)∪ terms.json 各组条目的 path × 双语(日主/十神/五行/神煞/
     # 生肖等术语页是规划中的路由,即使内容文件尚未编写)∪ 合盘 55 对正序
-    # slug × 双语(45 组合 + 10 自配对;反序网址只做 301,不在全集)。
+    # slug × 双语(45 组合 + 10 自配对;反序网址只做 301,不在全集)∪ 生肖配对 78 对正序
+    # slug × 双语(TASK-47;顺序事实源 = zodiac-pairs.json animals)。
     # 不按上线开关过滤——future 声明的正是「现在不可达、将来有」。
     planned_routes = (planned_route_set(terms) | all_content_routes
-                      | set(KNOWN_STATIC_ROUTES) | compat_routes)
+                      | set(KNOWN_STATIC_ROUTES) | compat_routes | zodiac_pair_route_set)
 
     failures: list[str] = []
     slugs_seen: dict = {}
@@ -914,7 +1174,8 @@ def main() -> int:
     faq_ids: dict = {}
     for path in files:
         check_file(path, content_dir, terms, routes, slugs_seen, failures, draft_routes,
-                   all_content_routes, planned_routes, pair_slugs, faq_ids)
+                   all_content_routes, planned_routes,
+                   pair_slugs=pair_slugs, zodiac_slugs=zodiac_slugs, faq_ids=faq_ids, zodiac=zodiac)
     failures.extend(faq_twin_failures(faq_ids))
 
     # 产物死链扫描 + 草稿 dist 兜底只在真实内容目录运行时执行(2026-11-27
@@ -940,11 +1201,20 @@ def main() -> int:
         overview_pages = ROOT / "site" / "src" / "pages" / "[lang]"
         for p in files:
             rel = p.relative_to(content_dir)
-            if len(rel.parts) == 3 and rel.parts[0] == "overview":
+            if len(rel.parts) != 3:
+                continue
+            if rel.parts[0] == "overview":
                 page_file = overview_pages / f"{rel.parts[2][:-3]}.astro"
                 if not page_file.is_file():
                     failures.append(
                         f"{rel}: overview 页面文件缺失 site/src/pages/[lang]/{rel.parts[2][:-3]}.astro"
+                        "(集合由页面文件硬映射驱动,漏建 = 页面静默不构建)"
+                    )
+            elif rel.parts[0] in HARD_MAPPED_PAGE_FILES:
+                page_file = overview_pages / HARD_MAPPED_PAGE_FILES[rel.parts[0]]
+                if not page_file.is_file():
+                    failures.append(
+                        f"{rel}: 页面文件缺失 site/src/pages/[lang]/{HARD_MAPPED_PAGE_FILES[rel.parts[0]]}"
                         "(集合由页面文件硬映射驱动,漏建 = 页面静默不构建)"
                     )
         static_exts = (".css", ".js", ".ico", ".svg", ".png", ".jpg", ".webp",
@@ -959,6 +1229,14 @@ def main() -> int:
                         or (target / "index.html").exists()):
                     failures.append(f"{page.relative_to(dist)} -> {href}(产物死链)")
 
+        # 11. 地支链接口径(TASK-46.2):源码 + 产物都不得有 /{lang}/zodiac/{拼音}
+        try:
+            failures.extend(pinyin_zodiac_link_failures(
+                (("site/src", ROOT / "site" / "src"), ("site/dist", dist)), terms))
+        except RuntimeError as e:
+            print(f"脚本自身错误: {e}", file=sys.stderr)
+            return 2
+
         # 8. 草稿不进 dist(S03 草稿豁免的前提,2026-11-27):published:false 的页面
         #    内链未按路由解析,进 dist 就是上线死链。getStaticPaths 按 published 过滤是
         #    正向防线;这里反向兜底——dist 出现草稿路由 = 过滤失效(典型现场:本地
@@ -972,8 +1250,9 @@ def main() -> int:
                 )
 
     # 10. 独有正文(S11 验收项;TASK-37):程序化内容每页的独有句要够量。
-    #     --dir 夹具模式同样执行(负向夹具测试靠它),目标集合之外的内容不受影响。
-    failures.extend(unique_body_failures(content_dir, files, terms))
+    #     --dir 夹具模式同样执行(负向夹具测试靠它),目标集合之外的内容不受影响;生肖名
+    #     (TASK-46.4 / TASK-47)自 zodiac.json animals[] 取,一并遮盖(与上面同一次加载)。
+    failures.extend(unique_body_failures(content_dir, files, terms, zodiac))
 
     print("=" * 64)
     print(f"内容校验:{len(files)} 个文件({content_dir})")
@@ -986,7 +1265,7 @@ def main() -> int:
     if not files:
         print("结果: PASS(空目录 —— S03 起才有真实内容页)")
         return 0
-    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/faq id/内链/术语取值/独有正文)")
+    print(f"结果: PASS({len(files)} 个文件全过:禁词/长度/frontmatter/faq id/内链/术语取值/年份页事实对照/独有正文)")
     return 0
 
 

@@ -38,8 +38,10 @@ class SelectCheckTest(unittest.TestCase):
 
         # TASK-37.1:compat-pairs.json 的任一输入改了都要重算比对(--check 挂进统一入口);
         # TASK-46.1:项名改通用的 site-programmatic-data,输入加上 zodiac.json 的三类
-        # (pillars.py 生肖名表 / branch_relations.py 两支关系 / terms.json)
+        # (pillars.py 生肖名表 / branch_relations.py 两支关系 / terms.json);
+        # TASK-47:zodiac-pairs.json 同一脚本同一项,输入同上三类
         for changed in ("site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
+                        "site/src/data/zodiac-pairs.json",
                         "tools/export_site_programmatic.py",
                         "backend/app/engine/compatibility.py", "backend/app/engine/pillars.py",
                         "backend/app/engine/branch_relations.py",
@@ -48,6 +50,35 @@ class SelectCheckTest(unittest.TestCase):
             self.assertIn("site-programmatic-data", ids, changed)
         # 旧项名不残留(改名只改一半 = 文档 / 脚本各说各的)
         self.assertNotIn("site-compat-data", {c.check_id for c in check_mod.CHECKS})
+        # TASK-47:生肖配对页正文 / checker 本体改动 → 跑生肖配对的负向夹具;夹具的生肖网址段与
+        # 正序规则读真实的 zodiac-pairs.json,重导出换了网址段也要跑;TASK-46 × TASK-47 集成后独有正文
+        # 的生肖名遮盖取 zodiac.json animals[](case B 只靠它把三页遮成同一篇),只改 zodiac.json 也要跑
+        for changed in ("site/src/content/zodiac-compatibility/zh-hant/rat-and-horse.md",
+                        "tools/check_site_content.py", "site/src/data/zodiac-pairs.json",
+                        "site/src/data/zodiac.json"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-zodiac-pair-unique", ids, changed)
+        ids = check_mod.select_check_ids(["site/src/content/zodiac-compatibility/zh-hant/rat-and-horse.md"],
+                                         check_mod.CHECKS)
+        self.assertIn("site-build", ids)
+
+    def test_zodiac_content_selects_zodiac_pages_check(self):
+        # TASK-46.2 / 46.4:生肖页 / 年份页正文、zodiac.json、checker 本体改动 → 跑
+        # 地支链接口径 + 年份页事实对照 + 生肖页独有正文的负向夹具
+        # TASK-46 × TASK-47 集成:夹具走 checker --dir 的完整 main(),生肖配对的正序表 / 规划路由取自
+        # zodiac-pairs.json(结构不对 → exit 2,全部用例连带红),只改它也要跑
+        for changed in ("site/src/content/zodiac/en/horse.md",
+                        "site/src/content/zodiac-year/zh-hant/year-of-the-goat-2027.md",
+                        "site/src/data/zodiac.json", "site/src/data/terms.json",
+                        "site/src/data/zodiac-pairs.json",
+                        "site/tests/test_zodiac_pages.py", "tools/check_site_content.py"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-zodiac-pages", ids, changed)
+        # 年份页正文也是 site/src/content 的一员:构建 + 规划路由校验照跑
+        ids = check_mod.select_check_ids(["site/src/content/zodiac-year/en/year-of-the-horse-2026.md"],
+                                         check_mod.CHECKS)
+        self.assertIn("site-build", ids)
+        self.assertIn("site-future", ids)
 
     def test_pbxproj_only_change_still_selects_pbxproj_check(self):
         # 撞号检查与「有没有新增 .swift」无关:只改 project.pbxproj(解冲突 / 重编号)的

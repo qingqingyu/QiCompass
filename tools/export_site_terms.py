@@ -17,7 +17,8 @@ slug 推导(站点 URL 约定,规格 README §3;派生规则写死在此,是站�
   tenGods        /ten-gods/{en slugify}           (偏官 alias 与 七杀 同页,合法)
   fiveElements   /five-elements/{en}
   shensha        /stars/{en slugify}
-  earthlyBranches /zodiac/{pinyin}(临时;生肖动物名不在 backend 表内,S11 导出时改挂 animal slug)
+  earthlyBranches /zodiac/{animal}(TASK-46.2,2026-12-21:地支与生肖合一,不单建地支页;animal =
+                 backend pillars.py::ZODIAC_NAME 英文名转小写,静态解析自 pillars.py,不手写)
   nayin / twelveStages 无独立页(path = null;S11 日柱页/术语页建好后由该 slice 接管)
 
 输出进 git(构建机/Astro 无需 Python);确定性:同输入 → 同字节(键序 = backend
@@ -89,6 +90,29 @@ def extract_gan_element() -> dict[str, str]:
     return extract_dict_literal(PILLARS, "GAN_ELEMENT")
 
 
+def branch_animal_slugs(pillars_path: Path = PILLARS, branch_path: Path = TERM_TRANS) -> dict[str, str]:
+    """地支 → 生肖网址段(TASK-46.2):pillars.py::ZODIAC_NAME 的英文名转小写。
+
+    单一来源是 backend 的生肖名表(与 zodiac.json animals[].slug 同一张表、同一条
+    小写规则;tools/tests 锁两侧一致)。键集合须与 term_translations.py 的地支表相等,
+    网址段须是纯小写字母且互不重复——任何一项不符都抛错,不回落拼音。"""
+    zodiac_name = extract_dict_literal(pillars_path, "ZODIAC_NAME")
+    branches = extract_dict_literal(branch_path, "EARTHLY_BRANCHES_EN")
+    if set(zodiac_name) != set(branches):
+        raise ValueError(
+            f"pillars.py ZODIAC_NAME 与 term_translations.py EARTHLY_BRANCHES_EN 键集合不等"
+            f"(zodiac={len(zodiac_name)}, branches={len(branches)})")
+    slugs: dict[str, str] = {}
+    for zh, animal in zodiac_name.items():
+        slug = slugify(animal)
+        if not re.fullmatch(r"[a-z]+", slug):
+            raise ValueError(f"地支 {zh!r} 的生肖英文名 {animal!r} 转不出纯小写字母的网址段:{slug!r}")
+        if slug in slugs.values():
+            raise ValueError(f"生肖网址段重复:{slug!r}({zh})")
+        slugs[zh] = slug
+    return slugs
+
+
 def backend_branch_relations() -> dict[str, dict]:
     """经 backend venv 调 compute_friends_and_clash(权威逻辑,不复制算法)。"""
     code = (
@@ -124,6 +148,7 @@ def slugify(en: str) -> str:
 
 def build_terms() -> dict:
     gan_element = extract_gan_element()
+    animal_slugs = branch_animal_slugs()
     groups: dict[str, dict] = {}
     for name, en_name, hant_name, pattern in GROUPS:
         en_table = extract_dict_literal(TERM_TRANS, en_name)
@@ -142,6 +167,8 @@ def build_terms() -> dict:
                 slug = f"{slugify(en)}-{element}"       # 甲 → jia-wood(规格 §3 天干不单独建页)
             elif pattern is None:
                 slug = None
+            elif name == "earthlyBranches":
+                slug = animal_slugs[zh]       # 午 → horse(地支与生肖合一,规格 §3)
             else:
                 slug = slugify(en)
             if slug is not None:
@@ -160,11 +187,12 @@ def build_terms() -> dict:
     groups["branchRelations"] = backend_branch_relations()
     return {
         "_meta": {
-            "source": "backend/app/engine/term_translations.py(AST 静态解析)+ pillars.py GAN_ELEMENT"
+            "source": "backend/app/engine/term_translations.py(AST 静态解析)+ pillars.py GAN_ELEMENT / ZODIAC_NAME"
                       " + branch_relations.py compute_friends_and_clash(venv subprocess)",
             "generator": "tools/export_site_terms.py",
             "order": "键序 = backend 源码字典序(干支/神煞正典顺序);勿手改,重跑生成器",
-            "branchNote": "earthlyBranches.path 临时挂地支拼音;生肖动物名不在 backend 表内,S11 导出时改挂 animal slug",
+            "branchNote": "earthlyBranches.path = /zodiac/{animal}:地支与生肖合一,不单建地支页(规格 README §3);"
+                          "animal = pillars.py ZODIAC_NAME 英文名转小写(与 zodiac.json animals[].slug 同一张表;TASK-46.2)",
         },
         "groups": groups,
     }

@@ -1,9 +1,9 @@
 {
   "_meta": {
-    "source": "backend/app/engine/term_translations.py(AST 静态解析)+ pillars.py GAN_ELEMENT + branch_relations.py compute_friends_and_clash(venv subprocess)",
+    "source": "backend/app/engine/term_translations.py(AST 静态解析)+ pillars.py GAN_ELEMENT / ZODIAC_NAME + branch_relations.py compute_friends_and_clash(venv subprocess)",
     "generator": "tools/export_site_terms.py",
     "order": "键序 = backend 源码字典序(干支/神煞正典顺序);勿手改,重跑生成器",
-    "branchNote": "earthlyBranches.path 临时挂地支拼音;生肖动物名不在 backend 表内,S11 导出时改挂 animal slug"
+    "branchNote": "earthlyBranches.path = /zodiac/{animal}:地支与生肖合一,不单建地支页(规格 README §3);animal = pillars.py ZODIAC_NAME 英文名转小写(与 zodiac.json animals[].slug 同一张表;TASK-46.2)"
   },
   "groups": {
     "heavenlyStems": {
@@ -62,62 +62,62 @@
       "子": {
         "en": "Zi",
         "zhHant": "子",
-        "path": "/zodiac/zi"
+        "path": "/zodiac/rat"
       },
       "丑": {
         "en": "Chou",
         "zhHant": "丑",
-        "path": "/zodiac/chou"
+        "path": "/zodiac/ox"
       },
       "寅": {
         "en": "Yin",
         "zhHant": "寅",
-        "path": "/zodiac/yin"
+        "path": "/zodiac/tiger"
       },
       "卯": {
         "en": "Mao",
         "zhHant": "卯",
-        "path": "/zodiac/mao"
+        "path": "/zodiac/rabbit"
       },
       "辰": {
         "en": "Chen",
         "zhHant": "辰",
-        "path": "/zodiac/chen"
+        "path": "/zodiac/dragon"
       },
       "巳": {
         "en": "Si",
         "zhHant": "巳",
-        "path": "/zodiac/si"
+        "path": "/zodiac/snake"
       },
       "午": {
         "en": "Wu",
         "zhHant": "午",
-        "path": "/zodiac/wu"
+        "path": "/zodiac/horse"
       },
       "未": {
         "en": "Wei",
         "zhHant": "未",
-        "path": "/zodiac/wei"
+        "path": "/zodiac/goat"
       },
       "申": {
         "en": "Shen",
         "zhHant": "申",
-        "path": "/zodiac/shen"
+        "path": "/zodiac/monkey"
       },
       "酉": {
         "en": "You",
         "zhHant": "酉",
-        "path": "/zodiac/you"
+        "path": "/zodiac/rooster"
       },
       "戌": {
         "en": "Xu",
         "zhHant": "戌",
-        "path": "/zodiac/xu"
+        "path": "/zodiac/dog"
       },
       "亥": {
         "en": "Hai",
         "zhHant": "亥",
-        "path": "/zodiac/hai"
+        "path": "/zodiac/pig"
       }
     },
     "fiveElements": {

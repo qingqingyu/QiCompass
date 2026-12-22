@@ -14,7 +14,7 @@
     "fiveElements":    { "enabled": false, "prefixes": ["/five-elements"] },
     "stars":           { "enabled": false, "prefixes": ["/stars"] },
     "dayPillars":      { "enabled": false, "prefixes": ["/day-pillars", "/day-pillar"] },
-    "zodiac":          { "enabled": false, "prefixes": ["/zodiac"] },
+    "zodiac":          { "enabled": true,  "prefixes": ["/zodiac"] },
     "compatibility":   { "enabled": true,  "prefixes": ["/compatibility"] },
     "glossary":        { "enabled": false, "prefixes": ["/glossary"] }
   }

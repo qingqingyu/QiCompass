@@ -64,10 +64,10 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Metal cuts Wood — a wealth season, but wood is lush and the blade works hard. |
-| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire controls Metal — the hottest pressure. Moist Earth and Water support usually matter most. |
-| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Metal in season: full strength. Often looks for Fire to shape it and Water to express. |
-| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Cold metal. Fire for warmth is usually the first need — climate balance (调候). |
+| Spring | [寅](/en/zodiac/tiger "future") [卯](/en/zodiac/rabbit "future") [辰](/en/zodiac/dragon "future") | Metal cuts Wood — a wealth season, but wood is lush and the blade works hard. |
+| Summer | [巳](/en/zodiac/snake "future") [午](/en/zodiac/horse "future") [未](/en/zodiac/goat "future") | Fire controls Metal — the hottest pressure. Moist Earth and Water support usually matter most. |
+| Autumn | [申](/en/zodiac/monkey "future") [酉](/en/zodiac/rooster "future") [戌](/en/zodiac/dog "future") | Metal in season: full strength. Often looks for Fire to shape it and Water to express. |
+| Winter | [亥](/en/zodiac/pig "future") [子](/en/zodiac/rat "future") [丑](/en/zodiac/ox "future") | Cold metal. Fire for warmth is usually the first need — climate balance (调候). |
 
 ## 肆|Strong vs. weak Geng Metal
 
