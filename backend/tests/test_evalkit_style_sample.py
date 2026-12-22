@@ -1,9 +1,11 @@
 """evalkit 风格采样(evalkit/style_sample.py)单测——去 AI 味的「采样」(plan S2)。
 
-锁四件事(plan S2 硬约束):① prompt 与线上逐字节相同(合盘走 /api/interpret 的组装链、
+锁六件事(plan S2 硬约束):① prompt 与线上逐字节相同(合盘走 /api/interpret 的组装链、
 问事走端点实际发给 LLM 的那份);② 生成 → 检测 → 落盘的整条路在假 client 下跑通,
 响应缓存命中不重烧、解析失败记 error 行不静默;③ --compare 版本相同告警;④ --blind 不泄露
-版本 / run 信息且种子可复现。全程零 API 调用。
+版本 / run 信息且种子可复现;⑤ 问事固定「今日解读」按盘给的十神 = daily_context 的 day_relation,
+且只写盘面倾向、不含建议句;⑥ 合盘输出章数 ≠ 模板要求(免费 2 / 付费 4)时 report.md /
+meta.json / CLI / --compare 都醒目警告(不改退出码),预期章数钉到模板文件。全程零 API 调用。
 """
 from __future__ import annotations
 
@@ -16,8 +18,9 @@ from pathlib import Path
 import pytest
 
 from evalkit import style_sample
-from evalkit.checks.style import lint_text
+from evalkit.checks.style import COMPAT_MODULES, LANGUAGES, lint_text
 from evalkit.style_fixtures import (
+    ASK_CHARTS,
     ASK_INTERPRETATION,
     ASK_QUESTIONS,
     ASK_TARGET_DATE,
@@ -81,6 +84,16 @@ _COMPAT_TEXT_B = (
     "第二章 互补与冲突总览\n\n"
     "日主相生。\n"
 )
+# 付费假文本 4 章(与模板章数一致;章数不符会被 chapter_anomalies 点名)
+_COMPAT_TEXT_PAID = (
+    "第一章 五行共振\n\n"
+    "你丁火旺，表达直接；阿青庚金弱，话到嘴边先掂量。留半天缓冲，她的真实意思才出得来。\n\n"
+    "第二章 合作事业\n\n分工自然。\n\n"
+    "第三章 财运合拍\n\n账目清楚。\n\n"
+    "第四章 流年同步\n\n同步走强。\n"
+)
+# 只有 1 章:免费 / 付费都判章数不符
+_ONE_CHAPTER_TEXT = "第一章 基础相处模式\n\n五行互补佳。\n"
 _ASK_JSON = json.dumps({
     "answer": "宜午前开口。先说结论，再谈条件。",
     "follow_up_suggestions": ["几点开口最稳？"]}, ensure_ascii=False)
@@ -113,10 +126,11 @@ class _FakeRouter:
         return self.client
 
 
-def _fake_router(*, compat: str = _COMPAT_TEXT, ask: str = _ASK_JSON,
+def _fake_router(*, compat: str = _COMPAT_TEXT, compat_paid: str = _COMPAT_TEXT_PAID,
+                 ask: str = _ASK_JSON,
                  error_for: dict[str, Exception] | None = None) -> _FakeRouter:
     return _FakeRouter(_FakeClient(
-        {"compatibility_free": compat, "compatibility_paid": compat, "daily_ask": ask},
+        {"compatibility_free": compat, "compatibility_paid": compat_paid, "daily_ask": ask},
         error_for=error_for))
 
 
@@ -161,6 +175,15 @@ def test_fixtures_hash_is_stable_and_tracks_spec():
     assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() != FIXTURES_HASH
     assert style_fixtures._SPEC["birth_timezone"] == style_fixtures.BIRTH_TIMEZONE
     assert style_fixtures.birth_request(0).timezone == style_fixtures.BIRTH_TIMEZONE
+    # 「今日解读」按盘三段都在 hash 里(JSON 键转字符串):改任何一段文案 = 换用例,
+    # --blind 拒绝与旧 run 配对、--compare 报「用例 hash 不同」
+    interpretations = style_fixtures._SPEC["ask_interpretation"]
+    assert interpretations == {str(c): ASK_INTERPRETATION[c] for c in ASK_CHARTS}
+    for chart in ASK_CHARTS:
+        tweaked = dict(style_fixtures._SPEC, ask_interpretation={
+            **interpretations, str(chart): {**interpretations[str(chart)], "zh": "改了一段"}})
+        canonical = json.dumps(tweaked, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() != FIXTURES_HASH, chart
 
 
 def test_scope_is_single_sourced_from_the_ruler():
@@ -177,6 +200,245 @@ def test_build_cases_and_birth_request_reject_bad_input():
         build_cases(["zh", "ja"])
     with pytest.raises(ValueError, match="不是普通盘"):
         birth_request(15)   # cases.CASES[15] 起是专旺 / 从格盘
+
+
+# 十神名(zh;与 engine 的 day_relation 取值同字面)
+_TEN_GODS_ZH = ("比肩", "劫财", "食神", "伤官", "偏财", "正财", "七杀", "正官", "偏印", "正印")
+
+
+def _advice_markers(text: str, language: str) -> list[str]:
+    """固定文本逐句过尺子的 S-ADV 词表(句首锚定的条目按句生效;尺子本身只看段末句,
+    这里看每一句——固定文本任何位置都不该出现尺子认的建议标记)。
+
+    只认词表:不带标记的祈使句(「一件件做完」这种)机器认不出来,靠人读——2026-12-22 用变异
+    验证过:把它放回文案,这个扫描不红。"""
+    from evalkit.checks.style import WORD_TABLE, split_sentences
+
+    hits = []
+    for sentence in split_sentences(text):
+        hits += [m.group(0) for pattern in WORD_TABLE[(language, "adv")]
+                 for m in pattern.regex.finditer(sentence)]
+    return hits
+
+
+@pytest.mark.parametrize("chart", ASK_CHARTS)
+def test_ask_interpretation_matches_day_relation(chart):
+    """固定「今日解读」开头的十神 = daily_context 对 ASK_TARGET_DATE 算出的 day_relation(三语)。
+
+    此前写死「比肩当值」,而三盘实际是 正财 / 正财 / 七杀——同一份 prompt 里「流日对日主关系:正财」
+    与「今日解读:比肩当值」自相矛盾(prompt 还规定解读里的盘面判断不得推翻),模型两头都引用。
+    换日期 / 换盘 / 改文案任一处,这里直接红;那时按新算出的 day_relation 重写 fixtures 里的
+    那几段,别改断言。"""
+    from app.context_assembler import daily_context
+    from app.engine.term_translations import TERM_TRANSLATIONS
+
+    ctx = daily_context(result=compute_chart(birth_request(chart)), target_date=ASK_TARGET_DATE)
+    relation = ctx["day_relation"]
+    texts = ASK_INTERPRETATION[chart]
+    assert texts["zh"].startswith(f"{relation}当值"), (chart, relation, texts["zh"])
+    assert texts["zh-hant"].startswith(f"{TERM_TRANSLATIONS['zh-hant'][relation]}當值")
+    assert texts["en"].startswith(f"{TERM_TRANSLATIONS['en'][relation]} leads today")
+    assert set(texts) == set(LANGUAGES)
+    # 文案里不得混进别的十神(否则模型又多了一个可引用的「今日关系」)——三语都查,
+    # zh-hant / en 按 prompt 里实际渲染的译名(「流日對日主關係：正財」/ "Relationship to Day Master: Direct Wealth")
+    tables = {"zh": {name: name for name in _TEN_GODS_ZH},
+              "zh-hant": TERM_TRANSLATIONS["zh-hant"], "en": TERM_TRANSLATIONS["en"]}
+    for language, text in texts.items():
+        others = [name for name in _TEN_GODS_ZH if name != relation and tables[language][name] in text]
+        assert not others, f"chart {chart} 的 {language} 文案含其它十神 {others}(day_relation={relation})"
+
+
+@pytest.mark.parametrize("chart", ASK_CHARTS)
+def test_ask_interpretation_is_plain_descriptive_text(chart):
+    """固定「今日解读」只写盘面倾向(style_fixtures.ASK_INTERPRETATION 的注释):不示范建议句、不带对仗、
+    不以短句收尾、zh-hant 槽不含简体专属字形——它进 prompt,模型会跟着它的措辞走。十神是否正确由
+    test_ask_interpretation_matches_day_relation 管;这里红了是文风,不是 day_relation 算错。"""
+    from tests.test_i18n import _SIMPLIFIED_ONLY_SAMPLE     # 抽样集与模板守护同一份
+
+    texts = ASK_INTERPRETATION[chart]
+    for language, text in texts.items():
+        # 任何一句都不得命中尺子的建议词(尺子的 S-ADV 指标只看段末句,这里逐句扫更严;
+        # 不带标记的祈使句机器认不出,改文案时人读一遍)
+        assert not _advice_markers(text, language), (chart, language, _advice_markers(text, language))
+        # 不带对仗、不以短句收尾:S-PAR / S-PUNCH 对问事同样计(「精力偏稳，午前最顺」这种 4+4 会中 S-PAR)
+        report = lint_text(text, language=language, module="daily_ask")
+        assert report.metric("S-PAR").count == 0, (chart, language, text, report.metric("S-PAR").hits)
+        assert report.metric("S-PUNCH").count == 0, (chart, language, text, report.metric("S-PUNCH").hits)
+    # zh-hant 槽里不得敲进简体专属字形(换日期重写文案时最常见的错:把「正財」写成「正财」)
+    assert not set(texts["zh-hant"]) & _SIMPLIFIED_ONLY_SAMPLE, (
+        chart, sorted(set(texts["zh-hant"]) & _SIMPLIFIED_ONLY_SAMPLE))
+
+
+async def test_chapter_count_mismatch_warns_everywhere(tmp_path, capsys):
+    """合盘输出章数 ≠ 模板要求(免费 2 / 付费 4)→ report.md 顶部、meta.json、CLI 汇总都醒目警告。"""
+    summary = await _run(tmp_path, _fake_router(compat=_ONE_CHAPTER_TEXT,
+                                                compat_paid=_ONE_CHAPTER_TEXT))
+    assert summary["error"] == 0, "章数不符只是警告,不算失败"
+    anomalous = {(a.case_id, a.module, a.chapter_count, a.expected)
+                 for a in summary["chapter_anomalies"]}
+    assert anomalous == {
+        *{(f"compat_free_{i:02d}", "compatibility_free", 1, 2) for i in range(1, 7)},
+        *{(f"compat_paid_{i:02d}", "compatibility_paid", 1, 4) for i in range(1, 7)},
+    }
+    run_dir = tmp_path / summary["run_id"]
+    report = (run_dir / "report.md").read_text(encoding="utf-8")
+    # 警告块紧跟标题(在「## 汇总」之前),点名每一条
+    assert report.index("章数不符") < report.index("## 汇总") and report.index("章数不符") < 400
+    assert "有 12 条合盘输出章数不符" in report
+    assert "`compat_free_01`(zh):合盘免费解析出 1 章,应为 2 章" in report
+    assert "`compat_paid_06`(zh):合盘付费解析出 1 章,应为 4 章" in report
+    meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+    assert len(meta["chapter_anomalies"]) == 12
+    assert style_sample._print_summary(summary) == 0
+    out = capsys.readouterr().out
+    assert "⚠️" in out and "有 12 条合盘输出章数不符" in out and "compat_paid_06" in out
+    assert out.index("章数不符") < out.index("| 指标 |"), "CLI 警告须在汇总表之前(与 report.md 同口径)"
+
+
+def test_chapter_anomalies_both_directions_and_skips_ask():
+    """章数少 / 多都算不符;问事没有章一律跳过;预期章数只认尺子的合盘模块集合。"""
+    items = [("compat_free_01", "compatibility_free", "zh", 1),     # 少
+             ("compat_free_02", "compatibility_free", "zh", 2),     # 对
+             ("compat_paid_01", "compatibility_paid", "en", 5),     # 多
+             ("compat_paid_02", "compatibility_paid", "en", 4),     # 对
+             ("ask_01", "daily_ask", "zh", 0), ("ask_02", "daily_ask", "zh", 1)]
+    anomalies = style_sample.chapter_anomalies(items)
+    assert [(a.case_id, a.module, a.language, a.chapter_count, a.expected) for a in anomalies] == [
+        ("compat_free_01", "compatibility_free", "zh", 1, 2),
+        ("compat_paid_01", "compatibility_paid", "en", 5, 4)]
+    assert anomalies[0].describe() == "`compat_free_01`(zh):合盘免费解析出 1 章,应为 2 章"
+    assert style_sample.chapter_anomalies([]) == ()
+    assert set(style_sample.EXPECTED_CHAPTERS) == set(COMPAT_MODULES)
+
+
+def test_expected_chapters_match_templates():
+    """EXPECTED_CHAPTERS(免费 2 / 付费 4)手抄自模板的写作要求——钉到三语现役模板的章标题行,
+    模板 bump 改了章数而这里没跟上,先红(否则整列合盘都会被误报章数不符)。"""
+    from app.ai.prompts import PROMPTS_DIR, PROMPT_VERSIONS
+
+    heading = re.compile(r"^\*\*(?:第[一二三四五六七八九十]+章|Chapter\s+\d+)\b", re.M)
+    for module, expected in style_sample.EXPECTED_CHAPTERS.items():
+        for language in ("zh", "zh-hant", "en"):
+            path = PROMPTS_DIR / language / f"{module}_v{PROMPT_VERSIONS[module]}.md"
+            titles = heading.findall(path.read_text(encoding="utf-8"))
+            assert len(titles) == expected, (module, language, path, titles)
+
+
+async def test_no_chapter_warning_when_counts_match(tmp_path, capsys):
+    summary = await _run(tmp_path, _fake_router())
+    assert summary["chapter_anomalies"] == ()
+    run_dir = tmp_path / summary["run_id"]
+    report = (run_dir / "report.md").read_text(encoding="utf-8")
+    assert "章数不符" not in report and "⚠️" not in report
+    assert report.startswith("# 去 AI 味风格采样报告\n\n- run:")      # 没有警告块时不多出空行
+    assert json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))["chapter_anomalies"] == []
+    out = capsys.readouterr().out
+    assert "章数不符" not in out and "⚠️" not in out
+
+
+async def test_compare_warns_on_chapter_count_mismatch(tmp_path):
+    run_a = await _run(tmp_path, _fake_router())
+    run_b = await _run(tmp_path, _fake_router(compat=_ONE_CHAPTER_TEXT,
+                                               compat_paid=_ONE_CHAPTER_TEXT), no_cache=True)
+    result = compare_runs(run_a["run_id"], run_b["run_id"], runs_dir=tmp_path)
+    assert result.chapter_anomalies_a == () and len(result.chapter_anomalies_b) == 12
+    text = format_compare(result)
+    assert "B(改后):有 12 条合盘输出章数不符" in text and "A(基线):有" not in text
+    assert "compat_free_01" in text and "应为 2 章" in text
+    assert "(合盘免费应 2 章 / 合盘付费应 4 章)" in text      # 预期章数从 EXPECTED_CHAPTERS 来
+    assert text.index("章数不符") < text.index("== 合盘免费·zh =="), "警告须在指标表之前"
+    # 反向:A 是坏的那一侧
+    reversed_text = format_compare(compare_runs(run_b["run_id"], run_a["run_id"], runs_dir=tmp_path))
+    assert "A(基线):有 12 条合盘输出章数不符" in reversed_text and "B(改后):有" not in reversed_text
+    # 2026-12-22 之前的老 run 没有 meta.chapter_anomalies:退回从 metrics.json 的 per_item 现算,照样警告
+    meta_path = tmp_path / run_b["run_id"] / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    del meta["chapter_anomalies"]
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    legacy = compare_runs(run_a["run_id"], run_b["run_id"], runs_dir=tmp_path)
+    assert len(legacy.chapter_anomalies_b) == 12
+    assert legacy.chapter_anomalies_b[0].describe() == result.chapter_anomalies_b[0].describe()
+
+
+async def test_compare_warns_both_sides_separately(tmp_path):
+    """两侧都有章数不符 → A / B 各一块、各点各的条目;多章(免费出 4 章)同样算不符。"""
+    over = _fake_router(compat=_COMPAT_TEXT_PAID)       # 免费 4 章(应 2);付费正常
+    run_a = await _run(tmp_path, over)
+    run_b = await _run(tmp_path, _fake_router(compat=_ONE_CHAPTER_TEXT,
+                                               compat_paid=_ONE_CHAPTER_TEXT), no_cache=True)
+    result = compare_runs(run_a["run_id"], run_b["run_id"], runs_dir=tmp_path)
+    assert {(a.case_id, a.chapter_count, a.expected) for a in result.chapter_anomalies_a} == {
+        (f"compat_free_{i:02d}", 4, 2) for i in range(1, 7)}
+    assert len(result.chapter_anomalies_b) == 12
+    text = format_compare(result)
+    assert "A(基线):有 6 条合盘输出章数不符" in text and "B(改后):有 12 条合盘输出章数不符" in text
+    assert "合盘免费解析出 4 章,应为 2 章" in text
+    assert text.index("A(基线):有") < text.index("B(改后):有") < text.index("== 合盘免费·zh ==")
+    # A 侧的 6 条逐条列出,且不含付费条目
+    block_a = text[text.index("A(基线):有"):text.index("B(改后):有")]
+    assert block_a.count("`compat_free_") == 6 and "compat_paid" not in block_a
+    assert "\n\n\n" not in text                                   # 有警告时也没有多余空行
+
+
+async def test_compare_clean_runs_have_no_blank_warning_slot(tmp_path):
+    """两侧章数都正常:对比输出里没有章数警告块,也不留「空的一块」
+    (2026-12-22 真实基线对比实测多出两个空行);唯一的 ⚠️ 是「模板版本完全相同」。"""
+    run_a, run_b = await _two_runs(tmp_path)
+    text = format_compare(compare_runs(run_a, run_b, runs_dir=tmp_path))
+    assert "章数不符" not in text
+    assert "\n\n\n" not in text
+    assert text.count("⚠️") == 1 and "模板版本完全相同" in text
+
+
+async def test_anomaly_readers_fail_loud_on_bad_shapes(tmp_path, capsys):
+    """章数异常的两条读路径形状不对都显式 RuntimeError(不静默当 0 条 / 0 章),CLI 退出码 2:
+    meta.chapter_anomalies 不是列表 / 条目不是 dict / 章数不是整数;
+    老 run 退回 per_item 时条目缺 report.chapter_count / 章数是字符串。"""
+    run_a = await _run(tmp_path, _fake_router())
+    run_b = await _run(tmp_path, _fake_router(), no_cache=True)
+    run_dir = tmp_path / run_b["run_id"]
+
+    def compare() -> CompareResult:
+        return compare_runs(run_a["run_id"], run_b["run_id"], runs_dir=tmp_path)
+
+    _rewrite_meta(run_dir, chapter_anomalies={"not": "a list"})
+    with pytest.raises(RuntimeError, match="chapter_anomalies 不是列表"):
+        compare()
+    _rewrite_meta(run_dir, chapter_anomalies=["compat_free_01"])
+    with pytest.raises(RuntimeError, match="条目形状不对"):
+        compare()
+    _rewrite_meta(run_dir, chapter_anomalies=[{
+        "case_id": "compat_free_01", "module": "compatibility_free", "language": "zh",
+        "chapter_count": "1", "expected": 2}])
+    with pytest.raises(RuntimeError, match="chapter_count:章数不是整数:'1'"):
+        compare()
+    # 老 run(没有 meta.chapter_anomalies)退回 metrics.json 的 per_item
+    _rewrite_meta(run_dir, chapter_anomalies=None)
+    metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+    missing = json.loads(json.dumps(metrics))
+    del missing["per_item"][0]["report"]["chapter_count"]
+    (run_dir / "metrics.json").write_text(json.dumps(missing, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="per_item 条目形状不对"):
+        compare()
+    string_count = json.loads(json.dumps(metrics))
+    string_count["per_item"][0]["report"]["chapter_count"] = "2"
+    (run_dir / "metrics.json").write_text(json.dumps(string_count, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"per_item\['compat_free_01'\]\.report\.chapter_count:章数不是整数"):
+        compare()
+    assert _main(["--compare", run_a["run_id"], run_b["run_id"], "--runs-dir", str(tmp_path)]) == 2
+    assert "章数不是整数" in capsys.readouterr().out
+
+
+def test_prepare_prompt_names_the_chart_missing_interpretation():
+    """往 ASK_CHARTS 加盘却没给固定「今日解读」:点名缺哪一段(不丢裸 KeyError),花钱前整轮停。"""
+    from evalkit.style_fixtures import SampleCase
+
+    case = SampleCase("ask_x", "daily_ask", "zh", "坏用例", chart=7, question="？")
+    with pytest.raises(ValueError, match=r"CASES\[7\] 没有固定「今日解读」.*只给了盘 \[2, 9, 11\]"):
+        style_sample.prepare_prompt(case)
+    # 有这段但没有该语言版:同样点名
+    with pytest.raises(ValueError, match=r"CASES\[2\] 的固定「今日解读」没有 ja 版.*只给了 \['en', 'zh', 'zh-hant'\]"):
+        style_sample.prepare_prompt(SampleCase("ask_x", "daily_ask", "ja", "坏用例", chart=2, question="？"))
 
 
 def test_normalize_languages_dedupes_and_rejects():
@@ -264,12 +526,12 @@ async def test_ask_prompt_equals_what_the_endpoint_sends(ask_client):
         "birth": json.loads(req.model_dump_json()),
         "target_date": ASK_TARGET_DATE.isoformat(), "user_local_id": "ulid-style-1",
         "question": case.question, "history": [],
-        "daily_interpretation": ASK_INTERPRETATION["zh"],
+        "daily_interpretation": ASK_INTERPRETATION[case.chart]["zh"],
     })
     assert resp.status_code == 200, resp.text
     assert ai.last_prompt == prepare_prompt(case).prompt
     assert "（无）" in ai.last_prompt            # 单轮无上文:端点同一个函数的产物
-    assert ASK_INTERPRETATION["zh"] in ai.last_prompt
+    assert ASK_INTERPRETATION[case.chart]["zh"] in ai.last_prompt
     # 端点实际发出的温度 = 采样传的 resolve_temperature("daily_ask")(端点不传、吃协议默认值)
     assert ai.last_temperature == resolve_temperature("daily_ask")
 
@@ -403,7 +665,9 @@ async def test_real_run_writes_run_dir_and_lints(tmp_path):
     ask_rows = [r for r in rows if r["module"] == "daily_ask"]
     assert all(r["text"] == "宜午前开口。先说结论，再谈条件。" for r in ask_rows)   # 取 answer
     assert all(r["raw"] == _COMPAT_TEXT and r["text"] == _COMPAT_TEXT
-               for r in rows if r["module"] != "daily_ask")
+               for r in rows if r["module"] == "compatibility_free")
+    assert all(r["raw"] == _COMPAT_TEXT_PAID and r["text"] == _COMPAT_TEXT_PAID
+               for r in rows if r["module"] == "compatibility_paid")
     metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
     assert set(metrics["by_module_language"]) == {
         "compatibility_free|zh", "compatibility_paid|zh", "daily_ask|zh"}
@@ -556,8 +820,8 @@ async def test_provider_failure_becomes_error_rows(tmp_path, capsys):
 async def test_transient_failure_is_retried(tmp_path, monkeypatch):
     monkeypatch.setattr(style_sample, "_RETRY_BACKOFF_SECONDS", 0)
     error = AIProviderError("slow", reason="timeout")
-    client = _FakeClient({"compatibility_free": _COMPAT_TEXT, "compatibility_paid": _COMPAT_TEXT,
-                          "daily_ask": _ASK_JSON})
+    client = _FakeClient({"compatibility_free": _COMPAT_TEXT,
+                          "compatibility_paid": _COMPAT_TEXT_PAID, "daily_ask": _ASK_JSON})
     ask_attempts = {"n": 0}
 
     async def flaky(prompt, *, temperature=0.6, module=None):
