@@ -18,7 +18,8 @@ const { rest } = stripLang(path);
 
 const currentPath = path.replace(/\/+$/, "");
 // 右上按钮随 cta.state 与 cta.notifyForm 切(TASK-19,规格 §7 两态 CTA);目标不随 /app 上线开关变——
-// 上架后「取得 App」直链 App Store;上架前默认「上架通知我」锚到首页邮箱表单,
+// 上架后「取得 App」直链 App Store;上架前默认「上架通知我」锚到首页邮箱表单(2026-12-21 TASK-45.5 起
+// 首页 hero 是排盘表单,邮箱表单在首页 App 区 → 锚到 #app),
 // cta.notifyForm=false(邮箱表单下线,config.mjs)时改指 /app 页并用导航里的 App 标签——
 // 「上架通知我」指向一个没有表单的锚点是误导。
 // 三态都是可点的 <a>,不再出现灰色 aria-disabled 假按钮。
@@ -29,7 +30,7 @@ const appHref = langPath(lang, "/app");
 if (!ctaLive && !NOTIFY_FORM && !isReachable(appHref)) {
   throw new Error(`Header: 邮箱表单已下线(cta.notifyForm=false),页头按钮须指 /app,但该页不可达(launch.json 的 app 分区未开或页面不存在):${appHref}`);
 }
-const ctaHref = ctaLive ? CONFIG.appStoreUrl : NOTIFY_FORM ? langPath(lang, "/") + "#notify" : appHref;
+const ctaHref = ctaLive ? CONFIG.appStoreUrl : NOTIFY_FORM ? langPath(lang, "/") + "#app" : appHref;
 const ctaLabel = ctaLive ? t.getTheApp : NOTIFY_FORM ? t.notifyMe : t.nav.app;
 ---
 

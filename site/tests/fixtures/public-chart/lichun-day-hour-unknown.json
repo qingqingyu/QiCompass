@@ -1,0 +1,73 @@
+{
+  "true_solar_time": null,
+  "true_solar_offset_minutes": -28.46,
+  "pillars": {
+    "year": null,
+    "month": null,
+    "day": {
+      "gan_zhi": "庚子",
+      "gan": "庚",
+      "zhi": "子",
+      "gan_element": "metal",
+      "zhi_element": "water",
+      "hide_gan": [
+        "癸"
+      ],
+      "shishen_gan": "日主",
+      "shishen_zhi": [
+        "伤官"
+      ],
+      "nayin": "壁上土",
+      "dishi": "死",
+      "xunkong": "辰巳"
+    },
+    "hour": null
+  },
+  "element_balance": {
+    "wood": 0,
+    "fire": 0,
+    "earth": 0,
+    "metal": 1,
+    "water": 1
+  },
+  "favorable_elements": [],
+  "unfavorable_elements": [],
+  "day_master_strength": "unknown_hour",
+  "tiaoshou_applied": false,
+  "xiji_method": "时辰未知,喜忌未计算(需补时辰)",
+  "pattern_hint": null,
+  "shensha": [
+    {
+      "name": "将星",
+      "position": "日柱",
+      "source": "三命通会"
+    }
+  ],
+  "shensha_incomplete": true,
+  "luck_pillars": [],
+  "year_branch_zodiac": null,
+  "lunar_new_year_year": null,
+  "pillar_ambiguity": {
+    "year": true,
+    "month": true,
+    "day": false
+  },
+  "clock_time_pillars": null,
+  "dst_flags": [],
+  "calc_rule_snapshot": {
+    "library": "lunar_python 1.4.8",
+    "sect": 1,
+    "zi_hour_rule": "zi_next_day",
+    "true_solar_longitude": 116.4074,
+    "true_solar_offset_minutes": -28.46,
+    "schema_version": 1,
+    "xiji_rule_version": 2,
+    "birth_timezone": "Asia/Shanghai",
+    "hour_known": false,
+    "pillar_ambiguity": {
+      "year": true,
+      "month": true,
+      "day": false
+    }
+  }
+}

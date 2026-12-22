@@ -1,7 +1,7 @@
 {
   "sections": {
     "calculator":      { "enabled": true, "prefixes": ["/bazi-calculator"] },
-    "dayMasterFinder": { "enabled": false, "prefixes": ["/day-master-calculator"] },
+    "dayMasterFinder": { "enabled": true,  "prefixes": ["/day-master-calculator"] },
     "today":           { "enabled": false, "prefixes": ["/today"] },
     "library":         { "enabled": true, "prefixes": ["/library"] },
     "guides":          { "enabled": false, "prefixes": ["/guides"] },

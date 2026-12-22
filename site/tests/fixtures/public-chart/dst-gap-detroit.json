@@ -1,0 +1,255 @@
+{
+  "true_solar_time": "2024-03-10T01:47:02-05:00",
+  "true_solar_offset_minutes": -42.96,
+  "pillars": {
+    "year": {
+      "gan_zhi": "甲辰",
+      "gan": "甲",
+      "zhi": "辰",
+      "gan_element": "wood",
+      "zhi_element": "earth",
+      "hide_gan": [
+        "戊",
+        "乙",
+        "癸"
+      ],
+      "shishen_gan": "伤官",
+      "shishen_zhi": [
+        "正官",
+        "食神",
+        "比肩"
+      ],
+      "nayin": "覆灯火",
+      "dishi": "养",
+      "xunkong": "寅卯"
+    },
+    "month": {
+      "gan_zhi": "丁卯",
+      "gan": "丁",
+      "zhi": "卯",
+      "gan_element": "fire",
+      "zhi_element": "wood",
+      "hide_gan": [
+        "乙"
+      ],
+      "shishen_gan": "偏财",
+      "shishen_zhi": [
+        "食神"
+      ],
+      "nayin": "炉中火",
+      "dishi": "长生",
+      "xunkong": "戌亥"
+    },
+    "day": {
+      "gan_zhi": "癸酉",
+      "gan": "癸",
+      "zhi": "酉",
+      "gan_element": "water",
+      "zhi_element": "metal",
+      "hide_gan": [
+        "辛"
+      ],
+      "shishen_gan": "日主",
+      "shishen_zhi": [
+        "偏印"
+      ],
+      "nayin": "剑锋金",
+      "dishi": "病",
+      "xunkong": "戌亥"
+    },
+    "hour": {
+      "gan_zhi": "癸丑",
+      "gan": "癸",
+      "zhi": "丑",
+      "gan_element": "water",
+      "zhi_element": "earth",
+      "hide_gan": [
+        "己",
+        "癸",
+        "辛"
+      ],
+      "shishen_gan": "比肩",
+      "shishen_zhi": [
+        "七杀",
+        "比肩",
+        "偏印"
+      ],
+      "nayin": "桑柘木",
+      "dishi": "冠带",
+      "xunkong": "寅卯"
+    }
+  },
+  "element_balance": {
+    "wood": 2,
+    "fire": 1,
+    "earth": 2,
+    "metal": 1,
+    "water": 2
+  },
+  "favorable_elements": [
+    "水",
+    "金"
+  ],
+  "unfavorable_elements": [
+    "木",
+    "火",
+    "土"
+  ],
+  "day_master_strength": "weak",
+  "tiaoshou_applied": false,
+  "xiji_method": "扶抑+调候",
+  "pattern_hint": null,
+  "shensha": [
+    {
+      "name": "天乙贵人",
+      "position": "月柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "文昌",
+      "position": "月柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "月德",
+      "position": "年柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "桃花",
+      "position": "日柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "将星",
+      "position": "日柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "华盖",
+      "position": "年柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "华盖",
+      "position": "时柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "羊刃",
+      "position": "时柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "寡宿",
+      "position": "时柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "元辰",
+      "position": "日柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "灾煞",
+      "position": "月柱",
+      "source": "三命通会"
+    },
+    {
+      "name": "天罗地网",
+      "position": "年柱",
+      "source": "三命通会"
+    }
+  ],
+  "shensha_incomplete": false,
+  "luck_pillars": [
+    {
+      "gan_zhi": "丙寅",
+      "start_year": 2025,
+      "end_year": 2034,
+      "start_age": 2,
+      "end_age": 11
+    },
+    {
+      "gan_zhi": "乙丑",
+      "start_year": 2035,
+      "end_year": 2044,
+      "start_age": 12,
+      "end_age": 21
+    },
+    {
+      "gan_zhi": "甲子",
+      "start_year": 2045,
+      "end_year": 2054,
+      "start_age": 22,
+      "end_age": 31
+    },
+    {
+      "gan_zhi": "癸亥",
+      "start_year": 2055,
+      "end_year": 2064,
+      "start_age": 32,
+      "end_age": 41
+    },
+    {
+      "gan_zhi": "壬戌",
+      "start_year": 2065,
+      "end_year": 2074,
+      "start_age": 42,
+      "end_age": 51
+    },
+    {
+      "gan_zhi": "辛酉",
+      "start_year": 2075,
+      "end_year": 2084,
+      "start_age": 52,
+      "end_age": 61
+    },
+    {
+      "gan_zhi": "庚申",
+      "start_year": 2085,
+      "end_year": 2094,
+      "start_age": 62,
+      "end_age": 71
+    },
+    {
+      "gan_zhi": "己未",
+      "start_year": 2095,
+      "end_year": 2104,
+      "start_age": 72,
+      "end_age": 81
+    },
+    {
+      "gan_zhi": "戊午",
+      "start_year": 2105,
+      "end_year": 2114,
+      "start_age": 82,
+      "end_age": 91
+    }
+  ],
+  "year_branch_zodiac": "Dragon",
+  "lunar_new_year_year": null,
+  "pillar_ambiguity": null,
+  "clock_time_pillars": {
+    "year": "甲辰",
+    "month": "丁卯",
+    "day": "癸酉",
+    "hour": "癸丑"
+  },
+  "dst_flags": [
+    "dst_nonexistent",
+    "dst_transition"
+  ],
+  "calc_rule_snapshot": {
+    "library": "lunar_python 1.4.8",
+    "sect": 1,
+    "zi_hour_rule": "zi_next_day",
+    "true_solar_longitude": -83.05,
+    "true_solar_offset_minutes": -42.96,
+    "schema_version": 1,
+    "xiji_rule_version": 2,
+    "birth_timezone": "America/Detroit",
+    "hour_known": true,
+    "pillar_ambiguity": null
+  }
+}

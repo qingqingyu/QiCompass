@@ -80,6 +80,21 @@ class SelectCheckTest(unittest.TestCase):
         self.assertIn("site-build", ids)
         self.assertIn("site-future", ids)
 
+    def test_site_cities_inputs_select_site_cities_data(self):
+        # TASK-45.2:官网城市子集(cities.json / site-countries.json)的导出脚本、两份产物、
+        # 城市库与四张静态表任一改了都要重算比对(--check 挂进统一入口,纯标准库不需要 venv)
+        for changed in ("tools/export_site_cities.py",
+                        "site/src/data/cities.json", "site/src/data/site-countries.json",
+                        "ios/QiCompass/QiCompass/Resources/cities.sqlite",
+                        "tools/city-data/capitals.tsv", "tools/city-data/admin1_en.tsv",
+                        "tools/city-data/countries_zh_hant.tsv", "tools/city-data/countries_zh.tsv"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-cities-data", ids, changed)
+        # 只改搜索逻辑(网页侧 mjs)不触发重导出:那由 site-node-tests 的金标准测试兜
+        ids = check_mod.select_check_ids(["site/src/lib/city-search.mjs"], check_mod.CHECKS)
+        self.assertNotIn("site-cities-data", ids)
+        self.assertIn("site-node-tests", ids)
+
     def test_pbxproj_only_change_still_selects_pbxproj_check(self):
         # 撞号检查与「有没有新增 .swift」无关:只改 project.pbxproj(解冲突 / 重编号)的
         # 提交也要过(此前只按 ios/**/*.swift 触发,单改 pbxproj 时不选)
@@ -420,12 +435,17 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site/tests/test_faq_ids.py", by_id("site-faq-ids"))
         # faq id 的正则 / 上限 TS 与 Python 各一份,content.config.ts 改了要跑 parity 锁;
         # 渲染前校验 site/src/lib/faq-anchor.mjs 是第四份(TASK-39.2),改了同样要跑;
-        # 首页 / 排盘器页 / 支持页的问答 id 手写在 .astro 里,改了要跑双胞胎一致用例;
+        # 首页 / 支持页的问答 id 手写在 pages/*.astro 里,排盘器页 / 日主查询页的在
+        # components/{CalculatorPage,DayMasterCalculatorPage}.astro 的 PAGE 表里(TASK-45.3 / 45.4;
+        # test_faq_ids.py 的 L' 组读这两个文件),改了要跑双胞胎一致用例——只登记 pages/*.astro
+        # 时改这两个组件不触发(2026-12-22 TASK-45 第二轮 review 补映射);
         # 锚点前缀 / 答案框 id 在 check_site_seo.py 是镜像字面量、A–F / I 各组用例全读
         # fixtures/content——两处改了同样要跑(TASK-39 总 review 补映射)
         self.assertIn("site/src/content.config.ts", by_id("site-faq-ids"))
         self.assertIn("site/src/lib/faq-anchor.mjs", by_id("site-faq-ids"))
         self.assertIn("site/src/pages/*.astro", by_id("site-faq-ids"))
+        self.assertIn("site/src/components/CalculatorPage.astro", by_id("site-faq-ids"))
+        self.assertIn("site/src/components/DayMasterCalculatorPage.astro", by_id("site-faq-ids"))
         self.assertIn("tools/check_site_seo.py", by_id("site-faq-ids"))
         self.assertIn("site/tests/fixtures/content/**", by_id("site-faq-ids"))
         for path, check_id in [
@@ -442,6 +462,8 @@ class MappingTest(unittest.TestCase):
             ("site/src/content.config.ts", "site-faq-ids"),
             ("site/src/lib/faq-anchor.mjs", "site-faq-ids"),
             ("site/src/pages/en/index.astro", "site-faq-ids"),
+            ("site/src/components/CalculatorPage.astro", "site-faq-ids"),
+            ("site/src/components/DayMasterCalculatorPage.astro", "site-faq-ids"),
             ("tools/check_site_seo.py", "site-faq-ids"),
             ("site/tests/fixtures/content/day-master/en/zz-fixture-a.md", "site-faq-ids"),
         ]:

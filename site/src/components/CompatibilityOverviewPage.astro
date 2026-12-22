@@ -218,6 +218,8 @@ const next = { href: dmPath(t.firstStem), zh: t.firstStem, name: dmName(t.firstS
     panel: { type: "compatibility", ...t.panel },
     sticky: { text: t.sticky.text, href: ctHref("sticky"), goLabel: t.sticky.goLabel, dismissLabel: t.sticky.dismissLabel },
   }}
+  // 合盘页的 CTA 说的是 App(「Open the app」/「Get the app」),不随排盘器上线改指排盘器(TASK-45.5)
+  calculatorCta={false}
   neighbors={{ next: { ...next, dirLabel: zh ? "下一篇" : "Next" } }}
   neighborsLabel={t.neighborsLabel}
   sourcesHtml={t.sourcesHtml}
