@@ -36,6 +36,13 @@ export const SECTIONS = [
     key: "zodiac",
     en: { heading: "Chinese Zodiac", mention: "the 12 Chinese zodiac animals", title: "Zodiac" },
     "zh-hant": { heading: "生肖", mention: "十二生肖", title: "生肖" },
+    // 分区内的小节(TASK-47 生肖配对,2026-12-22 接入):/{lang}/zodiac/compatibility/{a}-and-{b} 归
+    // zodiac 分区管(launch.json 的同一个前缀开关),但 llms.txt 里单独成小节;key = 分区之后的
+    // 网址段。gen-llms 的 classify 与小节标题都从这里取;分区内总览页 /{lang}/zodiac/compatibility
+    // (比详情页少一段)按 overview 组列
+    subsections: {
+      compatibility: { en: { heading: "Chinese Zodiac Compatibility" }, "zh-hant": { heading: "生肖配對" } },
+    },
   },
 ];
 
@@ -77,6 +84,24 @@ export function sectionIsLive(section, routes) {
  */
 export function liveSections(routes) {
   return SECTIONS.filter((s) => sectionIsLive(s, routes));
+}
+
+/** 分区是否登记了某个小节(key = 分区之后的网址段;见 SECTIONS 的 subsections)。 */
+export function hasSubsection(section, key) {
+  return Object.hasOwn(section.subsections ?? {}, key);
+}
+
+/** 分区内小节的标题按语言取;分区没登记该小节 / 缺标题 → 抛错点名(不静默拼出「### undefined」)。 */
+export function subsectionName(section, lang, key) {
+  if (!hasSubsection(section, key)) {
+    throw new Error(`sections.mjs: 分区 ${section.key} 没登记小节 ${key}(在 SECTIONS 的 subsections 登记)`);
+  }
+  const names = section.subsections[key][lang] ?? section.subsections[key].en;
+  const name = names?.heading;
+  if (typeof name !== "string" || name.trim() === "") {
+    throw new Error(`sections.mjs: 分区 ${section.key} 的小节 ${key} 缺 ${lang}.heading`);
+  }
+  return name;
 }
 
 /** 分区名按语言取(field = heading / mention / title)。缺该语言回落 en;字段本身缺失 / 为空

@@ -489,12 +489,16 @@ def run_site_zodiac_pages() -> Result:
     # 生肖类检查的负向夹具(TASK-46.2 地支链接口径 / 46.4 年份页事实对照 + 生肖页独有正文;
     # 纯 stdlib,不需要 node_modules 与 dist)
     return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pages.py"])
+def run_site_zodiac_pair_unique() -> Result:
+    # 生肖配对页(TASK-47)的独有正文 / 链接正序 / frontmatter 正序三条检查的负向夹具
+    # (纯 stdlib,不需要 node_modules 与 dist)
+    return run_cmd([sys.executable, "-I", "site/tests/test_zodiac_pair_pages.py"])
 
 
 def run_site_programmatic_data() -> Result:
-    # site/src/data/{compat-pairs,zodiac}.json 与 backend 重算结果逐字节一致(export_site_
+    # site/src/data/{compat-pairs,zodiac,zodiac-pairs}.json 与 backend 重算结果逐字节一致(export_site_
     # programmatic.py --check,逐类;TASK-37.1 挂进来,TASK-46.1 改成通用项名并加 zodiac
-    # 类——不挂进来的话手改 JSON / 改 backend 表后统一入口照样全绿)。脚本经
+    # 类,TASK-47 加 zodiac-pairs 类——不挂进来的话手改 JSON / 改 backend 表后统一入口照样全绿)。脚本经
     # backend_python.py 定位 venv,缺失时自身非零退出——这里先判,环境缺失报 NOT-RUN 而不是 FAIL
     notrun = backend_venv_or_notrun()
     if notrun is not None:
@@ -785,16 +789,24 @@ CHECKS: tuple[Check, ...] = (
         # 拼音表由 terms.json earthlyBranches 的 en 译名推导,改了要跑
         "site/src/data/terms.json",
     ), source="官网内容(生肖页:地支链接口径 + 年份页事实对照 + 独有正文)"),
+    Check("site-zodiac-pair-unique", (
+        "tools/check_site_content.py", "site/src/content/zodiac-compatibility/**",
+        "site/tests/test_zodiac_pair_pages.py",
+        # 夹具用的生肖网址段(rat / ox / horse / goat / pig)与正序规则取自真实的 zodiac-pairs.json:
+        # 重导出换了网址段,夹具本身还成不成立要靠这组负向夹具验(site-build 只验正文)
+        "site/src/data/zodiac-pairs.json",
+    ), source="官网内容(生肖配对页:独有正文 + 链接正序 + frontmatter 正序)"),
     Check("site-programmatic-data", (
         "tools/export_site_programmatic.py",
-        "site/src/data/compat-pairs.json", "site/src/data/zodiac.json",
+        "site/src/data/compat-pairs.json", "site/src/data/zodiac.json", "site/src/data/zodiac-pairs.json",
         # compat-pairs.json 的输入:backend 十神 / 五行表与日主关系、天干顺序、天干 slug
         # zodiac.json 的输入:生肖名表与年柱干支(pillars.py)、两支关系(branch_relations.py)、
         # 好朋友 / 需磨合与纳音译名键(terms.json)、lunar_python 节气表与纳音表(库版本锁在 requirements)
+        # zodiac-pairs.json(TASK-47)的输入:同上的 pillars.py / branch_relations.py / terms.json
         "backend/app/engine/pillars.py", "backend/app/engine/compatibility.py",
         "backend/app/engine/branch_relations.py",
         "site/src/lib/daymaster.mjs", "site/src/data/terms.json",
-    ), source="官网数据(compat-pairs.json / zodiac.json 与 backend 重算一致)"),
+    ), source="官网数据(compat-pairs.json / zodiac.json / zodiac-pairs.json 与 backend 重算一致)"),
     Check("site-seo-tests", (
         "tools/check_site_seo.py", "site/scripts/gen-sitemap.mjs", "site/scripts/gen-pair-redirects.mjs",
         "site/scripts/gen-llms.mjs", "site/src/lib/sections.mjs",  # llms.txt / llms-full.txt 构建时生成(TASK-39.4)
@@ -874,6 +886,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-faq-ids": lambda: run_site_faq_ids(),
         "site-compat-unique": lambda: run_site_compat_unique(),
         "site-zodiac-pages": lambda: run_site_zodiac_pages(),
+        "site-zodiac-pair-unique": lambda: run_site_zodiac_pair_unique(),
         "site-programmatic-data": lambda: run_site_programmatic_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),
         "site-glyph-tests": lambda: run_site_glyph_tests(),

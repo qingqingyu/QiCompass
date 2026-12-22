@@ -1,12 +1,17 @@
 // llms.txt / llms-full.txt 条目顺序(src/lib/section-order.mjs,TASK-42.2)的单元用例:
-// 四个分区的名次规则(甲→癸 / 十神表 / 配对天干 / 生肖子→亥 + 年份页在后,TASK-46.3)、
+// 名次规则:三个术语分区(甲→癸 / 十神表 / 配对天干)、生肖分区(子→亥 + 年份页在后,TASK-46.3)、
+// 生肖配对(TASK-47:animalSlugRanks / zodiacPairRanker,子→亥,自配对合法,认不出 → null);
 // 别名只算一个、认不出的 slug 抛错、重排只动分区段内部、与真实 terms.json 对得上。
 // 运行:node --test site/tests/section-order.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildSectionOrder, orderPages, pathRanks } from "../src/lib/section-order.mjs";
+import { animalSlugRanks, buildSectionOrder, orderPages, pathRanks, zodiacPairRanker } from "../src/lib/section-order.mjs";
 import { STEM_ORDER, stemSlugRanks } from "../src/lib/daymaster.mjs";
+
+// zodiac-pairs.json 的 animals:buildSectionOrder 的第二个参数(生肖配对页名次,TASK-47)
+const ZODIAC = JSON.parse(readFileSync(new URL("../src/data/zodiac-pairs.json", import.meta.url), "utf-8"));
+const ANIMALS = ZODIAC.animals;
 
 // 夹具:三天干、三个十神(含别名 偏官 = 七杀)
 const GROUPS = {
@@ -30,7 +35,7 @@ const GROUPS = {
 };
 
 test("名次规则:日主按 STEM_ORDER、十神按 terms.json 条目顺序(别名只算一个、不占名次)、配对先比第一个天干再比第二个", () => {
-  const rankerOf = buildSectionOrder(GROUPS);
+  const rankerOf = buildSectionOrder(GROUPS, ANIMALS);
   const dm = rankerOf("day-master");
   assert.equal(dm("jia-wood")[0], 0);
   assert.equal(dm("bing-fire")[0], 2);
@@ -59,7 +64,7 @@ test("名次规则:日主按 STEM_ORDER、十神按 terms.json 条目顺序(别�
 });
 
 test("没有名次规则的分区保持网址顺序:未登记的 key / 撞原型链的 key 都返回 undefined", () => {
-  const rankerOf = buildSectionOrder(GROUPS);
+  const rankerOf = buildSectionOrder(GROUPS, ANIMALS);
   assert.equal(rankerOf("guides"), undefined);
   assert.equal(rankerOf("constructor"), undefined, "普通对象下标会把 Object 函数当 ranker");
   assert.equal(rankerOf("toString"), undefined);
@@ -97,7 +102,7 @@ const page = (url, group, section) => {
 };
 
 test("orderPages:只重排同一语言、同一分区的详情页段,它们在整体列表里的位置不变;其余页原样;重排幂等", () => {
-  const rankerOf = buildSectionOrder(GROUPS);
+  const rankerOf = buildSectionOrder(GROUPS, ANIMALS);
   const input = [
     page("https://knowfate.app/en", "pages"),
     page("https://knowfate.app/en/about", "pages"),
@@ -141,7 +146,7 @@ test("orderPages:只重排同一语言、同一分区的详情页段,它们在�
 });
 
 test("orderPages:生肖分区按子→亥排,年份页排在全部生肖页之后、按年升序;两语言各自成段", () => {
-  const rankerOf = buildSectionOrder(GROUPS);
+  const rankerOf = buildSectionOrder(GROUPS, ANIMALS);
   const input = [
     page("https://knowfate.app/en", "pages"),
     page("https://knowfate.app/en/zodiac/year-of-the-tiger-2026", "section", "zodiac"),
@@ -169,7 +174,7 @@ test("orderPages:生肖分区按子→亥排,年份页排在全部生肖页之�
 });
 
 test("orderPages:有名次规则的分区里出现认不出的 slug → 抛错点名页面,不静默排到末尾", () => {
-  const rankerOf = buildSectionOrder(GROUPS);
+  const rankerOf = buildSectionOrder(GROUPS, ANIMALS);
   for (const bad of [
     page("https://knowfate.app/en/day-master/zz-fake", "section", "day-master"),
     page("https://knowfate.app/en/ten-gods/zz-fake", "section", "ten-gods"),
@@ -186,7 +191,7 @@ test("orderPages:有名次规则的分区里出现认不出的 slug → 抛错�
 
 test("真实 terms.json:生肖名次 = 地支条目序(子→亥)经动物名网址段;年份页名次 = [1, 年份]", () => {
   const groups = JSON.parse(readFileSync(new URL("../src/data/terms.json", import.meta.url), "utf-8")).groups;
-  const zodiac = buildSectionOrder(groups)("zodiac");
+  const zodiac = buildSectionOrder(groups, ANIMALS)("zodiac");
   const animals = ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig"];
   assert.deepEqual(animals.map((slug) => zodiac(slug)), animals.map((_, i) => [0, i]));
   assert.deepEqual(zodiac("year-of-the-horse-2026"), [1, 2026]);
@@ -196,7 +201,7 @@ test("真实 terms.json:生肖名次 = 地支条目序(子→亥)经动物名网
 
 test("真实 terms.json:日主名次 = STEM_ORDER 经 slug;十神名次 = 条目顺序去重后的路径;偏官与七杀同一个名次", () => {
   const groups = JSON.parse(readFileSync(new URL("../src/data/terms.json", import.meta.url), "utf-8")).groups;
-  const rankerOf = buildSectionOrder(groups);
+  const rankerOf = buildSectionOrder(groups, ANIMALS);
   const dm = rankerOf("day-master");
   STEM_ORDER.forEach((stem, i) => {
     const slug = groups.heavenlyStems[stem].path.split("/").pop();
@@ -211,4 +216,87 @@ test("真实 terms.json:日主名次 = STEM_ORDER 经 slug;十神名次 = 条目
   assert.deepEqual(expected.map((slug) => god(slug)[0]), expected.map((_, i) => i));
   assert.equal(new Set(expected.map((slug) => god(slug)[0])).size, expected.length, "名次互不相同");
   assert.equal(god("seven-killings")[0], expected.indexOf("seven-killings"));
+});
+
+// ---------- 生肖配对页的名次(TASK-47)----------
+
+test("animalSlugRanks:子→亥 = 0…11,取 zodiac-pairs.json animals 的数组序;缺 slug / 重复 / 不是 12 条 / 不是数组都抛错", () => {
+  const rank = animalSlugRanks(ANIMALS);
+  assert.deepEqual([...rank], [
+    ["rat", 0], ["ox", 1], ["tiger", 2], ["rabbit", 3], ["dragon", 4], ["snake", 5],
+    ["horse", 6], ["goat", 7], ["monkey", 8], ["rooster", 9], ["dog", 10], ["pig", 11],
+  ]);
+  assert.throws(() => animalSlugRanks({}), /animals 不是数组/);
+  assert.throws(() => animalSlugRanks([{ slug: "rat" }, { slug: "rat" }, { slug: "ox" }]), /slug 重复:rat/);
+  assert.throws(() => animalSlugRanks([{ slug: "rat" }, { en: "Ox" }, { slug: "x" }]), /缺 slug/);
+  assert.throws(() => animalSlugRanks([{ slug: "rat" }, { slug: "" }, { slug: "x" }]), /缺 slug/);
+  assert.throws(() => animalSlugRanks([{ slug: "rat" }]), /应是 12 生肖\(实得 1\)/);
+});
+
+test("zodiacPairRanker:先比第一个生肖再比第二个;自配对合法;认不出 → null(与 gen-pair-redirects 的生肖归一同一张表)", () => {
+  const ranker = zodiacPairRanker(ANIMALS);
+  assert.deepEqual(ranker("rat-and-horse"), [0, 6]);
+  assert.deepEqual(ranker("horse-and-rat"), [6, 0]);
+  assert.deepEqual(ranker("pig-and-pig"), [11, 11]);
+  assert.equal(ranker("rat-and-zz-fake"), null);
+  assert.equal(ranker("rat"), null, "不是 a-and-b 形态 → 认不出");
+  // 与真实数据对得上:78 对按名次排 = zodiac-pairs.json pairs 的原序(导出时已按子→亥 a ≤ b)
+  const byRank = ZODIAC.pairs.map((p) => ({ slug: p.slug, ranks: ranker(p.slug) }))
+    .sort((a, b) => (a.ranks[0] - b.ranks[0]) || (a.ranks[1] - b.ranks[1]));
+  assert.deepEqual(byRank.map((p) => p.slug), ZODIAC.pairs.map((p) => p.slug));
+});
+
+test("orderPages 配生肖配对 ranker:同一语言的配对页段按子→亥排,整体位置不变,其余页原样", () => {
+  const ranker = zodiacPairRanker(ANIMALS);
+  const rankerOf = (section) => (section === "zodiac" ? ranker : undefined);
+  const input = [
+    page("https://knowfate.app/en", "pages"),
+    page("https://knowfate.app/en/zodiac/compatibility/pig-and-pig", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/compatibility/rat-and-horse", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/compatibility/rat-and-ox", "section", "zodiac"),
+    page("https://knowfate.app/en/zodiac/compatibility/horse-and-rat", "section", "zodiac"),
+    page("https://knowfate.app/en/about", "pages"),
+    page("https://knowfate.app/zh-hant/zodiac/compatibility/monkey-and-dog", "section", "zodiac"),
+    page("https://knowfate.app/zh-hant/zodiac/compatibility/dog-and-pig", "section", "zodiac"),
+  ];
+  const out = orderPages(input, rankerOf);
+  assert.deepEqual(out.map((p) => p.url), [
+    "https://knowfate.app/en",
+    "https://knowfate.app/en/zodiac/compatibility/rat-and-ox",
+    "https://knowfate.app/en/zodiac/compatibility/rat-and-horse",
+    "https://knowfate.app/en/zodiac/compatibility/horse-and-rat",
+    "https://knowfate.app/en/zodiac/compatibility/pig-and-pig",
+    "https://knowfate.app/en/about",
+    "https://knowfate.app/zh-hant/zodiac/compatibility/monkey-and-dog",
+    "https://knowfate.app/zh-hant/zodiac/compatibility/dog-and-pig",
+  ]);
+  // 认不出的 slug → 抛错点名页面(反序网址只有 301、没有页面;真出现在 dist 里就是数据或路由坏了)
+  assert.throws(
+    () => orderPages([page("https://knowfate.app/en/zodiac/compatibility/rat-and-zz-fake", "section", "zodiac")], rankerOf),
+    /en\/zodiac\/compatibility\/rat-and-zz-fake\.html: 分区 zodiac 的 slug「rat-and-zz-fake」认不出/,
+  );
+  // buildSectionOrder(2026-12-22 接入):zodiac 分区的 ranker 认得生肖配对页([2, 第一生肖, 第二生肖],
+  // 排在 12 生肖页 [0, 地支序] 与年份页 [1, 年份] 之后);认不出 → null;animals 不给 → 抛错
+  const groups = JSON.parse(readFileSync(new URL("../src/data/terms.json", import.meta.url), "utf-8")).groups;
+  const zodiac = buildSectionOrder(groups, ANIMALS)("zodiac");
+  assert.deepEqual(zodiac("rat-and-ox"), [2, 0, 1]);
+  assert.deepEqual(zodiac("pig-and-pig"), [2, 11, 11]);
+  assert.deepEqual(zodiac("horse"), [0, 6]);
+  assert.deepEqual(zodiac("year-of-the-horse-2026"), [1, 2026]);
+  assert.equal(zodiac("compatibility"), null, "分区内总览页不是分区详情页,不进 ranker");
+  assert.equal(zodiac("rat-and-zz-fake"), null);
+  assert.throws(() => buildSectionOrder(groups), /animals 不是数组/);
+  // 三类页混在一起时 llms-full 的整段顺序:12 生肖 → 年份页 → 配对页(子→亥)
+  const mixed = orderPages(
+    [
+      page("https://knowfate.app/en/zodiac/compatibility/rat-and-ox", "section", "zodiac"),
+      page("https://knowfate.app/en/zodiac/year-of-the-goat-2027", "section", "zodiac"),
+      page("https://knowfate.app/en/zodiac/pig", "section", "zodiac"),
+      page("https://knowfate.app/en/zodiac/rat", "section", "zodiac"),
+      page("https://knowfate.app/en/zodiac/year-of-the-horse-2026", "section", "zodiac"),
+      page("https://knowfate.app/en/zodiac/compatibility/ox-and-ox", "section", "zodiac"),
+    ],
+    buildSectionOrder(groups, ANIMALS),
+  );
+  assert.deepEqual(mixed.map((p) => p.url.split("/").pop()), ["rat", "pig", "year-of-the-horse-2026", "year-of-the-goat-2027", "rat-and-ox", "ox-and-ox"]);
 });

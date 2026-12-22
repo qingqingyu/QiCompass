@@ -60,11 +60,16 @@ export function pathRanks(group, name) {
  * 返回 section → ranker:ranker(slug) 给出名次数组(认不出 → null);没有名次规则的分区
  * 返回 undefined(保持网址顺序)。只认自有键:普通对象下标对 "constructor" 这类撞原型链的
  * 分区名不报错,会把 Object 函数当 ranker 往下走。
+ *
+ * animals = zodiac-pairs.json 的 animals(TASK-47 起):zodiac 分区的名次里生肖配对页
+ * ([2, 第一生肖, 第二生肖],排在 12 生肖页 [0, 地支序] 与年份页 [1, 年份] 之后)按它取子→亥序;
+ * 条目不对由 animalSlugRanks 抛错点名。
  */
-export function buildSectionOrder(groups) {
+export function buildSectionOrder(groups, animals) {
   const stem = stemSlugRanks(groups.heavenlyStems);
   const god = pathRanks(groups.tenGods, "tenGods");
   const branch = pathRanks(groups.earthlyBranches, "earthlyBranches");
+  const pair = zodiacPairRanker(animals);
   const rankers = {
     "day-master": (slug) => (stem.has(slug) ? [stem.get(slug)] : null),
     "ten-gods": (slug) => (god.has(slug) ? [god.get(slug)] : null),
@@ -72,11 +77,14 @@ export function buildSectionOrder(groups) {
       const m = slug.match(/^(.+)-and-(.+)$/);
       return m && stem.has(m[1]) && stem.has(m[2]) ? [stem.get(m[1]), stem.get(m[2])] : null;
     },
-    // 生肖页 [0, 地支序],年份页 [1, 年份](12 生肖页之后、按年升序);年份页网址里的生肖
-    // 也须在 earthlyBranches 表里(认不出 → null → orderPages 抛错点名)
+    // 生肖页 [0, 地支序],年份页 [1, 年份](12 生肖页之后、按年升序),生肖配对页 [2, 第一生肖,
+    // 第二生肖](TASK-47,再之后;子→亥序取 zodiac-pairs.json 的 animals);年份页网址里的生肖
+    // 也须在 earthlyBranches 表里,认不出 → null → orderPages 抛错点名
     zodiac: (slug) => {
       const year = slug.match(YEAR_SLUG_RE);
       if (year) return branch.has(year[1]) ? [1, Number(year[2])] : null;
+      const paired = slug.match(/^(.+)-and-(.+)$/) ? pair(slug) : null;
+      if (paired) return [2, paired[0], paired[1]];
       return branch.has(slug) ? [0, branch.get(slug)] : null;
     },
   };
@@ -126,4 +134,51 @@ export function orderPages(pages, rankerOf) {
     });
   }
   return out;
+}
+
+// ---------- 生肖配对页的名次(TASK-47)----------
+// 与上面的天干 / 十神规则分开放:生肖顺序(子→亥)的单一事实源是 zodiac-pairs.json 的 animals
+// (按地支顺序导出),本模块不另抄生肖表。gen-pair-redirects.mjs(生肖配对网址归一:反序
+// b-and-a 301 到正序 a-and-b)与 llms.txt 的排序共用这一张 slug ↔ 名次表。总览页 / 生肖页 /
+// 年份页的名次规则一并在 buildSectionOrder 里(2026-12-22 接入:zodiac 分区三类页的名次都在那)。
+
+/**
+ * 生肖网址段 → 名次(子→亥 = 0 … 11),自 zodiac-pairs.json 的 animals 取(数组序即地支序)。
+ * 条目缺 slug / slug 重复 / 数量不是 12 → 抛错;animals 本身不是数组 → 抛错(吞成空表 =
+ * 该分区的页全部报「认不出」,根因被盖住)。
+ * @param {{slug: string}[]} animals zodiac-pairs.json 的 animals
+ * @returns {Map<string, number>}
+ */
+export function animalSlugRanks(animals) {
+  if (!Array.isArray(animals)) {
+    throw new Error("zodiac-pairs.json 的 animals 不是数组,生肖 slug 名次无从取(数据结构变了?)");
+  }
+  const ranks = new Map();
+  for (const a of animals) {
+    if (typeof a?.slug !== "string" || a.slug === "") {
+      throw new Error("zodiac-pairs.json animals 里有条目缺 slug,生肖 slug 名次无从取");
+    }
+    if (ranks.has(a.slug)) {
+      throw new Error(`zodiac-pairs.json animals 里 slug 重复:${a.slug}`);
+    }
+    ranks.set(a.slug, ranks.size);
+  }
+  if (ranks.size !== 12) {
+    throw new Error(`zodiac-pairs.json 的 animals 应是 12 生肖(实得 ${ranks.size}),生肖 slug 名次不完整`);
+  }
+  return ranks;
+}
+
+/**
+ * 生肖配对页(/{lang}/zodiac/compatibility/{a}-and-{b})的名次规则:先比第一个生肖再比第二个
+ * (自配对 a === b 合法)。返回 ranker(slug) → 名次数组;不是 a-and-b 形态、或任一生肖认不出
+ * → null(orderPages 据此抛错点名页面,不静默排到末尾)。
+ * @param {{slug: string}[]} animals zodiac-pairs.json 的 animals
+ */
+export function zodiacPairRanker(animals) {
+  const rank = animalSlugRanks(animals);
+  return (slug) => {
+    const m = slug.match(/^(.+)-and-(.+)$/);
+    return m && rank.has(m[1]) && rank.has(m[2]) ? [rank.get(m[1]), rank.get(m[2])] : null;
+  };
 }

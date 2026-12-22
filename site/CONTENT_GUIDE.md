@@ -28,7 +28,12 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
 ## 文件布局与 frontmatter
 
 - 路径:`site/src/content/{collection}/{lang}/{slug}.md`,collection ∈
-  `day-master / ten-gods / five-elements / stars / guides / zodiac / zodiac-year`;lang ∈ `en / zh-hant`。
+  `day-master / ten-gods / five-elements / stars / guides / zodiac / zodiac-year /
+  compatibility / zodiac-compatibility`;lang ∈ `en / zh-hant`。URL 默认是
+  `/{lang}/{collection}/{slug}`;`overview`(分区总览)、`zodiac-compatibility`
+  (`/{lang}/zodiac/compatibility/{slug}`,TASK-47)与 `zodiac-compatibility-overview`
+  (`/{lang}/zodiac/compatibility`)三类是特例,登记在 `src/data/reachability.mjs` 的
+  `CONTENT_ROUTE_RULES` 与 `tools/check_site_content.py` 的 `content_route()`(两处同口径)。
 - `slug` = 文件名 = URL 末段(小写字母数字连字符);`lang` 必须与目录段一致。
 - 必填:`title`(≤60 字符)、`description`(140–160 字符,一句完整回答,主词放最前)、
   `inShort`(答案框定义句:en ≤60 词 / 中文 ≤120 字)、`updated`("YYYY-MM-DD" **带引号**,
@@ -82,6 +87,7 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
 | 神煞 | 查法(按日干或年支查表)/ 在各柱 / 常见误读 / FAQ |
 | 日柱 | 干支与纳音 / 自坐十神与长生 / 近期日期(未来 12 个同柱日)/ FAQ(名人不写) |
 | 配对 | 十神关系 / 天干合冲 / 只看日主的局限 / 用合盘真正看什么 → App 合盘 |
+| 生肖配对 | 两个生肖的关系(地支 · 五行 · 阴阳 · 全部关系)/ 相处倾向(两个方向都写,只谈倾向)/ 只看生肖的局限 → App 合盘、日主配对总览、排盘器 |
 | 生肖 | 地支与五行 / 性格倾向 / 好朋友与需磨合 / 生肖年份列表 / 生肖按立春换年,不按春节 / 生肖只是八字的一个字 → 排盘器 |
 | 生肖年份 | 该年年柱干支与纳音 / 起止时间(立春到次年立春)/ 与各生肖的关系 / 本命年说明 / FAQ |
 | 入口指南 | Chinese astrology 有哪些体系 / 生肖只是年柱一个字 / 什么时候看生肖、什么时候要排盘 |
@@ -109,7 +115,14 @@ prebuild 钩子(`site/scripts/invalidate-render-cache.mjs`)会对这组文件取
 - 合盘链接**必须正序**(TASK-27,S11):`/{lang}/compatibility/{a}-and-{b}`
   里 a 按天干顺序排在 b 之前(含自配对 x-and-x);配对页只有无序 55 页,
   反序网址只做 301,写反序 = 目标页不存在、上线后永远灰链(checker FAIL
-  并给出正序网址)。
+  并给出正序网址)。生肖配对 `/{lang}/zodiac/compatibility/{a}-and-{b}`(TASK-47)同理:
+  a 按地支顺序子→亥排在 b 之前,生肖名须是 `zodiac-pairs.json` 的网址段,反序 / 认不出
+  checker FAIL。生肖配对页的事实(关系 / 五行 / 阴阳)从 `zodiac-pairs.json` 取,页面层渲染,
+  md 只放叙述;frontmatter 只写 `animalA` / `animalB`(须正序,slug = `{a}-and-{b}`)。
+  措辞:六合、三合 = 好朋友 / Natural friends,六冲 = 需磨合 / Needs patience,相害、相刑写成
+  「需要多溝通」一类,三会 = 同一季 / same season;不用「相剋」「犯沖」。正文与 FAQ 里「谁生谁 /
+  谁克谁」的五行跟施方 / 受方走(方向为 B 的一对不能把两支五行对调写);英文正文提常见别名
+  (Rat = Mouse、Goat = Sheep / Ram、Pig = Boar)方便搜索匹配;繁中事实句写「地支「子」」,不注拼音。
 
 ## 事实来源与禁止事项
 
