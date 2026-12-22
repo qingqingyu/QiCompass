@@ -110,7 +110,13 @@ function mount(root: HTMLElement): void {
   }
   unknownBox.addEventListener("change", () => {
     syncUnknown();
-    clearFieldErrors(form);
+    // 只清与时辰相关的那两条错误(时间 / 半夜问题),性别 / 出生地 / 日期的错误与这个勾选无关,留着
+    for (const field of ["time", "lateNight"]) {
+      const slot = form.querySelector<HTMLElement>(`[data-err="${field}"]`);
+      if (slot) slot.textContent = "";
+    }
+    timeInput.removeAttribute("aria-invalid");
+    lateNightBox.removeAttribute("aria-invalid");
   });
   syncUnknown();
 

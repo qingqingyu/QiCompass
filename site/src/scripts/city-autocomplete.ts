@@ -233,6 +233,10 @@ export function mountCityAutocomplete(
     }, DEBOUNCE_MS);
   });
   input.addEventListener("keydown", (e) => {
+    // 输入法组合期(打中文城市名)的按键不是给列表的:Safari 上确认候选的那次 Enter 是 key "Enter" 且
+    // isComposing=true,当成「选中第一项」会吞掉候选提交还选了个没点过的城市;Chrome / Firefox 组合期
+    // key 是 "Process" 本就不进分支。keyCode 229 兜旧 Safari(不设 isComposing 的那几版)
+    if (e.isComposing || e.keyCode === 229) return;
     if (list.hidden || results.length === 0) {
       if (e.key === "Escape") close();
       return;
@@ -261,7 +265,8 @@ export function mountCityAutocomplete(
         }
         return;
       }
-      const hit = resolvePlaceText(index, text);
+      // 与 resolveText 同一口径:国家提示认页面数据岛的繁体国家名(手打「London, 英國」再 Tab 也能选中)
+      const hit = resolvePlaceText(index, text, countryNames);
       if (hit && hit.exact) {
         place = toPlace(index, hit.city, lang, countryNames);
         input.value = place.label;
@@ -282,8 +287,12 @@ export function mountCityAutocomplete(
       onChange(p);
     },
     resolveText(text) {
+      // 发起时输入框是否为空:带参网址进页时城市数据还在路上,用户若已开始打字,数据到了就不该
+      // 把人家刚输入的换成解析出的回显(非空且已不是原文 → 不覆盖,按「没解析出」处理)
+      const startedEmpty = input.value === "";
       return loadCityIndex().then((loaded) => {
         index = loaded;
+        if (!startedEmpty && input.value !== text) return null;
         const hit = resolvePlaceText(loaded, text, countryNames);
         if (!hit) return null;
         place = toPlace(loaded, hit.city, lang, countryNames);

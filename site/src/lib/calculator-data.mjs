@@ -130,8 +130,11 @@ function buildLinks(lang, glossary) {
 export function buildCalculatorData(lang, sources) {
   if (lang !== "en" && lang !== "zh-hant") throw new Error(`calculator-data: 语言未登记 ${lang}`);
   const glossary = buildGlossary(lang, sources);
-  const countryNames = sources.siteCountries[lang];
-  if (!countryNames || typeof countryNames !== "object") throw new Error(`calculator-data: site-countries.json 缺 ${lang}`);
+  const countryTable = sources.siteCountries[lang];
+  if (!countryTable || typeof countryTable !== "object") throw new Error(`calculator-data: site-countries.json 缺 ${lang}`);
+  // en 路径不读数据岛的国家名(countryDisplayName / countryOf 都走 cities.json 的 countries 表,英文 / 简体名
+  // 都在),带上去只是让 en 页多 ~6 KB HTML;zh-hant 的繁体名只有这里有,必须带
+  const countryNames = lang === "en" ? {} : countryTable;
   return {
     lang,
     glossary,

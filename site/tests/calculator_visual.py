@@ -30,6 +30,8 @@ playwright 包与 ms-playwright 缓存或系统 Chrome,同 faq_anchor_visual.py)
  17 繁中结果区的字体面(TASK-48 拆片):排完盘 / 查完日主(含释义卡悬停)后,实际由 "QiSongti Web TC"
     渲染的字全在 coverage.json 第 0 片里,且全程没有取尾片——静态分析看不见运行时 DOM,
     渲染面小岛(lib/calculator-data.mjs buildSurfaceIsland)漏一句只能在这里发现
+ 18 城市框边角:输入法组合期的 Enter(模拟 Safari:isComposing=true)不选中任何城市;繁中页手打
+    「London, 英國」后离开城市框,国家提示(繁体国名)认出来并精确选中
 
 用法(仓库根;先起本地后端并按本地端点构建——部署前须重跑默认构建):
     cd backend && JWT_SECRET_KEY=dev-local-only \\
@@ -461,6 +463,34 @@ def main() -> int:
                                 "&& document.querySelectorAll('[data-city-list] li[role=option]').length >= 2 "
                                 "&& document.querySelector('input[name=c]').value === 'Springfield, Atlantis, United States'"))
             shot(page, "en-calculator-place-ambiguous-list", selector=".calc")
+            ctx.close()
+
+            # ---------- 18 城市框边角:输入法组合期的 Enter 不选 / 繁中国名提示在「输完就离开」路径也认 ----------
+            ctx, page = new_page()
+            page.goto(f"{base}/en/bazi-calculator", wait_until="networkidle")
+            page.click('input[name="c"]')
+            page.wait_for_timeout(500)
+            page.type('input[name="c"]', "beij", delay=25)
+            page.wait_for_selector('[data-city-list] li[role="option"]', timeout=10000)
+            page.evaluate("""() => document.querySelector('input[name="c"]').dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }))""")
+            page.wait_for_timeout(200)
+            check("18a 输入法组合期的 Enter(模拟 Safari:isComposing=true)不选中任何城市、列表照旧开着",
+                  page.evaluate("() => document.querySelector('input[name=c]').value") == "beij"
+                  and page.evaluate("() => !document.querySelector('[data-city-list]').hidden"))
+            page.keyboard.press("Escape")
+            ctx.close()
+            ctx, page = new_page()
+            page.goto(f"{base}/zh-hant/bazi-calculator", wait_until="networkidle")
+            page.click('input[name="c"]')
+            page.wait_for_timeout(500)
+            page.type('input[name="c"]', "London, 英國", delay=25)
+            page.wait_for_timeout(600)
+            page.click('input[name="d"]')  # 焦点离开城市框 → blur 路径
+            page.wait_for_timeout(300)
+            check("18b 繁中页手打「London, 英國」后 Tab/离开:国家提示(繁体国名)认出来,精确选中伦敦(英国)",
+                  page.evaluate("() => document.querySelector('input[name=c]').value") == "London, England, 英國",
+                  "value=" + repr(page.evaluate("() => document.querySelector('input[name=c]').value")))
             ctx.close()
 
             # ---------- 13 减少动态效果 ----------

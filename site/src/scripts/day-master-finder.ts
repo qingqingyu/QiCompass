@@ -154,8 +154,16 @@ function mount(root: HTMLElement, island: Island) {
     if (params.lateNight !== undefined) {
       checkRadio(form, "ln", params.lateNight === true ? "yes" : params.lateNight === false ? "no" : "unsure");
     }
+    // 参数不齐(多半是没答半夜那一问):与排盘器同一路径——点名字段,不静默什么都不发生
     const tryRun = (): void => {
-      if (validated(state()).ok) run();
+      const built = validated(state());
+      if (built.ok) {
+        run();
+        return;
+      }
+      clearFieldErrors(form);
+      fieldError(built.field, built.message);
+      if (built.field === "lateNight") lateNightBox.querySelector<HTMLInputElement>("input")?.focus();
     };
     if (params.placeText) restorePlace(autocomplete, params.placeText, form, F.placePick, "day-master-finder", tryRun);
     else tryRun();

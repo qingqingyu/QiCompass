@@ -48,7 +48,8 @@ const showCalcButton = calcCta && Boolean(buttonLive);
       <>
         {bodyLive && <p class="caption body-live">{bodyLive}</p>}
         <div class="row">
-          {CONFIG.features.calculator === "on" && buttonLive && (
+          {/* 与 prelaunch 分支同一口径:calcCta = live ∨ features.calculator=on,且本页没传 calculatorCta=false */}
+          {calcCta && buttonLive && (
             <a class="btn" href={ct("/bazi-calculator")}>
               {buttonLive}
               <span class="seal-dot" aria-hidden="true" />

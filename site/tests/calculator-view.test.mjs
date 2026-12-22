@@ -289,6 +289,11 @@ test("数据岛:glossary 覆盖接口会返回的全部键;不可达目标灰显
     assert.equal(g.branches["申"].path, "/zodiac/monkey");
     assert.equal(g.branches["申"].element, "metal");
   }
+  // en 路径不读数据岛的国家名(走 cities.json 的 countries 表):空表,省掉每个 en 页 ~6 KB 的死数据;
+  // zh-hant 的繁体名只有这里有
+  assert.deepEqual(DATA.en.countryNames, {});
+  assert.equal(DATA["zh-hant"].countryNames.CN, "中國");
+  assert.equal(DM["zh-hant"].countryNames.CN, "中國");
   assert.equal(DATA.en.links["/day-master/jia-wood"], true);
   assert.equal(DATA.en.links["/ten-gods/companion"], true);
   assert.equal(DATA.en.links["/zodiac/monkey"], false);
