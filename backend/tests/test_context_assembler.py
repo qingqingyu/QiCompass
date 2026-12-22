@@ -244,13 +244,18 @@ async def _resolve(req, language):
 
 # 合盘 prompt 含流年同步表(引擎按 UTC now 取 now.year+1..+3),随真实时钟跨年变化;
 # 每日 prompt 实测不随 now 变。两组测试统一固定 now(排盘引擎 BaziEngine 与合盘引擎的
-# datetime.now),快照按同一 now 生成(生成方式见 TASK-32 实施记录;改动前快照与旧
-# iOS 手写镜像逐字节相等,镜像 D6 起删除)。
+# datetime.now),快照按同一 now 生成:合盘快照用 tools/regen_prompt_snapshots.py(与
+# _pin_now 共用同一份钉法;最近一次重生成 = 2026-12-21 去 AI 味 v7,只动模板文字行),
+# 每日快照沿用 TASK-32.1 改动前与旧 iOS 组装逐字节一致的口径(镜像 D6 起删除)。
 _FIXED_NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 
 
-@pytest.fixture
-def _pinned_now(monkeypatch):
+def _pin_now(mp) -> None:
+    """把排盘引擎与合盘引擎的 now 钉在 _FIXED_NOW。
+
+    mp = pytest 的 MonkeyPatch(fixture 的 monkeypatch,或 tools/regen_prompt_snapshots.py 里的
+    MonkeyPatch.context()),离开作用域自动还原。fixture 与生成脚本共用这一份钉法,快照才可复现。
+    """
     import app.context_assembler as ca
     import app.engine.bazi_engine as be_mod
     import app.engine.compatibility as comp_mod
@@ -269,14 +274,23 @@ def _pinned_now(monkeypatch):
         def now(cls, tz=None):
             return _FIXED_NOW if tz is None else _FIXED_NOW.astimezone(tz)
 
-    monkeypatch.setattr(ca, "BaziEngine", _PinnedEngine)
-    monkeypatch.setattr(comp_mod, "datetime", _FixedDatetime)
+    mp.setattr(ca, "BaziEngine", _PinnedEngine)
+    mp.setattr(comp_mod, "datetime", _FixedDatetime)
+
+
+@pytest.fixture
+def _pinned_now(monkeypatch):
+    _pin_now(monkeypatch)
     yield
 
 
 def _snapshot(name: str) -> str:
     p = Path(__file__).parent / "fixtures" / "prompt_snapshots" / name
-    assert p.exists(), f"prompt 快照缺失: {p.name}(重新生成见 TASK-32 实施记录)"
+    # 缺失 = 仓库不完整,先 git checkout 找回;只有合盘快照有重生成脚本(每日快照不在脚本范围),
+    # 提示按前缀给,免得 daily_* 缺失时把人引去跑一个不会生成它的脚本
+    regen_hint = (";有意改动后重生成:python3 tools/regen_prompt_snapshots.py"
+                  if name.startswith("compat_") else "")
+    assert p.exists(), f"prompt 快照缺失: {p.name}{regen_hint}"
     return p.read_text(encoding="utf-8")
 
 
@@ -296,8 +310,10 @@ def _compat_request():
 async def test_compat_prompt_bytes_equal_snapshot(language, module, _pinned_now):
     """服务端组装渲染出的合盘 prompt 与固定快照逐字节相同。
 
-    快照 = TASK-32.1 改动前(与旧 iOS 组装逐字节一致口径)在固定 now 下生成;
-    D6 起它是合盘 prompt 的唯一字节锚(原 iOS 手写镜像已删)。"""
+    D6 起快照是合盘 prompt 的唯一字节锚(原 iOS 手写镜像已删):首次 = TASK-32.1 改动前与
+    旧 iOS 组装逐字节一致的口径在固定 now 下生成;之后每次改合盘模板,用
+    tools/regen_prompt_snapshots.py 在同一 now 下重生成,并核对 diff 只有模板文字行
+    (命盘数据 / 定性评估 / 流年同步表逐字节不变)。"""
     resolved = await _resolve(
         _compat_request().model_copy(update={"module": module}), language)
     p_srv = _render(resolved, language)

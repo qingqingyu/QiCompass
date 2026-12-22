@@ -30,7 +30,7 @@
 | `.github/` | CI:backend pytest(ubuntu)+ iOS 无签名编译检查(macos) | ✅ |
 | `archive/` | 旧「玄机问道」卷轴方案归档 | ❌ 历史 |
 | `backend/spikes/` | 历史实验脚本 | ❌ 历史 |
-| `backend/evalkit/` | prompt 回归评测机(dry-run / 真实 run) | ✅ |
+| `backend/evalkit/` | prompt 回归评测机(dry-run / 真实 run);2026-12-21 起同目录还有去 AI 味的文风「尺子」与采样脚本(`checks/style.py` + `checks/style_words.tsv` / `style_sample.py` / `style_fixtures.py`,不进主 runner) | ✅ |
 | `docs/model-eval/` | 模型评测的两轮报告与原始输出 | ❌ 历史(报告可读) |
 
 仓库根还有几份顶层文档:`bazi-app-design-doc.md`(主设计)、`命理引擎设计决策.md`、`DESIGN.md`(视觉事实源)、`MONETIZATION.md`(付费事实源)、`USER_STORIES.md`、`CONTEXT.md`(术语表)、`CLAUDE.md`(约束与守护栏)。
@@ -64,11 +64,11 @@
 
 | 子系统 | 单一事实源 | 改动后要跑 |
 |---|---|---|
-| prompt 正文(三语模板) | `backend/app/ai/prompts/` + `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS` | `tools/check_prompt_sync.py`、backend pytest(含三语 parity 测试)、evalkit(改模板正文时真实 run) |
+| prompt 正文(三语模板) | `backend/app/ai/prompts/` + `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS`(改模板流程见 `backend/app/ai/prompts/README.md`) | `tools/check_prompt_sync.py`、backend pytest(含三语 parity 测试)、evalkit(改 M0–M7 模板正文时真实 run);改 `compatibility_*` 模板后跑 `python3 tools/regen_prompt_snapshots.py` 重生成 6 个合盘字节快照(自查 diff 只有模板文字行);改 `compatibility_*` / `daily_ask` 模板前后人工跑去 AI 味风格采样并盲评(`cd backend && python -m evalkit.style_sample`,真实 API;`tools/check.py` 的 `style-sample-manual` 项只提醒;基线须在动模板之前跑,见 `docs/去AI味-合盘与问事-plan.md`) |
 | prompt 上下文字段映射 | `backend/app/ai/prompts.py` 的 `REQUIRED_FIELDS` ↔ `backend/app/context_assembler.py`(服务端组装器,运行时输出键须覆盖 REQUIRED)↔ `tmp/promo-site/context_builder.py` | `tools/check_prompt_sync.py` |
 | 命理术语三语 | `backend/app/engine/term_translations.py`(单一来源)→ `ios/QiCompass/QiCompass/L10n/BaziTerms.swift` 生成区(改后跑 `python3 tools/gen_swift_contracts.py` 写回;手写区另维护)↔ `site/src/data/terms.json` | `tools/check_term_sync.py`(① = `gen_swift_contracts.py --check` 无 diff);动 terms.json 前先 `tools/export_site_terms.py`。注意 `term_translations.py` 的**全部** CJK(含注释)都在 iOS 宋体与站点 TC 字体的硬性集里:改它后 `python3 tools/build_songti_fonts.py --verify` 与 `python3 tools/build_site_fonts.py --verify` 须 PASS,新字要按 CLAUDE.md 字体守护栏重建 |
 | SKU → module 映射 | `backend/app/models/entitlement.py` 的 `PRODUCT_MODULE_MAP`(单一来源)→ `ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift` 常量生成区(改后跑 `python3 tools/gen_swift_contracts.py` 写回);`Services/PurchaseManager.swift` 的 switch / restore 集合、`Features/Paywall/PaywallViewModel.swift` 配对手写 | `tools/check_sku_sync.py`(⓪ = `gen_swift_contracts.py --check` 无 diff) |
-| 服务端组装(hash 即绑定) | `backend/app/context_assembler.py` + `backend/app/api/interpret/server_context.py`(链字段选行 / 翻译源链重建);章节命盘 JSON = `chapter_chart_json`(线上与评测机唯一实现,D6);合盘 / 每日 prompt 字节锚 = `backend/tests/fixtures/prompt_snapshots/`(固定 now 下生成的快照) | `backend/tests/test_context_assembler.py` + `test_interpret_server_context.py` + `test_translate_birth_chain.py` + `test_prompt_parity_online_evalkit.py`(`tools/check.py` 的 context-assembly 项) |
+| 服务端组装(hash 即绑定) | `backend/app/context_assembler.py` + `backend/app/api/interpret/server_context.py`(链字段选行 / 翻译源链重建);章节命盘 JSON = `chapter_chart_json`(线上与评测机唯一实现,D6);合盘 / 每日 prompt 字节锚 = `backend/tests/fixtures/prompt_snapshots/`(固定 now 下生成的快照;合盘 6 个用 `tools/regen_prompt_snapshots.py` 重生成,每日快照不在脚本范围) | `backend/tests/test_context_assembler.py` + `test_interpret_server_context.py` + `test_translate_birth_chain.py` + `test_prompt_parity_online_evalkit.py`(`tools/check.py` 的 context-assembly 项) |
 | 城市搜索库 | `tools/city-data/` + `tools/build_city_db.py` → `ios/QiCompass/QiCompass/Resources/cities.sqlite`;排序逻辑 `ios/QiCompass/QiCompass/Features/Place/CitySearchEngine.swift` | `tools/build_city_db.py` + `tools/check_city_db.py` + `tools/check_golden_queries.py` + iOS `GoldenQueriesTests` |
 | 官网内容 | `site/src/content/` + `site/CONTENT_GUIDE.md`(写作规范;每条 faq 带固定 `id`,新页跑 `python3 tools/add_faq_ids.py` 生成,TASK-39.1) | `tools/check_site_content.py` + `python3 -I site/tests/test_faq_ids.py` + `cd site && npm run build` |
 | 官网上线开关 | `site/src/data/launch.json` | `node --test site/tests/launch.test.mjs` + `python3 -I site/tests/test_launch.py` |
@@ -98,4 +98,4 @@
 - `backend/spikes/` — 当年的实验脚本,产物已沉淀进正式代码,只在追溯历史时翻。
 - `docs/model-eval/` — 模型评测原始输出;要看结论只读各轮目录下的 REPORT / SUMMARY 类报告。
 - `docs/tasks/*.done.md` — 已收口任务书的实施记录,按需检索,不必通读。
-- `backend/evalkit/runs/` — 评测 run 输出;`BASELINE` 是回归基线,别动。
+- `backend/evalkit/runs/` — 评测 run 输出;`BASELINE` 是回归基线,别动;`runs/style/` 是去 AI 味风格采样的 run 与响应缓存(同样 gitignore)。

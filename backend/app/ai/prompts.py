@@ -41,10 +41,10 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 # + 在 prompts/CHANGELOG.md 对应小节记一条。各版本的历史与动机只在 CHANGELOG 里,
 # 这里每行只留一句当前版本说明。
 PROMPT_VERSIONS: dict[str, int] = {
-    "compatibility_free": 6,    # 合盘免费 2 章;与 _paid 共用 header
-    "compatibility_paid": 6,    # 合盘付费 4 章
+    "compatibility_free": 7,    # 合盘免费 2 章;与 _paid 共用 header;v7 去 AI 味(写作方式节,不教做法)
+    "compatibility_paid": 7,    # 合盘付费 4 章;v7 去 AI 味(写作方式节,不教做法)
     "daily_fortune": 7,         # 每日运势 JSON 五段;unknown_hour 变体共用此版本号
-    "daily_ask": 3,             # 问事(踩盘问答),上下文由端点组装
+    "daily_ask": 4,             # 问事(踩盘问答),上下文由端点组装;v4 去 AI 味(删金句收尾与客服腔)
     "daily_fortune_image": 3,   # 每日运势插画:无 .md 模板(image_prompt.py 拼装),版本只用于缓存键
     "m0_structure": 13,         # 免费:识别主线结构 + 产 structure_fingerprint
     "m1_talent": 7,             # 免费:天赋能力(innate/trained/defensive + one_leverage)

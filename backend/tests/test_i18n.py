@@ -131,6 +131,11 @@ class TestTranslateTerm:
 
 # ---------- term_translations:zh-Hant(S2,i18n-zh-hant-plan.md D1) ----------
 
+# 简体专属字抽样集(传统字形分别为 傷財殺帶臨絕養沖無從後發長貴馬驛將蓋輿祿災羅紅艷優補業氣);
+# 同形字(一/七/天…)不在此列。术语表译值与现役模板正文两条测试共用同一份(各写一遍会漂)
+_SIMPLIFIED_ONLY_SAMPLE = frozenset("伤财杀带临绝养冲无从后发长贵马驿将盖舆禄灾罗红艳优补业气")
+
+
 class TestTranslateTermZhHant:
     """zh-hant 术语表测试(显式注册表,值与 iOS BaziTerms zhHant 列对齐)。"""
 
@@ -169,12 +174,28 @@ class TestTranslateTermZhHant:
 
     def test_zh_hant_values_are_traditional(self):
         """zh-hant 译值不得残留简体专属字形(键是简体 id,值必须繁体)。"""
-        # 简体专属字抽样集(传统字形分别为 傷財殺帶臨絕養沖無從後發長貴馬驛
-        # 將蓋輿祿災羅紅艷優補業氣);同形字(一/七/天…)不在此列
-        simplified_only = set("伤财杀带临绝养冲无从后发长贵马驿将盖舆禄灾罗红艳优补业气")
         for key, value in TERM_TRANSLATIONS["zh-hant"].items():
-            bad = set(value) & simplified_only
+            bad = set(value) & _SIMPLIFIED_ONLY_SAMPLE
             assert not bad, f"{key!r} 译值 {value!r} 含简体字形 {sorted(bad)}"
+
+    def test_zh_hant_template_files_have_no_simplified_only_glyphs(self):
+        """zh-hant 现役模板正文不得残留简体专属字形(2026-12-21 去 AI 味 S5 review 补的守护:
+        此前 TestZhHantTemplateFileParity 只查「文件存在」,逐句转繁全靠人眼)。
+        抽样集同 test_zh_hant_values_are_traditional(_SIMPLIFIED_ONLY_SAMPLE);有意保留的简体字面量
+        在 exempt 里逐处登记(daily_ask 的「（无）」:三语模板与服务端 _build_conversation 的占位约定,
+        模板里自带「字面沿用簡體『无』」的说明——两处都要登记)。真转换器要引 OpenCC,属新依赖,不做。"""
+        from app.ai.prompts import PROMPT_VERSIONS, _load_template
+        exempt = {"daily_ask": ["（无）", "「无」"]}
+        names = [m for m in PROMPT_VERSIONS if m != "daily_fortune_image"]
+        names.append("daily_fortune_unknown_hour")
+        for module in names:
+            version = PROMPT_VERSIONS["daily_fortune" if module == "daily_fortune_unknown_hour" else module]
+            text = _load_template(module, "zh-hant", version)
+            for literal in exempt.get(module, []):
+                assert literal in text, f"{module} zh-hant 模板的豁免字面量 {literal!r} 已不在,请从本测试的 exempt 删除"
+                text = text.replace(literal, "")
+            bad = set(text) & _SIMPLIFIED_ONLY_SAMPLE
+            assert not bad, f"{module} zh-hant 模板含简体字形 {sorted(bad)}"
 
 
 # ---------- 共享测试 helper ----------
@@ -1186,7 +1207,8 @@ class TestZhHantRenderPrompt:
         }
         for module in ("compatibility_free", "compatibility_paid"):
             prompt = render_prompt(module, ctx, language="zh-hant")
-            assert "八字合婚/合盤的大師" in prompt
+            # v7(2026-12-21 去 AI 味):开头去掉「大師」身份包装;ctx 无 name_* → 兜底 A
+            assert "為A解讀兩張命盤放在一起時的相處方式" in prompt
             assert "繁體中文書寫" in prompt
             assert "干支接地" in prompt
             assert not re.search(r"\{[a-z_]+\}", prompt)

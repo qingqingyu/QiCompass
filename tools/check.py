@@ -694,7 +694,10 @@ def new_swift_files(base: str, changed: list[str]) -> list[str]:
 # ---------- 检查注册表(映射表;顺序即执行顺序) ----------
 
 CHECKS: tuple[Check, ...] = (
-    Check("backend-tests", ("backend/**",), ("backend/evalkit/runs/**",), source="全局"),
+    # tools/regen_prompt_snapshots.py:合盘快照重生成脚本,它的唯一回归(脚本产出 = 仓库快照逐字节)
+    # 是 backend 用例 tests/test_prompt_snapshot_regen.py——改脚本本身也要跑到它
+    Check("backend-tests", ("backend/**", "tools/regen_prompt_snapshots.py"),
+          ("backend/evalkit/runs/**",), source="全局"),
     Check("prompt-sync", (
         "backend/app/ai/prompts.py", "backend/app/ai/prompts/**", "backend/app/module_registry.py",
         "backend/app/context_assembler.py",  # 服务端组装器输出键须覆盖 REQUIRED_FIELDS(规则 1)
@@ -710,6 +713,11 @@ CHECKS: tuple[Check, ...] = (
           source="Prompt 回归(冒烟)"),
     Check("evalkit-real", ("backend/app/ai/prompts/*/m[0-7]_*.md", "backend/app/ai/prompts.py"),
           source="Prompt 回归(真实 run)"),
+    # 去 AI 味风格采样(2026-12-21):合盘 / 问事模板改动要看文风指标的前后对比 + 用户盲评,
+    # 真实 API 花钱,只能人工跑;检测器只是信号不是门禁(plan D4),不进自动检查
+    Check("style-sample-manual",
+          ("backend/app/ai/prompts/*/compatibility_*.md", "backend/app/ai/prompts/*/daily_ask_*.md"),
+          source="去 AI 味风格采样(真实 API,人工)"),
     Check("term-sync", (
         "backend/app/engine/term_translations.py", "ios/**/BaziTerms.swift", "site/src/data/terms.json",
         "tools/check_term_sync.py", "tools/export_site_terms.py",  # 检查 / 导出脚本本身
@@ -824,6 +832,11 @@ CHECKS: tuple[Check, ...] = (
 
 MANUAL_NOTES: dict[str, str] = {
     "evalkit-real": "有 AI key 的环境:cd backend && python -m evalkit.runner,要求无 regression",
+    "style-sample-manual": "去 AI 味风格采样(真实 API,人工):基线要在动模板之前用现行模板跑"
+                           "(目录只留现役版本,改完生成不出旧版 prompt),改后再跑一轮 "
+                           "cd backend && python -m evalkit.style_sample --languages zh;"
+                           "再 --compare <基线> <新> 看指标、--blind <基线> <新> 出盲评表;"
+                           "见 docs/去AI味-合盘与问事-plan.md(S2 / S7)",
     "ios-tests": "在 Xcode 跑 QiCompassTests(需 macOS + Xcode);参考 ios 测试要领(UDID + xcodebuild test)",
     "songti-manual": "ios/**/*.swift 有改动:新增中文界面字面量须重跑 python3 tools/build_songti_fonts.py"
                      "(--verify 查不到 Swift 字面量,见该脚本注释)",

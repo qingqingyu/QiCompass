@@ -29,6 +29,11 @@ docs/去AI味-合盘与问事-plan.md S1 的「尺子」:量一段合盘 / 问�
 已知且有意接受的误报:「像」的非比喻用法(「像他这种情况」)计入 S-MET
 (test_evalkit_style.py 有用例记录)。句界只认标点:英文缩写(e.g. / Mr.)后的半角句点
 照切——合盘 / 问事的 en 正文不出现这类缩写,不为它维护缩写表。
+
+与模板允许项的关系(2026-12-22 总 review 补):plan D3 允许合盘「整章至多一句提醒,只能放在
+章末」——这一句正落在 S-ADV 量的位置(末段末句),短且不含盘面事实时还会被 S-PUNCH 计一次。
+两项都按 plan §S1 的口径照常计数(基线 run 才可比),S-ADV 落在各章最后一段的命中片段尾部带
+「 [章末]」标记:读报告时把带标记的看成模板允许的那一句,只数不带的。
 """
 from __future__ import annotations
 
@@ -85,6 +90,9 @@ _PUNCH_CHARS_ZH = 14
 _PUNCH_WORDS_EN = 10
 # 命中片段最长保留字数(报告用,截断不改变计数)
 _SNIPPET_MAX = 60
+# S-ADV 命中片段尾部的「章末」标记:plan D3 允许合盘每章至多一句提醒放章末,它正落在 S-ADV
+# 量的位置(末段末句);计数不变,只在片段上标出来(style_sample 聚合时剥掉它再按句子计次)
+CHAPTER_CLOSING_TAG = " [章末]"
 # 对称开头(S-SYM):zh 首分句主语前允许的话题前缀字数(「小事你凭直觉拍板」)、
 # 第二分句主语前允许的字数(「；而她…」);en 两分句都须以称呼 / 代词起头。
 # PREFIX 而非 LEAD——LEAD 在本文件专指 S-LEAD(术语开头)的探测窗
@@ -592,8 +600,14 @@ def _per_thousand(count: int, length: int) -> float:
     return count / length * 1000 if length else 0.0
 
 
-def _lint_advice(language: str, module: str, paragraphs: list[str]) -> Metric:
-    """S-ADV:段落末句命中建议标记的段落数 ÷ 段落数;问事不计(plan D3,给做法是对的)。"""
+def _lint_advice(language: str, module: str, paragraphs: list[str],
+                 chapter_closing: frozenset[int] = frozenset()) -> Metric:
+    """S-ADV:段落末句命中建议标记的段落数 ÷ 段落数;问事不计(plan D3,给做法是对的)。
+
+    chapter_closing = 各章最后一段在 paragraphs 里的下标(0 起)。plan D3 允许合盘「整章至多
+    一句提醒,只能放在章末」——这一句正落在末段末句,也就是本指标量到的位置。它**照常计数**
+    (plan §S1 的口径不改,基线 run 才可比),只在命中片段尾部加「 [章末]」:读报告的人据此把
+    模板允许的那一句和段段教练腔分开看,不至于把合规输出读成「没改好」(见模块 docstring)。"""
     applicable = module in COMPAT_MODULES
     hits: list[str] = []
     if applicable:
@@ -601,7 +615,8 @@ def _lint_advice(language: str, module: str, paragraphs: list[str]) -> Metric:
         for i, paragraph in enumerate(paragraphs, start=1):
             last = last_sentence(paragraph)
             if last and any(wp.regex.search(last) for wp in patterns):
-                hits.append(f"¶{i} {_snippet(last)}")
+                tag = CHAPTER_CLOSING_TAG if i - 1 in chapter_closing else ""
+                hits.append(f"¶{i} {_snippet(last)}{tag}")
     count = len(hits)
     return Metric.from_spec(
         _SPEC_ADV, applicable=applicable, count=count,
@@ -714,10 +729,18 @@ def lint_text(text: str, *, language: str, module: str,
         titled = [c for c in chapters if c.title]
         paragraphs = [p for c in chapters for p in c.paragraphs]
         closing_paragraphs = [c.paragraphs[-1] for c in titled if c.paragraphs]
+        # 各章最后一段在 paragraphs 里的下标(与 closing_paragraphs 同一组,S-ADV 的「章末」标记用)
+        closing_indices: set[int] = set()
+        offset = 0
+        for c in chapters:
+            offset += len(c.paragraphs)
+            if c.title and c.paragraphs:
+                closing_indices.add(offset - 1)
         chapter_count = len(titled)
     else:
         paragraphs = split_lines(text)
         closing_paragraphs = paragraphs[-1:]
+        closing_indices = set()      # 问事没有章,S-ADV 也不计
         chapter_count = 1 if paragraphs else 0
     body = "\n".join(paragraphs)
     char_count = _nonspace_len(body)
@@ -727,7 +750,7 @@ def lint_text(text: str, *, language: str, module: str,
     metrics = [
         # S-ADV 虽用词表,但只查每段末句、按段落计比例,单独走 _lint_advice;
         # 下面四个词表类指标在全文上数命中
-        _lint_advice(language, module, paragraphs),
+        _lint_advice(language, module, paragraphs, frozenset(closing_indices)),
         *(_lint_word_metric(spec, language, body, length)
           for spec in (_SPEC_PAR, _SPEC_MET, _SPEC_CLI, _SPEC_NOT)),
         _lint_symmetric(language, names, paragraphs),
