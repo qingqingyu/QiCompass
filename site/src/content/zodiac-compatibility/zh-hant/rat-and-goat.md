@@ -2,7 +2,7 @@
 # 生肖配對頁(TASK-47,2026-12-21 起草):全部 published: false,等使用者抽審 8 頁後整類發布。
 # 頁面上的事實(地支關係、組五行、五行互動)由 ZodiacPairPage 讀 zodiac-pairs.json 渲染,正文只放敘述;
 # animalA / animalB 須按地支順序(slug 由 schema 校驗)。
-title: "鼠與羊的生肖配對:需要多溝通"
+title: "屬鼠和屬羊合不合?生肖配對"
 description: "屬鼠(子)與屬羊(未)是六組相害之一:小誤解容易累積在這裡,所以值得刻意多溝通。本頁談兩個方向的相處傾向,以及只看生肖會漏掉什麼。"
 slug: rat-and-goat
 lang: zh-hant

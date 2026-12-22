@@ -2,7 +2,7 @@
 # 生肖配對頁(TASK-47,2026-12-21 起草):全部 published: false,等使用者抽審 8 頁後整類發布。
 # 頁面上的事實(地支關係、組五行、五行互動)由 ZodiacPairPage 讀 zodiac-pairs.json 渲染,正文只放敘述;
 # animalA / animalB 須按地支順序(slug 由 schema 校驗)。
-title: "蛇與蛇的生肖配對:同生肖"
+title: "屬蛇和屬蛇合不合?生肖配對"
 description: "兩位屬蛇共用同一個地支巳、同一種五行與陰陽:一點就通,盲點也一式兩份。本頁談兩個方向的相處傾向、五行互動,以及只看生肖會漏掉什麼。"
 slug: snake-and-snake
 lang: zh-hant

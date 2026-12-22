@@ -2,7 +2,7 @@
 # 生肖配對頁(TASK-47,2026-12-21 起草):全部 published: false,等使用者抽審 8 頁後整類發布。
 # 頁面上的事實(地支關係、組五行、五行互動)由 ZodiacPairPage 讀 zodiac-pairs.json 渲染,正文只放敘述;
 # animalA / animalB 須按地支順序(slug 由 schema 校驗)。
-title: "兔與狗的生肖配對:好朋友"
+title: "屬兔和屬狗合不合?生肖配對"
 description: "屬兔(卯)與屬狗(戌)構成六合,是 App 稱作好朋友的地支關係。本頁從兩個方向談這一對的相處傾向、五行互動,以及只看生肖會漏掉什麼。"
 slug: rabbit-and-dog
 lang: zh-hant

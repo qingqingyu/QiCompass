@@ -2,7 +2,7 @@
 # 生肖配對頁(TASK-47,2026-12-21 起草):全部 published: false,等使用者抽審 8 頁後整類發布。
 # 頁面上的事實(地支關係、組五行、五行互動)由 ZodiacPairPage 讀 zodiac-pairs.json 渲染,正文只放敘述;
 # animalA / animalB 須按地支順序(slug 由 schema 校驗)。
-title: "鼠與蛇的生肖配對:無特殊關係"
+title: "屬鼠和屬蛇合不合?生肖配對"
 description: "屬鼠(子)與屬蛇(巳)在古籍的表裡沒有特殊的地支關係——不合,也不沖。這代表什麼、兩個方向的相處傾向,以及只看生肖會漏掉什麼。"
 slug: rat-and-snake
 lang: zh-hant
