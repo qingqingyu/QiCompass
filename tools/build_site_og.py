@@ -14,13 +14,20 @@
 (本模块导出)收进字体硬性集合——本表改字不重跑字体构建 = 图上掉系统字体。
 改 OG 文案/字体后:重跑 build_site_fonts.py + build_site_og.py。
 
+繁体字形按片取(TASK-48,2026-12-21):繁体字体拆成 knowfate-tc-<n>.woff2 多片
+(同一 family,尾片带 unicode-range),zh-hant 图内联第 0 片 + 覆盖本图用字的尾片
+(片序号、码位、unicode-range 都读自 site/public/fonts/coverage.json,与站点 CSS 同一份)。
+第 0 片不带 unicode-range:它是 family 的主字体面,Chrome 对首面带 range 的 family 会
+改用下一个 family 的行高度量(66px 标题基线差 13px),而 OG 产物须与拆片前逐字节相同。
+不另存 OG 专用整包,也不把 680KB 全部内联。
+
 排版护栏(2026-11-28 review):渲染期对每张图跑 Chrome --dump-dom 探针,量
 .title 的行数(getClientRects)与 .sub 上沿到 .title 下沿的间距——标题折行或
 副题重叠(曾在 library-en/calculator-en 双图实测叠字)直接 FAIL,不靠人工抽检。
 
 过期判定(2026-11-28 review,取代 mtime):渲染时把三方内容哈希写进
-site/public/og/manifest.json(script 自身 / 四个字体 / 十张 PNG);--check 重算
-比对,并按漂移源分流提示(git 不保 mtime,新 clone 上 mtime 法必假失败;
+site/public/og/manifest.json(script 自身 / 字体目录下全部 woff2 / 十张 PNG);--check
+重算比对,并按漂移源分流提示(git 不保 mtime,新 clone 上 mtime 法必假失败;
 反向地,只重跑本脚本用旧字体渲染 tofu 图也曾被 mtime 法放过)。
 --check 另对 committed 字体 cmap 逐字验证 OG 文案(宽谓词,含全角形式),
 兜住「字体没重建就重渲染」的错误修法。
@@ -86,6 +93,9 @@ OG_PAGES: dict[str, dict] = {
     },
 }
 OG_LANGS = ("en", "zh-hant")
+# kicker(品牌词 ◆ 类型词,同站内 .kicker .dot 形制)的 zh-hant 文案:图上渲染与「本图用字」
+# 的码位集合都从这一处取
+OG_KICKER_ZH = ("觀命", "子平八字")
 
 SEAL = {"en": "观", "zh-hant": "觀"}
 
@@ -156,19 +166,33 @@ def render_html(type_: str, lang: str) -> str:
     )
     # kicker:品牌词 ◆(朱红菱形点)类型词,同站内 .kicker .dot 形制
     kicker_html = (
-        f'觀命<span class="dot"></span>子平八字' if zh else 'KNOWFATE<span class="dot"></span>CHINESE ASTROLOGY'
+        f'{OG_KICKER_ZH[0]}<span class="dot"></span>{OG_KICKER_ZH[1]}' if zh
+        else 'KNOWFATE<span class="dot"></span>CHINESE ASTROLOGY'
     )
     fonts = {
         "nr": font_b64(FONTS / "newsreader-400.woff2"),
         "nri": font_b64(FONTS / "newsreader-italic-300.woff2"),
-        "zh": font_b64(FONTS / ("knowfate-tc.woff2" if zh else "knowfate-sc.woff2")),
     }
+    if zh:
+        # 繁体按片取:本图全部用字(glyph / 印文 / 标题 / 副题 / kicker)落在哪些片就内联哪些片,
+        # 各带自己的 unicode-range(多条同 family 的 @font-face 靠 range 分工)
+        image_codepoints = {ord(ch) for ch in glyph + SEAL[lang] + copy["title"] + copy["sub"] + "".join(OG_KICKER_ZH)
+                            if is_cjk(ch)}
+        zh_faces = "\n  ".join(
+            f"@font-face {{ font-family:'QiSongti'; src:url(data:font/woff2;base64,{font_b64(FONTS / e['file'])})"
+            f" format('woff2');{'' if e['slice'] == 0 else ' unicode-range:' + e['unicodeRange'] + ';'} }}"
+            for e in tc_slices() if e["slice"] == 0 or set(e["codepoints"]) & image_codepoints)
+        if not zh_faces:
+            raise RuntimeError(f"OG {type_}-{lang}: coverage.json 的繁体片没有一片覆盖本图用字")
+    else:
+        zh_faces = (f"@font-face {{ font-family:'QiSongti'; "
+                    f"src:url(data:font/woff2;base64,{font_b64(FONTS / 'knowfate-sc.woff2')}) format('woff2'); }}")
     return f"""<!DOCTYPE html>
 <html lang="{'zh-Hant' if zh else 'en'}"><head><meta charset="utf-8">
 <style>
   @font-face {{ font-family:'Newsreader'; font-weight:400; src:url(data:font/woff2;base64,{fonts['nr']}) format('woff2'); }}
   @font-face {{ font-family:'Newsreader'; font-weight:300; font-style:italic; src:url(data:font/woff2;base64,{fonts['nri']}) format('woff2'); }}
-  @font-face {{ font-family:'QiSongti'; src:url(data:font/woff2;base64,{fonts['zh']}) format('woff2'); }}
+  {zh_faces}
   * {{ margin:0; padding:0; box-sizing:border-box; }}
   html, body {{ width:{W}px; height:{H}px; overflow:hidden; }}
   body {{ background:#E7E2D5; font-family:'Newsreader',serif; position:relative; }}
@@ -271,13 +295,37 @@ def render(type_: str, lang: str, out: Path) -> None:
         out.write_bytes(shot.read_bytes())
 
 
-FONT_FILES = ("knowfate-sc.woff2", "knowfate-tc.woff2",
-              "newsreader-400.woff2", "newsreader-italic-300.woff2")
 MANIFEST = OG_OUT / "manifest.json"
 
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def font_files() -> list[Path]:
+    """字体目录下的全部 woff2(含繁体各片),manifest 逐个记 sha256;多一片 / 少一片 /
+    任一片变了都算漂移。没有 woff2 = 字体没构建,显式报错。"""
+    files = sorted(FONTS.glob("*.woff2"))
+    if not files:
+        raise SystemExit(f"FAIL: {FONTS.relative_to(REPO)} 下没有 woff2——先跑 python3 tools/build_site_fonts.py")
+    return files
+
+
+def tc_slices() -> list[dict]:
+    """coverage.json 里的繁体片(按片序号升序;每项含 file / sha256 / codepoints,尾片另含
+    unicodeRange——第 0 片是主字体面,不带 range)。
+    渲染按片取字形;清单缺失或没有繁体片 = 字体没按 TASK-48 拆片构建,显式报错。"""
+    path = FONTS / "coverage.json"
+    try:
+        cov = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"FAIL: 读不到字体清单 {path.relative_to(REPO)}:{e}(先跑 python3 tools/build_site_fonts.py)")
+    fonts = cov.get("fonts") if isinstance(cov, dict) else None
+    entries = [e for e in (fonts if isinstance(fonts, list) else [])
+               if isinstance(e, dict) and isinstance(e.get("slice"), int)]
+    if not entries:
+        raise SystemExit(f"FAIL: {path.relative_to(REPO)} 里没有繁体片(slice 字段)——繁体字体须按 TASK-48 拆片构建")
+    return sorted(entries, key=lambda e: e["slice"])
 
 
 def og_copy_chars_for_cmap() -> dict[str, set[str]]:
@@ -310,9 +358,11 @@ def _check_staleness() -> None:
     if saved.get("script_sha") != _sha256(Path(__file__)):
         drift.append("OG 脚本/文案变了 → 先 python3 tools/build_site_fonts.py 再 python3 tools/build_site_og.py")
     saved_fonts = saved.get("fonts", {})
-    for f in FONT_FILES:
-        if saved_fonts.get(f) != _sha256(FONTS / f):
-            drift.append(f"字体 {f} 变了 → python3 tools/build_site_og.py 重渲染(若字集变化先 build_site_fonts.py)")
+    current_fonts = {f.name: _sha256(f) for f in font_files()}
+    for name in sorted(set(saved_fonts) | set(current_fonts)):
+        if saved_fonts.get(name) != current_fonts.get(name):
+            drift.append(f"字体 {name} 变了(新增 / 删除 / 内容不同)→ python3 tools/build_site_og.py 重渲染"
+                         "(若字集变化先 build_site_fonts.py)")
     saved_pngs = saved.get("pngs", {})
     for t in OG_PAGES:
         for l in OG_LANGS:
@@ -328,7 +378,9 @@ def _check_cmap_coverage() -> None:
     try:
         legs = og_copy_chars_for_cmap()
         sc_glyphs = _cmap_codepoints(FONTS / "knowfate-sc.woff2")
-        tc_glyphs = _cmap_codepoints(FONTS / "knowfate-tc.woff2")
+        tc_glyphs: set[int] = set()
+        for entry in tc_slices():  # 繁体 = 各片 cmap 并集
+            tc_glyphs |= _cmap_codepoints(FONTS / entry["file"])
     except ImportError:
         raise SystemExit("FAIL: --check 的 cmap 校验需要 fontTools(build_site_fonts.py 同源依赖,pip install fonttools)")
     miss_sc = sorted(hex(ord(c)) for c in legs["sc"] if ord(c) not in sc_glyphs)
@@ -369,7 +421,7 @@ def main() -> int:
     else:
         MANIFEST.write_text(json.dumps({
             "script_sha": _sha256(Path(__file__)),
-            "fonts": {f: _sha256(FONTS / f) for f in FONT_FILES},
+            "fonts": {f.name: _sha256(f) for f in font_files()},
             "pngs": {f"{t}-{l}.png": _sha256(OG_OUT / f"{t}-{l}.png")
                      for t in OG_PAGES for l in OG_LANGS},
         }, indent=2, sort_keys=True) + "\n", encoding="utf-8")

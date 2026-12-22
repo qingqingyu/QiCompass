@@ -333,6 +333,19 @@ class MappingTest(unittest.TestCase):
         self.assertIn("site-og-fonts", ids)
         self.assertIn("term-sync", ids)
 
+    def test_glyph_and_slice_paths_select_glyph_tests(self):
+        """缺字检查 / 分片模块 / 生成的 @font-face / 夹具本身改动 → 跑负向夹具与单元测试(TASK-48)。"""
+        for changed in ("tools/check_site_glyphs.py", "tools/tc_font_slices.py", "tools/build_site_fonts.py",
+                        "site/public/fonts/knowfate-tc-0.woff2", "site/src/styles/tc-font-faces.generated.css",
+                        "site/tests/test_glyphs_tc_slices.py", "site/tests/test_tc_font_slices.py"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-glyph-tests", ids, changed)
+        # 字体 / 生成的 @font-face / 分片模块本身改动 → 同时触发 --verify(清单与生成物同步)
+        for changed in ("tools/tc_font_slices.py", "site/public/fonts/knowfate-tc-0.woff2",
+                        "site/src/styles/tc-font-faces.generated.css"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("site-og-fonts", ids, changed)
+
     def test_interpret_package_triggers_context_assembly(self):
         ids = check_mod.select_check_ids(
             ["backend/app/api/interpret/routes.py", "backend/app/api/interpret/quota.py"],
@@ -473,6 +486,7 @@ class NotRunOnMissingEnvTest(unittest.TestCase):
             "run_site_launch": "site/node_modules",
             "run_site_node_tests": "site/node_modules",
             "run_site_seo_tests": "site/dist",
+            "run_site_glyph_tests": "site/dist",
         }
         for name, missing in expected.items():
             with self.subTest(check=name):
@@ -548,6 +562,40 @@ class NotRunOnMissingEnvTest(unittest.TestCase):
         self.assertEqual(r.status, check_mod.PASS)
         self.assertEqual(self.ran.call_count, 1)
         self.assertIn("site/tests/test_s06.py", self.ran.call_args.args[0])
+
+    def test_glyph_tests_run_when_dist_exists(self):
+        """dist 在:test_glyphs_*.py(按文件名排序)+ test_tc_font_slices.py 逐个以 python3 -I 跑;
+        任一非 PASS → 整项 FAIL 并点名脚本。"""
+        root = self._root(node_modules="installed", dist=True)
+        (root / "site" / "tests").mkdir()
+        (root / "site" / "tests" / "test_glyphs_z.py").write_text("", encoding="utf-8")
+        (root / "site" / "tests" / "test_glyphs_a.py").write_text("", encoding="utf-8")
+        (root / "site" / "tests" / "test_tc_font_slices.py").write_text("", encoding="utf-8")
+        r = self._under(root, check_mod.run_site_glyph_tests)
+        self.assertEqual(r.status, check_mod.PASS)
+        self.assertEqual([c.args[0] for c in self.ran.call_args_list],
+                         [[check_mod.sys.executable, "-I", "site/tests/test_glyphs_a.py"],
+                          [check_mod.sys.executable, "-I", "site/tests/test_glyphs_z.py"],
+                          [check_mod.sys.executable, "-I", "site/tests/test_tc_font_slices.py"]])
+        # 没有夹具文件 = 测试被删 / 改名,不能悄悄算通过
+        (root / "site" / "tests" / "test_tc_font_slices.py").unlink()
+        self.ran.reset_mock()
+        r = self._under(root, check_mod.run_site_glyph_tests)
+        self.assertEqual(r.status, check_mod.FAIL)
+        self.assertIn("test_tc_font_slices.py", r.detail)
+        self.ran.assert_not_called()
+
+    def test_glyph_tests_fail_names_the_script(self):
+        root = self._root(node_modules="installed", dist=True)
+        (root / "site" / "tests").mkdir()
+        (root / "site" / "tests" / "test_glyphs_a.py").write_text("", encoding="utf-8")
+        (root / "site" / "tests" / "test_tc_font_slices.py").write_text("", encoding="utf-8")
+        self.ran.side_effect = [check_mod.Result(check_mod.PASS, "ok"),
+                                check_mod.Result(check_mod.FAIL, "exit=1", output="1 failed")]
+        r = self._under(root, check_mod.run_site_glyph_tests)
+        self.assertEqual(r.status, check_mod.FAIL)
+        self.assertIn("test_tc_font_slices.py", r.detail)
+        self.assertIn("1 failed", r.output)
 
     def test_site_launch_runs_when_node_modules_exists(self):
         root = self._root(node_modules="installed", dist=False)

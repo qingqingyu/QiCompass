@@ -511,6 +511,30 @@ def run_site_seo_tests() -> Result:
     return run_cmd([sys.executable, "-I", "site/tests/test_s06.py"])
 
 
+def run_site_glyph_tests() -> Result:
+    # check_site_glyphs 规则 5–9 的负向夹具(site/tests/test_glyphs_*.py)+ 繁体分片工具的单元测试
+    # (test_tc_font_slices.py,TASK-48):多数用例读真实 dist 与字体产物,dist 不存在时那些脚本
+    # 打印 SKIP 以 0 退出——不能算通过
+    notrun = site_dist_or_notrun()
+    if notrun is not None:
+        return notrun
+    tests = sorted((ROOT / "site" / "tests").glob("test_glyphs_*.py"))
+    tests.append(ROOT / "site" / "tests" / "test_tc_font_slices.py")
+    missing = [t for t in tests if not t.is_file()]
+    if missing:
+        return Result(FAIL, "缺测试文件:" + ", ".join(str(t.relative_to(ROOT)) for t in missing))
+    failed: list[str] = []
+    output: list[str] = []
+    for t in tests:
+        r = run_cmd([sys.executable, "-I", str(t.relative_to(ROOT))], timeout=600)
+        if r.status != PASS:
+            failed.append(f"{t.relative_to(ROOT)}: {r.status} {r.detail}")
+            output.append(f"--- {t.relative_to(ROOT)} ---\n{r.output}")
+    if failed:
+        return Result(FAIL, "; ".join(failed), output="\n".join(output))
+    return Result(PASS, f"{len(tests)} 个测试脚本全绿({', '.join(t.name for t in tests)})")
+
+
 def run_site_og_fonts() -> Result:
     probe = subprocess.run([sys.executable, "-c", "import fontTools"], capture_output=True)
     if probe.returncode != 0:
@@ -775,8 +799,16 @@ CHECKS: tuple[Check, ...] = (
         # 也要跑它(此前只被 site-build 兜底,而 site-build 并不跑它;TASK-38 总 review)
         "site/tests/test_s06.py",
     ), source="官网 SEO"),
+    Check("site-glyph-tests", (
+        "tools/check_site_glyphs.py", "tools/tc_font_slices.py", "tools/build_site_fonts.py",
+        # 缺字检查规则 5–9 的负向夹具读真实 dist 与字体;分片 / 渲染面分析的单元测试(TASK-48)
+        "site/public/fonts/**", "site/src/styles/tc-font-faces.generated.css",
+        "site/tests/test_glyphs_*.py", "site/tests/test_tc_font_slices.py",
+    ), source="官网 SEO(缺字检查与繁体分片:负向夹具 + 单元测试)"),
     Check("site-og-fonts", ("tools/build_site_og.py", "tools/build_site_fonts.py",
                             "site/public/fonts/**", "site/public/og/**",
+                            # 生成的繁体 @font-face(--verify 校验它与清单同步);分片决策模块
+                            "site/src/styles/tc-font-faces.generated.css", "tools/tc_font_slices.py",
                             # 站点 TC 腿硬性集收录 term_translations.py 的**全部** CJK(含注释),
                             # 多一个字 --verify 即 FAIL(TASK-30.10 实测)
                             "backend/app/engine/term_translations.py"),
@@ -841,6 +873,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-compat-unique": lambda: run_site_compat_unique(),
         "site-programmatic-data": lambda: run_site_programmatic_data(),
         "site-seo-tests": lambda: run_site_seo_tests(),
+        "site-glyph-tests": lambda: run_site_glyph_tests(),
         "site-og-fonts": lambda: run_site_og_fonts(),
         "site-node-tests": lambda: run_site_node_tests(),
         "songti": lambda: run_songti(),
