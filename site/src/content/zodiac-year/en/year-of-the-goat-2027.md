@@ -1,13 +1,16 @@
 ---
-# 生肖年份页(TASK-46.3,2026-12-21 起草):published: false,等用户抽审(46.6)后整类发布。
+# 生肖年份页(TASK-46.3,2026-12-21 起草):2026-12-22 用户抽审通过后整类发布。
 # year / yearPillar / startsAt / endsAt 照 zodiac.json yearPages[] 填(引擎导出,不手填;checker 对照);
 # 关系表占位 <!-- zodiac-relations --> 由 ZodiacYearPage 渲染;不写犯太岁 / 化解,不写当年运势。
 title: "Year of the Goat 2027: Dates, Element & Each Animal"
 description: "The 2027 Goat year is Ding-Wei (丁未), Na Yin Heavenly River Water. It runs from Lichun, 4 Feb 2027 09:46 Beijing time, to Lichun 2028, not from Chinese New Year."
 slug: year-of-the-goat-2027
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "丁未天河水"
 year: 2027
 yearPillar: 丁未

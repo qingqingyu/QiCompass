@@ -1,12 +1,15 @@
 ---
-# 生肖頁(TASK-46.3,2026-12-21 起草):全部 published: false,等使用者抽審(46.6)後整類發布。
+# 生肖頁(TASK-46.3,2026-12-21 起草):2026-12-22 使用者抽審(屬狗 / 屬牛 / 屬鼠)通過後整類發布。
 # 頁面上的事實(地支 / 五行 / 藏干 / 月份 / 時辰 / 好朋友 / 需磨合 / 年份表)由 ZodiacPage 讀 zodiac.json 渲染,正文只放敘述;friends / clash 整字段省略(建構期從導出資料取);年份表的占位 <!-- zodiac-years --> 由頁面層替換。
 title: "屬狗:戌土生肖的性格傾向、年份與配對"
 description: "狗對應地支戌,屬陽土,裡面藏著火:忠誠念舊、眼裡有是非,與兔、虎、馬是好朋友,與龍需磨合。本頁列出屬狗的年份與立春換年的規則。"
 slug: dog
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "戌狗守夜"
 animal: Dog
 branch: 戌

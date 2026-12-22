@@ -1,13 +1,16 @@
 ---
-# 生肖配對總覽頁(TASK-47,2026-12-21 起草):published: false,等使用者抽審後與 78 個配對頁同批發布。
+# 生肖配對總覽頁(TASK-47,2026-12-21 起草):2026-12-22 使用者抽審通過後與 78 個配對頁同批發布。
 # 78 對入口表由 ZodiacCompatibilityOverviewPage 讀 zodiac-pairs.json 渲染,不寫在正文裡;slug 固定為
 # zodiac-compatibility(URL /{lang}/zodiac/compatibility 不帶 slug 段,由 contentRoute / content_route 特例出)。
 title: "十二生肖配對總覽:好朋友、需磨合與 78 組配對"
 description: "生肖配對看的是兩張命盤的年支:六合、三合、三會、六沖、相害與相刑。本頁列出全部 78 組配對,只談傾向,不打分數,並說明只看生肖會漏掉什麼。"
 slug: zodiac-compatibility
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "兩肖並看"
 inShort: "生肖配對比的是兩張命盤的年支:六合、三合是好朋友,六沖需磨合,相害、相刑需要多溝通。它描述傾向,不打分數。"
 faq:

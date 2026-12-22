@@ -158,10 +158,16 @@ for (const lang of ["en", "zh-hant"]) {
 
 test("libraryDescription:返回锁定句(en / zh-hant;文案经用户过目,改句须同步这里)", () => {
   if (!hasDist) return; // 可达集来自真实站点状态,与 dist 构建同源
-  assert.equal(libraryDescription("en"),
-    "Every term in a BaZi chart, explained plainly: the ten Day Masters, the Ten Gods and the 55 Day Master compatibility pairs, each with a one-line definition.");
-  assert.equal(libraryDescription("zh-hant"),
-    "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神,以及 55 組日主合盤配對——每頁開頭一句簡答,附出處,持續增補。");
+  // 锁定句按真实站点状态选:三个分区(TASK-42 用户过目)/ 四个分区(生肖分区 2026-12-22 发布,
+  // 用户 2026-12-22 过目:富版 187 / 简版 228 出带,退到下面的短名版)
+  const zodiacLive = SECTIONS.filter((s) => sectionIsLive(s, knownReachableRoutes())).some((s) => s.key === "zodiac");
+  const [en, hant] = zodiacLive
+    ? ["Every term in a BaZi chart, explained plainly: Day Masters, Ten Gods, Pairs and Zodiac, each with a one-line definition and a note on its classical source.",
+       "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神、55 組日主合盤配對,以及十二生肖——每頁開頭一句簡答,附出處,持續增補。"]
+    : ["Every term in a BaZi chart, explained plainly: the ten Day Masters, the Ten Gods and the 55 Day Master compatibility pairs, each with a one-line definition.",
+       "命盤裡的每一個字、每一個術語,用平實的話解釋:十日主、十神,以及 55 組日主合盤配對——每頁開頭一句簡答,附出處,持續增補。"];
+  assert.equal(libraryDescription("en"), en);
+  assert.equal(libraryDescription("zh-hant"), hant);
 });
 
 test("已上线分区口径一致:gen-llms 的输入(dist 可收录页)与 Library 页的输入(可达路由全集)对每个分区判定相同", () => {

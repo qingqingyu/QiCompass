@@ -1,13 +1,16 @@
 ---
-# 生肖总览页(TASK-46.3,2026-12-21 起草):published: false,等用户抽审(46.6)后与 12 生肖页、年份页同批发布。
+# 生肖总览页(TASK-46.3,2026-12-21 起草):2026-12-22 用户抽审通过后与 12 生肖页、年份页同批发布。
 # 三块占位由 ZodiacOverviewPage 渲染:<!-- zodiac-animals --> 12 个入口 / <!-- zodiac-lookup --> 查询工具位置(46.5 前是一句说明)/ <!-- zodiac-lichun --> 三年对照表;
 # 生肖配对总览 /zodiac/compatibility 是 TASK-47 的页,先按 title="future" 写。
 title: "Chinese Zodiac: Find Your Animal by Birth Date (Lichun)"
 description: "Your Chinese zodiac sign is the branch of your birth year. Find it by the Lichun rule, see where that differs from Chinese New Year, and what one branch omits."
 slug: zodiac
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "十二生肖"
 inShort: "The Chinese zodiac assigns one of twelve animals to each Earthly Branch. Your animal is the branch of your birth year, which changes at the Lichun solar term in early February, not at Chinese New Year. It is one of the eight characters of a BaZi chart."
 faq:

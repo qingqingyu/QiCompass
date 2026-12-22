@@ -1,13 +1,16 @@
 ---
-# 生肖年份頁(TASK-46.3,2026-12-21 起草):published: false,等使用者抽審(46.6)後整類發布。
+# 生肖年份頁(TASK-46.3,2026-12-21 起草):2026-12-22 使用者抽審通過後整類發布。
 # year / yearPillar / startsAt / endsAt 照 zodiac.json yearPages[] 填(引擎導出,不手填;checker 對照);
 # 關係表占位 <!-- zodiac-relations --> 由 ZodiacYearPage 渲染;不寫犯太歲 / 化解,不寫當年運勢。
 title: "2027 丁未羊年:起止時間、納音與各生肖"
 description: "2027 羊年的年柱是丁未,納音天河水;從 2027 年 2 月 4 日 09:46(北京時間)立春起,到 2028 年立春為止,不是從春節起算。本頁列出十二生肖與這一年的關係。"
 slug: year-of-the-goat-2027
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "丁未天河水"
 year: 2027
 yearPillar: 丁未

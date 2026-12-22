@@ -1,13 +1,16 @@
 ---
-# 生肖配对页(TASK-47,2026-12-21 起草):全部 published: false,等用户抽审 8 页后整类发布。
+# 生肖配对页(TASK-47,2026-12-21 起草):2026-12-22 用户抽审 8 对(16 页)通过后整类发布。
 # 页面上的事实(地支关系、组五行、五行生克)由 ZodiacPairPage 读 zodiac-pairs.json 渲染,正文只放叙述;
 # animalA / animalB 须按地支顺序(slug 由 schema 校验)。
 title: "Goat and Goat Compatibility in Chinese Zodiac"
 description: "Two Goats share the branch 未, one element and one polarity: instant understanding, and the same blind spot on both sides. How two Goats get along."
 slug: goat-and-goat
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 animalA: goat
 animalB: goat
 vtext: "未未同"

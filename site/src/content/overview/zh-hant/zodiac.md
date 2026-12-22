@@ -1,13 +1,16 @@
 ---
-# 生肖總覽頁(TASK-46.3,2026-12-21 起草):published: false,等使用者抽審(46.6)後與 12 生肖頁、年份頁同批發布。
+# 生肖總覽頁(TASK-46.3,2026-12-21 起草):2026-12-22 使用者抽審通過後與 12 生肖頁、年份頁同批發布。
 # 三塊占位由 ZodiacOverviewPage 渲染:<!-- zodiac-animals --> 12 個入口 / <!-- zodiac-lookup --> 查詢工具位置(46.5 前是一句說明)/ <!-- zodiac-lichun --> 三年對照表;
 # 生肖配對總覽 /zodiac/compatibility 是 TASK-47 的頁,先按 title="future" 寫。
 title: "十二生肖:按立春查你的生肖"
 description: "十二生肖就是出生當年的地支。本頁按立春換年的規則,從出生日期查出你的生肖,看它和春節算法哪裡不同,以及單看一個地支漏掉了什麼。"
 slug: zodiac
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "十二生肖"
 inShort: "十二生肖是給十二地支各配一種動物。你的生肖是出生那一年的地支,按 2 月初立春的節氣換年,不是按春節。它只是八字八個字裡的一個。"
 faq:

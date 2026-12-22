@@ -1,12 +1,15 @@
 ---
-# 生肖页(TASK-46.3,2026-12-21 起草):全部 published: false,等用户抽审(46.6)后整类发布。
+# 生肖页(TASK-46.3,2026-12-21 起草):2026-12-22 用户抽审(属狗 / 属牛 / 属鼠)通过后整类发布。
 # 页面上的事实(地支 / 五行 / 藏干 / 月份 / 时辰 / 好朋友 / 需磨合 / 年份表)由 ZodiacPage 读 zodiac.json 渲染,正文只放叙述;friends / clash 整字段省略(构建期从导出数据取);年份表的占位 <!-- zodiac-years --> 由页面层替换。
 title: "Chinese Zodiac Monkey: Personality, Years & Compatibility"
 description: "The Monkey is Shen, the yang Metal branch: quick and inventive, natural friends with Snake, Rat and Dragon. Its years and the Lichun year-boundary rule."
 slug: monkey
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "申猴摘月"
 animal: Monkey
 branch: 申

@@ -1,13 +1,16 @@
 ---
-# 生肖年份页(TASK-46.3,2026-12-21 起草):published: false,等用户抽审(46.6)后整类发布。
+# 生肖年份页(TASK-46.3,2026-12-21 起草):2026-12-22 用户抽审通过后整类发布。
 # year / yearPillar / startsAt / endsAt 照 zodiac.json yearPages[] 填(引擎导出,不手填;checker 对照);
 # 关系表占位 <!-- zodiac-relations --> 由 ZodiacYearPage 渲染;不写犯太岁 / 化解,不写当年运势。
 title: "Year of the Horse 2026: Dates, Element & Each Animal"
 description: "The 2026 Horse year is Bing-Wu (丙午), Na Yin Heavenly River Water. It runs from Lichun, 4 Feb 2026 04:02 Beijing time, to Lichun 2027, not from Chinese New Year."
 slug: year-of-the-horse-2026
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "丙午天河水"
 year: 2026
 yearPillar: 丙午

@@ -1,13 +1,16 @@
 ---
-# 生肖配对页(TASK-47,2026-12-21 起草):全部 published: false,等用户抽审 8 页后整类发布。
+# 生肖配对页(TASK-47,2026-12-21 起草):2026-12-22 用户抽审 8 对(16 页)通过后整类发布。
 # 页面上的事实(地支关系、组五行、五行生克)由 ZodiacPairPage 读 zodiac-pairs.json 渲染,正文只放叙述;
 # animalA / animalB 须按地支顺序(slug 由 schema 校验)。
 title: "Snake and Horse Compatibility in Chinese Zodiac"
 description: "Snake (巳) and Horse (午) share a season (Summer) — a seasonal meeting (三会), a gentle tie. Both directions, the elements, and what a full pair reading adds."
 slug: snake-and-horse
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 animalA: snake
 animalB: horse
 vtext: "巳午三会"

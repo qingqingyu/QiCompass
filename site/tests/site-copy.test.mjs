@@ -8,7 +8,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { SECTIONS } from "../src/lib/sections.mjs";
+import { SECTIONS, liveSections } from "../src/lib/sections.mjs";
+// 真实站点状态(可达路由全集,与 Library 页 / 首页生成文案同一份判定):生肖分区上线后锁定句换成 LOCKED_FOUR
+import { knownReachableRoutes } from "../src/data/reachability.mjs";
 import {
   TITLE_MAX, DESC_BAND, pickByLength, bandFor,
   pickLibraryTitle, libraryTitleHasSuffix, pickHomeDescription, libraryTitle, homeDescription,
@@ -34,10 +36,12 @@ const hasDist = existsSync(distDir);
 const LOCKED = {
   "en": {
     title: "The BaZi Library — Day Masters, Ten Gods, Pairs",
+    titleHasSuffix: true,
     home: "Deterministic BaZi charts with True Solar Time, plus a plain-English library of Day Masters, Ten Gods and Compatibility Pairs. No predictions, no labels.",
   },
   "zh-hant": {
     title: "八字知識庫——日主、十神、合盤配對",
+    titleHasSuffix: true,
     home: "確定性八字排盤(真太陽時修正、23:00 換日),附日主、十神與合盤配對的繁體中文知識庫;AI 只潤色不判斷,不作預測,不貼標籤。",
   },
 };
@@ -52,7 +56,7 @@ const LOCKED_NONE_HOME = {
   "zh-hant": "確定性八字排盤(真太陽時修正、23:00 換日、月柱以節氣換月),同樣的出生資料永遠排出同一張盤;AI 只潤色不判斷,不作預測,不貼標籤。",
 };
 
-// 四个分区都上线(生肖分区登记后,TASK-46.3 草拟,**待用户过目**,46.6 抽审时一并看):
+// 四个分区都上线(TASK-46.3 草拟,用户 2026-12-22 过目通过;生肖分区 2026-12-22 发布后即当前状态):
 //   en 标题退到「短名版裸标题」(短名版 + 后缀 66 放不进 60,规格 §6 超长去后缀,BaseHead 同口径);
 //   en 首页描述退到短名版(富版 169 / 尾长版 196 出带);zh-hant 两处都仍是富版
 const LOCKED_FOUR = {
@@ -227,16 +231,19 @@ for (const lang of ["en", "zh-hant"]) {
       assert.ok(m, `dist/${lang} 页面缺 ${re}`);
       return m[1];
     };
+    // 锁定句按真实站点状态选:生肖分区上线(2026-12-22 发布)后是 LOCKED_FOUR(用户 2026-12-22 过目:
+    // en 标题退到短名版裸标题、首页描述退到短名版;zh-hant 两处仍是富版),此前是 LOCKED
+    const zodiacLive = liveSections(knownReachableRoutes()).some((s) => s.key === "zodiac");
+    const exp = zodiacLive ? LOCKED_FOUR[lang] : LOCKED[lang];
     const library = readFileSync(new URL(`../dist/${lang}/library.html`, import.meta.url), "utf-8");
-    const full = withSuffix(lang, LOCKED[lang].title);
-    // 三个分区都带后缀(TASK-46.3 起四个分区才退裸标题;生肖分区未上线,产物不受影响)
-    assert.equal(attr(library, /<title>([^<]*)<\/title>/), full, "Library <title>(主词 + 品牌后缀)");
+    const full = exp.titleHasSuffix === false ? exp.title : withSuffix(lang, exp.title);
+    assert.equal(attr(library, /<title>([^<]*)<\/title>/), full, "Library <title>(主词 + 品牌后缀;裸标题时无后缀)");
     assert.equal(attr(library, /<meta property="og:title" content="([^"]*)"/), full, "Library og:title");
-    assert.equal(libraryTitle(lang, SUFFIX[lang]), LOCKED[lang].title, "生成函数在真实站点状态下的输出");
+    assert.equal(libraryTitle(lang, SUFFIX[lang]), exp.title, "生成函数在真实站点状态下的输出");
     assert.equal(libraryTitleHasSuffix(lang, THREE, SUFFIX[lang]), true, "三个分区:带后缀");
     const home = readFileSync(new URL(`../dist/${lang}.html`, import.meta.url), "utf-8");
-    assert.equal(attr(home, /<meta name="description" content="([^"]*)"/), LOCKED[lang].home, "首页 meta description");
-    assert.equal(attr(home, /<meta property="og:description" content="([^"]*)"/), LOCKED[lang].home, "首页 og:description");
-    assert.equal(homeDescription(lang), LOCKED[lang].home, "生成函数在真实站点状态下的输出");
+    assert.equal(attr(home, /<meta name="description" content="([^"]*)"/), exp.home, "首页 meta description");
+    assert.equal(attr(home, /<meta property="og:description" content="([^"]*)"/), exp.home, "首页 og:description");
+    assert.equal(homeDescription(lang), exp.home, "生成函数在真实站点状态下的输出");
   });
 }

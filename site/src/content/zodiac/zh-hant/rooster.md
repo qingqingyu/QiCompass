@@ -1,12 +1,15 @@
 ---
-# 生肖頁(TASK-46.3,2026-12-21 起草):全部 published: false,等使用者抽審(46.6)後整類發布。
+# 生肖頁(TASK-46.3,2026-12-21 起草):2026-12-22 使用者抽審(屬狗 / 屬牛 / 屬鼠)通過後整類發布。
 # 頁面上的事實(地支 / 五行 / 藏干 / 月份 / 時辰 / 好朋友 / 需磨合 / 年份表)由 ZodiacPage 讀 zodiac.json 渲染,正文只放敘述;friends / clash 整字段省略(建構期從導出資料取);年份表的占位 <!-- zodiac-years --> 由頁面層替換。
 title: "屬雞:酉金生肖的性格傾向、年份與配對"
 description: "雞對應地支酉,屬陰金:眼裡有活、做事利落,與龍、牛、蛇是好朋友,與兔需磨合。本頁列出屬雞的年份、立春換年的規則,以及單看生肖漏掉什麼。"
 slug: rooster
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "酉雞司晨"
 animal: Rooster
 branch: 酉

@@ -1,13 +1,16 @@
 ---
-# 生肖配对页(TASK-47,2026-12-21 起草):全部 published: false,等用户抽审 8 页后整类发布。
+# 生肖配对页(TASK-47,2026-12-21 起草):2026-12-22 用户抽审 8 对(16 页)通过后整类发布。
 # 页面上的事实(地支关系、组五行、五行生克)由 ZodiacPairPage 读 zodiac-pairs.json 渲染,正文只放叙述;
 # animalA / animalB 须按地支顺序(slug 由 schema 校验)。
 title: "Tiger and Tiger Compatibility in Chinese Zodiac"
 description: "Two Tigers share the branch 寅, one element and one polarity: instant understanding, and the same blind spot on both sides. How two Tigers get along."
 slug: tiger-and-tiger
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 animalA: tiger
 animalB: tiger
 vtext: "寅寅同"

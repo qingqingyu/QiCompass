@@ -1,13 +1,16 @@
 ---
-# 生肖配對頁(TASK-47,2026-12-21 起草):全部 published: false,等使用者抽審 8 頁後整類發布。
+# 生肖配對頁(TASK-47,2026-12-21 起草):2026-12-22 使用者抽審 8 對(16 頁)通過後整類發布。
 # 頁面上的事實(地支關係、組五行、五行互動)由 ZodiacPairPage 讀 zodiac-pairs.json 渲染,正文只放敘述;
 # animalA / animalB 須按地支順序(slug 由 schema 校驗)。
 title: "屬龍和屬羊合不合?生肖配對"
 description: "屬龍(辰)與屬羊(未)在古籍的表裡沒有特殊的地支關係——不合,也不沖。這代表什麼、兩個方向的相處傾向,以及只看生肖會漏掉什麼。"
 slug: dragon-and-goat
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 animalA: dragon
 animalB: goat
 inShort: "屬龍與屬羊在古籍的表裡沒有特殊的地支關係——不合,也不沖。屬龍是陽土,屬羊是陰土。本頁只談傾向,不下結論。"

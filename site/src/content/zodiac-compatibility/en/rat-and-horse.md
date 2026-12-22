@@ -1,13 +1,16 @@
 ---
-# 生肖配对页(TASK-47,2026-12-21 起草):全部 published: false,等用户抽审 8 页后整类发布。
+# 生肖配对页(TASK-47,2026-12-21 起草):2026-12-22 用户抽审 8 对(16 页)通过后整类发布。
 # 页面上的事实(地支关系、组五行、五行生克)由 ZodiacPairPage 读 zodiac-pairs.json 渲染,正文只放叙述;
 # animalA / animalB 须按地支顺序(slug 由 schema 校验)。
 title: "Rat and Horse Compatibility in Chinese Zodiac"
 description: "Rat (子) and Horse (午) sit opposite each other in the zodiac: a clash (六冲), what the app calls needs patience. Both directions and what a full reading adds."
 slug: rat-and-horse
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 animalA: rat
 animalB: horse
 vtext: "子午六冲"

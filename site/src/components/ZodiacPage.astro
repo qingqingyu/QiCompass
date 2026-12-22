@@ -14,7 +14,7 @@ import { STEM_ELEMENT } from "../lib/daymaster.mjs";
 import { sectionTocFromBody } from "../lib/headings.mjs";
 import { isReachable } from "../data/reachability.mjs";
 import { Z } from "../lib/zodiac-data.mjs";
-import { EL_CLASS, PLACEHOLDERS, injectBlock, renderYearsTable } from "../lib/zodiac.mjs";
+import { BRANCH_ORDER, EL_CLASS, injectBlock, PLACEHOLDERS, renderYearsTable } from "../lib/zodiac.mjs";
 import type { CollectionEntry } from "astro:content";
 
 interface Props {
@@ -71,8 +71,13 @@ const overviewHref = langPath(lang, "/zodiac");
 // 与 markdown 侧同口径(isReachable 单一事实源)
 const link = (rest: string, inner: string) =>
   isReachable(langPath(lang, rest)) ? `<a href="${langPath(lang, rest)}">${inner}</a>` : `<span class="not-launched">${inner}</span>`;
-const animalLink = (a: AnimalRef) =>
-  link(`/zodiac/${a.slug}`, lang === "en" ? `${a.en} · <span class="zh">${a.zh}</span>` : a.zhHant);
+// 好朋友 / 需磨合名单里的每个生肖链到它与本生肖的配对页(TASK-47.5 第 4 步):配对页只按地支
+// 顺序(子→亥)建页,反序网址只有 301,所以这里先按地支序排好再拼 slug;配对页未发布 /
+// 分区未开时由 link() 灰显(可达性单一事实源)
+const pairLink = (a: AnimalRef, b: AnimalRef) => {
+  const [first, second] = BRANCH_ORDER.indexOf(a.branch) <= BRANCH_ORDER.indexOf(b.branch) ? [a, b] : [b, a];
+  return link(`/zodiac/compatibility/${first.slug}-and-${second.slug}`, lang === "en" ? `${b.en} · <span class="zh">${b.zh}</span>` : b.zhHant);
+};
 const stemLink = (stem: string) => {
   const st = Z.stemTerm(stem);
   const el = STEM_ELEMENT[stem];
@@ -109,11 +114,11 @@ const facts = [
   },
   {
     dt: zh ? "好朋友" : "Natural friends",
-    html: animal.friends.map((b) => animalLink(Z.animalByBranch(b))).join(zh ? "、" : ", "),
+    html: animal.friends.map((b) => pairLink(animal, Z.animalByBranch(b))).join(zh ? "、" : ", "),
   },
   {
     dt: zh ? "需磨合" : "Needs patience",
-    html: animalLink(Z.animalByBranch(animal.clash)),
+    html: pairLink(animal, Z.animalByBranch(animal.clash)),
   },
 ];
 

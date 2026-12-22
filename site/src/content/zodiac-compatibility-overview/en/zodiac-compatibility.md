@@ -1,13 +1,16 @@
 ---
-# 生肖配对总览页(TASK-47,2026-12-21 起草):published: false,等用户抽审后与 78 个配对页同批发布。
+# 生肖配对总览页(TASK-47,2026-12-21 起草):2026-12-22 用户抽审通过后与 78 个配对页同批发布。
 # 78 对入口表由 ZodiacCompatibilityOverviewPage 读 zodiac-pairs.json 渲染,不写在正文里;slug 固定为
 # zodiac-compatibility(URL /{lang}/zodiac/compatibility 不带 slug 段,由 contentRoute / content_route 特例出)。
 title: "Chinese Zodiac Compatibility: All 78 Animal Pairs"
 description: "Zodiac compatibility compares the year branches of two charts: harmonies, clashes, harm and punishment. All 78 animal pairs — tendencies only, no scores."
 slug: zodiac-compatibility
 lang: en
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "两肖并看"
 inShort: "Zodiac compatibility compares the year branch of two charts: six and three harmonies read as natural friends, a clash needs patience, harm and punishment ask for more communication. It describes tendencies and gives no score."
 faq:

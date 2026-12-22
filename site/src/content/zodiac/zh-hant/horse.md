@@ -1,12 +1,15 @@
 ---
-# 生肖頁(TASK-46.3,2026-12-21 起草):全部 published: false,等使用者抽審(46.6)後整類發布。
+# 生肖頁(TASK-46.3,2026-12-21 起草):2026-12-22 使用者抽審(屬狗 / 屬牛 / 屬鼠)通過後整類發布。
 # 頁面上的事實(地支 / 五行 / 藏干 / 月份 / 時辰 / 好朋友 / 需磨合 / 年份表)由 ZodiacPage 讀 zodiac.json 渲染,正文只放敘述;friends / clash 整字段省略(建構期從導出資料取);年份表的占位 <!-- zodiac-years --> 由頁面層替換。
 title: "屬馬:午火生肖的性格傾向、年份與配對"
 description: "馬對應地支午,屬陽火:熱情坦蕩、嚮往自由,與羊、虎、狗是好朋友,與鼠需磨合。本頁列出屬馬的年份、立春換年的規則,以及單看生肖漏掉什麼。"
 slug: horse
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "午馬奔騰"
 animal: Horse
 branch: 午

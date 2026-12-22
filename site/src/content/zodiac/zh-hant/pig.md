@@ -1,12 +1,15 @@
 ---
-# 生肖頁(TASK-46.3,2026-12-21 起草):全部 published: false,等使用者抽審(46.6)後整類發布。
+# 生肖頁(TASK-46.3,2026-12-21 起草):2026-12-22 使用者抽審(屬狗 / 屬牛 / 屬鼠)通過後整類發布。
 # 頁面上的事實(地支 / 五行 / 藏干 / 月份 / 時辰 / 好朋友 / 需磨合 / 年份表)由 ZodiacPage 讀 zodiac.json 渲染,正文只放敘述;friends / clash 整字段省略(建構期從導出資料取);年份表的占位 <!-- zodiac-years --> 由頁面層替換。
 title: "屬豬:亥水生肖的性格傾向、年份與配對"
 description: "豬對應地支亥,屬陰水,裡面藏著木:心寬好相處、慷慨,與虎、兔、羊是好朋友,與蛇需磨合。本頁列出屬豬的年份與立春換年的規則。"
 slug: pig
 lang: zh-hant
-updated: "2026-12-21"
-published: false
+updated: "2026-12-22"
+published: true
+reviewedBy:
+  date: "2026-12-22"
+  reviewer: "qingqingyu"
 vtext: "亥豬滿圈"
 animal: Pig
 branch: 亥
