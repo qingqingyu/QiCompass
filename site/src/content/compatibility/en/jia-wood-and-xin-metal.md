@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Jia Wood and Xin Metal: Pruning and Timber"
+title: "Jia Wood and Xin Metal Compatibility: Pruning and Timber"
 description: "Jia Wood reads Xin Metal as Direct Officer; Xin Metal reads Jia Wood as Direct Wealth. Metal controls Wood: a great trunk and the fine blade that prunes it."
 slug: jia-wood-and-xin-metal
 lang: en

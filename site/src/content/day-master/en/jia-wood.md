@@ -1,7 +1,7 @@
 ---
 # 甲木日主页(S07 批次一已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Jia Wood Day Master (甲木)"
+title: "Jia Wood (Yang Wood) Day Master: Personality & Strengths"
 description: "Jia Wood (甲木) is BaZi's first day master: Yang Wood, a tall tree — upright, principled, slow to bend. What it describes, how season changes it, and its pairs."
 slug: jia-wood
 lang: en

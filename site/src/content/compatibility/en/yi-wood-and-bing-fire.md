@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Yi Wood and Bing Fire: A Day Master Pair"
+title: "Yi Wood and Bing Fire Compatibility in BaZi"
 description: "Yi Wood reads Bing Fire as Hurting Officer; Bing reads Yi Wood as Direct Resource. Wood feeds Fire — the giving runs one way, and the other person shines."
 slug: yi-wood-and-bing-fire
 lang: en

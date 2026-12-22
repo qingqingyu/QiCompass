@@ -179,7 +179,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 ## 当前阶段(2026-12)
 
 - 前后端功能全量:三模块(深度 / 合盘 / 每日)+ 今日页问事窗 + 匿名购买 / 恢复 + Sign in with Apple / Google 账号 + 云同步 + 三语(zh / zh-hant / en)。基线:backend pytest 1875 用例、iOS QiCompassTests 1056 用例(2026-12-15 TASK-34~37 合并批后)。
-- 官网 knowfate.app 一期内容站(S01–S08,astro + SEO / OG / 字体全链检查)**已于 2026-12-18 上线**(Cloudflare Pages 本机直传,发版见 `docs/官网-上线操作手册.md`);二期排盘器 S09(公开端点 `POST /api/public/chart`,TASK-45.1)/ S10(排盘器页 + 日主查询,TASK-45.2–45.5)2026-12-21 已落地,**发版顺序是先后端(`backend/deploy.sh`,含该端点)再官网**——顺序反了排盘器只会显示错误态(见上线手册);S11 配对页 / 合盘总览页已随 TASK-37 上线,S12 未开工。
+- 官网 knowfate.app 一期内容站(S01–S08,astro + SEO / OG / 字体全链检查)**已于 2026-12-18 上线**(Cloudflare Pages 本机直传,发版见 `docs/官网-上线操作手册.md`);二期排盘器 S09(公开端点 `POST /api/public/chart`,TASK-45.1)/ S10(排盘器页 + 日主查询,TASK-45.2–45.5)2026-12-21 已落地,**发版顺序是先后端(`backend/deploy.sh`,含该端点)再官网**——顺序反了排盘器只会显示错误态(见上线手册);S11 合盘配对页 / 合盘总览页已随 TASK-37 上线;**生肖分区(TASK-46 / 47:12 生肖页 + 总览 + 2026 / 2027 年份页 + 78 对生肖配对 + 配对总览,188 页,按立春换年)2026-12-22 合入 main,与排盘器同一批部署**(`launch.json` zodiac 已开,构建 360 页 / sitemap 6 shard;生肖查询小工具 46.5 待做);S12 未开工。
 - 外评复核批(TASK-13 ~ TASK-29)已全部收口,记录在 `docs/tasks/README-2026-11-27.md`。
 - 后端已于 2026-12-17 部署到生产(`https://api.knowfate.app`,发版见 `docs/后端部署设计决策.md` §5)。
 - 官网首页「今日」条 2026-12-20 起由浏览器按访客当天从内联的 400 天窗口取数(`site/src/lib/today-window.mjs`,测试 `site/tests/today-window.test.mjs`),不再依赖每日重建;窗口离到期不足 30 天时构建失败(手册发版流程 ② 重导)。

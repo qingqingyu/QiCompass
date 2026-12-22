@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丁火與辛金:只看日主的一對"
+title: "丁火與辛金合盤配對:偏財與七殺"
 description: "丁火看辛金是偏財,辛金看丁火是七殺;像一盞燈與一件珠寶——被照亮的,和可能重鑄它的熱。這一對只看日主的樣子,完整的命盤還要看什麼。"
 slug: ding-fire-and-xin-metal
 lang: zh-hant

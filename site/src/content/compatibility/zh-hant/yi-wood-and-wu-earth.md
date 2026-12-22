@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "乙木與戊土:山稜上的草"
+title: "乙木與戊土合盤配對:正財與正官"
 description: "乙木看戊土是正財,戊土看乙木是正官;五行木剋土,兩干無合也無沖。這一對讀起來是穩還是磨,兩張完整命盤怎麼決定,本頁說明。"
 slug: yi-wood-and-wu-earth
 lang: zh-hant

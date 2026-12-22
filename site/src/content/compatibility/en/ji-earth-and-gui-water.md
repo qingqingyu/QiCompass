@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Ji Earth and Gui Water: A Day Master Pair"
+title: "Ji Earth and Gui Water Compatibility in BaZi"
 description: "Ji Earth reads Gui Water as Indirect Wealth; Gui Water reads Ji Earth as Seven Killings. Earth controls Water, no combination, no clash. Rain on a field."
 slug: ji-earth-and-gui-water
 lang: en

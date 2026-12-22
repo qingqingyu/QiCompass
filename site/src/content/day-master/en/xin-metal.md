@@ -1,7 +1,7 @@
 ---
 # S07 批次二(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Xin Metal Day Master (辛金)"
+title: "Xin Metal (Yin Metal) Day Master: Personality & Strengths"
 description: "Xin Metal (辛金) is Yin Metal, pictured as a jewel — refined, exacting, valued for quality and finish rather than size. How its season and Ten-God pairs are read."
 slug: xin-metal
 lang: en

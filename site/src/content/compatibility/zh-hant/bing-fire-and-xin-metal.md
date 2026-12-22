@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丙火與辛金:只看日主的一對"
+title: "丙火與辛金合盤配對:正財與正官"
 description: "丙火看辛金是正財,辛金看丙火是正官;兩干又屬五合。陽光照在珠玉上,一條兩頭拉的繩子。這一對在日主這一層怎麼讀,本頁分清楚,也指出它漏了什麼。"
 slug: bing-fire-and-xin-metal
 lang: zh-hant

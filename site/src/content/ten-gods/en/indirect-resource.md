@@ -1,7 +1,7 @@
 ---
 # S07 批次三(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Indirect Resource (偏印) in Your BaZi Chart"
+title: "Indirect Resource (偏印) in BaZi: Meaning & How to Find It"
 description: "Indirect Resource (偏印) is the stem that feeds your Day Master sideways — unconventional learning, solitude, niche depth. How to find and read yours in a chart."
 slug: indirect-resource
 lang: en

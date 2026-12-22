@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Wu Earth and Ren Water: Levee and River"
+title: "Wu Earth and Ren Water Compatibility: Levee and River"
 description: "Wu Earth sees Ren Water as Indirect Wealth; Ren Water sees Wu Earth as Seven Killings. Earth controls Water, with no combination or clash. What the charts add."
 slug: wu-earth-and-ren-water
 lang: en

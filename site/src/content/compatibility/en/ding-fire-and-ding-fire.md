@@ -1,7 +1,7 @@
 ---
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 自配对页:同一个日主的两个人。
-title: "Two Ding Fires: Lamps on the Same Desk"
+title: "Ding Fire and Ding Fire Compatibility in BaZi"
 description: "Two Ding Fire Day Masters read each other as Companion — same stem, same quiet flame. What two lamps share, where they overlap, and what only full charts show."
 slug: ding-fire-and-ding-fire
 lang: en

@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "甲木與壬水:只看日主的一對"
+title: "甲木與壬水合盤配對:偏印與食神"
 description: "壬水看甲木是食神,甲木看壬水是偏印;五行上水生木,兩干無合也無沖。河與岸上那棵樹這一對怎麼互看,完整命盤又改變什麼,本頁說明。"
 slug: jia-wood-and-ren-water
 lang: zh-hant

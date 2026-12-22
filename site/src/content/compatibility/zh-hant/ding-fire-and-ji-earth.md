@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丁火與己土:只看日主的一對"
+title: "丁火與己土合盤配對:食神與偏印"
 description: "丁火把己土當成食神——不費力就流出來的產出;己土把丁火當成偏印——從旁邊來的支持。火生土,無合也無沖。爐火與園土,本頁說明。"
 slug: ding-fire-and-ji-earth
 lang: zh-hant

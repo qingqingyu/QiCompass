@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Ji Earth and Xin Metal: Garden Soil and a Jewel"
+title: "Ji Earth and Xin Metal Compatibility in BaZi"
 description: "Ji Earth reads Xin Metal as Eating God; Xin Metal reads Ji Earth as Indirect Resource. Earth generates Metal: fine soil and the jewel it keeps."
 slug: ji-earth-and-xin-metal
 lang: en

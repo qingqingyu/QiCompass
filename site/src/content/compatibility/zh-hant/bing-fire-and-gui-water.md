@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丙火與癸水:只看日主的一對"
+title: "丙火與癸水合盤配對:正官與正財"
 description: "丙火看癸水是正官,癸水看丙火是正財;像太陽與細雨——一道合理的界線,和被它降溫的熱。這一對只看日主是什麼樣子,又漏掉了什麼。"
 slug: bing-fire-and-gui-water
 lang: zh-hant

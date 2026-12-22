@@ -73,8 +73,9 @@ OG_PAGES: dict[str, dict] = {
     },
     "library": {
         "glyph": "書",
-        "en": {"title": "KnowFate Library", "sub": "Day masters, ten gods, five elements"},
-        "zh-hant": {"title": "觀命知識庫", "sub": "日主 · 十神 · 五行"},
+        # 副题不列举分区(TASK-44.6,2026-12-22 用户过目):列举版会随分区上线过期
+        "en": {"title": "KnowFate Library", "sub": "Plain-English BaZi references"},
+        "zh-hant": {"title": "觀命知識庫", "sub": "白話八字參考"},
     },
     "day-master": {
         "glyph": "甲",

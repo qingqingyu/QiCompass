@@ -1,7 +1,7 @@
 ---
 # S07 批次一(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Yi Wood Day Master (乙木)"
+title: "Yi Wood (Yin Wood) Day Master: Personality & Strengths"
 description: "Yi Wood (乙木) is the Yin form of Wood, a climbing vine — flexible, social, skilled at growing around obstacles. How its season, roots and Ten-God pairs are read."
 slug: yi-wood
 lang: en

@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "己土與辛金:田土裡的一枚珠玉"
+title: "己土與辛金合盤配對:食神與偏印"
 description: "己土看辛金是食神,辛金看己土是偏印;五行上土生金。細土捧出一件小而亮的東西——兩個方向的滋味,以及完整合盤看什麼,本頁說明。"
 slug: ji-earth-and-xin-metal
 lang: zh-hant

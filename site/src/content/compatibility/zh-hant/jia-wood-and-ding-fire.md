@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "甲木與丁火:只看日主的一對"
+title: "甲木與丁火合盤配對:傷官與正印"
 description: "甲木看丁火是傷官,丁火看甲木是正印;木生火,兩干無合也無沖。一個給出、一個接收,這一對的兩個方向怎麼讀,又漏掉了哪些東西,本頁說明。"
 slug: jia-wood-and-ding-fire
 lang: zh-hant

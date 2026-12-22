@@ -1,7 +1,7 @@
 ---
 # S07 批次四(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Direct Resource (正印) in Your BaZi Chart"
+title: "Direct Resource (正印) in BaZi: Meaning & How to Find It"
 description: "Direct Resource (正印) is the stem that feeds your Day Master — formal learning, credentials, open care. Classical texts read it as nurture by the front door."
 slug: direct-resource
 lang: en

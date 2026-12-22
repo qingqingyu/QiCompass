@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "乙木與丁火:只看日主的一對"
+title: "乙木與丁火合盤配對:食神與偏印"
 description: "乙木看丁火是食神,丁火看乙木是偏印;像藤蔓與一盞燈——平順的產出,料想不到的燃料。這一對只看日主的樣子,以及完整命盤還要補什麼。"
 slug: yi-wood-and-ding-fire
 lang: zh-hant
