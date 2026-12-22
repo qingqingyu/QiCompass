@@ -187,15 +187,16 @@ def test_compatibility_v4_chapter_title_standalone_rule():
     assert "Grounding" in en_paid
 
 
-def test_compatibility_versions_bumped_v7():
+def test_compatibility_versions_bumped_v8():
     """v3→4(2026-09-27):名字化 + 干支接地 + 纯中文 + 标题行;v4→5
     (2026-10-08):COMPATIBILITY_RULE_VERSION 1→2 联动补课;v5→6(2026-11-09):
     COMPATIBILITY_RULE_VERSION 2→3 联动(xiji v2 旺衰公式改变喜忌 → 合盘
     five_elements/流年同步标签输入变化;模板内容不变,纯缓存失效);v6→7(2026-12-21):
-    去 AI 味——删身份包装与同构指令,加「写作方式」节,三语同步改写
-    (docs/去AI味-合盘与问事-plan.md S4/S5)。"""
-    assert PROMPT_VERSIONS["compatibility_free"] == 7
-    assert PROMPT_VERSIONS["compatibility_paid"] == 7
+    去 AI 味——删身份包装与同构指令,加「写作方式」节,三语同步改写;v7→8(2026-12-22):
+    第二轮——用户盲评落选(命理味重 / 句长 / 编场景),改「五行为主、十神点到、
+    一句一件事、动作写模式不编场景」(docs/去AI味-合盘与问事-plan.md S7 二轮)。"""
+    assert PROMPT_VERSIONS["compatibility_free"] == 8
+    assert PROMPT_VERSIONS["compatibility_paid"] == 8
 
 
 def test_compatibility_local_guardrails_two_high_risk_chapters():

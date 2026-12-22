@@ -23,7 +23,9 @@ plan:docs/去AI味-合盘与问事-plan.md S2(尺子 = evalkit/checks/style.py,S
 5. **run 目录** runs/style/<UTC时间戳>_<模块=版本串>/(已被 .gitignore 的 runs/* 覆盖),
    内含 meta.json / outputs.jsonl / metrics.json / report.md / prompts/。
 6. --compare:两次 run 的模板版本相同时打印醒目警告(基线没在改模板前跑);用例 hash
-   不同 / 模型不同也各有一条警告(前者的逐条对比不成立,后者的变化混着换模型的效果)。
+   不同 / 模型不同也各有一条警告(前者的逐条对比不成立,后者的变化混着换模型的效果);
+   任一侧有合盘输出章数 ≠ 模板要求(免费 2 / 付费 4)的条目,按 A / B 分别点名警告
+   (2026-12-22 之前的 run 没有 meta.chapter_anomalies,退回从 metrics.json 的 per_item 现算)。
 7. --blind:同一用例的两份输出随机排成甲 / 乙,blind_ab.md 只有正文;答案与随机种子在
    blind_ab_key.json。两个文件写在 runs/style/blind-<时间戳>/(目录名不带版本信息)。
    两次 run 是同一目录、或用例 hash 不同时显式拒绝(配出来的不是「同一用例的两版」)。
@@ -45,7 +47,8 @@ import sys
 import time
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, Sequence
@@ -116,6 +119,10 @@ _WORSE_RELATIVE = 0.05
 _HIGHER_IS_BETTER: frozenset[str] = frozenset({"S-CV"})
 # report.md 每项指标列出的命中片段条数(plan S2 第 5 条)
 _TOP_HITS = 5
+# 合盘各模块应有的章数(模板写作要求:免费 2 章 / 付费 4 章)。标题行违约(缺章 / 多章 / 没写成
+# 「第X章」标题行)或输出被截断时,切章与章级指标(S-PUNCH)都会失真——report.md、--compare、
+# CLI 汇总都醒目警告,不静默;只是提示,不改退出码(2026-12-22 用户要求)
+EXPECTED_CHAPTERS: dict[str, int] = {"compatibility_free": 2, "compatibility_paid": 4}
 # 对比表 A / B 两列的最小显示宽度;值更宽时按全表最宽的值 + 2 列撑开(_compare_value_width)
 _COMPARE_VALUE_MIN_WIDTH = 20
 _BLIND_SIDES = ("甲", "乙")
@@ -161,11 +168,21 @@ def prepare_prompt(case: SampleCase) -> PreparedPrompt:
     if case.module == "daily_ask":
         if case.chart is None or case.question is None:
             raise ValueError(f"问事用例字段不全:{case}")
+        texts = ASK_INTERPRETATION.get(case.chart)
+        if texts is None:
+            # 往 ASK_CHARTS 加了盘却没给固定「今日解读」:点名缺哪一段,不丢一个裸 KeyError
+            raise ValueError(
+                f"问事盘 CASES[{case.chart}] 没有固定「今日解读」"
+                f"(ASK_INTERPRETATION 只给了盘 {sorted(ASK_INTERPRETATION)}):{case}")
+        if case.language not in texts:
+            raise ValueError(
+                f"问事盘 CASES[{case.chart}] 的固定「今日解读」没有 {case.language} 版"
+                f"(只给了 {sorted(texts)}):{case}")
         daily_ctx = daily_context(
             result=compute_chart(birth_request(case.chart)), target_date=ASK_TARGET_DATE)
         prompt = build_daily_ask_prompt(
             daily_ctx=daily_ctx, question=case.question,
-            daily_interpretation=ASK_INTERPRETATION[case.language],
+            daily_interpretation=texts[case.language],
             # 单轮、无上文:注入文本取端点同一个函数的空历史产物(不手抄「（无）」)
             conversation=_build_conversation([]), repeat=False, language=case.language)
         return PreparedPrompt(case=case, prompt=prompt)
@@ -451,6 +468,9 @@ async def run_sample(*, languages: Sequence[str] = ("zh",), dry_run: bool = Fals
         "by_module_language": {key: group.to_dict() for key, group in aggregated.items()},
     })
     errors = [r for r in rows if not r.ok]
+    anomalies = chapter_anomalies(
+        (r.case.case_id, r.case.module, r.case.language, r.report.chapter_count)
+        for r in rows if r.report is not None)
     meta = {
         "run_id": run_dir.name, "kind": "style-sample",
         "created_at": started_at.isoformat(), "finished_at": finished_at.isoformat(),
@@ -458,6 +478,8 @@ async def run_sample(*, languages: Sequence[str] = ("zh",), dry_run: bool = Fals
         "models": {m: {"provider": clients[m].provider, "model": clients[m].model,
                        "temperature": temperatures[m]} for m in STYLE_MODULES},
         "fixtures_hash": FIXTURES_HASH, "concurrency": concurrency,
+        # 章数与模板要求不符的合盘行(--compare 读它出警告;空 = 全部正常)
+        "chapter_anomalies": [asdict(a) for a in anomalies],
         "counts": {
             "total": len(rows), "ok": len(rows) - len(errors), "error": len(errors),
             "cache_hits": sum(1 for r in rows if r.cached),
@@ -472,6 +494,7 @@ async def run_sample(*, languages: Sequence[str] = ("zh",), dry_run: bool = Fals
         "languages": list(langs), "prompt_versions": versions,
         "models": meta["models"], **meta["counts"],
         "aggregated": aggregated, "report_path": report_path, "errors": errors,
+        "chapter_anomalies": anomalies,
     }
 
 
@@ -680,12 +703,118 @@ def _models_line(models: dict[str, Any]) -> str:
         for m, info in models.items())
 
 
+@dataclass(frozen=True)
+class ChapterAnomaly:
+    """一条合盘输出解析出的章数与模板要求不符。"""
+
+    case_id: str
+    module: str
+    language: str
+    chapter_count: int
+    expected: int
+
+    def describe(self) -> str:
+        return (f"`{self.case_id}`({self.language}):{_MODULE_LABEL.get(self.module, self.module)}"
+                f"解析出 {self.chapter_count} 章,应为 {self.expected} 章")
+
+
+def chapter_anomalies(
+        items: Iterable[tuple[str, str, str, int]]) -> tuple[ChapterAnomaly, ...]:
+    """(case_id, module, language, chapter_count) → 章数不符的合盘行。
+
+    问事没有章(不在 EXPECTED_CHAPTERS 里),一律跳过。"""
+    out: list[ChapterAnomaly] = []
+    for case_id, module, language, count in items:
+        expected = EXPECTED_CHAPTERS.get(module)
+        if expected is not None and count != expected:
+            out.append(ChapterAnomaly(case_id, module, language, count, expected))
+    return tuple(out)
+
+
+def _expected_chapters_note() -> str:
+    """警告块里「合盘免费应 2 章 / 合盘付费应 4 章」一句——从 EXPECTED_CHAPTERS 生成,不另手抄。"""
+    return " / ".join(f"{_MODULE_LABEL.get(m, m)}应 {n} 章" for m, n in EXPECTED_CHAPTERS.items())
+
+
+def chapter_warning_lines(label: str, anomalies: Sequence[ChapterAnomaly]) -> list[str]:
+    """醒目警告块(label 写明是哪一侧的 run,如 "A(基线)";空 = 不写);没有异常 → 空列表。
+
+    排版同时照顾终端与 report.md 的 Markdown 渲染:说明行不缩进(CommonMark 把紧跟段落的缩进行
+    当惰性续行,整块会塌成一段、逐条不成列表),条目前空一行并从 1 起编号(数字列表与 report.md
+    紧随的「- run:」元数据列表不会并成一个)。"""
+    if not anomalies:
+        return []
+    where = f"{label}:" if label else ""
+    return [
+        f"⚠️  {where}有 {len(anomalies)} 条合盘输出章数不符({_expected_chapters_note()})"
+        "——标题行违约或输出被截断,",
+        "这些条的切章与章级指标(S-PUNCH)不可信,先看 outputs.jsonl 原文:",
+        "",
+        *(f"{i}. {a.describe()}" for i, a in enumerate(anomalies, start=1)),
+    ]
+
+
+def _chapter_count(value: Any, where: str) -> int:
+    """章数只认 JSON 整数:2.0 / "2" / true 一律显式报错(手改过的文件不静默按别的章数算)。"""
+    if type(value) is not int:
+        raise RuntimeError(f"{where}:章数不是整数:{value!r}")
+    return value
+
+
+def _anomalies_from_meta(meta: dict[str, Any]) -> tuple[ChapterAnomaly, ...]:
+    """meta.json 的 chapter_anomalies(本脚本写的 dict 列表)→ ChapterAnomaly;没有该字段 → 空。
+    条目形状不对(不是 dict / 键不齐 / 章数不是整数)显式报错。"""
+    raw = meta.get("chapter_anomalies", [])
+    if not isinstance(raw, list):
+        raise RuntimeError(f"meta.json 的 chapter_anomalies 不是列表:{raw!r}")
+    out: list[ChapterAnomaly] = []
+    for item in raw:
+        try:
+            fields = dict(case_id=item["case_id"], module=item["module"], language=item["language"],
+                          chapter_count=item["chapter_count"], expected=item["expected"])
+        except (KeyError, TypeError) as e:
+            raise RuntimeError(f"meta.json 的 chapter_anomalies 条目形状不对:{item!r}({e})") from e
+        for key in ("chapter_count", "expected"):
+            fields[key] = _chapter_count(fields[key], f"meta.json 的 chapter_anomalies 条目 {item!r} 的 {key}")
+        out.append(ChapterAnomaly(**fields))
+    return tuple(out)
+
+
+def _anomalies_of_run(run: LoadedRun) -> tuple[ChapterAnomaly, ...]:
+    """一个 run 的章数异常:meta.json 有 chapter_anomalies 就用它;2026-12-22 之前的老 run 没有这个
+    字段,退回从 metrics.json 的 per_item 现算(章数不符的警告不该因为 run 跑得早就没有)。
+    条目形状不对显式报错,不静默当 0 章。
+
+    预期章数的口径两条路径不同:meta 路径回放 run 当时写下的 `expected`(模板章数以后改了,
+    老 run 仍按它自己那版模板判);回退路径只有当前的 EXPECTED_CHAPTERS 可用。"""
+    if "chapter_anomalies" in run.meta:
+        return _anomalies_from_meta(run.meta)
+    items = _run_value(run, "metrics.json", run.metrics, "per_item", expect=list)
+    parsed: list[tuple[str, str, str, int]] = []
+    for item in items:
+        try:
+            case_id, module, language = item["case_id"], item["module"], item["language"]
+            count = item["report"]["chapter_count"]
+        except (KeyError, TypeError) as e:
+            raise RuntimeError(
+                f"run 的 metrics.json per_item 条目形状不对(run={run.run_id}):{item!r}({e})") from e
+        parsed.append((case_id, module, language, _chapter_count(
+            count, f"metrics.json per_item[{case_id!r}].report.chapter_count")))
+    return chapter_anomalies(parsed)
+
+
 def write_report(run_dir: Path, meta: dict[str, Any], rows: Sequence[SampleRow],
                  aggregated: dict[str, GroupSummary]) -> Path:
-    """人能读的 report.md:汇总表 + 每项指标命中最多的 5 条片段 + 失败条目。"""
+    """人能读的 report.md:(章数警告)+ 汇总表 + 每项指标命中最多的 5 条片段 + 失败条目。
+
+    章数警告紧跟标题、排在汇总表之前(有异常才写;内容与 meta.chapter_anomalies 同一份)。"""
     counts = meta["counts"]
-    lines = [
-        "# 去 AI 味风格采样报告", "",
+    lines = ["# 去 AI 味风格采样报告"]
+    warning = chapter_warning_lines("", _anomalies_from_meta(meta))
+    if warning:
+        lines += ["", *warning]
+    lines += [
+        "",
         f"- run:`{meta['run_id']}`",
         f"- 语言:{', '.join(meta['languages'])}",
         "- 模板版本:" + ", ".join(
@@ -838,6 +967,9 @@ class CompareResult:
     groups: dict[str, list[MetricDelta]]     # "module|language" → 逐指标
     only_in_a: tuple[str, ...]               # 只在 A 里有的组
     only_in_b: tuple[str, ...]
+    # 章数与模板要求不符的合盘行(--compare 醒目警告:这些条的章级指标不可比)
+    chapter_anomalies_a: tuple[ChapterAnomaly, ...] = ()
+    chapter_anomalies_b: tuple[ChapterAnomaly, ...] = ()
 
 
 class RunIdentity(NamedTuple):
@@ -868,10 +1000,11 @@ def _group_metrics(groups: dict[str, Any], key: str, run: LoadedRun) -> dict[str
 
 
 def compare_runs(run_a: str, run_b: str, runs_dir: Path | None = None) -> CompareResult:
-    """两次 run 按 模块 × 语言 × 指标 并排;模板版本相同 / 用例不同 / 模型不同都点名警告。"""
+    """两次 run 按 模块 × 语言 × 指标 并排;模板版本相同 / 用例不同 / 模型不同 / 章数不符都点名警告。"""
     a = load_run(run_a, runs_dir)
     b = load_run(run_b, runs_dir)
     id_a, id_b = _run_identity(a), _run_identity(b)
+    anom_a, anom_b = _anomalies_of_run(a), _anomalies_of_run(b)
     same = tuple(m for m in STYLE_MODULES
                  if id_a.versions.get(m) is not None and id_a.versions.get(m) == id_b.versions.get(m))
     groups_a = _run_value(a, "metrics.json", a.metrics, "by_module_language", expect=dict)
@@ -895,7 +1028,8 @@ def compare_runs(run_a: str, run_b: str, runs_dir: Path | None = None) -> Compar
         fixtures_match=id_a.fixtures == id_b.fixtures, models_match=id_a.models == id_b.models,
         groups=groups,
         only_in_a=tuple(k for k in seen if k not in groups_b),
-        only_in_b=tuple(k for k in seen if k not in groups_a))
+        only_in_b=tuple(k for k in seen if k not in groups_a),
+        chapter_anomalies_a=anom_a, chapter_anomalies_b=anom_b)
 
 
 def _display_width(text: str) -> int:
@@ -943,6 +1077,10 @@ def format_compare(result: CompareResult) -> str:
                   "    同一份,逐条与汇总对比都不成立(看 meta.fixtures_hash 找改了什么)。"]
     if not result.models_match:
         lines += ["", "⚠️  两次 run 的模型 / 温度不同——变化里混着换模型的效果,不能只算在模板头上。"]
+    for label, anomalies in (("A(基线)", result.chapter_anomalies_a),
+                             ("B(改后)", result.chapter_anomalies_b)):
+        if anomalies:      # 没有异常的那一侧不留空行
+            lines += [""] + chapter_warning_lines(label, anomalies)
     if result.only_in_a or result.only_in_b:
         lines += ["", f"只在 A 里有的组:{', '.join(map(group_label, result.only_in_a)) or '无'};"
                   f"只在 B 里有的组:{', '.join(map(group_label, result.only_in_b)) or '无'}"]
@@ -1066,6 +1204,9 @@ def _print_summary(summary: dict[str, Any]) -> int:
     print(f"条目: {summary['total']}(成功 {summary['ok']} / 失败 {summary['error']};"
           f"缓存命中 {summary['cache_hits']};API 调用 {summary['api_calls']})")
     print(f"报告: {summary['report_path']}")
+    # 章数警告排在汇总表之前(与 report.md / --compare 同一口径:表很宽,放表后等于埋掉)
+    for line in chapter_warning_lines("", summary["chapter_anomalies"]):
+        print(line)
     print("-" * 64)
     print(summary_table(summary["aggregated"]))
     for row in summary["errors"]:

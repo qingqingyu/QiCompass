@@ -68,16 +68,48 @@ ASK_QUESTIONS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# 「今日解读」固定文本。**目的:隔离问事本身的文风**——线上这里回传的是当日 AI 解读
-# (随模型 / 模板 / 盘变化),不固定的话问事回答会跟着它的措辞走,量出来的就不是
-# daily_ask 模板的效果。三语各一段平实文本,不含建议句 / 金句。
-ASK_INTERPRETATION: dict[str, str] = {
-    "zh": "比肩当值。工作上适合独立推进，少与人攀比；关系里守住自己的界限，不争对错；"
-          "精力偏稳，午前最顺。",
-    "zh-hant": "比肩當值。工作上適合獨立推進，少與人攀比；關係裡守住自己的界限，不爭對錯；"
-               "精力偏穩，午前最順。",
-    "en": "Friend star leads today. Work goes best when you push ahead on your own; "
-          "keep your own boundaries in relationships; energy is steady and best before noon.",
+# 「今日解读」固定文本,**按盘给**(键 = ASK_CHARTS 的盘下标,值 = 三语)。目的:隔离问事本身的
+# 文风——线上这里回传的是当日 AI 解读(随模型 / 模板 / 盘变化),不固定的话问事回答会跟着它的
+# 措辞走,量出来的就不是 daily_ask 模板的效果。只写盘面倾向的陈述句:不含建议句 / 金句,**祈使句
+# 也不行**(「一件件做完」这种是在给模型示范「建议句」),也不带对仗(S-PAR 对问事同样计,
+# 「精力偏稳，午前最顺」这种 4+4 就是它的判据)。tests/test_evalkit_style_sample.py 里
+# test_ask_interpretation_is_plain_descriptive_text 逐句扫尺子的 S-ADV 词表(比 S-ADV 指标本身严
+# ——指标只看段末句)并用问事口径量 S-PAR / S-PUNCH,锁住三段都 0 命中;**不带建议标记的祈使句
+# 机器认不出**(变异验证过),改文案时人读一遍。
+#
+# 每段开头的十神**必须**等于 daily_context 对 ASK_TARGET_DATE 算出的 day_relation(同盘的
+# prompt 里就有「流日对日主关系:{day_relation}」这一行,prompt 还规定解读里的盘面判断不得推翻):
+# 2026-12-21 三盘实测是 正财 / 正财 / 七杀。此前这里写死「比肩当值」,与 prompt 里的流日关系
+# 自相矛盾,模型两头都引用(「正财……只是比肩当值」)——test_ask_interpretation_matches_day_relation
+# 锁定,换日期 / 换盘 / 改文案任一处都会红;那时按新算出的 day_relation 重写这几段,别改测试。
+ASK_INTERPRETATION: dict[int, dict[str, str]] = {
+    2: {
+        "zh": "正财当值。工作上以务实的事务为主；关系上界限分明，对错看得淡；"
+              "精力偏稳，上午比下午顺。",
+        "zh-hant": "正財當值。工作上以務實的事務為主；關係上界限分明，對錯看得淡；"
+                   "精力偏穩，上午比下午順。",
+        "en": "Direct Wealth leads today. Work centers on practical matters; "
+              "boundaries stay clear in relationships, and who is right matters less; "
+              "energy is steady and best before noon.",
+    },
+    9: {
+        "zh": "正财当值。工作上以务实的事务为主；关系上界限分明，对错看得淡；"
+              "精力偏稳，上午比下午顺。",
+        "zh-hant": "正財當值。工作上以務實的事務為主；關係上界限分明，對錯看得淡；"
+                   "精力偏穩，上午比下午順。",
+        "en": "Direct Wealth leads today. Work centers on practical matters; "
+              "boundaries stay clear in relationships, and who is right matters less; "
+              "energy is steady and best before noon.",
+    },
+    11: {
+        "zh": "七杀当值。工作上事情多、压力偏重，节奏比平时紧；关系上界限分明，对错看得淡；"
+              "精力偏稳，上午比下午顺。",
+        "zh-hant": "七殺當值。工作上事情多、壓力偏重，節奏比平時緊；關係上界限分明，對錯看得淡；"
+                   "精力偏穩，上午比下午順。",
+        "en": "Seven Killings leads today. Work brings more tasks and heavier pressure than usual; "
+              "boundaries stay clear in relationships, and who is right matters less; "
+              "energy is steady and best before noon.",
+    },
 }
 
 
@@ -109,7 +141,7 @@ _SPEC: dict[str, Any] = {
     "ask_charts": list(ASK_CHARTS),
     "ask_target_date": ASK_TARGET_DATE.isoformat(),
     "ask_questions": {k: list(v) for k, v in ASK_QUESTIONS.items()},
-    "ask_interpretation": ASK_INTERPRETATION,
+    "ask_interpretation": {str(chart): texts for chart, texts in ASK_INTERPRETATION.items()},
     "birth_timezone": BIRTH_TIMEZONE,
 }
 
