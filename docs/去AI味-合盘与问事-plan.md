@@ -296,10 +296,13 @@ python -m evalkit.style_sample --languages zh
 | S4–S6 | 完成，同一 commit | 三语 `compatibility_{free,paid}_v6→v7`、`daily_ask_v3→v4`；`PROMPT_VERSIONS` / CHANGELOG / 6 个合盘快照 / 版本钉值与锚点测试 / `bazi-app-design-doc.md` §AI Voice / `CLAUDE.md` / `tools/check.py` 人工提醒；S4、S5 各过一轮双 review，S6 收口另过双 review 多轮收敛 |
 | S7 | 待做 | 用户跑新一轮 `--languages zh`，再 `--compare <基线> <新>` / `--blind <基线> <新>`。实操（2026-12-22 补）：本 worktree 的 `backend/` 既没有 `.env` 也没有 `.venv`——先 `set -a; source <主仓>/backend/.env; set +a`，命令用 `python3 ../tools/backend_python.py -- -m evalkit.style_sample …`（自动借主仓 venv 并 `arch -arm64`；直接 `python -m …` 行不行取决于 PATH 上的 python 是不是那个 venv）；基线 run 除主仓那份外**已拷一份到本 worktree 的 `backend/evalkit/runs/style/` 同名目录**（gitignore，不进 git），所以在 worktree 的 `backend/` 下两个参数都写目录名即可；参数也接受路径（基线没拷时写主仓那边的路径，`--compare` / `--blind` 不调 AI）。有条目失败（退出码 1）就原样重跑同一条命令——成功的条目走 `runs/style/.cache` 不再花钱，拿全 24 条的新目录去比（`--compare` 不检查两边成功条数是否相等）。`--compare` 表只有 10 项指标、不含篇幅，D7 的字数预算要在盲评时顺带看长短（见下方补记） |
 
-执行偏差（相对本文，均在「措辞执行者可微调」之内；每条都有单测或 docstring 记录）：
+执行偏差（相对本文；除用户拍板的条目外，均在「措辞执行者可微调」之内；每条都有单测 / 快照锁或 docstring 记录）：
 
 - 合盘开头句：「你在为{name_a}解读…」→「请基于以下两人命盘，从 {context_label} 角度，为{name_a}解读两张命盘放在一起时的相处方式。」——name_a=「你」时原句渲染成「你在为你解读」。
 - 付费第三章「谁拍板」→「谁做决定」——「拍板」是同一节写作方式点名禁用的俗语例词。
+- zh-hant 写作方式里两处大陆口语改成台湾说法（用户 2026-12-22 拍板；v7 尚未发布故不另 bump）：
+  「……比……管用」→「……比……有效」、「不為了顯得接地氣」→「不為了顯得親切」；俗语例词「掂量」「倔勁」「拍板」
+  仍按 §S5「逐句转繁」保留。
 - S1 判据相对 §S1 指标表放宽三处（S-ADV 补「留+数量词」「省力 / 管用」；S-LEAD 补「五行+旺弱」「天干生克天干」与十神；S-SYM 首分句容 3 字话题前缀），否则 §S1 自带的截图断言过不了；详见 `style.py` 模块 docstring。
 - S2：en 采样 A 方称呼用 `you`（镜像 iOS `hepan.names.self`）；并发默认 4；timeout / network / rate_limit 退避重试；问事「今日解读」用三语固定文本。
 - 合盘快照重生成脚本进仓库：`python3 tools/regen_prompt_snapshots.py`（与 `test_context_assembler.py` 的 `_pin_now` 共用同一份钉法——fixture `_pinned_now` 抽成普通函数 `_pin_now(mp)`；`test_prompt_snapshot_regen.py` 锁「脚本产出 = 仓库快照」逐字节，只改脚本也会在 `tools/check.py` 里选中 backend-tests）。每日快照不在脚本范围。
@@ -308,7 +311,7 @@ python -m evalkit.style_sample --languages zh
 
 总 review 补记（2026-12-22，Three Check + code-review-expert 交替审 5 轮收敛——第 5 轮双方 0 问题；切片各自的 review 看不到的跨切片问题记在这里）：
 
-- **代码 / 模板改动（文档同步见末条）**：① en 合盘模板的术语释义示例原为 `"Ding Fire, strong — quick to speak, quick to react"`，同时违反同一节的两条规则（at most one em dash / no "quick to X, quick to Y" pairings），模型照抄会被 S-DASH、S-PAR 量到——改为 `"Ding Fire, strong, meaning eager to speak and quick to react"`（en 快照已重生成，diff 只有这一行）；② 尺子补 en S-ADV：此前只认句首 Try / Consider / Make sure / Don't / Give … space，量不到 en 模板点名的 you should / give it a day before / works better than（`style_words.tsv` en adv 加两条 + 单测）；③ zh-hant 写作方式按 §S5「逐句转繁」保留了大陆口语「管用」「接地氣」（只是指令文字，不面向用户；输出仍受「全文用繁體中文（台灣慣用語）書寫」约束）——S5 review 提过，按计划未改，要让指令也用台湾用语是下一轮 bump 时的事。
+- **代码 / 模板改动（文档同步见末条）**：① en 合盘模板的术语释义示例原为 `"Ding Fire, strong — quick to speak, quick to react"`，同时违反同一节的两条规则（at most one em dash / no "quick to X, quick to Y" pairings），模型照抄会被 S-DASH、S-PAR 量到——改为 `"Ding Fire, strong, meaning eager to speak and quick to react"`（en 快照已重生成，diff 只有这一行）；② 尺子补 en S-ADV：此前只认句首 Try / Consider / Make sure / Don't / Give … space，量不到 en 模板点名的 you should / give it a day before / works better than（`style_words.tsv` en adv 加两条 + 单测）；③ zh-hant 写作方式按 §S5「逐句转繁」保留了大陆口语「管用」「接地氣」（只是指令文字，不面向用户；输出仍受「全文用繁體中文書寫，不得夾雜簡體字與英文單詞」约束）——S5 review 提过，按计划未改，要让指令也用台湾用语是下一轮 bump 时的事。**同日更新**：用户拍板不等下一轮 bump，在尚未发布的 v7 内直接改成台湾说法（见上方「执行偏差」），本条「按计划未改」自此作废。另更正：这里原引的约束行写作「全文用繁體中文（台灣慣用語）書寫」，多了「（台灣慣用語）」——合盘模板没有这条用语要求，「台灣慣用語」只在问事 / 每日 / M0–M7 / translate 模板里。
 - **S-ADV 会把 D3 允许的那一句也算进去（读 S7 时最要紧的一条）**：D3 允许合盘「整章至多一句提醒，只能放在章末」，而 S-ADV 量的正是段落末句——那句提醒只要用了 别 / 不要 / 建议 这类词就会命中。基线里免费 16 次命中有 5 次落在章末，付费 11 次 0 次在章末；新模板下 12 个免费章 / 24 个付费章若每章都用这一句，光这一项就是 12 / 24 次——付费 S-ADV 很可能**上升**，这是合规不是变差。计数口径不改（plan §S1，基线才可比），改的是可读性：落在各章最后一段的命中片段尾部带「 [章末]」，报告出处带「·章末」；**只数不带标记的**再和基线比。短的章末提醒同时会被 S-PUNCH 计一次，同理。
 - **问事 S-PUNCH 也量不准「金句」**：S-PUNCH 的判据是「最后一句 ≤14 字且不含盘面事实」，分不清金句和短的做法句。基线的 2 次命中（2/12）本身就是做法句——「点到即止，等他接了话再往下走。」「守好界限再签，这约才立得稳。」——不是金句；新模板把「做法」放在 answer 最后一句，短的做法句照样会计入。所以 §S7「问事 S-PUNCH 明显下降」在 12 条样本上既可能是 2→0，也可能是 2→4，两个方向都说明不了金句有没有去掉，以盲评为准。
 - **改前改后只差模板文字**：2026-12-22 用新模板组装 24 条 zh prompt，命盘 / 定性评估 / 流年同步表（2027–2029）/ 问事问题 / 固定今日解读的数据块与基线 `prompts/` 里的逐字节相同；`evalkit/cases.py` 自 2026-11-09 未改。两个前提要在 S7 里保持：别在跑之前改 `cases.py`（`FIXTURES_HASH` 只含下标与用例规格，不含盘本身，改了 compare / blind 都不会报），别跨年到 2027 再跑（流年同步表按 now 取年，会换一批年份）。
