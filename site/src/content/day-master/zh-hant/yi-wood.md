@@ -64,10 +64,10 @@ faq:
 
 | 季節 | 月支 | 變化 |
 | ---- | ---- | ---- |
-| 春 | [寅](/zh-hant/zodiac/yin "future") [卯](/zh-hant/zodiac/mao "future") [辰](/zh-hant/zodiac/chen "future") | 木當令:生長快而旺。常需要金來修剪、火來開花。 |
-| 夏 | [巳](/zh-hant/zodiac/si "future") [午](/zh-hant/zodiac/wu "future") [未](/zh-hant/zodiac/wei "future") | 炎熱使藤蔓乾渴。水成為關鍵支持——調候。 |
-| 秋 | [申](/zh-hant/zodiac/shen "future") [酉](/zh-hant/zodiac/you "future") [戌](/zh-hant/zodiac/xu "future") | 金旺剋木,細藤比樹幹更早感到剪裁。水與木的支持通常最要緊。 |
-| 冬 | [亥](/zh-hant/zodiac/hai "future") [子](/zh-hant/zodiac/zi "future") [丑](/zh-hant/zodiac/chou "future") | 寒冷使生長近乎停頓。取暖之火通常是第一需要。 |
+| 春 | [寅](/zh-hant/zodiac/tiger "future") [卯](/zh-hant/zodiac/rabbit "future") [辰](/zh-hant/zodiac/dragon "future") | 木當令:生長快而旺。常需要金來修剪、火來開花。 |
+| 夏 | [巳](/zh-hant/zodiac/snake "future") [午](/zh-hant/zodiac/horse "future") [未](/zh-hant/zodiac/goat "future") | 炎熱使藤蔓乾渴。水成為關鍵支持——調候。 |
+| 秋 | [申](/zh-hant/zodiac/monkey "future") [酉](/zh-hant/zodiac/rooster "future") [戌](/zh-hant/zodiac/dog "future") | 金旺剋木,細藤比樹幹更早感到剪裁。水與木的支持通常最要緊。 |
+| 冬 | [亥](/zh-hant/zodiac/pig "future") [子](/zh-hant/zodiac/rat "future") [丑](/zh-hant/zodiac/ox "future") | 寒冷使生長近乎停頓。取暖之火通常是第一需要。 |
 
 ## 肆|身強與身弱的乙木
 

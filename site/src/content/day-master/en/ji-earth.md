@@ -1,7 +1,7 @@
 ---
 # S07 批次二(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Ji Earth Day Master (己土)"
+title: "Ji Earth (Yin Earth) Day Master: Personality & Strengths"
 description: "Ji Earth (己土) is the Yin form of Earth, pictured as garden soil — practical, nurturing, the medium things grow in. How its season, roots and pairs are read."
 slug: ji-earth
 lang: en
@@ -64,12 +64,12 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood presses on Earth — everything wants to grow at once. The busiest, most demanded-of season. |
-| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire feeds Earth — the strongest support. Soil in full sun, generous and thick. |
-| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Earth drains into Metal — nutrients go to the harvest. Productive, but tiring. |
-| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Frozen ground. Fire for warmth is usually the first need. |
+| Spring | [寅](/en/zodiac/tiger "future") [卯](/en/zodiac/rabbit "future") [辰](/en/zodiac/dragon "future") | Wood presses on Earth — everything wants to grow at once. The busiest, most demanded-of season. |
+| Summer | [巳](/en/zodiac/snake "future") [午](/en/zodiac/horse "future") [未](/en/zodiac/goat "future") | Fire feeds Earth — the strongest support. Soil in full sun, generous and thick. |
+| Autumn | [申](/en/zodiac/monkey "future") [酉](/en/zodiac/rooster "future") [戌](/en/zodiac/dog "future") | Earth drains into Metal — nutrients go to the harvest. Productive, but tiring. |
+| Winter | [亥](/en/zodiac/pig "future") [子](/en/zodiac/rat "future") [丑](/en/zodiac/ox "future") | Frozen ground. Fire for warmth is usually the first need. |
 
-Earth also has four "own" months of its own — the last month of each season ([辰](/en/zodiac/chen "future") [未](/en/zodiac/wei "future") [戌](/en/zodiac/xu "future") [丑](/en/zodiac/chou "future")) — when it is at its fullest.
+Earth also has four "own" months of its own — the last month of each season ([辰](/en/zodiac/dragon "future") [未](/en/zodiac/goat "future") [戌](/en/zodiac/dog "future") [丑](/en/zodiac/ox "future")) — when it is at its fullest.
 
 ## 肆|Strong vs. weak Ji Earth
 

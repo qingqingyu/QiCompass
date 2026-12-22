@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "庚金與壬水:河床上的刀"
+title: "庚金與壬水合盤配對:食神與偏印"
 description: "庚金看壬水是食神,壬水看庚金是偏印;五行上金生水。一方覺得終於流了出去,一方覺得腳下有了硬底,本頁說明這一對與完整合盤。"
 slug: geng-metal-and-ren-water
 lang: zh-hant

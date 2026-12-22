@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "乙木與癸水:夜露與花"
+title: "乙木與癸水合盤配對:偏印與食神"
 description: "乙木看癸水是偏印,癸水看乙木是食神;水生木,兩干無合也無沖。這一對的滋養讀起來是順是過,兩張完整命盤補上什麼,本頁說明。"
 slug: yi-wood-and-gui-water
 lang: zh-hant

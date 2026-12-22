@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丁火與癸水:雨中的燈"
+title: "丁火與癸水合盤配對:七殺與偏財"
 description: "丁火看癸水是七殺,癸水看丁火是偏財;水剋火,兩干又相沖——那是節奏不同。兩個方向各自的滋味,以及命盤其餘部分補上的天氣,本頁說明。"
 slug: ding-fire-and-gui-water
 lang: zh-hant

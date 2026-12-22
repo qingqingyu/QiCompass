@@ -1,7 +1,7 @@
 ---
 # 甲木日主页(S07 批次一已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Jia Wood Day Master (甲木)"
+title: "Jia Wood (Yang Wood) Day Master: Personality & Strengths"
 description: "Jia Wood (甲木) is BaZi's first day master: Yang Wood, a tall tree — upright, principled, slow to bend. What it describes, how season changes it, and its pairs."
 slug: jia-wood
 lang: en
@@ -64,10 +64,10 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Wood in season: strong and self-directed. Often looks for Metal to shape it and Fire to express it. |
-| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Heat drains the tree. Water becomes the key support — climate balance (调候). |
-| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Metal season presses on Wood. Water and Wood support tend to matter most. |
-| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Cold, wet roots. Fire for warmth is usually the first need. |
+| Spring | [寅](/en/zodiac/tiger "future") [卯](/en/zodiac/rabbit "future") [辰](/en/zodiac/dragon "future") | Wood in season: strong and self-directed. Often looks for Metal to shape it and Fire to express it. |
+| Summer | [巳](/en/zodiac/snake "future") [午](/en/zodiac/horse "future") [未](/en/zodiac/goat "future") | Heat drains the tree. Water becomes the key support — climate balance (调候). |
+| Autumn | [申](/en/zodiac/monkey "future") [酉](/en/zodiac/rooster "future") [戌](/en/zodiac/dog "future") | Metal season presses on Wood. Water and Wood support tend to matter most. |
+| Winter | [亥](/en/zodiac/pig "future") [子](/en/zodiac/rat "future") [丑](/en/zodiac/ox "future") | Cold, wet roots. Fire for warmth is usually the first need. |
 
 ## 肆|Strong vs. weak Jia Wood
 

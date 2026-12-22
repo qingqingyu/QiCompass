@@ -1,0 +1,52 @@
+---
+// 生肖页(en/zh-hant:/{lang}/zodiac/{animal})与生肖年份页(/{lang}/zodiac/year-of-the-animal-year)
+// 共用的动态路由(TASK-46.3):两个内容集合(zodiac / zodiac-year)的条目在这里合并出路径,按条目
+// 来自哪个集合分发给对应页面组件;同一语言内两集合的 slug 撞车 → 抛错(网址只能属于一页)。
+// 草稿门:published:false 不进 dist;SITE_PREVIEW_DRAFTS=1 仅用于本地预览构建(构建后须重跑
+// 默认 build 再过 check_site_content.py)。
+// 不用 [...slug]:TASK-47 的 /zodiac/compatibility 与 /zodiac/compatibility/{a}-and-{b} 要靠
+// 静态目录 zodiac/compatibility.astro + zodiac/compatibility/[slug].astro 承接——Astro 静态段
+// 优先于动态段,本路由只认单段 slug;内容集合里出现 "compatibility" 这种保留段直接抛错,
+// 不让一条内容悄悄占住将来的静态路径。
+import { getCollection, type CollectionEntry } from "astro:content";
+import ZodiacPage from "../../../components/ZodiacPage.astro";
+import ZodiacYearPage from "../../../components/ZodiacYearPage.astro";
+
+export async function getStaticPaths() {
+  // Astro 把 getStaticPaths 单独提升执行,frontmatter 里的顶层常量在这里不可见——保留段只能写在函数内
+  const RESERVED_SLUGS = ["compatibility"];
+  const preview = process.env.SITE_PREVIEW_DRAFTS === "1";
+  const gate = (e: { data: { published: boolean } }) => preview || e.data.published;
+  const animals = (await getCollection("zodiac")).filter(gate);
+  const years = (await getCollection("zodiac-year")).filter(gate);
+  const seen = new Map<string, string>();
+  for (const e of [...animals, ...years]) {
+    if (RESERVED_SLUGS.includes(e.data.slug)) {
+      throw new Error(
+        `zodiac 路由:${e.collection}/${e.data.lang}/${e.data.slug}.md 的 slug「${e.data.slug}」是保留段`
+        + `(TASK-47 的 /zodiac/compatibility 静态目录),内容集合不得占用`);
+    }
+    const key = `${e.data.lang}/${e.data.slug}`;
+    const prev = seen.get(key);
+    if (prev) throw new Error(`zodiac 路由:${prev} 与 ${e.collection}/${key} 同语言同 slug,网址只能属于一页`);
+    seen.set(key, e.collection);
+  }
+  return [
+    ...animals.map((entry) => ({ params: { lang: entry.data.lang, slug: entry.data.slug }, props: { entry, kind: "zodiac" as const } })),
+    ...years.map((entry) => ({ params: { lang: entry.data.lang, slug: entry.data.slug }, props: { entry, kind: "zodiac-year" as const } })),
+  ];
+}
+type Zoo = CollectionEntry<"zodiac"> | CollectionEntry<"zodiac-year">;
+const { entry, kind } = Astro.props as { entry: Zoo; kind: "zodiac" | "zodiac-year" };
+if (kind !== "zodiac" && kind !== "zodiac-year") {
+  throw new Error(`zodiac 路由:未知 kind ${String(kind)}(getStaticPaths 只产出 zodiac / zodiac-year)`);
+}
+---
+
+{
+  kind === "zodiac" ? (
+    <ZodiacPage entry={entry as CollectionEntry<"zodiac">} />
+  ) : (
+    <ZodiacYearPage entry={entry as CollectionEntry<"zodiac-year">} />
+  )
+}

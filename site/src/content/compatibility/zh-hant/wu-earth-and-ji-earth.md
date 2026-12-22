@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "戊土與己土:只看日主的一對"
+title: "戊土與己土合盤配對:劫財與劫財"
 description: "戊土與己土同屬土而陰陽相反,互看對方都是劫財。山與山腳下的田,同一種五行、不同的分量,這一對怎麼互看、哪裡會較勁,本頁說明。"
 slug: wu-earth-and-ji-earth
 lang: zh-hant

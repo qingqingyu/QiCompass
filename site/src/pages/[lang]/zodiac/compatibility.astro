@@ -1,0 +1,18 @@
+---
+// 生肖配对总览(/{lang}/zodiac/compatibility,TASK-47)。走 dynamic [lang] 拿 getStaticPaths 的
+// 草稿门(published:false 不进 dist,同 ten-gods.astro);路由由 zodiac-compatibility-overview
+// 集合驱动(一页两腿,slug 固定,URL 无 slug 段——reachability.mjs / check_site_content.py 各有特例)。
+import { getCollection } from "astro:content";
+import ZodiacCompatibilityOverviewPage from "../../../components/ZodiacCompatibilityOverviewPage.astro";
+
+export async function getStaticPaths() {
+  const all = await getCollection("zodiac-compatibility-overview");
+  const preview = process.env.SITE_PREVIEW_DRAFTS === "1";
+  return all
+    .filter((e) => e.data.slug === "zodiac-compatibility" && (preview || e.data.published))
+    .map((entry) => ({ params: { lang: entry.data.lang }, props: { entry } }));
+}
+const { entry } = Astro.props;
+---
+
+<ZodiacCompatibilityOverviewPage {entry} />

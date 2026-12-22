@@ -1,7 +1,7 @@
 ---
 # S07 批次四(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Companion (比肩) in Your BaZi Chart"
+title: "Companion (比肩) in BaZi: Meaning & How to Find It"
 description: "Companion (比肩) is the stem that mirrors your Day Master — self-reliance, peers, equal partnership. Classical texts read it as standing on your own ground."
 slug: companion
 lang: en

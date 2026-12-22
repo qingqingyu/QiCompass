@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "己土與癸水:只看日主的一對"
+title: "己土與癸水合盤配對:偏財與七殺"
 description: "己土看癸水是偏財,癸水看己土是七殺;土剋水,無合也無沖。一場雨落在田裡,從兩邊看是兩回事。這一對的日主關係怎麼讀,本頁說明。"
 slug: ji-earth-and-gui-water
 lang: zh-hant

@@ -64,12 +64,12 @@ faq:
 
 | 季節 | 月支 | 變化 |
 | ---- | ---- | ---- |
-| 春 | [寅](/zh-hant/zodiac/yin "future") [卯](/zh-hant/zodiac/mao "future") [辰](/zh-hant/zodiac/chen "future") | 木剋土——生長之物破土而出。最忙、壓力最大的季節。 |
-| 夏 | [巳](/zh-hant/zodiac/si "future") [午](/zh-hant/zodiac/wu "future") [未](/zh-hant/zodiac/wei "future") | 火生土——最強的支持。山坐在烈日下,厚實而大方。 |
-| 秋 | [申](/zh-hant/zodiac/shen "future") [酉](/zh-hant/zodiac/you "future") [戌](/zh-hant/zodiac/xu "future") | 土生金——山被開採。有產出,但耗力。 |
-| 冬 | [亥](/zh-hant/zodiac/hai "future") [子](/zh-hant/zodiac/zi "future") [丑](/zh-hant/zodiac/chou "future") | 凍土。取暖之火通常是第一需要。 |
+| 春 | [寅](/zh-hant/zodiac/tiger "future") [卯](/zh-hant/zodiac/rabbit "future") [辰](/zh-hant/zodiac/dragon "future") | 木剋土——生長之物破土而出。最忙、壓力最大的季節。 |
+| 夏 | [巳](/zh-hant/zodiac/snake "future") [午](/zh-hant/zodiac/horse "future") [未](/zh-hant/zodiac/goat "future") | 火生土——最強的支持。山坐在烈日下,厚實而大方。 |
+| 秋 | [申](/zh-hant/zodiac/monkey "future") [酉](/zh-hant/zodiac/rooster "future") [戌](/zh-hant/zodiac/dog "future") | 土生金——山被開採。有產出,但耗力。 |
+| 冬 | [亥](/zh-hant/zodiac/pig "future") [子](/zh-hant/zodiac/rat "future") [丑](/zh-hant/zodiac/ox "future") | 凍土。取暖之火通常是第一需要。 |
 
-土另有四個「自己」的月份——每季的最後一個月([辰](/zh-hant/zodiac/chen "future") [未](/zh-hant/zodiac/wei "future") [戌](/zh-hant/zodiac/xu "future") [丑](/zh-hant/zodiac/chou "future"))——此時土最旺。
+土另有四個「自己」的月份——每季的最後一個月([辰](/zh-hant/zodiac/dragon "future") [未](/zh-hant/zodiac/goat "future") [戌](/zh-hant/zodiac/dog "future") [丑](/zh-hant/zodiac/ox "future"))——此時土最旺。
 
 ## 肆|身強與身弱的戊土
 

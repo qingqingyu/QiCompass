@@ -1,7 +1,7 @@
 ---
 # S07 批次四(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Indirect Wealth (偏财) in Your BaZi Chart"
+title: "Indirect Wealth (偏财) in BaZi: Meaning & How to Find It"
 description: "Indirect Wealth (偏财) is the flowing wealth stem — enterprise, trade, income from many doors. Classical texts read it as money that gathers people."
 slug: indirect-wealth
 lang: en

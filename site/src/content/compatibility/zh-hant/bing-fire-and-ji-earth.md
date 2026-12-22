@@ -2,7 +2,7 @@
 # 合盤配對頁(TASK-37,2026-12-15 起草):2026-12-16 使用者抽審 6 頁通過後整類發布。
 # 頁面上的事實(十神、生剋、合沖)由 CompatibilityPairPage 讀 compat-pairs.json 渲染,
 # 正文只放敘述;stemA / stemB 須按天干順序(slug 由 schema 校驗)。
-title: "丙火與己土:太陽底下的一畝田"
+title: "丙火與己土合盤配對:傷官與正印"
 description: "丙火看己土是傷官,己土看丙火是正印;五行上火生土。亮眼的輸出遇上不打折的照顧,這一對的兩個方向、只看日主漏掉的,本頁說清楚。"
 slug: bing-fire-and-ji-earth
 lang: zh-hant

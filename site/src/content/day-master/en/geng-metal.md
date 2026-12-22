@@ -1,7 +1,7 @@
 ---
 # S07 批次二(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Geng Metal Day Master (庚金)"
+title: "Geng Metal (Yang Metal) Day Master: Personality & Strengths"
 description: "Geng Metal (庚金) is Yang Metal, pictured as raw ore — direct, decisive, made keener by pressure and forging. How its season, strength and Ten-God pairs are read."
 slug: geng-metal
 lang: en
@@ -64,10 +64,10 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Metal cuts Wood — a wealth season, but wood is lush and the blade works hard. |
-| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire controls Metal — the hottest pressure. Moist Earth and Water support usually matter most. |
-| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Metal in season: full strength. Often looks for Fire to shape it and Water to express. |
-| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Cold metal. Fire for warmth is usually the first need — climate balance (调候). |
+| Spring | [寅](/en/zodiac/tiger "future") [卯](/en/zodiac/rabbit "future") [辰](/en/zodiac/dragon "future") | Metal cuts Wood — a wealth season, but wood is lush and the blade works hard. |
+| Summer | [巳](/en/zodiac/snake "future") [午](/en/zodiac/horse "future") [未](/en/zodiac/goat "future") | Fire controls Metal — the hottest pressure. Moist Earth and Water support usually matter most. |
+| Autumn | [申](/en/zodiac/monkey "future") [酉](/en/zodiac/rooster "future") [戌](/en/zodiac/dog "future") | Metal in season: full strength. Often looks for Fire to shape it and Water to express. |
+| Winter | [亥](/en/zodiac/pig "future") [子](/en/zodiac/rat "future") [丑](/en/zodiac/ox "future") | Cold metal. Fire for warmth is usually the first need — climate balance (调候). |
 
 ## 肆|Strong vs. weak Geng Metal
 

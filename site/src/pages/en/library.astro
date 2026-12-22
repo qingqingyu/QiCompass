@@ -15,6 +15,7 @@ import { libraryLinks } from "../../lib/library-links.mjs";
 import { libraryDescription, definedTermSetNode } from "../../lib/library-jsonld.mjs";
 import { libraryTitle } from "../../lib/site-copy.mjs";
 import terms from "../../data/terms.json";
+import { Z } from "../../lib/zodiac-data.mjs";
 
 const lang: Lang = "en";
 const todayGz = todayEntry().d;
@@ -111,6 +112,20 @@ const GLOSS: { letter: string; en: string; zh: string; q: string }[] = [
   { letter: "T", en: "True Solar Time", zh: "真太阳时", q: "true solar time 真太阳时" },
 ];
 
+// 生肖(TASK-46.3):12 格,照日主行的写法(地支大字按五行着色 + 英文名;path 取 terms.json
+// earthlyBranches 的 path = /zodiac/{animal},与全站地支链接同一条)。只在生肖分区已上线且
+// 总览页已发布时渲染(isReachable 单一事实源):分区关着时 12 格全是灰的没有信息量,且 en 页
+// 的生肖简体字(鼠牛虎兔龙…)不在当前 SC 子集里——46.6 发布时 TASK-48 的新链统一重建字体,
+// 现在渲染会让默认构建的缺字检查变红。名字取 zodiac.json(backend ZODIAC_NAME 三表导出)。
+const zodiacLive = isReachable(langPath(lang, "/zodiac"));
+const ZODIAC = zodiacLive
+  ? Z.ANIMALS.map((a) => ({
+      ch: a.branch, el: a.element, en: a.en, zh: a.zh,
+      q: `${a.en.toLowerCase()} ${a.zh} ${a.branch} zodiac`,
+      href: langPath(lang, Z.branchTerm(a.branch).path),
+    }))
+  : [];
+
 // 按首字母分组(letter div 只在组首渲染一次)
 const GLOSS_GROUPS: { letter: string; items: typeof GLOSS }[] = [];
 for (const g of GLOSS) {
@@ -138,6 +153,7 @@ const termEntries = [
   ...FAMS.flatMap((f) => f.gods.map((g) => ({ name: g.en, alternateName: g.zh, href: langPath(lang, LK.god(g.en)) }))),
   ...ELS.map((e) => ({ name: e.en, alternateName: e.ch, href: langPath(lang, LK.element(e.ch)) })),
   ...[...JI, ...SHA].map((st) => ({ name: st.en, alternateName: st.zh, href: langPath(lang, LK.star(st.en)) })),
+  ...ZODIAC.map((z) => ({ name: z.en, alternateName: z.zh, href: z.href })),
 ];
 const setUrl = SITE.domain + langPath(lang, "/library");
 const collectionTitle = "The BaZi Library"; // CollectionPage 与 DefinedTermSet 同一个标题(单一字面量)
@@ -159,6 +175,7 @@ const jsonldJson = JSON.stringify(jsonld).replace(/</g, "\\u003c");
 const SUBNAV = [
   { href: "#day-masters", label: "Day Masters", n: "10" },
   { href: "#ten-gods", label: "Ten Gods", n: "10" },
+  ...(zodiacLive ? [{ href: "#zodiac", label: "Chinese Zodiac", n: "12" }] : []),
   { href: "#elements", label: "Five Elements", n: "5" },
   { href: "#stars", label: "Symbolic Stars", n: "20" },
   { href: "#pillars", label: "60 Day Pillars", n: "60" },
@@ -243,6 +260,23 @@ const SUBNAV = [
         ))}
       </div>
     </section>
+
+    <!-- 2b. 生肖(TASK-46.3):12 格照日主行;分区已上线且总览页已发布才渲染(见 frontmatter ZODIAC) -->
+    {zodiacLive && (
+      <section class="lib-sec" id="zodiac">
+        <header><h2 class="h2">Chinese Zodiac <span class="zh">生肖</span></h2></header>
+        <div class="dm-row zodiac-row">
+          {ZODIAC.map((z) => {
+            const inner = (<><span class={`zh el-${z.el}`}>{z.ch}</span><span class="l">{z.en}</span></>);
+            return isReachable(z.href) ? (
+              <a class="dm lib-item" href={z.href} data-q={z.q}>{inner}</a>
+            ) : (
+              <div class="dm lib-item not-launched" data-q={z.q}>{inner}</div>
+            );
+          })}
+        </div>
+      </section>
+    )}
 
     <!-- 3. 五行:概览/过多/缺失页一期未上线,当前全部灰显(结构已按可达出链) -->
     <section class="lib-sec" id="elements">

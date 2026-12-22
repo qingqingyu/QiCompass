@@ -2,7 +2,7 @@
 # 合盘配对页(TASK-37,2026-12-15 起草):2026-12-16 用户抽审 6 页通过后整类发布。
 # 页面上的事实(十神、生克、合冲)由 CompatibilityPairPage 读 compat-pairs.json 渲染,
 # 正文只放叙述;stemA / stemB 须按天干顺序(slug 由 schema 校验)。
-title: "Bing Fire and Ji Earth: The Sun over a Garden"
+title: "Bing Fire and Ji Earth Compatibility: The Sun over a Garden"
 description: "Bing Fire reads Ji Earth as Hurting Officer; Ji Earth reads Bing Fire as Direct Resource. Fire generates Earth. Bright output meets open-handed care — and more."
 slug: bing-fire-and-ji-earth
 lang: en

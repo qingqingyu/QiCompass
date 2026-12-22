@@ -1,7 +1,7 @@
 ---
 # S07 批次三(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Eating God (食神) in Your BaZi Chart"
+title: "Eating God (食神) in BaZi: Meaning & How to Find It"
 description: "Eating God (食神) is the stem your Day Master produces gently — craft, food, teaching, steady enjoyment. Classical texts read it as easy, sustained output."
 slug: eating-god
 lang: en

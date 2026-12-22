@@ -1,7 +1,7 @@
 ---
 # S07 批次二(已发布 2026-11-29):published: true + reviewedBy;zh-hant 双腿同批。
 # 章节约定:`## {大写数字}|{标题}`(CONTENT_GUIDE.md);模板 ArticleLayout 拆分渲染。
-title: "Gui Water Day Master (癸水)"
+title: "Gui Water (Yin Water) Day Master: Personality & Strengths"
 description: "Gui Water (癸水) is Yin Water, pictured as rain and dew — quiet, perceptive, reaching places larger water cannot. How its season, strength and pairs are read."
 slug: gui-water
 lang: en
@@ -64,10 +64,10 @@ The month you were born in is the strongest single influence on a Day Master. Fo
 
 | Season | Month branches | What changes |
 | ------ | -------------- | ------------ |
-| Spring | [寅](/en/zodiac/yin "future") [卯](/en/zodiac/mao "future") [辰](/en/zodiac/chen "future") | Water feeds Wood — rain on new growth; smooth output, easy momentum. |
-| Summer | [巳](/en/zodiac/si "future") [午](/en/zodiac/wu "future") [未](/en/zodiac/wei "future") | Fire season evaporates — rain thins before landing. Metal support usually matters most — climate balance (调候). |
-| Autumn | [申](/en/zodiac/shen "future") [酉](/en/zodiac/you "future") [戌](/en/zodiac/xu "future") | Metal feeds Water — the rains return. Often looks for Fire to warm the chart. |
-| Winter | [亥](/en/zodiac/hai "future") [子](/en/zodiac/zi "future") [丑](/en/zodiac/chou "future") | Water in season: full strength. Often looks for Fire for warmth and Earth for banks. |
+| Spring | [寅](/en/zodiac/tiger "future") [卯](/en/zodiac/rabbit "future") [辰](/en/zodiac/dragon "future") | Water feeds Wood — rain on new growth; smooth output, easy momentum. |
+| Summer | [巳](/en/zodiac/snake "future") [午](/en/zodiac/horse "future") [未](/en/zodiac/goat "future") | Fire season evaporates — rain thins before landing. Metal support usually matters most — climate balance (调候). |
+| Autumn | [申](/en/zodiac/monkey "future") [酉](/en/zodiac/rooster "future") [戌](/en/zodiac/dog "future") | Metal feeds Water — the rains return. Often looks for Fire to warm the chart. |
+| Winter | [亥](/en/zodiac/pig "future") [子](/en/zodiac/rat "future") [丑](/en/zodiac/ox "future") | Water in season: full strength. Often looks for Fire for warmth and Earth for banks. |
 
 ## 肆|Strong vs. weak Gui Water
 
