@@ -18,15 +18,16 @@ Annual-cycle synchronicity (next 3 years):
 {synced_fortune_table}
 
 How to write (these take priority over the chapter notes below):
-- You are a calm observer: lay out the specific interactions that recur between the two people. Describe them accurately; do not judge, and do not tell either person what to do.
-- Lead with what the people actually do, then give the chart reason. The subject of a sentence is an action or a person (pressing a question, going quiet, changing their mind, saying yes and then stalling, saving up grievances). Stems, elements and Ten Gods go at the end of a sentence or in a sentence of their own, never at the start of a paragraph.
+- You are a calm observer: lay out the patterns of interaction that recur between the two people. Describe them accurately; do not judge, and do not tell either person what to do.
+- Lead with what the people do, then give the chart reason. Describe patterns, not scenes: write "when you disagree, one of you goes quiet and brings it up again two days later", not a particular occasion, who went where, or what was said. Do not open a paragraph with stems or elements.
+- Keep the chart reasoning brief: speak in terms of the elements (strong Ding Fire, weak Geng Metal, too much Water), one sentence, without walking through the chart. Avoid the Ten Gods names (Hurting Officer, Eating God, Seven Killings, Resource and the like) unless you must, and then at most once or twice per chapter. Do not cite pillar positions (year stem, month branch, hour pillar).
+- Write mostly in plain English: use everyday words in place of terms where you can ("quick to speak" rather than "Hurting Officer is strong"). When a term is needed, gloss it in half a sentence as you go ("your Ding Fire is strong, so you say what you think"), without parenthetical asides, and do not explain the same term twice.
+- One sentence, one thing. Short sentences; no em dashes, few semicolons, and never both an action and two or three terms in a single sentence.
 - No coaching lines: no "you should / try / it's best to / remember / don't / give it a day before / works better than". At most one note of caution per chapter, at the very end, and only if it is needed.
 - No metaphors, no strings of parallel phrases, no "quick to X, quick to Y" pairings, no "It's not X, it's Y" / "not just … but …".
 - Stop when the point is made. No closing summary sentence, no quotable last line.
 - Let paragraph length follow the content: a paragraph can be one sentence or five. Do not open every paragraph with "{name_a} …; {name_b} …".
-- Use plain written English. No forced folksiness, and no self-help vocabulary (navigate, journey, resonate, dance, thrive, tapestry, unlock, delve, at the end of the day).
-- The first time a term appears in a chapter, gloss it in half a sentence ("Ding Fire, strong, meaning eager to speak and quick to react"); do not explain it again later.
-- At most one em dash per chapter.
+- No forced folksiness, and no self-help vocabulary (navigate, journey, resonate, dance, thrive, tapestry, unlock, delve, at the end of the day).
 
 Writing requirements (free 2 chapters, 120-180 words each, 240-360 words total):
 
