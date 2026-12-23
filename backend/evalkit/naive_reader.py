@@ -8,10 +8,11 @@
 
 两种做法:
 - 小白(自创):不懂命理的读者通读,挑「看不懂 / 重复 / 空话」,挑中的句子由代码删掉
-- 编辑(照论文):Chakrabarty 等 CHI 2025(arXiv 2409.14509)的「先挑句归类、再按类别改写或
-  删除」。类别与改写规则译自该文附录 A.1 / A.3。与原文的出入:去掉时态一类(中文没有);按整句挑,
-  不挑句中片段;每盘一次改完,不逐句调用;没带专业作者的改稿示例;「太笼统」不许补细节——命盘里
-  没有用户的生活,补出来的只能是编的
+- 编辑(照外部做法):流程取自 Chakrabarty 等 CHI 2025(arXiv 2409.14509)的「先挑句归类、再按类别
+  改写或删除」;类别、改写约束与示例取自 op7418/Humanizer-zh(2026-09-23 版,MIT,Copyright (c) 2026
+  歸藏;其上游 blader/humanizer 的模式来自维基百科 Signs of AI writing)。31 条里只取命书会犯的:
+  2026-10 的 124 章 GLM 原文实测,破折号 99%、工程腔 97%、「」标签 94%、「不是…而是」92% 的章节
+  命中;排版、客服腔、借权威等命书里没有的不取。「多余说明」「句子太绕」两类来自该论文
 
 为什么要人工划线:Shaib 等 COLM 2026(arXiv 2509.19163)让 GPT-5 挑 AI 腔片段,和专业编辑
 标的比,精确率与召回率都不到 0.2,模型自己挑的不能直接当真。划线取自内容设计常用的 highlighter
@@ -21,7 +22,7 @@ testing(GOV.UK / digital.gov:读者拿笔划出有问题的句子),再和「随�
 - mark.md    新版逐句清单,先在这里划出有 AI 味的句子
 - blind.md   盲读表:每盘三份(新版 / 小白删句 / 编辑改句)随机排成甲乙丙,旧版附在后面
 - key.json   答案与两种做法各挑了哪些句子
-- edits.md   每一句挑中的理由与改动(会透露答案,最后看)
+- edits.md   四样 AI 腔的计数对比 + 每一句挑中的理由与改动(会透露答案,最后看)
 
 只支持中文、只看 M1 / M2(2026-12-23 去 AI 味试改的两章)。评测工具,不进线上请求。
 """
@@ -59,7 +60,7 @@ MODULES: tuple[str, ...] = ("m1_talent", "m2_high_low")
 MODULE_TITLES = {"m1_talent": "天赋本事", "m2_high_low": "高配 vs 低配"}
 READER_TYPES: tuple[str, ...] = ("看不懂", "重复", "空话")
 EDITOR_TYPES: tuple[str, ...] = (
-    "用词别扭", "套话", "句子结构差", "多余说明", "太笼统", "辞藻堆砌")
+    "假对比", "重复收尾", "故作深刻", "强凑并列", "破折号", "生造词", "拔高", "多余说明", "句子太绕")
 TEMPERATURE = 0.2  # 挑句要稳,与裁判同档
 # 改写后的句子不许多出这些词(命理结论只能来自命盘);单字五行会误拦「水平」之类,误拦只是保留原句
 _GUARDED_TERMS = frozenset(
@@ -104,31 +105,38 @@ READER_PROMPT = """你是一个普通人，第一次付钱看命书。你不懂�
 {{"flags": [{{"id": 编号, "type": "看不懂 / 重复 / 空话 三选一", "question": "你想问作者的话"}}]}}"""
 
 
-EDITOR_DETECT_PROMPT = """你是专业的文字编辑。下面是一份命书，每句话前面有编号。挑出写得不好、需要改的句子，每句归到一类：
-- 用词别扭：词用得不准，说法不自然，换个词会更清楚
-- 套话：用滥了的说法、比喻或形象
-- 句子结构差：太长、太绕，读起来费劲
-- 多余说明：重复前面说过的，或者解释不用解释的事，可以删掉或缩短
-- 太笼统：只有大概的说法，没有具体内容
-- 辞藻堆砌：华丽、啰嗦，用来装饰的写法
+EDITOR_DETECT_PROMPT = """你是中文编辑。下面是一份命书，每句话前面有编号。挑出需要改的句子，每句归到一类：
+- 假对比：「不是 X，而是 Y」里，被否定的那一半没人说过，只用来抬高语气
+- 重复收尾：段末用一句话把前面的意思再说一遍，或者总结出一个道理
+- 故作深刻：格言、比喻听着深，没说出具体意思
+- 强凑并列：并列的几项里有重复的或空的
+- 破折号：用破折号硬接两句话，或者制造悬念
+- 生造词：自己造的标签，或者拿「通道、输出、闭环、损耗、杠杆」这类工程词说人
+- 拔高：给普通的事加上重大意义
+- 多余说明：重复前面说过的，或者解释不用解释的事
+- 句子太绕：太长，或者层层套「的」，读起来费劲
 
+这份清单是线索，不是黑名单：两半都有信息的对比、各说一件事的并列、有解释作用的破折号都不用改。
 一句只归一类。没有问题的句子不要挑。
 
 {text}
 
 只输出 JSON，不加任何其他文字：
-{{"flags": [{{"id": 编号, "type": "上面六类之一"}}]}}"""
+{{"flags": [{{"id": 编号, "type": "上面九类之一"}}]}}"""
 
-EDITOR_REWRITE_PROMPT = """你是专业的文字编辑。下面是一份命书，每句话前面有编号。文末列出了要改的句子和毛病，请逐句改好：
-- 用词别扭：换成准确、自然的词
-- 套话：换成直接的说法，或者整句删掉
-- 句子结构差：改短，拆开，说清楚谁做了什么
-- 多余说明：用更少的字写，或者整句删掉
-- 太笼统：只能用这份命书里已经写出来的内容说具体；没有就整句删掉
-- 辞藻堆砌：改成平常说话的写法
+EDITOR_REWRITE_PROMPT = """你是中文编辑。下面是一份命书，每句话前面有编号。文末列出了要改的句子和毛病，请逐句改好，或者整句删掉。
 
-不要只换个说法，不要用漂亮话。每句尽量短，放回原处要和前后文接得上。
-不许加原文没有的事实、场景、数字和命理词，不许改变原句的判断。
+改的时候：
+1. 不加原文没有的事实、场景、数字和命理词。原文没有细节，改完也可以笼统，不要编细节让它显得具体
+2. 保留否定、条件、程度和原来的判断，「可能」不能改成「会」
+3. 去掉毛病就停，不要换一种漂亮话。只剩空话的句子整句删掉
+4. 放回原处要和前后文接得上
+
+示例（只学改法，不要用里面的内容）：
+- 假对比：「这不仅是一个导出按钮，更是通往高效工作的全新入口。它可以导出 CSV。」→「这个按钮可以导出 CSV。」
+- 破折号：「结果终于出现了——答案揭晓了——文件无法导出。」→「结果是文件无法导出。」
+- 生造词：「我们采用“文稿-校对-发布一体化”机制，也就是在同一个页面完成写稿、校对和发布。」→「我们在同一个页面完成写稿、校对和发布。」
+- 拔高：「页面提供全文搜索，彰显了团队对创新的不懈追求。」→「页面提供全文搜索。」
 
 {text}
 
@@ -388,6 +396,32 @@ def load_case(run_dir: Path, case_id: str) -> dict[str, dict[str, Any]] | None:
 
 # ---------- 产物 ----------
 
+# 数得准的四样 AI 腔,不调 AI,四个版本直接比;其余毛病靠人工划线判断
+TELLS: dict[str, re.Pattern[str]] = {
+    "破折号": re.compile(r"——"),
+    "「」标签": re.compile(r"「[^」]{2,12}」"),
+    "工程腔": re.compile(
+        r"通道|输出|闭环|损耗|杠杆|循环|机制|收口|外化|复利|对冲|底盘|窗口|路径|载体|变现|可见度"),
+    "不是…而是": re.compile(r"不是[^。；！？]{1,30}(?:而是|，是)|不仅[^。；]{1,30}(?:更|还|也)|而不是"),
+}
+
+
+def tell_rates(versions: Sequence[dict[str, dict[str, Any]]]) -> dict[str, float]:
+    """几盘合计,每千字命中几次。"""
+    text = "\n".join(t for v in versions for m in MODULES for _, t in iter_fields(v[m]))
+    chars = sum(body_chars(v) for v in versions)
+    return {name: round(len(p.findall(text)) * 1000 / chars, 1) for name, p in TELLS.items()}
+
+
+def render_tells(versions: dict[str, list[dict[str, dict[str, Any]]]]) -> str:
+    lines = ["每千字命中次数(机器数的,越低越好;只说明这四样多不多,不代表整体好坏):", "",
+             f"| 版本 | 平均字数 | {' | '.join(TELLS)} |", "|---" * (len(TELLS) + 2) + "|"]
+    for name, outputs in versions.items():
+        average = sum(body_chars(o) for o in outputs) // len(outputs)
+        rates = " | ".join(str(r) for r in tell_rates(outputs).values())
+        lines.append(f"| {name} | {average} | {rates} |")
+    return "\n".join(lines)
+
 
 def body_chars(outputs: dict[str, dict[str, Any]]) -> int:
     """正文汉字数(不含命理依据)。"""
@@ -459,6 +493,7 @@ async def run(old_id: str, new_id: str, *, runs_dir: Path, client: Any,
              "有两份一模一样也正常(没挑出问题)。全部读完再打开 key.json 和 edits.md。", ""]
     report = ["# 两种做法各改了什么", ""]
     cases: dict[str, Any] = {}
+    by_version: dict[str, list[dict[str, dict[str, Any]]]] = {}
     for case_id, answer in zip(pairs, answers):
         if isinstance(answer, BaseException):
             if not isinstance(answer, (AIProviderError, ValueError)):
@@ -472,6 +507,8 @@ async def run(old_id: str, new_id: str, *, runs_dir: Path, client: Any,
         for method, review in answer.items():
             versions[method], kept = apply_changes(new, sentences, review.changes)
             report.append(render_review(new, sentences, method, review, kept))
+        for name, output in {"旧版": old, **versions}.items():
+            by_version.setdefault(name, []).append(output)
         order = list(versions)
         rng.shuffle(order)
         blind += [f"## {case_id}", ""]
@@ -489,6 +526,8 @@ async def run(old_id: str, new_id: str, *, runs_dir: Path, client: Any,
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
     out_dir = runs_dir / f"blind-{stamp}"
     out_dir.mkdir(parents=True)
+    if by_version:
+        report.insert(1, "\n" + render_tells(by_version) + "\n")
     for name, lines in (("mark.md", mark), ("blind.md", blind), ("edits.md", report)):
         (out_dir / name).write_text("\n".join(lines), encoding="utf-8")
     writer_model = new_meta["identity"]["model"]

@@ -45,7 +45,7 @@
   真实 run 要求无 regression(CLAUDE.md「Prompt 回归守护栏」;`--dry-run` 只渲染不调 AI)。
   合盘 / 问事模板不在主 runner 范围,走上面第 5 步的风格采样
 - `cd backend && ./chapter_trial.sh [旧版提交] [盘数]`:M1 / M2 的文风盲读(真实 API,默认 3 盘 24 次调用)。
-  新旧模板各生成一份,新版再过两种做法:「小白」挑句由代码删、「编辑」按论文的类别挑句再改写。先在
-  `mark.md` 人工划线,再在 `blind.md` 盲选,最后 `--score` 看两种做法挑得准不准(依据见 `evalkit/naive_reader.py`)。
+  新旧模板各生成一份,新版再过两种做法:「小白」挑句由代码删、「编辑」按 Humanizer-zh 的规则挑句再改写。先在
+  `mark.md` 人工划线,再在 `blind.md` 盲选,最后 `--score` 看两种做法挑得准不准;`edits.md` 开头有四样 AI 腔的计数对比(依据见 `evalkit/naive_reader.py`)。
   旧版提交要选改模板之前的(默认 `origin/main`,合并后要显式传)
 - 统一入口 `python3 tools/check.py` 会按改动文件挑出该跑的检查

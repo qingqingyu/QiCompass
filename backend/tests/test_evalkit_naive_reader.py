@@ -37,7 +37,7 @@ class _FakeClient:
 
     def __init__(self, reader: str = '{"flags": []}', detect: str = '{"flags": []}',
                  rewrite: str = '{"edits": []}'):
-        self.replies = {"第一次付钱看命书": reader, "挑出写得不好": detect, "要改的句子：": rewrite}
+        self.replies = {"第一次付钱看命书": reader, "挑出需要改的句子": detect, "要改的句子：": rewrite}
         self.prompts: list[str] = []
 
     async def interpret(self, prompt: str, **kwargs) -> str:
@@ -137,14 +137,14 @@ def test_parse_flags_rejects_malformed_output(raw: str):
 async def test_editor_rewrites_deletes_and_reports_what_it_refused():
     outputs = _outputs()
     client = _FakeClient(
-        detect='{"flags": [{"id": 1, "type": "太笼统"}, {"id": 2, "type": "句子结构差"},'
-               ' {"id": 3, "type": "套话"}, {"id": 4, "type": "多余说明"}]}',
+        detect='{"flags": [{"id": 1, "type": "拔高"}, {"id": 2, "type": "句子太绕"},'
+               ' {"id": 3, "type": "故作深刻"}, {"id": 4, "type": "多余说明"}]}',
         rewrite='{"edits": [{"id": 1, "text": "你偏印重，学得深。"}, {"id": 2, "text": "你自己查。"},'
                 ' {"id": 3, "text": ""}]}')
     review = await nr.ask_editor(outputs, nr.number_sentences(outputs), client)
     assert review.changes == {2: "你自己查。", 3: ""}
     assert "偏印" in review.rejected[1] and "没给改法" in review.rejected[4]
-    assert "1（太笼统）" in client.prompts[1]
+    assert "1（拔高）" in client.prompts[1]
 
 
 async def test_editor_skips_the_rewrite_call_when_nothing_is_flagged():
@@ -154,10 +154,17 @@ async def test_editor_skips_the_rewrite_call_when_nothing_is_flagged():
 
 
 async def test_editor_may_not_touch_sentences_it_did_not_flag():
-    client = _FakeClient(detect='{"flags": [{"id": 3, "type": "套话"}]}',
+    client = _FakeClient(detect='{"flags": [{"id": 3, "type": "故作深刻"}]}',
                          rewrite='{"edits": [{"id": 1, "text": "改"}, {"id": 3, "text": ""}]}')
     with pytest.raises(ValueError, match="编号不存在"):
         await nr.ask_editor(_outputs(), nr.number_sentences(_outputs()), client)
+
+
+def test_tell_rates_counts_per_thousand_characters():
+    output = {"m1_talent": {"one_leverage": "你不是慢，而是很稳——这条「钻研通道」最粗。"}, "m2_high_low": {}}
+    assert nr.body_chars(output) == 16
+    assert nr.tell_rates([output, output]) == {
+        "破折号": 62.5, "「」标签": 62.5, "工程腔": 62.5, "不是…而是": 62.5}
 
 
 # ---------- 整轮 ----------
@@ -186,7 +193,7 @@ async def _trial(tmp_path):
     _write_run(tmp_path, "new", (8, 9))
     client = _FakeClient(
         reader='{"flags": [{"id": 3, "type": "空话", "question": "底色是什么"}]}',
-        detect='{"flags": [{"id": 2, "type": "句子结构差"}, {"id": 3, "type": "套话"}]}',
+        detect='{"flags": [{"id": 2, "type": "句子太绕"}, {"id": 3, "type": "故作深刻"}]}',
         rewrite='{"edits": [{"id": 2, "text": "你自己查。"}, {"id": 3, "text": ""}]}')
     summary = await nr.run("old", "new", runs_dir=tmp_path, client=client, seed=1)
     return summary, client
@@ -210,6 +217,7 @@ async def test_run_writes_blind_sheet_without_leaking_the_answer(tmp_path):
     assert case["flagged"] == {"小白删句": [3], "编辑改句": [2, 3]}
     assert case["chars"]["小白删句"] == case["chars"]["新版"] - len("这是你的底色")
     assert "小白问：底色是什么" in read["edits.md"] and "改成：你自己查。" in read["edits.md"]
+    assert "| 旧版 |" in read["edits.md"] and "| 编辑改句 |" in read["edits.md"]
 
 
 async def test_score_compares_both_methods_with_human_marks(tmp_path):
