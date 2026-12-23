@@ -1,6 +1,7 @@
 """小白读者(evalkit/naive_reader.py)单测。假 client,零真实 API 调用。
 
-核心红线:小白只能让句子消失,不能让任何一句话变样;小白答错格式要报错,不能当成「没毛病」。
+核心红线:没被挑中的句子一个字都不能变;改写不能多出命理词和数字;模型答错格式要报错,不能当成
+「没毛病」。
 """
 
 from __future__ import annotations
@@ -30,22 +31,21 @@ def _outputs() -> dict:
     }
 
 
-def _flag(sid: int, kind: str = "空话") -> nr.Flag:
-    return nr.Flag(sid, kind, "这是什么意思？")
-
-
 class _FakeClient:
-    provider, model = "fake", "fake-reader"
+    """按 prompt 认出是小白 / 编辑挑句 / 编辑改句,各回一段固定文字。"""
+    provider, model = "fake", "fake-checker"
 
-    def __init__(self, response: str):
-        self.response, self.prompts = response, []
+    def __init__(self, reader: str = '{"flags": []}', detect: str = '{"flags": []}',
+                 rewrite: str = '{"edits": []}'):
+        self.replies = {"第一次付钱看命书": reader, "挑出写得不好": detect, "要改的句子：": rewrite}
+        self.prompts: list[str] = []
 
     async def interpret(self, prompt: str, **kwargs) -> str:
         self.prompts.append(prompt)
-        return self.response
+        return next(reply for mark, reply in self.replies.items() if mark in prompt)
 
 
-# ---------- 切句 / 删句 ----------
+# ---------- 切句 / 改句 ----------
 
 
 @pytest.mark.parametrize("text", [
@@ -67,42 +67,57 @@ def test_numbering_skips_evidence_energy_and_name():
     assert not any("权重" in t or "埋头" in t or "gain" in t for t in texts)
 
 
-def test_trim_only_removes_flagged_sentences_and_leaves_input_untouched():
+def test_apply_changes_touches_only_the_listed_sentences():
     outputs = _outputs()
-    trimmed, kept = nr.trim(outputs, nr.number_sentences(outputs), [_flag(3)])
-    assert trimmed["m1_talent"]["innate"][0]["behavior"] == (
-        "你学东西很深。别人问「有人做过吗？」，你会自己去查。")
-    assert trimmed["m1_talent"]["innate"][0]["evidence"] == "偏印权重 10。"
-    assert trimmed["m2_high_low"] == outputs["m2_high_low"]
+    changed, kept = nr.apply_changes(
+        outputs, nr.number_sentences(outputs), {2: "别人没做过的，你自己查。", 3: ""})
+    behavior = changed["m1_talent"]["innate"][0]["behavior"]
+    assert behavior == "你学东西很深。别人没做过的，你自己查。"
+    assert changed["m1_talent"]["innate"][0]["evidence"] == "偏印权重 10。"
+    assert changed["m2_high_low"] == outputs["m2_high_low"]
     assert kept == set()
     assert outputs == _outputs()
 
 
-def test_trim_keeps_first_sentence_when_whole_field_is_flagged():
+def test_apply_changes_keeps_the_line_break_after_a_rewritten_sentence():
     outputs = _outputs()
-    trimmed, kept = nr.trim(outputs, nr.number_sentences(outputs), [_flag(1), _flag(2), _flag(3)])
-    assert trimmed["m1_talent"]["innate"][0]["behavior"] == "你学东西很深。"
+    changed, _ = nr.apply_changes(outputs, nr.number_sentences(outputs), {2: "你自己查。"})
+    assert changed["m1_talent"]["innate"][0]["behavior"] == "你学东西很深。你自己查。\n这是你的底色。"
+
+
+def test_apply_changes_never_empties_a_field():
+    outputs = _outputs()
+    changed, kept = nr.apply_changes(outputs, nr.number_sentences(outputs), {1: "", 2: "", 3: ""})
+    assert changed["m1_talent"]["innate"][0]["behavior"] == "你学东西很深。"
     assert kept == {1}
 
 
-# ---------- 小白的输入与输出 ----------
+@pytest.mark.parametrize("new, added", [
+    ("你学得深。", []), ("你偏印重。", ["偏印"]), ("你 38 岁学得深。", ["38"]), ("你缺水。", ["水"]),
+])
+def test_added_facts_catches_new_terms_and_numbers(new, added):
+    assert nr.added_facts("你学东西很深。", new) == added
 
 
-def test_reader_sees_finished_text_only():
-    """小白看到的是成品:有小标题和编号,没有命理依据。"""
+# ---------- 小白与编辑 ----------
+
+
+def test_checkers_see_finished_text_only():
+    """看到的是成品:有小标题和编号,没有命理依据。"""
     outputs = _outputs()
-    prompt = nr.build_reader_prompt(outputs, nr.number_sentences(outputs))
-    assert "【天赋能力 1 埋头钻研 · 行为表现】" in prompt
-    assert "1. 你学东西很深。" in prompt
-    assert "偏印权重" not in prompt
+    text = nr.numbered_text(outputs, nr.number_sentences(outputs))
+    assert "【天赋能力 1 埋头钻研 · 行为表现】" in text
+    assert "1. 你学东西很深。" in text
+    assert "偏印权重" not in text
 
 
-def test_parse_flags_accepts_empty_list_and_string_ids():
+def test_parse_flags_accepts_empty_list_string_ids_and_repeats():
     sentences = nr.number_sentences(_outputs())
-    assert nr.parse_flags('{"flags": []}', sentences) == []
+    assert nr.parse_flags('{"flags": []}', sentences, nr.READER_TYPES) == []
     raw = json.dumps({"flags": [{"id": "4", "type": "重复", "question": "不是说过了吗"},
                                 {"id": 4, "type": "空话", "question": "又挑一次"}]})
-    assert nr.parse_flags(raw, sentences) == [nr.Flag(4, "重复", "不是说过了吗")]
+    assert nr.parse_flags(raw, sentences, nr.READER_TYPES, need_question=True) == [
+        nr.Flag(4, "重复", "不是说过了吗")]
 
 
 @pytest.mark.parametrize("raw", [
@@ -111,12 +126,38 @@ def test_parse_flags_accepts_empty_list_and_string_ids():
     '{"flags": ["3"]}',
     '{"flags": [{"id": 999, "type": "重复", "question": "x"}]}',
     '{"flags": [{"id": true, "type": "重复", "question": "x"}]}',
-    '{"flags": [{"id": 1, "type": "太长", "question": "x"}]}',
+    '{"flags": [{"id": 1, "type": "套话", "question": "x"}]}',
     '{"flags": [{"id": 1, "type": "重复", "question": " "}]}',
 ])
 def test_parse_flags_rejects_malformed_output(raw: str):
     with pytest.raises(ValueError):
-        nr.parse_flags(raw, nr.number_sentences(_outputs()))
+        nr.parse_flags(raw, nr.number_sentences(_outputs()), nr.READER_TYPES, need_question=True)
+
+
+async def test_editor_rewrites_deletes_and_reports_what_it_refused():
+    outputs = _outputs()
+    client = _FakeClient(
+        detect='{"flags": [{"id": 1, "type": "太笼统"}, {"id": 2, "type": "句子结构差"},'
+               ' {"id": 3, "type": "套话"}, {"id": 4, "type": "多余说明"}]}',
+        rewrite='{"edits": [{"id": 1, "text": "你偏印重，学得深。"}, {"id": 2, "text": "你自己查。"},'
+                ' {"id": 3, "text": ""}]}')
+    review = await nr.ask_editor(outputs, nr.number_sentences(outputs), client)
+    assert review.changes == {2: "你自己查。", 3: ""}
+    assert "偏印" in review.rejected[1] and "没给改法" in review.rejected[4]
+    assert "1（太笼统）" in client.prompts[1]
+
+
+async def test_editor_skips_the_rewrite_call_when_nothing_is_flagged():
+    outputs, client = _outputs(), _FakeClient()
+    assert await nr.ask_editor(outputs, nr.number_sentences(outputs), client) == nr.Review([], {}, {})
+    assert len(client.prompts) == 1
+
+
+async def test_editor_may_not_touch_sentences_it_did_not_flag():
+    client = _FakeClient(detect='{"flags": [{"id": 3, "type": "套话"}]}',
+                         rewrite='{"edits": [{"id": 1, "text": "改"}, {"id": 3, "text": ""}]}')
+    with pytest.raises(ValueError, match="编号不存在"):
+        await nr.ask_editor(_outputs(), nr.number_sentences(_outputs()), client)
 
 
 # ---------- 整轮 ----------
@@ -140,30 +181,63 @@ def _write_run(runs_dir, run_id: str, versions: tuple[int, int], *, cases=("case
                 json.dumps(output, ensure_ascii=False), encoding="utf-8")
 
 
-async def test_run_writes_blind_sheet_without_leaking_the_answer(tmp_path):
+async def _trial(tmp_path):
     _write_run(tmp_path, "old", (7, 8))
     _write_run(tmp_path, "new", (8, 9))
-    client = _FakeClient('{"flags": [{"id": 3, "type": "空话", "question": "底色是什么"}]}')
+    client = _FakeClient(
+        reader='{"flags": [{"id": 3, "type": "空话", "question": "底色是什么"}]}',
+        detect='{"flags": [{"id": 2, "type": "句子结构差"}, {"id": 3, "type": "套话"}]}',
+        rewrite='{"edits": [{"id": 2, "text": "你自己查。"}, {"id": 3, "text": ""}]}')
     summary = await nr.run("old", "new", runs_dir=tmp_path, client=client, seed=1)
+    return summary, client
 
-    assert len(client.prompts) == 1 and "old 的正文" not in client.prompts[0]
-    blind = (summary["out_dir"] / "blind.md").read_text(encoding="utf-8")
-    assert all(f"### {side}" in blind for side in nr.SIDES)
-    assert "旧版" not in blind and "新版" not in blind and "小白" not in blind.split("## case_00")[1]
-    key = json.loads((summary["out_dir"] / "key.json").read_text(encoding="utf-8"))
-    case = key["cases"]["case_00"]
-    assert sorted(case["order"].values()) == ["新版", "新版+小白", "旧版"]
-    assert case["chars"]["新版+小白"] == case["chars"]["新版"] - len("这是你的底色")
-    report = (summary["out_dir"] / "xiaobai.md").read_text(encoding="utf-8")
-    assert "原句：这是你的底色。" in report and "小白问：底色是什么" in report
+
+async def test_run_writes_blind_sheet_without_leaking_the_answer(tmp_path):
+    summary, client = await _trial(tmp_path)
+    assert len(client.prompts) == 3 and not any("old 的正文" in p for p in client.prompts)
+    assert summary["same_model"] is False
+    read = {n: (summary["out_dir"] / n).read_text(encoding="utf-8")
+            for n in ("blind.md", "mark.md", "edits.md", "key.json")}
+
+    choices, old_part = read["blind.md"].split("## case_00")[1].split("### 旧版")
+    assert all(f"### {side}" in choices for side in nr.SIDES)
+    assert not any(word in choices for word in ("旧版", "新版", "小白", "编辑"))
+    assert "old 的正文" in old_part and "old 的正文" not in choices
+    assert "- [ ] 3. 这是你的底色。" in read["mark.md"] and "小白" not in read["mark.md"]
+
+    case = json.loads(read["key.json"])["cases"]["case_00"]
+    assert sorted(case["order"].values()) == sorted(["新版", "小白删句", "编辑改句"])
+    assert case["flagged"] == {"小白删句": [3], "编辑改句": [2, 3]}
+    assert case["chars"]["小白删句"] == case["chars"]["新版"] - len("这是你的底色")
+    assert "小白问：底色是什么" in read["edits.md"] and "改成：你自己查。" in read["edits.md"]
+
+
+async def test_score_compares_both_methods_with_human_marks(tmp_path):
+    summary, _ = await _trial(tmp_path)
+    mark = summary["out_dir"] / "mark.md"
+    with pytest.raises(ValueError, match="还没有划"):
+        nr.score(summary["out_dir"])
+
+    text = mark.read_text(encoding="utf-8")
+    mark.write_text(text.replace("- [ ] 3.", "- [x] 3.").replace("- [ ] 4.", "- [x] 4."),
+                    encoding="utf-8")
+    table = nr.score(summary["out_dir"])
+    total = summary["cases"]["case_00"]["sentences"]
+    assert f"{total} 句里你划了 2 句" in table and f"{2 / total:.0%}" in table
+    assert "| 小白删句 | 1 | 100% | 50% |" in table
+    assert "| 编辑改句 | 2 | 50% | 50% |" in table
+
+    mark.write_text(text.replace("- [ ] 3. 这是你的底色。\n", ""), encoding="utf-8")
+    with pytest.raises(ValueError, match="对不上"):
+        nr.score(summary["out_dir"])
 
 
 async def test_run_reports_cases_it_could_not_compare(tmp_path):
     _write_run(tmp_path, "old", (7, 8), cases=("case_00",))
     _write_run(tmp_path, "new", (8, 9), cases=("case_00", "case_01"))
-    summary = await nr.run("old", "new", runs_dir=tmp_path, client=_FakeClient("不是 JSON"))
+    summary = await nr.run("old", "new", runs_dir=tmp_path, client=_FakeClient(reader="不是 JSON"))
     assert summary["cases"] == {}
-    assert "小白调用失败" in summary["skipped"]["case_00"]
+    assert "挑句或改句失败" in summary["skipped"]["case_00"]
     assert summary["skipped"]["case_01"].startswith("旧版缺")
 
 
@@ -175,7 +249,7 @@ async def test_run_reports_cases_it_could_not_compare(tmp_path):
 async def test_run_refuses_runs_that_are_not_comparable(tmp_path, new_kwargs, message):
     _write_run(tmp_path, "old", (7, 8))
     _write_run(tmp_path, "new", **new_kwargs)
-    client = _FakeClient('{"flags": []}')
+    client = _FakeClient()
     with pytest.raises(ValueError, match=message):
         await nr.run("old", "new", runs_dir=tmp_path, client=client)
     assert client.prompts == []

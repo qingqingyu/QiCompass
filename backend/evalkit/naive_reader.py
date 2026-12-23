@@ -1,16 +1,27 @@
-"""小白读者:找一个不懂命理、没见过 prompt 的读者通读命书,逐句挑毛病,代码再把挑中的句子删掉。
+"""命书成品的两种「挑句再改」做法放在一起比,再用人工划线判断谁挑得准。
 
-    python -m evalkit.naive_reader <旧版 run> <新版 run> [--runs-dir DIR]
+    python -m evalkit.naive_reader <旧版 run> <新版 run> [--runs-dir DIR]   出盲读表
+    python -m evalkit.naive_reader --score <盲读目录>                        划完线后算分
 
-一般不直接跑,用 `backend/chapter_trial.sh` 一条命令跑完「旧版 → 新版 → 小白 → 盲读表」。
+一般不直接跑,用 `backend/chapter_trial.sh`(会读 .env):不带参数一条命令跑完「旧版 → 新版 → 挑句 →
+盲读表」,`--score <盲读目录>` 算分。
 
-小白只挑句子(看不懂 / 重复 / 空话)并写下想问作者的话,**不改写**:原文没有的信息,改写只能
-现编,还可能改动五行与喜忌。删哪句由小白定,怎么删由代码做,留下的每一句都与原文逐字相同。
+两种做法:
+- 小白(自创):不懂命理的读者通读,挑「看不懂 / 重复 / 空话」,挑中的句子由代码删掉
+- 编辑(照论文):Chakrabarty 等 CHI 2025(arXiv 2409.14509)的「先挑句归类、再按类别改写或
+  删除」。类别与改写规则译自该文附录 A.1 / A.3。与原文的出入:去掉时态一类(中文没有);按整句挑,
+  不挑句中片段;每盘一次改完,不逐句调用;没带专业作者的改稿示例;「太笼统」不许补细节——命盘里
+  没有用户的生活,补出来的只能是编的
 
-产物落在 <runs-dir>/blind-<UTC 时间>/:
-- blind.md    盲读表:每盘三份(旧版 / 新版 / 新版 + 小白删句)随机排成甲乙丙
-- key.json    答案:甲乙丙各是哪一份、字数、跳过的盘
-- xiaobai.md  小白挑了哪些句子、想问什么(会透露哪份是删过的,读完盲读表再看)
+为什么要人工划线:Shaib 等 COLM 2026(arXiv 2509.19163)让 GPT-5 挑 AI 腔片段,和专业编辑
+标的比,精确率与召回率都不到 0.2,模型自己挑的不能直接当真。划线取自内容设计常用的 highlighter
+testing(GOV.UK / digital.gov:读者拿笔划出有问题的句子),再和「随便挑」的命中率比。
+
+产物落在 <runs-dir>/blind-<UTC 时间>/,按这个顺序看:
+- mark.md    新版逐句清单,先在这里划出有 AI 味的句子
+- blind.md   盲读表:每盘三份(新版 / 小白删句 / 编辑改句)随机排成甲乙丙,旧版附在后面
+- key.json   答案与两种做法各挑了哪些句子
+- edits.md   每一句挑中的理由与改动(会透露答案,最后看)
 
 只支持中文、只看 M1 / M2(2026-12-23 去 AI 味试改的两章)。评测工具,不进线上请求。
 """
@@ -32,6 +43,12 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.engine.term_translations import (
+    FIVE_ELEMENTS_EN,
+    SHENSHA_EN,
+    STRENGTH_LABEL_ZH_EN,
+    TEN_GODS_EN,
+)
 from app.errors import AIProviderError
 
 from .judge import create_judge_client
@@ -40,8 +57,13 @@ from .store import RUNS_DIR, read_meta
 
 MODULES: tuple[str, ...] = ("m1_talent", "m2_high_low")
 MODULE_TITLES = {"m1_talent": "天赋本事", "m2_high_low": "高配 vs 低配"}
-FLAG_TYPES: tuple[str, ...] = ("看不懂", "重复", "空话")
-READER_TEMPERATURE = 0.2  # 挑句要稳,与裁判同档
+READER_TYPES: tuple[str, ...] = ("看不懂", "重复", "空话")
+EDITOR_TYPES: tuple[str, ...] = (
+    "用词别扭", "套话", "句子结构差", "多余说明", "太笼统", "辞藻堆砌")
+TEMPERATURE = 0.2  # 挑句要稳,与裁判同档
+# 改写后的句子不许多出这些词(命理结论只能来自命盘);单字五行会误拦「水平」之类,误拦只是保留原句
+_GUARDED_TERMS = frozenset(
+    {*TEN_GODS_EN, *FIVE_ELEMENTS_EN, *STRENGTH_LABEL_ZH_EN, *SHENSHA_EN})
 SIDES = ("甲", "乙", "丙")
 
 # 不编号、不删:命理依据(小白也不看)、枚举值、条目名(短语,放在小标题里)
@@ -82,6 +104,41 @@ READER_PROMPT = """你是一个普通人，第一次付钱看命书。你不懂�
 {{"flags": [{{"id": 编号, "type": "看不懂 / 重复 / 空话 三选一", "question": "你想问作者的话"}}]}}"""
 
 
+EDITOR_DETECT_PROMPT = """你是专业的文字编辑。下面是一份命书，每句话前面有编号。挑出写得不好、需要改的句子，每句归到一类：
+- 用词别扭：词用得不准，说法不自然，换个词会更清楚
+- 套话：用滥了的说法、比喻或形象
+- 句子结构差：太长、太绕，读起来费劲
+- 多余说明：重复前面说过的，或者解释不用解释的事，可以删掉或缩短
+- 太笼统：只有大概的说法，没有具体内容
+- 辞藻堆砌：华丽、啰嗦，用来装饰的写法
+
+一句只归一类。没有问题的句子不要挑。
+
+{text}
+
+只输出 JSON，不加任何其他文字：
+{{"flags": [{{"id": 编号, "type": "上面六类之一"}}]}}"""
+
+EDITOR_REWRITE_PROMPT = """你是专业的文字编辑。下面是一份命书，每句话前面有编号。文末列出了要改的句子和毛病，请逐句改好：
+- 用词别扭：换成准确、自然的词
+- 套话：换成直接的说法，或者整句删掉
+- 句子结构差：改短，拆开，说清楚谁做了什么
+- 多余说明：用更少的字写，或者整句删掉
+- 太笼统：只能用这份命书里已经写出来的内容说具体；没有就整句删掉
+- 辞藻堆砌：改成平常说话的写法
+
+不要只换个说法，不要用漂亮话。每句尽量短，放回原处要和前后文接得上。
+不许加原文没有的事实、场景、数字和命理词，不许改变原句的判断。
+
+{text}
+
+要改的句子：
+{targets}
+
+只输出 JSON，不加任何其他文字，每个要改的编号都要给；整句删掉就给空字符串：
+{{"edits": [{{"id": 编号, "text": "改好的句子"}}]}}"""
+
+
 @dataclass(frozen=True)
 class Sentence:
     id: int
@@ -94,10 +151,18 @@ class Sentence:
 class Flag:
     id: int
     type: str
-    question: str
+    note: str = ""      # 小白想问作者的话;编辑没有
 
 
-# ---------- 切句 / 删句 ----------
+@dataclass(frozen=True)
+class Review:
+    """一种做法对一盘的处理:挑了哪些句子、各改成什么(空串 = 删)、哪些改动没采用。"""
+    flags: list[Flag]
+    changes: dict[int, str]
+    rejected: dict[int, str]
+
+
+# ---------- 切句 / 改句 ----------
 
 
 def iter_fields(node: Any, path: FieldPath = ()) -> Iterator[tuple[FieldPath, str]]:
@@ -136,31 +201,43 @@ def _set_at(node: Any, path: FieldPath, value: str) -> None:
     node[path[-1]] = value
 
 
-def trim(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
-         flags: Sequence[Flag]) -> tuple[dict[str, dict[str, Any]], set[int]]:
-    """删掉被挑中的句子 → (删后的输出, 被挑中但留下的句子编号)。
+def apply_changes(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
+                  changes: dict[int, str]) -> tuple[dict[str, dict[str, Any]], set[int]]:
+    """按编号换句子(空串 = 删)→ (改后的输出, 本该删但留下的句子编号)。没点到的句子逐字不变。
 
-    整段都被挑中时留第一句:空字段会让 App 少一栏、下游章节缺链字段。这种段落说明模板
+    整段都被删时留第一句原文:空字段会让 App 少一栏、下游章节缺链字段。这种段落说明模板
     本来就不该要这个字段,编号返回给报告单独标出。
     """
-    flagged = {f.id for f in flags}
     result = copy.deepcopy(outputs)
     kept: set[int] = set()
     by_field: dict[tuple[str, FieldPath], list[Sentence]] = {}
     for s in sentences:
         by_field.setdefault((s.module, s.path), []).append(s)
     for (module, path), group in by_field.items():
-        remaining = [s for s in group if s.id not in flagged]
-        if len(remaining) == len(group):
+        if not any(s.id in changes for s in group):
             continue
-        if not remaining:
-            remaining = group[:1]
+        parts: list[str] = []
+        for s in group:
+            new = changes.get(s.id, s.text)
+            if new and s.id in changes:
+                new += s.text[len(s.text.rstrip()):]  # 保留原句后面的换行
+            parts.append(new)
+        text = "".join(parts).strip()
+        if not text:
+            text = group[0].text.strip()
             kept.add(group[0].id)
-        _set_at(result[module], path, "".join(s.text for s in remaining).strip())
+        _set_at(result[module], path, text)
     return result, kept
 
 
-# ---------- 小白 ----------
+def added_facts(original: str, new: str) -> list[str]:
+    """改写后多出来的命理词与阿拉伯数字;非空就不采用这次改写。拦不住「会」改成「不会」这类反转。"""
+    terms = [t for t in sorted(_GUARDED_TERMS) if t in new and t not in original]
+    numbers = set(re.findall(r"\d+", new)) - set(re.findall(r"\d+", original))
+    return terms + sorted(numbers)
+
+
+# ---------- 小白与编辑 ----------
 
 
 def _heading(output: dict[str, Any], path: FieldPath) -> str:
@@ -177,8 +254,9 @@ def _heading(output: dict[str, Any], path: FieldPath) -> str:
     return " · ".join(parts)
 
 
-def build_reader_prompt(outputs: dict[str, dict[str, Any]],
-                        sentences: Sequence[Sentence]) -> str:
+def numbered_text(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
+                  prefix: str = "") -> str:
+    """带小标题的逐句编号正文(给模型看,也给人划线用)。"""
     lines: list[str] = []
     module: str | None = None
     path: FieldPath | None = None
@@ -189,47 +267,93 @@ def build_reader_prompt(outputs: dict[str, dict[str, Any]],
         if s.path != path:
             lines += ["", f"【{_heading(outputs[s.module], s.path)}】"]
             path = s.path
-        lines.append(f"{s.id}. {s.text.strip()}")
-    return READER_PROMPT.format(text="\n".join(lines).strip())
+        lines.append(f"{prefix}{s.id}. {s.text.strip()}")
+    return "\n".join(lines).strip()
 
 
-def parse_flags(response: str, sentences: Sequence[Sentence]) -> list[Flag]:
-    """解析小白的回复;结构不对一律 ValueError,不当成「没挑出问题」。"""
-    items = parse_llm_json(response).get("flags")
+def _items(response: str, key: str, valid: set[int]) -> dict[int, dict[str, Any]]:
+    """取出 {key: [{id, …}]} 并核对编号;结构不对一律 ValueError,不当成「没挑出问题」。
+    同一个编号出现两次只记第一次。"""
+    items = parse_llm_json(response).get(key)
     if not isinstance(items, list):
-        raise ValueError(f"小白输出缺 flags 列表(得到 {type(items).__name__})")
-    valid = {s.id for s in sentences}
-    flags: dict[int, Flag] = {}
+        raise ValueError(f"输出缺 {key} 列表(得到 {type(items).__name__})")
+    result: dict[int, dict[str, Any]] = {}
     for item in items:
         if not isinstance(item, dict):
-            raise ValueError(f"小白输出的条目不是对象: {item!r}")
-        raw_id, kind, question = item.get("id"), item.get("type"), item.get("question")
+            raise ValueError(f"条目不是对象: {item!r}")
+        raw_id = item.get("id")
         if isinstance(raw_id, str) and raw_id.strip().isdecimal():
             raw_id = int(raw_id)
         if isinstance(raw_id, bool) or not isinstance(raw_id, int) or raw_id not in valid:
-            raise ValueError(f"小白挑了不存在的编号: {item!r}")
-        if kind not in FLAG_TYPES:
-            raise ValueError(f"小白给的类型不在 {FLAG_TYPES}: {item!r}")
-        if not isinstance(question, str) or not question.strip():
+            raise ValueError(f"编号不存在: {item!r}")
+        result.setdefault(raw_id, item)
+    return dict(sorted(result.items()))
+
+
+def parse_flags(response: str, sentences: Sequence[Sentence], types: tuple[str, ...],
+                *, need_question: bool = False) -> list[Flag]:
+    flags: list[Flag] = []
+    for sid, item in _items(response, "flags", {s.id for s in sentences}).items():
+        kind, question = item.get("type"), item.get("question", "")
+        if kind not in types:
+            raise ValueError(f"类型不在 {types}: {item!r}")
+        if need_question and not (isinstance(question, str) and question.strip()):
             raise ValueError(f"小白没写想问的话: {item!r}")
-        # 同一句被挑两次(两种反应都有)只记第一次
-        flags.setdefault(raw_id, Flag(raw_id, kind, question.strip()))
-    return [flags[i] for i in sorted(flags)]
+        flags.append(Flag(sid, kind, question.strip() if need_question else ""))
+    return flags
 
 
-async def ask_reader(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
-                     client: Any) -> list[Flag]:
+def parse_edits(response: str, sentences: Sequence[Sentence],
+                flags: Sequence[Flag]) -> tuple[dict[int, str], dict[int, str]]:
+    """→ (采用的改动, 没采用的改动及原因);没给改法的句子保留原句并记进原因。"""
+    wanted = {f.id for f in flags}
+    items = _items(response, "edits", wanted)
+    originals = {s.id: s.text for s in sentences}
+    changes: dict[int, str] = {}
+    rejected = {sid: "编辑没给改法,保留原句" for sid in sorted(wanted - set(items))}
+    for sid, item in items.items():
+        text = item.get("text")
+        if not isinstance(text, str):
+            raise ValueError(f"改法不是文字: {item!r}")
+        if added := added_facts(originals[sid], text):
+            rejected[sid] = f"多出了原句没有的 {'、'.join(added)},保留原句:{text.strip()}"
+        else:
+            changes[sid] = text.strip()
+    return changes, rejected
+
+
+async def _call(client: Any, prompt: str) -> str:
     """一次全新的调用:只给成品文字,不给命盘和写作 prompt。瞬断重试口径同 runner。"""
-    prompt = build_reader_prompt(outputs, sentences)
     for attempt in range(3):
         try:
-            response = await client.interpret(prompt, temperature=READER_TEMPERATURE)
-            return parse_flags(response, sentences)
+            return await client.interpret(prompt, temperature=TEMPERATURE)
         except AIProviderError as e:
             if e.reason not in ("timeout", "network") or attempt == 2:
                 raise
             await asyncio.sleep(5 * (attempt + 1))
     raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def ask_reader(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
+                     client: Any) -> Review:
+    prompt = READER_PROMPT.format(text=numbered_text(outputs, sentences))
+    flags = parse_flags(await _call(client, prompt), sentences, READER_TYPES, need_question=True)
+    return Review(flags, {f.id: "" for f in flags}, {})
+
+
+async def ask_editor(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
+                     client: Any) -> Review:
+    text = numbered_text(outputs, sentences)
+    flags = parse_flags(
+        await _call(client, EDITOR_DETECT_PROMPT.format(text=text)), sentences, EDITOR_TYPES)
+    if not flags:
+        return Review([], {}, {})
+    targets = "\n".join(f"{f.id}（{f.type}）" for f in flags)
+    response = await _call(client, EDITOR_REWRITE_PROMPT.format(text=text, targets=targets))
+    return Review(flags, *parse_edits(response, sentences, flags))
+
+
+METHODS = {"小白删句": ask_reader, "编辑改句": ask_editor}
 
 
 # ---------- 读 run ----------
@@ -280,23 +404,37 @@ def render_body(outputs: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines).rstrip()
 
 
-def render_flags(case_id: str, outputs: dict[str, dict[str, Any]],
-                 sentences: Sequence[Sentence], flags: Sequence[Flag],
-                 kept: set[int]) -> str:
+def render_review(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
+                  method: str, review: Review, kept: set[int]) -> str:
     by_id = {s.id: s for s in sentences}
-    lines = [f"## {case_id}(共 {len(sentences)} 句,挑出 {len(flags)} 句)", ""]
-    for f in flags:
+    lines = [f"### {method}(共 {len(sentences)} 句,挑出 {len(review.flags)} 句)", ""]
+    for f in review.flags:
         s = by_id[f.id]
-        note = "(整段都被挑中,留了这一句)" if f.id in kept else ""
-        lines += [f"- **{f.type}**{note} {MODULE_TITLES[s.module]} · {_heading(outputs[s.module], s.path)}",
-                  f"  - 原句：{s.text.strip()}", f"  - 小白问：{f.question}"]
+        if f.id in kept:
+            result = "整段都该删,留了这一句"
+        elif f.id in review.rejected:
+            result = f"没改:{review.rejected[f.id]}"
+        else:
+            result = review.changes[f.id] or "删掉"
+        lines += [f"- {f.id}. **{f.type}** {MODULE_TITLES[s.module]} · "
+                  f"{_heading(outputs[s.module], s.path)}",
+                  f"  - 原句：{s.text.strip()}", f"  - 改成：{result}"]
+        if f.note:
+            lines.append(f"  - 小白问：{f.note}")
     return "\n".join([*lines, ""])
+
+
+async def _review_case(outputs: dict[str, dict[str, Any]], sentences: Sequence[Sentence],
+                       client: Any) -> dict[str, Review]:
+    reviews = await asyncio.gather(*(ask(outputs, sentences, client) for ask in METHODS.values()))
+    return dict(zip(METHODS, reviews))
 
 
 async def run(old_id: str, new_id: str, *, runs_dir: Path, client: Any,
               seed: int | None = None) -> dict[str, Any]:
-    """读两次 run → 小白挑句 → 写三份产物,返回 {out_dir, cases, skipped}。"""
-    check_runs(read_meta(old_id, runs_dir), read_meta(new_id, runs_dir))
+    """读两次 run → 两种做法各处理一遍新版 → 写四份产物,返回 {out_dir, cases, skipped, …}。"""
+    old_meta, new_meta = read_meta(old_id, runs_dir), read_meta(new_id, runs_dir)
+    check_runs(old_meta, new_meta)
     case_ids = sorted(p.name for p in (runs_dir / new_id).glob("case_*") if p.is_dir())
     skipped: dict[str, str] = {}
     pairs: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
@@ -310,63 +448,125 @@ async def run(old_id: str, new_id: str, *, runs_dir: Path, client: Any,
 
     numbered = {c: number_sentences(new) for c, (_, new) in pairs.items()}
     answers = await asyncio.gather(
-        *(ask_reader(pairs[c][1], numbered[c], client) for c in pairs), return_exceptions=True)
+        *(_review_case(pairs[c][1], numbered[c], client) for c in pairs), return_exceptions=True)
 
     seed = seed if seed is not None else random.SystemRandom().getrandbits(32)
     rng = random.Random(seed)
-    blind = ["# 命书盲读", "",
-             "每盘三份,内容来自同一张命盘。读完在「我的选择」后写最像人写的那份(甲 / 乙 / 丙 / 都不行)。",
-             "全部读完再打开 key.json 和 xiaobai.md。", ""]
-    report = ["# 小白挑出的句子", ""]
+    mark = ["# 第一步:划出有 AI 味的句子", "",
+            "凭感觉划,把 [ ] 改成 [x]。先划完再看 blind.md,至少划一张盘;一句都没划的盘不计分。", ""]
+    blind = ["# 第二步:盲读", "",
+             "每盘三份,内容来自同一张命盘。在「我的选择」后写最像人写的那份(甲 / 乙 / 丙 / 都不行)。",
+             "有两份一模一样也正常(没挑出问题)。全部读完再打开 key.json 和 edits.md。", ""]
+    report = ["# 两种做法各改了什么", ""]
     cases: dict[str, Any] = {}
     for case_id, answer in zip(pairs, answers):
         if isinstance(answer, BaseException):
             if not isinstance(answer, (AIProviderError, ValueError)):
                 raise answer
-            skipped[case_id] = f"小白调用失败: {type(answer).__name__}: {answer}"
+            skipped[case_id] = f"挑句或改句失败: {type(answer).__name__}: {answer}"
             continue
         old, new = pairs[case_id]
-        trimmed, kept = trim(new, numbered[case_id], answer)
-        versions = {"旧版": old, "新版": new, "新版+小白": trimmed}
+        sentences = numbered[case_id]
+        versions = {"新版": new}
+        report += [f"## {case_id}", ""]
+        for method, review in answer.items():
+            versions[method], kept = apply_changes(new, sentences, review.changes)
+            report.append(render_review(new, sentences, method, review, kept))
         order = list(versions)
         rng.shuffle(order)
         blind += [f"## {case_id}", ""]
         for side, version in zip(SIDES, order):
             blind += [f"### {side}", "", render_body(versions[version]), ""]
-        blind += ["我的选择:", "", "---", ""]
-        report.append(render_flags(case_id, new, numbered[case_id], answer, kept))
-        cases[case_id] = {"order": dict(zip(SIDES, order)),
-                          "chars": {k: body_chars(v) for k, v in versions.items()},
-                          "flagged": len(answer), "sentences": len(numbered[case_id])}
+        blind += ["我的选择:", "", "### 旧版(不参加盲选,长度一看就知道)", "", render_body(old), "",
+                  "你选的那份比旧版好吗:", "", "---", ""]
+        mark += [f"## {case_id}", "", numbered_text(new, sentences, prefix="- [ ] "), ""]
+        cases[case_id] = {
+            "order": dict(zip(SIDES, order)),
+            "chars": {k: body_chars(v) for k, v in {"旧版": old, **versions}.items()},
+            "sentences": len(sentences),
+            "flagged": {m: [f.id for f in r.flags] for m, r in answer.items()}}
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
     out_dir = runs_dir / f"blind-{stamp}"
     out_dir.mkdir(parents=True)
-    (out_dir / "blind.md").write_text("\n".join(blind), encoding="utf-8")
-    (out_dir / "xiaobai.md").write_text("\n".join(report), encoding="utf-8")
+    for name, lines in (("mark.md", mark), ("blind.md", blind), ("edits.md", report)):
+        (out_dir / name).write_text("\n".join(lines), encoding="utf-8")
+    writer_model = new_meta["identity"]["model"]
     (out_dir / "key.json").write_text(json.dumps(
-        {"seed": seed, "old_run": old_id, "new_run": new_id, "reader_model": client.model,
-         "cases": cases, "skipped": skipped}, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"out_dir": out_dir, "cases": cases, "skipped": skipped}
+        {"seed": seed, "old_run": old_id, "new_run": new_id, "writer_model": writer_model,
+         "checker_model": client.model, "cases": cases, "skipped": skipped},
+        ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"out_dir": out_dir, "cases": cases, "skipped": skipped,
+            "same_model": client.model == writer_model}
+
+
+# ---------- 人工划线对照 ----------
+
+
+def read_marks(text: str) -> dict[str, tuple[set[int], int]]:
+    """mark.md → {盘: (划中的编号, 总句数)}。"""
+    marks: dict[str, tuple[set[int], int]] = {}
+    case_id = ""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            case_id = line[3:].strip()
+            marks[case_id] = (set(), 0)
+        elif m := re.match(r"- \[(.*?)\] (\d+)\. ", line):
+            chosen, total = marks[case_id]
+            if m[1].strip():
+                chosen.add(int(m[2]))
+            marks[case_id] = (chosen, total + 1)
+    return marks
+
+
+def score(blind_dir: Path) -> str:
+    """两种做法挑的句子 vs 人划的句子。划过线的盘合并计算。"""
+    key = json.loads((blind_dir / "key.json").read_text(encoding="utf-8"))
+    marks = read_marks((blind_dir / "mark.md").read_text(encoding="utf-8"))
+    for case_id, case in key["cases"].items():
+        if marks.get(case_id, (set(), 0))[1] != case["sentences"]:
+            raise ValueError(f"mark.md 里 {case_id} 的句数和 key.json 对不上,只改 [ ],别增删句子")
+    scored = [c for c in key["cases"] if marks[c][0]]
+    if not scored:
+        raise ValueError("mark.md 里还没有划任何句子(把 [ ] 改成 [x])")
+    human = sum(len(marks[c][0]) for c in scored)
+    total = sum(key["cases"][c]["sentences"] for c in scored)
+    lines = [f"划了 {len(scored)} 张盘:{total} 句里你划了 {human} 句。随便挑,命中率也有 {human / total:.0%}。",
+             "", "| 做法 | 挑了几句 | 命中率(挑的里面你也划了) | 找全率(你划的里面它挑到) |", "|---|---|---|---|"]
+    for method in METHODS:
+        picked = sum(len(key["cases"][c]["flagged"][method]) for c in scored)
+        hit = sum(len(marks[c][0] & set(key["cases"][c]["flagged"][method])) for c in scored)
+        precision = f"{hit / picked:.0%}" if picked else "—"
+        lines.append(f"| {method} | {picked} | {precision} | {hit / human:.0%} |")
+    return "\n".join(lines)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="evalkit.naive_reader", description="小白读者挑句 + 新旧三版盲读表")
-    parser.add_argument("old_run", help="改模板之前的 run 目录名")
-    parser.add_argument("new_run", help="改模板之后的 run 目录名")
+        prog="evalkit.naive_reader", description="两种挑句改句的做法 + 盲读表 + 人工划线对照")
+    parser.add_argument("runs", nargs="*", metavar="RUN", help="旧版 run 新版 run(目录名)")
     parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
+    parser.add_argument("--score", type=Path, metavar="DIR", help="划完 mark.md 后对这个盲读目录算分")
     args = parser.parse_args(argv)
+    if len(args.runs) != (0 if args.score else 2):
+        parser.error("给两个 run(旧版 新版),或者只给 --score 目录")
     try:
-        summary = asyncio.run(run(args.old_run, args.new_run, runs_dir=args.runs_dir,
-                                  client=create_judge_client()))
-    except (RuntimeError, ValueError) as e:
+        if args.score:
+            print(score(args.score))
+            return 0
+        summary = asyncio.run(run(*args.runs, runs_dir=args.runs_dir, client=create_judge_client()))
+    except (OSError, RuntimeError, ValueError) as e:
         print(f"ERROR: {e}")
         return 2
     for case_id, reason in summary["skipped"].items():
         print(f"⚠️ 跳过 {case_id}: {reason}")
-    print(f"盲读表: {summary['out_dir'] / 'blind.md'}({len(summary['cases'])} 盘)")
-    print("读完再看同目录的 key.json(答案)和 xiaobai.md(小白挑的句子)")
+    if summary["same_model"]:
+        print("⚠️ 挑句的和写命书的是同一个模型,容易放过自己写的毛病。"
+              "在 .env 里设 JUDGE_PROVIDER / JUDGE_MODEL / JUDGE_API_KEY 换一家更可信")
+    out_dir = summary["out_dir"]
+    print(f"{len(summary['cases'])} 盘已就绪:{out_dir}")
+    print("1. mark.md 划出有 AI 味的句子  2. blind.md 盲选  3. 再看 key.json 和 edits.md")
+    print(f"划完线算分:./chapter_trial.sh --score {out_dir}")
     return 1 if summary["skipped"] or not summary["cases"] else 0
 
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# 命书 M1 / M2 新旧模板对比 + 小白挑句,产出一份盲读表。真实 API,花小钱。
+# 命书 M1 / M2 新旧模板对比 + 两种挑句改句的做法,产出划线清单与盲读表。真实 API,花小钱。
 #
 #   cd backend && ./chapter_trial.sh [旧版提交] [盘数]     默认 origin/main、3 盘
+#   cd backend && ./chapter_trial.sh --score <盲读目录>     划完 mark.md 后算分,不调 AI
 #
-# 3 盘 = 18 次调用:M0 3 次(新旧共用)、旧版 6 次、新版 6 次、小白 3 次。
-# 中途失败直接重跑:成功过的条目走 evalkit/runs/chapter-trial/.cache,不再花钱(小白除外)。
+# 3 盘 = 24 次调用:M0 3 次(新旧共用)、旧版 6 次、新版 6 次、小白 3 次、编辑 6 次。
+# 中途失败直接重跑:成功过的条目走 evalkit/runs/chapter-trial/.cache,不再花钱(小白与编辑除外)。
 # .env 不在 backend/ 下时:ENV_FILE=/path/to/.env ./chapter_trial.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -38,6 +39,11 @@ generate() {  # <backend 目录> <run 名> <模块>
     fi
 }
 
+if [[ "$BASE" == --score ]]; then
+    py -m evalkit.naive_reader --score "${2:?要给盲读目录}"
+    exit
+fi
+
 mkdir -p "$RUNS"
 git worktree add --quiet --detach "$OLD_TREE" "$BASE"
 trap 'git worktree remove --force "$OLD_TREE"' EXIT
@@ -52,5 +58,5 @@ rc=0
 wait "$old_pid" || rc=$?
 wait "$new_pid" || rc=$?
 (( rc == 0 )) || exit "$rc"
-echo "3/3 小白通读新版…"
+echo "3/3 小白和编辑各处理一遍新版…"
 py -m evalkit.naive_reader "$STAMP-old" "$STAMP-new" --runs-dir "$RUNS"
