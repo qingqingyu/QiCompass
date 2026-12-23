@@ -72,6 +72,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **模板目录只留现役版本**（D2，2026-12-04 拍板，`tools/check.py` 的 `template-current` 项拦截）：改模板一律 `git mv` 三语 `{module}_v{N}.md` → `_v{N+1}.md` 后改正文，不新建一份把旧的留在目录里；历史只在 `prompts/CHANGELOG.md` 与 git 历史里。旧版本的缓存行不会报错（解读按当前版本取键；链字段选行 / 翻译原文核验遇到旧版本上游行直接排除 → 409 重生成）
 - 有 regression 的正确处理：`cd backend && ./eval.sh` 起 UI（127.0.0.1:8899）看退化清单逐条判断——真退化就改模板，判据误报就修 `evalkit/checks/`；**禁止**直接改 BASELINE 掩盖退化
 - 首轮基线未定（真实跑 20 盘 × 8 模块 = 160 次调用 + L2 failure 全量人工复核 + S05 裁判校准，属真人步骤）；基线定了之后 `backend/evalkit/runs/BASELINE` 进 git
+- **M1 / M2 文风盲读(2026-12-23,人工步骤)**:`cd backend && ./chapter_trial.sh [旧版提交] [盘数]`(真实 API)出旧版 / 新版 / 新版 + 小白删句三份盲读表。M1 v8 / M2 v9 已删字数下限与「写具体场景」的要求(依据见 `prompts/CHANGELOG.md`),M3 / M5 / M7 等盲读通过再跟;小白(`evalkit/naive_reader.py`)只挑句、由代码删,不改写,不进线上请求
 - L3 裁判配置：`JUDGE_PROVIDER` / `JUDGE_MODEL` / `JUDGE_API_KEY`（默认回落 `AI_*`）；真实 run 默认开裁判，`--skip-judge` 跳过
 - 不接 GitHub Actions（对齐 2026-08-14「本地优先」决定），拦截靠本规则
 - 事实源：`docs/prompt评测机设计决策.md`（含实施偏差记录）+ `docs/prompt评测机-slices/`

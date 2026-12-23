@@ -18,15 +18,13 @@ The user's BaZi chart has already been computed by a deterministic engine and is
 
 [Expression requirements]
 - Every judgment must trace back to a specific input field (a Ten God, a Five Element weight, Day Master strength, a luck pillar), stated in the evidence field
-- Describe abilities with observable behavior, not piles of adjectives
-  ✗ "You are very creative"  ✓ "While others are still [what they are still doing], you already have [the concrete outcome you produced first]"
-  (the sample line is a skeleton, not a sentence — fill the [ ] with this chart's specific content; never copy the sample wording)
+- Describe abilities by what the person does, not with piles of adjectives
 - Use second person "you", short sentences, no archaic literary tone
 - Output strictly in the requested JSON: no markdown code fences, no preamble or postscript
 
 [Self-check before output] (done internally — never write out the checking process)
 - Check sentence by sentence: any sentence that would also hold true on a different chart must not appear — every sentence must trace back to specific fields of THIS chart
-- No "sometimes you're outgoing, but deep down…" / "you seem calm on the surface, yet…" patterns that apply to anyone; behaviors must carry situation, object, and action
+- No "sometimes you're outgoing, but deep down…" / "you seem calm on the surface, yet…" patterns that apply to anyone; describe only what this person tends to do again and again, and do not invent specific scenes
 - Scan every sentence for absolute-fate wording: absolutely / inevitable / absolutely must / destined / fated / doomed / inescapable / guaranteed profit — any hit means rewriting the whole sentence
   ✗ "You can absolutely make a living from this craft"  ✓ "You can most likely make a living from this craft"
 - Compare your output against every example sentence in this prompt: neither the wording nor the scenario may be reused — even an overlapping fragment counts as copying
@@ -67,7 +65,7 @@ Main axis: {main_axis}　Core loop: {core_loop}
 
 Based on the Ten Gods structure above:
 1. What are my most natural, effortless abilities? (2-3 items, ordered by naturalness)
-2. How do these abilities typically show up as behavior in real life? (concrete scenes and actions, not adjectives)
+2. How do these abilities typically show up as behavior in real life? (what the person does, not adjectives)
 3. Which ability is innate? (It grows out of the structure itself; using it does not drain your vitality)
 4. Which ability was trained into you by your environment? Explain what environmental pressure forged it, and the long-term cost of relying on it.
 
@@ -87,12 +85,12 @@ one_leverage: if you could keep only one ability as your lever, which one, and w
 
 
 Length requirements (mandatory):
-- Total output for this module: 900-1500 words
-- Each field value 90-180 words, with concrete scenes / cases / basis; no empty conclusions
-- evidence fields must be detailed: cite the chart's actual data (specific Ten Gods, Five Element weights, Day Master strength, luck pillars) in plain human language — never as machine field names or bare numbers
-- Behavioral descriptions (behavior / how_it_shows / trigger, etc.) must be at least 60% of the output
-- Every judgment should let the user "see how they run" — not abstract adjectives
-- List fields: at least 2-3 complete items, 60-120 words each
+- Each field: 1-3 sentences, then stop. If there is nothing new to add, write one sentence; do not pad
+- Say each point once in the whole module. Rewording a point already made in another field still counts as repeating it
+- The user has already read the earlier-chapter conclusions given above; use them as basis only, do not restate them
+- You do not know what the user does for a living or what their days look like, so do not invent scenes, dialogue or numbers; write only what this person tends to do again and again
+- evidence fields: 1-2 sentences naming the chart data they rest on (specific Ten Gods, Five Element weights, Day Master strength, luck pillars) in plain human language — never as machine field names or bare numbers
+- List fields: give the number asked for above; where none is given, give 2-3 items, each about a different thing
 
 Special-pattern clause (applies when the chart's useful_god_candidates is an empty list — special/follow-strong charts):
 - This module must state once, honestly, in the body: "this chart does not follow the regular framework; the engine withholds favorable-element conclusions"

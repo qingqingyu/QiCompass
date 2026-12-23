@@ -44,4 +44,7 @@
 - `cd backend && python -m evalkit.runner`:动的是 M0–M7 模板(`m[0-7]_*.md`)或 `render_prompt` 的渲染逻辑时,
   真实 run 要求无 regression(CLAUDE.md「Prompt 回归守护栏」;`--dry-run` 只渲染不调 AI)。
   合盘 / 问事模板不在主 runner 范围,走上面第 5 步的风格采样
+- `cd backend && ./chapter_trial.sh [旧版提交] [盘数]`:M1 / M2 的文风盲读(真实 API,默认 3 盘 18 次调用)。
+  新旧模板各生成一份,再由「小白读者」逐句挑出看不懂 / 重复 / 空话的句子、代码删掉,三份随机排成甲乙丙。
+  旧版提交要选改模板之前的(默认 `origin/main`,合并后要显式传)
 - 统一入口 `python3 tools/check.py` 会按改动文件挑出该跑的检查

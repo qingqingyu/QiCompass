@@ -429,8 +429,8 @@ def test_v1_m1_renders_with_chain_inputs():
     # 无未填充占位符(与 M0/M2-M6 同标准检查)
     leftover = re.findall(r'(?<!\{)\{[a-z_][a-z0-9_]*\}(?!\})', prompt)
     assert not leftover, f"M1 prompt 中仍有未填充占位符: {leftover}"
-    # M1 模板含篇幅约束(1500-2500 字,长文模块)
-    assert "1500-2500" in prompt, "M1 应含篇幅约束(加长版)"
+    # M1 v8 起限每字段 1-3 句(去 AI 味,2026-12-23),不再有字数下限
+    assert "每个字段 1-3 句" in prompt
 
 
 def test_v1_m2_to_m6_render_with_chain_inputs():

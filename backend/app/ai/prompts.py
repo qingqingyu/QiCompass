@@ -47,8 +47,8 @@ PROMPT_VERSIONS: dict[str, int] = {
     "daily_ask": 4,             # 问事(踩盘问答),上下文由端点组装;v4 去 AI 味(删金句收尾与客服腔)
     "daily_fortune_image": 3,   # 每日运势插画:无 .md 模板(image_prompt.py 拼装),版本只用于缓存键
     "m0_structure": 13,         # 免费:识别主线结构 + 产 structure_fingerprint
-    "m1_talent": 7,             # 免费:天赋能力(innate/trained/defensive + one_leverage)
-    "m2_high_low": 8,           # 付费:高配/低配 + 阈值(环境/信念/觉察)
+    "m1_talent": 8,             # 免费:天赋能力(innate/trained/defensive + one_leverage);v8 去 AI 味(删字数下限与场景要求)
+    "m2_high_low": 9,           # 付费:高配/低配 + 阈值(环境/信念/觉察);v9 去 AI 味(同 m1 v8)
     "m3_system": 8,             # 付费:人生系统模式(运行模式/失效环境/理想结构)
     "m4_health": 8,             # 付费:健康续航(需 age + current_concern)
     "m5_wealth": 7,             # 付费:财富结构(需 assets_summary + preference)

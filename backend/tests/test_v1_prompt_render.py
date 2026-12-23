@@ -7,7 +7,7 @@
 4. chart 字段是 JSON 字符串(含 ensure_ascii=False)
 5. 链式注入字段(structure_fingerprint 等)是 JSON 字符串
 6. PROMPT_VERSIONS 8 个新 entry 全部 = 1
-7. 篇幅约束(M1/M2/M3/M5/M7 含"1500-2500 字"提示,M0/M4/M6 不含)
+7. 篇幅约束(M3/M5/M7 含"1500-2500 字"提示,M0/M4/M6 不含;M1/M2 限每字段 1-3 句)
 8. chart_builder.build_v1_chart() 基本路径 + 从格降级
 9. v1 模板无未填充占位符残留(无 { 残留)
 """
@@ -271,8 +271,8 @@ def test_v1_prompt_versions_registry_matches_expected():
     # (v1 prompt 系统共享一节 + m0_structure 小节),此处只锁当前数值。
     expected = {m: 2 for m in v1_modules}
     expected["m0_structure"] = 13
-    expected["m1_talent"] = 7
-    expected["m2_high_low"] = 8
+    expected["m1_talent"] = 8
+    expected["m2_high_low"] = 9
     expected["m3_system"] = 8
     expected["m4_health"] = 8
     expected["m5_wealth"] = 7
@@ -351,16 +351,32 @@ def test_compat_free_paid_zh_files_load():
         assert "写作要求（" in tpl, f"{module} zh 模板缺写作要求块"
 
 
-# ===== 7. 篇幅约束(用户决策 2026-08-11: M1/M2/M3/M5/M7 加长至 1500-2500 字) =====
+# ===== 7. 篇幅约束(用户决策 2026-08-11: M1/M2/M3/M5/M7 加长至 1500-2500 字;
+# 2026-12-23 去 AI 味:M1/M2 先试改成每字段 1-3 句、不编场景,盲读通过再推到其余三章) =====
 
-_LONG_MODULES = ["m1_talent", "m2_high_low", "m3_system", "m5_wealth", "m7_manual"]
+_LONG_MODULES = ["m3_system", "m5_wealth", "m7_manual"]
+_CONCISE_MODULES = ["m1_talent", "m2_high_low"]
 _SHORT_MODULES = ["m0_structure", "m4_health", "m6_dynamics"]
 
 
 @pytest.mark.parametrize("module", _LONG_MODULES)
 def test_v1_long_modules_have_length_hint(module: str):
-    """M1/M2/M3/M5/M7 模板含'1500-2500 字'篇幅约束。"""
+    """M3/M5/M7 模板含'1500-2500 字'篇幅约束。"""
     assert "1500-2500 字" in _zh_template(module), f"{module} 模板缺篇幅约束"
+
+
+@pytest.mark.parametrize("module", _CONCISE_MODULES)
+@pytest.mark.parametrize("language, required, removed", [
+    ("zh", ("每个字段 1-3 句", "不编场景"), ("1500-2500", "150-300", "具体场景/案例", "必须带情境")),
+    ("zh-hant", ("每個欄位 1-3 句", "不編場景"), ("1500-2500", "150-300", "具體場景/案例", "必須帶情境")),
+    ("en", ("1-3 sentences", "do not invent scenes"),
+     ("900-1500 words", "90-180 words", "concrete scenes", "must carry situation")),
+])
+def test_v1_concise_modules_ask_for_less_in_every_language(module, language, required, removed):
+    """M1/M2 三语:字数下限与「写具体场景」都已删,换成每字段 1-3 句、不编场景。"""
+    template = _load_template(module, language, PROMPT_VERSIONS[module])
+    assert [s for s in required if s not in template] == []
+    assert [s for s in removed if s in template] == []
 
 
 @pytest.mark.parametrize("module", _SHORT_MODULES)
