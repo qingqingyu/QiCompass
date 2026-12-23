@@ -208,3 +208,15 @@
 ### 总双 review(2026-12-17,dual-review-loop)
 
 3 轮收敛:R1 Three Check 1 个 P3(test_dui_pan.py 注释缩进,修 `37a2955`)+ code-review-expert 0;R2 Three Check 0 + code-review-expert 1 个 P2(promo `_parse_birth_from_form` 返回注解仍是 3 元组,修 `d5ef4e2`,纯注解);R3 双零收敛。两笔修复零行为变化;backend 1881 全绿(`check.py` 全 PASS),iOS 零改动、维持批次基线 1073 passed。已知接受边界全部维持原判,未重开。
+
+### 复核修复(2026-12-23,review 方直接改)
+
+用户 2026-12-23 要求复核后把发现的问题直接改掉、合进 main。
+
+- **pull 路径同类空窗(上文「review 移交的已知边界」第一条)已修**:`SyncManager.pull()` 在队列里有属于当前账号的待补报项时,拉取前先走与 `push` 共用的 `uploadThenFlushPending`(上传 → 补报 → 补传被跳过的盘),本机的盘没有全部传上去就连拉取一起跳过(state 保持上传失败;首次上传失败时旧盘还在云端,拉取会经 `mergeToLocal` 把它塞回本机)。没有待补报项时与原来一样直接拉取。挑「该由当前账号补报的项」的口径抽成 `nextReportablePending()`,`drainOutbox` 与 pull 预检共用;预检读队列失败按「没有」处理并记 error(补报读同一份队列,同样发不出去)。测试:改写 `testPullFlushesPendingBeforePulling`(→ `testPullUploadsThenFlushesPendingBeforePulling`)与 `testReplacementQueuedWhileSignedOutIsReportedBeforeFirstPullAfterSignIn` 的期望顺序,新增 4 条(预先上传的确实是本机新盘 / 预先上传失败不补报不拉取 / 跳过的盘补报后补传再拉取 / 只有别的账号的项时直接拉取)。**这部分未经 Xcode 编译与测试**(review 方在 Linux 容器里改,当时没有可连的 Mac)——见下方 U3。
+- 文档漏改两处:`bazi-app-design-doc.md` 接口说明的 content_hash 改到 v3(两条分支都含 IANA 时区名);`docs/时辰未知设计决策.md` 契约行补「TASK-40.1 两条分支都加入时区名」。任务书的文档清单漏了这两处(任务书由 review 方写)。
+- `backend/spikes/` 三个实验脚本(`prompt_validation/run_v1_chain_spike.py`、`prompt_validation/run_spike.py`、`xiji_v2_calibration.py`)的 `engine.calculate` 补 `birth_timezone="Asia/Shanghai"`(用例都只记 +08:00,与 `evalkit/runner.py`、`tests/test_xiji.py` 同口径);此前一跑就 TypeError,它们不在任何检查里。
+- 范围外顺带:`tests/test_public_chart.py::test_logs_never_contain_birth_info_when_engine_fails`(TASK-45.1)在 Python 3.13 下红——3.13 的回溯会印出整条多行 raise 语句的源码,消息字面量 "bad date" 写在 raise 里就被断言当成泄露。改成先拼好消息再 raise;用「把异常消息拼进日志」的变异实测该用例仍会红。部署镜像是 3.12,线上不受影响。
+
+**U3(需 macOS + Xcode)**:跑 `ChartReplacementTests` 与全量 `QiCompassTests`,确认上面的 iOS 改动编译通过、全绿(预期 1073 + 4 = 1077);红了按测试改,不改期望顺序的口径(先上传 → 补报 → 拉取)。
+

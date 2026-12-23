@@ -3,8 +3,9 @@ import Foundation
 /// 待上报的「旧盘 → 新盘」替换(TASK-32.7)。
 ///
 /// 本机替换做完后要告诉服务端(`/api/sync/replace`,让旧盘下云)。网络失败 / 未登录时
-/// 不丢:记进 UserDefaults,下次 pull 之前、push 上传之后先补报
-/// (SyncManager.flushPending;push 的顺序见 SyncManager.push 文档,TASK-40.3)。
+/// 不丢:记进 UserDefaults,下次上传成功之后补报——push 与 pull 都先上传本机的盘、
+/// 上传成功才补报(SyncManager.flushPending;顺序见 SyncManager.push 文档 TASK-40.3,
+/// pull 见 SyncManager.pull 文档 TASK-40 review)。
 /// 读取时数据损坏、编码失败都显式抛错,不当成「没有待上报」——丢了旧盘就永远留在
 /// 云端。(`UserDefaults.set` 本身不报错,落盘失败无从探测,不在承诺之内。)
 struct ChartReplacementOutbox: Equatable {

@@ -160,10 +160,7 @@ final class SyncManager {
             // 「下一个登录的账号」,即当前这个。其他账号的项保持原位
             let item: ChartReplacementOutbox.Pending
             do {
-                let account = currentAccountId()
-                guard let next = try outbox.pending().first(where: {
-                    $0.accountId == nil || $0.accountId == account
-                }) else { return }
+                guard let next = try nextReportablePending() else { return }
                 item = next
             } catch {
                 AppLogger.persistence.error(
@@ -202,6 +199,16 @@ final class SyncManager {
                 "sync.replace.ok oldHash=\(item.oldHash.prefix(8), privacy: .public) newHash=\(item.newHash.prefix(8), privacy: .public)"
             )
         }
+    }
+
+    /// 队列里下一条该由当前账号补报的项:accountId == 当前账号,或未登录时入队的 nil 项
+    /// (报给「下一个登录的账号」,即当前这个)。其他账号的项不算。`drainOutbox` 挑项与
+    /// `pull` 判断「要不要先上传」共用这一份口径(TASK-40.2 / TASK-40 review)。
+    private func nextReportablePending() throws -> ChartReplacementOutbox.Pending? {
+        let account = currentAccountId()
+        return try outbox.pending().first(where: {
+            $0.accountId == nil || $0.accountId == account
+        })
     }
 
     /// pull 带回来的替换记录在**合并新盘之后**处理:当前用户关联着 oldHash 且新盘快照
@@ -265,6 +272,14 @@ final class SyncManager {
     // MARK: - pull
 
     /// 拉云端所有命盘 → 合并到本地(本地缺失的 insert,本地已有的不覆盖)。
+    ///
+    /// 有属于当前账号的待补报替换时,拉取前**先上传、后补报**(与 `push` 同一个
+    /// `uploadThenFlushPending`;TASK-40 review,2026-12-23):旧顺序「先补报再拉取」在
+    /// 新盘没传上去时(改出生信息那次上传失败,替换留在队列)让服务端把旧盘下云——
+    /// 云端新旧两张盘都没有,而 App 启动只 pull 不 push,要等下次改名 / 换盘 / 重新登录
+    /// 才补上,期间新设备登录拉不到这张盘。本机的盘没有全部传上去时**连拉取一起跳过**
+    /// (state 保持上传失败):首次上传失败时旧盘还在云端,拉取会经 `mergeToLocal`
+    /// 把它重新塞回本机。没有待补报项时与原来一样直接拉取,不多一次上传。
     func pull() async {
         guard auth.isLoggedIn else {
             AppLogger.app.info("sync.pull.skip reason=not_logged_in")
@@ -275,10 +290,16 @@ final class SyncManager {
 
         do {
             // Slice 6:pull 前先 backfill 老 link.userId(从 userLocalId 升级到 currentUserId)
-            // 确保后续 collectLocalCharts 按 currentUserId 过滤能命中老命盘
+            // 确保后续 collectLocalCharts 按 currentUserId 过滤能命中老命盘——
+            // 下面的预先上传同样依赖它,必须在它之后
             backfillLocalLinks()
-            // TASK-32.7:先补报上次没报上去的替换(旧盘要尽快下云)
-            await flushPending()
+            if hasReportablePendingBeforePull() {
+                guard await uploadThenFlushPending() else {
+                    AppLogger.app.info("sync.pull.skip reason=upload_failed_before_flush")
+                    return
+                }
+                state = .pulling
+            }
             let resp = try await apiClient.syncPull()
             let pulledCount = resp.charts.count
             let insertedCount = await mergeToLocal(resp.charts)
@@ -293,6 +314,20 @@ final class SyncManager {
                 "sync.pull.failed error=\(String(describing: error), privacy: .public)"
             )
             state = .failed(String(localized: "同步拉取失败，请稍后重试"))
+        }
+    }
+
+    /// pull 前的预检:队列里有没有该由当前账号补报的项。读队列失败时记 error 并按「没有」
+    /// 处理——补报读的是同一份队列,同样读不到、什么都发不出去,服务端不会因此把旧盘
+    /// 下云,照常拉取即可;若按拉取失败处理,队列存储一坏 pull 就永远失败。
+    private func hasReportablePendingBeforePull() -> Bool {
+        do {
+            return try nextReportablePending() != nil
+        } catch {
+            AppLogger.persistence.error(
+                "sync.pull.outbox_read_failed error=\(String(describing: error), privacy: .public) — 补报同样读不到队列,照常拉取"
+            )
+            return false
         }
     }
 
@@ -427,14 +462,22 @@ final class SyncManager {
             AppLogger.app.info("sync.push.skip reason=not_logged_in")
             return
         }
-        guard let skipped = await uploadLocalCharts() else {
-            // 上传失败:不补报。本机已替换的旧盘仍留在待上报队列,下次 push 成功后报
-            return
-        }
+        await uploadThenFlushPending()
+    }
+
+    /// `push` 的「①上传 → ②补报 → ③补传被跳过的盘」,`pull` 在有待补报项时拉取前也走
+    /// 这里(TASK-40 review)。返回 = 本机的盘是否都已上云:① 失败 → false(没有补报,
+    /// 本机已替换的旧盘仍留在待上报队列,下次上传成功后报);③ 补传失败 → false
+    /// (② 已做,state 为 .failed);否则 true。② 的补报失败不影响返回值——上传已成功,
+    /// 补报失败只是旧盘晚一点下云,队列保留等下次。
+    @discardableResult
+    private func uploadThenFlushPending() async -> Bool {
+        guard let skipped = await uploadLocalCharts() else { return false }
         await flushPending()
         if !skipped.isEmpty {
-            _ = await uploadLocalCharts()
+            return await uploadLocalCharts() != nil
         }
+        return true
     }
 
     /// 只做上传,不补报(`push` 的后半段;`reportReplacement` 在「刚入队的替换要等

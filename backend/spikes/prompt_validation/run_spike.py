@@ -266,6 +266,9 @@ def run_spike(
                     gender=case["gender"],
                     longitude=case["longitude"],
                     zi_hour_rule=case["zi_hour_rule"],
+                    # 用例只记 +08:00 偏移、无出生地(TASK-40.1 起 birth_timezone 必填);
+                    # 取偏移一致的真实时区,与 evalkit/runner.py 同口径
+                    birth_timezone="Asia/Shanghai",
                 )
                 calc_ms = (time.perf_counter() - calc_start) * 1000
                 result_entry["calc_duration_ms"] = round(calc_ms, 1)
