@@ -106,7 +106,7 @@ def test_checkers_see_finished_text_only():
     """看到的是成品:有小标题和编号,没有命理依据。"""
     outputs = _outputs()
     text = nr.numbered_text(outputs, nr.number_sentences(outputs))
-    assert "【天赋能力 1 埋头钻研 · 行为表现】" in text
+    assert "【天赋能力 1 埋头钻研 · 平时的样子】" in text
     assert "1. 你学东西很深。" in text
     assert "偏印权重" not in text
 

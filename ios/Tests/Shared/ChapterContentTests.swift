@@ -289,11 +289,11 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("threshold 应为问句门头，实际:\(content.nodes[0])")
         }
         XCTAssertEqual(children.count, 3)
-        guard case .section("环境资源", let envChildren) = children[0],
+        guard case .section("环境", let envChildren) = children[0],
               case .fields(let envFields)? = envChildren.first else {
-            return XCTFail("environment 应为「环境资源」嵌套小节")
+            return XCTFail("environment 应为「环境」嵌套小节")
         }
-        XCTAssertEqual(envFields.map(\.label), ["跑得开的环境", "压制它的环境"])
+        XCTAssertEqual(envFields.map(\.label), ["放得开的环境", "压住你的环境"])
     }
 
     // MARK: - M2 高配 vs 低配(2026-11-10 叁章问句门头装配)
@@ -343,7 +343,7 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("应解析成功")
         }
         guard case .section("两者的分界点在哪里?", let children)? = content.nodes.first,
-              case .section("环境资源", _)? = children.first else {
+              case .section("环境", _)? = children.first else {
             return XCTFail("通用回落应为问句门头+名词嵌套，实际:\(content.nodes)")
         }
     }
@@ -381,6 +381,7 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("failure_environments 节内应为条目卡")
         }
         XCTAssertEqual(failures.count, 1)
+        XCTAssertEqual(failures[0].fields.map(\.label), ["会怎么变差"])
         guard case .section(_, let checklistChildren)? = content.nodes.last,
               case .bullets(let checks)? = checklistChildren.first else {
             return XCTFail("environment_checklist 节内应为条目列")
@@ -400,7 +401,7 @@ final class ChapterContentTests: XCTestCase {
               case .fields(let fields)? = children.first else {
             return XCTFail("通用回落应为问句门头+键值组，实际:\(content.nodes)")
         }
-        XCTAssertEqual(fields.map(\.label), ["输入", "加工", "输出", "回血"])
+        XCTAssertEqual(fields.map(\.label), ["什么让你来劲", "接手以后", "做成什么样", "累了怎么缓"])
     }
 
     // MARK: - M5 生财之道(2026-11-22 陆章问句门头)
@@ -500,17 +501,21 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("energy_path 节内应为条目卡")
         }
         XCTAssertEqual(stages.count, 2)
-        // 消歧边界:override 只作用于 vulnerability.point,杠杆的 point 仍是「支点」
+        // 条目卡里的字段同样按父键消歧:mechanism 在升级路线里是「为什么」,
+        // 在失效环境里才是「会怎么变差」
+        XCTAssertEqual(stages[0].fields.map(\.label), ["这一步", "为什么"])
+        XCTAssertEqual(stages[0].fields.first?.value, "越做越有劲")
+        // 消歧边界:同名字段在杠杆与易卡处各有各的标签
         guard case .section(_, let levChildren)? = content.nodes.dropFirst().first,
               case .fields(let levFields)? = levChildren.first else {
             return XCTFail("leverage 节内应为键值组")
         }
-        XCTAssertEqual(levFields.map(\.label), ["支点", "输入", "输出", "原理"])
+        XCTAssertEqual(levFields.map(\.label), ["哪件事", "你要花的", "能换来的", "为什么"])
         guard case .section(_, let vulnChildren)? = content.nodes.dropFirst(2).first,
               case .fields(let vulnFields)? = vulnChildren.first else {
             return XCTFail("vulnerability 节内应为键值组")
         }
-        XCTAssertEqual(vulnFields.map(\.label), ["易损点", "条件", "失效机制", "自查"])
+        XCTAssertEqual(vulnFields.map(\.label), ["卡在哪", "什么情况下", "怎么卡住的", "问问自己"])
     }
 
     func test_m6_specializationFallsBackWithoutQuestionArrays() {
@@ -595,9 +600,9 @@ final class ChapterContentTests: XCTestCase {
         XCTAssertEqual(items.count, 2)
         XCTAssertEqual(items[0].title, "深度理解与转述")
         // name 已被取作题,不再进字段
-        XCTAssertEqual(items[0].fields.map(\.label), ["行为表现", "据", "能量"])
-        // energy 枚举中文化:gain → 回血
-        XCTAssertEqual(items[0].fields.last?.value, "回血")
+        XCTAssertEqual(items[0].fields.map(\.label), ["平时的样子", "据", "做起来"])
+        // energy 枚举中文化:gain → 越做越有劲
+        XCTAssertEqual(items[0].fields.last?.value, "越做越有劲")
     }
 
     // MARK: - M1 天赋本事(2026-11-07 贰章问句门头装配)
@@ -786,7 +791,7 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("reset_7day 应为条目卡，实际:\(content.nodes[0])")
         }
         XCTAssertEqual(items[0].title, "第 1 天")
-        XCTAssertEqual(items[0].fields.map(\.label), ["焦点", "动作"])
+        XCTAssertEqual(items[0].fields.map(\.label), ["重点", "怎么做"])
     }
 
     // MARK: - 字符串数组 → 条目列;顶层注 → 小字注

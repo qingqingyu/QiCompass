@@ -368,7 +368,7 @@ struct ChapterContent: Equatable {
     // - v7 组装的兜底口径照搬:未消费键走通用节点 + extras 日志(不静默丢)
     /// M1 专属装配(2026-11-07,贰章命名层拍板):天赋/训练/防御三组条目卡与
     /// 唯一杠杆收进问句门头。此前 M1 走通用路径,数组直接成 .items 裸卡堆,
-    /// 三分类只能靠字段形状猜(回血/训练来源/实际代价),labels 里四词无门可
+    /// 三分类只能靠字段形状猜(当时的标签:回血/训练来源/实际代价),labels 里四词无门可
     /// 上(S4 R12 三层引导句也因此从未命中过)。与 m0Nodes 同款纪律:四键
     /// 各自条件成节,未消费键走 leftoverNodes 不静默丢;四键一个节都不成 →
     /// 返回 nil 落回通用渲染(老缓存/违约形态)。
@@ -801,7 +801,7 @@ struct ChapterContent: Equatable {
         // 对象数组 → 条目卡
         let items = nonNull.compactMap { value -> ChapterItem? in
             guard case .object(let pairs) = value else { return nil }
-            return item(from: pairs)
+            return item(from: pairs, parent: key)
         }
         if items.count == nonNull.count {
             return .items(items)
@@ -810,7 +810,8 @@ struct ChapterContent: Equatable {
         return .bullets(nonNull.map { Self.inlineText($0) })
     }
 
-    private static func item(from pairs: [(String, JSONValue)]) -> ChapterItem {
+    /// `parent` = 数组的键(energy_path / failure_environments …),供字段标签父子消歧。
+    private static func item(from pairs: [(String, JSONValue)], parent: String) -> ChapterItem {
         var title: String?
         var fields: [ChapterField] = []
         var bullets: [String] = []
@@ -828,7 +829,7 @@ struct ChapterContent: Equatable {
                 title = titleText(key: key, value: value)
                 continue
             }
-            fields.append(field(key: key, value: value))
+            fields.append(field(key: key, value: value, parent: parent))
         }
         return ChapterItem(title: title, fields: fields, bullets: bullets)
     }
@@ -845,7 +846,13 @@ struct ChapterContent: Equatable {
     /// 2026-11-23 柒章门头测试暴露:vulnerability.point 渲染成杠杆的「支点」)。
     /// 覆盖表按「父键.字段键」查,en/zh-Hant 走同款 dot-key 本地化。
     static let fieldLabelOverrides: [String: String] = [
-        "vulnerability.point": "易损点",
+        "vulnerability.point": "卡在哪",
+        "vulnerability.mechanism": "怎么卡住的",
+        "energy_path.mechanism": "为什么",
+        "leverage.input": "你要花的",
+        "leverage.output": "能换来的",
+        "true_leverage.name": "这样本事",
+        "next_90_days.action": "做这件事",
     ]
 
     private static func fieldLabel(parent: String?, key: String) -> String {
@@ -913,6 +920,9 @@ struct ChapterContent: Equatable {
 
     // MARK: - 标签表(snake_case → 中文;M0-M7 全量 schema key,2026-09-02 对齐 prompts.py)
 
+    // 2026-12-24 去 AI 味:正文旁的小标签改成平常话(原「输入 / 加工 / 失效机制 / 协作密度」
+    // 这类分析报告用词退役);同一字段名在不同小节意思不同的,走下方 fieldLabelOverrides。
+
     static let labels: [String: String] = [
         // 公共
         "evidence": "据",
@@ -939,11 +949,11 @@ struct ChapterContent: Equatable {
         "innate": "天赋能力",
         "trained": "训练能力",
         "defensive": "防御性能力",
-        "behavior": "行为表现",
-        "energy": "能量",
-        "trained_by": "训练来源",
-        "looks_like": "看起来像",
-        "actual_cost": "实际代价",
+        "behavior": "平时的样子",
+        "energy": "做起来",
+        "trained_by": "怎么练出来的",
+        "looks_like": "别人眼里的你",
+        "actual_cost": "你付出的",
         "one_leverage": "唯一杠杆",
         // M2 高配 vs 低配
         "high_config": "高配版",
@@ -951,36 +961,36 @@ struct ChapterContent: Equatable {
         "portrait": "画像",
         "observable_signals": "可观察信号",
         "threshold": "分界点",
-        "environment": "环境资源",
-        "enables": "跑得开的环境",
-        "suppresses": "压制它的环境",
-        "belief": "限制性信念",
-        "limiting_belief": "信念",
-        "origin": "来源",
-        "ceiling_effect": "上限效应",
-        "awareness": "自我觉察",
-        "key_moment": "关键节点",
-        "what_to_notice": "该看见什么",
+        "environment": "环境",
+        "enables": "放得开的环境",
+        "suppresses": "压住你的环境",
+        "belief": "想法",
+        "limiting_belief": "拖住你的想法",
+        "origin": "怎么来的",
+        "ceiling_effect": "信了它会怎样",
+        "awareness": "留意自己",
+        "key_moment": "什么时候",
+        "what_to_notice": "留意什么",
         "early_warnings": "低配早期信号",
         "switch_actions": "切回高配的动作",
         // M3 使用说明
         "operating_mode": "运行模式",
-        "input": "输入",
-        "processing": "加工",
-        "output": "输出",
-        "recovery": "回血",
+        "input": "什么让你来劲",
+        "processing": "接手以后",
+        "output": "做成什么样",
+        "recovery": "累了怎么缓",
         "failure_environments": "失效环境",
         "env": "环境",
-        "mechanism": "失效机制",
+        "mechanism": "会怎么变差",
         "ideal_life_structure": "理想生活结构",
-        "time": "时间结构",
-        "collaboration": "协作密度",
-        "feedback_cycle": "反馈周期",
-        "income_rhythm": "收入节奏",
+        "time": "时间安排",
+        "collaboration": "跟人合作",
+        "feedback_cycle": "多久看到结果",
+        "income_rhythm": "钱怎么进来",
         "stability_vs_volatility": "稳定与高变量",
         "verdict": "结论",
-        "reason": "理由",
-        "precondition": "前提条件",
+        "reason": "为什么",
+        "precondition": "先要有什么",
         "environment_checklist": "环境筛选清单",
         // M4 精力曲线(2026-11-18 伍章:电池比喻全摘——battery_type 门头换问句、
         // charge/drain 两键改无标签 prose,三枚标签随之退役勿回加;reset_7day
@@ -990,25 +1000,25 @@ struct ChapterContent: Equatable {
         "battery_type": "高分低谷",
         "imbalance_risks": "失衡风险",
         "system": "身体系统",
-        "trigger": "触发条件",
-        "early_sign": "早期信号",
+        "trigger": "什么时候容易出现",
+        "early_sign": "最早的感觉",
         "recovery_levers": "恢复杠杆",
-        "action": "动作",
-        "why_it_works_for_you": "对你有效的原理",
-        "cost": "成本",
+        "action": "怎么做",
+        "why_it_works_for_you": "为什么对你管用",
+        "cost": "费不费力",
         "day": "天",
-        "focus": "焦点",
+        "focus": "重点",
         "weekly_maintenance": "每周维护",
         "medical_note": "医嘱",
         // M5 生财之道
         "income_forms": "收入形态",
         "form": "形态",
         "rank": "顺位",
-        "fit": "匹配",
-        "friction": "摩擦",
+        "fit": "合你的地方",
+        "friction": "不合你的地方",
         "leaks": "漏财点",
-        "how_it_shows": "表现",
-        "rule": "止损规则",
+        "how_it_shows": "怎么漏的",
+        "rule": "定个规矩",
         "strategies": "增长策略",
         "conservative": "保守",
         "balanced": "平衡",
@@ -1016,25 +1026,25 @@ struct ChapterContent: Equatable {
         "asset_ideas": "资产化点子",
         "idea": "点子",
         "uses_talent": "用到的天赋",
-        "fits_life_structure": "契合的生活结构",
-        "startup_cost": "启动成本",
-        "likely_blocker": "最可能卡住的环节",
+        "fits_life_structure": "合不合你的生活",
+        "startup_cost": "开头要投入什么",
+        "likely_blocker": "容易卡在哪",
         "disclaimer": "免责",
         // M6 升级路线
         "energy_path": "能量路径",
         "stage": "阶段",
-        "gain_or_loss": "增益或损耗",
+        "gain_or_loss": "这一步",
         "leverage": "杠杆点",
-        "point": "支点",
-        "why": "原理",
+        "point": "哪件事",
+        "why": "为什么",
         "vulnerability": "易损点",
-        "condition": "条件",
-        "self_check": "自查",
+        "condition": "什么情况下",
+        "self_check": "问问自己",
         "upgrade_path": "升级路线",
         "phase": "阶段",
-        "entry_condition": "进入条件",
-        "work": "功课",
-        "done_signal": "完成标志",
+        "entry_condition": "什么时候开始",
+        "work": "做什么",
+        "done_signal": "做到什么算完成",
         // M7 落地手册
         "true_leverage": "真正的杠杆",
         "use_cases": "使用场景",
@@ -1131,9 +1141,9 @@ struct ChapterContent: Equatable {
 
     /// 枚举值中文化(schema 约定的英文枚举;未知值原样透出)。
     static let valueMap: [String: [String: String]] = [
-        "energy": ["gain": "回血", "drain": "耗电"],
-        "gain_or_loss": ["gain": "增益", "loss": "损耗"],
-        "cost": ["low": "低耗", "mid": "中耗", "high": "高耗"],
+        "energy": ["gain": "越做越有劲", "drain": "越做越累"],
+        "gain_or_loss": ["gain": "越做越有劲", "loss": "越做越累"],
+        "cost": ["low": "不费力", "mid": "费点力", "high": "费力"],
     ]
 
     private static func label(_ key: String) -> String {

@@ -72,15 +72,15 @@ _SKIP_KEYS = frozenset({"evidence", "energy", "name"})
 # 盲读表里的小标题,取 iOS ChapterContent.swift 的中文标签;表里没有的键显示原键名
 _LABELS = {
     "innate": "天赋能力", "trained": "训练能力", "defensive": "防御性能力",
-    "behavior": "行为表现", "trained_by": "训练来源", "looks_like": "看起来像",
-    "actual_cost": "实际代价", "one_leverage": "唯一杠杆",
+    "behavior": "平时的样子", "trained_by": "怎么练出来的", "looks_like": "别人眼里的你",
+    "actual_cost": "你付出的", "one_leverage": "唯一杠杆",
     "high_config": "高配版", "low_config": "低配版", "portrait": "画像",
     "observable_signals": "可观察信号", "threshold": "分界点",
-    "environment": "环境资源", "enables": "跑得开的环境", "suppresses": "压制它的环境",
-    "belief": "限制性信念", "limiting_belief": "信念", "origin": "来源",
-    "ceiling_effect": "上限效应", "awareness": "自我觉察", "key_moment": "关键节点",
-    "what_to_notice": "该看见什么", "early_warnings": "低配早期信号",
-    "switch_actions": "切回高配的动作", "trigger": "触发条件",
+    "environment": "环境", "enables": "放得开的环境", "suppresses": "压住你的环境",
+    "belief": "想法", "limiting_belief": "拖住你的想法", "origin": "怎么来的",
+    "ceiling_effect": "信了它会怎样", "awareness": "留意自己", "key_moment": "什么时候",
+    "what_to_notice": "留意什么", "early_warnings": "低配早期信号",
+    "switch_actions": "切回高配的动作", "trigger": "什么时候容易出现",
 }
 
 # 一句 = 到句末标点 / 换行 / 文末为止。引号里的内容整体算一段,里面的句号不断句——
@@ -249,7 +249,7 @@ def added_facts(original: str, new: str) -> list[str]:
 
 
 def _heading(output: dict[str, Any], path: FieldPath) -> str:
-    """路径 → 小标题;列表条目有名字就带上名字,没有就编号(「天赋能力 1 埋头钻研 · 行为表现」)。"""
+    """路径 → 小标题;列表条目有名字就带上名字,没有就编号(「天赋能力 1 埋头钻研 · 平时的样子」)。"""
     parts: list[str] = []
     node: Any = output
     for key in path:
