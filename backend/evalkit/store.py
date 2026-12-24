@@ -171,11 +171,13 @@ class CacheKeyData:
     model: str
     prompt_sha256: str
     upstream_sha256: str
+    effort: str | None = None    # 思考强度:换档后输出不同,不能命中旧档的缓存
 
     def digest(self) -> str:
+        # None(未声明强度)不进摘要:没有声明强度的模块沿用原来的键,旧缓存不作废
         canonical = json.dumps(
-            self.__dict__, ensure_ascii=False, sort_keys=True,
-            separators=(",", ":"))
+            {k: v for k, v in self.__dict__.items() if v is not None},
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -188,6 +190,7 @@ def make_cache_key(
     model: str,
     rendered_prompt: str,
     upstream_payload: dict[str, Any],
+    effort: str | None = None,
 ) -> CacheKeyData:
     upstream_canonical = json.dumps(
         upstream_payload, ensure_ascii=False, sort_keys=True,
@@ -202,6 +205,7 @@ def make_cache_key(
             rendered_prompt.encode("utf-8")).hexdigest(),
         upstream_sha256=hashlib.sha256(
             upstream_canonical.encode("utf-8")).hexdigest(),
+        effort=effort,
     )
 
 

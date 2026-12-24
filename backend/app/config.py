@@ -102,6 +102,21 @@ def resolve_temperature(module: str) -> float:
     return MODULE_TEMPERATURES.get(module, AI_DEFAULT_TEMPERATURE)
 
 
+# 每模块的思考强度由注册表声明,AnthropicClient 按 module 取值写进请求体 output_config.effort
+# (OpenAI 协议一路不发:线上那一路是不产思维链的 DeepSeek)。
+# 2026-12-24 实测 z.ai glm-5.3:不传 = 最高档,合盘一次先「想」3 万多字、等 187–204s,成品句子
+# 短碎、满是「庚金生壬水」这类排盘话;"low" 同一对盘 12–20s,句子完整、平实。命书与合盘因此用
+# "low";每日运势 / 问事 / 翻译没有实测过,保持供应商默认。要退回最高档:注册表里删掉那一行 effort。
+# 官方 Anthropic 从 Claude 4.6 起都接受 "low"(本项目默认的 claude-sonnet-4-6 在内),更早的
+# Sonnet 4.5 / Haiku 4.5 会 400;部署自检的探针带同一字段,换到不支持的模型会在上线前拦住。
+MODULE_EFFORTS: dict[str, str] = {m.name: m.effort for m in MODULES if m.effort}
+
+
+def resolve_effort(module: str | None) -> str | None:
+    """取 module 的思考强度;未声明 / 未知 / 不传 module → None(不发该字段,用供应商默认)。"""
+    return MODULE_EFFORTS.get(module) if module else None
+
+
 # ---------- 分模块模型路由(路由表留空 = 全走默认路由)----------
 # 每条路由 = AI_ROUTE_{N}_MODULES / _PROVIDER / _MODEL / _BASE_URL / _API_KEY
 # (N=1..8,flat 编号组,对齐本仓库 flat env 风格)。MODULES 逗号分隔的模块名

@@ -47,6 +47,9 @@ from app.errors import AIProviderError
 PROBE_PROMPT = "回复:好"
 PROBE_MAX_TOKENS = 8
 PROBE_TIMEOUT_SECONDS = 30.0
+# 探针带一个声明了思考强度的模块名:Anthropic 一路的请求体因此与线上合盘 / 命书同形
+# (含 output_config.effort),供应商不认这个字段会在部署这一步就 400,而不是上线后全部 503。
+PROBE_MODULE = "compatibility_free"
 _ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com"
 _OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
 _SKIP_NOTE = "确认是供应商侧临时故障、必须先上线时,可 AI_SELFCHECK_SKIP=1 跳过本步重跑部署"
@@ -245,7 +248,7 @@ async def probe_route(probe: RouteProbe) -> RouteResult:
     try:
         await _build_client(probe).interpret(
             PROBE_PROMPT, max_tokens=PROBE_MAX_TOKENS,
-            timeout=PROBE_TIMEOUT_SECONDS)
+            timeout=PROBE_TIMEOUT_SECONDS, module=PROBE_MODULE)
     except Exception as e:  # noqa: BLE001 — 有意全捕:自检的职责是把任何异常变成一条带人话的
     # 结果(该不过的不过 → 非零退出),而不是让它带崩整轮探测;没有任何路径把它变成「通过」
         error = e

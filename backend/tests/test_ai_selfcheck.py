@@ -31,10 +31,12 @@ class _FakeClient:
     def __init__(self, outcome):
         self._outcome = outcome
         self.calls: list[tuple] = []
+        self.modules: list[str | None] = []
 
     async def interpret(self, prompt, *, temperature=0.6, max_tokens=None,
                         timeout=None, module=None):
         self.calls.append((prompt, max_tokens, timeout))
+        self.modules.append(module)
         if isinstance(self._outcome, Exception):
             raise self._outcome
         return self._outcome
@@ -293,6 +295,9 @@ def test_probe_route_sends_the_minimal_request_with_route_credentials(
         (ai_selfcheck.PROBE_PROMPT, ai_selfcheck.PROBE_MAX_TOKENS,
          ai_selfcheck.PROBE_TIMEOUT_SECONDS)]
     assert ai_selfcheck.PROBE_MAX_TOKENS <= 16  # 探针就是探针,别烧 token
+    # 探针带声明了思考强度的模块名:供应商不认 output_config.effort 要在部署时就暴露
+    assert made["anthropic"].modules == [ai_selfcheck.PROBE_MODULE]
+    assert ai_selfcheck.config.resolve_effort(ai_selfcheck.PROBE_MODULE) is not None
     assert kwargs_log == [dict(
         provider="anthropic", anthropic_api_key="zai-secret-plaintext",
         anthropic_model="glm-test", anthropic_base_url="https://relay.example/anthropic",

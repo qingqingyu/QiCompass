@@ -213,6 +213,25 @@ async def test_anthropic_client_passes_temperature_to_payload(monkeypatch):
     assert captured["json"]["temperature"] == 0.3
 
 
+# ===== 思考强度(2026-12-24):按 module 声明,只有声明了的才发 output_config =====
+
+
+@pytest.mark.parametrize("module", ["compatibility_free", "compatibility_paid", "m0_structure", "m7_manual"])
+async def test_anthropic_client_sends_low_effort_for_compat_and_chapters(monkeypatch, module):
+    """合盘与命书用低思考强度:z.ai 不传就是最高档,慢且把句子磨得短碎(config.MODULE_EFFORTS)。"""
+    captured = _capture_request(monkeypatch)
+    await AnthropicClient(api_key="test-key").interpret("prompt", module=module)
+    assert captured["json"]["output_config"] == {"effort": "low"}
+
+
+@pytest.mark.parametrize("module", [None, "daily_fortune", "daily_ask", "translate:compatibility_free"])
+async def test_anthropic_client_omits_effort_when_module_declares_none(monkeypatch, module):
+    """没有声明强度的模块(每日 / 问事 / 翻译 / 不带 module 的调用)不发该字段,用供应商默认。"""
+    captured = _capture_request(monkeypatch)
+    await AnthropicClient(api_key="test-key").interpret("prompt", module=module)
+    assert "output_config" not in captured["json"]
+
+
 def _capture_request(monkeypatch, *, ctor_sink=None):
     """安装 fake client 并返回 captured dict,handler 写入请求字段。
 

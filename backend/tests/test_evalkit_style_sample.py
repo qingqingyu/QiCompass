@@ -659,6 +659,8 @@ async def test_real_run_writes_run_dir_and_lints(tmp_path):
     assert meta["fixtures_hash"] == FIXTURES_HASH
     assert set(meta["models"]) == set(STYLE_MODULES)
     assert meta["models"]["daily_ask"]["temperature"] == resolve_temperature("daily_ask")
+    assert meta["models"]["compatibility_free"]["effort"] == "low"
+    assert "effort" not in meta["models"]["daily_ask"]
     rows = [json.loads(line) for line in
             (run_dir / "outputs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 24
@@ -706,6 +708,11 @@ def test_cache_key_covers_provider_model_and_temperature(tmp_path):
     assert cache_get(CacheKey("fake", "fake-model", "x", 0.7), tmp_path) is None
     assert cache_get(CacheKey("anthropic", "fake-model", "x", 0.6), tmp_path) is None
     assert cache_get(CacheKey("fake", "fake-model", "y", 0.6), tmp_path) is None
+    # 换思考强度 = 另一份输出,不能命中旧档;没声明强度(None)的键与加这个字段之前相同
+    assert cache_get(CacheKey("fake", "fake-model", "x", 0.6, "low"), tmp_path) is None
+    assert CacheKey("fake", "fake-model", "x", 0.6).digest() == hashlib.sha256(json.dumps(
+        {"provider": "fake", "model": "fake-model", "prompt_sha256": "x", "temperature": 0.6},
+        sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def test_corrupt_cache_file_fails_loud(tmp_path):

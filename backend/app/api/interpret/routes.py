@@ -582,8 +582,8 @@ async def interpret_translate(
                 translate_prompt,
                 temperature=resolve_temperature("translate"),
                 # 监控维度加 translate: 前缀:翻译与生成同 module 名混在一个桶,失败率
-                # 分不出哪类出问题;module 形参仅 MeteredAIClient 消费,真实 client 不消费,
-                # 前缀不影响缓存键/配额桶(各自独立维度)。
+                # 分不出哪类出问题。前缀不影响缓存键/配额桶(各自独立维度);带前缀的名字也
+                # 查不到思考强度(resolve_effort → None),翻译照旧用供应商默认档。
                 module=f"translate:{req.module}",
             )
         except Exception as e:

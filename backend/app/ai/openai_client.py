@@ -48,8 +48,9 @@ class OpenAIClient:
     ) -> str:
         """调 OpenAI Chat Completions API,返回 choices[0].message.content。
 
-        module: 发起调用的业务 module(监控计数维度,真实 client 不消费,
-        由 MeteredAIClient 包装层读取;None 计 "unknown")。
+        module: 发起调用的业务 module(监控计数维度,由 MeteredAIClient 包装层读取;
+        None 计 "unknown")。本 client 不消费:按模块声明的思考强度(config.resolve_effort)
+        只有 AnthropicClient 会发,这一路线上是不产思维链的 DeepSeek。
 
         Args:
             prompt: 用户 prompt 文本

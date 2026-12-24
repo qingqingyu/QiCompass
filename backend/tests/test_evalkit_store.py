@@ -128,6 +128,13 @@ def test_cache_roundtrip_hit(tmp_path):
     assert cache_get(key, tmp_path) == "LLM 响应文本"
 
 
+def test_cache_key_effort_change_misses(tmp_path):
+    """换思考强度后输出不同,旧档的响应不能命中;不声明强度的键与加这个字段之前相同。"""
+    cache_put(_key(), "resp", tmp_path)
+    assert cache_get(_key(effort="low"), tmp_path) is None
+    assert cache_get(_key(effort=None), tmp_path) == "resp"
+
+
 def test_cache_key_prompt_change_misses(tmp_path):
     cache_put(_key(), "resp", tmp_path)
     assert cache_get(_key(rendered_prompt="prompt 内容 改"), tmp_path) is None

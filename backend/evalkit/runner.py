@@ -56,6 +56,7 @@ from app.config import (
     OPENAI_API_KEY,
     OPENAI_BASE_URL,
     OPENAI_MODEL,
+    resolve_effort,
     resolve_temperature,
 )
 from app.engine.bazi_engine import BaziEngine
@@ -222,6 +223,7 @@ async def _call_module(
         prompt_version=PROMPT_VERSIONS[module],
         provider=ai_client.provider, model=ai_client.model,
         rendered_prompt=rendered, upstream_payload=upstream_payload,
+        effort=resolve_effort(module),
     )
 
     cached = False
@@ -239,7 +241,7 @@ async def _call_module(
         for attempt in range(3):
             try:
                 response = await ai_client.interpret(
-                    rendered, temperature=temperature)
+                    rendered, temperature=temperature, module=module)
                 break
             except AIProviderError as e:
                 transient = getattr(e, "reason", None) in ("timeout", "network")

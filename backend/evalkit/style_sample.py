@@ -18,7 +18,7 @@ plan:docs/去AI味-合盘与问事-plan.md S2(尺子 = evalkit/checks/style.py,S
    main._build_ai_router 的实参钉成逐字相同)。
 3. **问事输出按生产同一套解析**取 answer(_parse_daily_ask_output);解析失败记 error 行,
    不静默跳过,报告里列出。
-4. **响应缓存**:键 = 渲染后 prompt 的 sha256(+ provider / model / temperature),存在
+4. **响应缓存**:键 = 渲染后 prompt 的 sha256(+ provider / model / temperature / effort),存在
    runs/style/.cache/(所有风格 run 共享),同一 prompt 重跑不再花钱;只缓存成功响应。
 5. **run 目录** runs/style/<UTC时间戳>_<模块=版本串>/(已被 .gitignore 的 runs/* 覆盖),
    内含 meta.json / outputs.jsonl / metrics.json / report.md / prompts/。
@@ -70,7 +70,7 @@ from app.api.daily_ask import (
     build_daily_ask_prompt,
 )
 from app.api.interpret.compat_postprocess import _maybe_replace_ab_labels
-from app.config import resolve_temperature
+from app.config import resolve_effort, resolve_temperature
 from app.context_assembler import compat_context, compute_chart, daily_context
 from app.engine.term_translations import translate_context
 from app.errors import AIProviderError
@@ -216,9 +216,12 @@ class CacheKey:
     model: str
     prompt_sha256: str
     temperature: float
+    effort: str | None = None    # 思考强度:换档后输出不同,不能命中旧档的缓存
 
     def digest(self) -> str:
-        canonical = json.dumps(self.__dict__, sort_keys=True, separators=(",", ":"))
+        # None(未声明强度,如问事)不进摘要:这些模块沿用原来的键,旧缓存不作废
+        canonical = json.dumps({k: v for k, v in self.__dict__.items() if v is not None},
+                               sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -288,7 +291,7 @@ class SampleRow:
             "prompt_version": self.prepared.prompt_version,
             "prompt_sha256": self.prepared.prompt_sha256,
             "provider": self.provider, "model": self.model,
-            "temperature": self.temperature,
+            "temperature": self.temperature, "effort": resolve_effort(case.module),
             "cached": self.cached, "api_called": self.api_called,
             "elapsed_ms": self.elapsed_ms,
             "raw": self.raw, "text": self.text, "error": self.error,
@@ -347,7 +350,8 @@ async def _fill_row(row: SampleRow, *, client: Any, use_cache: bool,
     """
     case, prepared = row.case, row.prepared
     key = CacheKey(provider=row.provider, model=row.model,
-                   prompt_sha256=prepared.prompt_sha256, temperature=row.temperature)
+                   prompt_sha256=prepared.prompt_sha256, temperature=row.temperature,
+                   effort=resolve_effort(case.module))
     start = time.perf_counter()
     raw: str | None = None
     if use_cache:
@@ -476,7 +480,11 @@ async def run_sample(*, languages: Sequence[str] = ("zh",), dry_run: bool = Fals
         "created_at": started_at.isoformat(), "finished_at": finished_at.isoformat(),
         "languages": list(langs), "prompt_versions": versions,
         "models": {m: {"provider": clients[m].provider, "model": clients[m].model,
-                       "temperature": temperatures[m]} for m in STYLE_MODULES},
+                       "temperature": temperatures[m],
+                       # 没声明强度的模块不写这一项:--compare 整块比 models,写 None 会让
+                       # 新旧 run 的问事被误报成「模型不同」
+                       **({"effort": effort} if (effort := resolve_effort(m)) else {})}
+                   for m in STYLE_MODULES},
         "fixtures_hash": FIXTURES_HASH, "concurrency": concurrency,
         # 章数与模板要求不符的合盘行(--compare 读它出警告;空 = 全部正常)
         "chapter_anomalies": [asdict(a) for a in anomalies],
@@ -699,7 +707,8 @@ def summary_table(aggregated: dict[str, GroupSummary]) -> str:
 def _models_line(models: dict[str, Any]) -> str:
     """meta.models → 一行人话(report.md 与对比表头共用)。"""
     return "; ".join(
-        f"{m} → {info['provider']} {info['model']}(temperature {info['temperature']})"
+        f"{m} → {info['provider']} {info['model']}(temperature {info['temperature']}"
+        f"{', effort ' + info['effort'] if info.get('effort') else ''})"
         for m, info in models.items())
 
 
@@ -975,7 +984,7 @@ class CompareResult:
 class RunIdentity(NamedTuple):
     """一个 run 的可比性身份:compare / blind 据此警告或拒绝。"""
     versions: dict[str, int]      # meta.prompt_versions
-    models: dict[str, Any]        # meta.models(模块 → provider / model / temperature)
+    models: dict[str, Any]        # meta.models(模块 → provider / model / temperature / effort)
     fixtures: str                 # meta.fixtures_hash
 
 

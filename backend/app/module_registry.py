@@ -34,6 +34,8 @@ class ModuleSpec:
     translatable: bool               # 是否在翻译端点白名单 TRANSLATE_MODULES(i18n-zh-hant-plan.md D10.1)
     chain_upstream: tuple[str, ...]  # v1 章节上游(拓扑序,含全部祖先——走查到某层要按该层 REQUIRED 重渲染);
                                      # 非 v1 模块与 m0_structure 为空
+    effort: str | None = None        # 思考强度("low" / "high" / "max"),resolve_effort 取值,只有 AnthropicClient 会发;
+                                     # None = 不发,用供应商默认(z.ai glm-5.3 默认最高档)。取舍见 config.MODULE_EFFORTS
 
     @property
     def paid(self) -> bool:
@@ -44,10 +46,12 @@ class ModuleSpec:
 MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec(
         name="compatibility_free", entry=INTERPRET, entitlement=None,
-        family="compat", temperature=0.6, translatable=True, chain_upstream=()),
+        family="compat", temperature=0.6, translatable=True, chain_upstream=(),
+        effort="low"),
     ModuleSpec(
         name="compatibility_paid", entry=INTERPRET, entitlement="compatibility",
-        family="compat", temperature=0.6, translatable=True, chain_upstream=()),
+        family="compat", temperature=0.6, translatable=True, chain_upstream=(),
+        effort="low"),
     ModuleSpec(
         name="daily_fortune", entry=INTERPRET, entitlement=None,
         family="daily", temperature=0.6, translatable=True, chain_upstream=()),
@@ -60,36 +64,44 @@ MODULES: tuple[ModuleSpec, ...] = (
     # v1 prompt 系统:M0-M2 结构层求稳用 0.3,M3-M7 叙述层用 0.6
     ModuleSpec(
         name="m0_structure", entry=INTERPRET, entitlement=None,
-        family="chapter", temperature=0.3, translatable=True, chain_upstream=()),
+        family="chapter", temperature=0.3, translatable=True, chain_upstream=(),
+        effort="low"),
     ModuleSpec(
         name="m1_talent", entry=INTERPRET, entitlement=None,
         family="chapter", temperature=0.3, translatable=True,
-        chain_upstream=("m0_structure",)),
+        chain_upstream=("m0_structure",),
+        effort="low"),
     ModuleSpec(
         name="m2_high_low", entry=INTERPRET, entitlement="bazi_deep",
         family="chapter", temperature=0.3, translatable=True,
-        chain_upstream=("m0_structure", "m1_talent")),
+        chain_upstream=("m0_structure", "m1_talent"),
+        effort="low"),
     ModuleSpec(
         name="m3_system", entry=INTERPRET, entitlement="bazi_deep",
         family="chapter", temperature=0.6, translatable=True,
-        chain_upstream=("m0_structure", "m1_talent", "m2_high_low")),
+        chain_upstream=("m0_structure", "m1_talent", "m2_high_low"),
+        effort="low"),
     ModuleSpec(
         name="m4_health", entry=INTERPRET, entitlement="bazi_deep",
         family="chapter", temperature=0.6, translatable=True,
-        chain_upstream=("m0_structure", "m1_talent")),
+        chain_upstream=("m0_structure", "m1_talent"),
+        effort="low"),
     ModuleSpec(
         name="m5_wealth", entry=INTERPRET, entitlement="bazi_deep",
         family="chapter", temperature=0.6, translatable=True,
-        chain_upstream=("m0_structure", "m1_talent", "m2_high_low", "m3_system")),
+        chain_upstream=("m0_structure", "m1_talent", "m2_high_low", "m3_system"),
+        effort="low"),
     ModuleSpec(
         name="m6_dynamics", entry=INTERPRET, entitlement="bazi_deep",
         family="chapter", temperature=0.6, translatable=True,
-        chain_upstream=("m0_structure", "m1_talent", "m2_high_low")),
+        chain_upstream=("m0_structure", "m1_talent", "m2_high_low"),
+        effort="low"),
     ModuleSpec(
         name="m7_manual", entry=INTERPRET, entitlement="bazi_deep",
         family="chapter", temperature=0.6, translatable=True,
         chain_upstream=("m0_structure", "m1_talent", "m2_high_low", "m3_system",
-                        "m6_dynamics")),
+                        "m6_dynamics"),
+        effort="low"),
     ModuleSpec(
         name="translate", entry=TRANSLATE, entitlement=None,
         family=None, temperature=0.2, translatable=False, chain_upstream=()),

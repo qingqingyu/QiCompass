@@ -20,7 +20,7 @@ from app.api.interpret.quota import (
     _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES,
 )
 from app.api.interpret.server_context import _CHAPTER_UPSTREAMS
-from app.config import MODULE_TEMPERATURES
+from app.config import MODULE_EFFORTS, MODULE_TEMPERATURES, resolve_effort
 from app.engine.term_translations import _COMPAT_FREE_PAID_MODULES, _CHAPTER_TEXT_MODULES
 from app.models.entitlement import EntitlementModule
 from app.models.interpret import (
@@ -56,6 +56,17 @@ def test_registry_names_unique_and_specs_well_formed():
             f"{m.name}: 非 v1 模块不应有章节上游")
         # paid 是 entitlement 的派生属性,不另存
         assert m.paid == (m.entitlement is not None)
+
+
+def test_effort_values_and_scope():
+    """思考强度只认供应商接受的三档;合盘与命书声明 "low",其余不声明(供应商默认)。
+    每日 / 问事 / 翻译没有实测过低档,改它们之前先跑样张。"""
+    assert {m.effort for m in MODULES} <= {None, "low", "high", "max"}
+    assert {m.name for m in MODULES if m.effort == "low"} == _V1 | _COMPAT
+    assert MODULE_EFFORTS == {m.name: m.effort for m in MODULES if m.effort}
+    assert resolve_effort("m0_structure") == "low"
+    for name in ("daily_fortune", "daily_ask", "translate", "translate:m0_structure", "nope", None):
+        assert resolve_effort(name) is None
 
 
 def test_chain_upstream_only_v1_and_acyclic_topological():

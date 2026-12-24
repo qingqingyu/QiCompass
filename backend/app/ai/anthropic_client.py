@@ -12,6 +12,7 @@ from ..config import (
     AI_TIMEOUT_SECONDS,
     ANTHROPIC_MAX_OUTPUT_TOKENS,
     ANTHROPIC_MODEL,
+    resolve_effort,
 )
 from ..errors import AIProviderError
 
@@ -64,8 +65,9 @@ class AnthropicClient:
             timeout: 生成预算秒数(read / write / pool);None 用 config.AI_TIMEOUT_SECONDS
                 (App 960s)。长 max_tokens 生成耗时更长,调用方应同步放大。建连超时
                 不随本值放大,固定取 config.AI_CONNECT_TIMEOUT_SECONDS。
-            module: 发起调用的业务 module(监控计数维度)。真实 client 不
-                消费,由 MeteredAIClient 包装层读取;None 计 "unknown"。
+            module: 发起调用的业务 module。两处用它:MeteredAIClient 包装层的监控计数
+                维度(None 计 "unknown"),以及本 client 按它取思考强度
+                (config.resolve_effort;未声明的模块不发 output_config,用供应商默认)。
         """
         if not self._api_key:
             raise AIProviderError(
@@ -86,6 +88,17 @@ class AnthropicClient:
         # connect 单独压短——单值 timeout 会把 connect 也设成同一个数,上游不可达时要空等到
         # 生成预算耗尽才报 ConnectTimeout(见 config.AI_CONNECT_TIMEOUT_SECONDS)。
         budget = timeout if timeout is not None else AI_TIMEOUT_SECONDS
+        body: dict = {
+            "model": self._model,
+            "max_tokens": (
+                max_tokens if max_tokens is not None
+                else ANTHROPIC_MAX_OUTPUT_TOKENS),
+            "temperature": temperature,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        effort = resolve_effort(module)
+        if effort is not None:
+            body["output_config"] = {"effort": effort}
         try:
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(budget, connect=AI_CONNECT_TIMEOUT_SECONDS),
@@ -97,14 +110,7 @@ class AnthropicClient:
                         "anthropic-version": "2023-06-01",
                         "content-type": "application/json",
                     },
-                    json={
-                        "model": self._model,
-                        "max_tokens": (
-                            max_tokens if max_tokens is not None
-                            else ANTHROPIC_MAX_OUTPUT_TOKENS),
-                        "temperature": temperature,
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
+                    json=body,
                 )
                 resp.raise_for_status()
         except httpx.TimeoutException as e:
