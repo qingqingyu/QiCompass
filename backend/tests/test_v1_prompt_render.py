@@ -3,11 +3,11 @@
 覆盖范围(Stage 5C):
 1. M0-M7 各自 render_prompt 基本路径
 2. M0-M7 必填字段缺失 → InvalidInputError
-3. 全局 System Prompt 前缀拼接(所有 v1 模块以"你是一位命理结构分析师"开头)
+3. 八章共用同一份开头(以"你在给一个不懂命理的人写信"开头)
 4. chart 字段是 JSON 字符串(含 ensure_ascii=False)
 5. 链式注入字段(structure_fingerprint 等)是 JSON 字符串
 6. PROMPT_VERSIONS 8 个新 entry 全部 = 1
-7. 篇幅约束(M3/M5/M7 含"1500-2500 字"提示,M0/M4/M6 不含;M1/M2 限每字段 1-3 句)
+7. 写法约束(没有字数下限、不编场合、通篇称「你」)
 8. chart_builder.build_v1_chart() 基本路径 + 从格降级
 9. v1 模板无未填充占位符残留(无 { 残留)
 """
@@ -206,14 +206,18 @@ def test_v1_module_unknown_raises():
         render_prompt("m8_unknown", {"chart": "{}"})
 
 
-# ===== 3. 全局 System Prompt 前缀拼接 =====
+# ===== 3. 八章共用同一份开头 =====
 
-@pytest.mark.parametrize("module", _V1_MODULES)
-def test_v1_module_starts_with_system_prompt(module: str):
-    """所有 v1 模块渲染后都以全局 System Prompt 开头。"""
-    prompt = render_prompt(module, _V1_CONTEXTS[module])
-    assert prompt.startswith("你是一位命理结构分析师"), (
-        f"{module} 未以全局 System Prompt 开头")
+@pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
+def test_v1_modules_share_one_opening(language: str):
+    """「===== 模块 Mx」之前的写法 / 不能写 / 格式,八章逐字相同,且以写信的交代开头。"""
+    marker = {"zh": "===== 模块 M", "zh-hant": "===== 模組 M", "en": "===== Module M"}[language]
+    openings = {_load_template(m, language, PROMPT_VERSIONS[m]).split(marker)[0]
+                for m in _V1_MODULES}
+    assert len(openings) == 1
+    assert openings.pop().startswith({
+        "zh": "你在给一个不懂命理的人写信", "zh-hant": "你在給一個不懂命理的人寫信",
+        "en": "You are writing a letter to someone who knows nothing about BaZi"}[language])
 
 
 # ===== 4. chart 字段是 JSON 字符串 =====
@@ -270,14 +274,14 @@ def test_v1_prompt_versions_registry_matches_expected():
     # 各版本 bump 的动机与内容见 backend/app/ai/prompts/CHANGELOG.md
     # (v1 prompt 系统共享一节 + m0_structure 小节),此处只锁当前数值。
     expected = {m: 2 for m in v1_modules}
-    expected["m0_structure"] = 13
-    expected["m1_talent"] = 8
-    expected["m2_high_low"] = 9
-    expected["m3_system"] = 8
-    expected["m4_health"] = 8
-    expected["m5_wealth"] = 7
-    expected["m6_dynamics"] = 7
-    expected["m7_manual"] = 7
+    expected["m0_structure"] = 14
+    expected["m1_talent"] = 9
+    expected["m2_high_low"] = 10
+    expected["m3_system"] = 9
+    expected["m4_health"] = 9
+    expected["m5_wealth"] = 8
+    expected["m6_dynamics"] = 8
+    expected["m7_manual"] = 8
     for module in v1_modules:
         assert module in PROMPT_VERSIONS, f"{module} 未注册 PROMPT_VERSIONS"
         assert PROMPT_VERSIONS[module] == expected[module], (
@@ -352,39 +356,34 @@ def test_compat_free_paid_zh_files_load():
             assert block in tpl, f"{module} zh 模板缺 {block}"
 
 
-# ===== 7. 篇幅约束(用户决策 2026-08-11: M1/M2/M3/M5/M7 加长至 1500-2500 字;
-# 2026-12-23 去 AI 味:M1/M2 先试改成每字段 1-3 句、不编场景,盲读通过再推到其余三章) =====
+# ===== 7. 写法约束(2026-12-24 八章重写:没有字数下限、不编场合、通篇称「你」) =====
 
-_LONG_MODULES = ["m3_system", "m5_wealth", "m7_manual"]
-_CONCISE_MODULES = ["m1_talent", "m2_high_low"]
-_SHORT_MODULES = ["m0_structure", "m4_health", "m6_dynamics"]
-
-
-@pytest.mark.parametrize("module", _LONG_MODULES)
-def test_v1_long_modules_have_length_hint(module: str):
-    """M3/M5/M7 模板含'1500-2500 字'篇幅约束。"""
-    assert "1500-2500 字" in _zh_template(module), f"{module} 模板缺篇幅约束"
-
-
-@pytest.mark.parametrize("module", _CONCISE_MODULES)
+@pytest.mark.parametrize("module", _V1_MODULES)
 @pytest.mark.parametrize("language, required, removed", [
-    ("zh", ("每个字段 1-3 句", "不编场景"), ("1500-2500", "150-300", "具体场景/案例", "必须带情境")),
-    ("zh-hant", ("每個欄位 1-3 句", "不編場景"), ("1500-2500", "150-300", "具體場景/案例", "必須帶情境")),
-    ("en", ("1-3 sentences", "do not invent scenes"),
+    ("zh", ("不要编场合、对话和数字", "用「你」称呼读者"),
+     ("1500-2500", "150-300", "具体场景/案例", "必须带情境")),
+    ("zh-hant", ("不要編場合、對話和數字", "用「你」稱呼讀者"),
+     ("1500-2500", "150-300", "具體場景/案例", "必須帶情境")),
+    ("en", ("do not invent occasions, dialogue or numbers", 'the reader is always "you"'),
      ("900-1500 words", "90-180 words", "concrete scenes", "must carry situation")),
 ])
-def test_v1_concise_modules_ask_for_less_in_every_language(module, language, required, removed):
-    """M1/M2 三语:字数下限与「写具体场景」都已删,换成每字段 1-3 句、不编场景。"""
+def test_v1_chapters_ask_for_plain_letter_in_every_language(module, language, required, removed):
+    """八章三语:字数下限与「写具体场景」都已删(模型没有的信息,凑字数只能编)。"""
     template = _load_template(module, language, PROMPT_VERSIONS[module])
     assert [s for s in required if s not in template] == []
     assert [s for s in removed if s in template] == []
 
 
-@pytest.mark.parametrize("module", _SHORT_MODULES)
-def test_v1_short_modules_no_length_hint(module: str):
-    """M0/M4/M6 模板不含'1500-2500 字'约束(保持精简)。"""
-    assert "1500-2500 字" not in _zh_template(module), (
-        f"{module} 不应有篇幅约束(M0/M4/M6 保持精简)")
+@pytest.mark.parametrize("module", _V1_MODULES)
+def test_v1_templates_never_call_the_reader_he(module):
+    """模板里指读者只写「读者」/ the reader,不写「他」/ they。
+
+    2026-12-24 实测:字段说明写「他平时会怎么做」,五张盘有三张整章照抄成「他」,而不是「你」;
+    M0 写成「他」之后,后面各章跟着上游字段一路写下去。"""
+    for language in ("zh", "zh-hant"):
+        template = _load_template(module, language, PROMPT_VERSIONS[module])
+        assert "他" not in template.replace("不写「他」「她」", "").replace("不寫「他」「她」", ""), language
+    assert "They will" not in _load_template(module, "en", PROMPT_VERSIONS[module])
 
 
 # ===== 8. chart_builder 测试 =====
@@ -576,8 +575,8 @@ def test_e2e_chart_builder_to_m0_render():
     chart_json = json.dumps(chart, ensure_ascii=False, indent=2)
     prompt = render_prompt("m0_structure", {"chart": chart_json})
 
-    # 全局 System Prompt 开头
-    assert prompt.startswith("你是一位命理结构分析师")
+    # 八章共用的开头
+    assert prompt.startswith("你在给一个不懂命理的人写信")
     # chart 内容注入
     assert "甲" in prompt  # day_master.stem
     assert "偏弱" in prompt  # day_master.strength_label

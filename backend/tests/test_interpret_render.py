@@ -392,10 +392,10 @@ def test_validate_context_nested_garbage_counted_toward_total():
 
 # 全局 System Prompt 必须含的关键短语(任何 v1 模板渲染后都应包含)
 _V1_SYSTEM_PROMPT_MARKERS = (
-    "命理结构分析师",
-    "命是底盘，运是时机",
-    "禁止",
-    "严格按要求的 JSON 输出",
+    "你在给一个不懂命理的人写信",
+    "命盘看的是倾向，不是结局",
+    "【不能写】",
+    "只输出 JSON",
 )
 
 
@@ -444,8 +444,8 @@ def test_v1_m1_renders_with_chain_inputs():
     # 无未填充占位符(与 M0/M2-M6 同标准检查)
     leftover = re.findall(r'(?<!\{)\{[a-z_][a-z0-9_]*\}(?!\})', prompt)
     assert not leftover, f"M1 prompt 中仍有未填充占位符: {leftover}"
-    # M1 v8 起限每字段 1-3 句(去 AI 味,2026-12-23),不再有字数下限
-    assert "每个字段 1-3 句" in prompt
+    # 每个字段给出句数,不再有字数下限(去 AI 味,2026-12-24)
+    assert "behavior：一两句" in prompt
 
 
 def test_v1_m2_to_m6_render_with_chain_inputs():

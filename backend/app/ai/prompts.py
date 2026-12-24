@@ -37,7 +37,7 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 # 本模块是 PROMPT_VERSIONS 的单一事实源,路由层从此处导入;bump 后客户端本地缓存按
 # prompt_version 隔离自动失效。voice 规范见 bazi-app-design-doc.md §AI Voice。
 #
-# 改模板 = 新建三语 prompts/{zh,zh-hant,en}/{module}_v{N+1}.md + bump 下面的版本号
+# 改模板 = git mv 三语 prompts/{zh,zh-hant,en}/{module}_v{N}.md → _v{N+1}.md 后改正文 + bump 下面的版本号
 # + 在 prompts/CHANGELOG.md 对应小节记一条。各版本的历史与动机只在 CHANGELOG 里,
 # 这里每行只留一句当前版本说明。
 PROMPT_VERSIONS: dict[str, int] = {
@@ -46,14 +46,15 @@ PROMPT_VERSIONS: dict[str, int] = {
     "daily_fortune": 7,         # 每日运势 JSON 五段;unknown_hour 变体共用此版本号
     "daily_ask": 4,             # 问事(踩盘问答),上下文由端点组装;v4 去 AI 味(删金句收尾与客服腔)
     "daily_fortune_image": 3,   # 每日运势插画:无 .md 模板(image_prompt.py 拼装),版本只用于缓存键
-    "m0_structure": 13,         # 免费:识别主线结构 + 产 structure_fingerprint
-    "m1_talent": 8,             # 免费:天赋能力(innate/trained/defensive + one_leverage);v8 去 AI 味(删字数下限与场景要求)
-    "m2_high_low": 9,           # 付费:高配/低配 + 阈值(环境/信念/觉察);v9 去 AI 味(同 m1 v8)
-    "m3_system": 8,             # 付费:人生系统模式(运行模式/失效环境/理想结构)
-    "m4_health": 8,             # 付费:健康续航(需 age + current_concern)
-    "m5_wealth": 7,             # 付费:财富结构(需 assets_summary + preference)
-    "m6_dynamics": 7,           # 付费:结构动力学高阶(能量路径/杠杆/易损点/升级路径)
-    "m7_manual": 7,             # 付费:落地手册(true_leverage + 90 天行动)
+    # M0–M7:2026-12-24 八章一起重写成「写给熟人的信」,共用同一份开头(写法 / 不能写 / 格式)
+    "m0_structure": 14,         # 免费:识别主线结构 + 产 structure_fingerprint
+    "m1_talent": 9,             # 免费:天赋能力(innate/trained/defensive + one_leverage)
+    "m2_high_low": 10,          # 付费:高配/低配 + 阈值(环境/信念/觉察)
+    "m3_system": 9,             # 付费:人生系统模式(运行模式/失效环境/理想结构)
+    "m4_health": 9,             # 付费:健康续航(需 age + current_concern)
+    "m5_wealth": 8,             # 付费:财富结构(需 assets_summary + preference)
+    "m6_dynamics": 8,           # 付费:结构动力学高阶(能量路径/杠杆/易损点/升级路径)
+    "m7_manual": 8,             # 付费:落地手册(true_leverage + 90 天行动)
     "translate": 4,             # 翻译端点专用:不进 REQUIRED_FIELDS,渲染走 translate 端点自建函数
 }
 

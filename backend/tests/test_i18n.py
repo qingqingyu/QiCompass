@@ -948,7 +948,7 @@ class TestDeepEnTranslation:
         ctx = translate_context({"chart": self._chart_json()},
                                 "en", "m0_structure")
         prompt = render_prompt("m0_structure", ctx, language="en")
-        assert "chart-structure analyst" in prompt
+        assert prompt.startswith("You are writing a letter to someone who knows nothing about BaZi")
         assert "Seven Killings" in prompt
         assert "Geng Wu" in prompt
         assert not _UNFILLED_PLACEHOLDER.search(prompt)
@@ -1188,7 +1188,7 @@ class TestZhHantRenderPrompt:
             "m0_structure", {"chart": chart}, language="zh-hant")
         assert "模組 M0:識別主線結構" in prompt
         assert "繁體中文" in prompt
-        assert "結構分析師" in prompt
+        assert prompt.startswith("你在給一個不懂命理的人寫信")
 
     def test_compat_free_paid_zh_hant(self):
         ctx = {
