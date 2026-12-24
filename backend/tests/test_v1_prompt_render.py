@@ -360,15 +360,17 @@ def test_compat_free_paid_zh_files_load():
 
 @pytest.mark.parametrize("module", _V1_MODULES)
 @pytest.mark.parametrize("language, required, removed", [
-    ("zh", ("不要编场合、对话和数字", "用「你」称呼对方"),
+    ("zh", ("不要编场合、对话和数字", "用「你」称呼对方", "别照抄"),
      ("1500-2500", "150-300", "具体场景/案例", "必须带情境")),
-    ("zh-hant", ("不要編場合、對話和數字", "用「你」稱呼對方"),
+    ("zh-hant", ("不要編場合、對話和數字", "用「你」稱呼對方", "別照抄"),
      ("1500-2500", "150-300", "具體場景/案例", "必須帶情境")),
-    ("en", ("do not invent occasions, dialogue or numbers", 'the reader is always "you"'),
+    ("en", ("do not invent occasions, dialogue or numbers", 'the reader is always "you"',
+      "do not copy their sentences"),
      ("900-1500 words", "90-180 words", "concrete scenes", "must carry situation")),
 ])
 def test_v1_chapters_ask_for_plain_letter_in_every_language(module, language, required, removed):
-    """八章三语:字数下限与「写具体场景」都已删(模型没有的信息,凑字数只能编)。"""
+    """八章三语:字数下限与「写具体场景」都已删(模型没有的信息,凑字数只能编);
+    前面章节的句子不许搬过来(DeepSeek 会照抄上游字段,同一句话在几章里反复出现)。"""
     template = _load_template(module, language, PROMPT_VERSIONS[module])
     assert [s for s in required if s not in template] == []
     assert [s for s in removed if s in template] == []

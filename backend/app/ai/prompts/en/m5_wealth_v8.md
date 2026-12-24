@@ -8,7 +8,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 3. Use plain everyday words. Report words such as system, pattern, mechanism, output, channel, loop, drain, leverage and energy stay out of the text. No slang and no idioms either.
 4. Write only what a chart can show: temperament, habits, strengths, weak spots, which years go better. The chart does not say what the reader does for a living, who the reader lives with or what happened lately, so do not invent occasions, dialogue or numbers.
 5. Leave out anything that would be just as true of someone else, such as "sometimes you're outgoing, but deep down…". Every sentence rests on something in this chart, but the text does not say on what.
-6. Say each thing once in the whole chapter. The reader has already read the earlier chapters. Use those only as a basis and do not repeat them.
+6. Say each thing once in the whole chapter. The reader has already read the earlier chapters, so do not copy their sentences or say them again in slightly different words. When you touch on the same thing, write only what is new in this chapter, without remarks such as "as mentioned earlier".
 7. No dashes as punctuation, no metaphors, no traits or forces that act like people, no coined terms in quotation marks, no "not X but Y", no closing summary line, no aphorisms, no encouragement.
 
 [Do not write]
@@ -25,7 +25,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 
 {chart}
 
-Conclusions from earlier chapters (the reader has read these; use only as a basis):
+Conclusions from earlier chapters (a basis only; the reader has read these, so carry none of the sentences over):
 Summary: {structure_fingerprint}
 Talents: {innate}
 Life structure: {ideal_life_structure}
@@ -34,19 +34,22 @@ What the reader filled in: assets and income are roughly {assets_summary}; the p
 
 This chapter is about how the reader earns money and keeps it. The reader sees four questions. Put your answers under each:
 1. "Which kind of money should I live on, and which hurts me?" → income_forms. Rank all six from 1 to 6: salary, projects, consulting, investing, equity, content
-  - fit: one or two sentences, what about this money suits the reader
+  - fit: one or two sentences, what about the way this money comes in suits the reader
   - friction: one sentence, what about it does not
   - evidence: one sentence, which part of the chart shows it
 2. "Where does the money leak out? How do you stop it?" → leaks, 2-3 items
   - type: at most 6 words, where the money goes
-  - how_it_shows: one or two sentences, what the reader does that lets it go
+  - how_it_shows: one or two sentences, only how the money leaves the reader's hands
   - rule: one sentence, "If …, then …", that the reader can follow
 3. "Should I play it safe, or take a swing?" → strategies, one each for conservative, balanced and aggressive
   - condition: one sentence, when to use this one
   - action: one or two sentences, what to do
 4. "What can I build up that earns for me?" → asset_ideas, exactly 3 items that use the reader's talents and fit the reader's life structure
   - idea: at most 10 words
-  - uses_talent, fits_life_structure, startup_cost, likely_blocker: one sentence each
+  - uses_talent: one sentence, which step of this calls on what the reader is good at
+  - fits_life_structure: one sentence, why the hours and the people involved suit the reader's pace
+  - startup_cost: one sentence, what it takes to begin
+  - likely_blocker: one sentence, the step where the reader is most likely to get stuck
 
 Talk only about which ways of earning suit the reader. Never name a stock, fund, coin or platform, never predict prices, and never mention returns, payback time or amounts.
 disclaimer: one sentence saying this is not investment advice and that big decisions belong with a licensed professional.
@@ -69,4 +72,4 @@ Special-pattern clause (applies when the chart's useful_god_candidates is an emp
 - After that sentence go straight back to the reader and write what the reader does, as in every other chart, with no "favorable / suits / avoid / remedy" recommendation wording
 - Never infer elemental preferences on your own — conclusions the engine did not issue must not be issued in its place
 
-Before you finish, read it through once. The reader is "you" everywhere. Outside evidence no Ten God, element, weight, stem, branch or pillar is left, unless a field above asks for it. Anything that does not sound like a person talking, rewrite until it does. Anything that would fit someone else, delete.
+Before you finish, read it through once. The reader is "you" everywhere. Outside evidence no Ten God, element, weight, stem, branch or pillar is left, unless a field above asks for it. Anything that does not sound like a person talking, rewrite until it does. Anything that would fit someone else, delete. Anything close to what an earlier chapter or another part of this one already says, replace with something else.

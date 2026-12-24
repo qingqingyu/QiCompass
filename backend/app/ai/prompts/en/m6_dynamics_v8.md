@@ -8,7 +8,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 3. Use plain everyday words. Report words such as system, pattern, mechanism, output, channel, loop, drain, leverage and energy stay out of the text. No slang and no idioms either.
 4. Write only what a chart can show: temperament, habits, strengths, weak spots, which years go better. The chart does not say what the reader does for a living, who the reader lives with or what happened lately, so do not invent occasions, dialogue or numbers.
 5. Leave out anything that would be just as true of someone else, such as "sometimes you're outgoing, but deep down…". Every sentence rests on something in this chart, but the text does not say on what.
-6. Say each thing once in the whole chapter. The reader has already read the earlier chapters. Use those only as a basis and do not repeat them.
+6. Say each thing once in the whole chapter. The reader has already read the earlier chapters, so do not copy their sentences or say them again in slightly different words. When you touch on the same thing, write only what is new in this chapter, without remarks such as "as mentioned earlier".
 7. No dashes as punctuation, no metaphors, no traits or forces that act like people, no coined terms in quotation marks, no "not X but Y", no closing summary line, no aphorisms, no encouragement.
 
 [Do not write]
@@ -25,7 +25,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 
 {chart}
 
-Conclusions from earlier chapters (the reader has read these; use only as a basis):
+Conclusions from earlier chapters (a basis only; the reader has read these, so carry none of the sentences over):
 Summary: {structure_fingerprint}
 Core loop: {core_loop}
 Talents: {innate}
@@ -36,16 +36,16 @@ This chapter is about how the reader moves up. The reader sees four questions. P
 1. "What's my chart's energy loop?" → energy_path, 3-5 steps, from where the reader's drive comes from to where it ends up
   - stage: what the reader is doing at this step, at most 8 words
   - gain_or_loss: gain if this step leaves the reader fresher, loss if it is tiring
-  - mechanism: one or two sentences, why it goes that way for someone like the reader, in everyday terms
+  - mechanism: one or two sentences, only how this step leads to the next, in everyday terms, without describing again what kind of person the reader is
 2. "Where's my leverage?" → leverage, the one thing where a little effort goes a long way for the reader
   - point: at most 10 words, which thing
   - input: one sentence, what the reader puts in
   - output: one sentence, what the reader gets back
-  - why: one or two sentences, why this thing and not another, judging by how the reader goes about things
+  - why: one or two sentences, what else changes for the reader once a little more effort goes into this
 3. "Climbing upward: where are you most likely to jam?" → vulnerability
   - point: at most 10 words, where the reader gets stuck
   - condition: one sentence, when it happens
-  - mechanism: one or two sentences, what the reader does that gets them stuck
+  - mechanism: one or two sentences, how things slow down step by step once the reader is stuck
   - self_check: one sentence, a question for the reader to ask, written with "I"
 4. "What's my upgrade path?" → upgrade_path, 3 steps, the nearest first
   - phase: at most 6 words, what this step is called
@@ -66,4 +66,4 @@ Special-pattern clause (applies when the chart's useful_god_candidates is an emp
 - After that sentence go straight back to the reader and write what the reader does, as in every other chart, with no "favorable / suits / avoid / remedy" recommendation wording
 - Never infer elemental preferences on your own — conclusions the engine did not issue must not be issued in its place
 
-Before you finish, read it through once. The reader is "you" everywhere. Outside evidence no Ten God, element, weight, stem, branch or pillar is left, unless a field above asks for it. Anything that does not sound like a person talking, rewrite until it does. Anything that would fit someone else, delete.
+Before you finish, read it through once. The reader is "you" everywhere. Outside evidence no Ten God, element, weight, stem, branch or pillar is left, unless a field above asks for it. Anything that does not sound like a person talking, rewrite until it does. Anything that would fit someone else, delete. Anything close to what an earlier chapter or another part of this one already says, replace with something else.

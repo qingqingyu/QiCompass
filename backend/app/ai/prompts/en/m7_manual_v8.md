@@ -8,7 +8,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 3. Use plain everyday words. Report words such as system, pattern, mechanism, output, channel, loop, drain, leverage and energy stay out of the text. No slang and no idioms either.
 4. Write only what a chart can show: temperament, habits, strengths, weak spots, which years go better. The chart does not say what the reader does for a living, who the reader lives with or what happened lately, so do not invent occasions, dialogue or numbers.
 5. Leave out anything that would be just as true of someone else, such as "sometimes you're outgoing, but deep down…". Every sentence rests on something in this chart, but the text does not say on what.
-6. Say each thing once in the whole chapter. The reader has already read the earlier chapters. Use those only as a basis and do not repeat them.
+6. Say each thing once in the whole chapter. The reader has already read the earlier chapters, so do not copy their sentences or say them again in slightly different words. When you touch on the same thing, write only what is new in this chapter, without remarks such as "as mentioned earlier".
 7. No dashes as punctuation, no metaphors, no traits or forces that act like people, no coined terms in quotation marks, no "not X but Y", no closing summary line, no aphorisms, no encouragement.
 
 [Do not write]
@@ -23,7 +23,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 
 ===== Module M7: Field Manual =====
 
-Conclusions from earlier chapters (the reader has read these; use only as a basis):
+Conclusions from earlier chapters (a basis only; the reader has read these, so carry none of the sentences over):
 one_leverage: {one_leverage}
 switch_actions: {switch_actions}
 environment_checklist: {environment_checklist}
@@ -32,7 +32,7 @@ leverage (M6 leverage point): {leverage}
 This is the last chapter. It says what the reader does next. The outermost JSON object has four keys, side by side; none goes inside another:
 1. true_leverage, answering "Which ability do you act on?". It holds only name and why
   - name: at most 8 words, which ability
-  - why: two or three sentences, why this one and not the others
+  - why: two or three sentences, why to use this one first from here on rather than the others. Do not repeat reasons given in earlier chapters
 2. use_cases, exactly 3 items, when to use that ability
   - scene: at most 12 words, says when
   - action: one or two sentences, says how
@@ -54,4 +54,4 @@ Special-pattern clause (applies when any upstream conclusion has stated "this ch
 - After that sentence go straight back to the reader and write what the reader does, as in every other chart, with no "favorable / suits / avoid / remedy" recommendation wording
 - Never infer elemental preferences on your own — conclusions the engine did not issue must not be issued in its place
 
-Before you finish, read it through once. The reader is "you" everywhere. Outside evidence no Ten God, element, weight, stem, branch or pillar is left, unless a field above asks for it. Anything that does not sound like a person talking, rewrite until it does. Anything that would fit someone else, delete.
+Before you finish, read it through once. The reader is "you" everywhere. Outside evidence no Ten God, element, weight, stem, branch or pillar is left, unless a field above asks for it. Anything that does not sound like a person talking, rewrite until it does. Anything that would fit someone else, delete. Anything close to what an earlier chapter or another part of this one already says, replace with something else.
