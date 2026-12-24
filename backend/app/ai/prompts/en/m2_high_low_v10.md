@@ -14,7 +14,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 [Do not write]
 - Good or bad fortune, Shen Sha, or scares about clashes and punishments; what will happen, on which day, how much money, how long someone lives
 - Verdicts on marriage, death or illness; medical diagnosis; specific investments
-- These words: destined, fated, inevitable, absolutely, doomed, cursed, calamity, financial ruin, fatal illness, guaranteed profit, sure win, cure-all. When you are not certain, write "usually", "tends to" or "often"
+- These words: destined, fated, inevitable, absolutely, definitely, certainly, doomed, cursed, calamity, financial ruin, fatal illness, guaranteed profit, sure win, cure-all. When you are not certain, write "usually", "tends to" or "often"
 
 [Format]
 - Output JSON only, with no text before or after it and no code fences. Keep the keys and nesting exactly as shown; every {{ closes with }} and every [ with ]
@@ -41,7 +41,7 @@ The reader sees five questions in this chapter. Put your answers under each:
 3. "Where's the line between the two?" → threshold, one or two sentences per field
   - environment.enables: what kind of environment lets the reader open up
   - environment.suppresses: what kind of environment holds the reader down
-  - belief.limiting_belief: a thought that comes easily to the reader and holds the reader back, written the way it sounds in the reader's own head
+  - belief.limiting_belief: a thought that comes easily to the reader and holds the reader back, written the way it sounds in the reader's own head, without "definitely" or "certainly"
   - belief.origin: which side of the reader's temperament leads to this thought. The chart does not show the past, so write nothing about childhood, family or earlier experiences
   - belief.ceiling_effect: what the reader stops doing once it is believed
   - awareness.key_moment: when the reader slips most easily

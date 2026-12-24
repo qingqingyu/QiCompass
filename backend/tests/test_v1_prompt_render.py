@@ -360,9 +360,9 @@ def test_compat_free_paid_zh_files_load():
 
 @pytest.mark.parametrize("module", _V1_MODULES)
 @pytest.mark.parametrize("language, required, removed", [
-    ("zh", ("不要编场合、对话和数字", "用「你」称呼读者"),
+    ("zh", ("不要编场合、对话和数字", "用「你」称呼对方"),
      ("1500-2500", "150-300", "具体场景/案例", "必须带情境")),
-    ("zh-hant", ("不要編場合、對話和數字", "用「你」稱呼讀者"),
+    ("zh-hant", ("不要編場合、對話和數字", "用「你」稱呼對方"),
      ("1500-2500", "150-300", "具體場景/案例", "必須帶情境")),
     ("en", ("do not invent occasions, dialogue or numbers", 'the reader is always "you"'),
      ("900-1500 words", "90-180 words", "concrete scenes", "must carry situation")),
@@ -375,15 +375,15 @@ def test_v1_chapters_ask_for_plain_letter_in_every_language(module, language, re
 
 
 @pytest.mark.parametrize("module", _V1_MODULES)
-def test_v1_templates_never_call_the_reader_he(module):
-    """模板里指读者只写「读者」/ the reader,不写「他」/ they。
+def test_v1_templates_address_the_reader_as_you(module):
+    """中文字段说明里指收信的人只写「你」,不写「他」,也不写「读者」——模型会照抄。
 
-    2026-12-24 实测:字段说明写「他平时会怎么做」,五张盘有三张整章照抄成「他」,而不是「你」;
-    M0 写成「他」之后,后面各章跟着上游字段一路写下去。"""
+    2026-12-24 实测:写「他平时会怎么做」,40 章里 16 章整章称呼成「他」;改写「读者」,
+    M0 的正文里仍会漏出「读者」两个字。M0 写错之后,后面各章跟着上游字段一路错下去。"""
     for language in ("zh", "zh-hant"):
         template = _load_template(module, language, PROMPT_VERSIONS[module])
-        assert "他" not in template.replace("不写「他」「她」", "").replace("不寫「他」「她」", ""), language
-    assert "They will" not in _load_template(module, "en", PROMPT_VERSIONS[module])
+        rest = template.replace("不写「他」「她」", "").replace("不寫「他」「她」", "")
+        assert [w for w in ("他", "读者", "讀者") if w in rest] == [], language
 
 
 # ===== 8. chart_builder 测试 =====

@@ -14,7 +14,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 [Do not write]
 - Good or bad fortune, Shen Sha, or scares about clashes and punishments; what will happen, on which day, how much money, how long someone lives
 - Verdicts on marriage, death or illness; medical diagnosis; specific investments
-- These words: destined, fated, inevitable, absolutely, doomed, cursed, calamity, financial ruin, fatal illness, guaranteed profit, sure win, cure-all. When you are not certain, write "usually", "tends to" or "often"
+- These words: destined, fated, inevitable, absolutely, definitely, certainly, doomed, cursed, calamity, financial ruin, fatal illness, guaranteed profit, sure win, cure-all. When you are not certain, write "usually", "tends to" or "often"
 
 [Format]
 - Output JSON only, with no text before or after it and no code fences. Keep the keys and nesting exactly as shown; every {{ closes with }} and every [ with ]

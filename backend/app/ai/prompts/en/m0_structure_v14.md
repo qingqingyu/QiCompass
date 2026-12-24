@@ -14,7 +14,7 @@ The chart has already been worked out by a program and is given as JSON. Take th
 [Do not write]
 - Good or bad fortune, Shen Sha, or scares about clashes and punishments; what will happen, on which day, how much money, how long someone lives
 - Verdicts on marriage, death or illness; medical diagnosis; specific investments
-- These words: destined, fated, inevitable, absolutely, doomed, cursed, calamity, financial ruin, fatal illness, guaranteed profit, sure win, cure-all. When you are not certain, write "usually", "tends to" or "often"
+- These words: destined, fated, inevitable, absolutely, definitely, certainly, doomed, cursed, calamity, financial ruin, fatal illness, guaranteed profit, sure win, cure-all. When you are not certain, write "usually", "tends to" or "often"
 
 [Format]
 - Output JSON only, with no text before or after it and no code fences. Keep the keys and nesting exactly as shown; every {{ closes with }} and every [ with ]
@@ -41,7 +41,7 @@ Conclusions, which someone who has never heard of BaZi must understand at a glan
 Expansion. No stems or branches, no numbers. Ten God names appear only in main_axis.body:
 - main_axis.body: three or four sentences. First name the heaviest Ten God, add what it means in plain words (use the table below), and say in one sentence how that makes the reader act day to day. Then the next ones. Last, what is there but not showing. Leave out Ten Gods with weight 0
 - core_loop.flow: two or three sentences on how this round turns in daily life. No arrows, no mention of the cost
-- core_loop.leak: exactly three paragraphs separated by \n, one or two sentences each. First, where the reader loses out. Second, from which luck pillar it gets better, and what gets better. Third, what the reader can do now, one thing within reach. No labels at the start of a paragraph
+- core_loop.leak: exactly three paragraphs separated by \n, one or two sentences each. First, where the reader loses out. Second, from which luck pillar it gets better, and what gets better, in everyday words without naming a Ten God. Third, what the reader can do now, one thing within reach. No labels at the start of a paragraph
 - structure_type.one_line: one or two sentences on how this kind of person goes about things, no mention of the cost
 - capability_source.text: two or three sentences on where the strength comes from, without repeating anything above
 
