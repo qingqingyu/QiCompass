@@ -262,7 +262,7 @@ final class ChartReplacementTests: XCTestCase {
 
     func testReplacementStaysQueuedWhenPushFailsAndGoesOutAfterNextPush() async throws {
         // 新盘没传上去就不报替换(否则云端两张盘都没有);这条替换留在队列,
-        // 下次 push 时按「pull / push 前先补报」的口径补报
+        // 下次 push(或 pull,TASK-40 review)先上传、上传成功才补报
         try TestCharts.archive(newer, in: chartStore)
         _ = try linkStore.upsert(userId: UserIdentity.currentUserId, snapshotHash: newer, alias: "我")
         let client = SyncRecordingAPIClient()
@@ -310,14 +310,14 @@ final class ChartReplacementTests: XCTestCase {
             modelContext: context, defaults: defaults)
         await signedOut.reportReplacement(oldHash: old, newHash: newer)
 
-        // 重新登录:先补报(旧盘下云),再拉取
+        // 重新登录:先上传本机的盘,再补报(旧盘下云),最后拉取(TASK-40 review)
         let signedIn = SyncManager(
             apiClient: client, auth: SyncAuthStub(isLoggedIn: true),
             modelContext: context, defaults: defaults)
         await signedIn.pull()
 
         let events = await client.events
-        XCTAssertEqual(events, [.replace(oldHash: old, newHash: newer), .pull])
+        XCTAssertEqual(events, [.push(charts: 0), .replace(oldHash: old, newHash: newer), .pull])
         XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty)
     }
 
@@ -401,7 +401,9 @@ final class ChartReplacementTests: XCTestCase {
 
     // MARK: - pull 配套
 
-    func testPullFlushesPendingBeforePulling() async throws {
+    func testPullUploadsThenFlushesPendingBeforePulling() async throws {
+        // TASK-40 review:有当前账号的待补报项 → 先上传本机的盘、再补报、再拉取
+        // (旧顺序先补报:新盘没上云时旧盘被下云,云端两张盘都没有)
         let client = SyncRecordingAPIClient()
         let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
         try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
@@ -409,7 +411,77 @@ final class ChartReplacementTests: XCTestCase {
         await manager.pull()
 
         let events = await client.events
-        XCTAssertEqual(events, [.replace(oldHash: old, newHash: newer), .pull])
+        XCTAssertEqual(events, [.push(charts: 0), .replace(oldHash: old, newHash: newer), .pull])
+        XCTAssertTrue(try ChartReplacementOutbox(defaults: defaults).pending().isEmpty)
+        if case .ok = manager.state {} else { XCTFail("拉取成功: \(manager.state)") }
+    }
+
+    func testPullUploadsTheLocalNewChartBeforeReportingTheReplacement() async throws {
+        // 内容级:预先上传的确实是本机关联着的新盘(不只是调用顺序)
+        try TestCharts.archive(newer, in: chartStore)
+        _ = try linkStore.upsert(
+            userId: UserIdentity.currentUserId, snapshotHash: newer, alias: "我")
+        let client = SyncRecordingAPIClient()
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        await manager.pull()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 1), .replace(oldHash: old, newHash: newer), .pull])
+    }
+
+    func testPullSkipsFlushAndPullWhenUploadBeforeFlushFails() async throws {
+        // 预先上传失败 → 不补报(旧盘留在云端)、也不拉取(拉取会把云端的旧盘经
+        // mergeToLocal 塞回本机);队列不变,state 保持上传失败
+        let client = SyncRecordingAPIClient()
+        await client.setPushError(APIError.networkError(URLError(.notConnectedToInternet)))
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        await manager.pull()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 0)], "只有一次失败的上传:没有 replace,也没有 pull")
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: nil)],
+                       "队列不变,等下次上传成功后补报")
+        if case .failed = manager.state {} else { XCTFail("上传失败要显式: \(manager.state)") }
+    }
+
+    func testPullReuploadsSkippedChartsAfterFlushBeforePulling() async throws {
+        // 与 push 同一个 uploadThenFlushPending:上传被 skipped_replaced 跳过的盘
+        // (刚改回的原盘)在补报之后再传一次,然后才拉取
+        let client = SyncRecordingAPIClient()
+        await client.setPushResponses([
+            SyncPushResponse(userId: "u", upsertedCount: 0, totalCount: 0, skippedReplaced: [newer]),
+            SyncPushResponse(userId: "u", upsertedCount: 0, totalCount: 0, skippedReplaced: []),
+        ])
+        let (manager, defaults) = makeSyncManager(loggedIn: true, client: client)
+        try ChartReplacementOutbox(defaults: defaults).enqueue(oldHash: old, newHash: newer)
+
+        await manager.pull()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.push(charts: 0), .replace(oldHash: old, newHash: newer),
+                                .push(charts: 0), .pull])
+    }
+
+    func testPullWithOnlyAnotherAccountsPendingDoesNotUploadFirst() async throws {
+        // 队列里只有别的账号的项:当前账号没有要补报的,与原来一样直接拉取
+        let client = SyncRecordingAPIClient()
+        let defaults = TestCharts.isolatedDefaults()
+        try ChartReplacementOutbox(defaults: defaults).enqueue(
+            oldHash: old, newHash: newer, accountId: "A")
+        let (manager, _) = makeSyncManager(loggedIn: true, client: client, account: "B",
+                                           defaults: defaults)
+
+        await manager.pull()
+
+        let events = await client.events
+        XCTAssertEqual(events, [.pull])
+        XCTAssertEqual(try ChartReplacementOutbox(defaults: defaults).pending(),
+                       [.init(oldHash: old, newHash: newer, accountId: "A")])
     }
 
     func testPullAppliesReplacementWhenOldIsLinkedAndNewChartIsLocal() async throws {

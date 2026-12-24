@@ -53,6 +53,9 @@ def _run_case(birth_str: str, gender: str, longitude: float,
     result = engine.calculate(
         birth=birth, gender=gender,
         longitude=longitude, zi_hour_rule=zi_hour_rule,
+        # 两组用例都只记 +08:00 偏移、无出生地(TASK-40.1 起 birth_timezone 必填);
+        # 取偏移一致的真实时区,与 tests/test_xiji.py 同口径
+        birth_timezone="Asia/Shanghai",
     )
     pillars = Pillars(**{
         k: (Pillar(**v) if isinstance(v, dict) else None)

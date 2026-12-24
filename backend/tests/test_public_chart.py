@@ -537,9 +537,12 @@ async def test_logs_never_contain_birth_info_when_engine_fails(caplog):
     probe = _LOG_PROBE
 
     def leaky_compute(req, **_kw):
-        raise BaziCalculationFailedError(
-            f"排盘计算失败: ValueError: bad date {req.birth_datetime} lon {req.longitude}",
-            content_hash="b" * 64)
+        # 消息先单独拼好再 raise:日志按设计带帧的源码行,Python 3.13 起多行语句会把
+        # 整条 raise 的源码都印出来——消息字面量写在 raise 里,源码文本本身就会命中
+        # 下面的 "bad date" 断言(3.12 只印首行,所以以前不红)。这里要验的是异常消息
+        # 不进日志,与源码怎么排版无关
+        leaked = f"排盘计算失败: ValueError: bad date {req.birth_datetime} lon {req.longitude}"
+        raise BaziCalculationFailedError(leaked, content_hash="b" * 64)
 
     with caplog.at_level(logging.DEBUG):
         with pytest.MonkeyPatch.context() as mp:
