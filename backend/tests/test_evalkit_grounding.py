@@ -182,6 +182,19 @@ def test_chain_mutated_fingerprint_fails():
     assert any("链式不一致" in f for f in failures)
 
 
+@pytest.mark.parametrize("fp,text", [
+    ("你看到机会就伸手，边做边调整方向。",
+     "如果只能保留一项能力，是你看到机会就伸手的那一项。"),
+    ("你先自己琢磨透，再按自己的方式做出来。",
+     "你习惯把一件事从头琢磨到尾，再按自己的方式做出来。"),
+])
+def test_chain_plain_sentence_overlap_passes(fp, text):
+    """概括句是平常话,正文自然撞上半句不算改写(2026-12-24 全量 run 实踩)。"""
+    chain = {"m0_structure": {"structure_fingerprint": fp}}
+    assert check_chain_consistency(
+        "m5_wealth", {"fit": text}, _engine(), chain_context=chain) == []
+
+
 def test_chain_no_reference_passes():
     """不引用 fingerprint 的输出不判(漏报可接受)。"""
     chain = {"m0_structure": {"structure_fingerprint": "伤官生财循环驱动,外显创造力"}}

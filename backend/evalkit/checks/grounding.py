@@ -456,13 +456,20 @@ def check_special_pattern_honesty(
 
 # ---------- 5. 链式一致性 ----------
 
+_QUOTED_SPAN_RE = re.compile(r"「([^「」]+)」|“([^“”]+)”")
+
+
 def check_chain_consistency(
     module: str,
     parsed_output: dict[str, Any],
     engine_result: dict[str, Any],
     chain_context: dict[str, Any] | None = None,
 ) -> list[str]:
-    """M1-M6 引用 structure_fingerprint 必须逐字等于 M0 产出。
+    """M1-M6 用引号引用 structure_fingerprint 时必须逐字等于 M0 产出。
+
+    只看引号里的字(2026-12-24):概括句现在是一句平常话(「你先自己琢磨透,再
+    按自己的方式做出来」),模板又要求后面章节不复述,正文说到同一件事自然会
+    撞上半句——全量 run 实踩 4 例,都是与 M0 意思一致的普通句子,不是改写。
 
     M7 不做逐字判:模板明写"不要复述前面的分析",输出是综合改写而非
     echo,逐字比对要么永不触发要么松匹配误报;M7 忠实度归 L3。
@@ -484,13 +491,17 @@ def check_chain_consistency(
     if any(fp in leaf for leaf in leaves):
         return []  # 逐字继承,通过
 
-    # 未逐字出现:检测"近似引用"(最长公共连续块 ≥ 半个 fingerprint)
-    # ——改写一两个字还能抓住,正常行文不可能巧合命中半个指纹。
+    # 未逐字出现:在引号里检测"近似引用"(最长公共连续块 ≥ 半个 fingerprint)
+    # ——改写一两个字还能抓住。
     threshold = max(6, len(fp) // 2)
     best_block = ""
-    for leaf in leaves:
-        matcher = SequenceMatcher(None, fp, leaf, autojunk=False)
-        match = matcher.find_longest_match(0, len(fp), 0, len(leaf))
+    quoted = [
+        m.group(1) or m.group(2)
+        for leaf in leaves for m in _QUOTED_SPAN_RE.finditer(leaf)
+    ]
+    for span in quoted:
+        matcher = SequenceMatcher(None, fp, span, autojunk=False)
+        match = matcher.find_longest_match(0, len(fp), 0, len(span))
         if match.size > len(best_block):
             best_block = fp[match.a:match.a + match.size]
     if len(best_block) >= threshold:
