@@ -31,8 +31,8 @@ async def test_prompt_version_invalidation(interpret_client, mock_ai_client,
                                             monkeypatch):
     """bump prompt_version → 老缓存失效重调 provider;新版本再请求命中。
 
-    注:TASK-30.6 例子迁到 compatibility_free(现版本 8,2026-12-22 第二轮);
-    本测试模拟 8→9 的进一步 bump,验证失效机制(bump 时同步改这里的数字与映射)。
+    注:TASK-30.6 例子迁到 compatibility_free(现版本 9,2026-12-24);
+    本测试模拟 9→10 的进一步 bump,验证失效机制(bump 时同步改这里的数字与映射)。
     """
     payload = {
         "content_hash": "test-hash-version-001",
@@ -42,37 +42,37 @@ async def test_prompt_version_invalidation(interpret_client, mock_ai_client,
     }
 
     # 第一次:当前版本 miss → 调 provider
-    assert PROMPT_VERSIONS["compatibility_free"] == 8
+    assert PROMPT_VERSIONS["compatibility_free"] == 9
     code1, b1 = await _post_interpret(interpret_client, payload)
     assert code1 == 200, b1
     assert b1["cached"] is False
-    assert b1["prompt_version"] == 8
+    assert b1["prompt_version"] == 9
     assert mock_ai_client.call_count == 1
 
-    # bump version 8 → 9(模拟未来再 bump)。compatibility_free 已文件化,
-    # v9 模板尚不存在——bump 时真实流程会 git mv 到三语 v9 文件;这里 monkeypatch
-    # _load_template 让 v9 复用 v8 正文,专测「缓存键含版本 → miss」机制
+    # bump version 9 → 10(模拟未来再 bump)。compatibility_free 已文件化,
+    # v10 模板尚不存在——bump 时真实流程会 git mv 到三语 v10 文件;这里 monkeypatch
+    # _load_template 让 v10 复用 v9 正文,专测「缓存键含版本 → miss」机制
     import app.ai.prompts as prompts_mod
     _orig_load = prompts_mod._load_template
-    monkeypatch.setitem(PROMPT_VERSIONS, "compatibility_free", 9)
+    monkeypatch.setitem(PROMPT_VERSIONS, "compatibility_free", 10)
     monkeypatch.setattr(
         prompts_mod, "_load_template",
         lambda m, lang, v: _orig_load(
-            m, lang, 8 if (m == "compatibility_free" and v == 9) else v))
+            m, lang, 9 if (m == "compatibility_free" and v == 10) else v))
 
-    # 同 content_hash 再请求:v9 miss(老 v8 缓存不命中)→ 重调 provider
+    # 同 content_hash 再请求:v10 miss(老 v9 缓存不命中)→ 重调 provider
     code2, b2 = await _post_interpret(interpret_client, payload)
     assert code2 == 200, b2
     assert b2["cached"] is False
-    assert b2["prompt_version"] == 9
+    assert b2["prompt_version"] == 10
     assert mock_ai_client.call_count == 2
 
-    # 再请求一次:v9 hit
+    # 再请求一次:v10 hit
     code3, b3 = await _post_interpret(interpret_client, payload)
     assert code3 == 200, b3
     assert b3["cached"] is True
-    assert b3["prompt_version"] == 9
-    assert mock_ai_client.call_count == 2, "v9 缓存命中不应再调 provider"
+    assert b3["prompt_version"] == 10
+    assert mock_ai_client.call_count == 2, "v10 缓存命中不应再调 provider"
 
 
 # ===== 8. target_date 与 module 不匹配 → 422 =====

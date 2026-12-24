@@ -1393,8 +1393,8 @@ _COMPAT_TOLERANT_FIELDS: Final[tuple[str, ...]] = (
 # - city_a/b, birth_a/b: 用户/locale 数据(非术语)
 # - day_master_strength_a/b: raw key(strong/weak/...),与 daily 的
 #   day_master_strength 同口径——模板分支控制信号,原样进 prompt
-# - synced_fortune_table: iOS 拼装的中文表格(干支+运+年+同步枚举),
-#   复杂拼接,Slice 1 黄历/hour_pillars 同先例:保留中文 + log warning
+# - synced_fortune_table: 组装时已是目标语言(合盘 v9,见 context_assembler),
+#   原样进 prompt
 
 
 def _translate_compat_context(context: dict, language: str) -> dict:
@@ -1453,11 +1453,6 @@ def _translate_compat_context(context: dict, language: str) -> dict:
         if field in translated and isinstance(translated[field], str):
             translated[field] = table.get(translated[field], translated[field])
 
-    if "synced_fortune_table" in translated:
-        logger.warning(
-            "translate_context: synced_fortune_table 为服务端组装的中文表格,"
-            "保留中文(Slice 1 黄历同先例,LLM 可理解;en 章节四据此叙事)"
-        )
     return translated
 
 

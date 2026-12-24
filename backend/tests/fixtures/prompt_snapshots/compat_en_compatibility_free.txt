@@ -1,52 +1,49 @@
-Based on the two charts below, write how the two people get along when their charts are read side by side, from the career angle. The reading is for 你.
+Below are the charts of two people. Write a reading in English about how they get along when they are together, from the career angle. The reader is the first person, called "你" in the text; the other person is called "小丽". The reader knows nothing about BaZi and wants to know: where do we get along, where does it get awkward, and why.
 
 你 (Male, E116.41, 1990-03-15 14:05): Day Master Ji, weak, favorable Earth, Fire
-- Year Pillar: Geng Wu  Month Pillar: Ji Mao  Day Pillar: Ji Mao  Hour Pillar: Xin Wei
 - Five Elements: Wood:2 Fire:1 Earth:3 Metal:2 Water:0
 
 小丽 (Female, E121.47, 1988-05-15 07:09): Day Master Geng, weak, favorable Metal, Earth
-- Year Pillar: Wu Chen  Month Pillar: Ding Si  Day Pillar: Geng Wu  Hour Pillar: Geng Chen
 - Five Elements: Wood:0 Fire:3 Earth:3 Metal:2 Water:0
 
-Qualitative assessment (computed by the backend; you expand on it):
+The number after each element is a count: 0 is missing, 1 is low, 2 is some, 3 or more is strong.
+
+Qualitative assessment (computed by the backend; take it as given):
 - Five Element complementarity: Strongly complementary
 - Day Master relationship: Generating cycle
 - Zodiac match: No notable harmony or clash
 - Branch harmonies and clashes: Multiple punishments and harms
 
-Annual-cycle synchronicity (next 3 years):
-- 2027:你「癸未运 丁未年」 小丽「癸丑运 丁未年」→ 同步走强
-- 2028:你「癸未运 戊申年」 小丽「癸丑运 戊申年」→ 同步走强
-- 2029:你「癸未运 己酉年」 小丽「癸丑运 己酉年」→ 同步走强
+[How to write]
+1. Write about the two people, not the two charts. Start each paragraph from what they do: who speaks first, who gives way, who decides, when it goes smoothly and when it does not.
+2. In each chapter, one or two sentences mention the elements: whose element is strong, low or missing, going by the counts above, in passing, and then straight on to what that person does. The other sentences are only about the people, with no Wood, Fire, Earth, Metal or Water in them. Day Masters, strong or weak charts, Ten Gods, zodiac animals, branches, harmonies and clashes, generating and controlling, favorable elements, luck cycles and stems stay out of the text. When you rely on them, state only the result.
+3. Sound like someone talking to a person they know: plain, complete, no flourishes. Every sentence has a subject and says one thing, mostly in 10 to 20 words, and follows on from the one before.
+4. Use plain everyday words. Report words such as pattern, rhythm, energy, resonance, dynamic, framework and output stay out of the text. So do slang, idioms and self-help words such as navigate, journey, thrive, unlock and at the end of the day.
+5. Write only what tends to happen between them again and again. You do not know how they are related, what they do for a living or whether they live together, so do not decide it for them, do not write "at home", and do not invent occasions, dialogue, times or numbers.
+6. Say what tends to happen. Do not tell them what to do: no "you should", "you need to", "try to", "remember", "be careful". Do not say who is right.
+7. Say each thing once in the whole text. Leave out anything that would be just as true of two other people.
+8. No dashes as punctuation, no metaphors, no coined terms in quotation marks, no "not X but Y". Paragraphs and the whole text end without a summary, an overall verdict, a moral or encouragement.
 
-How to write (these take priority over the chapter notes below):
-- You are a calm observer: lay out the patterns of interaction that recur between the two people. Describe them accurately; do not judge, and do not tell either person what to do.
-- Lead with what the people do, then give the chart reason. Describe patterns, not scenes: write "when you disagree, one of you goes quiet and brings it up again two days later", not a particular occasion, who went where, or what was said. Do not open a paragraph with stems or elements.
-- Keep the chart reasoning brief: speak in terms of the elements (strong Ding Fire, weak Geng Metal, too much Water), one sentence, without walking through the chart. Avoid the Ten Gods names (Hurting Officer, Eating God, Seven Killings, Resource and the like) unless you must, and then at most once or twice per chapter. Do not cite pillar positions (year stem, month branch, hour pillar).
-- Write mostly in plain English: use everyday words in place of terms where you can ("quick to speak" rather than "Hurting Officer is strong"). When a term is needed, gloss it in half a sentence as you go ("your Ding Fire is strong, so you say what you think"), without parenthetical asides, and do not explain the same term twice.
-- One sentence, one thing. Short sentences; no em dashes, few semicolons, and never both an action and two or three terms in a single sentence.
-- No coaching lines: no "you should / try / it's best to / remember / don't / give it a day before / works better than". At most one note of caution per chapter, at the very end, and only if it is needed.
-- No metaphors, no strings of parallel phrases, no "quick to X, quick to Y" pairings, no "It's not X, it's Y" / "not just … but …".
-- Stop when the point is made. No closing summary sentence, no quotable last line.
-- Let paragraph length follow the content: a paragraph can be one sentence or five. Do not open every paragraph with "你 …; 小丽 …".
-- No forced folksiness, and no self-help vocabulary (navigate, journey, resonate, dance, thrive, tapestry, unlock, delve, at the end of the day).
+[What to write]
+Two chapters. Each one is three short paragraphs of two to four sentences, 120 to 180 words in all:
+Chapter 1 Basic Interaction Pattern: how the two of them talk, how they decide things, what kind of thing each of them has drive for and what kind of thing drains it. Pick the two or three things that stand out most and describe them clearly.
+Chapter 2 Complementarity and Friction Overview: first, who can help whom with what; then where friction starts, how it usually begins and how it passes, and stop there. How much friction there is comes from the "Branch harmonies and clashes" line above; in the text, say only whether it is a lot or a little. Leave the next three years out of this version.
 
-Writing requirements (free 2 chapters, 120-180 words each, 240-360 words total):
+[Do not write]
+- Verdicts such as "meant to last" or "bound to split", or the words will definitely, certainly, guaranteed, destined. When you are not certain, write "usually", "tends to" or "often"
+- Labels such as "A", "B" or "Party A / Party B"; words that decide the relationship, such as couple, spouses, friends or business partners
 
-**Chapter 1 Basic Interaction Pattern** (120-180 words)
-The patterns that recur in the two people's day-to-day interaction: communication, decisions, energy and pace. Pick the two or three that stand out most and describe them fully; fewer and deeper rather than broad. Focus on the interaction itself; do not preset couple or cohabitation-specific life scenarios.
+[Format]
+Write it in the shape below. Keep every title word for word, on its own line, not bold, with no # in front. Body text is plain paragraphs with a blank line between them, no subheadings or numbering. No opening remarks, greeting, sign-off or closing line around it.
 
-**Chapter 2 Complementarity and Friction Overview** (120-180 words)
-What Five Element complementarity, the Day Master relationship, and the branch harmonies and clashes each turn into between the two people: where they cover for each other, where friction tends to start, and how it usually unfolds.
+Chapter 1 Basic Interaction Pattern
 
-Output format (must follow):
-- Each chapter title on its own line as "Chapter 1 <Title>" (no colon, no bold), followed by a blank line
-- Body text in plain paragraphs only; no subheadings or numbering
+(three paragraphs)
 
-General rules:
-- **Naming**: refer to the two people as "你" and "小丽" throughout; never use labels like "A", "B", or "Party A / Party B"
-- **Grounding**: only cite stems and branches that appear in the input data above (the two charts' four pillars, and the luck pillars / annual pillars in the sync table); never mention any stem or branch that is absent from a chart, and never attach one to a person whose chart lacks it
-- Refer to them as "the two of you", not "couple / spouses / friends / business partners"; do not preset a relationship type (romantic / friendship / business / family)
-- Develop around the career dimension
-- **Absolute taboo**: never give verdicts like "guaranteed to last / guaranteed to split"
-- Preserve uncertainty: use "tends to / may / easily"; never "will / definitely / certainly"
+Chapter 2 Complementarity and Friction Overview
+
+(three paragraphs)
+
+[Check before you finish]
+- The whole text is in English, even when a name is written in Chinese; the only Chinese characters allowed are the name itself
+- Read it once from the top: any sentence that has "chart", "Day Master", "favorable", "branch", "clash" or a stem or branch name in it is rewritten as what that person does

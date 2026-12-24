@@ -1057,9 +1057,10 @@ class TestCompatEnTranslation:
         for module in ("compatibility_free", "compatibility_paid"):
             ctx = translate_context(self._context(), "en", module)
             prompt = render_prompt(module, ctx, language="en")
-            assert "Geng Wu" in prompt
+            assert "Day Master Jia" in prompt
+            assert "Geng Wu" not in prompt, "合盘 v9 起四柱不进 prompt"
             assert "Six Harmony" in prompt
-            assert "general dimension" in prompt  # context_label 已译
+            assert "from the general angle" in prompt  # context_label 已译
             assert not _UNFILLED_PLACEHOLDER.search(prompt)
 
 
@@ -1207,10 +1208,10 @@ class TestZhHantRenderPrompt:
         }
         for module in ("compatibility_free", "compatibility_paid"):
             prompt = render_prompt(module, ctx, language="zh-hant")
-            # v7(2026-12-21 去 AI 味):开头去掉「大師」身份包装;ctx 无 name_* → 兜底 A
-            assert "為A解讀兩張命盤放在一起時的相處方式" in prompt
+            # ctx 无 name_* → 兜底 A / B;v9(2026-12-24)正文一概不写干支,取代「干支接地」
+            assert "正文稱呼「A」；另一個人稱呼「B」" in prompt
             assert "繁體中文書寫" in prompt
-            assert "干支接地" in prompt
+            assert "干支都不寫進正文" in prompt
             assert not re.search(r"\{[a-z_]+\}", prompt)
 
     def test_zh_hant_differs_from_zh_and_en(self, daily_fortune_context):

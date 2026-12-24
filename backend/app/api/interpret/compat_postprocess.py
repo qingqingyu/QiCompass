@@ -1,7 +1,6 @@
-"""只属于合盘的后置处理:A/B 代号确定性替换 + 干支接地违约观测。
+"""只属于合盘的后置处理:A/B 代号确定性替换 + 章标题复原 + 干支接地违约观测。
 
-本文件由 TASK-30.10 从 api/interpret.py 纯搬移而来(函数体/常量/docstring 未改),
-职责边界见包 __init__.py。
+A/B 替换与干支观测由 TASK-30.10 从 api/interpret.py 纯搬移而来,职责边界见包 __init__.py。
 """
 
 from __future__ import annotations
@@ -10,6 +9,7 @@ import logging
 import re
 from typing import Final
 
+from ...ai import prompts
 from ...ai.prompts import COMPATIBILITY_MODULES
 
 logger = logging.getLogger(__name__)
@@ -145,6 +145,40 @@ def _maybe_replace_ab_labels(
         return text
     return _replace_ab_labels(text, name_a, name_b)
 
+
+# 成品里的章标题行:允许 # / * / 空格包裹和错漏字;带句末标点的是正文,不认
+_CHAPTER_TITLE_LINE = re.compile(
+    r"(?m)^[ \t#*]*(?:第\s*([一二三四])\s*章|Chapter\s+([1-4])(?!\d)[.:]?)"
+    r"[^\n。！？.!?]{0,60}$")
+
+# 模板【格式】一节里单独成行的章标题(章标题的唯一出处)
+_TEMPLATE_TITLE_LINE = re.compile(r"(?m)^(?:第[一二三四]章|Chapter [1-4]) [^：:\n]+$")
+
+
+def _tidy_chapters(text: str, module: str, language: str, log_ctx: dict) -> str:
+    """章标题照模板复原,第一个标题之前的话去掉。
+
+    App 按标题行分章(CompatibilityChapterText):标题带 # 就整篇不分章,错漏一个字会直接
+    显示给用户。标题本就是固定的几个,低思考强度下实测仍偶尔抄错或带 #、也有一份在开头
+    漏出一句英文指令——代码改回来即可,不值得让用户重生成。没有第一章标题的原样返回。
+    """
+    titles = _TEMPLATE_TITLE_LINE.findall(prompts._load_template(
+        module, language, prompts.PROMPT_VERSIONS[module]))
+
+    def _canonical(m: re.Match) -> str:
+        n = "一二三四".index(m.group(1)) if m.group(1) else int(m.group(2)) - 1
+        return titles[n] if n < len(titles) else m.group(0)
+
+    tidy = _CHAPTER_TITLE_LINE.sub(_canonical, text)
+    start = tidy.find(titles[0])
+    if start > 0:
+        tidy = tidy[start:]
+    if tidy != text:
+        logger.info("interpret.compat_chapters_tidied %s dropped_lead_chars=%d",
+                    log_ctx, max(start, 0))
+    return tidy
+
+
 # 天干地支全集(干支接地观测用;与 engine/pillars.py 的表同源字符集)
 _TIANGAN_CHARS = frozenset("甲乙丙丁戊己庚辛壬癸")
 
@@ -152,11 +186,10 @@ _DIZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
 
 _GANZHI_CHARS = _TIANGAN_CHARS | _DIZHI_CHARS
 
-# 允许引用的干支来源字段:两人四柱 + 流年同步表(含大运/流年干支)
+# 允许引用的干支来源字段:两人四柱(合盘 v9 起 prompt 不再给大运流年干支,提到即是编的)
 _COMPAT_GANZHI_SOURCE_FIELDS: tuple[str, ...] = (
     "year_a", "month_a", "day_a", "hour_a",
     "year_b", "month_b", "day_b", "hour_b",
-    "synced_fortune_table",
 )
 
 
@@ -184,7 +217,7 @@ def _log_offchart_ganzhi(
     if offchart:
         logger.warning(
             "interpret.compat_offchart_ganzhi %s offchart=%s "
-            "(输出提及但两盘四柱/大运/流年中不存在的干支字符,"
+            "(输出提及但两盘四柱中不存在的干支字符,"
             "prompt 接地违约观测,不拦截)",
             log_ctx, sorted(offchart),
         )

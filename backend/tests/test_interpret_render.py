@@ -97,11 +97,12 @@ def test_compatibility_free_render_replaces_placeholders():
     assert COMPATIBILITY_CONTEXT["gender_a"] in prompt
     assert COMPATIBILITY_CONTEXT["day_master_a"] in prompt
     assert COMPATIBILITY_CONTEXT["five_elements_assessment"] in prompt
-    assert COMPATIBILITY_CONTEXT["synced_fortune_table"] in prompt
+    # 免费版不写未来三年(v9):那几行不进 prompt,给了模型就会顺手写
+    assert COMPATIBILITY_CONTEXT["synced_fortune_table"] not in prompt
     # 免费 2 章写作要求存在(MONETIZATION.md §合盘 §免费/付费内容分界)
-    assert "基础相处模式" in prompt
-    assert "互补与冲突总览" in prompt
-    assert "免费 2 章" in prompt
+    assert "两章，每章三段" in prompt
+    assert "第一章 基础相处模式" in prompt
+    assert "第二章 互补与冲突总览" in prompt
     # 不应包含付费章节关键词(S1:爱情深度已全局替换为五行共振,两者都不得泄漏到免费)
     assert "五行共振" not in prompt
     assert "爱情深度" not in prompt
@@ -115,38 +116,45 @@ def test_compatibility_paid_render_replaces_placeholders():
     # header 字段已替换
     assert COMPATIBILITY_CONTEXT["context_label"] in prompt
     assert COMPATIBILITY_CONTEXT["day_master_a"] in prompt
+    assert COMPATIBILITY_CONTEXT["synced_fortune_table"] in prompt
     # 付费 4 章写作要求存在(S1:第一章已替换为五行共振)
-    assert "五行共振" in prompt
-    # 五行共振章内容要素(决策 §Q4:机制 + 互动体现 + 护栏句)
-    assert "补喜神" in prompt
-    assert "日主生克" in prompt
-    assert "不预设关系类型" in prompt
+    assert "四章，每章三段" in prompt
+    for title in ("第一章 五行共振", "第二章 合作事业", "第三章 财运合拍", "第四章 流年同步"):
+        assert title in prompt, title
     assert "爱情深度" not in prompt
-    assert "合作事业" in prompt
-    assert "财运合拍" in prompt
-    assert "流年同步" in prompt
-    assert "付费 4 章" in prompt
-    # 不应包含免费章节关键词作为章节标题(免费段已拆走)
-    assert "免费 2 章" not in prompt
+    # 不应包含免费章节标题(免费段已拆走)
+    assert "基础相处模式" not in prompt
+    assert "互补与冲突总览" not in prompt
     assert "{" not in prompt
 
 
 def test_compatibility_global_guardrail_in_both_templates():
-    """S2 全局护栏(决策 §Q5)× v4(2026-09-27 位置锁更新):free/paid 通用要求
-    均含「叙事用『两人』而非关系预设词;不预设关系类型」。
-    v4 起首项让位给「**称谓**」约束(A/B 代号修复为最高优先),
-    「叙事用两人」退居前三内(alias 老模板已随遗留模块删除,TASK-30.6)。"""
+    """两个合盘模板共用的护栏(v9 换成平常话写,护栏一条不少):
+    不预设关系类型(决策 §Q5)/ 不用 A、B 代号(v4)/ 不写干支(v4「干支接地」原是不许引用盘外
+    干支,v9 起正文一概不出现干支,更严)/ 不下绝对结论 / 纯简体中文。"""
     for module in ("compatibility_free", "compatibility_paid"):
         prompt = render_prompt(module, COMPATIBILITY_CONTEXT)
-        assert "不预设关系类型（婚恋/友谊/合作/亲情）" in prompt, f"{module} 缺全局护栏句"
-        assert "情侣/夫妻/朋友/合伙人" in prompt, f"{module} 缺「两人」叙事约束"
-        assert "- 叙事用「两人」而非" in prompt, f"{module} 「两人」护栏句丢失"
-    # free/paid v4:称谓首项 + 干支接地 + 纯简体中文
+        assert "他们是什么关系、做什么工作、住不住在一起，你都不知道，别替他们定" in prompt, module
+        assert "「情侣」「夫妻」「朋友」「合伙人」这类关系" in prompt, module
+        assert "「A」「B」「甲方」「乙方」这类代号" in prompt, module
+        assert "日主、身强身弱、十神、生肖、地支、合冲、生克、喜忌、大运、干支都不写进正文" in prompt, module
+        # 四柱不进 prompt:正文不许出现干支,给了模型就会漏出来
+        for field in ("year_a", "month_a", "day_a", "hour_a", "year_b", "month_b", "day_b", "hour_b"):
+            assert COMPATIBILITY_CONTEXT[field] not in prompt, f"{module} {field}"
+        assert "「必成」「必分」这类定论，「必」「一定」「肯定」「注定」这些词" in prompt, module
+        assert "全文用简体中文，不夹英文单词" in prompt, module
+
+
+def test_compatibility_v9_plain_language_rules():
+    """v9(2026-12-24 去 AI 味):合盘读起来像人话靠这几条,删掉任何一条都要重跑真实样张——
+    先说人会怎么做、五行每章点到一两句、不教做法、不编场景、不写总结。"""
     for module in ("compatibility_free", "compatibility_paid"):
         prompt = render_prompt(module, COMPATIBILITY_CONTEXT)
-        assert "通用要求：\n- **称谓**：" in prompt, f"{module} 称谓约束不在首项"
-        assert "干支接地" in prompt, f"{module} 缺干支接地禁令"
-        assert "不得夹杂英文单词" in prompt, f"{module} 缺纯简体中文约束"
+        assert "讲两个人，不讲两张盘" in prompt, module
+        assert "每章有一两句话提到五行" in prompt, module
+        assert "只讲会怎样，不教他们怎么做" in prompt, module
+        assert "也别编场合、对话、时间和数字" in prompt, module
+        assert "段末和文末不写总结、整体评价、感慨和鼓励的话" in prompt, module
 
 
 def test_compatibility_v4_names_rendered_and_fallback():
@@ -159,7 +167,7 @@ def test_compatibility_v4_names_rendered_and_fallback():
         prompt = render_prompt(module, ctx)
         assert "你（男，北京" in prompt, f"{module} header 未名字化(A 侧)"
         assert "小林（女，上海" in prompt, f"{module} header 未名字化(B 侧)"
-        assert "「你」「小林」" in prompt, f"{module} 称谓约束未带名字"
+        assert "正文称呼「你」；另一个人称呼「小林」" in prompt, f"{module} 称谓约束未带名字"
         assert "A 盘" not in prompt and "B 盘" not in prompt, f"{module} 残留 A/B 盘字样"
     # 老客户端(无 name_*):兜底 A/B,渲染完整
     for module in ("compatibility_free", "compatibility_paid"):
@@ -172,50 +180,57 @@ def test_compatibility_v4_names_rendered_and_fallback():
 def test_compatibility_v4_chapter_title_standalone_rule():
     """v4 输出格式约定:章节标题独立成行(iOS CompatibilityChapterText 按行
     解析分章排版;老整段渲染退化兜底,靠此约定拿到结构)。"""
-    free = render_prompt("compatibility_free", COMPATIBILITY_CONTEXT)
-    assert "每章标题独立成行" in free
-    assert "「第一章 基础相处模式」" in free
-    paid = render_prompt("compatibility_paid", COMPATIBILITY_CONTEXT)
-    assert "「第一章 五行共振」" in paid
-    # en 模板对称约定(Naming/Grounding/标题行)
-    en_free = _load_template(
-        "compatibility_free", "en", PROMPT_VERSIONS["compatibility_free"])
-    assert "on its own line" in en_free
-    assert "Naming" in en_free
-    en_paid = _load_template(
-        "compatibility_paid", "en", PROMPT_VERSIONS["compatibility_paid"])
-    assert "Grounding" in en_paid
+    # 格式一节直接给出成品的样子(v9):标题照抄,一行一个;繁体免费版只说规则时 6 份抄错 4 份
+    shapes = {
+        ("compatibility_free", "zh"): ("第一章 基础相处模式", "第二章 互补与冲突总览"),
+        ("compatibility_paid", "zh"): (
+            "第一章 五行共振", "第二章 合作事业", "第三章 财运合拍", "第四章 流年同步"),
+        ("compatibility_free", "zh-hant"): ("第一章 基礎相處模式", "第二章 互補與衝突總覽"),
+        ("compatibility_paid", "zh-hant"): (
+            "第一章 五行共振", "第二章 合作事業", "第三章 財運合拍", "第四章 流年同步"),
+        ("compatibility_free", "en"): (
+            "Chapter 1 Basic Interaction Pattern", "Chapter 2 Complementarity and Friction Overview"),
+        ("compatibility_paid", "en"): (
+            "Chapter 1 Five Element Resonance", "Chapter 2 Working Together",
+            "Chapter 3 Money Rhythm", "Chapter 4 Annual Synchronicity"),
+    }
+    for (module, language), titles in shapes.items():
+        tpl = _load_template(module, language, PROMPT_VERSIONS[module])
+        lines = tpl.splitlines()
+        assert [ln for ln in lines if ln in titles] == list(titles), (module, language)
+        for title in titles:
+            assert any(ln.startswith((f"{title}：", f"{title}: ")) for ln in lines), (
+                f"{module}/{language}「写什么」里没有这一章:{title}")
+    # en 模板对称约定(称呼 / 不写盘面术语 / 全文英文——名字是中文时实测会整篇写成中文)
+    for module in ("compatibility_free", "compatibility_paid"):
+        en = _load_template(module, "en", PROMPT_VERSIONS[module])
+        assert 'called "{name_a}" in the text; the other person is called "{name_b}"' in en, module
+        assert "favorable elements, luck cycles and stems stay out of the text" in en, module
+        assert "The whole text is in English, even when a name is written in Chinese" in en, module
 
 
-def test_compatibility_versions_bumped_v8():
+def test_compatibility_versions_bumped_v9():
     """v3→4(2026-09-27):名字化 + 干支接地 + 纯中文 + 标题行;v4→5
     (2026-10-08):COMPATIBILITY_RULE_VERSION 1→2 联动补课;v5→6(2026-11-09):
     COMPATIBILITY_RULE_VERSION 2→3 联动(xiji v2 旺衰公式改变喜忌 → 合盘
     five_elements/流年同步标签输入变化;模板内容不变,纯缓存失效);v6→7(2026-12-21):
     去 AI 味——删身份包装与同构指令,加「写作方式」节,三语同步改写;v7→8(2026-12-22):
     第二轮——用户盲评落选(命理味重 / 句长 / 编场景),改「五行为主、十神点到、
-    一句一件事、动作写模式不编场景」(docs/去AI味-合盘与问事-plan.md S7 二轮)。"""
-    assert PROMPT_VERSIONS["compatibility_free"] == 8
-    assert PROMPT_VERSIONS["compatibility_paid"] == 8
+    一句一件事、动作写模式不编场景」(docs/去AI味-合盘与问事-plan.md S7 二轮);
+    v8→9(2026-12-24):整份重写成平常话(先说人会怎么做,五行每章点到一两句),
+    两个模块同时改用低思考强度(config.MODULE_EFFORTS)。"""
+    assert PROMPT_VERSIONS["compatibility_free"] == 9
+    assert PROMPT_VERSIONS["compatibility_paid"] == 9
 
 
-def test_compatibility_local_guardrails_two_high_risk_chapters():
-    """S3 局部护栏(决策 §Q5):仅 2 个高风险章节加针对性护栏——
-    免费「基础相处模式」(防同居/伴侣场景预设) + paid「合作事业」
-    (公共目标协作涵盖多种关系);其余章节不加(避免过度工程)。"""
-    # 免费模板:基础相处模式局部护栏
-    free_prompt = render_prompt("compatibility_free", COMPATIBILITY_CONTEXT)
-    assert "不写同居/伴侣等具体生活场景预设" in free_prompt, "free 基础相处模式缺局部护栏"
-
-    # paid:合作事业局部护栏
-    paid_prompt = render_prompt("compatibility_paid", COMPATIBILITY_CONTEXT)
-    assert "涵盖夫妻共业/朋友共谋/合伙人共事" in paid_prompt, "paid 合作事业缺局部护栏"
-
-    # 中低风险章节不加局部护栏(互补冲突/财运合拍/流年同步/五行共振无额外护栏句)。
-    # 计数断言锁「只加指定章节」:多一处/漏一处都红。
-    assert paid_prompt.count("不写具体关系预设") == 1, "paid 只应有合作事业一处「不写具体关系预设」"
-    assert free_prompt.count("不写具体关系预设") == 0, "free 无合作事业章,不应出现该护栏句式"
-    assert free_prompt.count("不写同居/伴侣等具体生活场景预设") == 1, "free 基础相处模式护栏只应一处"
+def test_compatibility_no_scene_presets_in_chapter_notes():
+    """S3 局部护栏(决策 §Q5)在 v9 收成一条全局规则(上面 global_guardrail 锁),不再逐章写。
+    这里锁章节说明本身不夹带关系预设:「写什么」一节不得出现同居 / 伴侣 / 夫妻这类词。"""
+    for module in ("compatibility_free", "compatibility_paid"):
+        prompt = render_prompt(module, COMPATIBILITY_CONTEXT)
+        chapters = prompt.split("【写什么】")[1].split("【不能写】")[0]
+        for word in ("同居", "伴侣", "夫妻", "情侣", "合伙", "家里"):
+            assert word not in chapters, f"{module} 章节说明夹带关系预设:{word}"
 
 
 # ===== 4. 每日运势时辰未知降级(S09,模板变体 + REQUIRED 按 context 分字段集)=====

@@ -312,11 +312,11 @@ def test_chapter_anomalies_both_directions_and_skips_ask():
 
 
 def test_expected_chapters_match_templates():
-    """EXPECTED_CHAPTERS(免费 2 / 付费 4)手抄自模板的写作要求——钉到三语现役模板的章标题行,
-    模板 bump 改了章数而这里没跟上,先红(否则整列合盘都会被误报章数不符)。"""
+    """EXPECTED_CHAPTERS(免费 2 / 付费 4)手抄自模板的写作要求——钉到三语现役模板「格式」一节里
+    单独成行的章标题,模板 bump 改了章数而这里没跟上,先红(否则整列合盘都会被误报章数不符)。"""
     from app.ai.prompts import PROMPTS_DIR, PROMPT_VERSIONS
 
-    heading = re.compile(r"^\*\*(?:第[一二三四五六七八九十]+章|Chapter\s+\d+)\b", re.M)
+    heading = re.compile(r"^(?:第[一二三四五六七八九十]+章|Chapter \d+) [^：:\n]+$", re.M)
     for module, expected in style_sample.EXPECTED_CHAPTERS.items():
         for language in ("zh", "zh-hant", "en"):
             path = PROMPTS_DIR / language / f"{module}_v{PROMPT_VERSIONS[module]}.md"

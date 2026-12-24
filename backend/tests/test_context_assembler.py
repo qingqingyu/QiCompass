@@ -159,12 +159,57 @@ def test_compat_context_covers_required_fields_and_validates():
     assert len(ctx["hour_b"]) == 2  # 已知时辰盘给真干支,不是占位
     assert ctx["birth_b"] != HOUR_UNKNOWN_PLACEHOLDER
     assert ctx["favorable_b"] and ctx["favorable_b"] != "—(从格未下喜忌)"
-    # 流年同步表 = 当前年 +1..+3(引擎按 UTC now 取年);不写死年份,跨年不变成定时炸弹
+    # 未来三年 = 当前年 +1..+3(引擎按 UTC now 取年);不写死年份,跨年不变成定时炸弹
     next_year = datetime.now(timezone.utc).year + 1
-    assert ctx["synced_fortune_table"].startswith(f"- {next_year}:你「")
-    assert "小丽「" in ctx["synced_fortune_table"]
+    lines = ctx["synced_fortune_table"].splitlines()
+    assert [ln[:7] for ln in lines] == [f"- {next_year + i}年" for i in range(3)]
     assert len(compat_hash) == 64
     validate_context("compatibility_paid", ctx)
+
+
+@pytest.mark.parametrize("language, good, hard, unclear", [
+    ("zh", "{n}顺", "{n}费力", "{n}看不出顺不顺"),
+    ("zh-hant", "{n}順", "{n}費力", "{n}看不出順不順"),
+    ("en", "an easier year for {n}", "a harder year for {n}", "no clear sign for {n}"),
+])
+def test_compat_years_say_who_has_it_easier(language, good, hard, unclear):
+    """未来三年直接写明谁顺谁费力,且与引擎的同步标签逐年一致;不带大运流年干支。
+
+    原先只给「运势分化」,模型只能猜是谁顺(合盘 v9)。
+    """
+    from app.engine.compatibility import _is_favorable_for, _sync_label
+    from app.engine.pillars import year_pillar_ganzhi
+
+    ctx, _ = compat_context(req_a=NORMAL, req_b=SPECIAL, context="general",
+                            name_a="你", name_b="小丽", language=language)
+    fav = [compute_chart(r)["favorable_elements"] for r in (NORMAL, SPECIAL)]
+    assert fav[0] and not fav[1], "用例前提:SPECIAL 是从格盘,无喜忌"
+    first = datetime.now(timezone.utc).year + 1
+    lines = ctx["synced_fortune_table"].splitlines()
+    assert len(lines) == 3
+    for year, text in zip(range(first, first + 3), lines, strict=True):
+        ok = _is_favorable_for(year_pillar_ganzhi(year), fav[0])
+        assert (good if ok else hard).replace("{n}", "你") in text
+        assert unclear.replace("{n}", "小丽") in text
+        assert _sync_label(*fav, year_pillar_ganzhi(year)) == "难以定性"
+        assert not set(text) & set("甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥")
+
+
+def test_compat_years_split_verdict_names_the_right_person():
+    """「运势分化」的年份:顺的是喜用里有该年五行的那个人,不是另一个。"""
+    from app.context_assembler import _format_synced_fortune
+    from app.models.compatibility import SyncedFortune
+
+    # 2028 戊申 = 土 / 金
+    items = [SyncedFortune(year=2028, person_a="甲子运 戊申年",
+                           person_b="乙丑运 戊申年", sync="运势分化")]
+    kw = {"name_a": "你", "name_b": "小{name}丽", "language": "zh"}
+    assert _format_synced_fortune(
+        items, favorable_a=["木"], favorable_b=["金"], **kw
+    ) == "- 2028年：你费力，小{name}丽顺", "称呼里带花括号也原样保留"
+    assert _format_synced_fortune(
+        items, favorable_a=["土"], favorable_b=["水"], **kw
+    ) == "- 2028年：你顺，小{name}丽费力"
 
 
 def test_compat_context_deterministic_hash():

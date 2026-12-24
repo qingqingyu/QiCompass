@@ -14,8 +14,8 @@ v1 的链字段取自缓存行,由调用方(api/interpret)完成;调用方负责
 改任何格式化都要先确认受影响的 prompt 快照(tests/fixtures/prompt_snapshots/,
 D6 起为唯一字节锚)是否需要重新生成。语言维度三分:术语类值产 zh wire 形态,由
 engine/term_translations.translate_context 译成目标语言;合盘称呼(name_a / name_b)是
-用户输入由客户端传;合盘 city 的半球词在**产地**按语言选词(原 iOS 组装时就本地化,
-translate_context 对 city 不翻译)。
+用户输入由客户端传;合盘 city 的半球词(原 iOS 组装时就本地化)与未来三年那几行在
+**产地**按语言选词,translate_context 对这两样不翻译。
 """
 from __future__ import annotations
 
@@ -26,9 +26,11 @@ from typing import Any
 from .core.tz_resolution import resolve_birth_instant
 from .engine.bazi_engine import BaziEngine, hour_unknown_placeholder
 from .engine.chart_builder import _STRENGTH_LABEL_ZH, build_v1_chart
-from .engine.compatibility import compute_compatibility
+from .engine.compatibility import _is_favorable_for, compute_compatibility
 from .engine.daily_fortune import compute_daily_fortune
-from .engine.pillars import EN2ZH, GAN_ELEMENT, ZHI_ELEMENT
+from .engine.pillars import (
+    EN2ZH, GAN_ELEMENT, ZHI_ELEMENT, year_pillar_ganzhi,
+)
 from .errors import BirthHashMismatchError, InvalidInputError
 from .models.bazi import BaziCalculateRequest
 from .models.compatibility import CompatibilityRequest, Context, PersonBInput
@@ -326,10 +328,36 @@ def _birth_clock_text(result: dict[str, Any]) -> str:
     return tst.strftime("%Y-%m-%d %H:%M")
 
 
-def _format_synced_fortune(items: list, *, name_a: str, name_b: str) -> str:
-    """流年同步表(iOS formatSyncedFortune 同款)。"""
+# 未来三年一行一年:(整行, 顺, 费力, 从格无喜忌判不出)
+_YEAR_WORDS: dict[str, tuple[str, str, str, str]] = {
+    "zh": ("- {year}年：{a}，{b}", "{name}顺", "{name}费力", "{name}看不出顺不顺"),
+    "zh-hant": ("- {year}年：{a}，{b}", "{name}順", "{name}費力", "{name}看不出順不順"),
+    "en": ("- {year}: {a}; {b}", "an easier year for {name}",
+           "a harder year for {name}", "no clear sign for {name}"),
+}
+
+
+def _format_synced_fortune(
+    items: list, *, name_a: str, name_b: str,
+    favorable_a: list[str], favorable_b: list[str], language: str,
+) -> str:
+    """未来三年两人各自顺不顺,直接写成目标语言的大白话(合盘 v9)。
+
+    判定与引擎的同步标签是同一个函数(该年干支五行在不在喜用里),这里只是把
+    「运势分化」拆回是谁顺、谁费力——不拆,模型只能猜。大运流年干支不放进来:
+    正文不许出现干支,给了模型就会漏出来。
+    """
+    line, good, hard, unclear = _YEAR_WORDS[language]
+
+    def _verdict(year: int, favorable: list[str], name: str) -> str:
+        ok = _is_favorable_for(year_pillar_ganzhi(year), favorable)
+        return (unclear if ok is None else good if ok else hard).replace(
+            "{name}", name)
+
     return "\n".join(
-        f"- {sf.year}:{name_a}「{sf.person_a}」 {name_b}「{sf.person_b}」→ {sf.sync}"
+        line.format(year=sf.year,
+                    a=_verdict(sf.year, favorable_a, name_a),
+                    b=_verdict(sf.year, favorable_b, name_b))
         for sf in items)
 
 
@@ -346,8 +374,8 @@ def compat_context(
 
     两盘都由出生信息重算;定性评估 / 流年同步由引擎确定性算出;两人称呼是用户输入,
     由客户端传。调用方用返回的 compatibility_hash 与请求 content_hash 对账。
-    language 只决定 city 半球词(产地本地化,见 _city_display);其余字段产 zh wire
-    形态,由 translate_context 译成目标语言。
+    language 只决定 city 半球词与未来三年那几行(都在产地本地化,见 _city_display /
+    _format_synced_fortune);其余字段产 zh wire 形态,由 translate_context 译成目标语言。
     时辰未知盘(含日柱歧义盘)两盘都拒(422):合盘引擎只收四柱齐全的盘
     (缺 hour 键即 KeyError 500;PersonBInput 也表达不了 hour_known),iOS 名单
     层 S11「任一方无时辰即拦」——两条路径都不可达,显式拒绝优于 500 / 误导性 422。
@@ -392,7 +420,10 @@ def compat_context(
         "birth_a": _birth_clock_text(result_a),
         "birth_b": _birth_clock_text(result_b),
         "synced_fortune_table": _format_synced_fortune(
-            result.synced_fortune, name_a=name_a, name_b=name_b),
+            result.synced_fortune, name_a=name_a, name_b=name_b,
+            favorable_a=result_a["favorable_elements"],
+            favorable_b=result_b["favorable_elements"],
+            language=language),
     })
     return {k: str(v) for k, v in fields.items()}, result.compatibility_hash
 

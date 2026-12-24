@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
 from app.api.interpret.compat_postprocess import _log_offchart_ganzhi, _replace_ab_labels
 from tests.fixtures.interpret_cases import COMPATIBILITY_CONTEXT
 
@@ -217,12 +219,56 @@ class TestMaybeReplaceAbLabels:
         assert _maybe_replace_ab_labels(text, "May", "Alex", "en") == text
 
 
+class TestTidyChapters:
+    """章标题照模板复原 + 去掉第一章之前的话(合盘 v9,用例取自真实样张)。"""
+
+    FREE = "第一章 基础相处模式\n\n你先开口。\n\n第二章 互补与冲突总览\n\n他慢半拍。"
+
+    @staticmethod
+    def _tidy(text, module="compatibility_free", language="zh"):
+        from app.api.interpret.compat_postprocess import _tidy_chapters
+        return _tidy_chapters(text, module, language, {})
+
+    def test_correct_output_untouched(self):
+        assert self._tidy(self.FREE) == self.FREE
+
+    @pytest.mark.parametrize("bad", [
+        "# 第一章 基础相处模式", "**第一章 基础相处模式**", "第一章 础相处模式",
+        "第一章：基础相处模式", "## 第一章基础相处模式",
+    ])
+    def test_title_restored(self, bad):
+        assert self._tidy(self.FREE.replace("第一章 基础相处模式", bad)) == self.FREE
+
+    def test_lead_text_dropped(self):
+        lead = "# Write the reading now, following every constraint.\n\n"
+        assert self._tidy(lead + self.FREE) == self.FREE
+
+    def test_hant_and_en_titles(self):
+        hant = "第一章 基礎相處模式\n\n你先開口。\n\n第二章 互補與互補與衝突總覽\n\n他慢半拍。"
+        assert self._tidy(hant, language="zh-hant") == hant.replace(
+            "互補與互補與衝突總覽", "互補與衝突總覽")
+        en = "# Chapter 1: Five Elements Resonance\n\nYou speak first.\n\nChapter 4 Annual Sync\n\nBoth."
+        assert self._tidy(en, "compatibility_paid", "en") == (
+            "Chapter 1 Five Element Resonance\n\nYou speak first.\n\n"
+            "Chapter 4 Annual Synchronicity\n\nBoth.")
+
+    def test_body_sentences_not_mistaken_for_titles(self):
+        """正文里以「第一章」开头的句子、标题和正文挤在一行的,都不当标题吞掉。"""
+        text = self.FREE + "\n\n第一章说过的事，这里不再说。"
+        assert self._tidy(text) == text
+        glued = "第一章 基础相处模式：你先开口，他听完再答。\n\n第二章 互补与冲突总览\n\n他慢半拍。"
+        assert self._tidy(glued) == glued
+
+    def test_no_title_returned_as_is(self):
+        assert self._tidy("你们两个很合得来。") == "你们两个很合得来。"
+
+
 class TestOffchartGanzhi:
 
     CONTEXT = {
         "year_a": "甲子", "month_a": "丁卯", "day_a": "甲寅", "hour_a": "庚午",
         "year_b": "己巳", "month_b": "庚午", "day_b": "丁卯", "hour_b": "辛丑",
-        "synced_fortune_table": "- 2027:你「乙巳运 丁未年」→ 同步走强",
+        "synced_fortune_table": "- 2027年：你顺，小林费力",
     }
 
     def test_offchart_char_logged(self, caplog):
@@ -244,21 +290,22 @@ class TestOffchartGanzhi:
                 "甲木日主与庚金相映,子水滋养", self.CONTEXT, {})
         assert "compat_offchart_ganzhi" not in caplog.text
 
-    def test_luck_and_annual_chars_allowed(self, caplog):
-        """大运/流年干支(乙巳/丁未)在 synced 表里 → 提及不告警。"""
+    def test_luck_and_annual_chars_logged(self, caplog):
+        """合盘 v9 起 prompt 不给大运 / 流年干支 → 提到(壬、未)即是编的,命中观测。"""
         with caplog.at_level(
             logging.WARNING, logger="app.api.interpret",
         ):
             _log_offchart_ganzhi(
-                "乙巳运里丁未年两人同频", self.CONTEXT, {})
-        assert "compat_offchart_ganzhi" not in caplog.text
+                "壬午运里丁未年两人都顺", self.CONTEXT, {})
+        assert "compat_offchart_ganzhi" in caplog.text
+        assert "壬" in caplog.text and "未" in caplog.text
 
     def test_name_chars_excluded_from_offchart(self, caplog):
         """两人称呼里的干支字(如「李酉」的酉)已被 _replace_ab_labels 注入
         正文,属称呼本身而非 LLM 引用 → 不计入 offchart 违约(防污染信号)。"""
         from app.api.interpret.compat_postprocess import _COMPAT_GANZHI_SOURCE_FIELDS
         context = dict(self.CONTEXT, name_a="你", name_b="李酉")
-        # 前置:酉 不在任一干支来源字段(四柱=子卯寅午巳丑,synced=乙巳丁未)
+        # 前置:酉 不在任一干支来源字段(两人四柱的地支 = 子卯寅午巳丑)
         source_text = "".join(
             str(context.get(f) or "") for f in _COMPAT_GANZHI_SOURCE_FIELDS)
         assert "酉" not in source_text
@@ -266,7 +313,7 @@ class TestOffchartGanzhi:
         with caplog.at_level(
             logging.WARNING, logger="app.api.interpret",
         ):
-            _log_offchart_ganzhi("李酉的日主与乙巳运同频", context, {})
+            _log_offchart_ganzhi("李酉的日主与甲寅同频", context, {})
         assert "compat_offchart_ganzhi" not in caplog.text
 
 

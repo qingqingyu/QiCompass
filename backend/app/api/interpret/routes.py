@@ -37,7 +37,7 @@ from ..language import resolve_language
 from .cache_guard import _load_validated_cache_row
 from .compat_postprocess import (
     _COMPAT_POSTPROCESS_MODULES, _TRANSLATE_COMPAT_MODULES, _log_offchart_ganzhi,
-    _maybe_replace_ab_labels,
+    _maybe_replace_ab_labels, _tidy_chapters,
 )
 from .output_contracts import (
     _assert_translation_fidelity, _parse_daily_source_interpretation,
@@ -172,7 +172,7 @@ async def interpret(
                 request, req, current_user_id, day, paid_owner=paid_owner)
             raise
 
-        # 4.2 合盘后置处理:A/B 代号确定性替换 + 干支接地违约观测。
+        # 4.2 合盘后置处理:A/B 代号确定性替换 + 章标题复原 + 干支接地违约观测。
         # 在禁词扫描/写缓存之前——扫描与缓存看到的都是最终文本。
         # 名字从 translated_context 取(请求无名字 → render_prompt 已 setdefault 兜底
         # "A"/"B",替换退化为恒等)。
@@ -183,6 +183,8 @@ async def interpret(
                 translated_context.get("name_b") or "B",
                 language,
             )
+            interpretation = _tidy_chapters(
+                interpretation, req.module, language, log_ctx)
             _log_offchart_ganzhi(interpretation, translated_context, log_ctx)
 
         # 4.4 v1 JSON 契约校验:M0-M7 输出必须是完整 JSON 对象。截断/违约 →

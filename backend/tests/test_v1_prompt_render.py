@@ -343,12 +343,13 @@ def test_compat_free_paid_zh_files_load():
     """
     for module in ("compatibility_free", "compatibility_paid"):
         tpl = _zh_template(module)
-        # v7(2026-12-21 去 AI 味):开头去掉「大师」身份包装(与设计文档「不得把 AI 润色写成
-        # 大师解读」对齐),改为直接说明任务——为 {name_a} 解读两人的相处方式(第三人称陈述,
-        # 不是对 {name_a} 说话;name_a 可以是「你」也可以是化名)
-        assert tpl.startswith("请基于以下两人命盘，从 {context_label} 角度，为{name_a}解读两张命盘放在一起时的相处方式"), (
+        # v7(2026-12-21)起开头不再有「大师」身份包装(与设计文档「不得把 AI 润色写成大师解读」
+        # 对齐);v9(2026-12-24)直接说清写什么、写给谁看(name_a 可以是「你」也可以是化名)
+        assert tpl.startswith("下面是两个人的命盘。请写一份解读，讲他们放在一起会怎么相处，看的角度是「{context_label}」。"), (
             f"{module} zh 模板开头不合预期")
-        assert "写作要求（" in tpl, f"{module} zh 模板缺写作要求块"
+        assert "读的人不懂命理" in tpl, f"{module} zh 模板没说清读者是谁"
+        for block in ("【怎么写】", "【写什么】", "【不能写】", "【格式】"):
+            assert block in tpl, f"{module} zh 模板缺 {block}"
 
 
 # ===== 7. 篇幅约束(用户决策 2026-08-11: M1/M2/M3/M5/M7 加长至 1500-2500 字;
