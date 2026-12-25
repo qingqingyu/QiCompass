@@ -81,9 +81,10 @@ struct ZodiacRevealView: View {
     private let stampSize: CGFloat = 140
     /// 光晕直径,比印章大一圈让扩散可见。
     private let haloSize: CGFloat = 160
-    /// chip 内生肖小图尺寸(2026-09-23 从 28 收到 20:三个等宽 chip 横排时给
-    /// EN 长名 "Rooster" 留字宽,SE 级窄屏也不触发缩字)。
-    private let chipImageSize: CGFloat = 20
+    /// chip 内生肖小图尺寸(2026-09-23 从 28 收到 20 给 EN 长名 "Rooster" 留字宽;
+    /// 2026-12-25 用专用小图 `ZodiacChip_*` 并回调到 24,375pt 宽屏仍放得下)。
+    /// 须与 `tools/build_zodiac_chip_icons.py` 的 `POINT_SIZE` 一致(小图与屏幕像素 1:1)。
+    private let chipImageSize: CGFloat = 24
 
     // MARK: - 展示模式(S08,D10 年柱歧义降级)
 
@@ -370,10 +371,14 @@ struct ZodiacRevealView: View {
     ///   无填充 + hairline 一眼可分,同时降低「像可点击按钮」的误读)
     private func zodiacChip(_ name: String, tint: Color, expanded: Bool = false) -> some View {
         HStack(spacing: 6) {
-            Image("Zodiac_\(name)")
+            // 专用小图:512px 细线原图直接缩到这里,线条会断成碎点(2026-12-25 真机截图)。
+            // template 图,颜色随 ink token,暗色自动反转。
+            Image("ZodiacChip_\(name)")
+                .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
                 .frame(width: chipImageSize, height: chipImageSize)
+                .foregroundStyle(BaziTheme.ink)
             Text(ZodiacHelper.displayName(forZodiac: name))
                 .font(BaziFont.body(size: 14))
                 .fontWeight(.medium)

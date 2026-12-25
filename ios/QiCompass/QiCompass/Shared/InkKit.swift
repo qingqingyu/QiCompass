@@ -30,7 +30,9 @@ struct VText: View {
             VStack(spacing: tracking) {
                 ForEach(Array(phrase.enumerated()), id: \.offset) { _, char in
                     Text(String(char))
-                        .font(BaziFont.display(size: size, weight: .medium))
+                        // brush 而非 display:EN 界面下 display 走系统衬线(无汉字),
+                        // 会逐字回退成黑体;竖排恒为汉字,跨语言固定宋体(2026-12-25)
+                        .font(BaziFont.brush(size: size, weight: .medium))
                         .foregroundStyle(color)
                 }
             }
@@ -174,7 +176,10 @@ struct SealStamp: View {
 
     var body: some View {
         Text(character)
-            .font(BaziFont.display(size: size * 0.52, weight: .medium))
+            // brush 而非 display:EN 界面下 display 走系统衬线(无汉字),印字会回退成黑体
+            // (2026-12-25 真机截图)。印面尺寸固定,打包宋体默认随系统字号放大会撑破印框 → 锁默认档
+            .font(BaziFont.brush(size: size * 0.52, weight: .medium))
+            .dynamicTypeSize(.large)
             .foregroundStyle(outlined ? BaziTheme.cinnabar : BaziTheme.paper)
             .frame(width: size, height: size)
             .background(

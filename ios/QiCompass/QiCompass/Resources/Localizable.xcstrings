@@ -19675,22 +19675,6 @@
         }
       }
     },
-    "观命印章" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KnowFate seal"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "觀命印章"
-          }
-        }
-      }
-    },
     "生成中…" : {
       "localizations" : {
         "en" : {

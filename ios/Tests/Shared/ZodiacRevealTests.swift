@@ -103,6 +103,26 @@ final class ZodiacRevealTests: XCTestCase {
         XCTAssertGreaterThan(opaqueCount, 1_000, "Zodiac_Ox 笔画像素过少——资产内容异常")
     }
 
+    /// chip 专用小图(`ZodiacChip_*`,2026-12-25):12 个都进了 Assets.car、点尺寸
+    /// = 24pt(与 `ZodiacRevealView.chipImageSize` 对齐,不再运行时缩放)、有墨且四角透明。
+    /// 资产名拼错或被 actool 丢弃时 SwiftUI `Image` 不报错、只留空白,必须在这里拦。
+    func test_allZodiacChipImages_compileIntoAssetCatalog() throws {
+        for name in Self.allZodiacs {
+            let image = try XCTUnwrap(
+                UIImage(named: "ZodiacChip_\(name)"),
+                "ZodiacChip_\(name) 未进 Assets.car——重跑 tools/build_zodiac_chip_icons.py"
+            )
+            XCTAssertEqual(image.size, CGSize(width: 24, height: 24), "ZodiacChip_\(name) 点尺寸不是 24")
+            let (w, h, buf) = try rgbaBuffer(of: image)
+            let alpha = { (x: Int, y: Int) in buf[(y * w + x) * 4 + 3] }
+            for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+                XCTAssertLessThan(alpha(x, y), 12, "ZodiacChip_\(name) 角 (\(x),\(y)) 不透明")
+            }
+            let inked = buf.indices.filter { $0 % 4 == 3 && buf[$0] > 120 }.count
+            XCTAssertGreaterThan(inked, w * h / 20, "ZodiacChip_\(name) 笔画过少——线条又断成碎点了")
+        }
+    }
+
     // MARK: - 2. 文案纯函数
 
     /// zh / zh-Hant:命理 + 公历双轨(Q13 C+ii,2026-09-23 收拢进 helper 行为零变化)。

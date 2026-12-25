@@ -490,10 +490,10 @@ struct CompleteOnceGate {
 // MARK: - Page 1: Welcome(水墨孤本 O1,2026-08-26 重写)
 //
 // 参考 docs/design-ref/shuimo/onboarding-o1-welcome.html:
-// 墨圆居中承接开机转场 → 品牌印落于圆心 → 宋体标题 → KNOWFATE 字距标 →
+// 墨圆居中承接开机转场(圆心留空,2026-12-25 去印)→ 宋体标题 → KNOWFATE 字距标 →
 // 副标题 → 竖排经文(版心左 hairline)。壁画佛手背景图退役(与新语言冲突)。
 // 错峰时序(承接 splash 后从简):enso 0s → 标题 0.2s → 副标 0.35s →
-// 定调/计价句 0.55/0.65s(T13;0.55 与经文同拍,分处上下两域不互扰) → 印 0.9s。
+// 定调/计价句 0.55/0.65s(T13;0.55 与经文同拍,分处上下两域不互扰)。
 private struct WelcomePage: View {
     var body: some View {
         ZStack {
@@ -506,13 +506,9 @@ private struct WelcomePage: View {
                 // 共收 68pt → 853.7pt ≤ 860(余 6.3pt);宽裕布局零视觉变化。
                 Spacer().frame(height: 80)
 
-                // 墨圆 + 品牌印居中(stamp 落定在墨圆成形之后;2026-11-25 玄→观)
+                // 墨圆居中,圆心留空(2026-12-25 用户拍板去掉「观」印,与开机转场同步;
+                // 品牌由下方标题承担)。EnsoView 自带 accessibilityHidden,纯装饰。
                 EnsoView(size: 172, breathing: true)
-                    .overlay {
-                        SealStamp(character: BrandMark.sealCharacter, size: 34, rotation: 3, stampDelay: 0.9)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("观命印章")
 
                 VStack(spacing: 12) {
                     Text("观命")
@@ -520,11 +516,14 @@ private struct WelcomePage: View {
                         .tracking(14) // 2026-11-25 四字→两字,字距 8→14(真机构图待 S06 走查)
                         .foregroundStyle(BaziTheme.ink)
                         .riseIn(delay: 0.2)
-                    Text("KNOWFATE")
-                        .font(BaziFont.latinCaps(size: 8.5))
-                        .tracking(5)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .riseIn(delay: 0.35)
+                    // 仅中文界面:EN 的「观命」词条本身就是 KNOWFATE,再放小标 = 上下重复两遍
+                    if AppLanguage.current.isChinese {
+                        Text("KNOWFATE")
+                            .font(BaziFont.latinCaps(size: 8.5))
+                            .tracking(5)
+                            .foregroundStyle(BaziTheme.inkMuted)
+                            .riseIn(delay: 0.35)
+                    }
                     Text(L10n.Onboarding.welcomeTagline)
                         .font(BaziFont.body(size: 12.5))
                         .tracking(3)
@@ -539,10 +538,14 @@ private struct WelcomePage: View {
                         .tracking(AppLanguage.current.isChinese ? 2 : 0)
                         .foregroundStyle(BaziTheme.inkMuted)
                         .riseIn(delay: 0.55)
+                    // EN 文案长、必折两行:居中 + 水平内边距(同 SutraView 非中文分支),
+                    // 否则左对齐且贴着屏幕边(2026-12-25 真机截图)
                     Text(L10n.Onboarding.welcomePricing)
                         .font(BaziFont.caption(size: 11))
                         .tracking(AppLanguage.current.isChinese ? 2 : 0)
                         .foregroundStyle(BaziTheme.inkMuted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, BaziTheme.Spacing.xl)
                         .riseIn(delay: 0.65)
                 }
                 .padding(.top, 30)

@@ -588,6 +588,12 @@ def run_songti() -> Result:
     return run_cmd([sys.executable, "tools/build_songti_fonts.py", "--verify"])
 
 
+def run_zodiac_chip_icons() -> Result:
+    # 生肖 chip 小图标 = 512px 原图加粗后缩小的导出产物:重算比对,拦手改小图与换了原图忘记重跑
+    # (2026-12-25)。纯标准库脚本,不需要 backend venv
+    return run_cmd([sys.executable, "-I", "tools/build_zodiac_chip_icons.py", "--check"])
+
+
 def run_pbxproj(base: str, changed: list[str]) -> Result:
     new_files = new_swift_files(base, changed)
     pbx = ROOT / "ios" / "QiCompass" / "QiCompass.xcodeproj" / "project.pbxproj"
@@ -876,6 +882,8 @@ CHECKS: tuple[Check, ...] = (
         "ios/**/Localizable.xcstrings", "backend/app/engine/term_translations.py",
     ), source="Design System(字体)"),
     Check("songti-manual", ("ios/**/*.swift",), source="Design System(字体·Swift 字面量)"),
+    Check("zodiac-chip-icons", ("tools/build_zodiac_chip_icons.py", "ios/**/Assets.xcassets/Zodiac*"),
+          source="Design System(生肖 chip 小图标与原图重算一致)"),
     # project.pbxproj 自身也触发:撞号检查与「有没有新增文件」无关,只改 pbxproj 的提交
     # (解冲突 / 重编号)同样要过
     Check("pbxproj", ("ios/**/*.swift", "ios/QiCompass/QiCompass.xcodeproj/project.pbxproj"),
@@ -937,6 +945,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-og-fonts": lambda: run_site_og_fonts(),
         "site-node-tests": lambda: run_site_node_tests(),
         "songti": lambda: run_songti(),
+        "zodiac-chip-icons": lambda: run_zodiac_chip_icons(),
         "pbxproj": lambda: run_pbxproj(ctx.base, ctx.changed),
         "commit-format": lambda: run_commit_format(ctx.base),
         "check-self": lambda: run_check_self(),
