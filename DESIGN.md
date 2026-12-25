@@ -37,7 +37,7 @@
 宋体 = **打包的思源宋体子集**(SC = `QiSongti-Regular.otf`,GBK 全汉字 + App 全词条;TC = `QiSongtiTC-Regular.otf`,Big5 + App 繁体词条(TW 源无简体字形,zh 串由 SC 腿渲染);OFL 保留名 "Source" 故子集改名;单一事实源 `tools/build_songti_fonts.py`)。2026-10-18 晚拍板**全宋体**:同日早间 S1b 打包的霞鹜文楷(教科书手写体血统,源自 Klee One)上真机目验后用户否决(「没有宋体那么好看」),主字体全宋体化(「宋刻孤本」),文楷 SC/TC(41MB)退役,「图内宋/文中楷」分层(2026-08-31)随之消解为单族。真机默认不带楷/宋 + Apple 下载 API 空成功(S1.0 探测实证)的结论不变;探测序 = 打包名优先、系统名(Songti SC/STSongti)回退。
 
 - **Display/Hero/Heading/Ganzhi/品牌层:** `QiSongti`(思源宋体)— 宋体扛全部中文展示层,宋刻本气质呼应水墨孤本;竖排/朱印/墨圆指纹不变
-- **Body(正文):** `QiSongti` — 阅读页宋体 16pt 行距 ~1.65×(2026-10-09 改版,收 09-01 的 2.15× 疏朗口径),不缩进、段间距 16pt(2026-10-21 A′ 修订「首行缩进 2em」,文内换行按段拆分)
+- **Body(正文):** `QiSongti` — 阅读页 16pt、行高约 26-27(2026-12-25 起全页一种正文行距;英文 lineSpacing 7 / 中文 4,因为宋体自带行高更大),不缩进、段间距 14pt(文内换行按段拆分)
 - **Latin caps(KNOWFATE 标):** system + `.tracking(大间距)`(约 0.55em),8.5-10pt
 - **Numeric/Data:** `SF Pro Text` + `tabular-nums` — 西文数字对齐(排盘表格 / 日期)
 - **两族纪律(2026-09-25 成文):** 任何界面同时在场字族 ≤2(中文宋体 + 数字 SF Pro 视为基准族)。EN 路由 = 衬线标题(New York serif)+ 无衬线正文/按钮;mono 已除(2026-09-24)。登录按钮(Apple/Google 官方组件)字体锁定,豁免
@@ -52,13 +52,26 @@
 | H1 | 28pt | Medium | 页面标题 |
 | H2 | 22pt | Medium | Section 标题 |
 | H3 | 17pt | Medium | 卡片标题 |
-| Body | 15.5-16pt | Regular | 正文(宋体;深度阅读页 16pt 行距 ~1.65×,2026-10-09 改版;2026-10-21 起不缩进、段间距 16pt) |
+| Body | 15.5-16pt | Regular | 正文(宋体;深度阅读页见下方「阅读页字阶」) |
 | Caption | 13pt | Regular | 说明 |
 | Micro | 10-11pt | Regular | 标签 / 元信息 |
 | LatinCaps | 8.5-10pt | Regular | KNOWFATE 字距标 |
 | Ganzhi-L | 30-32pt | Medium | 八字天干地支(主显) |
 | Ganzhi-M | 22pt | Medium | 大运干支 |
 | Ganzhi-S | 14pt | Medium | 时辰干支 |
+
+**阅读页字阶(命书 M0-M7,2026-12-25;代码单源 `ChapterType`):**
+
+| 层级 | 英文 | 中文 | 说明 |
+|---|---|---|---|
+| 章名 | 34pt | 32pt | 页内章首,每章一次;下接 28×2 朱红短线 |
+| 节标题 | 24pt | 22.5pt | 问句;有结论句的章由结论句担任 |
+| 条目题 | 19pt | 20pt | 条目卡 / 嵌套小节 |
+| 正文 | 16pt | 16pt | 行高约 26 / 27 |
+| 引导句 | 15pt | 15pt | inkMuted,节标题下 |
+| 标签 | 13pt | 13pt | inkMuted;英文字距 0 |
+
+> 两条规矩:**标题一定大于正文**;**所有文字从同一条左边线起笔**,标题前不放横线。中文大标题略小,因为宋体只有一档字重、同字号比西文衬线占地方。
 
 **SwiftUI 落地:** `BaziFont.display(size:)` 等既有 API 不变,内部换宋体(2026-10-18 前为 Kaiti);另有 `BaziFont.latinCaps(size:)`(KNOWFATE 字距标)。
 
@@ -71,8 +84,8 @@
 | 国画旧宣纸 / 夜宣纸 | `#E7E2D5` | `#171412` | 主背景 | `BaziTheme.paper` |
 | 浅纸 / 深浅纸 | `#F7F5F0` | `#211E1B` | sheet 底 / 残留卡底(今日运势 V1 起兼做浮框纸面) | `BaziTheme.cardSurface` |
 | 浓墨 / 米白 | `#1C1B1E` | `#EAE6DF` | 主文字 | `BaziTheme.ink` |
-| 灰墨 / 浅灰墨 | `#77726A` | `#9B968C` | 弱说明文字 | `BaziTheme.inkMuted` |
-| 淡灰墨(新) | `#A5A098` | `#8E897F` | 二级弱注 | `BaziTheme.inkMutedSecondary` |
+| 灰墨 / 浅灰墨 | `#5F5A52` | `#9B968C` | 弱说明文字(宣纸上 5.3:1) | `BaziTheme.inkMuted` |
+| 淡灰墨(新) | `#68635B` | `#8E897F` | 二级弱注(宣纸上 4.6:1) | `BaziTheme.inkMutedSecondary` |
 | 焦墨 / 米白(新) | `#17161A` | `#EAE6DF` | **CTA 底** / enso 笔触(暗色反转) | `BaziTheme.inkDeep` |
 | CTA 前景(新) | `#F3F1EC` | `#171412` | CTA 文字(与 inkDeep 成对) | `BaziTheme.onInkDeep` |
 | 印章朱红 / 亮朱红 | `#A83226` | `#C25143` | **印章级专用:SealStamp / 付费标 / 聚焦线 / 当前时辰点 / 在读态。禁止 CTA、禁止大面积** | `BaziTheme.cinnabar` |
@@ -100,7 +113,7 @@
 ## Spacing
 
 - **Base unit:** 8pt(不变)
-- **Density:** comfortable,水墨语言下更松——正文区左右 margin 34-36pt,阅读页更宽
+- **Density:** comfortable,水墨语言下更松——正文区左右 margin 34-36pt,命书阅读页 28pt
 - **Scale:** `xs 4 / sm 8 / cmd 12 / md 16 / lg 24 / xl 32 / xxl 48`(`BaziTheme.Spacing`,不变)
 
 ## Layout
@@ -126,7 +139,7 @@
 |---|---|---|
 | ink-in | blur 7→0,1.2-1.6s easeOut(2026-11-28 拍板去掉 opacity 淡入——`opacity:0` 挡 LCP paint,官网首页模拟 LCP 3.8s→1.1s;墨晕感不变,文字第一帧即模糊可见) | 墨圆 / 大标题入场 |
 | stamp | scale 1.9→1,spring 回弹,0.5s | 印章落定(SealStamp) |
-| breathe | opacity 1↔0.92,7-8s 循环 | 常驻元素微呼吸(墨圆/水印) |
+| breathe | opacity 1↔0.92,7-8s 循环 | 常驻元素微呼吸(墨圆) |
 
 - **Reduce Motion:** 全部降级为 0.3s 纯淡入或不动的静态呈现(`MotionPreferences`)
 - **禁止:** 弹簧反弹( stamp 除外)、视差滚动、自动轮播、装饰性发光(不变)
@@ -160,8 +173,8 @@ enum BaziTheme {
     static let paper    = dyn(#E7E2D5, #171412)   // 国画旧宣纸 / 夜宣纸(2026-08-31 换轨;09-25 暗色转暖)
     static let cardSurface = dyn(#F7F5F0, #211E1B)
     static let ink      = dyn(#1C1B1E, #EAE6DF)
-    static let inkMuted = dyn(#77726A, #9B968C)
-    static let inkMutedSecondary = dyn(#A5A098, #8E897F)  // 新(09-25 暗色提亮至 AA)
+    static let inkMuted = dyn(#5F5A52, #9B968C)
+    static let inkMutedSecondary = dyn(#68635B, #8E897F)  // 新(09-25 暗色、12-25 亮色调到 AA)
     static let inkDeep  = dyn(#17161A, #EAE6DF)   // 新:焦墨 CTA 底(暗色反转)
     static let onInkDeep = dyn(#F3F1EC, #17161A)  // 新:CTA 前景
     static let cinnabar = dyn(#A83226, #C25143)   // 印章级专用,禁止 CTA
@@ -263,3 +276,4 @@ enum BaziTheme {
 | 2026-12-19 b | **今日页改版:去掉数字对开与纸上气泡场,五行改纯色细条;解读区提到第一屏;两处今日信号合并;十二时辰谱改两行**(修订 2026-11-21「今日 tab 视觉改版试点」;五行回到 2026-10-25 b 的五行条方向,纯色无渐变) | 用户看三张真机截图后对「五行力量 · 能量场」的圆圈与「100 / 0」两个大数字不满意,拍板「就按 HTML 来改」(设计事实源 `docs/design-ref/today-v2/today-redesign.html`;任务书 `docs/tasks/TASK-41-today-page-redesign.done.md`)。口径:①新顺序 = 头部 → AI 解读(主句 + 事业 / 关系 / 精力 + 收尾句)→ 今日五行细条 → 今日信号 → 十二时辰谱 → 宜 / 忌 / 明日三栏 → 页脚;②五行细条:五行字(宋体 16,五行色;值 0 退 inkMutedSecondary)→ 3pt 纯色条(底 ink @ 7%,条长 = 值 / 100——后端 `compute_day_element_strength` 已归一,客户端不二次归一)→ 数值(SF tabular 13,首行浓墨 semibold)→ 喜 / 忌小标(11;↓ 朱红 / ↑ 墨青,`day_signal` 命中才标,空表不编);右上小注「{十神}主事」;下一句总结,最旺 / 最弱有并列**全部列出**(「水最旺，土、金最弱。」,并列按木火土金水序);纸色仍 `todayPaper`,色值与字体以现有 token 为准(HTML 的 `#E7E2D5` 只是原型用色);③与 HTML 有意不同的三处:「今日解读」小标保留在主句上方(推演中 / 失败 / 达限态一致)、收尾句(短墨横 + 宋体 20)与页脚免责保留;④数字对开(64pt 大数字 + 今日最旺 / 最弱)整块删除、不挪别处;两处今日信号合成一处(解读区信号行删除,下方信号区改「标签列 + 值列」单行,确定性数据不随 AI 解读状态隐现);⑤时辰谱两行(上地支 / 下十神短词),当前时辰两行朱红 semibold、去「◂」,EN 仍单行拼音;⑥今日 tab 纸色 token 不动(2026-11-21 试点结论仍是仅今日 tab)。气泡场的 RadialGradient 随代码删除——径向渐变的例外只剩已退役、代码保留的光晕层(2026-10-14)。未采纳:HTML 的纸色 `#E7E2D5`、「今日解读」小标放主句下方、删收尾句与页脚免责 |
 | 2026-12-20 | **问事聊天页:Dynamic Type 封顶 `.large` + header 三行压两行 + AI 气泡去「问事」小标**(TASK-43;对 2026-10-28「Dynamic Type 全 App 不跟随」的本页补课) | 用户 2026-12-19 真机截图(暗色,系统「文字大小」调大档)反馈「字太大、header 太高」。查因:中文 UI 下打包宋体走 `Font.custom(size:)`,**默认随 Dynamic Type 放大**(按截图换算标题 17 → 约 23、气泡正文 16 → 约 20),而 `.system(size:)` 写死的 sans 小字不放大——宋体大了、小字没动,比例失调(EN 路由 `BaziFont.display` / `body` 本就走 `.system(size:)` 固定字号、不放大,封顶对 EN 无感知差异);全仓此前没有任何 `dynamicTypeSize` 封顶。口径:①`DailyAskChatView` 根视图 `.dynamicTypeSize(...DynamicTypeSize.large)`(系统默认档)——聊天页恒按设计字号显示,**代价:调大字号的用户在聊天页得不到放大**,调小时照常变小;**只罩聊天页**(含问事录抽屉;从本页拉起的购买墙 sheet 不受影响——sheet 的字号环境取系统设置、不继承呈现方,模拟器系统最大档实测),今日页等其他页面与「全 App 是否封顶」另行决定;②header 第一行标题、第二行「戊辰日 · 伤官 · 剩余 N 问」一行两段(sans 11 / inkMuted / tracking 1;宽度不够只截干支段,余额段 fixedSize 不截断;余额 nil / 0 / 往日只读线不出这一段),上下 padding 10 / 14 → 8 / 10;③AI 气泡内「问事」署名小标退役(流里 AI / 用户气泡左右分立 + 配色不同,署名是重复信息)。设计字号(标题 17 / 气泡正文 16)不动;不加颜色 / 字体 / token |
 | 2026-12-25 | **开机 / 欢迎屏去掉圆心「观」印;印章与竖排汉字在英文界面固定宋体;生肖 chip 换专用小图** | 用户看 TestFlight 英文界面真机截图后提出:圈里的字不好看、好朋友 / 需磨合的生肖头像很模糊;看过对比图后拍板。口径:①开机转场与欢迎页墨圆圆心留空(两屏同步,否则印闪一下再消失),转场时序不变;深度页喜忌行的品牌印与其他印(解 / 时 / 合 / 成 / 我 / 问)不动;②`SealStamp` 与 `VText` 改走 `BaziFont.brush`——原走 `display`,英文界面落系统衬线、没有汉字,逐字回退成黑体,违反「品牌字始终宋体」;印字同时锁默认字号档(印框尺寸固定);③生肖 chip 用 `ZodiacChip_*`(24pt,`tools/build_zodiac_chip_icons.py` 从 512px 原图加粗后按面积缩小,template 图随 `ink` 着色)——原图细线直接缩到 60px 会断成碎点;140pt 大图不变;④欢迎页英文界面不再重复 KNOWFATE 小标,免费 / 付费说明句居中并留左右边距。 |
+| 2026-12-25 b | **命书阅读页排版重做「标题大于正文、一条左边线」+ 全 App 两档灰字调深**(修订 10-09 小节题样式 / 10-21 A′ 小标 / 10-28 b「inkMutedSecondary 维持 2.0:1」/ 11-28「章名只在顶 bar」「问句引子 + 28pt 结论句」「三栏十神」「220pt 水印」) | 用户看 TestFlight 英文界面真机截图后提出:标题 1 / 2 / 3 级没有对齐,标题比正文还小;看过四张改前改后对比图后拍板「就要对比图的样子」。查因:前两级标题前各有一条长短不一的横线,把标题推离正文线(三级标题三个起点:56 / 54 / 28);章名 15pt、第一章节名 12.5pt,都小于正文 16pt;英文界面章号走 `display`,西文衬线没有汉字,回退成黑体。口径:①**字阶**见 §Typography「阅读页字阶」,八章同一套;标题前横线全部删除,朱红只留章名下那条 28×2 短线(聚焦线)。②**页内章首**:「第二章 · 共八章」13 → 章名 34 / 32 → 朱红线;右侧同一行放 60pt 宋体大写章号(ink @ 16%,不压字),取代 220pt 水印;副题不再显示在正文态(目录与两问表单仍用)。章名滚出视口后才进顶 bar(15pt,不带章号,配一条 hairline);布算中 / 失败 / 表单等没有页内章首的态,顶 bar 照旧显示章名。③**有结论句的章(M0 v9+)**:首节直接以结论句开头;其余节在结论句上放 13pt 短名词(核心循环 / 结构类型 / 能力来源),不再放整句问句;「→」与后一个词绑定,不挂行尾。④**十神三行表**取代三栏:层名 13 / 白话短释 16-18 浓墨 / 十神名 12.5 靠右——看得懂的在前、最大;并列多名一名一行叠放,层名下注「并列最重」。⑤**第二章去表单味**:「平时的样子」标签去掉、直接写正文;天赋项恒为 gain 的「做起来」不再逐条重复;**「据」八章统一收进章末折叠**,每条标出处。其余章的键值标签有信息量,保留。⑥**灰字**:`inkMuted` 亮色 `#77726A` → `#5F5A52`,`inkMutedSecondary` 亮色 `#A5A098` → `#68635B`(原值对宣纸 3.7:1 / 2.0:1,小字可读线 4.5:1),暗色不动。10-28 b 的顾虑成立:两档从此靠得很近,主次改由字号承担。改 token 全 App 生效,**须整轮真机目验**(出生表单占位符 / 今日页 / 付费墙页脚)。⑦章号字体:`NumeralBadge` 与「下一章」行的章号改走 `brush`;繁体界面章号用繁体字形(貳 / 參 / 陸,繁体子集没有简体「贰 / 陆」)。不新增颜色、字体、字重。 |

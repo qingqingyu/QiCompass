@@ -1674,6 +1674,22 @@ enum L10n {
         /// en: "Weaving this chapter · about half a minute · failures cost nothing"
         static let readingGenerating = String(localized: "deepchain.reading.generating")
 
+        /// 阅读页章首「第几章,共几章」(2026-12-25)。中文用小写汉字数字(右侧已有
+        /// 大写「贰」作章号,不重复),英文用阿拉伯数字。
+        /// zh: "第二章 · 共八章";en: "Chapter 2 of 8"
+        static func chapterPosition(_ index: Int, of total: Int) -> String {
+            String(
+                format: String(localized: "deepchain.reading.position"),
+                chapterNumber(index), chapterNumber(total)
+            )
+        }
+
+        private static func chapterNumber(_ n: Int) -> String {
+            let table = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+            guard AppLanguage.current.isChinese, table.indices.contains(n) else { return String(n) }
+            return table[n]
+        }
+
         /// 目录次数小注(2026-09-19 S05:状态行「今日剩余 N 次」下,解释消耗口径)。
         /// 2026-09-23 review #4:删「· 每日重置」尾巴——达限态 tocStatusText 已有
         /// 「明日 HH:mm 重置」,三态恒显的小注再说一遍是重复。

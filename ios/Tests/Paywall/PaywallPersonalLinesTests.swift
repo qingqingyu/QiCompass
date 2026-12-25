@@ -13,7 +13,7 @@ final class PaywallPersonalLinesTests: XCTestCase {
 
     private static let headline = "压力推着你走，你靠「学规矩、攒资历」接住它。"
 
-    /// M0 v13 形态的最小样例(三层全部识别为十神名 → 产出三栏十神格)。
+    /// M0 v13 形态的最小样例(三层全部识别为十神名 → 产出十神分层表)。
     private static func m0(
         headline: String? = headline, dominant: String = "七杀", to: String? = "正印"
     ) -> String {
@@ -200,7 +200,7 @@ final class PaywallPersonalLinesTests: XCTestCase {
     }
 
     func test_layersNotAllTenGodsHidesDominantBasis() {
-        // 三层里有一层不是纯十神名(老缓存长句)→ 阅读页不产出三栏十神格,付费墙同样不显示
+        // 三层里有一层不是纯十神名(老缓存长句)→ 阅读页不产出十神分层表,付费墙同样不显示
         let legacy = Self.m0().replacingOccurrences(of: "\"latent\": \"伤官\"", with: "\"latent\": \"伤官偏财都偏弱\"")
         let lines = deep(m0: legacy, m1: nil)
         XCTAssertNil(lines.chapters[1].basis)

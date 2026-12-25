@@ -22274,6 +22274,29 @@
         }
       }
     },
+    "deepchain.reading.position" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapter %1$@ of %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%1$@章 · 共%2$@章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%1$@章 · 共%2$@章"
+          }
+        }
+      }
+    },
     "deepchain.reading.title" : {
       "extractionState" : "manual",
       "localizations" : {

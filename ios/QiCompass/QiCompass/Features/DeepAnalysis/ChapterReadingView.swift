@@ -2,19 +2,14 @@ import SwiftUI
 
 /// 章节沉浸阅读页(盘面小景 ⑤-⑧):长文排版的唯一去处。
 ///
-/// 结构(2026-11-28 排版改版,用户选定「人生主线排版对比」第三/四版,稿存
-/// docs/design-ref/mingshu-layout/对比稿.html):自定义顶 bar(‹ + 中央
-/// 「章号 章名」+ 目录——章名收进导航栏,正文不再有 30pt 章题,故 10-08
-/// 「顶 bar 与正文大标题复读」的顾虑随之消失)+ 正文区(右上淡墨章号水印)
-/// + 文末「下一章」行(取代底部固定翻章条;Tab 栏在阅读页隐藏)+ 全屏右滑
-/// 回目录手势(2026-10-13)。左缘竖章号栏退役(章号进顶 bar 与水印)。
+/// 结构(2026-12-25 用户看对比图拍板,修订 2026-11-28「章名只在顶 bar」):
+/// 自定义顶 bar(‹ + 目录)+ 页内章首(第 N 章 · 共八章 / 大字章名 / 右侧淡墨
+/// 大写章号 / 朱红短线)+ 正文 + 文末「下一章」行(Tab 栏在阅读页隐藏)+ 全屏
+/// 右滑回目录手势(2026-10-13)。章名滚出视口后才出现在顶 bar 中央,同一屏不
+/// 重复;没有页内章首的态(布算中 / 失败 / 表单…)顶 bar 一直显示章名。
 ///
-/// 正文排版(2026-10-09 按用户 HTML 目标稿「QiCompass Chart Redesign」改版,
-/// 修订 09-01 §Body 古籍行距口径;2026-10-21 A′ 修订段首不缩进):章题 30 ·
-/// 副题 13 · 小节题 20(M0 结论句章降 12.5pt 小标,见 ChapterContentView)·
-/// 值 16 · 行距 ~1.65×(收疏朗 2.15×)· 不缩进,
-/// 按换行拆段、段间距 16;章末 closing hairline(「批」印 2026-12-19 退役,
-/// 见 chapterClosing)。
+/// 正文排版见 ChapterContentView(字阶单源 `ChapterType`);章末 closing hairline
+/// (「批」印 2026-12-19 退役,见 chapterClosing)。
 ///
 /// 四态(同一页原地切换,不 pop):
 /// - .ok:正文 + 章末收笔线(JSON 形态但解析失败 → 显式异常态 + 重生成 CTA,不裸奔)
@@ -36,6 +31,11 @@ struct ChapterReadingView: View {
     var onRecalculateChart: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 页内章名是否已滚出视口上缘(顶 bar 章名与分隔线的开关)。
+    @State private var titleScrolledAway = false
+    private static let scrollSpace = "chapterReading.scroll"
 
     /// 通知授权状态(等待卡条件文案「成书后将通知你」用):等待卡 onAppear
     /// 与「成书时通知我」按钮回执后刷新(T19)。
@@ -117,25 +117,39 @@ struct ChapterReadingView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 44)
-        // 中央「壹 人生主线」(2026-11-28):章名唯一出处(正文不再重复章题)。
-        // 绝对居中(overlay),不随左右按钮宽度漂移;两侧各留 64pt 防 EN 长
-        // 章名压到按钮。
+        // 中央章名:页内章首还看得见时不显示(同一屏不重复章名)。绝对居中
+        // (overlay),不随左右按钮宽度漂移;两侧各留 64pt 防长章名压到按钮。
         .overlay {
-            HStack(spacing: 6) {
-                Text(chapterNumeral)
-                    .foregroundStyle(BaziTheme.ink)
-                Text(chapterTitle)
-                    .foregroundStyle(BaziTheme.ink)
-            }
-            .font(BaziFont.display(size: 15))
-            .tracking(1)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 64)
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            Text(chapterTitle)
+                .font(BaziFont.display(size: 15))
+                .tracking(ChapterType.tracking(1))
+                .foregroundStyle(BaziTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 64)
+                .opacity(showsTitleInBar ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(!showsTitleInBar)
+                .accessibilityAddTraits(.isHeader)
         }
+        // 正文滚到 bar 下面时补一条线,和章名同时出现
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(BaziTheme.hairline)
+                .frame(height: 0.5)
+                .opacity(hasInPageTitle && titleScrolledAway ? 1 : 0)
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showsTitleInBar)
+    }
+
+    /// 页内有没有章首(只有正文态有)。
+    private var hasInPageTitle: Bool {
+        if case .ok = chapterState { return true }
+        return false
+    }
+
+    private var showsTitleInBar: Bool {
+        !hasInPageTitle || titleScrolledAway
     }
 
     /// 章名(displayName 去「M{N} · 」前缀;S4 收敛到 ModuleID.chapterName)。
@@ -185,34 +199,74 @@ struct ChapterReadingView: View {
                 nextChapterRow
             }
         }
+        .coordinateSpace(name: Self.scrollSpace)
+        // 滚动时每帧都会报新位置,只在跨过上缘的那一下改状态(同今日页距底探针)
+        .onPreferenceChange(ChapterTitleBottomKey.self) { bottom in
+            let scrolledAway = bottom <= 0
+            if scrolledAway != titleScrolledAway { titleScrolledAway = scrolledAway }
+        }
         .frame(maxWidth: .infinity)
     }
 
-    /// 正文态(2026-11-28 改版):章名已在顶 bar,正文不再有章题。
-    /// - 含结论句章(M0 v9+):直接以开篇起头(问句引子 + 28pt 结论句,
-    ///   见 ChapterContentView),副题不显示(问句接替其「进门」作用)
-    /// - 其余章:副题作章首引子(朱红短聚焦线 + 13.5pt 墨灰),再接正文
-    /// 正文 = 模块 JSON → ChapterContentView 结构化排版;散文退回 16/~1.65×
-    /// 按换行拆段不缩进;JSON 形态但解析失败 → 显式异常态;+ 章末收笔线。
-    /// 右上淡墨章号水印(4% 墨,breathe;DESIGN.md 动效「常驻元素微呼吸
-    /// (墨圆/水印)」)垫底,不参与布局、读屏隐藏。
+    /// 页内章首(2026-12-25):第 N 章 · 共八章 → 大字章名 → 朱红短线,右侧
+    /// 淡墨大写章号。章号走 `brush`(品牌字层):`display` 在英文界面是西文衬线,
+    /// 没有汉字,会落到系统黑体(原 220pt 水印与顶 bar 章号都是这个毛病)。
+    private var chapterHeader: some View {
+        let isChinese = AppLanguage.current.isChinese
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: isChinese ? 2 : 4) {
+                    Text(L10n.DeepChain.chapterPosition(
+                        chapterIndex + 1, of: ModuleID.allCases.count))
+                        .chapterLabelStyle()
+                    Text(chapterTitle)
+                        .font(BaziFont.display(size: ChapterType.chapterTitleSize))
+                        .tracking(isChinese ? 1 : -0.2)
+                        .foregroundStyle(BaziTheme.ink)
+                        // 英文长章名(Best vs worst case)在窄屏上略缩,不折成两行
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 8)
+                // 宋体自带行高 1.437 倍(60pt 字占 86pt),压回 60 高的框里,免得把
+                // 整个章首撑高;字形本身不超框。框固定,字也锁默认字号档
+                Text(chapterNumeral)
+                    .font(BaziFont.brush(size: 60))
+                    .dynamicTypeSize(.large)
+                    .foregroundStyle(BaziTheme.ink.opacity(0.16))
+                    .fixedSize()
+                    .frame(height: 60)
+                    .padding(.bottom, -4)
+                    .accessibilityHidden(true)
+            }
+            // 顶 bar 章名的开关:章名底边在滚动坐标系里的 y
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(
+                        key: ChapterTitleBottomKey.self,
+                        value: geo.frame(in: .named(Self.scrollSpace)).maxY
+                    )
+                }
+            }
+            Rectangle()
+                .fill(BaziTheme.cinnabar)
+                .frame(width: 28, height: 2)
+                .padding(.top, isChinese ? 16 : 18)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// 正文态:章首 → 正文 → 章末收笔线。
+    /// 正文 = 模块 JSON → ChapterContentView 结构化排版;散文退回按换行拆段;
+    /// JSON 形态但解析失败 → 显式异常态。章首到正文:以结论句开头的章 28,其余 36。
     private func chapterBody(text: String) -> some View {
         let content = ChapterContent.parse(text, for: module)
         // 开篇判定走 ChapterContent.openingHeadline(与 ChapterContentView 同一条)
         let opensWithHeadline = content?.openingHeadline != nil
         return VStack(alignment: .leading, spacing: 0) {
-            if !opensWithHeadline {
-                HStack(spacing: 10) {
-                    Rectangle()
-                        .fill(BaziTheme.cinnabar)
-                        .frame(width: 18, height: 1)
-                    Text(module.subtitle)
-                        .font(BaziFont.caption(size: 13.5))
-                        .tracking(1)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            chapterHeader
             // L3/F1:本章仍是待译原文且翻译链在飞 → 章首小注(原文照常展示,
             // 译完整章替换)。视觉:hairline ink@18% 级弱提示,不用朱红。
             if vm.isChapterTranslationPending(module) {
@@ -223,11 +277,11 @@ struct ChapterReadingView: View {
                         format: String(localized: "正在译为%@…"),
                         AppLanguage.displayName(forWire: AppLanguage.currentWire)
                     ))
-                    .font(BaziFont.caption(size: 10.5))
-                    .tracking(1)
+                    .font(BaziFont.caption(size: 12))
+                    .tracking(ChapterType.tracking(1))
                     .foregroundStyle(BaziTheme.inkMutedSecondary)
                 }
-                .padding(.top, 10)
+                .padding(.top, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // R2(2026-10-02 review):本章翻译失败 → 原文照常展示,章首小注
@@ -238,13 +292,13 @@ struct ChapterReadingView: View {
                     vm.acceptTranslation()
                 } label: {
                     Text(String(localized: "翻译失败 · 重试"))
-                        .font(BaziFont.caption(size: 10.5))
-                        .tracking(1)
+                        .font(BaziFont.caption(size: 12))
+                        .tracking(ChapterType.tracking(1))
                         .foregroundStyle(BaziTheme.inkMuted)
                         .underline()
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 10)
+                .padding(.top, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // 正文(2026-09-02):模块输出是 JSON(v1 链式契约)→ 结构化排版;
@@ -253,7 +307,7 @@ struct ChapterReadingView: View {
             // 显式异常态,不再把 JSON 原文当散文排版(裸奔)。
             if let content {
                 ChapterContentView(content: content)
-                    .padding(.top, opensWithHeadline ? 0 : 28)
+                    .padding(.top, opensWithHeadline ? 28 : 36)
                     .padding(.bottom, 18)
                 chapterClosing
             } else if ChapterContent.looksLikeJSON(text) {
@@ -268,41 +322,17 @@ struct ChapterReadingView: View {
                 let _ = AppLogger.app.warning(
                     "chapterReading.contentParseMiss module=\(module.rawValue, privacy: .public) — 退回散文排版"
                 )
-                // 散文回退(A′ 2026-10-21):不缩进,按换行拆段、非空行各成
-                // 一段、段间距 16pt(与结构化渲染一致,连续空行不产生额外
-                // 空隙);拆分与结构化 .lead 共用 `ChapterContent.leadParagraphs`。
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach(
-                        Array(ChapterContent.leadParagraphs(text).enumerated()),
-                        id: \.offset
-                    ) { _, paragraph in
-                        Text(paragraph)
-                            .bodySerifText(size: 16)
-                            // 行距 ~1.65×(2026-10-09 目标稿改版:收 09-01 的
-                            // 2.15× 疏朗口径;EN 与 zh 统一密度,不再分档)。
-                            .lineSpacing(7)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 28)
-                .padding(.bottom, 18)
+                // 散文回退:拆段与正文样式同结构化 .lead(ChapterParagraphs)
+                ChapterParagraphs(text: text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 36)
+                    .padding(.bottom, 18)
                 chapterClosing
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 48)
+        .padding(.top, 28)
         .padding(.horizontal, 28)
-        .background(alignment: .topTrailing) {
-            Text(chapterNumeral)
-                .font(BaziFont.display(size: 220))
-                .foregroundStyle(BaziTheme.ink.opacity(0.04))
-                .offset(x: 34, y: -30)
-                .breathe()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
     }
 
     /// 章末收笔:上缘 closing hairline(2026-10-09 目标稿:章成收笔的视觉句号)。
@@ -357,7 +387,7 @@ struct ChapterReadingView: View {
                 action: retryCurrentChapter
             )
         }
-        .padding(.top, 15)
+        .padding(.top, 28)
         .padding(.bottom, 18)
     }
 
@@ -481,7 +511,7 @@ struct ChapterReadingView: View {
     private func waitCaption(_ text: String) -> some View {
         Text(text)
             .font(BaziFont.caption(size: 10.5))
-            .tracking(1)
+            .tracking(ChapterType.tracking(1))
             .foregroundStyle(BaziTheme.inkMutedSecondary)
     }
 
@@ -498,7 +528,7 @@ struct ChapterReadingView: View {
     /// 断链残留引导态(B1,2026-11-06):链已停而本章 pending——生成中断在
     /// 上游,本章从未被生成也无人会再来生成。一句状态说明 + 「继续生成」
     /// CTA(动作 = vm.resumeV1ChainIfNeeded 既有续跑入口,守卫链在 VM 侧
-    /// 幂等;不新写生成逻辑)。视觉与 .failed 态同构(章题 + 说明 + CTA)。
+    /// 幂等;不新写生成逻辑)。视觉与 .failed 态同构(说明 + CTA)。
     private var stalledPendingBody: some View {
         VStack(alignment: .leading, spacing: 14) {
             // 章名在顶 bar(2026-11-28),此处不再重复 30pt 章题
@@ -532,7 +562,7 @@ struct ChapterReadingView: View {
                 .lineSpacing(5)
             Text(L10n.Errors.rejectedSubtitle)
                 .font(BaziFont.caption(size: 10.5))
-                .tracking(1)
+                .tracking(ChapterType.tracking(1))
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
             Spacer()
         }
@@ -565,7 +595,7 @@ struct ChapterReadingView: View {
     }
 
     /// 出生信息缺料(D4 B1):存档快照重建不出出生信息,章节生成/翻译必失败——
-    /// 章题 + 说明 + 「重新排盘」出口(无「重试本章」,点了必然再失败)。
+    /// 说明 + 「重新排盘」出口(无「重试本章」,点了必然再失败)。
     /// 出口动作 = onRecalculateChart(清导航 + reset 回表单,外评 #7:
     /// 用户已在深度 tab,switchTab 无可见效果);重排后新 chart 快照带原料,
     /// 链自动恢复。
@@ -579,7 +609,7 @@ struct ChapterReadingView: View {
                 .lineSpacing(5)
             Text(L10n.Errors.birthInfoSubtitle)
                 .font(BaziFont.caption(size: 10.5))
-                .tracking(1)
+                .tracking(ChapterType.tracking(1))
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
             RecalculateChartButton(action: onRecalculateChart)
             Spacer()
@@ -602,7 +632,7 @@ struct ChapterReadingView: View {
                 .lineSpacing(5)
             Text(L10n.Errors.limitSubtitle)
                 .font(BaziFont.caption(size: 10.5))
-                .tracking(1)
+                .tracking(ChapterType.tracking(1))
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
             CountdownResetLabel(nextReset: nextReset)
                 .padding(.top, 2)
@@ -634,7 +664,7 @@ struct ChapterReadingView: View {
                     .foregroundStyle(BaziTheme.inkMutedSecondary)
                 Text("付费内容，解锁后可生成")
                     .font(BaziFont.caption(size: 12))
-                    .tracking(1)
+                    .tracking(ChapterType.tracking(1))
                     .foregroundStyle(BaziTheme.inkMuted)
             }
             .padding(.horizontal, 14)
@@ -666,7 +696,7 @@ struct ChapterReadingView: View {
             Color.clear.frame(height: 28)
             Text(module.subtitle)
                 .font(BaziFont.caption(size: 13))
-                .tracking(1)
+                .tracking(ChapterType.tracking(1))
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
             if module.needsUserInput {
                 ChapterReadingInputForm(
@@ -717,12 +747,14 @@ struct ChapterReadingView: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(next == nil ? String(localized: "读完了") : String(localized: "下一章"))
-                        .font(BaziFont.caption(size: 12))
-                        .tracking(1)
-                        .foregroundStyle(BaziTheme.inkMutedSecondary)
-                    Text(next.map { pagerTitle($0) } ?? String(localized: "回到目录"))
-                        .font(BaziFont.display(size: 18))
-                        .tracking(0.5)
+                        .chapterLabelStyle()
+                    (next.map { pagerTitle($0) } ?? Text(String(localized: "回到目录"))
+                        .font(BaziFont.display(size: 18)))
+                        .tracking(ChapterType.tracking(0.5))
+                        // 英文章名是固定字号,章号(打包宋体)会随系统字号放大 → 锁默认档;
+                        // 中文两者同族,一起放大
+                        .dynamicTypeSize(AppLanguage.current.isChinese
+                            ? ...DynamicTypeSize.accessibility5 : ...DynamicTypeSize.large)
                         .foregroundStyle(nextLocked ? BaziTheme.inkMuted : BaziTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -747,11 +779,24 @@ struct ChapterReadingView: View {
         .padding(.bottom, 28)
     }
 
-    /// 下一章标题:「贰 · 天赋本事」(M0=壹 … M7=捌,与章号同口径 +1)。
-    private func pagerTitle(_ module: ModuleID) -> String {
+    /// 下一章标题:「贰 · 天赋本事」(M0=壹 … M7=捌,与章号同口径 +1)。章号单独
+    /// 走 `brush`,理由同 chapterHeader(整串走 display 时英文界面章号是黑体)。
+    private func pagerTitle(_ module: ModuleID) -> Text {
         let idx = ModuleID.allCases.firstIndex(of: module) ?? 0
-        let name = module.displayName
-        let title = name.range(of: "· ").map { String(name[$0.upperBound...]) } ?? name
-        return "\(NumeralBadge.numeral(idx + 1)) · \(title)"
+        return Text(verbatim: NumeralBadge.numeral(idx + 1))
+            .font(BaziFont.brush(size: 18))
+        + Text(verbatim: " · \(module.chapterName)")
+            .font(BaziFont.display(size: 18))
+    }
+}
+
+// MARK: - 章名滚动探针
+
+/// 页内章名底边在滚动坐标系里的 y;没有页内章首的态报「无穷远」(= 没滚出去)。
+private struct ChapterTitleBottomKey: PreferenceKey {
+    static var defaultValue: CGFloat = .greatestFiniteMagnitude
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
     }
 }

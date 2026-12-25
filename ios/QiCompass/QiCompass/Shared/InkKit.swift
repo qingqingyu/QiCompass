@@ -271,8 +271,12 @@ struct NumeralBadge: View {
     var size: CGFloat = 40
 
     /// 大写数字查表(零-拾);越界回退阿拉伯数字,不静默错位。
+    /// 繁体界面用繁体字形(貳 / 參 / 陸):繁体宋体子集里没有简体「贰 / 陆」,
+    /// 用简体字形会落到系统黑体(2026-12-25)。
     static func numeral(_ i: Int) -> String {
-        let table = ["零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖", "拾"]
+        let table = AppLanguage.current == .zhHant
+            ? ["零", "壹", "貳", "參", "肆", "伍", "陸", "柒", "捌", "玖", "拾"]
+            : ["零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖", "拾"]
         guard table.indices.contains(i) else { return String(i) }
         return table[i]
     }
@@ -289,7 +293,10 @@ struct NumeralBadge: View {
             .frame(width: size, height: size)
             .overlay {
                 Text(Self.numeral(index))
-                    .font(BaziFont.display(size: size * 0.4, weight: .medium))
+                    // brush 不是 display:display 在英文界面是西文衬线,汉字会落到黑体
+                    .font(BaziFont.brush(size: size * 0.4, weight: .medium))
+                    // 圆徽尺寸固定,字锁默认档(同 SealStamp)
+                    .dynamicTypeSize(.large)
                     .foregroundStyle(locked ? BaziTheme.inkMutedSecondary : BaziTheme.ink)
             }
             .accessibilityElement(children: .combine)

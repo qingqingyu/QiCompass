@@ -1,35 +1,107 @@
 import SwiftUI
 
-// MARK: - 章节结构化正文排版(2026-09-02;2026-10-09 按用户 HTML 目标稿改版;
-// 2026-10-21 按用户四版对比稿选定 A′「结论即标题,段首不缩进」)
+// MARK: - 章节结构化正文排版(2026-12-25 用户看对比图拍板的一版;此前版本见
+// DESIGN.md 决策表 2026-09-02 / 10-09 / 10-21 A′ / 11-28)
 //
-// ChapterContent 节点树的视觉层,版面语言对齐 DESIGN.md(水墨孤本):
-// - 引言/正文 = 宋体 16 · 行距 ~1.65× · 不缩进,段间距 16(2026-10-21 A′
-//   修订 10-09 的首行缩进 2em;文内换行经 `leadParagraphs` 拆段)
-// - 小节题   = 前置短墨横(16×1.5)+ 宋体 20pt tracking 1;嵌套小节 15.5pt 墨灰降级;
-//   章内含结论句(.headline)时本章所有小节题降为小标:12.5pt 墨灰 + 12×1 短横(A′)
-// - 结论句   = 宋体 21pt(仅 M0 v9+ 章节出现,层级主角;A′ 由 17pt 升)
-// - 键值行   = 标签 caption 11.5 墨灰 + 值宋体 16;「据/注」小字注 12.5pt
-// - 条目列   = 「·」条目宋体 15
-// - 条目卡   = 题宋体 16 + 字段,卡间 hairline 分隔(卡片让位 hairline)
+// ChapterContent 节点树的视觉层,版面语言对齐 DESIGN.md(水墨孤本)。两条规矩:
+// 1. **一条左边线**:标题 / 标签 / 正文 / 表格全部从同一条线起笔,标题前不放横线
+//    (横线把标题推离正文线,折行后又浮在两行之间,像汉字「一」)。
+// 2. **标题一定大于正文**:章名 34 > 节标题 24 > 条目题 19 > 正文 16 > 标签 13
+//    (中文 32 / 22.5 / 20 / 16 / 13),数值只在 `ChapterType` 一处。
+//
+// 节点 → 版式:
+// - 小节题:没有结论句的章,问句本身就是节标题(24);有结论句的章(M0 v9+)
+//   结论句当节标题,节名降为句上 13 号短标签;首节直接以结论句开头,不放标签
+// - 正文:16 · 行高约 26 · 不缩进,段间 14(文内换行经 `leadParagraphs` 拆段)
+// - 键值行:标签 13 灰 + 值按正文排
+// - 十神分层表:三行,层名 | 白话短释 | 十神名(看得懂的在前、最大)
+// - 条目卡:题 19 + 正文 / 键值 / 条目列,卡间 hairline
+// - 「据」:全部收在章末折叠
 // 无卡片底 / 无渐变 / 朱红不进。纯展示,数据源单一(ChapterContent)。
-//
-// 2026-11-28 排版改版(用户在「人生主线排版对比」四版稿中选定第三/四版,
-// 稿存 docs/design-ref/mingshu-layout/对比稿.html;版式取稿,颜色仍走
-// 水墨 token,稿中旧金不进):含结论句章的**首节**升为开篇——
-// - 问句引子 13.5pt 墨灰 + 前置 18×1 朱红聚焦线(DESIGN.md 印章级授权场景)
-// - 结论句 28pt(全页最大的字,「结论即标题」;其余节结论句仍 21pt)
-// - 十神分层格(.layers):主导/次要/潜伏三栏,上下 hairline + 栏间竖
-//   hairline,名字 21pt(主导浓墨,其余墨灰表强弱)+ 短释小字
-// - 展开段照常 16pt
+
+/// 命书阅读页字阶与行距(ChapterContentView 与 ChapterReadingView 共用)。
+///
+/// 中英分档的原因:打包宋体自带行高 1.437 倍,系统西文约 1.19 倍——同一个
+/// lineSpacing 在两种字体上出来的行高不同;宋体又只有 Regular 一档,同字号看着
+/// 比西文衬线大,所以大标题中文略小。
+enum ChapterType {
+    private static var isChinese: Bool { AppLanguage.current.isChinese }
+
+    /// 字距只给中文:英文小写拉开字距会散。
+    static func tracking(_ chinese: CGFloat) -> CGFloat { isChinese ? chinese : 0 }
+
+    static var chapterTitleSize: CGFloat { isChinese ? 32 : 34 }
+    static var sectionTitleSize: CGFloat { isChinese ? 22.5 : 24 }
+    static var sectionTitleLineSpacing: CGFloat { isChinese ? 0 : 1.5 }
+    static var itemTitleSize: CGFloat { isChinese ? 20 : 19 }
+    static var itemTitleLineSpacing: CGFloat { isChinese ? 0 : 2 }
+    static let bodySize: CGFloat = 16
+    /// 行高:英文约 26、中文 27。
+    static var bodyLineSpacing: CGFloat { isChinese ? 4 : 7 }
+    static let paragraphSpacing: CGFloat = 14
+    static let guideSize: CGFloat = 15
+    static var guideLineSpacing: CGFloat { isChinese ? 1 : 4 }
+    static let labelSize: CGFloat = 13
+    /// 小节与小节之间。
+    static let sectionSpacing: CGFloat = 48
+}
+
+extension Text {
+    /// 节标题(问句或结论句)。
+    func chapterSectionTitleStyle() -> some View {
+        font(BaziFont.display(size: ChapterType.sectionTitleSize))
+            .foregroundStyle(BaziTheme.ink)
+            .lineSpacing(ChapterType.sectionTitleLineSpacing)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 条目题 / 嵌套小节题。
+    func chapterItemTitleStyle() -> some View {
+        font(BaziFont.display(size: ChapterType.itemTitleSize))
+            .foregroundStyle(BaziTheme.ink)
+            .lineSpacing(ChapterType.itemTitleLineSpacing)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 正文(全页只有这一种正文行距)。
+    func chapterBodyStyle() -> some View {
+        bodySerifText(size: ChapterType.bodySize)
+            .lineSpacing(ChapterType.bodyLineSpacing)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 标签与小字注。
+    func chapterLabelStyle() -> some View {
+        font(BaziFont.caption(size: ChapterType.labelSize))
+            .foregroundStyle(BaziTheme.inkMuted)
+            .lineSpacing(3)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 散文段落:按换行拆段,段间 14(`.lead` 节点与阅读页散文回退态共用)。
+struct ChapterParagraphs: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ChapterType.paragraphSpacing) {
+            ForEach(
+                Array(ChapterContent.leadParagraphs(text).enumerated()),
+                id: \.offset
+            ) { _, paragraph in
+                Text(paragraph).chapterBodyStyle()
+            }
+        }
+    }
+}
 
 struct ChapterContentView: View {
     let content: ChapterContent
 
     var body: some View {
-        // 含结论句的章节(M0 v9+)小节间距放大 44,只用留白不加线(A′);
-        // 其余章节(含 v7/v8 老缓存)照旧 28。
-        VStack(alignment: .leading, spacing: content.containsHeadline ? 44 : 28) {
+        VStack(alignment: .leading, spacing: ChapterType.sectionSpacing) {
             ForEach(Array(content.nodes.enumerated()), id: \.offset) { index, node in
                 NodeView(
                     node: node,
@@ -46,203 +118,175 @@ struct ChapterContentView: View {
 }
 
 /// 节点排版(递归;depth 控制嵌套小节的降级样式;chapterHasHeadline 是
-/// 整章级结论句标记,与顶层 spacing 同源)。
+/// 整章级结论句标记)。
 private struct NodeView: View {
     let node: ChapterNode
-    let depth: CGFloat
+    let depth: Int
     let chapterHasHeadline: Bool
-    /// 含结论句章的首节(2026-11-28):渲染为开篇(问句引子 + 28pt 结论句)。
+    /// 含结论句章的首节:章名下面直接是结论句,不再放节名标签。
     var isOpening: Bool = false
 
     var body: some View {
         switch node {
-        case .section(let title, let children) where isOpening:
-            openingSection(title: title, children: children)
-        case .lead(let text):
-            leadParagraph(text)
-        case .note(let label, let text):
-            Text("\(label) · \(text)")
-                .font(BaziFont.caption(size: 12.5))
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
         case .section(let title, let children):
-            // A′(2026-10-21,同日 review 修订):小标按**整章**判定——章内
-            // 含任一结论句(containsHeadline)则本章所有小节统一小标,21pt
-            // 结论句接管层级主角。不按节判定:模型偶发漏写某节 headline
-            // (v10 实测漏过 capability_source.headline),按节判定会让该节
-            // 回退 20pt 大标题,同章两种样式混排。判定只看章内节点形态,
-            // 不按章节号硬编码(目前仅 M0 v9+ 组装产出 .headline);老缓存
-            // 章无结论句,小节照旧 20pt + 墨横。
-            let opensWithHeadline = children.first.map { node in
-                if case .headline = node { return true }
-                return false
-            } ?? false
-            VStack(alignment: .leading, spacing: 16) {
-                sectionHeader(title, smallStyle: chapterHasHeadline)
-                // S4 M1 三层引导句(R12:天赋/训练/防御三层内容已具备,差一句
-                // 「这一节是什么」;静态映射,只挂天赋章三节,其余章节不受影响)
-                if let guide = Self.sectionGuide(forSectionTitle: title) {
-                    Text(guide)
-                        .font(BaziFont.caption(size: 12.5))
-                        .tracking(1)
-                        .foregroundStyle(BaziTheme.inkMutedSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(Array(children.enumerated()), id: \.offset) { index, child in
-                    NodeView(node: child, depth: depth + 1, chapterHasHeadline: chapterHasHeadline)
-                        // 结论句与后续正文间距 14pt(A′):容器 spacing 16 上收 2pt
-                        // (只对本节真实存在的 headline 生效;漏写 headline 的节
-                        // 首个正文段照常 16pt)
-                        .padding(.top, index == 1 && opensWithHeadline ? -2 : 0)
-                }
-            }
+            sectionView(title: title, children: children)
+        case .lead(let text):
+            ChapterParagraphs(text: text)
+        case .note(let label, let text):
+            Text("\(label) · \(text)").chapterLabelStyle()
         case .fields(let fields):
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
-                    fieldRow(field)
-                }
-            }
+            fieldList(fields)
         case .bullets(let items):
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    Text("· \(item)")
-                        .font(BaziFont.body(size: 15))
-                        .foregroundStyle(BaziTheme.ink)
-                        .lineSpacing(valueLineSpacing)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            bulletList(items)
         case .items(let items):
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    itemView(item)
-                    if index < items.count - 1 {
-                        Rectangle()
-                            .fill(BaziTheme.hairline)
-                            .frame(height: 0.5)
-                    }
-                }
-            }
+            itemList(items)
         case .inlineLabel(let label, let text):
             inlineLabelParagraph(label: label, text: text)
         case .headline(let text):
-            headlineParagraph(text)
+            Text(ChapterContent.headlineDisplayText(text))
+                .chapterSectionTitleStyle()
+                .accessibilityAddTraits(.isHeader)
         case .loopFromTo(let from, let to):
             loopFromToLine(from: from, to: to)
         case .evidenceFold(let notes):
             EvidenceFoldView(notes: notes)
         case .layers(let layers):
-            layersGrid(layers)
+            layersTable(layers)
         }
     }
 
-    // MARK: - 开篇(含结论句章首节,2026-11-28)
+    // MARK: - 小节
 
-    /// 开篇:问句引子(朱红聚焦线)→ 28pt 结论句 → 分层格 → 展开段。
-    /// 子节点间距按种类给:结论句距引子 18、分层格上下 32/28、段间 16。
-    private func openingSection(title: String, children: [ChapterNode]) -> some View {
+    private func sectionView(title: String, children: [ChapterNode]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Rectangle()
-                    .fill(BaziTheme.cinnabar)
-                    .frame(width: 18, height: 1)
-                Text(title)
-                    .font(BaziFont.caption(size: 13.5))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+            if !isOpening {
+                sectionHeader(title, opensWithHeadline: Self.isHeadline(children.first))
+                // S4 M1 三层引导句(R12:天赋/训练/防御三层内容已具备,差一句
+                // 「这一节是什么」;静态映射,只挂天赋章三节,其余章节不受影响)
+                if let guide = Self.sectionGuide(forSectionTitle: title) {
+                    Text(guide)
+                        .font(BaziFont.caption(size: ChapterType.guideSize))
+                        .foregroundStyle(BaziTheme.inkMuted)
+                        .lineSpacing(ChapterType.guideLineSpacing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
+                }
             }
             ForEach(Array(children.enumerated()), id: \.offset) { index, child in
-                Group {
-                    if index == 0, case .headline(let text) = child {
-                        Text(text)
-                            .font(BaziFont.display(size: 28))
-                            .tracking(0.5)
-                            .foregroundStyle(BaziTheme.ink)
-                            .lineSpacing(10)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                    } else {
-                        NodeView(node: child, depth: depth + 1, chapterHasHeadline: chapterHasHeadline)
-                    }
+                NodeView(node: child, depth: depth + 1, chapterHasHeadline: chapterHasHeadline)
+                    .padding(.top, gap(
+                        before: child, after: index > 0 ? children[index - 1] : nil))
+            }
+        }
+    }
+
+    /// 小节题。章内含结论句时**整章**的节名统一降为短标签——不按节判定:模型
+    /// 偶发漏写某节 headline(v10 实测漏过 capability_source.headline),按节判定
+    /// 会让该节回到大标题,同章两种样式混排(2026-10-21 review)。
+    @ViewBuilder
+    private func sectionHeader(_ title: String, opensWithHeadline: Bool) -> some View {
+        if chapterHasHeadline {
+            Text(title)
+                .chapterLabelStyle()
+                .accessibilityAddTraits(opensWithHeadline ? [] : .isHeader)
+        } else if depth == 0 {
+            Text(title)
+                .chapterSectionTitleStyle()
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            Text(title)
+                .chapterItemTitleStyle()
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// 小节内相邻两块的间距(previous 为 nil = 紧跟节题;开篇首块贴顶)。
+    private func gap(before node: ChapterNode, after previous: ChapterNode?) -> CGFloat {
+        guard let previous else {
+            if isOpening { return 0 }
+            switch node {
+            case .headline: return 6
+            case .items: return 30
+            case .section: return 24
+            default: return chapterHasHeadline ? 8 : ChapterType.paragraphSpacing
+            }
+        }
+        if case .layers = node { return 26 }
+        if case .layers = previous { return 24 }
+        if case .section = node { return 30 }
+        if case .section = previous { return 30 }
+        if case .items = node { return 24 }
+        if case .items = previous { return 24 }
+        return ChapterType.paragraphSpacing
+    }
+
+    private static func isHeadline(_ node: ChapterNode?) -> Bool {
+        if case .headline? = node { return true }
+        return false
+    }
+
+    // MARK: - 十神分层表
+
+    /// 三行表:层名 | 白话短释 | 十神名,上下与行间 hairline。
+    private func layersTable(_ layers: [ChapterLayer]) -> some View {
+        VStack(spacing: 0) {
+            hairline
+            ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in
+                layerRow(layer)
+                hairline
+            }
+        }
+    }
+
+    /// 单行。并列多名时一名一行叠在同一格里,层名下注「并列最重」。
+    private func layerRow(_ layer: ChapterLayer) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(layer.role).chapterLabelStyle()
+                if layer.tied {
+                    Text(String(localized: "并列最重"))
+                        .font(BaziFont.caption(size: 11))
+                        .foregroundStyle(BaziTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, Self.openingSpacing(
-                    child: child, previous: index > 0 ? children[index - 1] : nil))
+            }
+            .frame(width: 74, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(zip(layer.names, layer.termKeys).enumerated()), id: \.offset) { _, pair in
+                    layerNameLine(name: pair.0, gloss: BaziTermNotes.shortGloss(for: pair.1))
+                }
             }
         }
-    }
-
-    /// 开篇子节点的上间距(首个结论句 18;分层格 32;紧随分层格 28;其余 16)。
-    private static func openingSpacing(child: ChapterNode, previous: ChapterNode?) -> CGFloat {
-        if case .layers = child { return 32 }
-        if case .layers? = previous { return 28 }
-        if previous == nil { return 18 }
-        return 16
-    }
-
-    // MARK: - 十神分层格(2026-11-28)
-
-    /// 三栏分层格:上下 hairline + 栏间竖 hairline,等高(fixedSize 撑齐)。
-    private func layersGrid(_ layers: [ChapterLayer]) -> some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(layers.enumerated()), id: \.offset) { index, layer in
-                layerCell(layer, isLead: index == 0)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .overlay(alignment: .leading) {
-                        if index > 0 {
-                            Rectangle()
-                                .fill(BaziTheme.hairline)
-                                .frame(width: 0.5)
-                        }
-                    }
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .overlay(alignment: .top) {
-            Rectangle().fill(BaziTheme.hairline).frame(height: 0.5)
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(BaziTheme.hairline).frame(height: 0.5)
-        }
-    }
-
-    /// 单栏:层名 → 十神名(并列多名换行)→ 短释 / 「并列最重」。
-    /// 主导浓墨、次要/潜伏墨灰——强弱只靠墨色深浅表达,不加新颜色。
-    private func layerCell(_ layer: ChapterLayer, isLead: Bool) -> some View {
-        VStack(spacing: 6) {
-            Text(layer.role)
-                .font(BaziFont.caption(size: 11))
-                .tracking(1.5)
-                .foregroundStyle(BaziTheme.inkMuted)
-            Text(layer.names.joined(separator: "\n"))
-                .font(BaziFont.display(size: AppLanguage.current == .en ? 15 : 21))
-                .tracking(AppLanguage.current == .en ? 0 : 1)
-                .foregroundStyle(isLead ? BaziTheme.ink : BaziTheme.inkMuted)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.75)
-                .fixedSize(horizontal: false, vertical: true)
-            if let note = Self.layerNote(layer) {
-                Text(note)
-                    .font(BaziFont.caption(size: 11.5))
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.vertical, 18)
-        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
     }
 
-    /// 栏底小字:并列 → 「并列最重」;单名 → 十神短释;多名非并列 → 无。
-    private static func layerNote(_ layer: ChapterLayer) -> String? {
-        if layer.tied { return String(localized: "并列最重") }
-        guard layer.termKeys.count == 1, let key = layer.termKeys.first else { return nil }
-        return BaziTermNotes.shortGloss(for: key)
+    /// 白话短释在左、十神名在右;查不到短释时十神名顶到左侧,不留空格子。
+    private func layerNameLine(name: String, gloss: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(gloss ?? name)
+                .font(BaziFont.display(size: AppLanguage.current.isChinese ? 18 : 16))
+                .foregroundStyle(BaziTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 6)
+            if gloss != nil {
+                Text(name)
+                    .font(BaziFont.caption(size: 12.5))
+                    .foregroundStyle(BaziTheme.inkMuted)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+        }
     }
 
-    // MARK: - 原子
+    private var hairline: some View {
+        Rectangle()
+            .fill(BaziTheme.hairline)
+            .frame(height: 0.5)
+    }
+
+    // MARK: - M1 引导句
 
     /// M1 三节引导句(schema key → 一句人话)。第二人称、不带吉凶,对齐
     /// §AI Voice 语言层级。
@@ -274,88 +318,73 @@ private struct NodeView: View {
         return nil
     }
 
-    /// 正文行距(2026-10-09 目标稿):统一 ~1.65× 密度,EN/zh 不再分档。
-    private var proseLineSpacing: CGFloat { 7 }
-    /// 键值/条目行距同款。
-    private var valueLineSpacing: CGFloat { 4 }
-    /// 结论句行距(A′ 2026-10-21):21pt 大字,行距 ~1.5×((25.2+6)/21),
-    /// 略收于正文;17pt 时代同为 6pt,升字号后自然落在 1.5× 口径上。
-    private var headlineLineSpacing: CGFloat { 6 }
+    // MARK: - 键值 / 条目
 
-    /// 引言段:与阅读页散文态同规格(16pt · 行距 ~1.65× · 不缩进,A′)。
-    /// 文内换行经 `ChapterContent.leadParagraphs` 拆段(M0 v11 leak 三段 /
-    /// 老内容偶发换行),段间距 16pt——拆分单源于模型层,散文档走同一实现。
-    private func leadParagraph(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(
-                Array(ChapterContent.leadParagraphs(text).enumerated()),
-                id: \.offset
-            ) { _, paragraph in
-                Text(paragraph)
-                    .bodySerifText(size: 16)
-                    .lineSpacing(proseLineSpacing)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func fieldList(_ fields: [ChapterField]) -> some View {
+        VStack(alignment: .leading, spacing: ChapterType.paragraphSpacing) {
+            ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
+                fieldRow(field)
             }
         }
     }
 
-    /// 小节题:顶层短墨横(16×1.5)+ 宋体 20;嵌套小节去横、字级降 15.5、墨灰。
-    /// A′(2026-10-21,同日 review 修订):章内含结论句(containsHeadline)时
-    /// 本章**所有**小节题统一降为小标——12.5pt 墨灰 tracking 2 + 前置 12×1
-    /// 墨灰短横,不加新颜色/字重/字体(按整章判定防混排,见 .section case)。
-    @ViewBuilder
-    private func sectionHeader(_ title: String, smallStyle: Bool) -> some View {
-        if smallStyle {
-            HStack(spacing: 8) {
-                Rectangle()
-                    .fill(BaziTheme.inkMuted)
-                    .frame(width: 12, height: 1)
-                Text(title)
-                    .font(BaziFont.caption(size: 12.5))
-                    .tracking(2)
-                    .foregroundStyle(BaziTheme.inkMuted)
-            }
-        } else if depth == 0 {
-            HStack(spacing: 10) {
-                Rectangle()
-                    .fill(BaziTheme.ink)
-                    .frame(width: 16, height: 1.5)
-                Text(title)
-                    .font(BaziFont.display(size: 20))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.ink)
-            }
-        } else {
-            Text(title)
-                .font(BaziFont.display(size: 15.5))
-                .tracking(1)
-                .foregroundStyle(BaziTheme.inkMuted)
-        }
-    }
-
-    /// 键值行:标签小字 + 值宋体 16;「据/注」类压成一行小字注。
+    /// 键值行:标签 13 灰 + 值按正文排;「注」类压成一行小字注。
     @ViewBuilder
     private func fieldRow(_ field: ChapterField) -> some View {
         if field.isNote {
-            Text("\(field.label) · \(field.value)")
-                .font(BaziFont.caption(size: 12.5))
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
+            Text("\(field.label) · \(field.value)").chapterLabelStyle()
         } else {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(field.label)
-                    .font(BaziFont.caption(size: 11.5))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.inkMuted)
-                Text(field.value)
-                    .bodySerifText(size: 16)
-                    .lineSpacing(valueLineSpacing)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(field.label).chapterLabelStyle()
+                Text(field.value).chapterBodyStyle()
             }
         }
     }
+
+    private func bulletList(_ items: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                Text("· \(item)").chapterBodyStyle()
+            }
+        }
+    }
+
+    /// 条目卡列:卡间 hairline,线上下各 22;首尾不另加边距(与节题、下一节的
+    /// 距离由小节间距管)。
+    private func itemList(_ items: [ChapterItem]) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if index > 0 { hairline }
+                itemView(item)
+            }
+        }
+    }
+
+    /// 单张条目卡:题 → 无标签正文(M1)→ 键值组 → 条目列。
+    private func itemView(_ item: ChapterItem) -> some View {
+        VStack(alignment: .leading, spacing: ChapterType.paragraphSpacing) {
+            if item.title != nil || !item.prose.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let title = item.title {
+                        Text(title)
+                            .chapterItemTitleStyle()
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(Array(item.prose.enumerated()), id: \.offset) { _, text in
+                        ChapterParagraphs(text: text)
+                    }
+                }
+            }
+            if !item.fields.isEmpty {
+                fieldList(item.fields)
+            }
+            if !item.bullets.isEmpty {
+                bulletList(item.bullets)
+            }
+        }
+    }
+
+    // MARK: - M0 v7 / v8 老缓存的两种行
 
     /// 行内标签段(M0,2026-10-12 S4-A):段首小标签 + 「 · 」+ 正文连排,
     /// 取代 caption 标签行 + 值的上下两行结构——读感像书页段落不像表单。
@@ -363,31 +392,13 @@ private struct NodeView: View {
     /// 拼接只可用 Text 级 modifier(font/foregroundStyle 返回 Text;
     /// bodySerifText 返回 View 不能进拼接,lineSpacing 挂整段)。
     private func inlineLabelParagraph(label: String, text: String) -> some View {
-        (Text(label)
-            .font(BaziFont.caption(size: 11.5))
-            .tracking(1)
+        (Text(verbatim: "\(label) · ")
+            .font(BaziFont.caption(size: ChapterType.labelSize))
             .foregroundStyle(BaziTheme.inkMuted)
-        + Text(" · ")
-            .font(BaziFont.caption(size: 12.5))
-            .foregroundStyle(BaziTheme.inkMutedSecondary)
         + Text(text)
-            .font(BaziFont.body(size: 16))
+            .font(BaziFont.body(size: ChapterType.bodySize))
             .foregroundStyle(BaziTheme.ink))
-            .lineSpacing(valueLineSpacing)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// 结论句(M0 v9 白话结论层,2026-10-14;A′ 2026-10-21 升版):每节
-    /// 第一层——白话结论,不缩进、无标签,作小节的视觉主角。宋体 `.custom`
-    /// 不吃 weight(BaziFont.songti),「加粗」不可用,靠字号(display 21 >
-    /// 正文 16)+ 浓墨 + tracking 0.5 区分;不加新颜色、无朱红(DESIGN.md)。
-    /// 与后续正文间距 14pt 由小节容器控制(见 .section case)。
-    private func headlineParagraph(_ text: String) -> some View {
-        Text(text)
-            .font(BaziFont.display(size: 21))
-            .tracking(0.5)
-            .foregroundStyle(BaziTheme.ink)
-            .lineSpacing(headlineLineSpacing)
+            .lineSpacing(ChapterType.bodyLineSpacing)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -402,54 +413,21 @@ private struct NodeView: View {
             .foregroundStyle(BaziTheme.inkMuted)
         + Text(" \(to)")
             .foregroundStyle(BaziTheme.ink))
-            .font(BaziFont.caption(size: 12.5))
-            .tracking(0.5)
+            .font(BaziFont.caption(size: ChapterType.labelSize))
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// 条目卡:题(可空)+ 键值组 + 条目列,上下 12pt 呼吸。
-    private func itemView(_ item: ChapterItem) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title = item.title {
-                Text(title)
-                    .font(BaziFont.display(size: 16))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !item.fields.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(item.fields.enumerated()), id: \.offset) { _, field in
-                        fieldRow(field)
-                    }
-                }
-            }
-            if !item.bullets.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(item.bullets.enumerated()), id: \.offset) { _, bullet in
-                        Text("· \(bullet)")
-                            .font(BaziFont.body(size: 15))
-                            .foregroundStyle(BaziTheme.ink)
-                            .lineSpacing(valueLineSpacing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 12)
     }
 }
 
-/// 章末「据」折叠区(M0,2026-10-12 S4-A):各小节的 evidence 从正文里
-/// 抽出收拢,默认收起、轻触展开——依据要可查但不打断阅读。视觉沿用
-/// 小字注语言(hairline 分隔 + caption 墨灰),无卡片无渐变(DESIGN.md)。
+/// 章末「据」折叠区(M0 2026-10-12 S4-A;2026-12-25 起八章同款):各小节的
+/// evidence 从正文里抽出收拢,默认收起、轻触展开——依据要可查但不打断阅读。
+/// 视觉沿用小字注语言(hairline 分隔 + 13 号灰),无卡片无渐变(DESIGN.md)。
 private struct EvidenceFoldView: View {
     let notes: [ChapterNote]
 
     @State private var expanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             Rectangle()
                 .fill(BaziTheme.hairline)
                 .frame(height: 0.5)
@@ -457,14 +435,14 @@ private struct EvidenceFoldView: View {
                 expanded.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    Text(ChapterContent.localizedLabel("evidence"))
-                        .font(BaziFont.caption(size: 11.5))
-                        .tracking(1)
-                        .foregroundStyle(BaziTheme.inkMuted)
+                    Text(ChapterContent.localizedLabel("evidence")).chapterLabelStyle()
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(BaziFont.caption(size: 10))
-                        .foregroundStyle(BaziTheme.inkMutedSecondary)
+                        .foregroundStyle(BaziTheme.inkMuted)
                 }
+                // 整行 44 高都可点(原先只有两个小字大小的热区)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             // VoiceOver:展开/收起状态须可闻(2026-10-13 review 修复——
@@ -474,15 +452,12 @@ private struct EvidenceFoldView: View {
             .accessibilityValue(
                 expanded ? String(localized: "已展开") : String(localized: "已收起"))
             if expanded {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
-                        Text("\(note.label) · \(note.text)")
-                            .font(BaziFont.caption(size: 12.5))
-                            .foregroundStyle(BaziTheme.inkMutedSecondary)
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text("\(note.label) · \(note.text)").chapterLabelStyle()
                     }
                 }
+                .padding(.top, 2)
             }
         }
     }

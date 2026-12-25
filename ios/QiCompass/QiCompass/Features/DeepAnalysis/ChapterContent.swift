@@ -14,7 +14,9 @@ import Foundation
 // - 对象(值全为标量)      → 键值组(.fields,保持 JSON 书写顺序)
 // - 字符串数组              → 条目列(.bullets)
 // - 对象数组                → 条目卡(.items,按 titleKeys 优先级取首字段作题)
-// - evidence / medical_note / disclaimer → 小字注(「据 · 」/「注 · 」)
+// - evidence / medical_note / disclaimer → 小字注(「据 · 」/「注 · 」);
+//   按章解析(module 非 nil)时 evidence 一律收进章末「据」折叠(2026-12-25,
+//   见 foldingEvidence),正文里只剩 medical_note / disclaimer 两种注
 
 /// 章节节点树(纯值类型,Equatable 供单测)。
 enum ChapterNode: Equatable {
@@ -39,15 +41,16 @@ enum ChapterNode: Equatable {
     case headline(String)
     /// 循环起止行(M0 专用):from/to 两个孤立标签行合成一行小字。
     case loopFromTo(from: String, to: String)
-    /// 章末「据」折叠区(M0 专用):各小节的 evidence 收拢,默认收起。
+    /// 章末「据」折叠区:各小节的 evidence 收拢,默认收起(M0 起,2026-12-25
+    /// 扩到 M1–M7)。
     case evidenceFold([ChapterNote])
-    /// 十神分层格(M0 v9+ 主线节专用,2026-11-28 排版改版「结论即标题 +
-    /// 三栏十神」):主导/次要/潜伏从「据」折叠里拆出,结论句之下、展开段
-    /// 之上一眼扫完。仅当各层值全部识别为十神名时产出,否则照旧进据 fold。
+    /// 十神分层表(M0 v9+ 主线节专用,2026-11-28 从「据」折叠里拆出;
+    /// 2026-12-25 三栏改三行表,白话短释为主、十神名为辅):结论句之下、
+    /// 展开段之上一眼扫完。仅当各层值全部识别为十神名时产出,否则照旧进据 fold。
     case layers([ChapterLayer])
 }
 
-/// 十神分层格的一栏(主导 / 次要 / 潜伏)。
+/// 十神分层表的一行(主导 / 次要 / 潜伏)。
 struct ChapterLayer: Equatable {
     /// 层名(已本地化:主导/次要/潜伏)。
     let role: String
@@ -67,6 +70,8 @@ struct ChapterNote: Equatable {
 
 /// 键值行(结构体而非元组:元组带标签不合成 Equatable,单测要断言全树)。
 struct ChapterField: Equatable {
+    /// 原始 schema key(按章组装时认字段用;标签是本地化后的字,不拿来判断)。
+    let key: String
     let label: String
     let value: String
     let isNote: Bool
@@ -76,6 +81,8 @@ struct ChapterField: Equatable {
 struct ChapterItem: Equatable {
     /// 条目题(按 titleKeys 优先级从对象字段提取;无命中则为 nil)。
     let title: String?
+    /// 题下直接写的正文(不带标签;M1 的 behavior,见 m1Node)。
+    var prose: [String] = []
     let fields: [ChapterField]
     let bullets: [String]
 }
@@ -93,7 +100,7 @@ struct ChapterContent: Equatable {
     /// 按模块解析(2026-10-12 S4-A):M0/M1 各自特化组装,M2-M6 共用问句
     /// 门头数组装配,其余模块走通用节点树。module 为 nil = 通用(中毒判读
     /// 等不关心排版)。特化章缺关键结构(老缓存/违约)→ 回落通用渲染,
-    /// 不静默丢内容。
+    /// 不静默丢内容。M1–M7(含回落路径)的 evidence 再统一收进章末折叠。
     static func parse(_ text: String, for module: ModuleID?) -> ChapterContent? {
         guard let root = OrderedJSONParser.parse(OrderedJSONParser.stripCodeFences(text)) else { return nil }
         guard case .object(let pairs) = root else { return nil }
@@ -111,7 +118,79 @@ struct ChapterContent: Equatable {
         } else {
             nodes = pairs.compactMap { node(key: $0.0, value: $0.1) }
         }
-        return nodes.isEmpty ? nil : ChapterContent(nodes: nodes)
+        guard !nodes.isEmpty else { return nil }
+        // M0 的据由各自组装收拢(节序、起止、驱动有固定顺序);module 为 nil
+        // 的通用解析保持原样
+        guard let module, module != .m0 else { return ChapterContent(nodes: nodes) }
+        return ChapterContent(nodes: foldingEvidence(nodes))
+    }
+
+    // MARK: 章末「据」折叠(M1–M7,2026-12-25)
+
+    /// 把散在各节的 evidence 抽出来,收成章末一个「据」折叠(M0 同款)。
+    /// 每条注带上出处:条目卡用条目题,键值组用所在小节的短名词。
+    /// 没有 evidence 的章原样返回。
+    private static func foldingEvidence(_ nodes: [ChapterNode]) -> [ChapterNode] {
+        var notes: [ChapterNote] = []
+        let body = extractingEvidence(from: nodes, owner: label("evidence"), into: &notes)
+        return notes.isEmpty ? body : body + [.evidenceFold(notes)]
+    }
+
+    private static func extractingEvidence(
+        from nodes: [ChapterNode], owner: String, into notes: inout [ChapterNote]
+    ) -> [ChapterNode] {
+        var result: [ChapterNode] = []
+        for node in nodes {
+            switch node {
+            case .section(let title, let children):
+                let rest = extractingEvidence(
+                    from: children, owner: shortLabel(forSectionTitle: title), into: &notes)
+                if !rest.isEmpty { result.append(.section(title, rest)) }
+            case .fields(let fields):
+                let rest = extractingEvidence(from: fields, owner: owner, into: &notes)
+                if !rest.isEmpty { result.append(.fields(rest)) }
+            case .items(let items):
+                result.append(.items(items.map { item in
+                    ChapterItem(
+                        title: item.title,
+                        prose: item.prose,
+                        fields: extractingEvidence(
+                            from: item.fields, owner: item.title ?? owner, into: &notes),
+                        bullets: item.bullets)
+                }))
+            case .note(let noteLabel, let text) where noteLabel == label("evidence"):
+                if hasVisibleText(text) { notes.append(ChapterNote(label: owner, text: text)) }
+            default:
+                result.append(node)
+            }
+        }
+        return result
+    }
+
+    private static func extractingEvidence(
+        from fields: [ChapterField], owner: String, into notes: inout [ChapterNote]
+    ) -> [ChapterField] {
+        var rest: [ChapterField] = []
+        for field in fields {
+            if field.key == "evidence" {
+                // 空白的据没有可显示的内容,不占一行
+                if hasVisibleText(field.value) {
+                    notes.append(ChapterNote(label: owner, text: field.value))
+                }
+            } else {
+                rest.append(field)
+            }
+        }
+        return rest
+    }
+
+    /// 小节门头 → 该节的短名词(据注的出处用:「高分低谷 · 印星通关」,不写整句
+    /// 问句)。门头本就是短名词的节原样返回。
+    private static func shortLabel(forSectionTitle title: String) -> String {
+        guard let key = sectionQuestions.keys.first(where: { sectionTitle($0) == title }) else {
+            return title
+        }
+        return label(key)
     }
 
     /// 引言/散文段落拆分(A′ 2026-10-21):按换行拆段,非空行各成一段,
@@ -125,9 +204,9 @@ struct ChapterContent: Equatable {
     }
 
     /// 章内是否含结论层节点 `.headline`(A′ 2026-10-21):目前仅 M0 v9+
-    /// 组装产出。含 → 阅读层级以结论句为主角(小节题降小标、小节间距
-    /// 放大 44);v7/v8 老缓存无此节点 → 渲染树与间距全部照旧。递归查找
-    /// (headline 是小节子节点,不在顶层)。
+    /// 组装产出。含 → 阅读层级以结论句为主角(结论句占节标题的字号,小节题
+    /// 降为句上短标签);v7/v8 老缓存无此节点 → 小节题自己就是节标题。
+    /// 递归查找(headline 是小节子节点,不在顶层)。
     var containsHeadline: Bool {
         func has(_ nodes: [ChapterNode]) -> Bool {
             nodes.contains { node in
@@ -141,7 +220,7 @@ struct ChapterContent: Equatable {
         return has(nodes)
     }
 
-    /// 开篇结论句(M0 v9+:`main_axis.headline`,阅读页那句 28pt 的字)。
+    /// 开篇结论句(M0 v9+:`main_axis.headline`,章首下面第一句大字)。
     ///
     /// 判定与阅读页把首节升为开篇**完全同一条**(2026-12-15 收口为单一实现,
     /// TASK-35 起付费墙的主线桥接也从这里取):首节的首个子节点是 `.headline`,
@@ -172,10 +251,16 @@ struct ChapterContent: Equatable {
         return .headline(text)
     }
 
-    /// 主导十神(M0 v9+ 三栏十神格里层名为「主导」的那一栏)。阅读页只在三层
+    /// 结论句的显示文字(2026-12-25):「→」与后一个词之间换成不换行空格,折行时
+    /// 箭头跟着下一步走,不会孤零零挂在行尾。只用于渲染,模型里的原文不变。
+    static func headlineDisplayText(_ text: String) -> String {
+        text.replacingOccurrences(of: "→ ", with: "→\u{00A0}")
+    }
+
+    /// 主导十神(M0 v9+ 十神分层表里层名为「主导」的那一行)。阅读页只在三层
     /// **全部**识别为十神名时才产出 `.layers`,这里同一规则:产不出 → nil
     /// (调用方不显示)。按 `role` 取而不是取第一栏——`dominant` 键缺失而次要 /
-    /// 潜伏各自成栏时格仍会产出,此时第一栏是次要,不能当主导写进付费墙。
+    /// 潜伏各自成行时表仍会产出,此时第一行是次要,不能当主导写进付费墙。
     /// 并列最重时 `names` 有多个,由调用方决定怎么连接。
     var dominantLayer: ChapterLayer? {
         let dominantRole = Self.label("dominant")
@@ -385,7 +470,7 @@ struct ChapterContent: Equatable {
             guard let (_, value) = pairs.first(where: { $0.0 == key }) else { continue }
             if case .object = value { continue }
             if let child = node(key: key, value: value) {
-                nodes.append(.section(sectionTitle(key), [child]))
+                nodes.append(.section(sectionTitle(key), [m1Node(child, section: key)]))
                 consumed.insert(key)
             } else if case .array = value {
                 consumed.insert(key)
@@ -407,6 +492,26 @@ struct ChapterContent: Equatable {
                 "m1 chapter rendered \(extras.count) non-contract field(s) via generic nodes: \(extras.joined(separator: ","), privacy: .public)")
         }
         return nodes
+    }
+
+    /// M1 条目卡去表单味(2026-12-25,用户看对比图拍板):
+    /// - behavior 就是这条能力的正文,「平时的样子」标签每条重复一遍 → 去标签,
+    ///   直接写在条目题下
+    /// - innate 的 energy 契约里恒为 gain,节下引导句已经说过「反而回血」→ 不再
+    ///   每条重复;出现别的值(违约)是新信息,照常显示
+    private static func m1Node(_ node: ChapterNode, section: String) -> ChapterNode {
+        guard case .items(let items) = node else { return node }
+        let gain = scalarText(key: "energy", value: .string("gain"))
+        return .items(items.map { item in
+            ChapterItem(
+                title: item.title,
+                prose: item.fields.filter { $0.key == "behavior" }.map(\.value),
+                fields: item.fields.filter { field in
+                    if field.key == "behavior" { return false }
+                    return !(section == "innate" && field.key == "energy" && field.value == gain)
+                },
+                bullets: item.bullets)
+        })
     }
 
     /// 问句门头数组装配(M2-M6 共用;2026-11-10 叁章拍板引入,2026-11-12
@@ -493,7 +598,7 @@ struct ChapterContent: Equatable {
             if let node = headlineNode(h, path: "main_axis") { mainChildren.append(node) }
         }
         // 分层(2026-11-28 排版改版):全部识别为十神名 → 结论句之下的
-        // 三栏分层格(.layers),据 fold 不再重复;任一层不是纯十神名
+        // 分层表(.layers),据 fold 不再重复;任一层不是纯十神名
         // (老缓存长句 / 违约形态)→ 照旧拼成据 fold 首行,内容不丢。
         var layerParts: [String] = []
         var parsedLayers: [ChapterLayer] = []
@@ -613,18 +718,20 @@ struct ChapterContent: Equatable {
         let topExtras = leftoverNodes(
             from: pairs, skipping: topConsumed, path: "m0", extras: &extras)
 
+        // 节名用短名词(2026-12-25):v9 每节已有白话结论句当标题,结论句上方只放
+        // 一个短标签;整句问句留给没有结论句的章(sectionTitle)
         var nodes: [ChapterNode] = []
         if !mainChildren.isEmpty {
-            nodes.append(.section(sectionTitle("main_axis"), mainChildren))
+            nodes.append(.section(label("main_axis"), mainChildren))
         }
         if !loopChildren.isEmpty {
-            nodes.append(.section(sectionTitle("core_loop"), loopChildren))
+            nodes.append(.section(label("core_loop"), loopChildren))
         }
         if !typeChildren.isEmpty {
-            nodes.append(.section(sectionTitle("structure_type"), typeChildren))
+            nodes.append(.section(label("structure_type"), typeChildren))
         }
         if !capabilityChildren.isEmpty {
-            nodes.append(.section(sectionTitle("capability_source"), capabilityChildren))
+            nodes.append(.section(label("capability_source"), capabilityChildren))
         }
         nodes += topExtras
         // 据 fold 固定序:分层 → 起止 → 驱动 → 各节 evidence(plan S3-3)
@@ -836,6 +943,7 @@ struct ChapterContent: Equatable {
 
     private static func field(key: String, value: JSONValue, parent: String? = nil) -> ChapterField {
         ChapterField(
+            key: key,
             label: fieldLabel(parent: parent, key: key),
             value: Self.scalarText(key: key, value: value),
             isNote: noteKeys.contains(key)
@@ -1056,7 +1164,8 @@ struct ChapterContent: Equatable {
     /// 贰章拍板并入;M2 2026-11-10 叁章拍板并入):已拍板各章(壹-伍)小节
     /// 名改用素材问句原样——读者带着问题进章,
     /// 每节首行结论句作答。**只喂 .section 门头**;据注/行内标签仍是 `labels`
-    /// 的短名词(「据 · 主线」不能变问句)。en/zh-Hant 走 xcstrings dot-key
+    /// 的短名词(「据 · 主线」不能变问句)。M0 四问 2026-12-25 起只在没有结论句的
+    /// 老缓存 / 回落路径出现,v9+ 改用短名词(见 m0V9Nodes)。en/zh-Hant 走 xcstrings dot-key
     /// `deepanalysis.chapter.q.<key>`,zh 缺省回落本表值(同 label() 范式)。
     /// 其余章 key 不在本表 → 回落 labels。
     static let sectionQuestions: [String: String] = [

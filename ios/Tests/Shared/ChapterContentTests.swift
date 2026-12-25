@@ -628,7 +628,7 @@ final class ChapterContentTests: XCTestCase {
             guard case .section(let title, _) = node else { return nil }
             return title
         }
-        XCTAssertEqual(titles.count, content.nodes.count, "四节点应全为节，实际:\(content.nodes)")
+        XCTAssertEqual(content.nodes.count, 5, "四节 + 章末据折叠，实际:\(content.nodes)")
         XCTAssertEqual(titles, [
             "我最自然、不费力的能力是什么?",
             "哪种能力是后天环境训练出来的?",
@@ -640,11 +640,64 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("innate 节内应为条目卡")
         }
         XCTAssertEqual(items.first?.title, "深度理解与转述")
-        guard case .section(_, let leverChildren)? = content.nodes.last,
+        guard case .section(_, let leverChildren)? = content.nodes.dropLast().last,
               case .lead(let lever)? = leverChildren.first else {
             return XCTFail("one_leverage 节内应为引言段")
         }
         XCTAssertTrue(lever.hasPrefix("深度理解"))
+    }
+
+    func test_m1_itemsReadAsProseNotAsForm() {
+        // 2026-12-25:behavior 去「平时的样子」标签、直接作正文;innate 的
+        // energy=gain 不再逐条重复;据收进章末。有信息量的标签照旧保留
+        let json = """
+        {
+          "innate": [
+            { "name": "看得早", "behavior": "先看出口子", "evidence": "偏财重", "energy": "gain" },
+            { "name": "敢开口", "behavior": "不对就说", "evidence": "伤官透", "energy": "drain" }
+          ],
+          "trained": [
+            { "name": "快速执行", "behavior": "先做出能跑的版本", "trained_by": "创业期环境", "evidence": "财星" }
+          ],
+          "defensive": [
+            { "name": "亲力亲为", "looks_like": "靠谱", "actual_cost": "耗尽自己", "evidence": "比劫" }
+          ]
+        }
+        """
+        guard let content = ChapterContent.parse(json, for: .m1) else {
+            return XCTFail("M1 应特化解析")
+        }
+        let cards = content.nodes.compactMap { node -> [ChapterItem]? in
+            guard case .section(_, let children) = node, case .items(let items)? = children.first else {
+                return nil
+            }
+            return items
+        }
+        guard cards.count == 3, cards[0].count == 2 else {
+            return XCTFail("应有三节条目卡，实际:\(content.nodes)")
+        }
+        XCTAssertEqual(cards[0][0].prose, ["先看出口子"])
+        XCTAssertTrue(cards[0][0].fields.isEmpty, "gain 不重复，实际:\(cards[0][0].fields)")
+        XCTAssertEqual(cards[0][1].fields.map(\.label), ["做起来"], "违约的 drain 是新信息，照常显示")
+        XCTAssertEqual(cards[1][0].prose, ["先做出能跑的版本"])
+        XCTAssertEqual(cards[1][0].fields.map(\.label), ["怎么练出来的"])
+        XCTAssertEqual(cards[2][0].fields.map(\.label), ["别人眼里的你", "你付出的"])
+
+        guard case .evidenceFold(let notes)? = content.nodes.last else {
+            return XCTFail("据应收进章末折叠，实际:\(content.nodes)")
+        }
+        XCTAssertEqual(notes.map(\.label), ["看得早", "敢开口", "快速执行", "亲力亲为"], "每条据标出处")
+        XCTAssertEqual(notes.map(\.text), ["偏财重", "伤官透", "财星", "比劫"])
+    }
+
+    func test_m1_blankEvidenceMakesNoFold() {
+        let json = """
+        { "innate": [ { "name": "看得早", "behavior": "b", "evidence": " ", "energy": "gain" } ] }
+        """
+        guard let content = ChapterContent.parse(json, for: .m1) else {
+            return XCTFail("M1 应特化解析")
+        }
+        XCTAssertEqual(content.nodes.count, 1, "空白的据不出折叠，实际:\(content.nodes)")
     }
 
     func test_m1_specializationFallsBackWithoutM1Keys() {
@@ -666,7 +719,7 @@ final class ChapterContentTests: XCTestCase {
         // 错,不该再走通用节点把键名渲染一遍
         let json = """
         {
-          "innate": [ { "name": "深度理解与转述", "behavior": "b", "evidence": "e", "energy": "gain" } ],
+          "innate": [ { "name": "深度理解与转述", "behavior": "b", "energy": "gain" } ],
           "trained": [],
           "defensive": []
         }
@@ -693,11 +746,11 @@ final class ChapterContentTests: XCTestCase {
         guard let content = ChapterContent.parse(json, for: .m1) else {
             return XCTFail("trained 成节，应特化解析成功")
         }
-        XCTAssertEqual(content.nodes.count, 2, "实际:\(content.nodes)")
+        XCTAssertEqual(content.nodes.count, 3, "两节 + 章末据折叠，实际:\(content.nodes)")
         guard case .section("哪种能力是后天环境训练出来的?", _)? = content.nodes.first else {
             return XCTFail("trained 数组应走特化门头，实际:\(content.nodes)")
         }
-        guard case .section("我最自然、不费力的能力是什么?", let children)? = content.nodes.last else {
+        guard case .section("我最自然、不费力的能力是什么?", let children)? = content.nodes.dropLast().last else {
             return XCTFail("innate 对象应走 leftover 单层问句门头，实际:\(content.nodes)")
         }
         XCTAssertFalse(children.contains { node in
@@ -738,7 +791,7 @@ final class ChapterContentTests: XCTestCase {
             "怎么少掉进低谷?",
         ])
         // battery_type 节:charge/drain 走无标签 prose(text 同款机制),
-        // 类型/据 留键值行——「小节内容直接说」拍板的排版锁定
+        // 类型留键值行、据进章末折叠——「小节内容直接说」拍板的排版锁定
         guard case .section(_, let batteryChildren)? = content.nodes.first else {
             return XCTFail("battery_type 应为问句门头")
         }
@@ -748,11 +801,16 @@ final class ChapterContentTests: XCTestCase {
         }
         XCTAssertTrue(charge.hasPrefix("独处半天"))
         guard case .fields(let batteryFields)? = batteryChildren.last else {
-            return XCTFail("类型/据应留键值行")
+            return XCTFail("类型应留键值行")
         }
-        XCTAssertEqual(batteryFields.map(\.label), ["类型", "据"])
+        XCTAssertEqual(batteryFields.map(\.label), ["类型"])
         // 其余四节均为「问句门头 + 条目卡/条目列」
-        guard case .section(_, let weeklyChildren)? = content.nodes.last,
+        guard case .evidenceFold(let notes)? = content.nodes.last else {
+            return XCTFail("据应收进章末折叠，实际:\(content.nodes)")
+        }
+        // 键值组的据没有条目题可用,出处写该节短名词,不写整句问句
+        XCTAssertEqual(notes, [ChapterNote(label: "高分低谷", text: "印星通关")])
+        guard case .section(_, let weeklyChildren)? = content.nodes.dropLast().last,
               case .bullets(let weekly)? = weeklyChildren.first else {
             return XCTFail("weekly_maintenance 节内应为条目列")
         }
@@ -943,18 +1001,19 @@ final class ChapterContentTests: XCTestCase {
         guard let content = ChapterContent.parse(Self.m0V9JSON, for: .m0) else {
             return XCTFail("v9 形态应特化解析成功")
         }
-        // 阅读序:四问句门头(主线/核心循环/结构类型/能力来源)/ 据(D6:无运转概括)
+        // 阅读序:四节短名(主线/核心循环/结构类型/能力来源)/ 据(D6:无运转概括)。
+        // 2026-12-25:v9 节名从整句问句改短名词——每节已有白话结论句当标题
         XCTAssertEqual(content.nodes.count, 5)
 
-        guard case .section("我的十神主线是什么?", let mainChildren) = content.nodes[0] else {
-            return XCTFail("首节点应为「我的十神主线是什么?」，实际:\(content.nodes[0])")
+        guard case .section("主线", let mainChildren) = content.nodes[0] else {
+            return XCTFail("首节点应为「主线」，实际:\(content.nodes[0])")
         }
-        // 2026-11-28 排版改版:结论句 → 十神分层格 → 展开(分层不再进据 fold)
+        // 2026-11-28 排版改版:结论句 → 十神分层表 → 展开(分层不再进据 fold)
         guard mainChildren.count == 3,
               case .headline(let mainHeadline) = mainChildren[0],
               case .layers(let layers) = mainChildren[1],
               case .lead(let mainBody) = mainChildren[2] else {
-            return XCTFail("主线应为 结论句→分层格→展开 三层，实际:\(mainChildren)")
+            return XCTFail("主线应为 结论句→分层表→展开 三层，实际:\(mainChildren)")
         }
         XCTAssertTrue(mainHeadline.contains("压力推着你走"))
         XCTAssertTrue(mainBody.contains("七杀"))
@@ -964,8 +1023,8 @@ final class ChapterContentTests: XCTestCase {
             ChapterLayer(role: "潜伏", names: ["伤官", "偏财"], termKeys: ["伤官", "偏财"], tied: false),
         ])
 
-        guard case .section("哪两个十神形成核心循环结构?", let loopChildren) = content.nodes[1] else {
-            return XCTFail("次节点应为「哪两个十神形成核心循环结构?」")
+        guard case .section("核心循环", let loopChildren) = content.nodes[1] else {
+            return XCTFail("次节点应为「核心循环」")
         }
         guard case .headline(let loopHeadline)? = loopChildren.first else {
             return XCTFail("循环首子节点应为结论句，实际:\(loopChildren)")
@@ -983,8 +1042,8 @@ final class ChapterContentTests: XCTestCase {
             return false
         }, "v9 循环节不得出现行内标签段")
 
-        guard case .section("这个结构在命理中属于什么类型?", let typeChildren) = content.nodes[2] else {
-            return XCTFail("第三节点应为「这个结构在命理中属于什么类型?」")
+        guard case .section("结构类型", let typeChildren) = content.nodes[2] else {
+            return XCTFail("第三节点应为「结构类型」")
         }
         guard case .headline(let name)? = typeChildren.first else {
             return XCTFail("name 应作结论句(无「名称 ·」标签)，实际:\(typeChildren)")
@@ -995,8 +1054,8 @@ final class ChapterContentTests: XCTestCase {
         }
         XCTAssertTrue(oneLine.contains("攒出来"))
 
-        guard case .section("这类结构的人，核心能力通常来自哪里?", let capChildren) = content.nodes[3] else {
-            return XCTFail("第四节点应为「这类结构的人，核心能力通常来自哪里?」")
+        guard case .section("能力来源", let capChildren) = content.nodes[3] else {
+            return XCTFail("第四节点应为「能力来源」")
         }
         guard case .headline(let capHeadline)? = capChildren.first,
               case .lead(let capText)? = capChildren.dropFirst().first else {
@@ -1005,7 +1064,7 @@ final class ChapterContentTests: XCTestCase {
         XCTAssertTrue(capHeadline.contains("最强在"))
         XCTAssertTrue(capText.contains("烂摊子"))
 
-        // 据 fold 固定序:起止 → 驱动 → 各节 evidence(分层已上移为分层格,
+        // 据 fold 固定序:起止 → 驱动 → 各节 evidence(分层已上移为分层表,
         // 据里不再重复)
         guard case .evidenceFold(let notes) = content.nodes[4] else {
             return XCTFail("末节点应为据折叠，实际:\(content.nodes[4])")
@@ -1044,16 +1103,16 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("缺 headline 的 v9 形态(main_axis 有 headline)仍应特化")
         }
         guard content.nodes.count > 1,
-              case .section("哪两个十神形成核心循环结构?", let loopChildren) = content.nodes[1] else {
-            return XCTFail("核心循环节应在(问句门头)，实际:\(content.nodes)")
+              case .section("核心循环", let loopChildren) = content.nodes[1] else {
+            return XCTFail("核心循环节应在，实际:\(content.nodes)")
         }
         XCTAssertTrue(loopChildren.contains {
             if case .lead(let s) = $0 { return s.contains("压力被吸收") }
             return false
         }, "flow 不得因缺 headline 丢失")
         guard content.nodes.count > 2,
-              case .section("这类结构的人，核心能力通常来自哪里?", let capChildren) = content.nodes[2] else {
-            return XCTFail("能力来源节应在(问句门头)")
+              case .section("能力来源", let capChildren) = content.nodes[2] else {
+            return XCTFail("能力来源节应在")
         }
         XCTAssertTrue(capChildren.contains {
             if case .lead(let s) = $0 { return s.contains("硬需求") }
@@ -1067,7 +1126,7 @@ final class ChapterContentTests: XCTestCase {
     }
 
     func test_m0_v9PartialLayersSkipMissingColumn() {
-        // 分层格:缺的层跳过,不出「主导 —」空栏
+        // 分层表:缺的层跳过,不出「主导 —」空栏
         let json = """
         {
           "main_axis": { "headline": "机会推着你走。", "secondary": "食神", "latent": "比肩" },
@@ -1077,7 +1136,7 @@ final class ChapterContentTests: XCTestCase {
         guard let content = ChapterContent.parse(json, for: .m0),
               case .section(_, let mainChildren)? = content.nodes.first,
               case .layers(let layers)? = mainChildren.dropFirst().first else {
-            return XCTFail("应解析出分层格")
+            return XCTFail("应解析出分层表")
         }
         XCTAssertEqual(layers.map(\.role), ["次要", "潜伏"], "缺 dominant 不占位")
         XCTAssertFalse(content.nodes.contains {
@@ -1150,7 +1209,7 @@ final class ChapterContentTests: XCTestCase {
         }
         """
         guard let content = ChapterContent.parse(json, for: .m0),
-              case .section("我的十神主线是什么?", let mainChildren)? = content.nodes.first else {
+              case .section("主线", let mainChildren)? = content.nodes.first else {
             return XCTFail("v9 应解析成功")
         }
         XCTAssertTrue(mainChildren.contains {
@@ -1161,6 +1220,18 @@ final class ChapterContentTests: XCTestCase {
 
     // MARK: - 段落拆分与结论句章判定(A′ 2026-10-21,plan
     // docs/命书阅读页段落排版A′-plan.md S1)
+
+    func test_headlineDisplayText_keepsArrowWithNextWord() {
+        // 折行时「→」跟着后一个词走;其余空格仍可断行
+        XCTAssertEqual(
+            ChapterContent.headlineDisplayText("You spot → you go"),
+            "You spot →\u{00A0}you go")
+        XCTAssertEqual(ChapterContent.headlineDisplayText("机会拉着你走。"), "机会拉着你走。")
+    }
+
+    func test_chapterPosition_chineseNumerals() {
+        XCTAssertEqual(L10n.DeepChain.chapterPosition(2, of: 8), "第二章 · 共八章")
+    }
 
     func test_leadParagraphs_splitsOnAllNewlineForms() {
         // \n\n / \n / 首尾空行混合:非空行各成一段,空行忽略
@@ -1225,9 +1296,9 @@ final class ChapterContentTests: XCTestCase {
         if case .headline? = mainChildren.first {
             XCTFail("空白 headline 不得生成 .headline 节点,实际 \(mainChildren)")
         }
-        // 其余内容不丢:分层格与展开段照常
+        // 其余内容不丢:分层表与展开段照常
         XCTAssertTrue(mainChildren.contains { if case .layers = $0 { return true }; return false },
-                      "分层格照常产出,实际 \(mainChildren)")
+                      "分层表照常产出,实际 \(mainChildren)")
         let collected = headlinesAndLeads(content.nodes)
         XCTAssertEqual(collected.headlines, ["扛压 → 沉淀。"], "只留下有字的结论句")
         XCTAssertTrue(collected.leads.contains("展开段。"), "body 不因 headline 空白而丢失")
@@ -1257,9 +1328,8 @@ final class ChapterContentTests: XCTestCase {
     }
 
     func test_containsHeadline_falseForV7Cache_trueForV9() {
-        // A′ 小节小标/结论句 21pt/节间距 44 都只随「章内含 .headline」启用;
-        // v7/v8 老缓存(无 headline)containsHeadline=false → 渲染树与
-        // 间距口径(28/20pt 小节题)逐字不变
+        // 「节名降为短标签、结论句当节标题」只随「章内含 .headline」启用;
+        // v7/v8 老缓存(无 headline)containsHeadline=false → 问句自己就是节标题
         let v7 = """
         {
           "main_axis": { "dominant": "七杀", "secondary": "正印", "latent": "伤官",

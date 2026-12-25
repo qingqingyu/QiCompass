@@ -235,13 +235,16 @@ enum BaziTheme {
     /// 主文字。Light 浓墨(冷黑)/ Dark 米白(2026-09-25 随暖墨黑同步微暖,#E9E7E2 → #EAE6DF)。
     static let ink           = dyn(Color(red: 0x1C/255, green: 0x1B/255, blue: 0x1E/255),
                                    Color(red: 0xEA/255, green: 0xE6/255, blue: 0xDF/255))
-    /// 弱说明文字。
-    static let inkMuted      = dyn(Color(red: 0x77/255, green: 0x72/255, blue: 0x6A/255),
+    /// 弱说明文字。Light 2026-12-25 调深 #77726A → #5F5A52(宣纸上 3.7:1 → 5.3:1;
+    /// 原值达不到小字 4.5:1 的可读线)。
+    static let inkMuted      = dyn(Color(red: 0x5F/255, green: 0x5A/255, blue: 0x52/255),
                                    Color(red: 0x9B/255, green: 0x96/255, blue: 0x8C/255))
     /// 二级弱注(比 inkMuted 更弱的标签 / 元信息)。Dark 2026-09-25 提亮 #6E6A62 → #8E897F
     /// (原值对夜宣纸仅 ≈3.7:1,信息性文案夜里费力;新值 paper 上 ≈5.3:1 / cardSurface 上
-    /// ≈4.8:1,与 inkMuted 仍拉开一档)。
-    static let inkMutedSecondary = dyn(Color(red: 0xA5/255, green: 0xA0/255, blue: 0x98/255),
+    /// ≈4.8:1,与 inkMuted 仍拉开一档)。Light 2026-12-25 调深 #A5A098 → #68635B
+    /// (宣纸上 2.0:1 → 4.6:1,刚过可读线;修订 10-28 b「维持 2.0:1」)。两档灰从此
+    /// 靠得很近,主次靠字号,不靠再淡一档。
+    static let inkMutedSecondary = dyn(Color(red: 0x68/255, green: 0x63/255, blue: 0x5B/255),
                                        Color(red: 0x8E/255, green: 0x89/255, blue: 0x7F/255))
     /// 焦墨 CTA 底 / enso 笔触。Dark 反转为米白底(与 onInkDeep 成对使用;2026-09-25 微暖)。
     static let inkDeep       = dyn(Color(red: 0x17/255, green: 0x16/255, blue: 0x1A/255),

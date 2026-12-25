@@ -89,7 +89,7 @@ struct ChapterFeedbackControl: View {
         } label: {
             Text(title)
                 .font(BaziFont.caption(size: 11.5))
-                .tracking(1)
+                .tracking(ChapterType.tracking(1))
                 // 选中=浓墨,另一个=淡墨;未选=墨灰(拍板:不用朱红,朱红只留印章级)
                 .foregroundStyle(wordColor(verdict))
         }
@@ -119,7 +119,7 @@ struct ChapterFeedbackControl: View {
         } label: {
             Text(ChapterContent.localizedLabel(key))
                 .font(BaziFont.caption(size: 11.5))
-                .tracking(1)
+                .tracking(ChapterType.tracking(1))
                 .foregroundStyle(isOn ? BaziTheme.onInkDeep : BaziTheme.inkMuted)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 5)
@@ -140,7 +140,7 @@ struct ChapterFeedbackControl: View {
     private var receivedText: some View {
         Text(L10n.ChapterFeedback.received)
             .font(BaziFont.caption(size: 11.5))
-            .tracking(1)
+            .tracking(ChapterType.tracking(1))
             .foregroundStyle(BaziTheme.inkMuted)
             .opacity(receivedShown ? 1 : 0)
             .blur(radius: receivedShown ? 0 : 7)
