@@ -46,15 +46,16 @@ PROMPT_VERSIONS: dict[str, int] = {
     "daily_fortune": 7,         # 每日运势 JSON 五段;unknown_hour 变体共用此版本号
     "daily_ask": 4,             # 问事(踩盘问答),上下文由端点组装;v4 去 AI 味(删金句收尾与客服腔)
     "daily_fortune_image": 3,   # 每日运势插画:无 .md 模板(image_prompt.py 拼装),版本只用于缓存键
-    # M0–M7:2026-12-24 八章一起重写成「写给熟人的信」,共用同一份开头(写法 / 不能写 / 格式)
-    "m0_structure": 14,         # 免费:识别主线结构 + 产 structure_fingerprint
-    "m1_talent": 9,             # 免费:天赋能力(innate/trained/defensive + one_leverage)
-    "m2_high_low": 10,          # 付费:高配/低配 + 阈值(环境/信念/觉察)
-    "m3_system": 9,             # 付费:人生系统模式(运行模式/失效环境/理想结构)
-    "m4_health": 9,             # 付费:健康续航(需 age + current_concern)
-    "m5_wealth": 8,             # 付费:财富结构(需 assets_summary + preference)
-    "m6_dynamics": 8,           # 付费:结构动力学高阶(能量路径/杠杆/易损点/升级路径)
-    "m7_manual": 8,             # 付费:落地手册(true_leverage + 90 天行动)
+    # M0–M7:2026-12-24 八章一起重写成「写给熟人的信」,共用同一份开头(写法 / 不能写 / 格式);
+    # 2026-12-25 按实测再改一轮:上游只传名字与依据(condense_chain_fields),句式不再一律「你怎么做」
+    "m0_structure": 15,         # 免费:识别主线结构 + 产 structure_fingerprint
+    "m1_talent": 10,            # 免费:天赋能力(innate/trained/defensive + one_leverage)
+    "m2_high_low": 11,          # 付费:高配/低配 + 阈值(环境/信念/觉察)
+    "m3_system": 10,            # 付费:人生系统模式(运行模式/失效环境/理想结构)
+    "m4_health": 10,            # 付费:健康续航(需 age + current_concern)
+    "m5_wealth": 9,             # 付费:财富结构(需 assets_summary + preference)
+    "m6_dynamics": 9,           # 付费:结构动力学高阶(能量路径/杠杆/易损点/升级路径)
+    "m7_manual": 9,             # 付费:落地手册(true_leverage + 90 天行动)
     "translate": 4,             # 翻译端点专用:不进 REQUIRED_FIELDS,渲染走 translate 端点自建函数
 }
 
@@ -234,6 +235,64 @@ def canonicalize_chain_fields(module: str, context: dict) -> dict:
     return canonical
 
 
+# 上游章节的链字段进下游 prompt 时只留哪些键(去 AI 味,2026-12-25)。
+#
+# 原来整份塞给下游,里面有写给收信人的成句正文。DeepSeek 照着抄:现行模板 20 盘实测,每本书
+# 平均 16 对跨章近似重复句、24 个在三章以上反复出现的长短语,模板里写「别照抄」压不住。只给
+# 下游「叫什么名字、依据是什么」,没有句子可抄,跨章重复降了八成以上(数字与做法见
+# prompts/CHANGELOG.md 共享一节)。
+#
+# 值 = 要留的键;嵌套对象再写一层;列表逐项应用。没登记的链字段原样给下游:
+# - structure_fingerprint 本来就只给后面的章节当依据,不给对方看
+# - one_leverage 是一段字符串,M7 的从格条款要看里面那句「本盘不入常格」
+# - switch_actions / environment_checklist 给 M7 是为了避开已经说过的事,要看原文才避得开
+# - ideal_life_structure 只有四句正文,没有名字可留,M5 要跟它对得上
+_CHAIN_PROMPT_KEYS: dict[str, tuple[str, ...] | dict[str, tuple[str, ...]]] = {
+    "main_axis": ("dominant", "secondary", "latent", "evidence"),
+    "core_loop": ("from", "to", "driver"),
+    "innate": ("name", "evidence"),
+    "defensive": ("name", "evidence"),
+    "threshold": {"belief": ("limiting_belief",)},
+    "leverage": ("point", "output"),
+}
+
+
+def _pick_keys(node: object, keep: tuple[str, ...] | dict[str, tuple[str, ...]]) -> object:
+    """按 keep 只留指定键;列表逐项处理,标量原样返回。"""
+    if isinstance(node, list):
+        return [_pick_keys(item, keep) for item in node]
+    if not isinstance(node, dict):
+        return node
+    if isinstance(keep, dict):
+        return {k: _pick_keys(node[k], sub) for k, sub in keep.items() if k in node}
+    return {k: node[k] for k in keep if k in node}
+
+
+def condense_chain_fields(context: dict) -> dict:
+    """链字段只留 _CHAIN_PROMPT_KEYS 登记的键(结论名与依据),返回新 dict。
+
+    只影响进 prompt 的文字:缓存行、下发给客户端的正文、长度校验看的都还是完整字段。
+    形态不合契约的值原样给下游,不悄悄丢内容:不是 JSON 的字符串、登记的键一个都不在的对象。
+    幂等:精简过的值再精简不变。
+    """
+    condensed = dict(context)
+    for name, keep in _CHAIN_PROMPT_KEYS.items():
+        value = condensed.get(name)
+        if not isinstance(value, str):
+            continue
+        try:
+            parsed = json.loads(value)
+        except (json.JSONDecodeError, RecursionError):
+            continue    # 与 canonicalize_chain_fields 同一口径:不可解析的值原样嵌入
+        if not isinstance(parsed, (dict, list)):
+            continue
+        picked = _pick_keys(parsed, keep)
+        if any(picked) if isinstance(picked, list) else picked:
+            condensed[name] = json.dumps(
+                picked, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return condensed
+
+
 class _StrictFormatDict(dict):
     """str.format_map 的字典:缺失 key 时抛清晰 KeyError(不静默填空)。"""
 
@@ -405,6 +464,10 @@ def render_prompt(module: str, context: dict, language: str = "zh") -> str:
     if module in CHAPTER_MODULES:
         context = canonicalize_chain_fields(module, context)
     validate_context(module, context)
+    # 精简放在校验之后(校验看完整字段),也收在本函数里:线上生成、翻译源链重建与评测机都从
+    # 这里渲染,三处的 prompt 字节才一致。
+    if module in CHAPTER_MODULES:
+        context = condense_chain_fields(context)
     # 合盘名字注入:name_a/name_b 是**可选扩展字段**,不进 REQUIRED_FIELDS;缺失时 setdefault
     # 兜底 "A"/"B",保证模板的 {name_a}/{name_b} 占位符总能渲染(不兜底 → _StrictFormatDict
     # KeyError → 500)。check_prompt_sync 口径:iOS builder 发的 name_* 属允许的扩展字段

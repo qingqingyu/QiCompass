@@ -247,6 +247,53 @@ def test_v1_chain_injection_fields_render_correctly():
     assert "劫财" in prompt  # main_axis 的 dominant 值
 
 
+# 上游各字段的完整形状:写给收信人看的成句正文都带「原句」二字,名字和依据不带
+_CHAIN_WITH_PROSE = {
+    "main_axis": {"headline": "原句一", "body": "原句二", "dominant": "劫财", "secondary": "伤官",
+                  "latent": "正印", "evidence": "劫财权重三"},
+    "core_loop": {"headline": "原句三", "from": "劫财", "to": "伤官", "flow": "原句四",
+                  "driver": "劫财最重", "leak": "原句五", "evidence": "原句六"},
+    "innate": [{"name": "拿主意", "behavior": "原句七", "evidence": "劫财透干", "energy": "gain"},
+               {"name": "说清楚", "behavior": "原句八", "evidence": "伤官在时", "energy": "gain"}],
+    "defensive": [{"name": "什么都扛", "looks_like": "原句九", "actual_cost": "原句十", "evidence": "日主偏弱"}],
+    "threshold": {"environment": {"enables": "原句甲", "suppresses": "原句乙"},
+                  "belief": {"limiting_belief": "交出去就会出错", "origin": "原句丙", "ceiling_effect": "原句丁"},
+                  "awareness": {"key_moment": "原句戊", "what_to_notice": "原句己"}},
+    "leverage": {"point": "把话说清楚", "input": "原句庚", "output": "少返工", "why": "原句辛"},
+}
+
+
+@pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
+@pytest.mark.parametrize("module", ["m1_talent", "m2_high_low", "m3_system", "m4_health",
+                                    "m5_wealth", "m6_dynamics", "m7_manual"])
+def test_downstream_prompt_gets_names_and_basis_not_the_reader_text(module: str, language: str):
+    """上游写给收信人的成句正文不进下游 prompt,名字和依据进。
+
+    2026-12-25 实测:整份塞进去,DeepSeek 照抄,每本书平均 16 对跨章近似重复句。"""
+    ctx = {**_V1_CONTEXTS[module],
+           **{k: json.dumps(v, ensure_ascii=False) for k, v in _CHAIN_WITH_PROSE.items()
+              if k in REQUIRED_FIELDS[module]}}
+    before = dict(ctx)
+    prompt = render_prompt(module, ctx, language=language)
+    assert "原句" not in prompt, f"{module} 的 prompt 里混进了上游写给收信人的句子"
+    kept = {"main_axis": "劫财权重三", "core_loop": "劫财最重", "innate": "伤官在时", "defensive": "什么都扛",
+            "threshold": "交出去就会出错", "leverage": "少返工"}
+    assert [k for k, v in kept.items() if k in REQUIRED_FIELDS[module] and v not in prompt] == []
+    assert ctx == before    # 调用方手里的完整字段不被改动(还要进缓存、下发给客户端)
+
+
+def test_condense_chain_fields_is_idempotent_and_never_drops_what_it_cannot_read():
+    from app.ai.prompts import condense_chain_fields
+    full = {k: json.dumps(v, ensure_ascii=False) for k, v in _CHAIN_WITH_PROSE.items()}
+    once = condense_chain_fields(full)
+    assert condense_chain_fields(once) == once
+    assert json.loads(once["innate"])[1] == {"name": "说清楚", "evidence": "伤官在时"}
+    # 读不懂的形状原样给下游:不是 JSON、没有一个登记的键、空列表、没登记精简规则的字段
+    odd = {"innate": "决断力", "defensive": '[{"title":"硬撑"}]', "main_axis": "[]",
+           "leverage": '"把话说清楚"', "one_leverage": "本盘不入常格，引擎不下喜忌结论。留拿主意这一项。"}
+    assert condense_chain_fields(odd) == odd
+
+
 def test_v7_does_not_require_chart():
     """M7 不传 chart(基于 M1-M6 结论的总结),正常渲染。"""
     prompt = render_prompt("m7_manual", _M7_CONTEXT)
@@ -274,14 +321,14 @@ def test_v1_prompt_versions_registry_matches_expected():
     # 各版本 bump 的动机与内容见 backend/app/ai/prompts/CHANGELOG.md
     # (v1 prompt 系统共享一节 + m0_structure 小节),此处只锁当前数值。
     expected = {m: 2 for m in v1_modules}
-    expected["m0_structure"] = 14
-    expected["m1_talent"] = 9
-    expected["m2_high_low"] = 10
-    expected["m3_system"] = 9
-    expected["m4_health"] = 9
-    expected["m5_wealth"] = 8
-    expected["m6_dynamics"] = 8
-    expected["m7_manual"] = 8
+    expected["m0_structure"] = 15
+    expected["m1_talent"] = 10
+    expected["m2_high_low"] = 11
+    expected["m3_system"] = 10
+    expected["m4_health"] = 10
+    expected["m5_wealth"] = 9
+    expected["m6_dynamics"] = 9
+    expected["m7_manual"] = 9
     for module in v1_modules:
         assert module in PROMPT_VERSIONS, f"{module} 未注册 PROMPT_VERSIONS"
         assert PROMPT_VERSIONS[module] == expected[module], (
@@ -386,6 +433,18 @@ def test_v1_templates_address_the_reader_as_you(module):
         template = _load_template(module, language, PROMPT_VERSIONS[module])
         rest = template.replace("不写「他」「她」", "").replace("不寫「他」「她」", "")
         assert [w for w in ("他", "读者", "讀者") if w in rest] == [], language
+
+
+@pytest.mark.parametrize("language", ["zh", "zh-hant", "en"])
+def test_m6_energy_path_item_does_not_end_with_mechanism(language: str):
+    """energy_path 每一项不能以 mechanism 收尾:JSON 写坏了,用户看到的是 503。
+
+    2026-12-25 实测:它排在最后时,模型写到 vulnerability.mechanism 会照着 energy_path 的样子
+    直接收尾,漏掉 self_check 或写坏 JSON(180 份里 14 份);挪到中间后 120 份全对。"""
+    import re
+    template = _load_template("m6_dynamics", language, PROMPT_VERSIONS["m6_dynamics"])
+    item = re.search(r'"energy_path": \[\{\{(.+?)\}\}\]', template).group(1)
+    assert re.findall(r'"(\w+)": "', item) == ["stage", "mechanism", "gain_or_loss"]
 
 
 # ===== 8. chart_builder 测试 =====

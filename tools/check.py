@@ -896,7 +896,8 @@ CHECKS: tuple[Check, ...] = (
 )
 
 MANUAL_NOTES: dict[str, str] = {
-    "evalkit-real": "有 AI key 的环境:cd backend && python -m evalkit.runner,要求无 regression",
+    "evalkit-real": "有 AI key 的环境:cd backend && python -m evalkit.runner,要求无 regression;"
+                    "动模板之前也跑一轮的话,python -m evalkit.chapter_style <旧 run> <新 run> 可比文风",
     "style-sample-manual": "去 AI 味风格采样(真实 API,人工):基线要在动模板之前用现行模板跑"
                            "(目录只留现役版本,改完生成不出旧版 prompt),改后再跑一轮 "
                            "cd backend && python -m evalkit.style_sample --languages zh;"

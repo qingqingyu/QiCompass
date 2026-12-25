@@ -48,4 +48,6 @@
   新旧模板各生成一份,新版再过两种做法:「小白」挑句由代码删、「编辑」按 Humanizer-zh 的规则挑句再改写。先在
   `mark.md` 人工划线,再在 `blind.md` 盲选,最后 `--score` 看两种做法挑得准不准;`edits.md` 开头有四样 AI 腔的计数对比(依据见 `evalkit/naive_reader.py`)。
   旧版提交要选改模板之前的(默认 `origin/main`,合并后要显式传)
+- `cd backend && python -m evalkit.chapter_style <旧 run> <新 run>`:命书八章的文风对比(不调 AI,读 evalkit 的 run)。
+  旧 run 要在动模板**之前**跑好(目录只留现役版本);`--show 20` 列出命中的原文,先读原文再信数字
 - 统一入口 `python3 tools/check.py` 会按改动文件挑出该跑的检查

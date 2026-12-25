@@ -30,7 +30,7 @@
 | `.github/` | CI:backend pytest(ubuntu)+ iOS 无签名编译检查(macos) | ✅ |
 | `archive/` | 旧「玄机问道」卷轴方案归档 | ❌ 历史 |
 | `backend/spikes/` | 历史实验脚本 | ❌ 历史 |
-| `backend/evalkit/` | prompt 回归评测机(dry-run / 真实 run);2026-12-21 起同目录还有去 AI 味的文风「尺子」与采样脚本(`checks/style.py` + `checks/style_words.tsv` / `style_sample.py` / `style_fixtures.py`,不进主 runner) | ✅ |
+| `backend/evalkit/` | prompt 回归评测机(dry-run / 真实 run);2026-12-21 起同目录还有去 AI 味的文风「尺子」与采样脚本(`checks/style.py` + `checks/style_words.tsv` / `style_sample.py` / `style_fixtures.py`;命书八章用 `chapter_style.py`,读主 runner 的 run,不调 AI;都不进主 runner) | ✅ |
 | `docs/model-eval/` | 模型评测的两轮报告与原始输出 | ❌ 历史(报告可读) |
 
 仓库根还有几份顶层文档:`bazi-app-design-doc.md`(主设计)、`命理引擎设计决策.md`、`DESIGN.md`(视觉事实源)、`MONETIZATION.md`(付费事实源)、`USER_STORIES.md`、`CONTEXT.md`(术语表)、`CLAUDE.md`(约束与守护栏)。
