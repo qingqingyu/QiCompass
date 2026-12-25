@@ -52,6 +52,8 @@ final class BaziTermsTests: XCTestCase {
             ("strengthLabels", BaziTerms.strengthLabels),
             ("pillarPositions", BaziTerms.pillarPositions),
             ("xijiMethods", BaziTerms.xijiMethods),
+            ("compatTerms", BaziTerms.compatTerms),
+            ("syncLabels", BaziTerms.syncLabels),
         ]
         var seen: Set<String> = []
         for (name, table) in allTables {

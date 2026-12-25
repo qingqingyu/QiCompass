@@ -11,17 +11,14 @@ import Foundation
 /// (寅巳 = 刑 + 害)并**按文本去重**——「点名」展示要的是全部关系类型,不是
 /// 桶计数。单测用设计稿例盘对盘锁定。
 ///
-/// i18n 债(T2-T6 范围,2026-10-01 记录):关系后缀「合/冲/刑/害」为简体字面
-/// (生克动词「生/克」原随日主卡点名在本层,2026-10-07 该点名退役后归
-/// `DayMasterRelationPhrase` 中轴短语族);`AppLanguage.zhHant` 止血期不可达
-/// (见 AppLanguage.swift T2 说明),接回繁体时本层需随 BaziTerms 的 zhHant
-/// 路径补繁体形态。
+/// 三语(2026-12-25):中文干支连写(「子丑合」,繁体「沖」);英文把地支换成生肖名
+/// ("Rat–Ox harmony"),与生肖卡、今日页冲 chip 同一套叫法。
 struct CompatibilityRelationDetail: Equatable {
     /// 五行卡点名(8 字计数差 ≥2 的元素,盘面事实非喜忌判断;nil = 无显著差)。
     let fiveElements: String?
     /// 生肖卡点名(年支动物,zh「鼠 · 蛇」/ en「Rat · Snake」)。
     let zodiac: String?
-    /// 地支卡点名(全部合冲刑害对,如「子丑合 · 子午冲 · 寅巳刑害」)。
+    /// 地支卡点名(全部合冲刑害对,如「子丑合 · 子午冲 · 寅巳刑害」;英文一对一行)。
     let branch: String?
     /// 刑/害对(Note 行用;空 = 不渲染 Note)。
     let frictionPairs: [String]
@@ -50,10 +47,26 @@ enum CompatibilityRelationDetailBuilder {
         ["申", "亥"], ["酉", "戌"],
     ]
 
-    /// 单条地支关系(刑害双属性时 text 如「寅巳刑害」)。
-    private struct BranchPair {
+    /// 一对地支之间的关系,rawValue = 展示先后(合 → 半合 → 冲 → 刑 → 害)。
+    private enum Relation: Int {
+        case harmony = 1, halfHarmony, clash, punishment, harm
+
+        /// 英文词与 `BaziTerms.compatTerms`(Six Harmony / Six Clash / …)一致。
+        var term: BaziTerms.Term {
+            switch self {
+            case .harmony: return .init(zh: "合", zhHant: "合", en: "harmony")
+            case .halfHarmony: return .init(zh: "半合", zhHant: "半合", en: "half harmony")
+            case .clash: return .init(zh: "冲", zhHant: "沖", en: "clash")
+            case .punishment: return .init(zh: "刑", zhHant: "刑", en: "punishment")
+            case .harm: return .init(zh: "害", zhHant: "害", en: "harm")
+            }
+        }
+    }
+
+    /// 单条地支关系(刑害双属性时 text 如「寅巳刑害」/ "Tiger–Snake punishment & harm")。
+    struct BranchPair {
         let text: String
-        /// 关系rank(展示排序:合 → 半合 → 冲 → 刑 → 害)。
+        /// 排序用:这一对里最靠后的那种关系(`Relation.rawValue`)。
         let rank: Int
         /// 扫描序(Swift sort 非稳定,作同 rank 平局裁决:年→时 × A外B内)。
         let scanIndex: Int
@@ -63,17 +76,14 @@ enum CompatibilityRelationDetailBuilder {
     // MARK: 入口
 
     static func make(pillars: [DualPillarSource]) -> CompatibilityRelationDetail {
-        // 展示去重(2026-10-01 review):同一关系文本在多柱位重复出现时只列一次
-        // (A 两柱有子 × B 一柱有丑 →「子丑合」一条)。后端 4×4 计数**保留**重复
-        // 是桶计数语义(多冲少合等枚举的输入);点名是"列关系",重复串是噪音。
         let pairs = branchRelations(pillars)
-        var seen: Set<String> = []
-        let unique = pairs.filter { seen.insert($0.text).inserted }
         return CompatibilityRelationDetail(
             fiveElements: fiveElementsTerm(pillars),
             zodiac: zodiacTerm(pillars),
-            branch: unique.isEmpty ? nil : unique.map(\.text).joined(separator: " · "),
-            frictionPairs: unique.filter(\.isFriction).map(\.text)
+            // 英文一对就占一整行,用「·」连排会在词组中间断开
+            branch: pairs.isEmpty ? nil : pairs.map(\.text)
+                .joined(separator: AppLanguage.current.isChinese ? " · " : "\n"),
+            frictionPairs: pairs.filter(\.isFriction).map(\.text)
         )
     }
 
@@ -125,10 +135,10 @@ enum CompatibilityRelationDetailBuilder {
 
     // MARK: 地支卡(4×4 全扫描,如实双记)
 
-    private static func branchRelations(_ pillars: [DualPillarSource]) -> [BranchPair] {
-        // 「冲」简繁异形(繁体惯例「沖」,对齐 BaziTerms zhHant「六沖」用字);
-        // 合/半合/刑/害简繁同形无需分流(2026-10-02 D9 修复)
-        let chong = AppLanguage.current == .zhHant ? "沖" : "冲"
+    /// 两盘之间的全部关系,已排序去重。internal + `language` 参数供测试按语言断言。
+    static func branchRelations(
+        _ pillars: [DualPillarSource], language: AppLanguage = AppLanguage.current
+    ) -> [BranchPair] {
         let aZhis = pillars.compactMap { $0.zhiA }
         let bZhis = pillars.compactMap { $0.zhiB }
         var out: [BranchPair] = []
@@ -136,36 +146,50 @@ enum CompatibilityRelationDetailBuilder {
             for b in bZhis {
                 guard a != b else { continue }  // 同支无关系(与后端扫描同判)
                 let pair: Set<String> = [a, b]
-                var parts: [String] = []
-                var rank = 0
+                // 按 Relation 的先后追加,最后一个即排序用的 rank
+                var relations: [Relation] = []
                 if liuhe.contains(pair) {
-                    parts.append("合"); rank = 1
+                    relations.append(.harmony)
                 } else if sanheGroups.contains(where: { $0.isSuperset(of: pair) }) {
-                    parts.append("半合"); rank = 2
+                    relations.append(.halfHarmony)
                 }
-                if liuchong.contains(pair) {
-                    parts.append(chong); rank = max(rank, 3)
+                if liuchong.contains(pair) { relations.append(.clash) }
+                if sanxing.contains(where: { $0.isSuperset(of: pair) }) {
+                    relations.append(.punishment)
                 }
-                let hasXing = sanxing.contains(where: { $0.isSuperset(of: pair) })
-                if hasXing {
-                    parts.append("刑"); rank = max(rank, 4)
-                }
-                let hasHai = xianghai.contains(pair)
-                if hasHai {
-                    parts.append("害"); rank = max(rank, 5)
-                }
-                guard !parts.isEmpty else { continue }
+                if xianghai.contains(pair) { relations.append(.harm) }
+                guard let last = relations.last else { continue }
                 out.append(BranchPair(
-                    text: a + b + parts.joined(),
-                    rank: rank,
+                    text: pairText(a, b, relations, language: language),
+                    rank: last.rawValue,
                     scanIndex: out.count,
-                    isFriction: hasXing || hasHai
+                    isFriction: relations.contains(.punishment) || relations.contains(.harm)
                 ))
             }
         }
         // 确定性排序:合 → 半合 → 冲 → 刑 → 害;同 rank 按扫描序(年→时 × A外B内)
         out.sort { $0.rank != $1.rank ? $0.rank < $1.rank : $0.scanIndex < $1.scanIndex }
-        return out
+        // 展示去重(2026-10-01 review):同一关系文本在多柱位重复出现时只列一次
+        // (A 两柱有子 × B 一柱有丑 →「子丑合」一条)。后端 4×4 计数**保留**重复
+        // 是桶计数语义(多冲少合等枚举的输入);点名是"列关系",重复串是噪音。
+        var seen: Set<String> = []
+        return out.filter { seen.insert($0.text).inserted }
+    }
+
+    private static func pairText(
+        _ a: String, _ b: String, _ relations: [Relation], language: AppLanguage
+    ) -> String {
+        switch language {
+        case .zh: return a + b + relations.map(\.term.zh).joined()
+        case .zhHant: return a + b + relations.map(\.term.zhHant).joined()
+        case .en:
+            let animals = [a, b].map { ZodiacHelper.zodiacName(forZhi: $0) ?? $0 }
+                .joined(separator: "–")
+            // 关系词里用不换行空格:一行放不下时断在两个生肖名之后
+            let relation = relations.map(\.term.en).joined(separator: " & ")
+                .replacingOccurrences(of: " ", with: "\u{00A0}")
+            return "\(animals) \(relation)"
+        }
     }
 
     // MARK: 工具

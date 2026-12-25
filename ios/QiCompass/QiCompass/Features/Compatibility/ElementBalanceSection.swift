@@ -38,7 +38,9 @@ struct ElementBalanceSection: View {
         }
     }
 
-    private let labelColumnWidth: CGFloat = 44
+    /// 首列宽,流年同步表同用(两张表上下相邻,列线对齐)。英文 70:44 放不下 Wood / Water,
+    /// 会从词中间折行;70 连系统字号调大后的表头 Element 也放得下。
+    static var labelColumnWidth: CGFloat { AppLanguage.current.isChinese ? 44 : 70 }
 
     var body: some View {
         let model = Model.make(pillars: pillars)
@@ -79,7 +81,9 @@ struct ElementBalanceSection: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text(L10n.Compatibility.balanceElement)
-                .frame(width: labelColumnWidth, alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: Self.labelColumnWidth, alignment: .leading)
             Text(L10n.Compatibility.selfDisplay)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(nameB)
@@ -101,7 +105,8 @@ struct ElementBalanceSection: View {
             Text(isZh ? row.element.label : row.element.englishLabel)
                 .font(BaziFont.ganzhi(size: 15))
                 .foregroundStyle(row.element.color)
-                .frame(width: labelColumnWidth, alignment: .leading)
+                .lineLimit(1)
+                .frame(width: Self.labelColumnWidth, alignment: .leading)
 
             // 两列等分、各列左对齐——与表头同一列框架(表头「你 | 对方」各占一半,
             // SyncedFortuneTable 同款「表头与数据行共用同一列框架保证纵向对齐」)。

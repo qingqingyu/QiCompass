@@ -224,10 +224,12 @@ struct DualPillarsTable: View {
                     .frame(width: 18, height: 18)
             }
             if let nayin {
-                Text(nayin)
+                Text(BaziTerms.display(nayin))
                     .font(.system(size: 9))
                     .foregroundStyle(BaziTheme.inkMuted)
                     .lineLimit(1)
+                    // 英文长名(Heavenly River Water)略宽于一柱
+                    .minimumScaleFactor(0.7)
             }
         }
         .accessibilityElement(children: .combine)

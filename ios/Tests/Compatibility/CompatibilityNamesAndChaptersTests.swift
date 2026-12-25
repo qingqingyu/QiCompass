@@ -151,4 +151,63 @@ final class CompatibilityNamesAndChaptersTests: XCTestCase {
         XCTAssertNil(CompatibilityChapterText.parse("整段散文，没有任何章节标题行。"))
         XCTAssertNil(CompatibilityChapterText.parse(""))
     }
+
+    // MARK: - 章数(免费两章 + 付费四章在页面上连着编号)
+
+    func test_章数_按正文解析_老散文取产品契约值() {
+        typealias Section = CompatibilityInterpretationSection
+        let free = "第一章 甲\n正文。\n\n第二章 乙\n正文。"
+        let paid = "Chapter 1 A\nBody.\n\nChapter 2 B\nBody.\n\nChapter 3 C\nBody."
+        XCTAssertEqual(Section.freeChapterCount(of: free), 2)
+        XCTAssertEqual(Section.paidChapterCount(of: paid), 3)
+        XCTAssertEqual(Section.freeChapterCount(of: "没有标题行的老散文。"), 2)
+        XCTAssertEqual(Section.paidChapterCount(of: "没有标题行的老散文。"), 4)
+    }
+
+    // MARK: - 段首句提成小标题(2026-12-25)
+
+    private func lead(_ paragraph: String) -> String? {
+        CompatibilityChapterText.splitLeadSentence(paragraph)?.lead
+    }
+
+    func test_段首句_按第一句拆_一字不改() throws {
+        let zh = try XCTUnwrap(CompatibilityChapterText.splitLeadSentence(
+            "说话多半是你先开口。小林常常先停一下。这一停让你慢下来。"))
+        XCTAssertEqual(zh.lead, "说话多半是你先开口。")
+        XCTAssertEqual(zh.rest, "小林常常先停一下。这一停让你慢下来。")
+        let en = try XCTUnwrap(CompatibilityChapterText.splitLeadSentence(
+            "You usually speak first. He answers after a pause! It slows you down."))
+        XCTAssertEqual(en.lead, "You usually speak first.")
+        XCTAssertEqual(en.rest, "He answers after a pause! It slows you down.")
+    }
+
+    /// 引号括号里的句号、小数点、编号、缩写、名字首字母都不是句末。
+    func test_段首句_不把一句话切成两半() {
+        for (paragraph, expected) in [
+            ("你常说「算了。」然后先走开。小林会追上来。", "你常说「算了。」然后先走开。"),
+            ("小林问：“真的吗？”然后笑了。你也笑。", "小林问：“真的吗？”然后笑了。"),
+            ("You said \"Wait.\" and he did. It passed.", "You said \"Wait.\" and he did."),
+            ("Dr. Wang speaks first. You listen.", "Dr. Wang speaks first."),
+            ("You ask J. Smith first. He waits.", "You ask J. Smith first."),
+            ("He gives 2.5 days to a decision. You give one.", "He gives 2.5 days to a decision."),
+            ("1. You speak first. He waits.", "1. You speak first."),
+            ("He is as quiet as I. You are not.", "He is as quiet as I."),
+        ] {
+            XCTAssertEqual(lead(paragraph), expected, paragraph)
+        }
+    }
+
+    func test_段首句_加粗标记成对才拆() {
+        XCTAssertEqual(lead("**说话多半是你先开口。**小林常常先停一下。"), "**说话多半是你先开口。**")
+        XCTAssertNil(lead("**说话多半是你先开口。小林常常先停一下。**之后再说。"), "拆开后两半都会露出标记")
+    }
+
+    func test_段首句_只有一句或太长_整段照正文排() {
+        XCTAssertNil(lead("全段只有这一句。"))
+        XCTAssertNil(lead("Only one sentence here."))
+        XCTAssertNil(lead("没有句号的一段"))
+        // 上限按显示宽度 140:70 个汉字(含句号)刚好拆,多一个字就不拆
+        XCTAssertNotNil(lead(String(repeating: "长", count: 69) + "。后面还有一句。"))
+        XCTAssertNil(lead(String(repeating: "长", count: 70) + "。后面还有一句。"))
+    }
 }

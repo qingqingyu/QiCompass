@@ -286,6 +286,16 @@ final class CompatibilityViewModel {
     /// .okFree 免费内容)与「在飞付费链」(已按付费身份生成,让位不重复)。
     private var interpretInFlight: (compatHash: String, token: UUID, isPaid: Bool)?
 
+    /// 免费前两章在页面上的状态(2026-12-25)。免费解读(前两章)与付费解读(后四章)是
+    /// 两次独立生成,`InterpretState` 只装得下当前那一份:此前付费正文一落地,前两章
+    /// 就从页面上消失,编号又从壹开始。这里另存一份,付费后(生成中 / 已落地 / 失败)
+    /// 前两章都留在原处。主状态本身是 `.okFree` 时视图不读它。
+    ///
+    /// 复用 `InterpretState`:`.idle` 没有也没在取 / `.fetching` 在取 / `.okFree` 有正文 /
+    /// 其余为取数失败(与主状态同一套失败展示)。只存**当前语言**的正文,跨语言原文不进。
+    private(set) var freeChapters: InterpretState = .idle
+    private var freeChaptersTask: Task<Void, Never>?
+
     /// L3/F1(2026-10-01 拍板,修订 D10.5):跨语言命中 → 打开即自动翻译。
     /// 翻译中提示条隐藏,只在失败时出现(重试入口);nil = 不显示。
     private(set) var translationFailed = false
@@ -1915,6 +1925,8 @@ final class CompatibilityViewModel {
     /// `(.failed interpretState)` 让 UI 显错(决策 S02 红线:不静默降级)。
     func openDetail(_ summary: PairSummary) {
         AppLogger.app.info("compatVM.openDetail.start hash=\(summary.compatibilityHash, privacy: .public) entry_id=\(summary.entry.id, privacy: .public)")
+        // 先于下面三条提前返回的失败路径:不清,上一对的前两章会留在这一对的页面上
+        resetFreeChapters()
 
         let compatSnapshot: CompatibilitySnapshot?
         do {
@@ -2022,11 +2034,21 @@ final class CompatibilityViewModel {
                             : .okFree(text: cached.text, cached: true)
                         if !Task.isCancelled {
                             self.state = .detail(currentSummary, response, newState)
+                            if let freeText = cached.freeText {
+                                self.keepFreeChapters(freeText)
+                            } else if hasEntitlement {
+                                self.loadFreeChaptersIfNeeded()
+                            }
                             AppLogger.app.info(
                                 "op=compatibility.openDetail.prefetch_hit hash=\(summaryHash, privacy: .public) module=\(cached.module, privacy: .public) — 瞬显,不起链"
                             )
                         }
                     } else {
+                        // 免费行 × 已付费:正文仍是前两章,留在页面上;付费层照走自动起链
+                        if hasEntitlement, let freeText = cached.freeText, !Task.isCancelled,
+                           self.currentDetailIfMatches(summary) != nil {
+                            self.keepFreeChapters(freeText)
+                        }
                         AppLogger.app.info(
                             "op=compatibility.openDetail.prefetch_layer_mismatch hash=\(summaryHash, privacy: .public) module=\(cached.module, privacy: .public) entitled=\(hasEntitlement) — 不固化,落到自动起链"
                         )
@@ -2090,6 +2112,7 @@ final class CompatibilityViewModel {
                             AppLogger.app.info(
                                 "op=compatibility.openDetail cross_language hash=\(summaryHash, privacy: .public) source=\(cross.language, privacy: .public) module=\(cross.module, privacy: .public)"
                             )
+                            if hasEntitlement { self.loadFreeChaptersIfNeeded() }
                             // L3/F1(修订 D10.5):打开即自动翻译(会话去重,失败后
                             // 走提示条手动重试);翻译中提示条隐藏
                             self.autoTranslateCrossLanguageIfIdle(compatibilityHash: summaryHash)
@@ -2415,6 +2438,11 @@ final class CompatibilityViewModel {
         let birthB: BaziCalculateRequest
         let nameA: String
         let nameB: String
+
+        /// 双方时辰都已知(S07:任一方无时辰不发解读请求,免费亦拦)
+        var hoursKnown: Bool {
+            baziA.hourUnknownGate == .hourKnown && baziB.hourUnknownGate == .hourKnown
+        }
     }
 
     /// 组装双盘出生信息 + 两人称呼(D4 B1:prompt context 由服务端组装)。
@@ -2538,6 +2566,13 @@ final class CompatibilityViewModel {
         translationFailed = false
         translationBirthInfoUnavailable = false
         state = .detail(summary, response, .fetching)
+        // 生成付费正文期间前两章留在页面上(手上没有就同时去取);重新生成的是
+        // 免费正文本身时,旧的作废
+        if hasEntitlement {
+            loadFreeChaptersIfNeeded()
+        } else {
+            resetFreeChapters()
+        }
 
         interpretTask = Task { [weak self] in
             guard let self else { return }
@@ -2558,7 +2593,7 @@ final class CompatibilityViewModel {
                 // S07 阶段 2 拦截(免费亦拦):任一方无时辰(payload 判据)→ 不发
                 // interpret 请求。正常路径拦截对进不了 detail(computePair 已拦),
                 // 此处防御购买回调/状态机错乱;文案与对级拦截卡同源。
-                if inputs.baziA.hourUnknownGate != .hourKnown || inputs.baziB.hourUnknownGate != .hourKnown {
+                if !inputs.hoursKnown {
                     AppLogger.app.warning(
                         "op=compatibility.generateInterpretation.skip reason=hour_unknown a_gate=\(String(describing: inputs.baziA.hourUnknownGate), privacy: .public) b_gate=\(String(describing: inputs.baziB.hourUnknownGate), privacy: .public) compatibilityHash=\(compatHash, privacy: .public)"
                     )
@@ -2621,6 +2656,12 @@ final class CompatibilityViewModel {
                     ? .okPaid(text: resp.interpretation, cached: resp.cached)
                     : .okFree(text: resp.interpretation, cached: resp.cached)
                 self.state = .detail(current, currentResponse, newState)
+                if hasEntitlement {
+                    // 起跑时已取过;这里兜「生成中换走又换回来」和「当时没取成」
+                    self.loadFreeChaptersIfNeeded()
+                } else {
+                    self.keepFreeChapters(resp.interpretation)
+                }
 
                 // 解读成功 → 同步刷新 summaries 中该对的 isInterpreted
                 // (返回 list 时卡片立刻显示「已解读」标记)
@@ -2839,6 +2880,94 @@ final class CompatibilityViewModel {
         autoTranslationOutcomes[attemptKey] = .failed
     }
 
+    // MARK: - 免费前两章(付费后仍留在页面上)
+
+    /// 已付费的当前对:页面上还没有免费前两章就去取;已有或在取则不动。
+    /// 视图上前两章那一段自己的「重试」也走这里。只在已付费时调用。
+    /// 不过引擎规则门:prompt 由服务端从出生信息重算,客户端的旧标签进不去。
+    func loadFreeChaptersIfNeeded() {
+        switch freeChapters {
+        case .okFree, .fetching: return
+        default: break
+        }
+        guard case .detail(let summary, _, _) = state else {
+            AppLogger.app.error(
+                "op=compatibility.loadFreeChapters invalid_state state=\(String(describing: self.state), privacy: .public)"
+            )
+            return
+        }
+        let compatHash = summary.compatibilityHash
+        guard let chartASnapshot = archivedCharts[safe: selectedChartAIndex]?.snapshot,
+              let bSnapshot = try? chartStore.get(contentHash: summary.personBHash) else {
+            AppLogger.app.error(
+                "op=compatibility.loadFreeChapters.snapshot_missing hash=\(compatHash, privacy: .public)"
+            )
+            freeChapters = .failed(message: String(localized: "命盘快照缺失，请重新合盘"))
+            return
+        }
+        AppLogger.app.info("op=compatibility.loadFreeChapters.start hash=\(compatHash, privacy: .public)")
+        freeChapters = .fetching
+        freeChaptersTask = Task { [weak self] in
+            guard let self else { return }
+            let outcome: InterpretState
+            do {
+                let inputs = try self.buildCompatPromptInputs(
+                    chartASnapshot: chartASnapshot, bSnapshot: bSnapshot, summary: summary)
+                if inputs.hoursKnown {
+                    let text = try await self.orchestrator.freeChaptersForPaidReader(
+                        compatibilityHash: compatHash,
+                        birthA: inputs.birthA,
+                        birthB: inputs.birthB,
+                        context: self.context,
+                        nameA: inputs.nameA,
+                        nameB: inputs.nameB
+                    )
+                    outcome = .okFree(text: text, cached: false)
+                } else {
+                    outcome = .failed(message: L10n.PaywallGate.compatibilityReason)
+                }
+            } catch {
+                // 取消 = 换对 / 退出 / 正文已从别处拿到,由取消方置态
+                if Task.isCancelled { return }
+                AppLogger.app.error(
+                    "op=compatibility.loadFreeChapters.failed hash=\(compatHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+                )
+                outcome = Self.freeChaptersFailure(for: error)
+            }
+            guard !Task.isCancelled, self.currentDetailIfMatches(summary) != nil else { return }
+            self.freeChapters = outcome
+        }
+    }
+
+    /// 免费正文(当前语言)已知 → 留住,在取的作废。
+    private func keepFreeChapters(_ text: String) {
+        freeChaptersTask?.cancel()
+        freeChapters = .okFree(text: text, cached: true)
+    }
+
+    private func resetFreeChapters() {
+        freeChaptersTask?.cancel()
+        freeChapters = .idle
+    }
+
+    /// 取前两章失败的展示态:分诊口径与主链一致(重试必再失败的不给重试按钮)。
+    /// 不登记 65 分钟自动重试——那是整份解读没出来时用的,这里后四章照常可读。
+    private static func freeChaptersFailure(for error: Error) -> InterpretState {
+        if let compatError = error as? CompatibilityError {
+            return .failed(message: compatError.errorDescription ?? L10n.Common.unknownError)
+        }
+        switch UserFacingError.from(error, stage: .interpret) {
+        case .birthInfoUnavailable:
+            return .birthInfoUnavailable
+        case .requestRejected:
+            return .rejected
+        case .dailyLimitReached(let nextReset, let serverPool):
+            return .dailyLimitReached(nextReset: nextReset, serverPool: serverPool)
+        case let other:
+            return .failed(message: other.errorDescription ?? L10n.Common.unknownError)
+        }
+    }
+
     /// 解读/翻译 Task 回写守卫(2026-10-07 review 升级,原 canWriteInterpretState):
     /// 当前态仍是该对的 detail 才允许回写,并返回**当前** state 的
     /// summary/response——链起跑时捕获的旧 response 不得回写 UI:await 期间
@@ -2903,6 +3032,9 @@ final class CompatibilityViewModel {
         translationBirthInfoUnavailable = false
         cacheReadTask?.cancel()
         cancelInterpretChain()
+        // 层级看译的是哪一份(付费键 = 后四章,免费键 = 前两章),不看落地那一刻的付费
+        // 身份:译文在飞时刚好买了,前两章标成付费正文就会接着编成第三、四章
+        let isPaidText = offer.module == "compatibility_paid"
         translateTask = Task { [weak self] in
             guard let self else { return }
             defer { self.isTranslating = false }
@@ -2942,18 +3074,16 @@ final class CompatibilityViewModel {
                     )
                     return
                 }
-                let hasEntitlement = self.entitlementStore.getActive(
-                    contentHash: compatHash,
-                    module: EntitlementModule.compatibility,
-                    userLocalId: UserIdentity.userLocalId,
-                    // D1:userId 轨对齐购买路径(跨设备/重装已购找回)
-                    userId: UserIdentity.entitlementUserId
-                ) != nil
-                let newState: InterpretState = hasEntitlement
+                let newState: InterpretState = isPaidText
                     ? .okPaid(text: resp.interpretation, cached: resp.cached)
                     : .okFree(text: resp.interpretation, cached: resp.cached)
                 self.translationOffer = nil
                 self.state = .detail(current, currentResponse, newState)
+                if isPaidText {
+                    self.loadFreeChaptersIfNeeded()
+                } else {
+                    self.keepFreeChapters(resp.interpretation)
+                }
                 self.markSummaryInterpreted(id: current.id)
                 // 译完收口:结局键清除——未来同键新提议(如再次版本 bump)可重新
                 // 自动翻译
@@ -3022,15 +3152,7 @@ final class CompatibilityViewModel {
                 if error is ChartSnapshotStore.BirthRequestError
                     || APIError.isBirthHashMismatch(error) {
                     guard let (current, currentResponse) = self.currentDetailIfMatches(summary) else { return }
-                    let hasEntitlement = self.entitlementStore.getActive(
-                        contentHash: compatHash,
-                        module: EntitlementModule.compatibility,
-                        userLocalId: UserIdentity.userLocalId,
-                        // D1:userId 轨对齐购买路径——只查 userLocalId 会把
-                        // 换设备/重装登录用户的已购合盘误判未购
-                        userId: UserIdentity.entitlementUserId
-                    ) != nil
-                    let restored: InterpretState = hasEntitlement
+                    let restored: InterpretState = isPaidText
                         ? .okPaid(text: offer.text, cached: true)
                         : .okFree(text: offer.text, cached: true)
                     AppLogger.app.warning(
@@ -3045,14 +3167,7 @@ final class CompatibilityViewModel {
                 // 同上:失败回写也须仍在本对 detail(换对后旧对失败态不得覆写),
                 // 且用当前 state 的 response(引擎重算落定后不得覆写回旧标签)
                 guard let (current, currentResponse) = self.currentDetailIfMatches(summary) else { return }
-                let hasEntitlement = self.entitlementStore.getActive(
-                    contentHash: compatHash,
-                    module: EntitlementModule.compatibility,
-                    userLocalId: UserIdentity.userLocalId,
-                    // D1:userId 轨对齐购买路径(跨设备/重装已购找回)
-                    userId: UserIdentity.entitlementUserId
-                ) != nil
-                let restored: InterpretState = hasEntitlement
+                let restored: InterpretState = isPaidText
                     ? .okPaid(text: offer.text, cached: true)
                     : .okFree(text: offer.text, cached: true)
                 // L3/F1:可重试失败 → 提示条转「翻译失败 · 重试」(原文照常展示);
@@ -3141,6 +3256,7 @@ final class CompatibilityViewModel {
         translateTask?.cancel()
         engineRefreshTask?.cancel()
         interpretGateTask?.cancel()
+        resetFreeChapters()
         isTranslating = false
         translationOffer = nil
         translationFailed = false

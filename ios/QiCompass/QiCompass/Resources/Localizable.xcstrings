@@ -12253,7 +12253,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日主 %1$@ · %2$@"
+            "value" : "共 %1$lld 章 · 前 %2$lld 章免費"
           }
         }
       }
@@ -12287,7 +12287,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@'s year"
+            "value" : "%@'s cycle"
           }
         },
         "zh-Hans" : {
@@ -12379,7 +12379,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your year"
+            "value" : "Your cycle"
           }
         },
         "zh-Hans" : {

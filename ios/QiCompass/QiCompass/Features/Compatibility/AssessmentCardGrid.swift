@@ -70,9 +70,17 @@ struct AssessmentCardGrid: View {
                             .font(BaziFont.caption(size: 10))
                             .tracking(2)
                             .foregroundStyle(BaziTheme.inkMutedSecondary)
-                        Text(card.value)
-                            .font(BaziFont.display(size: 14))
-                            .foregroundStyle(BaziTheme.ink)
+                        // 英文地支卡一对关系一行、平均六对:对与对之间留空,折行时才看得出谁接谁
+                        VStack(alignment: .leading, spacing: 7) {
+                            ForEach(
+                                Array(card.value.components(separatedBy: "\n").enumerated()),
+                                id: \.offset
+                            ) { _, line in
+                                Text(line)
+                                    .font(BaziFont.display(size: 14))
+                                    .foregroundStyle(BaziTheme.ink)
+                            }
+                        }
                         if !card.explanation.isEmpty {
                             // S3 人话化(2026-09-30):第三行承担"人话层"(两人视角
                             // + 一句结果),字号 10→12 且不截断——lineLimit(2) 会把
@@ -124,7 +132,9 @@ struct AssessmentCardGrid: View {
         } else {
             format = String(localized: "两人地支见刑害(%1$@):摩擦多在习惯与小事上，早点说开。")
         }
-        return String(format: format, pairs.joined(separator: "、"))
+        return String(
+            format: format,
+            pairs.joined(separator: AppLanguage.current.isChinese ? "、" : ", "))
     }
 
     /// 评估值 → 简短解释(后端枚举取值集,见 backend/app/models/compatibility.py 的 QualitativeAssessment 字段 Literal)。

@@ -778,7 +778,8 @@ enum L10n {
     // MARK: - 合盘模块(DualPillarsTable / SyncedFortuneTable;i18n 补录 2026-08-29)
 
     /// 合盘结果态(DualPillarsTable 双盘对比 + SyncedFortuneTable 流年同步)。
-    /// 注:行内显示值(personA/personB/sync)来自后端中文真值,iOS 不本地化。
+    /// 注:行内显示值(personA/personB/sync)来自后端中文真值,由
+    /// `SyncedFortuneTable.rowText` 按语言换写,不走本表。
     enum Compatibility {
         // -- 双盘对比 --
 
@@ -852,13 +853,14 @@ enum L10n {
         /// 列头「{名字}的流年」(2026-09-27 A/B 代号 → 名字;%@ = 对方称呼,
         /// 用于 B 列;A 列恒「你」,用下方 `syncedYourYear` 固定文案——
         /// 组合式套「你/you」会产出「你 的流年」空格伪影 /「you's year」语法错误)。
-        /// zh: "%@的流年";en: "%@'s year"
+        /// 英文写 cycle:流年名移到年份下面,这一列只剩大运。
+        /// zh: "%@的流年";en: "%@'s cycle"
         static func syncedPersonYear(_ name: String) -> String {
             String(format: String(localized: "hepan.synced.personYear"), name)
         }
 
         /// A 列(命主本人)列头固定文案(称呼恒「你/you」,无需格式化)。
-        /// zh: "你的流年";en: "Your year"
+        /// zh: "你的流年";en: "Your cycle"
         static let syncedYourYear = String(localized: "hepan.synced.yourYear")
 
         /// A 盘(命主本人)在合盘全文中的称呼(2026-09-27:用户拍板 A 恒用「你」,

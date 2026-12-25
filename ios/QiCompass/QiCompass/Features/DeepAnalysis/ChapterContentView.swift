@@ -19,7 +19,8 @@ import SwiftUI
 // - 「据」:全部收在章末折叠
 // 无卡片底 / 无渐变 / 朱红不进。纯展示,数据源单一(ChapterContent)。
 
-/// 命书阅读页字阶与行距(ChapterContentView 与 ChapterReadingView 共用)。
+/// 命书阅读页字阶与行距(ChapterContentView 与 ChapterReadingView 共用;合盘解读段
+/// CompatibilityInterpretationSection 用同一套)。
 ///
 /// 中英分档的原因:打包宋体自带行高 1.437 倍,系统西文约 1.19 倍——同一个
 /// lineSpacing 在两种字体上出来的行高不同;宋体又只有 Regular 一档,同字号看着
@@ -63,9 +64,10 @@ extension Text {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 正文(全页只有这一种正文行距)。
-    func chapterBodyStyle() -> some View {
-        bodySerifText(size: ChapterType.bodySize)
+    /// 正文(全页只有这一种正文行距)。合盘解读的正文传浅一档的墨色。
+    func chapterBodyStyle(_ ink: Color = BaziTheme.ink) -> some View {
+        font(BaziFont.body(size: ChapterType.bodySize))
+            .foregroundStyle(ink)
             .lineSpacing(ChapterType.bodyLineSpacing)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

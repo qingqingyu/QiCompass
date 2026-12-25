@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// 去卡片化(卡片让位 hairline,同屏 DualPillarsTable/AssessmentCardGrid 同族):
 /// kicker 小标 + hairline 行分隔 + 底部 hairline 收边,无容器底色、无圆角描边框,
-/// 列头规格与 DualPillarsTable 柱位行一致。取数/数据绑定不变(SyncedFortuneDTO 原样)。
+/// 列头规格与 DualPillarsTable 柱位行一致。DTO 是后端中文真值,显示前经 `rowText` 按语言换写。
 ///
 /// 颜色 + 符号双编码(token 化,不自造颜色;符号不只靠颜色,BP #5 2026-10-01):
 /// - 同步走强 → ● jade 文字(吉兆墨青)
@@ -14,12 +14,12 @@ import SwiftUI
 struct SyncedFortuneTable: View {
     let synced: [SyncedFortuneDTO]
     /// 对方称呼(2026-09-27 A/B 代号 → 名字;B 列头「{name}的流年」)。
-    /// A 列头恒「你的流年/Your year」固定文案(命主本人称呼无需注入)。
+    /// A 列头恒「你的流年/Your cycle」固定文案(命主本人称呼无需注入)。
     let nameB: String
 
-    /// 年份列固定宽(4 位数字对齐),A/B 均分余宽,同步列尾对齐;
+    /// 年份列固定宽(与五行分布区首列同宽),A/B 均分余宽,同步列尾对齐;
     /// 表头与数据行共用同一列框架保证纵向对齐。
-    private let yearColumnWidth: CGFloat = 44
+    private var yearColumnWidth: CGFloat { ElementBalanceSection.labelColumnWidth }
     private let syncColumnWidth: CGFloat = 78
 
     var body: some View {
@@ -78,19 +78,29 @@ struct SyncedFortuneTable: View {
     /// 不只靠颜色——BP #5,2026-10-01;色觉无碍与 VoiceOver 都可读)。
     private func row(_ sf: SyncedFortuneDTO) -> some View {
         let mark = SyncMark.syncMark(for: sf.sync)
+        let text = Self.rowText(sf)
 
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(String(sf.year))
-                .font(BaziFont.numeric(size: 13, weight: .medium))
-                .foregroundStyle(BaziTheme.ink)
-                .frame(width: yearColumnWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(sf.year))
+                    .font(BaziFont.numeric(size: 13, weight: .medium))
+                    .foregroundStyle(BaziTheme.ink)
+                if let yearSign = text.yearSign {
+                    Text(yearSign)
+                        .font(BaziFont.caption(size: 10))
+                        .foregroundStyle(BaziTheme.inkMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .frame(width: yearColumnWidth, alignment: .leading)
 
-            Text(sf.personA)
+            Text(text.personA)
                 .font(.caption)
                 .foregroundStyle(BaziTheme.ink.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text(sf.personB)
+            Text(text.personB)
                 .font(.caption)
                 .foregroundStyle(BaziTheme.ink.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,13 +111,72 @@ struct SyncedFortuneTable: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(mark.color)
                 }
-                Text(sf.sync)
+                Text(text.sync)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(mark?.color ?? BaziTheme.inkMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             .frame(width: syncColumnWidth, alignment: .trailing)
         }
         .padding(.vertical, 10)
+    }
+
+    // MARK: 行内文字(中文真值 → 当前语言)
+
+    struct RowText: Equatable {
+        /// 流年名("Fire Goat"),写在年份下面。只有英文有:中文「丙子运 丁未年」在两人
+        /// 各自的格子里各写一遍,英文词长写不下,而两人的流年本来就是同一个。
+        let yearSign: String?
+        let personA: String
+        let personB: String
+        let sync: String
+    }
+
+    /// `language` 参数供测试断言;认不出的写法照原文显示并记日志,不猜。
+    static func rowText(
+        _ sf: SyncedFortuneDTO, language: AppLanguage = AppLanguage.current
+    ) -> RowText {
+        let sync = BaziTerms.display(sf.sync, language: language)
+        switch language {
+        case .zh:
+            return RowText(yearSign: nil, personA: sf.personA, personB: sf.personB, sync: sync)
+        case .zhHant:
+            let hant = { (raw: String) in
+                raw.replacingOccurrences(of: "运", with: "運")
+                    .replacingOccurrences(of: "无", with: "無")
+            }
+            return RowText(
+                yearSign: nil, personA: hant(sf.personA), personB: hant(sf.personB), sync: sync)
+        case .en:
+            guard let a = englishSigns(sf.personA), let b = englishSigns(sf.personB) else {
+                AppLogger.app.warning(
+                    "op=compat.synced.unparsed a=\(sf.personA, privacy: .public) b=\(sf.personB, privacy: .public) -> raw"
+                )
+                return RowText(yearSign: nil, personA: sf.personA, personB: sf.personB, sync: sync)
+            }
+            return RowText(yearSign: a.year, personA: a.cycle, personB: b.cycle, sync: sync)
+        }
+    }
+
+    /// 「丙子运 丁未年」→ ("Fire Rat", "Fire Goat");大运未起(「无运 丁未年」)→ "Not started"。
+    private static func englishSigns(_ raw: String) -> (cycle: String, year: String)? {
+        let parts = raw.split(separator: " ")
+        guard parts.count == 2, parts[0].last == "运", parts[1].last == "年",
+              let year = sign(parts[1].dropLast()) else { return nil }
+        if parts[0] == "无运" { return ("Not started", year) }
+        guard let cycle = sign(parts[0].dropLast()) else { return nil }
+        return (cycle, year)
+    }
+
+    /// 干支 → 天干五行 + 生肖(「丙子」→ "Fire Rat")。
+    private static func sign(_ ganzhi: Substring) -> String? {
+        let chars = ganzhi.map(String.init)
+        guard chars.count == 2, let zodiac = ZodiacHelper.zodiacName(forZhi: chars[1]) else {
+            return nil
+        }
+        return ZodiacHelper.yearSignLabel(
+            yearGanElement: ElementColors.ofGan(chars[0]), zodiac: zodiac)
     }
 
     // MARK: 同步四态符号(iOS 侧映射,后端枚举不动)

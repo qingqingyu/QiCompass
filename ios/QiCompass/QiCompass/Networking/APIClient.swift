@@ -990,11 +990,12 @@ final class MockAPIClient: APIClient {
         )
 
         let currentYear = Calendar.current.component(.year, from: .now)
+        let yearPillars = ["丙午", "丁未", "戊申"]  // mock 固定值,格式同后端「甲子运 丙午年」
         let synced: [SyncedFortuneDTO] = (0..<3).map { offset in
             SyncedFortuneDTO(
                 year: currentYear + offset,
-                personA: "甲子运 \(currentYear + offset)年",
-                personB: "丙午运 \(currentYear + offset)年",
+                personA: "甲子运 \(yearPillars[offset])年",
+                personB: "丙午运 \(yearPillars[offset])年",
                 sync: offset == 0 ? "同步走强" : (offset == 1 ? "运势分化" : "难以定性")
             )
         }

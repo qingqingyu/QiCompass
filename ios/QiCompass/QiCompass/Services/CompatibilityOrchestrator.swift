@@ -150,6 +150,9 @@ final class CompatibilityOrchestrator {
     /// - Parameter quotaExempt: STALE_SOURCE 降级重生成豁免——语言切换引起,非用户
     ///   过错(与深度解析同口径);豁免路径无消费故同样跳过 refund(退未消费的额度
     ///   = 白送配额)。
+    /// - Parameter forPaidReader: 只由 `freeChaptersForPaidReader` 传 true——给已付费的
+    ///   读者补免费前两章:不覆写 `CompatibilitySnapshot.interpretation`(那里存的是
+    ///   付费正文),也不计 `free_chapters_generated` 漏斗事件。
     func runInterpretation(
         compatibilityHash: String,
         birthA: BaziCalculateRequest,
@@ -158,7 +161,8 @@ final class CompatibilityOrchestrator {
         nameA: String,
         nameB: String,
         module: String,
-        quotaExempt: Bool = false
+        quotaExempt: Bool = false,
+        forPaidReader: Bool = false
     ) async throws -> InterpretResponse {
         // 规则 2:函数入口日志
         AppLogger.app.info("compat.runInterpretation.start compatibilityHash=\(compatibilityHash, privacy: .public) context=\(context, privacy: .public) module=\(module, privacy: .public)")
@@ -192,13 +196,15 @@ final class CompatibilityOrchestrator {
                 model: model,
                 language: cached.language ?? AppLanguage.currentWire  // i18n:老缓存行 nil 视为当前 locale(对齐 Q13)
             )
-            try syncCompatibilityInterpretation(
-                cached.interpretation,
-                compatibilityHash: compatibilityHash,
-                source: "cache_hit",
-                provider: provider,
-                model: model
-            )
+            if !forPaidReader {
+                try syncCompatibilityInterpretation(
+                    cached.interpretation,
+                    compatibilityHash: compatibilityHash,
+                    source: "cache_hit",
+                    provider: provider,
+                    model: model
+                )
+            }
             AppLogger.app.info(
                 "compat.interpret.cache_hit compatibility_hash=\(compatibilityHash, privacy: .public)"
             )
@@ -242,8 +248,9 @@ final class CompatibilityOrchestrator {
             ) {
                 try await self.apiClient.interpret(request: req)
             }
-            // TASK-06:免费章生成成功(compat 免费链 = compatibility_free)
-            if module == "compatibility_free" {
+            // TASK-06:免费章生成成功(compat 免费链 = compatibility_free;给付费读者
+            // 补前两章不算——那不是漏斗里「看到免费章」的人)
+            if module == "compatibility_free", !forPaidReader {
                 Analytics.freeChaptersGenerated(module: .compat)
             }
 
@@ -297,13 +304,15 @@ final class CompatibilityOrchestrator {
 
             // 6. 同步更新 CompatibilitySnapshot.interpretation(长期命书)。
             // 失败必须传导到 UI,避免本地状态与成功提示不一致。
-            try syncCompatibilityInterpretation(
-                resp.interpretation,
-                compatibilityHash: compatibilityHash,
-                source: "network",
-                provider: resp.provider,
-                model: resp.model
-            )
+            if !forPaidReader {
+                try syncCompatibilityInterpretation(
+                    resp.interpretation,
+                    compatibilityHash: compatibilityHash,
+                    source: "network",
+                    provider: resp.provider,
+                    model: resp.model
+                )
+            }
 
             return resp
         } catch let error as CompatibilityError {
@@ -335,11 +344,14 @@ final class CompatibilityOrchestrator {
     /// CompatibilitySnapshot 后返回,并带上命中的 module 供 VM 按 entitlement 定层级。
     /// 用于阶段 1 完成后立即显示已缓存解读。
     ///
+    /// `freeText` = 同一趟读到的免费行正文(没有 → nil):付费读者的页面除了后四章还要
+    /// 前两章,两行本来就一起读,顺手带回,免得再为它多跑一趟 `/api/health`。
+    ///
     /// 同步失败必须上抛给 VM 转成解读错误态,避免 UI 显示“缓存成功”但长期命书
     /// 没有实际落地。缓存读取本身(`interpretStore.getLatest`)失败也上抛。
     func cachedInterpretationIfFresh(
         compatibilityHash: String
-    ) async throws -> (module: String, text: String, promptVersion: Int)? {
+    ) async throws -> (module: String, text: String, promptVersion: Int, freeText: String?)? {
         // readAll 单次批量(identity 只 resolve 一次);模块顺序即偏好序(paid 先)
         let hits = try await interpretationReader.readAll(
             contentHash: compatibilityHash,
@@ -359,7 +371,63 @@ final class CompatibilityOrchestrator {
             provider: cached.provider ?? "",
             model: cached.model ?? ""
         )
-        return (module, cached.interpretation, cached.promptVersion)
+        return (
+            module, cached.interpretation, cached.promptVersion,
+            hits["compatibility_free"]?.interpretation
+        )
+    }
+
+    /// 付费读者页面上的免费前两章(2026-12-25)。免费解读(前两章)与付费解读(后四章)
+    /// 是两次独立生成、两行缓存,付费正文落地后前两章要靠这里取。
+    ///
+    /// 顺序:其它语言已有原文 → 翻过来(D10:切语言翻原文,不另写一份);否则正常生成
+    /// (服务端多半有缓存)。两条路自己都先查当前语言的 24h 本地行,这里不重复查——
+    /// 每查一次都是一趟 `/api/health`。不扣每日次数;其余两点见 `forPaidReader`。
+    func freeChaptersForPaidReader(
+        compatibilityHash: String,
+        birthA: BaziCalculateRequest,
+        birthB: BaziCalculateRequest,
+        context: String,
+        nameA: String,
+        nameB: String
+    ) async throws -> String {
+        if let source = try await interpretationReader.readCrossLanguageByModulePriority(
+            contentHash: compatibilityHash,
+            modules: ["compatibility_free"],
+            maxAge: 24 * 3600
+        ) {
+            do {
+                return try await translateInterpretation(
+                    compatibilityHash: compatibilityHash,
+                    birthA: birthA,
+                    birthB: birthB,
+                    context: context,
+                    nameA: nameA,
+                    nameB: nameB,
+                    module: "compatibility_free",
+                    sourceLanguage: source.language,
+                    sourcePromptVersion: source.row.promptVersion,
+                    sourceInterpretation: source.row.interpretation,
+                    forPaidReader: true
+                ).interpretation
+            } catch let error where APIError.isStaleSource(error) {
+                // 原文版本过期:与主链(acceptTranslation)同口径,转正常生成
+                AppLogger.app.warning(
+                    "compat.freeForPaidReader.stale_source compatibility_hash=\(compatibilityHash, privacy: .public) source=\(source.language, privacy: .public) — 转正常生成"
+                )
+            }
+        }
+        return try await runInterpretation(
+            compatibilityHash: compatibilityHash,
+            birthA: birthA,
+            birthB: birthB,
+            context: context,
+            nameA: nameA,
+            nameB: nameB,
+            module: "compatibility_free",
+            quotaExempt: true,
+            forPaidReader: true
+        ).interpretation
     }
 
     // MARK: - 跨语言翻译(D10.4/D10.5,S7)
@@ -414,6 +482,7 @@ final class CompatibilityOrchestrator {
     /// 不另收费;本地 counter 是生成配额,翻译绕过,无 refund 语义)。
     /// 失败显式抛错:409 STALE_SOURCE(原文版本过期,走正常重新生成)/
     /// 503 保真校验失败(可重试),不回退原文、不静默改走生成。
+    /// `forPaidReader` 同 `runInterpretation`。
     func translateInterpretation(
         compatibilityHash: String,
         birthA: BaziCalculateRequest,
@@ -424,7 +493,8 @@ final class CompatibilityOrchestrator {
         module: String,
         sourceLanguage: String,
         sourcePromptVersion: Int,
-        sourceInterpretation: String
+        sourceInterpretation: String,
+        forPaidReader: Bool = false
     ) async throws -> InterpretResponse {
         // 先查后译(D10.1):目标语言已有缓存(他设备生成/先前翻译)直接返回
         if let cached = try await interpretationReader.read(
@@ -501,13 +571,15 @@ final class CompatibilityOrchestrator {
             interpretation: resp.interpretation,
             generatedAt: resp.generatedAt
         )
-        try syncCompatibilityInterpretation(
-            resp.interpretation,
-            compatibilityHash: compatibilityHash,
-            source: "translate",
-            provider: resp.provider,
-            model: resp.model
-        )
+        if !forPaidReader {
+            try syncCompatibilityInterpretation(
+                resp.interpretation,
+                compatibilityHash: compatibilityHash,
+                source: "translate",
+                provider: resp.provider,
+                model: resp.model
+            )
+        }
         AppLogger.app.info(
             "compat.translate.ok compatibility_hash=\(compatibilityHash, privacy: .public) module=\(module, privacy: .public) source=\(sourceLanguage, privacy: .public) target=\(resp.language, privacy: .public)"
         )

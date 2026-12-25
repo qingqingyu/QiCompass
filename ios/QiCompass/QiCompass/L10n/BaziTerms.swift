@@ -12,7 +12,7 @@ import Foundation
 /// 神煞 20 + 干支 22 供转写)。**生成区**(`// BEGIN GENERATED` … `// END GENERATED`)由
 /// `tools/gen_swift_contracts.py` 从后端表写回——改词在后端改,再跑该脚本写回,
 /// `tools/check_term_sync.py` / `tools/check.py` 的 swift-contracts 项校验无 diff;
-/// 手写区(旺衰 UI 词汇 / 柱位标签 / xijiMethods / romanization)仍人工维护。
+/// 手写区(旺衰 UI 词汇 / 柱位标签 / xijiMethods / syncLabels / romanization)仍人工维护。
 /// 神煞 en 译名按 handoff §5 提案,**待用户术语 QA 终审(U6 HITL),勿静默改词**。
 ///
 /// 显式注册哲学(对齐后端 TERM_TRANSLATIONS):zh 列显式写出(不做「缺失即原文」
@@ -271,6 +271,16 @@ enum BaziTerms {
         // END GENERATED
     ]
 
+    // MARK: - 流年同步四态(4;键 = 后端 engine/compatibility.py `_sync_label` 的返回值,
+    // 后端没有译名表,手写。en 与解读正文同一说法:easier year / harder year / no clear sign)
+
+    static let syncLabels: [Term] = [
+        .init(zh: "同步走强", zhHant: "同步走強", en: "Both easier"),
+        .init(zh: "同步承压", zhHant: "同步承壓", en: "Both harder"),
+        .init(zh: "运势分化", zhHant: "運勢分化", en: "Mixed"),
+        .init(zh: "难以定性", zhHant: "難以定性", en: "Unclear"),
+    ]
+
     // MARK: - 干支拉丁转写(带调拼音,首字母大写;§3:只在 chip 主标/首次出现加)
 
     static let romanization: [String: String] = [
@@ -289,7 +299,7 @@ enum BaziTerms {
         var merged: [String: Term] = [:]
         for table in [heavenlyStems, earthlyBranches, fiveElements, tenGods, misc,
                       shensha, nayin, twelveStages, strengthLabels,
-                      pillarPositions, xijiMethods, compatTerms] {
+                      pillarPositions, xijiMethods, compatTerms, syncLabels] {
             for term in table {
                 merged[term.zh] = term
             }

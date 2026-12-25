@@ -113,28 +113,55 @@ final class CompatibilityRelationDetailTests: XCTestCase {
 
     // MARK: 地支卡(核心对盘)
 
+    /// 点名文字按显式语言取,断言不随跑测试的设备语言变。
+    private func branchTexts(
+        _ pillars: [DualPillarSource], _ language: AppLanguage = .zh, frictionOnly: Bool = false
+    ) -> [String] {
+        CompatibilityRelationDetailBuilder.branchRelations(pillars, language: language)
+            .filter { !frictionOnly || $0.isFriction }
+            .map(\.text)
+    }
+
     func test地支_设计稿例盘_全关系有序列出() {
-        let detail = CompatibilityRelationDetailBuilder.make(pillars: boardChart)
         // 同 rank 平局按扫描序(A 年→时 × B 年→时):子卯刑先于寅巳刑害
-        if AppLanguage.current.isChinese {
+        let expected: [(language: AppLanguage, texts: [String])] = [
+            (.zh, ["子丑合", "寅午半合", "子午冲", "子卯刑", "寅巳刑害", "午丑害"]),
+            (.zhHant, ["子丑合", "寅午半合", "子午沖", "子卯刑", "寅巳刑害", "午丑害"]),
+            // 英文写生肖名;关系词里是不换行空格(折行只断在两个生肖名之后)
+            (.en, [
+                "Rat–Ox harmony", "Tiger–Horse half\u{00A0}harmony", "Rat–Horse clash",
+                "Rat–Rabbit punishment", "Tiger–Snake punishment\u{00A0}&\u{00A0}harm",
+                "Horse–Ox harm",
+            ]),
+        ]
+        for (language, texts) in expected {
+            XCTAssertEqual(branchTexts(boardChart, language), texts, "\(language)")
             XCTAssertEqual(
-                detail.branch,
-                "子丑合 · 寅午半合 · 子午冲 · 子卯刑 · 寅巳刑害 · 午丑害"
-            )
-            XCTAssertEqual(detail.frictionPairs, ["子卯刑", "寅巳刑害", "午丑害"])
-        } else {
-            // 关系后缀是干支术语族(zh 字),en 设备同串
-            XCTAssertEqual(
-                detail.branch,
-                "子丑合 · 寅午半合 · 子午冲 · 子卯刑 · 寅巳刑害 · 午丑害"
-            )
+                branchTexts(boardChart, language, frictionOnly: true), Array(texts.suffix(3)),
+                "\(language) 刑害三条")
         }
     }
 
+    /// 2026-12-25 用户截图:英文界面的地支合冲卡与下面的刑害提示行直接显示中文。
+    func test地支_英文界面_评估卡与提示行不出现汉字() throws {
+        let keys = [AppLanguage.overrideDefaultsKey, AppLanguage.launchSnapshotDefaultsKey]
+        let previous = keys.map { UserDefaults.standard.object(forKey: $0) }
+        keys.forEach { UserDefaults.standard.set("en", forKey: $0) }
+        defer { zip(keys, previous).forEach { UserDefaults.standard.set($1, forKey: $0) } }
+
+        let detail = CompatibilityRelationDetailBuilder.make(pillars: boardChart)
+        let lines = try XCTUnwrap(detail.branch).components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, 6, "英文一对一行，实际:\(lines)")
+        XCTAssertFalse(lines.joined().unicodeScalars.contains { $0.value >= 0x2E80 }, "实际:\(lines)")
+        let note = AssessmentCardGrid.frictionNote(
+            branchHarmony: "略有冲刑害", pairs: detail.frictionPairs)
+        XCTAssertTrue(note.contains("Rat–Rabbit punishment, Tiger–Snake"), "实际:\(note)")
+    }
+
     func test地支_卯丑无冲_设计稿错例不得出现() {
-        let branch = CompatibilityRelationDetailBuilder.make(pillars: boardChart).branch ?? ""
-        XCTAssertFalse(branch.contains("卯丑冲"), "卯丑无冲(六冲表无此对);设计稿点名删除的错例")
-        XCTAssertFalse(branch.contains("丑卯冲"))
+        let texts = branchTexts(boardChart)
+        XCTAssertFalse(texts.contains("卯丑冲"), "卯丑无冲(六冲表无此对);设计稿点名删除的错例")
+        XCTAssertFalse(texts.contains("丑卯冲"))
     }
 
     func test地支_同支跳过_无关系盘为nil() {
@@ -171,11 +198,10 @@ final class CompatibilityRelationDetailTests: XCTestCase {
                    "甲", "寅", "wood", "wood",
                    "己", "巳", "earth", "fire"),
         ]
-        let detail = CompatibilityRelationDetailBuilder.make(pillars: chart)
         // 全寅×全巳 = 4×4 共 16 对,每对双记为「刑害」(后端只记害,点名层刑害都记);
         // 展示按文本去重(2026-10-01 review):重复柱位同关系只列一次
-        XCTAssertEqual(detail.branch, "寅巳刑害")
-        XCTAssertEqual(detail.frictionPairs, ["寅巳刑害"])
+        XCTAssertEqual(branchTexts(chart), ["寅巳刑害"])
+        XCTAssertEqual(branchTexts(chart, frictionOnly: true), ["寅巳刑害"])
     }
 
     func test地支_重复柱位同关系_去重只列一次() {
@@ -188,9 +214,8 @@ final class CompatibilityRelationDetailTests: XCTestCase {
         chart[2] = pillar(L10n.Compatibility.dualDayPillar,
                           "甲", "子", "wood", "water",
                           "丁", "巳", "fire", "fire")
-        let detail = CompatibilityRelationDetailBuilder.make(pillars: chart)
-        XCTAssertEqual(detail.branch?.components(separatedBy: " · ").filter { $0 == "子丑合" }.count, 1,
-                      "同关系多柱位只列一次，实际:\(detail.branch ?? "")")
+        let texts = branchTexts(chart)
+        XCTAssertEqual(texts.filter { $0 == "子丑合" }.count, 1, "同关系多柱位只列一次，实际:\(texts)")
     }
 
     // MARK: 缺字段回落(时辰未知 / 老盘)
@@ -204,7 +229,9 @@ final class CompatibilityRelationDetailTests: XCTestCase {
         )
         let detail = CompatibilityRelationDetailBuilder.make(pillars: chart)
         // 生肖/年月日支照派;时支对(庚午/辛丑 → 午丑害)不再出现
-        XCTAssertEqual(detail.frictionPairs, ["子卯刑", "寅巳刑害"])
+        XCTAssertNotNil(detail.zodiac)
+        XCTAssertEqual(detail.frictionPairs.count, 2)
+        XCTAssertEqual(branchTexts(chart, frictionOnly: true), ["子卯刑", "寅巳刑害"])
     }
 
     func test空盘_全nil不猜() {
@@ -265,6 +292,57 @@ final class CompatibilityRelationDetailTests: XCTestCase {
         // 未知标签(后端未来结构化/en 化)→ nil 无符号纯文字,前向兼容
         XCTAssertNil(SyncedFortuneTable.SyncMark.syncMark(for: "In sync"))
         XCTAssertNil(SyncedFortuneTable.SyncMark.syncMark(for: ""))
+    }
+
+    // MARK: 流年同步表行内文字(SyncedFortuneTable.rowText;后端只给中文)
+
+    private func rowText(
+        _ personA: String, _ personB: String, _ sync: String, _ language: AppLanguage
+    ) -> SyncedFortuneTable.RowText {
+        SyncedFortuneTable.rowText(
+            SyncedFortuneDTO(year: 2027, personA: personA, personB: personB, sync: sync),
+            language: language)
+    }
+
+    func test流年行_简体照原文_繁体换字() {
+        XCTAssertEqual(
+            rowText("丙子运 丁未年", "无运 丁未年", "同步走强", .zh),
+            .init(yearSign: nil, personA: "丙子运 丁未年", personB: "无运 丁未年", sync: "同步走强"))
+        XCTAssertEqual(
+            rowText("丙子运 丁未年", "无运 丁未年", "同步走强", .zhHant),
+            .init(yearSign: nil, personA: "丙子運 丁未年", personB: "無運 丁未年", sync: "同步走強"))
+    }
+
+    func test流年行_英文_流年提到年份下只写一遍() {
+        XCTAssertEqual(
+            rowText("丙子运 丁未年", "壬申运 丁未年", "运势分化", .en),
+            .init(yearSign: "Fire Goat", personA: "Fire Rat", personB: "Water Monkey", sync: "Mixed"))
+        // 大运未起
+        XCTAssertEqual(
+            rowText("无运 丁未年", "壬申运 丁未年", "同步承压", .en),
+            .init(
+                yearSign: "Fire Goat", personA: "Not started", personB: "Water Monkey",
+                sync: "Both harder"))
+    }
+
+    func test流年行_英文_六十甲子与四态都没有汉字() {
+        let gans = "甲乙丙丁戊己庚辛壬癸".map(String.init)
+        let zhis = "子丑寅卯辰巳午未申酉戌亥".map(String.init)
+        let syncs = ["同步走强", "同步承压", "运势分化", "难以定性"]
+        for i in 0..<60 {
+            let ganzhi = gans[i % 10] + zhis[i % 12]
+            let text = rowText("\(ganzhi)运 \(ganzhi)年", "无运 \(ganzhi)年", syncs[i % 4], .en)
+            let all = [text.yearSign ?? "缺", text.personA, text.personB, text.sync].joined(separator: " ")
+            XCTAssertFalse(all.unicodeScalars.contains { $0.value >= 0x2E80 }, "\(ganzhi) 实际:\(all)")
+        }
+    }
+
+    func test流年行_英文_认不出的写法照原文显示不猜() {
+        for raw in ["", "丙子 丁未", "丙X运 丁未年", "丙子运 丁未年 多一段"] {
+            XCTAssertEqual(
+                rowText(raw, "壬申运 丁未年", "同步走强", .en),
+                .init(yearSign: nil, personA: raw, personB: "壬申运 丁未年", sync: "Both easier"))
+        }
     }
 
     // MARK: 刑害提示行按合冲标签分档(2026-10-07 判定序修复配套)

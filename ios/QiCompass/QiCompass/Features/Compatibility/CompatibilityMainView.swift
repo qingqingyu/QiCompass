@@ -59,9 +59,11 @@ struct CompatibilityMainView: View {
                 // AI 解读段(D9;2026-10-01 #13:免费章自动生成,手动 CTA 拔除)
                 CompatibilityInterpretationSection(
                     state: interpretState,
+                    freeChapters: vm.freeChapters,
                     remainingReads: vm.remainingReads,
                     nextReset: vm.nextDailyReset,
                     onRetry: onGenerateInterpret,
+                    onRetryFreeChapters: { vm.loadFreeChaptersIfNeeded() },
                     onShowPaywall: onShowPaywall
                 )
 

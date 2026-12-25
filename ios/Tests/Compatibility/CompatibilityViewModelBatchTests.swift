@@ -1688,10 +1688,10 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         }
         XCTAssertTrue(paid, "已付费应落到付费层(免费行不固化),实际:\(vm.state)")
         await drainDetailBackgroundTasks()
-        XCTAssertTrue(
-            apiClient.recordedInterpretRequests.map(\.module).contains("compatibility_paid"),
-            "应自动生成付费层,实际请求:\(apiClient.recordedInterpretRequests.map(\.module))")
-        // 场景 2:付费层行 × 已付费 → 瞬显 .okPaid,零请求
+        XCTAssertEqual(
+            apiClient.recordedInterpretRequests.map(\.module), ["compatibility_paid"],
+            "只生成付费层(免费行已在手,不重取)")
+        // 场景 2:两层的行都有 × 已付费 → 瞬显 .okPaid,零请求
         let s2 = try makeAutoGenFixture(tag: "d1_paid_ent")
         try entitlementStore.upsert(
             transactionId: "tx-d1-\(s2.compatibilityHash.prefix(6))",
@@ -1708,6 +1708,7 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
             interpretation: "第一章 基础相处模式\\n小丽。\\n\\n第二章 互补与冲突总览\\n付费层正文。",
             generatedAt: .now
         )
+        try presetInterpretation(s2, module: "compatibility_free", text: Self.freeText)
         let requestsBefore = apiClient.recordedInterpretRequests.count
         vm.openDetail(s2)
         var instant = false
@@ -1721,6 +1722,212 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         await drainDetailBackgroundTasks()
         let afterSettled = apiClient.recordedInterpretRequests.dropFirst(requestsBefore).map(\.module)
         XCTAssertTrue(afterSettled.isEmpty, "后台任务落定后同样零请求,实际:\(afterSettled)")
+    }
+
+    // MARK: - 付费后免费前两章仍在页面上(2026-12-25)
+
+    private static let freeText = "第一章 基础相处模式\n免费正文。\n\n第二章 互补与冲突总览\n免费正文。"
+    private static let paidText = "第一章 五行共振\n付费正文。"
+
+    private static func isFree(_ state: InterpretState) -> Bool {
+        if case .okFree = state { return true }
+        return false
+    }
+
+    private static func isPaid(_ state: InterpretState) -> Bool {
+        if case .okPaid = state { return true }
+        return false
+    }
+
+    /// 预置 24h 内的缓存行(identity 对齐 MockAPIClient.health)。
+    private func presetInterpretation(
+        _ summary: PairSummary, module: String, text: String,
+        language: String = AppLanguage.currentWire
+    ) throws {
+        try interpretStore.upsert(
+            contentHash: summary.compatibilityHash, module: module,
+            promptVersion: 1, targetDate: nil, language: language,
+            provider: "anthropic", model: "mock-anthropic-model",
+            interpretation: text, generatedAt: .now
+        )
+    }
+
+    private func grantEntitlement(_ summary: PairSummary) throws {
+        try entitlementStore.upsert(
+            transactionId: "tx-\(summary.compatibilityHash)",
+            productId: AppleProductID.compatibilitySingle,
+            contentHash: summary.compatibilityHash,
+            module: EntitlementModule.compatibility,
+            userLocalId: UserIdentity.userLocalId,
+            purchasedAt: .now, originalPurchaseDate: .now
+        )
+    }
+
+    /// 生效语言换成 zh-hant(注入启动快照,L1/F2 口径),zh 行才会成为跨语言源。
+    private func useTraditionalChinese() {
+        let keys = [AppLanguage.overrideDefaultsKey, AppLanguage.launchSnapshotDefaultsKey]
+        let previous = keys.map { UserDefaults.standard.object(forKey: $0) }
+        keys.forEach { UserDefaults.standard.set("zh-hant", forKey: $0) }
+        addTeardownBlock {
+            zip(keys, previous).forEach { UserDefaults.standard.set($1, forKey: $0) }
+        }
+    }
+
+    /// 免费(前两章)与付费(后四章)是两次生成。买完等付费正文的几分钟里、以及它落地之后,
+    /// 前两章都要在——此前主状态一离开 `.okFree` 它们就从页面上消失。
+    func test付费后_前两章一直留在页面上_不重取() async throws {
+        let summary = try makeAutoGenFixture(tag: "keepfree")
+        try presetInterpretation(summary, module: "compatibility_free", text: Self.freeText)
+        vm.openDetail(summary)
+        let shown = await waitForInterpretState(Self.isFree)
+        XCTAssertTrue(shown, "前置:免费前两章已显示，实际:\(vm.state)")
+
+        try grantEntitlement(summary)
+        vm.generateInterpretationAfterPurchase()
+        let fetching = await waitForInterpretState { $0 == .fetching }
+        XCTAssertTrue(fetching, "前置:付费正文生成中，实际:\(vm.state)")
+        XCTAssertEqual(vm.freeChapters, .okFree(text: Self.freeText, cached: true), "生成期间")
+
+        let paid = await waitForInterpretState(Self.isPaid)
+        XCTAssertTrue(paid, "付费正文须落地，实际:\(vm.state)")
+        XCTAssertEqual(vm.freeChapters, .okFree(text: Self.freeText, cached: true), "落地之后")
+        await drainDetailBackgroundTasks()
+        XCTAssertEqual(apiClient.recordedInterpretRequests.map(\.module), ["compatibility_paid"])
+    }
+
+    /// 本机只有付费行(换设备 / 免费行过期):补取一份前两章,不扣每日次数,
+    /// 也不覆写命书里存的付费正文。
+    func test已付费_本机没有前两章_补取一份_不扣次数() async throws {
+        let summary = try makeAutoGenFixture(tag: "fetchfree")
+        try grantEntitlement(summary)
+        try presetInterpretation(summary, module: "compatibility_paid", text: Self.paidText)
+        let readsBefore = vm.remainingReads
+
+        vm.openDetail(summary)
+        let fetched = await Self.waitUntil { Self.isFree(self.vm.freeChapters) }
+        XCTAssertTrue(fetched, "须补取前两章，实际:\(vm.freeChapters)")
+        let paid = await waitForInterpretState(Self.isPaid)
+        XCTAssertTrue(paid, "付费正文照常显示，实际:\(vm.state)")
+        XCTAssertEqual(apiClient.recordedInterpretRequests.map(\.module), ["compatibility_free"])
+        XCTAssertEqual(vm.remainingReads, readsBefore)
+        XCTAssertEqual(
+            try compatibilityStore.get(compatibilityHash: summary.compatibilityHash)?.interpretation,
+            Self.paidText)
+        await drainDetailBackgroundTasks()
+    }
+
+    func test已付费_前两章取失败_后四章照常_重试能恢复() async throws {
+        defer { GenerationRetryScheduler.shared.clear(.compatibility) }
+        GenerationRetryScheduler.shared.clear(.compatibility)
+        let summary = try makeAutoGenFixture(tag: "freefail")
+        try grantEntitlement(summary)
+        try presetInterpretation(summary, module: "compatibility_paid", text: Self.paidText)
+        apiClient.interpretResponder = { _ in
+            throw APIError.networkError(URLError(.notConnectedToInternet))
+        }
+
+        vm.openDetail(summary)
+        let failed = await Self.waitUntil {
+            if case .failed = self.vm.freeChapters { return true }
+            return false
+        }
+        XCTAssertTrue(failed, "前两章那一段须显式失败，实际:\(vm.freeChapters)")
+        let paid = await waitForInterpretState(Self.isPaid)
+        XCTAssertTrue(paid, "后四章不受影响，实际:\(vm.state)")
+        XCTAssertNil(
+            GenerationRetryScheduler.shared.nextRetryAt(.compatibility),
+            "只缺前两章不排 65 分钟自动重试")
+
+        apiClient.interpretResponder = nil
+        vm.loadFreeChaptersIfNeeded()
+        let recovered = await Self.waitUntil { Self.isFree(self.vm.freeChapters) }
+        XCTAssertTrue(recovered, "重试须恢复，实际:\(vm.freeChapters)")
+        await drainDetailBackgroundTasks()
+    }
+
+    func test换对_上一对的前两章立刻清掉() async throws {
+        let first = try makeAutoGenFixture(tag: "swap1")
+        try presetInterpretation(first, module: "compatibility_free", text: Self.freeText)
+        vm.openDetail(first)
+        let shown = await Self.waitUntil { Self.isFree(self.vm.freeChapters) }
+        XCTAssertTrue(shown, "前置:第一对的前两章在手，实际:\(vm.freeChapters)")
+
+        vm.openDetail(try makeAutoGenFixture(tag: "swap2"))
+        XCTAssertEqual(vm.freeChapters, .idle)
+        await drainDetailBackgroundTasks()
+    }
+
+    /// D10:切语言翻原文,不另写一份——付费读者的前两章同口径。
+    func test已付费_前两章只有别的语言_走翻译不另写() async throws {
+        useTraditionalChinese()
+        let summary = try makeAutoGenFixture(tag: "freecross")
+        try grantEntitlement(summary)
+        try presetInterpretation(summary, module: "compatibility_paid", text: Self.paidText)
+        try presetInterpretation(
+            summary, module: "compatibility_free", text: Self.freeText, language: "zh")
+        let readsBefore = vm.remainingReads
+
+        vm.openDetail(summary)
+        let translated = await Self.waitUntil { Self.isFree(self.vm.freeChapters) }
+        XCTAssertTrue(translated, "实际:\(vm.freeChapters)")
+        XCTAssertEqual(
+            apiClient.recordedTranslateRequests.map(\.base.module), ["compatibility_free"])
+        XCTAssertTrue(apiClient.recordedInterpretRequests.isEmpty)
+        XCTAssertEqual(vm.remainingReads, readsBefore)
+        await drainDetailBackgroundTasks()
+    }
+
+    func test已付费_前两章原文版本过期_转正常生成_不扣次数() async throws {
+        useTraditionalChinese()
+        let summary = try makeAutoGenFixture(tag: "freestale")
+        try grantEntitlement(summary)
+        try presetInterpretation(summary, module: "compatibility_paid", text: Self.paidText)
+        try presetInterpretation(
+            summary, module: "compatibility_free", text: Self.freeText, language: "zh")
+        apiClient.translateResponder = { _ in
+            throw APIError.backendError(
+                code: "STALE_SOURCE", message: "原文 prompt_version 已过期", requestId: nil)
+        }
+        let readsBefore = vm.remainingReads
+
+        vm.openDetail(summary)
+        let generated = await Self.waitUntil { Self.isFree(self.vm.freeChapters) }
+        XCTAssertTrue(generated, "实际:\(vm.freeChapters)")
+        XCTAssertEqual(apiClient.recordedInterpretRequests.map(\.module), ["compatibility_free"])
+        XCTAssertEqual(vm.remainingReads, readsBefore)
+        await drainDetailBackgroundTasks()
+    }
+
+    /// 免费原文的译文在飞时刚好买了:译文仍是前两章。此前按落地那一刻的付费身份标成
+    /// `.okPaid`,页面会把它当后四章接着编号。
+    func test译文在飞时购买_前两章不标成付费正文() async throws {
+        useTraditionalChinese()
+        let summary = try makeAutoGenFixture(tag: "buyintr")
+        try presetInterpretation(
+            summary, module: "compatibility_free", text: Self.freeText, language: "zh")
+        let translated = "第一章 基礎相處模式\n譯文。"
+        apiClient.translateResponder = { _ in
+            InterpretResponse(
+                interpretation: translated, promptVersion: 1, cached: false, generatedAt: .now,
+                provider: "anthropic", model: "mock-anthropic-model",
+                language: AppLanguage.currentWire)
+        }
+
+        vm.openDetail(summary)
+        let inFlight = await Self.waitUntil { !self.apiClient.recordedTranslateRequests.isEmpty }
+        XCTAssertTrue(inFlight, "前置:翻译已发出")
+        try grantEntitlement(summary)
+
+        let landed = await waitForInterpretState { state in
+            switch state {
+            case .okFree(let text, _), .okPaid(let text, _): return text == translated
+            default: return false
+            }
+        }
+        XCTAssertTrue(landed, "译文须落地，实际:\(vm.state)")
+        let isFree = await waitForInterpretState(timeout: 0, Self.isFree)
+        XCTAssertTrue(isFree, "译的是免费那份，实际:\(vm.state)")
+        await drainDetailBackgroundTasks()
     }
 
     /// 2026-12-05 拍板:其余 422(INVALID_INPUT,如称呼超长)→ 终态 .rejected:同一请求重试

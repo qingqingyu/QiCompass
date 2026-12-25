@@ -12,7 +12,7 @@ iOS 建展示层三语表(BaziTerms.swift)——两边各一份术语表,有漂�
      UI 词汇留在手写区)
   ② romanization 表(iOS 独有,手写)键集合 = 干支并集
   ③ 柱位标签(iOS 手写,后端只有键)键集合 = shensha.py _PILLAR_LABELS
-  ④ iOS 自检:跨表键冲突 / 三语字段空值(含手写区 xijiMethods / pillarPositions)
+  ④ iOS 自检:跨表键冲突 / 三语字段空值(含手写区 xijiMethods / pillarPositions / syncLabels)
   ⑤ 官网 terms.json(S02,2026-11-25):七组术语 键集合 + en + zh-hant 值三相等
      (tools/export_site_terms.py 产物,进 git;站点任何译名只许来自它);
      branchRelations 与 backend compute_friends_and_clash 直算比对(防手改 JSON)
@@ -116,7 +116,7 @@ def main() -> int:
         name: swift_table(name)
         for name in ("heavenlyStems", "earthlyBranches", "fiveElements", "tenGods",
                      "misc", "shensha", "nayin", "twelveStages", "strengthLabels",
-                     "pillarPositions", "xijiMethods", "compatTerms")
+                     "pillarPositions", "xijiMethods", "compatTerms", "syncLabels")
     }
 
     print("=" * 64)
