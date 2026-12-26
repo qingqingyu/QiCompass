@@ -54,10 +54,12 @@ MODULES: tuple[ModuleSpec, ...] = (
         effort="low"),
     ModuleSpec(
         name="daily_fortune", entry=INTERPRET, entitlement=None,
-        family="daily", temperature=0.6, translatable=True, chain_upstream=()),
+        family="daily", temperature=0.6, translatable=True, chain_upstream=(),
+        effort="low"),
     ModuleSpec(
         name="daily_ask", entry=ASK, entitlement=None,
-        family="daily", temperature=0.6, translatable=False, chain_upstream=()),
+        family="daily", temperature=0.6, translatable=False, chain_upstream=(),
+        effort="low"),
     ModuleSpec(
         name="daily_fortune_image", entry=IMAGE, entitlement=None,
         family=None, temperature=0.6, translatable=False, chain_upstream=()),

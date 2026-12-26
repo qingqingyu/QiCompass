@@ -403,20 +403,20 @@ class TestRenderPromptI18n:
     def test_default_language_is_zh(self, daily_fortune_context):
         """render_prompt 不传 language 默认 zh(向后兼容)。"""
         prompt = render_prompt("daily_fortune", daily_fortune_context)
-        assert "你是一位精通流日推断的命理师" in prompt
+        assert "你根据今天的盘面，给一个不懂命理的人写今天的运势" in prompt
         assert "甲" in prompt
 
     def test_explicit_zh(self, daily_fortune_context):
         """显式 language='zh' 加载中文模板。"""
         prompt = render_prompt("daily_fortune", daily_fortune_context, language="zh")
-        assert "你是一位精通流日推断的命理师" in prompt
+        assert "你根据今天的盘面，给一个不懂命理的人写今天的运势" in prompt
 
     def test_explicit_en(self, daily_fortune_context):
         """language='en' 加载英文模板(无 context 翻译,术语保留中文)。"""
         # 注:这是单元测试,只测 render_prompt,不调用 translate_context
         # 完整翻译链路测试见 TestEndToEndI18nFullFlow
         prompt = render_prompt("daily_fortune", daily_fortune_context, language="en")
-        assert "You are a master of Chinese BaZi" in prompt
+        assert "You write today's fortune, from today's chart" in prompt
         # 占位符替换正常(context 未翻译,"甲" 是中文原值)
         assert "Day Master 甲" in prompt
         assert "Day Pillar: 甲子" in prompt
@@ -572,7 +572,7 @@ class TestEndToEndI18nFlow:
         assert language == "zh"
 
         prompt = render_prompt("daily_fortune", daily_fortune_context, language=language)
-        assert "你是一位精通流日推断的命理师" in prompt
+        assert "你根据今天的盘面，给一个不懂命理的人写今天的运势" in prompt
 
     def test_en_request_en_prompt(self, daily_fortune_context):
         """英文 request → 英文 prompt(v1 主路径)。"""
@@ -581,7 +581,7 @@ class TestEndToEndI18nFlow:
         assert language == "en"
 
         prompt = render_prompt("daily_fortune", daily_fortune_context, language=language)
-        assert "You are a master of Chinese BaZi" in prompt
+        assert "You write today's fortune, from today's chart" in prompt
 
     def test_no_header_defaults_zh_prompt(self, daily_fortune_context):
         """无 header → zh → 中文 prompt(默认行为)。"""
@@ -590,7 +590,7 @@ class TestEndToEndI18nFlow:
         assert language == "zh"
 
         prompt = render_prompt("daily_fortune", daily_fortune_context, language=language)
-        assert "你是一位精通流日推断的命理师" in prompt
+        assert "你根据今天的盘面，给一个不懂命理的人写今天的运势" in prompt
 
 
 # ---------- context 数据翻译层(i18n 决策 1:方案 3b) ----------
@@ -881,7 +881,7 @@ class TestEndToEndI18nFullFlow:
         translated_ctx = translate_context(daily_fortune_context, language, "daily_fortune")
         prompt = render_prompt("daily_fortune", translated_ctx, language=language)
 
-        assert "你是一位精通流日推断的命理师" in prompt
+        assert "你根据今天的盘面，给一个不懂命理的人写今天的运势" in prompt
         assert "日主 甲" in prompt  # 中文模板 + 中文 context
         assert "比肩" in prompt
 

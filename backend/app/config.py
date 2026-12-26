@@ -106,7 +106,9 @@ def resolve_temperature(module: str) -> float:
 # (OpenAI 协议一路不发:线上那一路是不产思维链的 DeepSeek)。
 # 2026-12-24 实测 z.ai glm-5.3:不传 = 最高档,合盘一次先「想」3 万多字、等 187–204s,成品句子
 # 短碎、满是「庚金生壬水」这类排盘话;"low" 同一对盘 12–20s,句子完整、平实。命书与合盘因此用
-# "low";每日运势 / 问事 / 翻译没有实测过,保持供应商默认。要退回最高档:注册表里删掉那一行 effort。
+# "low"。2026-12-26 每日运势 / 问事也改成 "low":实测线上那一路(z.ai glm-5.3),
+# 每日运势 v7 不传时两次分别 72s 与超过 100s,v8 配 "low" 12 次都在 4–9s。翻译没有实测过,保持供应商默认。
+# 要退回最高档:注册表里删掉那一行 effort。
 # 官方 Anthropic 从 Claude 4.6 起都接受 "low"(本项目默认的 claude-sonnet-4-6 在内),更早的
 # Sonnet 4.5 / Haiku 4.5 会 400;部署自检的探针带同一字段,换到不支持的模型会在上线前拦住。
 MODULE_EFFORTS: dict[str, str] = {m.name: m.effort for m in MODULES if m.effort}

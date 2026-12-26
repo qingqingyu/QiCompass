@@ -17,7 +17,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `docs/design-ref/website/` + `docs/官网实现-slices/` — 官网 knowfate.app 设计稿与实现规格(2026-11-24;README.md 为规格事实源)+ 12 个实施 slice(一期内容站 S01-S08,二期排盘器 S09-S12)
 - `docs/官网-上线操作手册.md` — 官网已上线(2026-12-18,`https://knowfate.app`;Cloudflare Pages 项目 `knowfate-site`,本机构建直传、不连 GitHub):现状 / **发版流程**(`cd site && npm run build` 后 `npx -y wrangler@3 pages deploy dist …`;本机必须用 `wrangler@3`,v4 在 Node v23.5 上崩)/ 报错处理 / 已知缺口(首页「今日」条不自动换日)/ 待做的 Search Console。官网改完要重新部署时照这里
 - `docs/App改名KnowFate设计决策.md` + `docs/App改名-slices/` — App 改名 KnowFate · 观命(2026-11-24 拍板:中文名观命(繁 觀命;初定知命因同品类撞名放弃)/ 品牌印「观」(图标 2026-12-17 改为无字「混沌与清晰」,见 DESIGN.md)/ 内部标识全部不改;S01 名称商标核查为前置关卡,待用户 App Store Connect 实测)
-- `docs/去AI味-合盘与问事-plan.md` — 合盘 + 问事去 AI 味(2026-12-21 拍板 D1–D9:S1 风格检测器 `backend/evalkit/checks/style.py` + 词表 `style_words.tsv`、S2 采样脚本 `evalkit/style_sample.py`、S4–S6 三语模板 `compatibility_*` v7 / `daily_ask` v4 已落地;**第三轮 2026-12-24:合盘三语 v9 整份重写 + 合盘 / 命书思考强度降到 low**——强度按模块声明在 `module_registry.py` 的 `effort`,只有 Anthropic 协议一路会发,S7 盲评不再是合入前提)。改 `compatibility_*` / `daily_ask` 模板先看这份;**不想让正文出现的东西不要放进 prompt**(四柱、大运流年干支给了就会漏),章标题由 `compat_postprocess._tidy_chapters` 照模板复原
+- `docs/去AI味-合盘与问事-plan.md` — 合盘 + 问事去 AI 味(2026-12-21 拍板 D1–D9:S1 风格检测器 `backend/evalkit/checks/style.py` + 词表 `style_words.tsv`、S2 采样脚本 `evalkit/style_sample.py`、S4–S6 三语模板 `compatibility_*` v7 / `daily_ask` v4 已落地;**第三轮 2026-12-24:合盘三语 v9 整份重写 + 合盘 / 命书思考强度降到 low**——强度按模块声明在 `module_registry.py` 的 `effort`,只有 Anthropic 协议一路会发,S7 盲评不再是合入前提;**第五轮 2026-12-26:每日运势 v8 + 问事 v5,正文不写术语,思考强度也降到 low**)。改 `compatibility_*` / `daily_ask` 模板先看这份;**不想让正文出现的东西不要放进 prompt**(四柱、大运流年干支给了就会漏),章标题由 `compat_postprocess._tidy_chapters` 照模板复原
 
 ## 全局约束（继承 ~/.claude/CLAUDE.md）
 

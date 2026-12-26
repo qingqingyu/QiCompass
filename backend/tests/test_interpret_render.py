@@ -337,7 +337,8 @@ def test_daily_fortune_version_bumped_s09_then_s6():
     可选第六键 ask_suggestions 三条候选;五键契约不变,老 v5 缓存照常
     解析、候选回落 iOS 确定性表)。"""
     # v7(F2,2026-11-23):en 加显式语言指令;zh/zh-hant 内容不变
-    assert PROMPT_VERSIONS["daily_fortune"] == 7
+    # v8(2026-12-26 去 AI 味):正文不写术语、主句不再用十神定调;JSON 契约不变
+    assert PROMPT_VERSIONS["daily_fortune"] == 8
 
 
 # ===== validate_context 单元测试 =====
@@ -565,3 +566,27 @@ def test_v1_prompt_versions_registered():
         )
         assert isinstance(PROMPT_VERSIONS[module], int)
         assert PROMPT_VERSIONS[module] >= 1
+
+
+@pytest.mark.parametrize("context,language", [
+    (DAILY_FORTUNE_CONTEXT, "zh"), (DAILY_FORTUNE_CONTEXT, "zh-hant"), (DAILY_FORTUNE_CONTEXT, "en"),
+    (DAILY_FORTUNE_UNKNOWN_HOUR_CONTEXT, "zh"), (DAILY_FORTUNE_UNKNOWN_HOUR_CONTEXT, "zh-hant"),
+    (DAILY_FORTUNE_UNKNOWN_HOUR_CONTEXT, "en"),
+])
+def test_daily_fortune_deai_clauses_present(context, language):
+    """去 AI 味条款在场(主模板与时辰未知变体 × 三语)。
+
+    两条是行为的唯一来源:「正文不写术语」与「不预告会发生什么」。同时负向锁旧指令已删——
+    「主句以十神定调」会把术语要回来。语言指令一行也锁:zh-hant 漏掉它,模型会整段写成简体
+    (2026-12-26 实测 24 条里 9 条,补回后 0 条)。"""
+    prompt = render_prompt("daily_fortune", context, language=language)
+    markers = {
+        "zh": ("- **正文不写术语**", "不预告会发生什么"),
+        "zh-hant": ("- **正文不寫術語**", "不預告會發生什麼", "- **全文用繁體中文（台灣慣用語）書寫**"),
+        "en": ("- **No chart vocabulary in the output**", "do not predict events",
+               "- **Write the entire output in English**"),
+    }[language]
+    for marker in markers:
+        assert marker in prompt, f"{language} 每日运势缺条款:{marker}"
+    for old in ("定调", "定調", "names the day's Ten Gods tone", "names the Day Pillar-to-Day Master tone"):
+        assert old not in prompt, f"{language} 每日运势仍残留术语定调指令:{old}"

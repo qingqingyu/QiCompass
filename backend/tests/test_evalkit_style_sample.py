@@ -660,7 +660,7 @@ async def test_real_run_writes_run_dir_and_lints(tmp_path):
     assert set(meta["models"]) == set(STYLE_MODULES)
     assert meta["models"]["daily_ask"]["temperature"] == resolve_temperature("daily_ask")
     assert meta["models"]["compatibility_free"]["effort"] == "low"
-    assert "effort" not in meta["models"]["daily_ask"]
+    assert meta["models"]["daily_ask"]["effort"] == "low"
     rows = [json.loads(line) for line in
             (run_dir / "outputs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 24

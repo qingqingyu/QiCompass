@@ -59,13 +59,14 @@ def test_registry_names_unique_and_specs_well_formed():
 
 
 def test_effort_values_and_scope():
-    """思考强度只认供应商接受的三档;合盘与命书声明 "low",其余不声明(供应商默认)。
-    每日 / 问事 / 翻译没有实测过低档,改它们之前先跑样张。"""
+    """思考强度只认供应商接受的三档;合盘、命书、每日、问事声明 "low",其余不声明(供应商默认)。
+    翻译没有实测过低档,改它之前先跑样张。"""
     assert {m.effort for m in MODULES} <= {None, "low", "high", "max"}
-    assert {m.name for m in MODULES if m.effort == "low"} == _V1 | _COMPAT
+    assert {m.name for m in MODULES if m.effort == "low"} == _V1 | _COMPAT | {"daily_fortune", "daily_ask"}
     assert MODULE_EFFORTS == {m.name: m.effort for m in MODULES if m.effort}
     assert resolve_effort("m0_structure") == "low"
-    for name in ("daily_fortune", "daily_ask", "translate", "translate:m0_structure", "nope", None):
+    assert resolve_effort("daily_fortune") == resolve_effort("daily_ask") == "low"
+    for name in ("translate", "translate:m0_structure", "nope", None):
         assert resolve_effort(name) is None
 
 

@@ -45,10 +45,11 @@ def _daily_ask_context(**overrides) -> dict:
 
 
 class TestDailyAskRegistration:
-    def test_registered_with_version_4(self):
+    def test_registered_with_current_version(self):
         # v3(F2,2026-11-23):en 加「全文用英文作答」指令 + 端点渲染前翻译上下文;
-        # v4(2026-12-21 去 AI 味):去身份包装、删金句收尾、加三条文风条款
-        assert PROMPT_VERSIONS["daily_ask"] == 4
+        # v4(2026-12-21 去 AI 味):去身份包装、删金句收尾、加三条文风条款;
+        # v5(2026-12-26 去 AI 味):正文不写术语、语气像熟人回话、不替命主补情况
+        assert PROMPT_VERSIONS["daily_ask"] == 5
 
     def test_required_fields_shares_daily_fortune_list(self):
         # 同一 list 对象:盘面契约与 daily_fortune 永不分叉
@@ -135,6 +136,20 @@ class TestDailyAskRender:
         for marker in (stop, metaphor, service_tone, not_but):
             assert marker in rendered, f"{language} daily_ask 缺去 AI 味条款:{marker}"
         assert old_closer not in rendered, f"{language} daily_ask 仍残留金句收尾指令(与「说完就停」互斥)"
+
+    @pytest.mark.parametrize("language,markers", [
+        ("zh", ("- **不写术语**", "- 命主没说的情况不替他补")),
+        ("zh-hant", ("- **不寫術語**", "- 命主沒說的情況不替他補",
+                     "- **全文用繁體中文（台灣慣用語）書寫**")),
+        ("en", ("- **No chart vocabulary**", "- Do not fill in what the chart holder did not say",
+                "- **Write the entire output in English**")),
+    ])
+    def test_render_plain_speech_clauses_present(self, language, markers):
+        """正文不写术语 / 不替命主补情况 / 语言指令三条在场(2026-12-26)。zh-hant 漏掉语言
+        指令时模型会整段写成简体(实测过),所以一起锁。"""
+        rendered = render_prompt("daily_ask", _daily_ask_context(), language=language)
+        for marker in markers:
+            assert marker in rendered, f"{language} daily_ask 缺条款:{marker}"
 
     def test_render_unknown_hour_relaxed_set(self):
         # unknown_hour:S09 放宽的 3 个字段缺失,同一模板仍可渲染

@@ -43,8 +43,8 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 PROMPT_VERSIONS: dict[str, int] = {
     "compatibility_free": 9,    # 合盘免费 2 章;写法与 _paid 同一份;v9 整份重写成平常话(先说人会怎么做,五行点到)
     "compatibility_paid": 9,    # 合盘付费 4 章;v9 同上,未来三年直接给「谁顺谁费力」
-    "daily_fortune": 7,         # 每日运势 JSON 五段;unknown_hour 变体共用此版本号
-    "daily_ask": 4,             # 问事(踩盘问答),上下文由端点组装;v4 去 AI 味(删金句收尾与客服腔)
+    "daily_fortune": 8,         # 每日运势 JSON 五段;v8 去 AI 味(主句与各段不写术语);unknown_hour 变体共用此版本号
+    "daily_ask": 5,             # 问事(踩盘问答),上下文由端点组装;v5 去 AI 味(写给不懂命理的人,正文不写术语)
     "daily_fortune_image": 3,   # 每日运势插画:无 .md 模板(image_prompt.py 拼装),版本只用于缓存键
     # M0–M7:2026-12-24 八章一起重写成「写给熟人的信」,共用同一份开头(写法 / 不能写 / 格式);
     # 2026-12-25 按实测再改一轮:上游只传名字与依据(condense_chain_fields),句式不再一律「你怎么做」
