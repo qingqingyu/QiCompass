@@ -236,6 +236,8 @@ struct CitySearchSheet: View {
                     .foregroundStyle(BaziTheme.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // 整行可点:`.plain` 按钮只认文字本身,城市名右边的空白点了没反应
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .listRowBackground(BaziTheme.cardSurface)

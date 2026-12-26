@@ -88,5 +88,8 @@ struct CityPickerField: View {
                 .fill(BaziTheme.hairline)
                 .frame(height: 1)
         }
+        // 整行可点(`.plain` 按钮的 Spacer 空白默认不响应;卡片形态有实底,不受影响);
+        // 上下各外扩 8pt 凑到约 44pt,落在标签与说明文字的行间距里,旁边没有别的可点元素
+        .contentShape(Rectangle().inset(by: -8))
     }
 }

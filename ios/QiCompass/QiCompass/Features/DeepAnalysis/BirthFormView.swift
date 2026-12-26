@@ -198,12 +198,14 @@ struct BirthFormView: View {
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
+    /// 整块字段(标签 + 值 + 空白 + 下划线)都是按钮(2026-12-26):此前只有 HStack 是
+    /// label,`.plain` 样式下 Spacer 那段空白不响应,用户点行中间没反应、只能去点「›」。
     private var dateRow: some View {
-        fieldSection(title: L10n.BirthForm.birthDateLabel) {
-            Button {
-                HapticEngine.light()
-                showDatePicker = true
-            } label: {
+        Button {
+            HapticEngine.light()
+            showDatePicker = true
+        } label: {
+            fieldSection(title: L10n.BirthForm.birthDateLabel) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(birthDateText)
                         .font(BaziFont.numeric(size: 15))
@@ -214,10 +216,11 @@ struct BirthFormView: View {
                         .foregroundStyle(BaziTheme.inkMutedSecondary)
                 }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.BirthForm.datePickerTitleDate)
-            .accessibilityValue(birthDateText)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.BirthForm.datePickerTitleDate)
+        .accessibilityValue(birthDateText)
         .sheet(isPresented: $showDatePicker) {
             datePickerSheet
         }
@@ -227,16 +230,17 @@ struct BirthFormView: View {
     /// 已选(黑字 HH:mm + 时辰 tag)/ 未选(灰占位,镜像日期行)/ 未知(「不知道时刻」,
     /// 下方展开半夜问)。trailing 一律显式 String 拼接——不用 `Text("\(x)时 ›")`
     /// 的 LocalizedStringKey 插值(EN 会漏中文「时」,xcstrings 无该格式 key 翻译)。
+    /// 整块字段可点,同日期行。
     private var timeRow: some View {
-        fieldSection(title: L10n.BirthForm.birthTimeLabel) {
-            Button {
-                HapticEngine.light()
-                // 打开 sheet 落在当前态对应的模式(未知态重开 → unknown 模式 + 提示行);
-                // 空态重置:未选过时刻 → 重新从留白空态开始(不携带上次的表盘位置)
-                timeMode = vm.hourKnown ? .exact : .unknown
-                timeWheelRevealed = vm.birthTimePicked
-                showTimePicker = true
-            } label: {
+        Button {
+            HapticEngine.light()
+            // 打开 sheet 落在当前态对应的模式(未知态重开 → unknown 模式 + 提示行);
+            // 空态重置:未选过时刻 → 重新从留白空态开始(不携带上次的表盘位置)
+            timeMode = vm.hourKnown ? .exact : .unknown
+            timeWheelRevealed = vm.birthTimePicked
+            showTimePicker = true
+        } label: {
+            fieldSection(title: L10n.BirthForm.birthTimeLabel) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(timeRowValue)
                         .font(BaziFont.numeric(size: 15))
@@ -247,10 +251,11 @@ struct BirthFormView: View {
                         .foregroundStyle(BaziTheme.inkMutedSecondary)
                 }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.BirthForm.datePickerTitleTime)
-            .accessibilityValue(timeRowAccessibilityValue)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.BirthForm.datePickerTitleTime)
+        .accessibilityValue(timeRowAccessibilityValue)
         .sheet(isPresented: $showTimePicker) {
             timePickerSheet
         }
