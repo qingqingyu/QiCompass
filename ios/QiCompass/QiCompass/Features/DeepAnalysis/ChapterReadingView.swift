@@ -69,8 +69,14 @@ struct ChapterReadingView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            // 换章从头读:点「下一章」只是把 path 里的章换掉,SwiftUI 会接着用同一个
+            // 页面——不按章重建,滚动位置就停在上一章末尾,「据」的展开态、章末反馈
+            // 的「已提交」也会带到下一章。
             contentArea
+                .id(module)
         }
+        // 页内章名的滚出标记存在本视图上,不随上面的重建清零
+        .onChange(of: module) { titleScrolledAway = false }
         .background(BaziTheme.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         // 2026-11-28:二级阅读页不显示 Tab 栏(沉浸阅读;出口 = ‹ / 目录 /

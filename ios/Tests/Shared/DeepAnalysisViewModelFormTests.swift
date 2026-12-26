@@ -1547,6 +1547,69 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertGreaterThan(size.height, 0, "横幅 body 求值须产出可布局内容")
         XCTAssertGreaterThan(size.width, 0)
     }
+
+    // MARK: - 阅读页换章从头读(2026-12-26)
+
+    func testReadingNextChapterStartsAtTop() throws {
+        // 第一章读到末尾 → 点「下一章」→ 第二章须从头开始。换 rootView 与真机上换
+        // path 同一回事:同一个阅读页视图,只是 module 参数变了。
+        let longText = Array(repeating: "这一段用来把正文撑到超过一屏。", count: 80)
+            .joined(separator: "\n")
+        vm.moduleStates[.m0] = .ok(text: longText, cached: true)
+        vm.moduleStates[.m1] = .ok(text: longText, cached: true)
+
+        let host = UIHostingController(rootView: readingView(module: .m0))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        settleLayout(host)
+
+        let first = try XCTUnwrap(Self.firstScrollView(in: host.view), "第一章须有滚动区")
+        let firstTop = -first.adjustedContentInset.top
+        let firstEnd = first.contentSize.height + first.adjustedContentInset.bottom
+            - first.bounds.height
+        XCTAssertGreaterThan(firstEnd, firstTop + 200, "夹具正文须超过一屏,否则本用例测不到东西")
+        first.setContentOffset(CGPoint(x: 0, y: firstEnd), animated: false)
+        settleLayout(host)
+        XCTAssertEqual(first.contentOffset.y, firstEnd, accuracy: 1, "前提:第一章已滚到末尾")
+
+        host.rootView = readingView(module: .m1)
+        settleLayout(host)
+
+        let second = try XCTUnwrap(Self.firstScrollView(in: host.view), "第二章须有滚动区")
+        XCTAssertEqual(
+            second.contentOffset.y, -second.adjustedContentInset.top, accuracy: 1,
+            "换章后须停在最上面,不能沿用上一章的滚动位置")
+    }
+
+    private func readingView(module: ModuleID) -> ChapterReadingView {
+        ChapterReadingView(
+            vm: vm,
+            module: module,
+            response: Self.makeResponse(pillars: PillarsDTO(
+                year: Self.fixturePillar, month: Self.fixturePillar,
+                day: Self.fixturePillar, hour: Self.fixturePillar)),
+            onShowPaywall: {},
+            onNavigate: { _ in },
+            onRecalculateChart: {}
+        )
+    }
+
+    /// 让 SwiftUI 把状态变化落到 UIKit 层级上。
+    private func settleLayout(_ host: UIViewController) {
+        host.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        host.view.layoutIfNeeded()
+    }
+
+    private static func firstScrollView(in view: UIView) -> UIScrollView? {
+        if let scrollView = view as? UIScrollView { return scrollView }
+        for subview in view.subviews {
+            if let found = firstScrollView(in: subview) { return found }
+        }
+        return nil
+    }
 }
 
 // MARK: - T15 当地时制行(localTimeRuleText 纯函数,2026-11-23)
