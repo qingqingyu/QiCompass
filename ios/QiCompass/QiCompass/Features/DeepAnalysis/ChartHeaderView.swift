@@ -270,7 +270,8 @@ struct ChartHeaderView: View {
 
     private var cityDisplay: String {
         // S03:物理真值契约——城市显示名或自定义经度
-        request.placeName ?? String(format: String(localized: "自定义经度 %@"), String(request.longitude))
+        BirthPlaceName.display(placeName: request.placeName, geonameId: request.geonameId)
+            ?? String(format: String(localized: "自定义经度 %@"), String(request.longitude))
     }
 
     // MARK: - T2 真太阳时对照说明(2026-11-21 竞品差评对照)

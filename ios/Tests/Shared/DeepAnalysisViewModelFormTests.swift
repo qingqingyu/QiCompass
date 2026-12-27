@@ -196,7 +196,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
     func testBuildRequestCustomPlaceExplicitFields() throws {
         // S05:自定义地点回显 / 时区简写(Etc/GMT-8 = UTC+8 反符号)
         let custom = PlaceSelection.custom(longitude: 117.3, timezone: "Etc/GMT-8")
-        XCTAssertEqual(custom.displayLabel, "自定义地点 · GMT+8")
+        XCTAssertEqual(custom.displayLabel, "\(L10n.CitySearch.customPlace) · GMT+8")
         XCTAssertEqual(custom.timezone, "Etc/GMT-8")
         XCTAssertTrue(custom.isCustomLongitudeValid)
         XCTAssertFalse(PlaceSelection.custom(longitude: 200, timezone: "Etc/GMT-8").isCustomLongitudeValid)

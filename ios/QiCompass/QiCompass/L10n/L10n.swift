@@ -389,6 +389,12 @@ enum L10n {
         /// zh: "搜不到?搜索页底部可自定义地点(经度 + 时区)。";en: "Can't find it? Custom location (longitude + time zone) at the bottom of search."
         static let customEntryHint = String(localized: "city.search.custom.entryHint")
 
+        /// 选中自定义地点后的显示名。zh: "自定义地点";en: "Custom location"
+        static let customPlace = String(localized: "city.search.custom.place")
+
+        /// 句子里提到自定义地点时的写法。zh: "出生地";en: "your birthplace"
+        static let placeInSentence = String(localized: "city.search.custom.placeInSentence")
+
         /// 经度字段标题。zh: "经度(东正西负)";en: "Longitude (E+/W−)"
         static let customLongitude = String(localized: "city.search.custom.longitude")
 
@@ -1015,6 +1021,10 @@ enum L10n {
     /// `required` / `cta.*` 与 M5 财富两问共用引用(key 不重复建)。
     /// 选项 value(睡眠/疲劳/体重/情绪/其他)是提交 payload,不本地化,不进本表。
     enum HealthForm {
+        /// 表单下的说明。zh: "提交后本章按你的情况生成 · 信息仅用于本命主的健康章，不进入其它章节"
+        /// en: "This chapter is written around your answers. They're used here only, not in any other chapter."
+        static let note = String(localized: "healthform.note")
+
         /// 章头 kicker。
         /// zh: "第 伍 章 · 生成前两问";en: "Chapter V · Two questions first"
         static let kicker = String(localized: "healthform.kicker")
@@ -1107,6 +1117,10 @@ enum L10n {
     /// 章头「取消」走 `L10n.Common.cancel`,「必答」/「生成本章」等走 `L10n.HealthForm`(共用)。
     /// preference value(保守/平衡/进攻)是提交 payload,不本地化,不进本表。
     enum WealthForm {
+        /// 表单下的说明。zh: "提交后本章按你的情况生成 · 信息仅用于本命主的财富章，不进入其它章节"
+        /// en: "This chapter is written around your answers. They're used here only, not in any other chapter."
+        static let note = String(localized: "wealthform.note")
+
         /// 章头 kicker。
         /// zh: "第 陆 章 · 生成前两问";en: "Chapter VI · Two questions first"
         static let kicker = String(localized: "wealthform.kicker")

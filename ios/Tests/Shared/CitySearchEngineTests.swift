@@ -173,6 +173,103 @@ final class CitySearchEngineTests: XCTestCase {
     }
 }
 
+/// 英文界面的城市名(2026-12-26):城市库里的行政区名是中文优先,英文界面此前显示成
+/// 「紐約市， 美国」,用户没法确认自己选对了。
+///
+/// 语言逐个显式传参,断言不随测试设备的语言变。
+final class CityNameLanguageTests: XCTestCase {
+
+    private var engine: CitySearchEngine!
+
+    override func setUpWithError() throws {
+        do {
+            engine = try CitySearchEngine(bundle: .main)
+        } catch {
+            throw XCTSkip("cities.sqlite 不可用: \(error.localizedDescription)")
+        }
+    }
+
+    private func city(_ geonameId: Int) throws -> CityRecord {
+        try XCTUnwrap(engine.records(ids: [geonameId]).first, "城市库缺 \(geonameId)")
+    }
+
+    /// 州 / 省英文名表按引用打包(与官网同一份):漏进包只会记日志,界面默默少一段,必须在这里拦。
+    func testAdmin1EnglishNamesAreBundled() {
+        XCTAssertNotNil(Bundle.main.url(forResource: "admin1_en", withExtension: "tsv"),
+                        "admin1_en.tsv 没进包——pbxproj 的 Resources 登记丢了")
+        XCTAssertEqual(Admin1EnglishNames.name(countryCode: "US", admin1Code: "NY"), "New York")
+        XCTAssertNil(Admin1EnglishNames.name(countryCode: "US", admin1Code: nil))
+        XCTAssertNil(Admin1EnglishNames.name(countryCode: "MT", admin1Code: "60"), "表里没有 → nil,不猜")
+    }
+
+    func testEnglishLabelNamesCityRegionAndCountry() throws {
+        let newYork = try city(5_128_581)
+        XCTAssertEqual(newYork.displayName(language: .en), "New York City")
+        XCTAssertEqual(newYork.subtitle(language: .en), "New York, United States")
+        XCTAssertEqual(newYork.displayLabel(language: .en), "New York City, New York, United States")
+        // 同名城市靠州区分
+        XCTAssertEqual(try city(4_409_896).displayLabel(language: .en), "Springfield, Missouri, United States")
+        XCTAssertEqual(try city(4_951_788).displayLabel(language: .en),
+                       "Springfield, Massachusetts, United States")
+    }
+
+    func testEnglishLabelDropsRepeatedParts() throws {
+        // 直辖市:省名与城市名相同
+        XCTAssertEqual(try city(1_816_670).displayLabel(language: .en), "Beijing, China")
+        // 城邦:只有一个词,副标题为空
+        for (geonameId, name) in [(1_880_252, "Singapore"), (2_993_458, "Monaco")] {
+            let record = try city(geonameId)
+            XCTAssertEqual(record.displayLabel(language: .en), name)
+            XCTAssertEqual(record.subtitle(language: .en), "")
+        }
+        // GeoNames 城市写 Macau、地区写 Macao,并排像拼写错误
+        XCTAssertEqual(try city(1_821_274).displayLabel(language: .en), "Macau")
+    }
+
+    /// 中文界面沿用原来的写法(逗号全角,Q8 / B1)。
+    func testChineseLabelsUnchanged() throws {
+        let newYork = try city(5_128_581)
+        for language: AppLanguage in [.zh, .zhHant] {
+            XCTAssertEqual(newYork.displayName(language: language), "紐約市")
+            XCTAssertEqual(newYork.displayLabel(language: language), "紐約市， 美国")
+            XCTAssertEqual(newYork.subtitle(language: language), "纽约州， 美国")
+        }
+    }
+
+    /// 写进请求与存档的名字不随界面语言变:合盘名册拿它拼条目 id,跟着语言变会把同一个人
+    /// 认成两个人。
+    func testArchiveNameIgnoresLanguage() throws {
+        let place = PlaceSelection.city(try city(5_128_581))
+        let resolved = BirthPlaceResolver.resolve(place)
+        XCTAssertEqual(resolved.placeName, "紐約市")
+        XCTAssertEqual(resolved.geonameId, 5_128_581)
+    }
+
+    /// 存档里的中文地名按城市 id 换成英文名;没有 id(老存档)就原样显示,不猜。
+    func testArchivedPlaceNameFollowsLanguage() {
+        XCTAssertEqual(
+            BirthPlaceName.display(placeName: "紐約市", geonameId: 5_128_581, language: .en), "New York City")
+        XCTAssertEqual(
+            BirthPlaceName.display(placeName: "紐約市", geonameId: 5_128_581, language: .zh), "紐約市")
+        XCTAssertEqual(
+            BirthPlaceName.display(placeName: "紐約市", geonameId: nil, language: .en), "紐約市")
+        XCTAssertNil(BirthPlaceName.display(placeName: nil, geonameId: nil, language: .en))
+    }
+
+    /// 自定义地点写进存档的是固定串,界面与句子各有自己的写法。
+    func testCustomPlaceNames() {
+        let stored = BirthPlaceResolver.customPlaceName
+        XCTAssertEqual(stored, "自定义地点", "存档里的固定串,改了会认不出老盘")
+        XCTAssertEqual(
+            BirthPlaceName.display(placeName: stored, geonameId: nil, language: .en),
+            L10n.CitySearch.customPlace)
+        XCTAssertEqual(
+            BirthPlaceName.inSentence(placeName: stored, geonameId: nil), L10n.CitySearch.placeInSentence)
+        XCTAssertEqual(
+            BirthPlaceName.inSentence(placeName: nil, geonameId: nil), L10n.CitySearch.placeInSentence)
+    }
+}
+
 /// S05 自定义地点测试:PlaceSelection 解析 + CommonTimezones 静态表合法性 +
 /// Etc/GMT 反符号按**系统 TimeZone 真值**解析回偏移钉死(不依赖 cities.sqlite)。
 final class PlaceSelectionTimezoneTests: XCTestCase {

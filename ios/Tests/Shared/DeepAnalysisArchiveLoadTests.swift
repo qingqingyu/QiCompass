@@ -224,7 +224,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         XCTAssertEqual(rebuilt.longitude, 116.4074, accuracy: 1e-9)
         XCTAssertEqual(rebuilt.latitude ?? 0, 39.9042, accuracy: 1e-9)
         XCTAssertEqual(rebuilt.ziHourRule, "zi_next_day")
-        XCTAssertNil(rebuilt.geonameId, "geonameId 不入存档(展示元数据，不参与计算)")
+        XCTAssertEqual(rebuilt.geonameId, 1816670, "城市 id 随盘存档:英文界面靠它查英文城市名")
         // A2(2026-11-06):birthDatetime 优先取存档的精确钟面 archived_birth_datetime
         //(= 用户当初输入的裸墙钟);老 payload 缺 key 才回退真太阳时派生近似值。
         // 此请求仍绝不回传 /api/bazi/calculate。

@@ -62,7 +62,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
   2. `python3 tools/check_city_db.py` PASS（结构 / manifest hash / 抽查）
   3. `python3 tools/check_golden_queries.py` PASS（全量条目 ≥80，XCTest 前的快速预检）
   4. iOS `GoldenQueriesTests` PASS（读同一份 golden_queries.json）
-  5. 官网城市子集：`python3 -I tools/export_site_cities.py --check` PASS（统一入口 `site-cities-data`；城市库或 city-data 表变了要重跑导出写回 `site/src/data/{cities,site-countries}.json`。city-data 下的 `capitals.tsv` / `admin1_en.tsv` / `countries_zh_hant.tsv` 是官网子集专用静态表，只进这一项，不进 1–4）
+  5. 官网城市子集：`python3 -I tools/export_site_cities.py --check` PASS（统一入口 `site-cities-data`；城市库或 city-data 表变了要重跑导出写回 `site/src/data/{cities,site-countries}.json`。city-data 下的 `capitals.tsv` / `admin1_en.tsv` / `countries_zh_hant.tsv` 是静态表，只进这一项，不进 1–4；其中 `admin1_en.tsv` 同时打进 App，英文界面写行政区名用——不参与搜索排序，改了还要过 iOS `CityNameLanguageTests`）
 - 搜索质量缺口修复路径：优先补 `curated_aliases.tsv` 回管线重建；**禁止**为单条 query 改排序公式特例（排序公式变更必须显式过全量 golden 表）
 
 ### Prompt 回归守护栏（2026-08-18，evalkit S06）

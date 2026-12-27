@@ -113,6 +113,7 @@
 		9C000000000000000000005B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000005B /* Localizable.xcstrings */; };
 		9C000000000000000000016A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000016A /* InfoPlist.xcstrings */; };
 		9C000000000000000000005C /* cities.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000005C /* cities.sqlite */; };
+		AA5600000000000000000414 /* admin1_en.tsv in Resources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000415 /* admin1_en.tsv */; };
 		9C00000000000000000000FE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9C10000000000000000000FE /* PrivacyInfo.xcprivacy */; };
 		9C00000000000000000000F3 /* QiSongti-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000F3 /* QiSongti-Regular.otf */; };
 		9C00000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt */; };
@@ -357,6 +358,7 @@
 		9C100000000000000000005B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		9C100000000000000000016A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		9C100000000000000000005C /* cities.sqlite */ = {isa = PBXFileReference; lastKnownFileType = file; path = cities.sqlite; sourceTree = "<group>"; };
+		AA5600000000000000000415 /* admin1_en.tsv */ = {isa = PBXFileReference; lastKnownFileType = text; name = admin1_en.tsv; path = "../../tools/city-data/admin1_en.tsv"; sourceTree = SOURCE_ROOT; };
 		9C10000000000000000000FE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9C1000000000000000000F3 /* QiSongti-Regular.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = QiSongti-Regular.otf; sourceTree = "<group>"; };
 		9C1000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE-SourceHanSerif-OFL.txt; sourceTree = "<group>"; };
@@ -749,6 +751,7 @@
 				9C100000000000000000005B /* Localizable.xcstrings */,
 				9C100000000000000000016A /* InfoPlist.xcstrings */,
 				9C100000000000000000005C /* cities.sqlite */,
+				AA5600000000000000000415 /* admin1_en.tsv */,
 				9C10000000000000000000FE /* PrivacyInfo.xcprivacy */,
 				9C1000000000000000000F3 /* QiSongti-Regular.otf */,
 				9C1000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt */,
@@ -945,6 +948,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				9C000000000000000000005B /* Localizable.xcstrings in Resources */,
 				9C000000000000000000016A /* InfoPlist.xcstrings in Resources */,
 				9C000000000000000000005C /* cities.sqlite in Resources */,
+				AA5600000000000000000414 /* admin1_en.tsv in Resources */,
 				9C00000000000000000000FE /* PrivacyInfo.xcprivacy in Resources */,
 				9C00000000000000000000F3 /* QiSongti-Regular.otf in Resources */,
 				9C00000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt in Resources */,

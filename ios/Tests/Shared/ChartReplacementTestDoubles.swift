@@ -231,7 +231,9 @@ enum TestCharts {
 
     static func request(
         birthDatetime: String = "1990-03-15T14:30:00",
-        utcOffsetSeconds: Int? = nil
+        utcOffsetSeconds: Int? = nil,
+        placeName: String? = "北京",
+        geonameId: Int? = 1816670
     ) -> BaziCalculateRequest {
         BaziCalculateRequest(
             birthDatetime: birthDatetime,
@@ -239,8 +241,8 @@ enum TestCharts {
             gender: "male",
             longitude: 116.4,
             latitude: 39.9,
-            placeName: "北京",
-            geonameId: 1816670,
+            placeName: placeName,
+            geonameId: geonameId,
             ziHourRule: "zi_next_day",
             utcOffsetSeconds: utcOffsetSeconds
         )

@@ -285,30 +285,44 @@ final class ChartSnapshotStore {
 
 extension ChartSnapshot {
 
-    /// 只解 `archived_birth_datetime` 单键的最小 payload 视图(A2):
-    /// archivedDisplayRequest 仅消费这一个字段,键名映射与 BaziResponse 的
-    /// CodingKeys 同款(显式 snake_case),缺 key → nil(decodeIfPresent 语义
-    /// 由 Optional 承载)。
-    private struct ArchivedWallClock: Decodable {
+    /// 只解存档注入的两个键(出生钟面 / 城市 id)的最小 payload 视图(A2):键名映射与
+    /// BaziResponse 的 CodingKeys 同款(显式 snake_case),缺 key → nil(decodeIfPresent
+    /// 语义由 Optional 承载)。
+    private struct ArchivedBirth: Decodable {
         let archivedBirthDatetime: String?
+        let archivedGeonameId: Int?
         enum CodingKeys: String, CodingKey {
             case archivedBirthDatetime = "archived_birth_datetime"
+            case archivedGeonameId = "archived_geoname_id"
+        }
+    }
+
+    /// 出生地的城市库 id(自定义地点 / 老快照 / payload 损坏 → nil)。展示用:英文界面
+    /// 按它把存档的中文地名换成英文名(`BirthPlaceName`)。
+    var archivedGeonameId: Int? {
+        do {
+            return try APICoder.decoder.decode(ArchivedBirth.self, from: payload).archivedGeonameId
+        } catch {
+            AppLogger.persistence.error(
+                "op=chartSnapshot.archivedGeonameId payload_decode_failed hash=\(self.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+            return nil
         }
     }
 
     /// 从存档字段重建 BaziCalculateRequest(与 `decodeResponse(from:)` 配对,
     /// 共同支撑「深度解析 Tab 直读存档,不重复填表」)。
     ///
-    /// **用途边界(重要)**:此请求只喂给展示层——下游实际只消费 gender /
-    /// placeName / longitude 三个字段(ChartHeaderView);发往后端的重算请求另走
+    /// **用途边界(重要)**:此请求只喂给展示层——下游只读出生钟面 / 性别 / 地名 /
+    /// 城市 id / 经度(ChartHeaderView、深度主页);发往后端的重算请求另走
     /// `birthRequest(contentHash:)`(D4 B1)。**绝不回传 /api/bazi/calculate**:
     /// birthDatetime 老快照由真太阳时(birthSolarTime)在出生城市时区下派生,
     /// 是近似钟面,不是用户当初输入的裸墙钟(S02 契约),用它重排会得到错误的
     /// contentHash。
     ///
     /// 字段映射:cityLongitude→longitude、cityLatitude→latitude、cityName→placeName、
-    /// cityTimezone→timezone(老快照 nil 兜底设备时区)、geonameId 不入存档(→ nil,
-    /// 属展示元数据,不参与任何计算)。
+    /// cityTimezone→timezone(老快照 nil 兜底设备时区)、payload 的 archived_geoname_id→
+    /// geonameId(英文界面查英文城市名用,不参与任何计算)。
     /// 时辰未知存档字段(hour_known / late_night)**不在此重建**——它们只活在
     /// payload(decodeResponse 可读,BaziResponse.isHourKnown / lateNight);
     /// display request 的 hourKnown 保持默认 true,不参与任何计算(见上用途边界)。
@@ -321,20 +335,18 @@ extension ChartSnapshot {
         // A2(2026-11-06):hero「出生时刻」优先取存档 payload 的**精确钟面**
         // archived_birth_datetime(3695b6a 起随 upsert 注入,就是用户当初输入的
         // 裸墙钟);仅老 payload 缺 key 时回退真太阳时近似派生(现状)。
-        // 只解本键的最小视图(镜像 BaziResponse 的 CodingKeys 映射):本请求
-        // 只消费这一个 payload 字段,无关字段损坏不牵连本字段误回退,解码
-        // 也无需扫全量;老 payload 缺 key 解码为 nil 不 crash,payload 整体
-        // 非 JSON(损坏)显式记日志后回退派生值——展示层兜底,不断头。
-        var archivedWall: String? = nil
+        // 只解用到的键(镜像 BaziResponse 的 CodingKeys 映射):无关字段损坏不牵连
+        // 本请求误回退,解码也无需扫全量;老 payload 缺 key 解码为 nil 不 crash,
+        // payload 整体非 JSON(损坏)显式记日志后回退派生值——展示层兜底,不断头。
+        var archived: ArchivedBirth? = nil
         do {
-            archivedWall = try APICoder.decoder
-                .decode(ArchivedWallClock.self, from: payload).archivedBirthDatetime
+            archived = try APICoder.decoder.decode(ArchivedBirth.self, from: payload)
         } catch {
             AppLogger.persistence.error(
                 "op=chartSnapshot.archivedDisplayRequest payload_decode_failed hash=\(self.contentHash, privacy: .public) error=\(String(describing: error), privacy: .public) — 回退真太阳时近似钟面"
             )
         }
-        if let archivedWall, !archivedWall.isEmpty {
+        if let archivedWall = archived?.archivedBirthDatetime, !archivedWall.isEmpty {
             return BaziCalculateRequest(
                 birthDatetime: archivedWall,
                 timezone: tzName,
@@ -342,7 +354,7 @@ extension ChartSnapshot {
                 longitude: cityLongitude,
                 latitude: cityLatitude,
                 placeName: cityName,
-                geonameId: nil,
+                geonameId: archived?.archivedGeonameId,
                 ziHourRule: ziHourRule
             )
         }
@@ -357,13 +369,13 @@ extension ChartSnapshot {
             longitude: cityLongitude,
             latitude: cityLatitude,
             placeName: cityName,
-            geonameId: nil,
+            geonameId: archived?.archivedGeonameId,
             ziHourRule: ziHourRule
         )
     }
 
     /// T5(2026-11-22 竞品差评对照):出生**钟面**日期组件(年/月/日/时/分)。
-    /// 复用 ArchivedWallClock 读 archived_birth_datetime(用户当初输入的裸墙钟),
+    /// 复用 ArchivedBirth 读 archived_birth_datetime(用户当初输入的裸墙钟),
     /// **UTC 锁定**解析(与 ChartHeaderView.heroDate 同口径,不做任何时区换算)。
     /// 老 payload 缺 key / 字符串非法 → 记日志后 nil(调用方回退 birthSolarTime +
     /// 出生地时区的现状口径,回退处打 info 日志)。**只作展示用途**(命主行年份 /
@@ -374,7 +386,7 @@ extension ChartSnapshot {
         var wall: String? = nil
         do {
             wall = try APICoder.decoder
-                .decode(ArchivedWallClock.self, from: payload).archivedBirthDatetime
+                .decode(ArchivedBirth.self, from: payload).archivedBirthDatetime
         } catch {
             // 对齐 archivedDisplayRequest 写法:带上 error 详情,区分非 JSON/类型不符
             AppLogger.persistence.error(
@@ -417,7 +429,8 @@ extension ChartSnapshot {
     /// (timezone 自 S03 起必存档),出现即数据损坏,不用设备时区静默兜底
     /// (CLAUDE.md 错误显式传播)。
     ///
-    /// `geonameId` 不入存档 → nil(展示元数据,不参与 content_hash)。
+    /// `geonameId` 随新盘带下去(展示元数据,不参与 content_hash):丢了的话,补完时辰的
+    /// 新盘在英文界面查不到英文城市名。
     func addHourRequest(hour: Int, minute: Int) throws -> BaziCalculateRequest {
         guard let tzName = cityTimezone, let tz = TimeZone(identifier: tzName) else {
             throw AddHourError.timezoneMissing(contentHash: contentHash)
@@ -442,7 +455,7 @@ extension ChartSnapshot {
             longitude: cityLongitude,
             latitude: cityLatitude,
             placeName: cityName,
-            geonameId: nil,
+            geonameId: archivedGeonameId,
             ziHourRule: ziHourRule,
             hourKnown: true,
             lateNight: nil

@@ -3203,6 +3203,52 @@
         }
       }
     },
+    "city.search.custom.place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom location"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义地点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定義地點"
+          }
+        }
+      }
+    },
+    "city.search.custom.placeInSentence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your birthplace"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出生地"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出生地"
+          }
+        }
+      }
+    },
     "city.search.custom.timezone" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10821,6 +10867,29 @@
         }
       }
     },
+    "healthform.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chapter is written around your answers. They're used here only, not in any other chapter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交后本章按你的情况生成 · 信息仅用于本命主的健康章，不进入其它章节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交後本章按你的情況生成 · 資訊僅用於本命主的健康章，不進入其它章節"
+          }
+        }
+      }
+    },
     "healthform.required" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15513,6 +15582,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 陸 章 · 生成前兩問"
+          }
+        }
+      }
+    },
+    "wealthform.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chapter is written around your answers. They're used here only, not in any other chapter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交后本章按你的情况生成 · 信息仅用于本命主的财富章，不进入其它章节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交後本章按你的情況生成 · 資訊僅用於本命主的財富章，不進入其它章節"
           }
         }
       }

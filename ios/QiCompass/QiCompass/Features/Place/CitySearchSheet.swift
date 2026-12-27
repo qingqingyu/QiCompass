@@ -222,7 +222,7 @@ struct CitySearchSheet: View {
         .scrollContentBackground(.hidden)
     }
 
-    /// 单条结果行:主名 + 副标题(admin1, 国家)。
+    /// 单条结果行:主名 + 副标题(行政区, 国家;英文界面的 Singapore 等没有副标题)。
     private func row(_ record: CityRecord) -> some View {
         Button {
             select(.city(record))
@@ -231,9 +231,11 @@ struct CitySearchSheet: View {
                 Text(record.displayName)
                     .font(.body.weight(.medium))
                     .foregroundStyle(BaziTheme.ink)
-                Text(record.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(BaziTheme.inkMuted)
+                if !record.subtitle.isEmpty {
+                    Text(record.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(BaziTheme.inkMuted)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // 整行可点:`.plain` 按钮只认文字本身,城市名右边的空白点了没反应

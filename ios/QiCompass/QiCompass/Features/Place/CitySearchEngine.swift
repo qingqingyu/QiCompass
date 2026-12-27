@@ -22,19 +22,99 @@ struct CityRecord: Identifiable, Equatable, Sendable, Codable {
     let timezone: String
     let population: Int
     let isCN: Bool
+    /// 国家英文名(英文界面用)。改版前存下的草稿 / 合盘名册里没有 → nil
+    var countryNameEn: String? = nil
+    /// 一级行政区代码(英文界面查州 / 省名用,见 `Admin1EnglishNames`);新加坡、摩纳哥等没有
+    var admin1Code: String? = nil
 
     var id: Int { geonameId }
-    /// 结果行主名:中文优先(Q7)
-    var displayName: String { nameZh ?? name }
-    /// 结果行副标题:「admin1, 国家」(Cambridge · 马萨诸塞， 美国)
-    var subtitle: String {
+    /// 存档与请求里的地名。**不随界面语言变**:合盘名册拿它拼条目 id,跟着语言变会把
+    /// 同一个人认成两个人。
+    var archiveName: String { nameZh ?? name }
+    /// 结果行主名,用界面语言
+    var displayName: String { displayName(language: AppLanguage.current) }
+    /// 结果行副标题:「行政区， 国家」/ "Region, Country"
+    var subtitle: String { subtitle(language: AppLanguage.current) }
+    /// 表单与确认页回显。中文「城市， 国家」(Q8;逗号全角 B1);英文带上州 / 省
+    var displayLabel: String { displayLabel(language: AppLanguage.current) }
+
+    /// 中文界面中文优先(Q7);英文界面用 GeoNames 主名。
+    func displayName(language: AppLanguage) -> String {
+        language.isChinese ? archiveName : name
+    }
+
+    /// 英文界面可能为空串(Singapore、Monaco 没有更多可说),调用方不渲染空行。
+    func subtitle(language: AppLanguage) -> String {
+        guard language.isChinese else {
+            return englishParts.dropFirst().joined(separator: ", ")
+        }
         if let admin = admin1Name, !admin.isEmpty {
             return "\(admin)， \(countryNameZh)"
         }
         return countryNameZh
     }
-    /// 表单回显:「城市, 国家」(Q8,只显示这两项;逗号全角 B1,随界面层)
-    var displayLabel: String { "\(displayName)， \(countryNameZh)" }
+
+    /// 英文带州 / 省:美国有 20 座 Springfield,只写 "Springfield, United States" 用户没法
+    /// 确认自己选对了。
+    func displayLabel(language: AppLanguage) -> String {
+        language.isChinese
+            ? "\(archiveName)， \(countryNameZh)"
+            : englishParts.joined(separator: ", ")
+    }
+
+    /// 英文地名的各段(城市 → 州 / 省 → 国家),与前面重复的段去掉:
+    /// "Singapore, Singapore" → "Singapore","Beijing, Beijing, China" → "Beijing, China"。
+    private var englishParts: [String] {
+        func isSame(_ lhs: String, _ rhs: String) -> Bool {
+            lhs.compare(rhs, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+        // GeoNames 把城市写作 Macau、地区写作 Macao,并排看像拼写错误
+        let country = countryCode == "MO" ? "Macau" : countryNameEn
+        var region = Admin1EnglishNames.name(countryCode: countryCode, admin1Code: admin1Code)
+        // 城邦:Monaco 的区划叫 "Municipality of Monaco",写出来没有新信息
+        if let country, isSame(name, country), region?.contains(name) == true { region = nil }
+        var parts = [name]
+        for part in [region, country].compactMap({ $0 }) where !part.isEmpty {
+            if !parts.contains(where: { isSame($0, part) }) { parts.append(part) }
+        }
+        return parts
+    }
+}
+
+// MARK: - 一级行政区英文名
+
+/// 州 / 省的英文名(`tools/city-data/admin1_en.tsv`,与官网城市子集同一张表,按引用打包进
+/// App)。城市库的 `admin1_name` 是中文优先,英文界面用不上。第一次用到才加载。
+enum Admin1EnglishNames {
+    private static let table: [String: String] = load()
+
+    /// 查不到 → nil(马耳他等地的区划代码不在表里),调用方少写一段,不猜。
+    static func name(countryCode: String, admin1Code: String?) -> String? {
+        guard let admin1Code, !admin1Code.isEmpty else { return nil }
+        return table["\(countryCode).\(admin1Code)"]
+    }
+
+    /// 表缺失 / 读不出:记 error 后退回「没有州 / 省名」,不挡用户选城市。
+    /// `CitySearchEngineTests` 锁它确实打进了包。
+    private static func load() -> [String: String] {
+        guard let url = Bundle.main.url(forResource: "admin1_en", withExtension: "tsv") else {
+            AppLogger.app.error("op=admin1EnglishNames.load missing_resource admin1_en.tsv")
+            return [:]
+        }
+        do {
+            // 每行:代码 <TAB> 名称 <TAB> ascii 名 <TAB> geonameId;# 开头是注释
+            let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
+            return lines.reduce(into: [:]) { table, line in
+                let columns = line.split(separator: "\t", omittingEmptySubsequences: false)
+                guard !line.hasPrefix("#"), columns.count >= 2 else { return }
+                table[String(columns[0])] = String(columns[1])
+            }
+        } catch {
+            AppLogger.app.error(
+                "op=admin1EnglishNames.load failed error=\(String(describing: error), privacy: .public)")
+            return [:]
+        }
+    }
 }
 
 // MARK: - 出生地选择(城市 / 自定义地点,S05)
@@ -68,7 +148,15 @@ enum PlaceSelection: Equatable, Codable, Sendable {
         switch self {
         case .city(let record): return record.displayLabel
         case .custom(_, let timezone):
-            return "自定义地点 · \(Self.gmtLabel(timezone))"
+            return "\(L10n.CitySearch.customPlace) · \(Self.gmtLabel(timezone))"
+        }
+    }
+
+    /// 句子里的写法:城市名;自定义地点写「出生地」(「自定义地点的真太阳时」读不通)。
+    var nameInSentence: String {
+        switch self {
+        case .city(let record): return record.displayName
+        case .custom: return L10n.CitySearch.placeInSentence
         }
     }
 
@@ -117,6 +205,9 @@ enum PlaceSelection: Equatable, Codable, Sendable {
 /// PlaceSelection.custom——时区显式必填,消灭「设备时区静默顶替」的过渡语义)。
 enum BirthPlaceResolver {
 
+    /// 自定义地点写进存档与请求的固定名(不随界面语言变;界面显示走 `BirthPlaceName`)。
+    static let customPlaceName = "自定义地点"
+
     /// 解析结果(S02 契约五字段,timezone/longitude 必填,余为存档展示元数据)。
     struct Resolved {
         let timezone: String
@@ -133,7 +224,7 @@ enum BirthPlaceResolver {
                 timezone: record.timezone,
                 longitude: record.longitude,
                 latitude: record.latitude,
-                placeName: record.displayName,
+                placeName: record.archiveName,
                 geonameId: record.geonameId
             )
         case .custom(let longitude, let timezone):
@@ -141,7 +232,7 @@ enum BirthPlaceResolver {
                 timezone: timezone,
                 longitude: longitude,
                 latitude: nil,
-                placeName: "自定义地点",
+                placeName: customPlaceName,
                 geonameId: nil
             )
         }
@@ -152,6 +243,47 @@ enum BirthPlaceResolver {
     /// 请求设备时区」分裂(钟面提取会错时辰)。
     static func effectiveTimezoneName(_ selection: PlaceSelection?) -> String? {
         selection?.timezone
+    }
+}
+
+// MARK: - 存档地名的界面显示
+
+/// 存档 / 请求里的地名 → 界面语言的城市名。存档名是中文优先的固定串(见
+/// `CityRecord.archiveName`),英文界面直接显示就会冒出「紐約市」,要按城市 id 换成英文名。
+enum BirthPlaceName {
+    /// 城市 id → 英文名(视图每次重绘都会取,不重复开库)。
+    private static let englishNames = NSCache<NSNumber, NSString>()
+
+    /// 句子里的写法(「纽约 14:30，真太阳时是 13:47」);自定义地点与没有地名的老快照写「出生地」。
+    static func inSentence(placeName: String?, geonameId: Int?) -> String {
+        guard placeName != BirthPlaceResolver.customPlaceName,
+              let name = display(placeName: placeName, geonameId: geonameId)
+        else { return L10n.CitySearch.placeInSentence }
+        return name
+    }
+
+    /// placeName 缺失(老快照)→ nil,调用方自选回退(「自定义经度 …」)。
+    static func display(
+        placeName: String?, geonameId: Int?, language: AppLanguage = AppLanguage.current
+    ) -> String? {
+        guard let placeName, !placeName.isEmpty else { return nil }
+        if placeName == BirthPlaceResolver.customPlaceName { return L10n.CitySearch.customPlace }
+        guard !language.isChinese, let geonameId else { return placeName }
+        if let cached = englishNames.object(forKey: NSNumber(value: geonameId)) {
+            return cached as String
+        }
+        do {
+            guard let record = try CitySearchEngine().records(ids: [geonameId]).first else {
+                AppLogger.app.warning("op=birthPlaceName.display unknown_city geoname_id=\(geonameId)")
+                return placeName
+            }
+            englishNames.setObject(record.name as NSString, forKey: NSNumber(value: geonameId))
+            return record.name
+        } catch {
+            AppLogger.app.error(
+                "op=birthPlaceName.display lookup_failed geoname_id=\(geonameId) error=\(String(describing: error), privacy: .public)")
+            return placeName
+        }
     }
 }
 
@@ -325,7 +457,8 @@ final class CitySearchEngine {
 
     private static let baseSelect = """
         SELECT c.geoname_id, c.name, c.name_zh, c.country_code, c.admin1_name,
-               co.name_zh, c.lat, c.lon, t.iana_name, c.population, c.is_cn
+               co.name_zh, c.lat, c.lon, t.iana_name, c.population, c.is_cn,
+               co.name_en, c.admin1_code
         FROM cities c
         JOIN timezones t ON t.tz_id = c.tz_id
         JOIN countries co ON co.country_code = c.country_code
@@ -386,6 +519,7 @@ final class CitySearchEngine {
             }
             let nameZh = sqlite3_column_type(stmt, 2) == SQLITE_NULL ? nil : text(2)
             let admin1 = sqlite3_column_type(stmt, 4) == SQLITE_NULL ? nil : text(4)
+            let admin1Code = sqlite3_column_type(stmt, 12) == SQLITE_NULL ? nil : text(12)
             rows.append(CityRecord(
                 geonameId: Int(sqlite3_column_int64(stmt, 0)),
                 name: text(1),
@@ -397,7 +531,9 @@ final class CitySearchEngine {
                 longitude: Double(sqlite3_column_int64(stmt, 7)) / 10_000.0,
                 timezone: text(8),
                 population: Int(sqlite3_column_int64(stmt, 9)),
-                isCN: sqlite3_column_int(stmt, 10) == 1
+                isCN: sqlite3_column_int(stmt, 10) == 1,
+                countryNameEn: text(11),
+                admin1Code: admin1Code
             ))
         }
         return rows

@@ -2,7 +2,8 @@
 # 用途:tools/export_site_cities.py 给官网城市子集补「一级行政区」的英文名——cities.sqlite 的
 # admin1_name 是「中文优先、英文兜底」(iOS 展示口径),英文站无法直接用;英文站城市列表靠它
 # 区分同名城市(Springfield, Illinois / Springfield, Missouri)。静态内嵌保证确定性,导出脚本
-# 运行时不联网。来源:https://download.geonames.org/export/dump/admin1CodesASCII.txt
+# 运行时不联网。同一份文件也打进 App(英文界面写行政区名,CitySearchEngine.swift)。
+# 来源:https://download.geonames.org/export/dump/admin1CodesASCII.txt
 # (2026-12-21 抓取,3803 条)。改本文件后必须重跑 python3 tools/export_site_cities.py。
 # 格式: code <TAB> name <TAB> asciiname <TAB> geonameId(code = ISO 国家码.行政区码)
 AD.02	Canillo	Canillo	3041203
