@@ -405,7 +405,7 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
 
         XCTAssertEqual(vm.tempAlias, "相亲对象甲")
         XCTAssertEqual(vm.tempGender, "male")
-        XCTAssertEqual(vm.tempPlace?.displayLabel, "北京， 中国")
+        XCTAssertEqual(vm.tempPlace, .city(Self.makePlace(displayName: "北京", gid: 1816670)))
         // 钟面回填(2026-09-19 拆双字段):两绑定同一 instant 双写;回填值 =
         // entry input 钟面串按出生地时区反解析(与 tempWallTimeString 互逆,不漂移)。
         // 注意合成口径:时分取锚点钟面、秒归 0 ≠ 添加时塞进表单的裸 instant
@@ -449,7 +449,7 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
                        "存档 entry 不可进修改态")
         XCTAssertEqual(vm.tempAlias, "草稿", "失败路径表单不动")
         XCTAssertEqual(vm.tempGender, "female")
-        XCTAssertEqual(vm.tempPlace?.displayLabel, "北京， 中国")
+        XCTAssertEqual(vm.tempPlace, .city(Self.makePlace(displayName: "北京", gid: 1)))
     }
 
     func testBeginEditTempEntry_钟面串损坏_返回false表单不动() {
@@ -633,7 +633,7 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         CompatibilityRosterPersistence.saveTempDraft(state)
         let loaded = CompatibilityRosterPersistence.loadTempDraft()
         XCTAssertEqual(loaded, state)
-        XCTAssertEqual(loaded.place?.displayLabel, "自定义地点 · GMT+6")
+        XCTAssertEqual(loaded.place?.displayLabel, "\(L10n.CitySearch.customPlace) · GMT+6")
     }
 
     func testTempDraft_无持久化时_load返回default() {
@@ -673,7 +673,8 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         let loaded = CompatibilityRosterPersistence.loadTempDraft()
         XCTAssertEqual(loaded.birthDate, Date(timeIntervalSince1970: 700_000_000))
         XCTAssertEqual(loaded.gender, "female")
-        XCTAssertEqual(loaded.place?.displayLabel, "上海， 中国")
+        XCTAssertEqual(
+            loaded.place, .city(Self.makePlace(displayName: "上海", longitude: 121.4737, gid: 1796236)))
     }
 
     @MainActor
@@ -697,7 +698,8 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         XCTAssertEqual(newVM.tempBirthDate, Date(timeIntervalSince1970: 800_000_000))
         XCTAssertEqual(newVM.tempBirthTime, Date(timeIntervalSince1970: 800_123))
         XCTAssertEqual(newVM.tempGender, "female")
-        XCTAssertEqual(newVM.tempPlace?.displayLabel, "广州， 中国")
+        XCTAssertEqual(
+            newVM.tempPlace, .city(Self.makePlace(displayName: "广州", longitude: 113.2644, gid: 1809858)))
         XCTAssertEqual(newVM.tempAlias, "", "alias 不持久化，VM init 后默认空")
     }
 
@@ -755,7 +757,8 @@ final class CompatibilityViewModelBatchTests: XCTestCase {
         // reset 后字段应回填本次保存的草稿值(不是硬编码默认)
         XCTAssertEqual(vm.tempBirthDate, Date(timeIntervalSince1970: 750_000_000))
         XCTAssertEqual(vm.tempGender, "female")
-        XCTAssertEqual(vm.tempPlace?.displayLabel, "深圳， 中国")
+        XCTAssertEqual(
+            vm.tempPlace, .city(Self.makePlace(displayName: "深圳", longitude: 114.0579, gid: 1795565)))
         XCTAssertEqual(vm.tempAlias, "", "alias 永远清空")
     }
 

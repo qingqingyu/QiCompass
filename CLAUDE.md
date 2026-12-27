@@ -62,7 +62,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
   2. `python3 tools/check_city_db.py` PASS（结构 / manifest hash / 抽查）
   3. `python3 tools/check_golden_queries.py` PASS（全量条目 ≥80，XCTest 前的快速预检）
   4. iOS `GoldenQueriesTests` PASS（读同一份 golden_queries.json）
-  5. 官网城市子集：`python3 -I tools/export_site_cities.py --check` PASS（统一入口 `site-cities-data`；城市库或 city-data 表变了要重跑导出写回 `site/src/data/{cities,site-countries}.json`。city-data 下的 `capitals.tsv` / `admin1_en.tsv` / `countries_zh_hant.tsv` 是官网子集专用静态表，只进这一项，不进 1–4）
+  5. 官网城市子集：`python3 -I tools/export_site_cities.py --check` PASS（统一入口 `site-cities-data`；城市库或 city-data 表变了要重跑导出写回 `site/src/data/{cities,site-countries}.json`。city-data 下的 `capitals.tsv` / `admin1_en.tsv` / `countries_zh_hant.tsv` 是静态表，只进这一项，不进 1–4；其中 `admin1_en.tsv` 同时打进 App，英文界面写行政区名用——不参与搜索排序，改了还要过 iOS `CityNameLanguageTests`）
 - 搜索质量缺口修复路径：优先补 `curated_aliases.tsv` 回管线重建；**禁止**为单条 query 改排序公式特例（排序公式变更必须显式过全量 golden 表）
 
 ### Prompt 回归守护栏（2026-08-18，evalkit S06）
@@ -198,7 +198,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - **Memorable Thing**:"专业不忽悠,不像算命软件" — 宣纸上的焦墨圆、一枚朱印、一行竖排宋体
 - **色板**:`#E7E2D5` 国画旧宣纸(主背景,2026-08-31 换轨,原冷宣纸 `#F3F1EC`) / `#17161A` 焦墨(CTA 底,`inkDeep`;暗色反转) / `#A83226` 印章朱红(`cinnabar`,**仅印章级小元素:SealStamp/付费标/聚焦线/当前时辰点,禁止 CTA 与大面积**) / `#2F5E4A` 墨青(吉) / `#1C1B1E` 浓墨文字;Dark = 夜宣纸(dyn 双值保留)
 - **字体**:中文全走宋体 = **打包思源宋体子集**(SC=`QiSongti-Regular.otf` GBK 全汉字+App 词条;zh-hant=`QiSongtiTC-Regular.otf` Big5;OFL 保留名 "Source" 故子集改名)——2026-10-18 晚拍板全宋体(同日 S1b 文楷真机目验被用户否决);真机默认无楷/宋且 Apple 下载 API 在 iOS 27 空成功,系统字体不可依赖(S1.0 结论不变);BaziFont 探测序打包名优先/系统名回退 + SF Pro Text tabular-nums(数字) + latinCaps 大字距小写标(QICOMPASS)。**护栏**:动 `tools/build_songti_fonts.py` / 两 .otf / 新增含 CJK 界面词条后须跑该脚本(或 `--verify`)PASS
-- **品牌指纹**:墨圆 EnsoView / 朱印 SealStamp / 竖排 VText / 大写数字编号(壹-捌)
+- **品牌指纹**:毛笔墨圆 BrushEnsoView(小图标用矢量 EnsoView)/ 朱印 SealStamp / 竖排 VText / 大写数字编号(壹-捌)
 - **生肖 chip 小图标**(2026-12-25):`ZodiacChip_*.imageset` 是 `tools/build_zodiac_chip_icons.py` 从 `Zodiac_*` 原图生成的产物,勿手改;换原图或改脚本后重跑,`tools/check.py` 的 `zodiac-chip-icons` 项(`--check`)拦截
 - **布局**:卡片让位 hairline(ink@18%);dashed hairline 专用于锁框/临时态;Capsule 只留 chip;CTA radius 5
 - **动效三式**:ink-in(blur 7→0) / stamp(1.9→1 spring) / breathe(7s);reduce-motion 全降级

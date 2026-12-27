@@ -10,13 +10,13 @@ import XCTest
 ///    **静默丢弃**(构建绿、Assets.car 无条目、运行时 Image=nil),「顶部 1/4 屏
 ///    空白 + chip 图标占位文字偏右」两个视觉 bug 的共同根因。已转透明底 PNG,
 ///    本组测试防同类回归再次静默发生。
-/// 2. **文案纯函数**:`revealSubLabel`(zh 保留命理双轨 / EN "Wood Ox · 1985"
-///    去黑话)+ `revealDayMasterDisplay`(日主展示串,日柱歧义 nil 不猜)。
+/// 2. **文案纯函数**:`revealTitle` / `revealPastYear` / `revealYearLine`(标题、过去那一年、
+///    八字年)+ `revealDayMasterDisplay`(日主展示串,日柱歧义 nil 不猜)。
 ///    language 显式传参——`AppLanguage.current` 读系统语言且无测试注入通道,
 ///    设备语言会左右断言结果(2026-09-23 测试假红教训)。
 /// 3. **整屏渲染走查**:临时 window 挂载真实 ZodiacRevealView(挂载范式同
-///    PaywallLayoutTests),等盖章动效落定后快照,断言印章带确实有墨(资产 ×
-///    布局联动);快照进 xcresult 供人工走查(chip 等宽一行/居中/需磨合扁平)。
+///    PaywallLayoutTests),等盖章动效落定后快照,断言生肖图所在区域确实有墨(资产 ×
+///    布局联动);快照进 xcresult 供人工走查(一屏放得下 / 图不压年柱 / 两行不折行)。
 @MainActor
 final class ZodiacRevealTests: XCTestCase {
 
@@ -125,46 +125,21 @@ final class ZodiacRevealTests: XCTestCase {
 
     // MARK: - 2. 文案纯函数
 
-    /// zh / zh-Hant:命理 + 公历双轨(Q13 C+ii,2026-09-23 收拢进 helper 行为零变化)。
-    func test_revealSubLabel_chineseKeepsLegacyDualTrack() {
-        for language: AppLanguage in [.zh, .zhHant] {
-            XCTAssertEqual(
-                ZodiacHelper.revealSubLabel(
-                    zodiac: "Ox", yearGanZhi: "乙丑", yearGanElement: "wood",
-                    gender: "female", birthYear: 1985, language: language
-                ),
-                "坤造(女) · 乙丑年(1985)"
-            )
-            XCTAssertEqual(
-                ZodiacHelper.revealSubLabel(
-                    zodiac: "Dragon", yearGanZhi: "庚辰", yearGanElement: "metal",
-                    gender: "male", birthYear: 2000, language: language
-                ),
-                "乾造(男) · 庚辰年(2000)"
-            )
+    /// 大标题:中文「属牛」(年柱干支另在图左竖排),英文 "Wood Ox"。
+    func test_revealTitle_threeLanguages() {
+        func title(_ zodiac: String?, _ element: String?, _ language: AppLanguage) -> String? {
+            ZodiacHelper.revealTitle(zodiac: zodiac, yearGanElement: element, language: language)
         }
-    }
-
-    /// EN:去命理黑话(坤造/干支),"Wood Ox · 1985"。
-    func test_revealSubLabel_englishDropsJargon() {
-        XCTAssertEqual(
-            ZodiacHelper.revealSubLabel(
-                zodiac: "Ox", yearGanZhi: "乙丑", yearGanElement: "wood",
-                gender: "female", birthYear: 1985, language: .en
-            ),
-            "Wood Ox · 1985"
-        )
-    }
-
-    /// EN:五行 key 缺失(理论不可达)→ 诚实退到 "Ox · 1985",不编造。
-    func test_revealSubLabel_englishWithoutElementFallsBack() {
-        XCTAssertEqual(
-            ZodiacHelper.revealSubLabel(
-                zodiac: "Ox", yearGanZhi: "乙丑", yearGanElement: nil,
-                gender: "female", birthYear: 1985, language: .en
-            ),
-            "Ox · 1985"
-        )
+        XCTAssertEqual(title("Ox", "wood", .zh), "属牛")
+        XCTAssertEqual(title("Dragon", "metal", .zhHant), "屬龍", "繁体生肖字")
+        XCTAssertEqual(title("Ox", "wood", .en), "Wood Ox")
+        // 五行 key 缺失(理论不可达)→ 退裸生肖,不编造
+        XCTAssertEqual(title("Ox", nil, .en), "Ox")
+        // 年柱歧义 / 未知生肖 → nil(降级态不渲染标题)
+        for language in AppLanguage.allCases {
+            XCTAssertNil(title(nil, "wood", language))
+            XCTAssertNil(title("", "wood", language))
+        }
     }
 
     /// 日主展示串:zh「丁火」/ en "Ding Fire";日柱歧义(任一输入 nil)→ nil 不猜。
@@ -189,40 +164,34 @@ final class ZodiacRevealTests: XCTestCase {
                      "未知天干必须 nil(fail-fast 而非展示错字)")
     }
 
-    /// 节点句模板映射 + 插值(2026-10-19,docs/生肖屏节点句设计决策.md):
-    /// 四 kind 各取对应 xcstrings 模板,%1$ld/%2$ld 插 year/age;未知 kind
-    /// (未来后端新枚举 × 老客户端)→ nil 不猜。
+    private static let pastYearKinds: [(kind: String, key: String)] = [
+        ("chong_day_pillar", "onboarding.reveal.node.chongDayPillar"),
+        ("chong_day_zhi", "onboarding.reveal.node.chongDayZhi"),
+        ("chong_month_zhi", "onboarding.reveal.node.chongMonthZhi"),
+        ("luck_transition", "onboarding.reveal.node.luckTransition"),
+    ]
+
+    /// 过去那一年的模板映射 + 插值(docs/生肖屏节点句设计决策.md):四 kind 各取自己的两句,
+    /// 年龄插进依据句;未知 kind(未来后端新枚举 × 老客户端)→ nil 不猜。
     /// 断言用与生产同源的 format 运行时拼接(设备语言无关,2026-09-23 教训范式)。
-    func test_revealNodeSentenceText_kindMappingAndInterpolation() {
-        let pairs: [(kind: String, key: String)] = [
-            ("chong_day_pillar", "onboarding.reveal.node.chongDayPillar"),
-            ("chong_day_zhi", "onboarding.reveal.node.chongDayZhi"),
-            ("chong_month_zhi", "onboarding.reveal.node.chongMonthZhi"),
-            ("luck_transition", "onboarding.reveal.node.luckTransition"),
-        ]
-        for pair in pairs {
+    func test_revealPastYear_kindMappingAndInterpolation() throws {
+        for pair in Self.pastYearKinds {
+            let text = try XCTUnwrap(L10n.Onboarding.revealPastYear(kind: pair.kind, age: 16), pair.kind)
             XCTAssertEqual(
-                L10n.Onboarding.revealNodeSentenceText(kind: pair.kind, year: 2016, age: 16),
-                String(format: String(localized: String.LocalizationValue(pair.key)), 2016, 16),
-                "kind → 模板映射或插值断裂: \(pair.kind)"
-            )
+                text.lead, String(localized: String.LocalizationValue(pair.key + ".lead")),
+                "kind → 模板映射断裂: \(pair.kind)")
+            XCTAssertEqual(
+                text.basis,
+                String(format: String(localized: String.LocalizationValue(pair.key + ".basis")), 16),
+                "kind → 模板映射或插值断裂: \(pair.kind)")
         }
-        XCTAssertNil(
-            L10n.Onboarding.revealNodeSentenceText(kind: "unknown_kind", year: 2016, age: 16),
-            "未知 kind 必须 nil(不猜)"
-        )
+        XCTAssertNil(L10n.Onboarding.revealPastYear(kind: "unknown_kind", age: 16), "未知 kind 必须 nil(不猜)")
     }
 
-    /// 三语齐全守护(裸 key 坑,2026-09-24 zh-Hant 教训):四 key × zh-Hans/
-    /// zh-Hant/en 在编译产物 .strings 里都必须有非空译文且含两个数值占位
-    /// ——漏一语 = 对应设备回落裸 key 直接上屏。
-    func test_revealNodeSentenceKeys_allThreeLanguagesPresent() throws {
-        let keys = [
-            "onboarding.reveal.node.chongDayPillar",
-            "onboarding.reveal.node.chongDayZhi",
-            "onboarding.reveal.node.chongMonthZhi",
-            "onboarding.reveal.node.luckTransition",
-        ]
+    /// 三语齐全守护(裸 key 坑,2026-09-24 zh-Hant 教训):八 key × 三语在编译产物 .strings 里
+    /// 都必须有非空译文——漏一语 = 对应设备回落裸 key 直接上屏。依据句须带年龄占位;大白话
+    /// 那句没有占位(年份另作大字)。
+    func test_revealPastYearKeys_allThreeLanguagesPresent() throws {
         for lang in ["zh-Hans", "zh-Hant", "en"] {
             let path = try XCTUnwrap(
                 Bundle.main.path(
@@ -235,21 +204,53 @@ final class ZodiacRevealTests: XCTestCase {
                 NSDictionary(contentsOfFile: path) as? [String: String],
                 "\(lang) Localizable.strings 解析失败"
             )
-            for key in keys {
-                let value = try XCTUnwrap(dict[key], "\(lang) 缺 key \(key)——裸 key 会上屏")
-                XCTAssertFalse(value.isEmpty, "\(lang) \(key) 译文为空")
-                XCTAssertTrue(
-                    value.contains("%1$ld") && value.contains("%2$ld"),
-                    "\(lang) \(key) 占位符不完整(须 %1$ld + %2$ld): \(value)"
-                )
+            for key in Self.pastYearKinds.map(\.key) {
+                let lead = try XCTUnwrap(dict[key + ".lead"], "\(lang) 缺 key \(key).lead——裸 key 会上屏")
+                XCTAssertFalse(lead.isEmpty || lead.contains("%"), "\(lang) \(key).lead: \(lead)")
+                let basis = try XCTUnwrap(dict[key + ".basis"], "\(lang) 缺 key \(key).basis——裸 key 会上屏")
+                XCTAssertEqual(
+                    basis.components(separatedBy: "%lld").count, 2,
+                    "\(lang) \(key).basis 须恰有一个年龄占位: \(basis)")
             }
         }
     }
 
+    // MARK: 标题下的年份行
+
+    /// 八字年 ≠ 公历年的人(1 月 1 日到立春之间出生)必须写八字年:直接写公历年会自相矛盾——
+    /// 1986 年 1 月出生是木牛,写成「Wood Ox · 1986」,而 1986 是虎年。
+    func test_revealYearLine_usesBaziYear() {
+        XCTAssertEqual(
+            OnboardingView.revealYearLine(lnyMismatch: nil, bornBeforeLichun: true, birthYear: 1986),
+            L10n.Onboarding.revealYearBeforeLichun(baziYear: 1985))
+        XCTAssertEqual(
+            OnboardingView.revealYearLine(lnyMismatch: nil, bornBeforeLichun: false, birthYear: 1985),
+            L10n.Onboarding.revealYear(1985))
+    }
+
+    /// 两句的年份槽位不能对调:八字年在前(%1$lld),它结束的那年在后(%2$lld)。
+    func test_revealYearBeforeLichun_slots() {
+        let template = String(localized: String.LocalizationValue("onboarding.reveal.year.beforeLichun"))
+        XCTAssertEqual(
+            L10n.Onboarding.revealYearBeforeLichun(baziYear: 1985), String(format: template, 1985, 1986))
+        XCTAssertTrue(template.contains("%1$lld") && template.contains("%2$lld"), template)
+    }
+
+    /// 同屏只讲一件换年的事:农历新年对照(K4)优先;立春前后不确定 → 不写,不猜。
+    func test_revealYearLine_priorityAndUnknown() {
+        XCTAssertEqual(
+            OnboardingView.revealYearLine(lnyMismatch: "对照句", bornBeforeLichun: true, birthYear: 1986),
+            "对照句")
+        XCTAssertNil(
+            OnboardingView.revealYearLine(lnyMismatch: nil, bornBeforeLichun: nil, birthYear: 1986))
+        XCTAssertNil(
+            OnboardingView.revealYearLine(lnyMismatch: nil, bornBeforeLichun: false, birthYear: nil))
+    }
+
     // MARK: - 3. 整屏渲染走查
 
-    /// 正常态亮色:盖章动效落定后,印章带(顶部区)必须有墨——资产没进
-    /// Assets.car 或 stampComposition 布局塌掉都会让该带空白。
+    /// 正常态亮色:盖章动效落定后,生肖图那一块必须有墨——资产没进
+    /// Assets.car 或画面区布局塌掉都会让它空白。
     /// 显式 .light:模拟器系统外观不可控(09-23 实测设备处于 dark,
     /// unspecified 会继承成夜宣纸,断言口径跟着错)。
     func test_fullContent_light_rendersStampInk() async throws {
@@ -280,17 +281,17 @@ final class ZodiacRevealTests: XCTestCase {
         let totalInk = Self.inkPixelCount(data, dark: dark)
         XCTAssertGreaterThan(totalInk, 3_000, "整页几乎无墨——内容 opacity 未落定或整屏空白")
 
-        // 印章带(scale1 快照 393×852,窗口无安全区插入):stamp ∈ y[78,218],
-        // 标题在其下 ~24pt 起(y≈272);取 y∈[40,240] 避开标题行——资产被丢时
-        // 该带只剩顶部留白。
+        // 生肖图在右上(scale1 快照 393×852,窗口无安全区插入):边长随屏高 130–250pt,右缘
+        // 距屏边 19pt。取左缘 180 起避开左列的年柱、下缘 120 止避开标题(图最小时标题从
+        // y≈146 起)——资产被丢时这一块只剩留白。
         let stampInk = Self.inkPixelCount(
             data,
-            band: CGRect(x: 0, y: 40, width: Int(Self.phoneWidth), height: 200),
+            band: CGRect(x: 180, y: 10, width: 194, height: 110),
             dark: dark
         )
-        XCTAssertGreaterThan(stampInk, 150, "印章带无墨——Zodiac_* 资产未渲染(2026-09-23 webp 被 actool 丢弃的同款回归)")
+        XCTAssertGreaterThan(stampInk, 150, "生肖图没有墨——Zodiac_* 资产未渲染(2026-09-23 webp 被 actool 丢弃的同款回归)")
 
-        // 快照落盘 + 进 xcresult,供人工走查 chip 等宽一行 / 居中 / 需磨合扁平
+        // 快照落盘 + 进 xcresult,供人工走查
         let url = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("qicompass_zodiac_reveal_\(name).png")
         try data.write(to: url)
@@ -309,11 +310,15 @@ final class ZodiacRevealTests: XCTestCase {
     private func mountReveal(interfaceStyle: UIUserInterfaceStyle) -> UIHostingController<ZodiacRevealView> {
         let reveal = ZodiacRevealView(
             zodiac: "Ox",
-            mainLabel: "丑 · 牛",
-            subLabel: "坤造(女) · 乙丑年(1985)",
+            yearPillar: "乙丑",
+            title: "属牛",
+            yearLine: "1985 年生",
             friendZodiacs: ["Rat", "Snake", "Rooster"],
             clashZodiac: "Goat",
-            nodeSentence: "2016 年（约 16 岁），流年冲你的日支——命理中标记个人变动的一年。",
+            pastYear: .init(
+                year: 2016,
+                lead: "自己的生活容易变动的一年",
+                basis: "那年你约 31 岁。命理上叫流年冲日支。"),
             onComplete: {}
         )
         let host = UIHostingController(rootView: reveal)
@@ -395,7 +400,7 @@ final class ZodiacRevealTests: XCTestCase {
     }
 }
 
-// MARK: - T7 yearSignLabel(2026-11-22 竞品差评对照;自 revealSubLabel en 分支抽出)
+// MARK: - T7 yearSignLabel(2026-11-22 竞品差评对照)
 
 extension ZodiacRevealTests {
     func test_yearSignLabel_englishElementPlusAnimal() {
@@ -436,7 +441,7 @@ extension ZodiacRevealTests {
 
 extension ZodiacRevealTests {
     /// 期望值用与生产同源的 format 运行时拼接(设备语言无关,2026-09-23 教训
-    /// 范式,同 test_revealNodeSentenceText_*):模板随 bundle 双侧同变,断言
+    /// 范式,同 test_revealPastYear_*):模板随 bundle 双侧同变,断言
     /// 只锁**参数与槽位**——抓得住 %1$@/%2$@ 对调,不锁 xcstrings 译文。
     private static let lnyMismatchTemplate =
         String(localized: String.LocalizationValue("zodiac.lnyMismatch"))

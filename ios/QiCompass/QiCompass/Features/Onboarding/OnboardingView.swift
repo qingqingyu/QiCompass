@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// 首启动 onboarding sheet(2026-08-13 三屏重构,6 屏压成 3 屏)。
+/// 首启动 onboarding(全屏呈现;2026-08-13 三屏重构,6 屏压成 3 屏)。
 ///
 /// 2026-08-13 grill-me 重构(用户决策,事实源 `生肖设计决策.md`):
-/// 1. **Welcome**(吸引屏,不变:印章「玄」+ 壁画佛手 + 经文)
-/// 2. **出生表单**(嵌 TabView 第 2 页:用户直接体验输入出生信息)
-/// 3. **生肖反馈**(终态屏:生肖 + 人格 + 好朋友/需磨合 + CTA,无 swipe 回退)
+/// 1. **Welcome**(吸引屏:墨圆 + 竖排题字 + 一句大标题 + 「免费」按钮)
+/// 2. **出生表单**(点按钮进入,左上返回;提交前再弹确认页)
+/// 3. **生肖反馈**(终态屏:生肖 + 过去那一年 + 人格 + 好朋友/需磨合 + CTA,不可回退)
 ///
-/// 结构决策(Q2):TabView 只放 [Welcome, 表单] 两页;提交成功(vm.state → .ready)
-/// 整体切换成 ZodiacRevealView 终态屏。反馈屏不可回退,CTA 是唯一出路,
-/// 编辑走 Profile 重置命盘(与 2026-08-10 生肖决策 Q20 v1 不开放编辑一致)。
+/// 结构决策(Q2):提交成功(vm.state → .ready)整体切换成 ZodiacRevealView 终态屏。
+/// 反馈屏不可回退,CTA 是唯一出路,编辑走 Profile 重置命盘(与 2026-08-10 生肖决策
+/// Q20 v1 不开放编辑一致)。前两屏 2026-12-26 起靠按钮翻页,不再是可左右滑的分页:
+/// 分页只有一行「左滑」小字和几乎看不见的页码点,没有明确的下一步。
 ///
 /// 信任文案下沉(Q1):隐私微文案 → 表单页底;完整版立场+隐私 → Profile 关于页。
 /// (立场微文案原在反馈屏底,2026-10-11 拍板删除——生硬且无引导作用。)
@@ -20,14 +21,20 @@ import SwiftUI
 /// B2 约束保留(2026-08-01):只触发排盘 + chart 存档,**不**触发深度解析 AI 命书
 /// (延后到用户主动进深度解析 Tab,β 点击触发)。
 struct OnboardingView: View {
-    /// 反馈屏 CTA 点击回调(RootTabView:dismiss sheet + 落地 .dailyFortune)。
+    /// 反馈屏 CTA 点击回调(RootTabView:收起引导 + 切到深度解析)。
     let onComplete: () -> Void
     /// 提交成功(chart 已存档)回调(RootTabView:hasSeenOnboarding = true)。
     let onChartArchived: () -> Void
 
     @EnvironmentObject private var env: AppEnvironment
 
-    @State private var currentPage = 0
+    /// 前两屏(排盘开始后由 `vm.state` 接管)。rawValue 进翻页日志。
+    private enum Page: String {
+        case welcome = "Welcome"
+        case birthForm = "BirthForm"
+    }
+
+    @State private var currentPage: Page = .welcome
     @State private var vm: DeepAnalysisViewModel?
     /// 防止 ready → 多次触发 onComplete(SwiftUI 重渲染时可重复调用)。
     /// S08 起降级态 CTA「继续」与正常态 CTA 走同一闸门(Q7 状态边界不分态)。
@@ -63,14 +70,12 @@ struct OnboardingView: View {
                         showSubmitConfirm = false
                     }
                 )
-                // T12:授权复选框块加入后内容 ~600pt,medium(≈334-425pt)任何
-                // 机型都装不下且为 VStack 不可滚——复选框/CTA 被截断 = 流程死锁。
-                // 选 [.large] 而非包 ScrollView:授权复选框与「确认排盘」必须
-                // 同屏可见(合规要求先见披露再同意),ScrollView 在 medium 下首屏
-                // 看不到 CTA;且与同批 DataConsentSheet/PrivacyInfoSheet 均
-                // [.large] 一致。
+                // T12:medium(≈334-425pt)任何机型都装不下「核对 + 授权 + 按钮」,
+                // 授权复选框与主按钮又必须同屏,故 large
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+                // 缺了它,内容盖不到的上下两截露出系统白底
+                .presentationBackground(BaziTheme.paper)
             }
         }
         // S10:补时辰 sheet(嵌套 sheet;重算成功在 onRecalculated 里翻转 reveal)。
@@ -98,10 +103,8 @@ struct OnboardingView: View {
             Analytics.onboardingStepCompleted(.welcome)
         }
         .onChange(of: currentPage) { _, newPage in
-            // 翻页日志:排查"卡在第 N 页 / 用户中途退出"等问题
-            let pageNames = ["Welcome", "BirthForm"]
-            let name = newPage < pageNames.count ? pageNames[newPage] : "Unknown"
-            AppLogger.app.info("OnboardingView 翻页 currentPage=\(newPage, privacy: .public) name=\(name, privacy: .public)")
+            // 翻页日志:排查"卡在哪一页 / 用户中途退出"等问题
+            AppLogger.app.info("OnboardingView 翻页 page=\(newPage.rawValue, privacy: .public)")
         }
         // 排盘收起态复位(2026-09-08):state 离开 .calculating(成功翻 reveal / 失败 /
         // 取消)即收起完成;不复位会让下次提交直接落在收起态。
@@ -136,18 +139,19 @@ struct OnboardingView: View {
         if let vm {
             switch vm.state {
             case .empty, .formInvalid:
-                // 第 1/2 屏:Welcome + 出生表单(两页 TabView)
-                TabView(selection: $currentPage) {
-                    WelcomePage().tag(0)
-                    formPage(vm: vm).tag(1)
+                // 第 1/2 屏:Welcome → 出生表单
+                switch currentPage {
+                case .welcome:
+                    WelcomePage(onStart: { turn(to: .birthForm) })
+                        .transition(.opacity)
+                case .birthForm:
+                    formPage(vm: vm)
+                        .transition(.opacity)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .always))
-                .indexViewStyle(.page(backgroundDisplayMode: .interactive))
-                .tint(BaziTheme.cinnabar)
             case .calculating(let stage):
                 // 排盘等待页可收起(2026-09-08):收起回表单页 + 横幅,排盘后台继续,
                 // 成功后状态机自动翻 ZodiacRevealView;CTA 由 BirthFormView 按
-                // vm.isCalculating 置灰防双发。sheet 保持模态(Q7 状态边界不动)。
+                // vm.isCalculating 置灰防双发。引导保持模态(Q7 状态边界不动)。
                 if isCalcCollapsed {
                     VStack(spacing: 0) {
                         ChartCalculatingBanner(
@@ -156,8 +160,8 @@ struct OnboardingView: View {
                             },
                             onCancel: { vm.cancelCalculation() }
                         )
-                        .padding(.horizontal, BaziTheme.Spacing.xxl)
-                        .padding(.top, BaziTheme.Spacing.md)
+                        .padding(.horizontal, BaziTheme.Spacing.page)
+                        .padding(.vertical, BaziTheme.Spacing.md)
                         formPage(vm: vm)
                     }
                 } else {
@@ -175,34 +179,36 @@ struct OnboardingView: View {
                 // 降级态翻转为完整 reveal(哇时刻补上),盖章动效随新身份重放。
                 // 出生年按出生城市钟面取(S03 WYSIWYG;Calendar.current 会跨年漂移)。
                 // birthDate 已 Optional 化(S03 日期必选):.ready 前置 validateForm 已保证
-                // 非空。单值提出:subLabel(「…· 1986」)与 K5(「你生于 1986…」)同屏
-                // 并列,口径必须恒一致,不各自求值(T17)
+                // 非空。单值提出:年份行与说明页的 K5 说的是同一个出生年,不各自求值(T17)
                 let birthWallYear = vm.birthDate.map {
                     vm.placeCalendar.component(.year, from: $0)
                 }
+                let lnyMismatch = Self.lnyMismatchText(
+                    lny: response.lunarNewYearYear,
+                    lichunGanZhi: response.pillars.year?.ganZhi,
+                    lichunZodiac: response.yearBranchZodiac,
+                    language: AppLanguage.current)
                 ZodiacRevealView(
                     zodiac: response.yearBranchZodiac ?? "",
-                    mainLabel: mainLabel(from: response),
-                    subLabel: subLabel(
-                        from: response,
-                        gender: vm.gender,
-                        birthYear: birthWallYear
-                    ),
-                    friendZodiacs: response.yearBranchFriends ?? [],
-                    clashZodiac: response.yearBranchClash ?? "",
-                    nodeSentence: nodeSentenceText(from: response),
+                    yearPillar: response.pillars.year?.ganZhi ?? "",
+                    title: ZodiacHelper.revealTitle(
+                        zodiac: response.yearBranchZodiac,
+                        yearGanElement: response.pillars.year?.ganElement,
+                        language: AppLanguage.current) ?? "",
+                    yearLine: Self.revealYearLine(
+                        lnyMismatch: lnyMismatch,
+                        bornBeforeLichun: response.bornBeforeLichun,
+                        birthYear: birthWallYear),
                     // T6/T17 优先级:K4(农历新年口径差异)优先,否则 K5(立春前)
-                    lnyMismatchLine: Self.lnyMismatchText(
-                        lny: response.lunarNewYearYear,
+                    basisLine: lnyMismatch ?? Self.beforeLichunText(
+                        bornBeforeLichun: response.bornBeforeLichun,
+                        birthYear: birthWallYear,
                         lichunGanZhi: response.pillars.year?.ganZhi,
                         lichunZodiac: response.yearBranchZodiac,
-                        language: AppLanguage.current)
-                        ?? Self.beforeLichunText(
-                            bornBeforeLichun: response.bornBeforeLichun,
-                            birthYear: birthWallYear,
-                            lichunGanZhi: response.pillars.year?.ganZhi,
-                            lichunZodiac: response.yearBranchZodiac,
-                            language: AppLanguage.current),
+                        language: AppLanguage.current),
+                    friendZodiacs: response.yearBranchFriends ?? [],
+                    clashZodiac: response.yearBranchClash ?? "",
+                    pastYear: pastYear(from: response),
                     onComplete: {
                         // Q7 闸门:降级态「继续」与正常态 CTA 同一放行逻辑,只放行第一次
                         if completeGate.fire(onComplete) {
@@ -220,81 +226,46 @@ struct OnboardingView: View {
             case .chartFailed(let userError):
                 ErrorStateView(error: userError, retry: vm.retryCalculation)
             }
-        } else {
-            ProgressView()
-                .tint(BaziTheme.ink)
         }
+        // vm 由 `.task` 在首帧后立刻建好:这一帧只有纸底,不放转圈
+    }
+
+    private func turn(to page: Page) {
+        withAnimation(.easeInOut(duration: 0.3)) { currentPage = page }
     }
 
     // MARK: - 第 2 屏:出生表单页
 
-    /// 表单页 = 页标题(固定)+ BirthFormView(自带 ScrollView,弹性)+ 隐私微文案(固定)。
-    /// 隐私微文案放这里(Q1 拆分下沉):用户交出生信息那一刻最关心隐私。
-    /// 视觉对齐 O2 原型(docs/design-ref/shuimo/onboarding-o2-birthform.html):
-    /// 居中大字距标题 + 小副标 + 左上竖排「问命」版心 + 底部隐私微文案。
-    /// 2026-09-23 review 修复:标题字距/水平内边距按语言分支(拉丁字母 tracking 6
-    /// 会让 "Your birth details" 逼近屏宽并撞「问命」vmark,CJK 不受影响);
-    /// 底部隐私微文案留足系统翻页圆点空域(圆点压字修复,与 Welcome 页同批)。
+    /// 返回 + 表单。标题与隐私小字交给 `BirthFormView`:标题随内容滚动,隐私小字跟主按钮一起
+    /// 固定在底部(Q1 拆分下沉:用户交出生信息那一刻最关心隐私)。
     private func formPage(vm: DeepAnalysisViewModel) -> some View {
-        let isChinese = AppLanguage.current.isChinese
-        return VStack(alignment: .leading, spacing: 0) {
-            VStack(spacing: BaziTheme.Spacing.xs) {
-                Text(L10n.Onboarding.formTitle)
-                    .font(BaziFont.display(size: 24))
-                    .tracking(isChinese ? 6 : 1.5)
-                    .foregroundStyle(BaziTheme.ink)
-                Text(L10n.Onboarding.formSubtitle)
-                    .font(BaziFont.caption(size: 11))
-                    .tracking(isChinese ? 3 : 1)
-                    .foregroundStyle(BaziTheme.inkMuted)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, BaziTheme.Spacing.xl)
-            .padding(.top, BaziTheme.Spacing.xl)
-            .padding(.bottom, BaziTheme.Spacing.md)
-            .riseIn(delay: 0.1)
-
-            // 表单主体:复用 DeepAnalysis 的 BirthFormView(自带 ScrollView)
-            BirthFormView(vm: vm, onSubmit: { showSubmitConfirm = true })
-
-            // 隐私微文案(Q1):一行为止,不说教
-            Text(L10n.Onboarding.formPrivacyLine)
-                .font(BaziFont.caption(size: 10))
-                .tracking(2)
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, BaziTheme.Spacing.xl)
-                .padding(.top, BaziTheme.Spacing.md)
-                .padding(.bottom, 40)
-        }
-        // 左上竖排「问命」小标(原型 .vmark:竖排 + leading hairline,版心元素;
-        // 2026-09-23 繁「問」→ 简「问」,与主品牌「玄机问道」(简)统一,
-        // zh-Hant 落地(T5)时再随语言分流)
-        .overlay(alignment: .topLeading) {
-            VText(phrase: "问命", size: 13, tracking: 5, color: BaziTheme.inkMuted)
-                .padding(.leading, BaziTheme.Spacing.sm)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(BaziTheme.hairline)
-                        .frame(width: 0.5)
+        VStack(alignment: .leading, spacing: 0) {
+            // 排盘在飞(收起态)没有上一页可退
+            if !vm.isCalculating {
+                Button {
+                    HapticEngine.light()
+                    turn(to: .welcome)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(BaziTheme.ink)
+                        .padding(.leading, BaziTheme.Spacing.page)
+                        .frame(width: 76, height: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .padding(.leading, BaziTheme.Spacing.xl)
-                .padding(.top, BaziTheme.Spacing.lg)
-                .riseIn(delay: 0.05)
-                .allowsHitTesting(false)
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.Onboarding.formBack)
+            }
+            BirthFormView(
+                vm: vm,
+                onSubmit: { if vm.checkForm() { showSubmitConfirm = true } },
+                heading: L10n.Onboarding.formTitle,
+                showsAlias: false,
+                footnote: L10n.Onboarding.formPrivacyLine
+            )
         }
     }
 
-    // MARK: - ZodiacRevealView 文案 helper(后端真值推导)
-
-    /// 主文字(生肖决策 Q12 iii):`辰 · 龙`(中点分隔)。
-    /// 地支汉字从 `response.pillars.year.zhi`(后端 lunar_python 按立春算),
-    /// 生肖汉字从 `ZodiacHelper.animalChar(forZodiac:)`(英文 asset name → 中文)。
-    /// S05:年柱歧义(S02/D10)→ 年支/生肖均 null,留白「—」不猜;
-    /// `animalChar` 对未知值 fatalError,必须先经 `isKnownZodiac` 判空。
-    /// S08:「—」只在降级态产生,而降级态(`ZodiacRevealMode.yearAmbiguous`)
-    /// 不渲染主标 —— 该占位值实际不可见,仅作参数完备传入。
     // MARK: - S10 补时辰(S08 立春降级态例外触点)
 
     /// 打开补时辰 sheet(目标 = 刚存档的命盘;装配失败显式 alert,不静默不开)。
@@ -338,63 +309,42 @@ struct OnboardingView: View {
         }
     }
 
-    private func mainLabel(from response: BaziResponse) -> String {
-        guard let zhi = response.pillars.year?.zhi,  // 如 "辰"
-              let zodiac = response.yearBranchZodiac,
-              ZodiacHelper.isKnownZodiac(zodiac) else {
-            AppLogger.app.info("OnboardingView.mainLabel year_pillar_ambiguous(年柱歧义 → ZodiacRevealView 降级态，主标不渲染)")
-            return "—"
-        }
-        // L3:干支字按 §3 保持汉字;生肖名走语言分支(zh 简 / zh-Hant 繁 / en 英文名,
-        // 单一事实源 ZodiacHelper 三表)。2026-09-28 修复:原实现非 en 一律
-        // animalCharHant,止血期 .zhHant 不可达 → 简体用户首屏看到「龍/馬/雞」。
-        let animalLabel: String
-        switch AppLanguage.current {
-        case .en:
-            animalLabel = ZodiacHelper.zodiacName(forZhi: zhi) ?? zodiac
-        case .zh:
-            animalLabel = ZodiacHelper.animalChar(forZodiac: zodiac)
-        case .zhHant:
-            animalLabel = ZodiacHelper.animalCharHant(forZodiac: zodiac)
-        }
-        return "\(zhi) · \(animalLabel)"
-    }
+    // MARK: - ZodiacRevealView 文案 helper(后端真值推导)
 
-    /// 次文字(生肖决策 Q13 C+ii;2026-09-23 EN review:坤造/干支对海外用户是黑话)。
-    /// 组合逻辑收拢到 `ZodiacHelper.revealSubLabel`(纯函数,language 显式传参可单测):
-    /// - zh / zh-Hant:`乾造(男) · 庚辰年(2000)`(命理 + 公历双轨,行为不变)
-    /// - en:`Wood Ox · 1985`(五行 + 生肖 + 公历年)
-    /// 年柱干支从 `response.pillars.year.ganZhi`(按立春算,立春前的公历年会显示
-    /// 上一年的年柱,这是正确行为不是 bug)。
-    private func subLabel(from response: BaziResponse, gender: String?, birthYear: Int?) -> String {
-        ZodiacHelper.revealSubLabel(
-            zodiac: response.yearBranchZodiac ?? "",
-            yearGanZhi: response.pillars.year?.ganZhi ?? "—",
-            yearGanElement: response.pillars.year?.ganElement,
-            gender: gender,
-            birthYear: birthYear,
-            language: AppLanguage.current
-        )
-    }
-
-    /// 节点句(2026-10-19 拍板,docs/生肖屏节点句设计决策.md):后端四规则各取
-    /// 最强 1 个的**过去**节点——只属于本人的确定性陈述(D5 纯陈述零交互,
-    /// 替换 2026-09-23 日主 teaser)。nil = past_node 缺失(空池/规则缺席/
-    /// 老响应)或 kind 未知(未来后端 × 老客户端)→ 不渲染,不猜。
-    private func nodeSentenceText(from response: BaziResponse) -> String? {
+    /// 过去那一年(docs/生肖屏节点句设计决策.md):后端四规则各取最强 1 个的**过去**节点。
+    /// nil = past_node 缺失(没有合格节点 / 老响应)或 kind 未知(未来后端 × 老客户端)
+    /// → 不渲染,不猜。
+    private func pastYear(from response: BaziResponse) -> ZodiacRevealView.PastYear? {
         guard let node = response.pastNode else { return nil }
-        guard let text = L10n.Onboarding.revealNodeSentenceText(
-            kind: node.kind, year: node.year, age: node.age
-        ) else {
+        guard let text = L10n.Onboarding.revealPastYear(kind: node.kind, age: node.age) else {
             AppLogger.app.warning(
-                "past_node kind 未知，节点句不渲染: \(node.kind, privacy: .public)"
+                "past_node kind 未知，过去那一年不渲染: \(node.kind, privacy: .public)"
             )
             return nil
         }
-        return text
+        return .init(year: node.year, lead: text.lead, basis: text.basis)
     }
 
-    /// T17(2026-11-23 竞品差评对照):1 月 1 日到立春之间出生的说明句(K5)。
+    /// 标题下的年份行。讲换年的话同屏只有这一行:
+    /// - K4(农历新年与立春给出不同生肖)优先,整句对照
+    /// - 立春前出生:写八字年(公历年减一)和它到哪天为止。直接写公历年会自相矛盾——1986 年
+    ///   1 月出生是木牛,写成「Wood Ox · 1986」,而 1986 是虎年
+    /// - 其余:只写年份
+    ///
+    /// 立春前后不确定(老响应 / 年柱歧义)→ nil,不猜。
+    static func revealYearLine(
+        lnyMismatch: String?,
+        bornBeforeLichun: Bool?,
+        birthYear: Int?
+    ) -> String? {
+        if let lnyMismatch { return lnyMismatch }
+        guard let bornBeforeLichun, let birthYear else { return nil }
+        return bornBeforeLichun
+            ? L10n.Onboarding.revealYearBeforeLichun(baziYear: birthYear - 1)
+            : L10n.Onboarding.revealYear(birthYear)
+    }
+
+    /// T17(2026-11-23 竞品差评对照):1 月 1 日到立春之间出生的说明句(K5),排盘口径说明页用。
     /// %2$@:zh/zh-Hant = 干支 + 生肖「乙丑（牛）」,全角括号(对齐 K4);en = "Wood Ox"(yearSignLabel)。
     static func beforeLichunText(
         bornBeforeLichun: Bool?,
@@ -487,126 +437,112 @@ struct CompleteOnceGate {
     }
 }
 
-// MARK: - Page 1: Welcome(水墨孤本 O1,2026-08-26 重写)
-//
-// 参考 docs/design-ref/shuimo/onboarding-o1-welcome.html:
-// 墨圆居中承接开机转场(圆心留空,2026-12-25 去印)→ 宋体标题 → KNOWFATE 字距标 →
-// 副标题 → 竖排经文(版心左 hairline)。壁画佛手背景图退役(与新语言冲突)。
-// 错峰时序(承接 splash 后从简):enso 0s → 标题 0.2s → 副标 0.35s →
-// 定调/计价句 0.55/0.65s(T13;0.55 与经文同拍,分处上下两域不互扰)。
+// MARK: - 第 1 屏:Welcome(2026-12-26 改版)
+
+/// 欢迎页:大墨圆向右出血,左侧竖排题字落朱印,文字与按钮压在下半屏。
+///
+/// 主次只有三档:一句大标题 → 一段说明 → 一个按钮(「免费」写在按钮上),价格边界作
+/// 小字收尾。改版前五句小字几乎同一种灰、没有按钮,看不出先读哪句、下一步点哪里。
+/// 墨圆与开机转场、排盘等待页是同一枚,圆心留空(2026-12-25 用户拍板)。
 private struct WelcomePage: View {
+    let onStart: () -> Void
+
+    private var isChinese: Bool { AppLanguage.current.isChinese }
+
     var body: some View {
-        ZStack {
-            BaziTheme.paper.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                // 顶距 92→80(T13 布局收窄,2026-11-24):T13 加两行 caption 后
-                // 全页内容 ≈922pt,Pro Max 可用 860pt → 居中溢出 ±31pt(实测墨圆
-                // 被顶高 28pt、滑动提示侵入底部安全区)。80 + 下两处 minLength 20
-                // 共收 68pt → 853.7pt ≤ 860(余 6.3pt);宽裕布局零视觉变化。
-                Spacer().frame(height: 80)
-
-                // 墨圆居中,圆心留空(2026-12-25 用户拍板去掉「观」印,与开机转场同步;
-                // 品牌由下方标题承担)。EnsoView 自带 accessibilityHidden,纯装饰。
-                EnsoView(size: 172, breathing: true)
-
-                VStack(spacing: 12) {
-                    Text("观命")
-                        .font(BaziFont.display(size: 27))
-                        .tracking(14) // 2026-11-25 四字→两字,字距 8→14(真机构图待 S06 走查)
-                        .foregroundStyle(BaziTheme.ink)
-                        .riseIn(delay: 0.2)
-                    // 仅中文界面:EN 的「观命」词条本身就是 KNOWFATE,再放小标 = 上下重复两遍
-                    if AppLanguage.current.isChinese {
-                        Text("KNOWFATE")
-                            .font(BaziFont.latinCaps(size: 8.5))
-                            .tracking(5)
-                            .foregroundStyle(BaziTheme.inkMuted)
-                            .riseIn(delay: 0.35)
-                    }
-                    Text(L10n.Onboarding.welcomeTagline)
-                        .font(BaziFont.body(size: 12.5))
-                        .tracking(3)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .riseIn(delay: 0.45)
-                    // T13(2026-11-23):定调 + 免费/付费边界,各一行
-                    // (caption 11 + inkMuted;tracking 对齐仓内 isChinese ? N : 0
-                    //  语言分支惯例——PairSummaryCard/BirthFormView 等 8+ 处,
-                    //  非 tagline:tagline 是 .tracking(3) 固定无分支)
-                    Text(L10n.Onboarding.welcomeStance)
-                        .font(BaziFont.caption(size: 11))
-                        .tracking(AppLanguage.current.isChinese ? 2 : 0)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .riseIn(delay: 0.55)
-                    // EN 文案长、必折两行:居中 + 水平内边距(同 SutraView 非中文分支),
-                    // 否则左对齐且贴着屏幕边(2026-12-25 真机截图)
-                    Text(L10n.Onboarding.welcomePricing)
-                        .font(BaziFont.caption(size: 11))
-                        .tracking(AppLanguage.current.isChinese ? 2 : 0)
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, BaziTheme.Spacing.xl)
-                        .riseIn(delay: 0.65)
-                }
-                .padding(.top, 30)
-
-                // 留白拆分(2026-09-23 review #9):原单个 Spacer 让标语与经文之间
-                // 空出整段屏高、像内容没加载;拆成上下两段均分,经文上提与品牌块成组。
-                // minLength 48→20(T13 布局收窄,2026-11-24):饥饿态下限让位,只在
-                // 内容逼近可用高时收窄;宽裕布局 Spacer 自然扩张,视觉零变化。
-                Spacer(minLength: 20)
-
-                SutraView()
-
-                Spacer(minLength: 20)
-
-                // 左滑提示(经文之下、系统翻页点之上;bottom 44 留足圆点空域,
-                // 修复圆点压字,2026-09-23 review #1)
-                Text(L10n.Onboarding.welcomeSwipeHint)
-                    .font(BaziFont.caption(size: 10))
-                    .tracking(3)
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
-                    .riseIn(delay: 0.9)
-                    .padding(.bottom, 44)
-            }
+        // 常规字号一屏放下;系统字号调得很大、一屏放不下时改成可滚动
+        ViewThatFits(in: .vertical) {
+            page
+            ScrollView { page }
         }
     }
-}
 
-// MARK: - Welcome: 经文区(竖排版心)
-
-/// 论语·尧曰「不知命，无以为君子也」。
-/// - 中文系统(zh-*):VText 竖排 + 左侧 hairline(古书版心气质)
-/// - 非中文系统:横排整句,italic 加文学感
-/// 字符串走 `Localizable.xcstrings` 的 `welcome_sutra` key,不硬编码。
-private struct SutraView: View {
-    @Environment(\.locale) private var locale
-
-    private var isChinese: Bool {
-        locale.language.languageCode?.identifier.hasPrefix("zh") == true
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            artwork
+                .frame(minHeight: 260)
+            copy
+                .padding(.horizontal, BaziTheme.Spacing.page)
+        }
     }
 
-    var body: some View {
-        if isChinese {
-            VText(phrase: String(localized: "welcome_sutra"), size: 17, tracking: 6)
-                .padding(.vertical, 18)
-                .padding(.leading, 10)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(BaziTheme.hairline)
-                        .frame(width: 0.5)
+    /// 画面区:墨圆按可用高度定大小、右侧出血、顶部伸进状态栏;左上竖排题字 + 朱印。
+    private var artwork: some View {
+        GeometryReader { geo in
+            let ring = min(geo.size.height * 1.18, 520)
+            BrushEnsoView(size: ring, breathing: true)
+                .offset(x: geo.size.width - ring * 0.692, y: -ring * 0.08)
+
+            VStack(spacing: 0) {
+                VText(phrase: BrandMark.inscription.0, size: 16, tracking: 0)
+                VText(phrase: BrandMark.inscription.1, size: 16, tracking: 0)
+                    .padding(.top, BaziTheme.Spacing.cmd)
+                SealStamp(character: BrandMark.sealCharacter, size: 23, rotation: -3, stampDelay: 1.2)
+                    .padding(.top, 10)
+            }
+            // 题字是画面的一部分,不随系统字号放大(同 SealStamp)
+            .dynamicTypeSize(.large)
+            .padding(.leading, 25)
+            // 小屏(SE)画面区矮,题字上提,不压到下方文字
+            .padding(.top, geo.size.height < 320 ? BaziTheme.Spacing.sm : 30)
+            .fadeIn(delay: 0.5)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("welcome_sutra"))
+        }
+    }
+
+    private var copy: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if isChinese {
+                    Text(BrandMark.chineseName)
+                        .font(BaziFont.display(size: 16))
+                        .tracking(5)
                 }
-                .riseIn(delay: 0.55)
-        } else {
-            // 非中文:横排整句,italic 加文学感(水平内边距防长句顶满屏宽,
-            // 2026-09-23 走查发现 EN 译文加长后首行贴边)
-            Text("welcome_sutra")
-                .font(BaziFont.caption(size: 13))
+                Text("KNOWFATE")
+                    .font(BaziFont.latinCaps(size: isChinese ? 10.5 : 11, weight: .semibold))
+                    .tracking(isChinese ? 3.6 : 4.4)
+            }
+            .foregroundStyle(BaziTheme.inkMuted)
+            .riseIn(delay: 0.2)
+
+            Text(L10n.Onboarding.welcomeTagline)
+                .font(BaziFont.display(size: isChinese ? 46 : 40, weight: .semibold))
+                .tracking(isChinese ? 1 : -0.6)
+                .foregroundStyle(BaziTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+                .riseIn(delay: 0.3)
+
+            Text(L10n.Onboarding.welcomeStance)
+                .font(BaziFont.body(size: isChinese ? 16.5 : 16))
+                .lineSpacing(isChinese ? 4 : 5)
+                .foregroundStyle(BaziTheme.ink.opacity(0.82))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, BaziTheme.Spacing.md)
+                .riseIn(delay: 0.4)
+
+            PrimaryCTAButton(
+                title: L10n.Onboarding.welcomeCTA,
+                loadingTitle: L10n.Onboarding.welcomeCTA,
+                isLoading: false,
+                isLarge: true,
+                action: onStart
+            )
+            .padding(.top, BaziTheme.Spacing.xl)
+            .riseIn(delay: 0.5)
+
+            Text(L10n.Onboarding.welcomePricing)
+                .font(isChinese ? BaziFont.body(size: 13) : BaziFont.caption(size: 12.5))
+                .lineSpacing(isChinese ? 1 : 3)
                 .foregroundStyle(BaziTheme.inkMuted)
                 .multilineTextAlignment(.center)
-                .italic()
-                .padding(.horizontal, BaziTheme.Spacing.xl)
-                .riseIn(delay: 0.55)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.top, BaziTheme.Spacing.cmd)
+                .padding(.bottom, BaziTheme.Spacing.sm)
+                .riseIn(delay: 0.6)
         }
     }
 }
@@ -629,7 +565,7 @@ private struct InkCalculatingView: View {
 
                 // 主体:墨圆 + 右侧竖排题(非对称,呼应开机页构图;英文 VText 自动横排回退)
                 HStack(alignment: .center, spacing: 26) {
-                    EnsoView(size: 190, breathing: true)
+                    BrushEnsoView(size: 190, breathing: true)
                     VText(phrase: L10n.Onboarding.calculatingTitle, size: 19, tracking: 8)
                         .padding(.leading, 12)
                         .overlay(alignment: .leading) {

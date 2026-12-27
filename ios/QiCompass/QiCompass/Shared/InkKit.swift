@@ -3,20 +3,20 @@ import SwiftUI
 // MARK: - InkKit · 水墨孤本组件全家桶
 //
 // 视觉事实源:DESIGN.md §水墨孤本(Signature elements)+ docs/design-ref/shuimo/ 参考屏。
-// 六件套:VText 竖排 / EnsoView 墨圆 / SealStamp 朱印 / PaperGrain 纸纹 /
+// 六件套:VText 竖排 / BrushEnsoView 与 EnsoView 墨圆 / SealStamp 朱印 / PaperGrain 纸纹 /
 //         NumeralBadge 大写数字徽 / PaidTag 付费标。
-// 全部纯 SwiftUI,零图片资产、零第三方依赖;动效三式(ink-in / stamp / breathe)
-// 均尊重 reduce-motion。
+// 零第三方依赖;除 BrushEnsoView 的笔触是图片外都是纯 SwiftUI。动效三式
+// (ink-in / stamp / breathe)均尊重 reduce-motion。
 
 // MARK: 竖排文字
 
-/// 竖排文字(VStack 逐字堆叠,泛化 Onboarding SutraView 模式)。
+/// 竖排文字(VStack 逐字堆叠)。
 ///
 /// 适用 ≤20 字的标题 / 经文 / 批语 / 加载文案。标点不做字角位修正(v1 取舍:
 /// 短句中标点少,竖排逐字已足够古籍感)。长文横排走常规 Text。
 ///
 /// **英文回退(2026-08-26,DESIGN.md Decisions Log)**:拉丁字母逐字竖排不可读,
-/// 短语不含 CJK 字符时自动横排 italic(沿用 SutraView 非中文分支的文学感处理)。
+/// 短语不含 CJK 字符时自动横排 italic。
 /// 品牌字(观命/干支)始终中文,不受影响。
 struct VText: View {
     let phrase: String
@@ -61,55 +61,48 @@ struct VText: View {
 
 // MARK: 墨圆
 
-/// 墨圆(enso):开放笔触的圆,水墨孤本的品牌指纹。
+/// 毛笔墨圆(2026-12-26):一笔写成的圆,起笔饱墨、收笔飞白。品牌指纹的大尺寸形态,
+/// 开机转场 / 欢迎页 / 排盘等待页三处是同一枚,圆心都留空。
 ///
-/// 双弧笔触(主弧 + 飞白弧)+ 确定性枯笔墨点,纯 SwiftUI 无图片:
-/// - 入场:ink-in(trim 0→1 + blur 7→0,1.2s easeOut)
+/// 笔触是图(`BrushEnso` / `BrushEnsoLarge`,黑色 + alpha 的 template 图,颜色由
+/// `inkDeep` 给,深色自动反转)——矢量描边画不出飞白,等宽圆头的弧看着像进度条。
+/// - 入场:ink-in,沿行笔方向从起笔写到收笔(遮罩 0→1 + blur 7→0,1.2s easeOut)
 /// - 常驻:可选 breathe(opacity 1↔0.92,7s 循环,极缓呼吸)
 /// - reduce-motion:跳过入场动画与呼吸,静态呈现
-struct EnsoView: View {
+struct BrushEnsoView: View {
     var size: CGFloat
-    /// 主弧笔宽,默认 size × 0.063(参考屏 19/300 比例)。
-    var strokeWidth: CGFloat?
     var breathing = false
-    /// false = 跳过入场动画直出完整墨圆(ImageRenderer 静态渲染 / tab 图标场景)。
-    var animated = true
-    /// 笔端形状:默认 .round(品牌笔触);装饰性垫底实例传 .butt——圆头端帽在
-    /// 大尺寸低透明度场景会被误读成进度条环(2026-10-08 外评),方头弱化该联想。
-    var cap: CGLineCap = .round
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress: CGFloat = 0
     @State private var breathingOn = false
 
-    private var stroke: CGFloat { strokeWidth ?? size * 0.063 }
-    /// 非动画模式恒为 1,不依赖 onAppear(ImageRenderer 快照不保证跑 onAppear)。
-    private var effectiveProgress: CGFloat { animated ? progress : 1 }
+    /// 遮罩起点(度,三点钟方向为 0,顺时针)。图上起笔在 142° 附近、收笔在 120° 附近,
+    /// 取两者之间的缺口:笔头不会被切掉一角。
+    private static let maskStart: Double = 138
 
     var body: some View {
-        ZStack {
-            // 主弧:约 84% 圆周,起收笔留缺口
-            Circle()
-                .trim(from: 0.05, to: 0.05 + 0.84 * effectiveProgress)
-                .stroke(BaziTheme.inkDeep,
-                        style: StrokeStyle(lineWidth: stroke, lineCap: cap))
-            // 飞白弧:收笔方向的细弧,半透明
-            Circle()
-                .trim(from: 0.90, to: 0.90 + 0.085 * effectiveProgress)
-                .stroke(BaziTheme.inkDeep.opacity(0.55),
-                        style: StrokeStyle(lineWidth: stroke * 0.32, lineCap: cap))
-            // 枯笔墨点:确定性位置,入场尾段浮现
-            dryBrushSpecks
-        }
-        .frame(width: size, height: size)
-        .rotationEffect(.degrees(-8))
-        .blur(radius: (1 - effectiveProgress) * 7)
-        .opacity(breathingOn ? 0.92 : 1)
-        .onAppear {
-            guard animated else { return }
-            if reduceMotion {
-                progress = 1
-            } else {
+        // 两档图各自接近屏幕像素:约 190pt 用小图,欢迎页 520pt 用大图,不靠运行时大幅缩小
+        Image(decorative: size > 240 ? "BrushEnsoLarge" : "BrushEnso")
+            .renderingMode(.template)
+            .resizable()
+            .foregroundStyle(BaziTheme.inkDeep)
+            .frame(width: size, height: size)
+            .mask {
+                // 笔画中线半径 = 0.4 × 边长;遮罩环放宽到 0.29–0.51,盖住笔宽与手写的偏心
+                Circle()
+                    .inset(by: size * 0.1)
+                    .trim(from: 0, to: progress)
+                    .stroke(style: StrokeStyle(lineWidth: size * 0.22))
+                    .rotationEffect(.degrees(Self.maskStart))
+            }
+            .blur(radius: (1 - progress) * 7)
+            .opacity(breathingOn ? 0.92 : 1)
+            .onAppear {
+                guard !reduceMotion else {
+                    progress = 1
+                    return
+                }
                 withAnimation(.easeOut(duration: 1.2).delay(0.1)) {
                     progress = 1
                 }
@@ -119,22 +112,42 @@ struct EnsoView: View {
                     }
                 }
             }
-        }
-        .accessibilityHidden(true)
     }
+}
 
-    /// 三粒枯笔墨点(固定相对坐标,不随布局随机)。
-    @ViewBuilder
-    private var dryBrushSpecks: some View {
-        let reveal = max(0, Double(effectiveProgress - 0.85)) / 0.15
-        if reveal > 0 {
+/// 矢量墨圆:小图标级的静态墨圆(今日 tab 图标 / 生肖待定的头像位)。大尺寸用
+/// `BrushEnsoView`。双弧笔触(主弧 + 飞白弧)+ 固定位置的枯笔墨点,不依赖 onAppear
+/// (ImageRenderer 快照不保证跑 onAppear)。
+struct EnsoView: View {
+    var size: CGFloat
+    /// 主弧笔宽,默认 size × 0.063(参考屏 19/300 比例)。
+    var strokeWidth: CGFloat?
+
+    private var stroke: CGFloat { strokeWidth ?? size * 0.063 }
+
+    var body: some View {
+        ZStack {
+            // 主弧:约 84% 圆周,起收笔留缺口
+            Circle()
+                .trim(from: 0.05, to: 0.89)
+                .stroke(BaziTheme.inkDeep,
+                        style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+            // 飞白弧:收笔方向的细弧,半透明
+            Circle()
+                .trim(from: 0.90, to: 0.985)
+                .stroke(BaziTheme.inkDeep.opacity(0.55),
+                        style: StrokeStyle(lineWidth: stroke * 0.32, lineCap: .round))
+            // 枯笔墨点(固定相对坐标,不随布局随机)
             Group {
                 ellipseSpeck(relative: CGPoint(x: 0.28, y: 0.70), w: 0.023, h: 0.008, angle: -32)
                 ellipseSpeck(relative: CGPoint(x: 0.80, y: 0.65), w: 0.017, h: 0.006, angle: 52)
                 ellipseSpeck(relative: CGPoint(x: 0.40, y: 0.25), w: 0.014, h: 0.005, angle: 24)
             }
-            .opacity(0.3 * reveal)
+            .opacity(0.3)
         }
+        .frame(width: size, height: size)
+        .rotationEffect(.degrees(-8))
+        .accessibilityHidden(true)
     }
 
     private func ellipseSpeck(relative: CGPoint, w: CGFloat, h: CGFloat, angle: Double) -> some View {
@@ -156,9 +169,6 @@ struct EnsoView: View {
 ///
 /// 两种印面:`outlined = false` 实印(朱底白字);`outlined = true` 朱文空心印
 /// (朱描边 + 朱字,纸底透出,hepan-h3-detail.html `.vs` 形态),合盘双柱中轴用。
-///
-/// 注意:OnboardingView.swift 内旧版同名 private 印章(淡底圆)在其文件内遮蔽本组件,
-/// Phase 2 重写 Welcome 页时删除旧版改用本组件。
 struct SealStamp: View {
     let character: String
     var size: CGFloat = 28
@@ -284,7 +294,7 @@ struct NumeralBadge: View {
     var body: some View {
         Circle()
             .stroke(
-                locked ? BaziTheme.hairlineDashed : BaziTheme.ink.opacity(0.4),
+                BaziTheme.ink.opacity(0.4),
                 style: StrokeStyle(
                     lineWidth: 1,
                     dash: locked ? [4, 3] : []
@@ -297,10 +307,10 @@ struct NumeralBadge: View {
                     .font(BaziFont.brush(size: size * 0.4, weight: .medium))
                     // 圆徽尺寸固定,字锁默认档(同 SealStamp)
                     .dynamicTypeSize(.large)
-                    .foregroundStyle(locked ? BaziTheme.inkMutedSecondary : BaziTheme.ink)
+                    .foregroundStyle(BaziTheme.ink)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("第\(Self.numeral(index))章\(locked ? ",未解锁" : "")")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.Common.chapterNumber(index, locked: locked))
     }
 }
 
@@ -356,22 +366,67 @@ struct FlowLayout: Layout {
 
 // MARK: 付费标
 
-/// 「付费」白字朱底小方标,旋转 -6°(全 App 唯一朱底块场景之二,另一是 SealStamp)。
+/// 朱底小方标「付费」/ "Locked",旋转 -3°(朱底块只有两处,另一处是 SealStamp)。英文不写
+/// "Paid":容易读成「已付款」。
 struct PaidTag: View {
     var text = String(localized: "付费")
 
     var body: some View {
         Text(text)
-            .font(BaziFont.caption(size: 9))
+            .font(AppLanguage.current.isChinese
+                ? BaziFont.body(size: 11.5) : .system(size: 11, weight: .semibold))
             .foregroundStyle(BaziTheme.paper)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, AppLanguage.current.isChinese ? 1 : 2.5)
             .background(
-                RoundedRectangle(cornerRadius: 2)
+                RoundedRectangle(cornerRadius: 2.5)
                     .fill(BaziTheme.cinnabar)
             )
-            .rotationEffect(.degrees(-6))
+            .fixedSize()
+            .rotationEffect(.degrees(-3))
             .accessibilityLabel("\(text)内容")
+    }
+}
+
+// MARK: 表单字段行
+
+/// 表单里的一栏(2026-12-26):标签在上、值在下、底部一条线,至少 66pt 高。生辰表单的别名 /
+/// 日期 / 时刻 / 出生地共用,保证同高同字号。值用 `.inkFieldValue()`。
+/// 聚焦态的线转朱红 2pt(DESIGN.md §Color「聚焦线」授权场景)。
+struct InkFieldRow<Content: View>: View {
+    let label: String
+    var isFocused = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        // 宋体自带行高比系统字大,两种字体各给一档间距,整栏同高
+        VStack(alignment: .leading, spacing: AppLanguage.current.isChinese ? 2 : 6) {
+            Text(label)
+                .font(BaziFont.label(size: 13))
+                .foregroundStyle(BaziTheme.inkMuted)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, BaziTheme.Spacing.sm)
+        .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(isFocused ? BaziTheme.cinnabar : BaziTheme.ink.opacity(0.22))
+                .frame(height: isFocused ? 2 : 1)
+                .animation(.easeOut(duration: 0.25), value: isFocused)
+        }
+        // 作按钮 label 时整栏可点(`.plain` 样式下空白默认不响应)
+        .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    /// 字段行里的值。未填的占位淡一档,对比度仍过 AA。
+    func inkFieldValue(isPlaceholder: Bool = false) -> some View {
+        font(BaziFont.body(size: 19))
+            .foregroundStyle(isPlaceholder ? BaziTheme.ink.opacity(0.64) : BaziTheme.ink)
+            .multilineTextAlignment(.leading)
     }
 }
 
@@ -389,9 +444,9 @@ struct PaidTag: View {
 /// 确定按钮无 accessibilityLabel——label 已是同一 Text,SwiftUI 自动派生。
 struct WheelSheetHeader: View {
     let title: String
-    /// 可选副题(nil 不渲染)。现役调用点只有生辰表单时刻弹层的「填钟表时间」提示
-    /// (T14);2026-09-19 日期弹层用过的「未选择,拨动表盘完成选择」副题与 2026-12-19
-    /// 「确定 = 确认所见」矛盾,已删(用户拍板)。
+    /// 可选副题(nil 不渲染)。现役两处:生辰表单日期弹层「日期决定什么」、时刻弹层「填钟表
+    /// 时间」(T14)。「未选择,拨动表盘完成选择」一类的提示不放这里:与 2026-12-19「确定 =
+    /// 确认所见」矛盾(用户拍板删除)。
     var subtitle: String? = nil
     let confirm: () -> Void
 
@@ -420,9 +475,9 @@ struct WheelSheetHeader: View {
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(BaziFont.caption(size: 10.5))
-                    .tracking(1)
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
+                    .font(BaziFont.body(size: 12))
+                    .foregroundStyle(BaziTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -432,38 +487,57 @@ struct WheelSheetHeader: View {
 
 /// 性别双 chip(2026-09-19 从 BirthFormView.genderChip 抽取共享,去默认值改造:
 /// selection 是 String?,nil = 两 chip 均未选的合法初始态,必选拦截在表单校验层)。
-/// 未选 hairline 描边空底 + 弱墨字;选中浓墨实底 + 纸色字(原型 .gchip)。
-/// 不含外层字段标签——深度表单 Micro 标签竖排在上、合盘 PartnerBirthForm
-/// 行式标签,由调用方各自包裹。tag 值 "male"/"female" 是后端契约,不本地化。
+/// 不含外层字段标签——生辰表单标签竖排在上、合盘 PartnerBirthForm 行式标签,由调用方
+/// 各自包裹。tag 值 "male"/"female" 是后端契约,不本地化。
 struct GenderChipRow: View {
     @Binding var selection: String?
+    /// 尺寸档,见 `InkOptionChip`。
+    var isLarge = false
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: isLarge ? 12 : 14) {
             chip(L10n.BirthForm.genderMale, value: "male")
             chip(L10n.BirthForm.genderFemale, value: "female")
         }
     }
 
     private func chip(_ title: String, value: String) -> some View {
-        let isSelected = selection == value
-        return Button {
-            HapticEngine.light()
+        InkOptionChip(title: title, isSelected: selection == value, isLarge: isLarge) {
             selection = value
+        }
+    }
+}
+
+/// 单选项:未选 hairline 描边空底,选中浓墨实底 + 纸色字(原型 .gchip)。
+/// - `isLarge`:生辰表单的整宽选项,48pt 高、浓墨字(弱墨字像是不能选)
+/// - 默认:合盘对方表单,与行内标签并排的小号
+struct InkOptionChip: View {
+    let title: String
+    let isSelected: Bool
+    var isLarge = false
+    let action: () -> Void
+
+    private var cornerRadius: CGFloat { isLarge ? 5 : BaziTheme.Radius.sm }
+
+    var body: some View {
+        Button {
+            HapticEngine.light()
+            action()
         } label: {
             Text(title)
-                .font(BaziFont.body(size: 15))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
-                .foregroundStyle(isSelected ? BaziTheme.paper : BaziTheme.inkMuted)
+                .font(isLarge ? BaziFont.label(size: 16) : BaziFont.body(size: 15))
+                .frame(maxWidth: .infinity, minHeight: isLarge ? 48 : nil)
+                .padding(.vertical, isLarge ? 0 : 11)
+                .foregroundStyle(isSelected ? BaziTheme.paper : (isLarge ? BaziTheme.ink : BaziTheme.inkMuted))
                 .background(
-                    RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
+                    RoundedRectangle(cornerRadius: cornerRadius)
                         .fill(isSelected ? BaziTheme.ink : Color.clear)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
-                        .stroke(BaziTheme.ink.opacity(isSelected ? 0 : 0.3), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .stroke(BaziTheme.ink.opacity(isSelected ? 0 : 0.34), lineWidth: 1)
                 )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -515,5 +589,13 @@ enum BrandMark {
     /// 中文品牌名(竖排题字等非 xcstrings 场景):繁体「觀命」,其余「观命」。
     static var chineseName: String {
         AppLanguage.current == .zhHant ? "觀命" : "观命"
+    }
+
+    /// 欢迎页竖排题字(《论语·尧曰》),在逗号处断成两截,竖排不画标点。英文界面同样显示
+    /// 中文,译文给读屏(`welcome_sutra`)。
+    static var inscription: (String, String) {
+        AppLanguage.current == .zhHant
+            ? ("不知命", "無以為君子也")
+            : ("不知命", "无以为君子也")
     }
 }

@@ -283,16 +283,16 @@ struct PillarsTable: View {
     // MARK: - 取色(仅已知柱;日柱不再覆盖为 cinnabar,保持五行色)
 
     private func ganColor(_ pillar: PillarDTO) -> Color {
-        ElementColors.from(pillar.ganElement)?.color ?? BaziTheme.ink
+        ElementColors.from(pillar.ganElement)?.textColor ?? BaziTheme.ink
     }
 
     private func zhiColor(_ pillar: PillarDTO) -> Color {
-        ElementColors.from(pillar.zhiElement)?.color ?? BaziTheme.ink
+        ElementColors.from(pillar.zhiElement)?.textColor ?? BaziTheme.ink
     }
 
     private func hideGanColor(_ gan: String) -> Color {
         guard let key = ElementColors.ofGan(gan) else { return BaziTheme.inkMuted }
-        return ElementColors.from(key)?.color ?? BaziTheme.inkMuted
+        return ElementColors.from(key)?.textColor ?? BaziTheme.inkMuted
     }
 }
 

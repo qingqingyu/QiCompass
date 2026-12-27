@@ -1,42 +1,41 @@
 import SwiftUI
 
-/// 出生信息表单(水墨孤本 O2 无框下划线语言,2026-08-29 重排)。
+/// 出生信息表单。引导流程第 2 页、深度解析无存档兜底、「修改出生信息」三处共用。
 ///
-/// 参考 `docs/design-ref/shuimo/onboarding-o2-birthform.html`:
-/// - 输入项去卡片化:Micro 标签(大字距)+ 无框输入 + 底部 hairline 下划线
-/// - 聚焦态下划线转朱红加粗(DESIGN.md §Color:cinnabar 授权场景「聚焦线」,禁止 CTA/大面积)
-/// - 性别双 chip:未选(含初始态,2026-09-19 去默认 male)hairline 描边空底,
-///   选中浓墨实底(对齐原型 .gchip;组件在 InkKit.GenderChipRow 共享,合盘同款)
-/// - 日期行 + 时刻行 = 两个数值行(S03 拆双 picker;2026-09-23 时刻去默认值:
-///   两者未选均显灰占位、validateForm 拦截;时刻 sheet 未选显 dashed 留白空态,
-///   轻触才出表盘——正午种子只是位置,「空值」不依赖用户读懂这条注释)。
-///   **2026-12-19:轮盘「确定」= 确认表盘当前显示的值**——此前只有拨动才写回,
-///   表盘恰好停在用户要的值上时不拨点确定等于没选(「确定点不下去」);现在不拨
-///   也能选上。不开轮盘 / 下滑关闭(没点确定)仍是未选,「不被默认值」的保护不变。
-/// - **时刻三入口合并(2026-09-23,原 S04 toggle + 时辰快选 DisclosureGroup 退役)**:
-///   表单常驻单一时刻行,三态显示(已选/未选/未知);点开 sheet 内三枚模式 chip
-///   选「精确时间 wheel / 只知道时辰圆格 / 不知道」。「不知道」= D1 时辰未知降级
-///   路径(点选即收起 sheet,半夜三态问 D3 在表单展开);D1「单一入口系统分流」
-///   精神不变——入口比原 toggle 方案更单一,且不引入「猜/接受不准」元选择
-/// - 出生地 = CityPickerField 下划线变体(城市搜索引擎与排序不动)
-/// - CTA 换 PrimaryCTAButton(inkDeep 底 + onInkDeep 字,radius 5;尾端朱色菱形 2026-12-14 全局退役)
+/// 顺序(2026-12-26 改版):(别名)→ 日期 → 时刻 → 出生地 → 真太阳时说明 → 性别。出生地紧跟
+/// 时刻:它是用来换算时刻的,一句说明就能把两栏讲清楚。主按钮固定在底部,任何机型都不会被
+/// 截断;改版前按钮随内容滚动,首屏只露出上半截。
 ///
-/// 语义不变(重排不是重构):字段绑定 / 校验逻辑 / 时辰快捷选(取时辰中点)/
-/// setSect(1) 子时归子规则全部保留。
-/// 共享组件:onboarding O2(OnboardingView formPage)/ 深度解析无存档兜底(DeepAnalysisView)
-/// 两处复用;M4/M5 专属定制不在本视图做(独立任务)。
+/// - 每栏一行(`InkFieldRow`):标签在上、值在下、底部 hairline,整行可点
+/// - 日期 / 时刻未选都显占位、`validateForm` 拦截。时刻未选时弹层显留白空态,轻触才出表盘
+///   ——正午种子只是位置,不是值
+/// - **轮盘「确定」= 确认表盘当前显示的值**(2026-12-19):此前只有拨动才写回,表盘恰好停在
+///   用户要的值上时点确定等于没选。不开轮盘 / 下滑关闭(没点确定)仍是未选
+/// - 时刻弹层三种填法:精确时间 / 只知道时辰(取中点小时)/ 不知道(时辰未知降级路径,半夜
+///   三态问在表单展开)。「不知道」另在时刻行右侧直接可点,不必先打开弹层才发现有这条路
+/// - 性别双 chip 未选时都是空底,没有默认值
+///
+/// M4/M5 专属定制不在本视图做(独立任务)。
 struct BirthFormView: View {
     @Bindable var vm: DeepAnalysisViewModel
     let onSubmit: () -> Void
-    /// 是否显示命盘别名输入(TASK-32.8:「修改出生信息」不改名,默认显示)。
+    /// 页标题,随内容滚动(nil = 宿主自己有页头)。
+    var heading: String?
+    /// 是否显示命盘别名输入。引导流程与「修改出生信息」不显示:前者默认叫「我自己」,后者改名
+    /// 有独立入口。
     var showsAlias = true
     /// CTA 文案(nil = 排盘表单默认「开始排盘」)。
     var ctaTitle: String?
+    /// 主按钮下的一行小字(引导流程的隐私说明)。
+    var footnote: String?
+    /// 固定底栏的底色,须与宿主背景一致(内容会从它下面滚过)。
+    var surface: Color = BaziTheme.paper
     /// 排盘中置灰的覆盖值(nil = 跟随 `vm.isCalculating`;复用表单但不走 `vm.calculate()` 的
     /// 调用方——如修改出生信息——传自己的在飞标记)。
     var isLoading: Bool?
     /// 「不知道出生时间」不可选时显示的说明(TASK-33.1:这张盘有已购内容,改成时辰未知购买
-    /// 就悬空了);非 nil → 时刻 sheet 里该模式 chip 置灰 + 下方显示这行字。nil = 行为不变。
+    /// 就悬空了);非 nil → 时刻弹层里该模式 chip 置灰 + 下方显示这行字,时刻行右侧也不给
+    /// 「不知道」。nil = 行为不变。
     var hourUnknownDisabledReason: String?
 
     /// 键盘聚焦域(仅别名是真键盘输入框;聚焦下划线转朱红)。
@@ -63,33 +62,49 @@ struct BirthFormView: View {
     /// 表单是否在飞(排盘中 / 宿主自定义的在飞标记)。
     private var busy: Bool { isLoading ?? vm.isCalculating }
 
+    private var isChinese: Bool { AppLanguage.current.isChinese }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BaziTheme.Spacing.lg) {
-                if showsAlias {
-                    aliasSection
-                        .riseIn(delay: 0.10)
+            VStack(alignment: .leading, spacing: 0) {
+                if let heading {
+                    Text(heading)
+                        .font(BaziFont.display(size: isChinese ? 32 : 34, weight: .semibold))
+                        .tracking(isChinese ? 0 : -0.5)
+                        .foregroundStyle(BaziTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 18)
+                        .accessibilityAddTraits(.isHeader)
+                        .riseIn(delay: 0.05)
                 }
-                dateSection
-                    .riseIn(delay: 0.18)
-                genderSection
+
+                VStack(spacing: BaziTheme.Spacing.xs) {
+                    if showsAlias {
+                        aliasRow
+                            .riseIn(delay: 0.10)
+                    }
+                    dateRow
+                        .riseIn(delay: 0.14)
+                    timeRow
+                        .riseIn(delay: 0.20)
+                    if !vm.hourKnown {
+                        lateNightSection
+                            .padding(.vertical, BaziTheme.Spacing.cmd)
+                            .transition(.opacity)
+                    }
+                    CityPickerField(selection: $vm.selectedPlace, style: .underlined)
+                        .riseIn(delay: 0.26)
+                }
+
+                placeNote
+                    .padding(.top, 18)
                     .riseIn(delay: 0.34)
-                placeSection
+                genderSection
+                    .padding(.top, BaziTheme.Spacing.xl)
                     .riseIn(delay: 0.42)
-
-                formErrorBlock
-
-                PrimaryCTAButton(
-                    title: ctaTitle ?? L10n.BirthForm.ctaStart,
-                    loadingTitle: L10n.BirthForm.ctaLoading,
-                    // 排盘中置灰防双发(2026-09-08 收起态:排盘后台继续,CTA 不可再点;
-                    // 未收起时表单不显示,该值恒 false 无行为变化)
-                    isLoading: busy,
-                    action: onSubmit
-                )
-                .padding(.top, BaziTheme.Spacing.md)
-                .riseIn(delay: 0.5)
             }
+            // 切到 / 切出「不知道」:半夜问与说明纯淡入(DESIGN.md 动效约束,无弹簧无位移)
+            .animation(.easeOut(duration: 0.25), value: vm.hourKnown)
             // 排盘中冻结编辑(2026-09-08 收起态数据一致性):收起回表单时排盘仍按
             // 提交快照在飞,若放行编辑,落定后自动流转的盘(.ready/生肖 reveal)与
             // 表单当前输入不一致,且 onboarding 无重排入口。冻结后「改输入」的唯一
@@ -98,24 +113,55 @@ struct BirthFormView: View {
             // 挂点在内层 VStack 而非 ScrollView:disabled 禁的是表单控件的 interaction,
             // 滚动手势必须保留——收起态顶部多一条横幅,小屏表单超屏依赖滚动可达底部。
             .disabled(busy)
-            .padding(.horizontal, BaziTheme.Spacing.xxl)
-            .padding(.vertical, BaziTheme.Spacing.lg)
+            .padding(.horizontal, BaziTheme.Spacing.page)
+            .padding(.top, heading == nil ? BaziTheme.Spacing.md : 2)
+            .padding(.bottom, BaziTheme.Spacing.lg)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            submitBar
+        }
+    }
+
+    /// 固定底栏:校验错误 → 主按钮 → 一行小字。错误贴着按钮显示:点下按钮时眼睛就在这里。
+    private var submitBar: some View {
+        VStack(spacing: 0) {
+            formErrorBlock
+            PrimaryCTAButton(
+                title: ctaTitle ?? L10n.BirthForm.ctaStart,
+                loadingTitle: L10n.BirthForm.ctaLoading,
+                // 排盘中置灰防双发(2026-09-08 收起态:排盘后台继续,CTA 不可再点;
+                // 未收起时表单不显示,该值恒 false 无行为变化)
+                isLoading: busy,
+                isLarge: true,
+                action: onSubmit
+            )
+            if let footnote {
+                Text(footnote)
+                    .font(BaziFont.body(size: isChinese ? 13 : 12.5))
+                    .foregroundStyle(BaziTheme.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 11)
+            }
+        }
+        .padding(.horizontal, BaziTheme.Spacing.page)
+        .padding(.top, BaziTheme.Spacing.cmd)
+        .padding(.bottom, BaziTheme.Spacing.md)
+        .background(surface)
+        .riseIn(delay: 0.5)
     }
 
     // MARK: - 命盘别名
 
-    private var aliasSection: some View {
-        fieldSection(title: L10n.BirthForm.aliasLabel, focused: focusedField == .alias) {
+    private var aliasRow: some View {
+        InkFieldRow(label: L10n.BirthForm.aliasLabel, isFocused: focusedField == .alias) {
             TextField(
                 L10n.BirthForm.aliasLabel,
                 text: $vm.alias,
                 prompt: Text(L10n.BirthForm.aliasPlaceholder)
-                    .font(BaziFont.body(size: 16))
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
+                    .foregroundStyle(BaziTheme.ink.opacity(0.64))
             )
-            .font(BaziFont.body(size: 16))
-            .foregroundStyle(BaziTheme.ink)
+            .inkFieldValue()
             .focused($focusedField, equals: .alias)
             .submitLabel(.next)
         }
@@ -123,42 +169,11 @@ struct BirthFormView: View {
 
     // MARK: - 出生日期与时刻(S03 拆双 picker + 2026-09-23 三入口合并)
 
-    /// 日期区 = 日期行(date-only wheel sheet)+ 常驻时刻行(点开 sheet 选模式:
-    /// 精确 wheel / 时辰圆格 / 不知道)+ 半夜三态问题(「不知道」后展开,D3)
-    /// + 教育微文案(D8)。
-    /// 收起/展开动画:easeOut 0.25s 纯淡入(DESIGN.md 动效约束,无弹簧无位移)。
-    private var dateSection: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
-            dateRow
-            timeRow
-            if !vm.hourKnown {
-                lateNightSection
-                    .transition(.opacity)
-            }
-            // D8 把矛盾变成教育:日期为什么必填、时刻为什么可跳过。
-            // 字距语言分支(2026-09-23 review #8):拉丁长句正常字距,CJK 保留微字距。
-            Text(L10n.BirthForm.dateEducationHint)
-                .font(BaziFont.caption(size: 10))
-                .tracking(AppLanguage.current.isChinese ? 1 : 0)
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
-            // T14(2026-11-23,P0):时间栏防重复校正——用户自算夏令时/真太阳时
-            // 再填会与我们的换算叠加(竞品「出生时间被改」差评同类根因)。
-            // 时辰未知不显示(没有钟表时刻可谈)
-            if vm.hourKnown {
-                Text(L10n.BirthForm.timeClockHint)
-                    .font(BaziFont.caption(size: 10))
-                    .tracking(AppLanguage.current.isChinese ? 1 : 0)
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
-            }
-        }
-        .animation(.easeOut(duration: 0.25), value: vm.hourKnown)
-    }
-
     /// 二值半夜问题(D3):「你是否在半夜(约 11 点之后)出生?」三态 是/否/不确定。
     /// 默认未选,**必须选一个才可提交**(不把「不确定」设默认——避免又一层默认假答案)。
-    /// chip 形态对齐性别 chip(未选 hairline 描边,选中浓墨实底)。
+    /// 选中值走 LateNightChoice,提交时映射 Bool?。
     private var lateNightSection: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: 9) {
             fieldLabel(L10n.BirthForm.lateNightQuestion)
             HStack(spacing: 10) {
                 lateNightChip(L10n.BirthForm.lateNightYes, choice: .yes)
@@ -166,57 +181,28 @@ struct BirthFormView: View {
                 lateNightChip(L10n.BirthForm.lateNightUnsure, choice: .unsure)
             }
             // D3「用途对用户可见」:这一问只为确认日柱(换日边界),不做别的
-            Text(L10n.BirthForm.lateNightHint)
-                .font(BaziFont.caption(size: 10))
-                .tracking(AppLanguage.current.isChinese ? 1 : 0)
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
+            note(L10n.BirthForm.lateNightHint)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 半夜三态 chip(选中态语义与性别 chip 同构;选中值走 LateNightChoice,提交时映射 Bool?)。
     private func lateNightChip(_ title: String, choice: LateNightChoice) -> some View {
-        let isSelected = vm.lateNightChoice == choice
-        return Button {
-            HapticEngine.light()
+        InkOptionChip(title: title, isSelected: vm.lateNightChoice == choice, isLarge: true) {
             vm.lateNightChoice = choice
-        } label: {
-            Text(title)
-                .font(BaziFont.body(size: 15))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
-                .foregroundStyle(isSelected ? BaziTheme.paper : BaziTheme.inkMuted)
-                .background(
-                    RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
-                        .fill(isSelected ? BaziTheme.ink : Color.clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
-                        .stroke(BaziTheme.ink.opacity(isSelected ? 0 : 0.3), lineWidth: 1)
-                )
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
-    /// 整块字段(标签 + 值 + 空白 + 下划线)都是按钮(2026-12-26):此前只有 HStack 是
-    /// label,`.plain` 样式下 Spacer 那段空白不响应,用户点行中间没反应、只能去点「›」。
+    /// 整行都是按钮(2026-12-26):此前只有文字是 label,`.plain` 样式下空白不响应,用户点行
+    /// 中间没反应。
     private var dateRow: some View {
         Button {
             HapticEngine.light()
             showDatePicker = true
         } label: {
-            fieldSection(title: L10n.BirthForm.birthDateLabel) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(birthDateText)
-                        .font(BaziFont.numeric(size: 15))
-                        .foregroundStyle(vm.birthDate == nil ? BaziTheme.inkMutedSecondary : BaziTheme.ink)
-                    Spacer(minLength: BaziTheme.Spacing.sm)
-                    Text("›")
-                        .font(BaziFont.caption(size: 12))
-                        .foregroundStyle(BaziTheme.inkMutedSecondary)
-                }
+            InkFieldRow(label: L10n.BirthForm.birthDateLabel) {
+                Text(birthDateText)
+                    .inkFieldValue(isPlaceholder: vm.birthDate == nil)
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.BirthForm.datePickerTitleDate)
@@ -226,11 +212,8 @@ struct BirthFormView: View {
         }
     }
 
-    /// 时刻行(2026-09-23 三入口合并后常驻),三态:
-    /// 已选(黑字 HH:mm + 时辰 tag)/ 未选(灰占位,镜像日期行)/ 未知(「不知道时刻」,
-    /// 下方展开半夜问)。trailing 一律显式 String 拼接——不用 `Text("\(x)时 ›")`
-    /// 的 LocalizedStringKey 插值(EN 会漏中文「时」,xcstrings 无该格式 key 翻译)。
-    /// 整块字段可点,同日期行。
+    /// 时刻行,三态:已选(时刻 + 右侧时辰名)/ 未选(占位 + 右侧「不知道」)/ 未知(「不知道
+    /// 时刻」,下方展开半夜问)。
     private var timeRow: some View {
         Button {
             HapticEngine.light()
@@ -240,44 +223,65 @@ struct BirthFormView: View {
             timeWheelRevealed = vm.birthTimePicked
             showTimePicker = true
         } label: {
-            fieldSection(title: L10n.BirthForm.birthTimeLabel) {
-                HStack(alignment: .firstTextBaseline) {
+            InkFieldRow(label: L10n.BirthForm.birthTimeLabel) {
+                HStack(alignment: .firstTextBaseline, spacing: BaziTheme.Spacing.sm) {
                     Text(timeRowValue)
-                        .font(BaziFont.numeric(size: 15))
-                        .foregroundStyle(isTimeRowPlaceholder ? BaziTheme.inkMutedSecondary : BaziTheme.ink)
-                    Spacer(minLength: BaziTheme.Spacing.sm)
-                    Text(timeTrailingTag)
-                        .font(BaziFont.caption(size: 12))
-                        .foregroundStyle(BaziTheme.inkMutedSecondary)
+                        .inkFieldValue(isPlaceholder: isTimeRowPlaceholder)
+                    Spacer(minLength: 0)
+                    if vm.hourKnown, vm.birthTimePicked {
+                        Text(currentShichenTag)
+                            .font(BaziFont.body(size: 14))
+                            .foregroundStyle(BaziTheme.inkMuted)
+                    }
                 }
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.BirthForm.datePickerTitleTime)
         .accessibilityValue(timeRowAccessibilityValue)
+        .overlay(alignment: .bottomTrailing) {
+            if isTimeRowPlaceholder, hourUnknownDisabledReason == nil {
+                unknownTimeButton
+            }
+        }
         .sheet(isPresented: $showTimePicker) {
             timePickerSheet
         }
     }
 
-    /// 时刻行值:未知 →「不知道时刻」;已知未选 → 灰占位;已知已选 → HH:mm。
+    /// 时刻行右侧的「不知道」:与弹层里的「不知道」同一条路径(`selectTimeMode`)。
+    private var unknownTimeButton: some View {
+        Button {
+            HapticEngine.light()
+            selectTimeMode(.unknown)
+        } label: {
+            Text(L10n.BirthForm.timeModeUnknown)
+                .font(BaziFont.label(size: 14))
+                .foregroundStyle(BaziTheme.ink)
+                .padding(.bottom, 1)
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(BaziTheme.ink.opacity(0.45))
+                        .frame(height: 1)
+                }
+                .padding(.leading, BaziTheme.Spacing.lg)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 2)
+    }
+
+    /// 时刻行值:未知 →「不知道时刻」;已知未选 → 灰占位;已知已选 → 时刻。
     private var timeRowValue: String {
         if !vm.hourKnown { return L10n.BirthForm.timeRowUnknown }
-        return vm.birthTimePicked ? vm.wallBirthTimeString : L10n.BirthForm.birthTimePlaceholder
+        return vm.birthTimePicked ? vm.birthTimeText() : L10n.BirthForm.birthTimePlaceholder
     }
 
     /// 已知未选态走弱墨占位色(对齐日期行未选处理);未知态「不知道时刻」是
     /// 用户的显式答案,走全墨与「未选」区分。
     private var isTimeRowPlaceholder: Bool {
         vm.hourKnown && !vm.birthTimePicked
-    }
-
-    /// 时刻行右侧 tag:已选才显时辰名(zh「未时」/ en "Wei (1–3 PM)",ShichenDisplay
-    /// 单一事实源);未选/未知只显 ›。
-    private var timeTrailingTag: String {
-        guard vm.hourKnown, vm.birthTimePicked else { return "›" }
-        return "\(currentShichenTag) ›"
     }
 
     private var timeRowAccessibilityValue: String {
@@ -291,13 +295,12 @@ struct BirthFormView: View {
     /// **确定 = 确认表盘当前显示的日期**(2026-12-19,`confirmDateWheelSelection`):
     /// 拨过 → 幂等;没拨 → 表盘初始位置即被选中(此前确定只收起、未拨动保持 nil,
     /// 表盘恰好是用户要的日期时「确定点不下去」)。下滑(没点确定)仍是未选。
-    /// 头部无副题:2026-09-19 加过「未选择,拨动表盘完成选择」提示(当时不拨不算
-    /// 选);2026-12-19 起点确定即确认所见,该提示与行为矛盾,用户拍板删除——
-    /// 不拨直接点确定会选中表盘初始位置,日期行随即显示所选日期。
+    /// 副题说明日期决定什么(原在表单行下,2026-12-26 移来:表单只留真太阳时那一段说明)。
     private var datePickerSheet: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleDate,
+                subtitle: L10n.BirthForm.dateEducationHint,
                 confirm: {
                     // 确认表盘当前读数(未拨动 = 初始位置);须在收起前——收起后
                     // 表盘不再可见,「你看到的就是你选的」只在这一刻成立
@@ -341,9 +344,8 @@ struct BirthFormView: View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleTime,
-                // T14(2026-11-23):exact 模式头部带「填钟表时间」提示(与
-                // 表单行同文,选时场景再钉一次);二段化后 exact 无空态副题
-                // 可叠。shichen/unknown 不显示(没有钟表时刻)
+                // T14(2026-11-23):exact 模式头部带「填钟表时间」提示,选时场景
+                // 再钉一次;shichen/unknown 不显示(没有钟表时刻)
                 subtitle: timeMode == .exact ? L10n.BirthForm.timeClockHint : nil,
                 confirm: {
                     // 只有 exact 模式且表盘在屏才算「看到了表盘」(与下方渲染判据
@@ -535,17 +537,9 @@ struct BirthFormView: View {
     /// 见 PartnerBirthForm.tempDateOnlyBinding 注释。不点「确定」不成为提交值)。
     private static let unselectedDateSeed = Date(timeIntervalSince1970: 638_000_000)
 
-    /// 日期行文案:公历长日期,按出生城市钟面取(S03 WYSIWYG);未选择 → 占位。
+    /// 日期行文案(未选择 → 占位)。
     private var birthDateText: String {
-        guard let birthDate = vm.birthDate else {
-            return L10n.BirthForm.birthDatePlaceholder
-        }
-        let dateFormatter = DateFormatter()
-        dateFormatter.calendar = vm.placeCalendar
-        dateFormatter.timeZone = vm.placeCalendar.timeZone
-        dateFormatter.locale = .current
-        dateFormatter.dateStyle = .long
-        return dateFormatter.string(from: birthDate)
+        vm.birthDateText() ?? L10n.BirthForm.birthDatePlaceholder
     }
 
     // MARK: - 时辰圆格(2026-09-23 从表单 DisclosureGroup 移入时刻 sheet)
@@ -604,7 +598,7 @@ struct BirthFormView: View {
     /// internal 供测试与 AddHourSheet.shichenHours 钉死同值)。
     static let shichenHours: [Int] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22]
 
-    /// 时刻行右侧时辰 tag(zh「未时」/ en "Wei (1–3 PM)",ShichenDisplay 单一事实源);
+    /// 时刻行右侧的时辰名(zh「未时」/ en "Wei (1–3 PM)",ShichenDisplay 单一事实源);
     /// 边界规则与 grid 选中态一致(23 归子时)。
     private var currentShichenTag: String {
         ShichenDisplay.tag(forMidHour: currentShichenHour())
@@ -623,36 +617,42 @@ struct BirthFormView: View {
     // MARK: - 性别
 
     private var genderSection: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: 9) {
             fieldLabel(L10n.BirthForm.genderLabel)
-            // 2026-09-19:换共享 GenderChipRow(原私有 genderChip 抽取)+ 性别去默认值
-            // ——vm.gender 改 String?,nil = 两 chip 均未选的初始态,提交被 validateForm 拦
-            GenderChipRow(selection: $vm.gender)
+            // 去默认值(2026-09-19):vm.gender nil = 两 chip 均未选的初始态,提交被 validateForm 拦
+            GenderChipRow(selection: $vm.gender, isLarge: true)
             // T14(2026-11-23,P1):为什么必选——大运顺逆的引擎输入,不是隐私问卷
-            Text(L10n.BirthForm.genderHint)
-                .font(BaziFont.caption(size: 10))
-                .tracking(AppLanguage.current.isChinese ? 1 : 0)
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
+            note(L10n.BirthForm.genderHint)
         }
     }
 
-    // MARK: - 出生地
+    // MARK: - 出生地说明
 
-    private var placeSection: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
-            fieldLabel(L10n.BirthForm.birthplaceLabel)
-            // S05:全球城市搜索 + sheet 内「自定义地点」(经度+时区必填)
-            CityPickerField(selection: $vm.selectedPlace, style: .underlined)
-            // T14(2026-11-23,P1):出生地为什么必填——时区/夏令时/真太阳时的
-            // 引擎输入(竞品「出生地错=全盘错」差评的预防针)
-            Text(L10n.BirthForm.placeHint)
-                .font(BaziFont.caption(size: 10))
-                .tracking(AppLanguage.current.isChinese ? 1 : 0)
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
-            Text(L10n.CitySearch.customEntryHint)
-                .font(BaziFont.caption(size: 10))
-                .tracking(AppLanguage.current.isChinese ? 1 : 0)
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
+    /// 为什么要填出生地:有时刻 → 真太阳时那一段(同时防用户自算夏令时 / 真太阳时再填,与我们
+    /// 的换算叠加);时辰未知没有时刻可换算,只说它定时区。
+    @ViewBuilder
+    private var placeNote: some View {
+        if vm.hourKnown {
+            HStack(alignment: .top, spacing: BaziTheme.Spacing.md) {
+                SunArcMark()
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.BirthForm.sunTimeTitle)
+                        .font(BaziFont.display(size: isChinese ? 17 : 16.5, weight: .semibold))
+                        .foregroundStyle(BaziTheme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(L10n.BirthForm.sunTimeBody)
+                        .font(BaziFont.body(size: isChinese ? 14 : 13.5))
+                        .lineSpacing(isChinese ? 1 : 3)
+                        .foregroundStyle(BaziTheme.ink.opacity(0.76))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .transition(.opacity)
+        } else {
+            note(L10n.BirthForm.placeHint)
+                .transition(.opacity)
         }
     }
 
@@ -661,46 +661,61 @@ struct BirthFormView: View {
     @ViewBuilder
     private var formErrorBlock: some View {
         if case .formInvalid(let errors) = vm.state {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: BaziTheme.Spacing.xs) {
                 ForEach(errors, id: \.self) { err in
                     Text("• \(err)")
-                        .font(BaziFont.caption(size: 12))
+                        .font(BaziFont.body(size: 13))
                         .foregroundStyle(BaziTheme.destructive)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, BaziTheme.Spacing.xs)
+            .padding(.bottom, BaziTheme.Spacing.cmd)
         }
     }
 
-    // MARK: - O2 无框下划线 section
+    // MARK: - 小字
 
-    /// 下划线字段 section(原型 .field):Micro 标签 + 无框输入行 + 底部 hairline;
-    /// 聚焦转朱红 2pt(DESIGN.md §Color「聚焦线」授权场景)。
-    private func fieldSection<Content: View>(
-        title: String,
-        focused: Bool = false,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
-            fieldLabel(title)
-            content()
-                .padding(.bottom, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .bottom) {
-                    Rectangle()
-                        .fill(focused ? BaziTheme.cinnabar : BaziTheme.hairline)
-                        .frame(height: focused ? 2 : 1)
-                }
-                .animation(.easeOut(duration: 0.25), value: focused)
-        }
-    }
-
-    /// 字段 Micro 标签(原型 .label:10.5pt + .3em 字距 + 弱墨)。
     private func fieldLabel(_ title: String) -> some View {
         Text(title)
-            .font(BaziFont.caption(size: 10.5))
-            .tracking(3)
+            .font(BaziFont.label(size: 13))
             .foregroundStyle(BaziTheme.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(BaziFont.body(size: 13))
+            .lineSpacing(isChinese ? 0 : 2.5)
+            .foregroundStyle(BaziTheme.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 真太阳时说明的小图:太阳走过的弧线、地平线与正午刻度,一点朱红是还没到正午的太阳。
+private struct SunArcMark: View {
+    var body: some View {
+        ZStack {
+            Path { path in
+                path.addArc(
+                    center: CGPoint(x: 23, y: 34), radius: 20,
+                    startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+            }
+            .stroke(BaziTheme.ink, style: StrokeStyle(lineWidth: 1.1, dash: [2.2, 3]))
+            Path { path in
+                path.move(to: CGPoint(x: 1, y: 34.5))
+                path.addLine(to: CGPoint(x: 45, y: 34.5))
+                path.move(to: CGPoint(x: 23, y: 10))
+                path.addLine(to: CGPoint(x: 23, y: 15))
+                path.move(to: CGPoint(x: 23, y: 34.5))
+                path.addLine(to: CGPoint(x: 23, y: 38.5))
+            }
+            .stroke(BaziTheme.ink, lineWidth: 1.1)
+            Circle()
+                .fill(BaziTheme.cinnabar)
+                .frame(width: 9.2, height: 9.2)
+                .position(x: 14.2, y: 16.1)
+        }
+        .frame(width: 46, height: 46)
+        .accessibilityHidden(true)
     }
 }

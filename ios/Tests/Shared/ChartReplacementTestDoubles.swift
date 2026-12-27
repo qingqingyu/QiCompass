@@ -231,7 +231,9 @@ enum TestCharts {
 
     static func request(
         birthDatetime: String = "1990-03-15T14:30:00",
-        utcOffsetSeconds: Int? = nil
+        utcOffsetSeconds: Int? = nil,
+        placeName: String? = "北京",
+        geonameId: Int? = 1816670
     ) -> BaziCalculateRequest {
         BaziCalculateRequest(
             birthDatetime: birthDatetime,
@@ -239,8 +241,8 @@ enum TestCharts {
             gender: "male",
             longitude: 116.4,
             latitude: 39.9,
-            placeName: "北京",
-            geonameId: 1816670,
+            placeName: placeName,
+            geonameId: geonameId,
             ziHourRule: "zi_next_day",
             utcOffsetSeconds: utcOffsetSeconds
         )
@@ -255,18 +257,22 @@ enum TestCharts {
     }
 
     static func response(
-        contentHash: String, utcOffsetSeconds: Int = 28800, hourKnown: Bool = true
+        contentHash: String, utcOffsetSeconds: Int = 28800, hourKnown: Bool = true,
+        strength: String? = "weak", day: PillarDTO? = pillar,
+        favorable: [String] = ["水"], unfavorable: [String] = ["火"],
+        trueSolarTime: Date? = Date(timeIntervalSince1970: 637_719_300),
+        birthTimezone: String? = "Asia/Shanghai"
     ) -> BaziResponse {
         BaziResponse(
             contentHash: contentHash,
-            trueSolarTime: hourKnown ? Date(timeIntervalSince1970: 637_719_300) : nil,
+            trueSolarTime: hourKnown ? trueSolarTime : nil,
             trueSolarOffsetMinutes: -14.4,
             utcOffsetSeconds: utcOffsetSeconds,
-            pillars: PillarsDTO(year: pillar, month: pillar, day: pillar, hour: hourKnown ? pillar : nil),
+            pillars: PillarsDTO(year: pillar, month: pillar, day: day, hour: hourKnown ? pillar : nil),
             mingGong: ganzhi, shenGong: ganzhi, taiYuan: ganzhi,
             elementBalance: ElementBalanceDTO(wood: 2, fire: 1, earth: 1, metal: 1, water: 3),
-            favorableElements: ["水"], unfavorableElements: ["火"],
-            dayMasterStrength: "weak",
+            favorableElements: favorable, unfavorableElements: unfavorable,
+            dayMasterStrength: strength,
             tiaoshouApplied: false,
             xijiMethod: nil, patternHint: nil,
             shensha: [],
@@ -276,7 +282,7 @@ enum TestCharts {
             calcRuleSnapshot: CalcRuleSnapshotDTO(
                 library: "lunar_python", sect: 1, ziHourRule: "zi_next_day",
                 trueSolarLongitude: 116.4, trueSolarOffsetMinutes: -14.4,
-                schemaVersion: 1, birthTimezone: "Asia/Shanghai", hourKnown: hourKnown
+                schemaVersion: 1, birthTimezone: birthTimezone, hourKnown: hourKnown
             ),
             boundaryWarning: nil,
             yearBranchZodiac: "Rat",

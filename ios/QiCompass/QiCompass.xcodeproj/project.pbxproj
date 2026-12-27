@@ -113,6 +113,7 @@
 		9C000000000000000000005B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000005B /* Localizable.xcstrings */; };
 		9C000000000000000000016A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000016A /* InfoPlist.xcstrings */; };
 		9C000000000000000000005C /* cities.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000005C /* cities.sqlite */; };
+		AA5600000000000000000414 /* admin1_en.tsv in Resources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000415 /* admin1_en.tsv */; };
 		9C00000000000000000000FE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9C10000000000000000000FE /* PrivacyInfo.xcprivacy */; };
 		9C00000000000000000000F3 /* QiSongti-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000F3 /* QiSongti-Regular.otf */; };
 		9C00000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt */; };
@@ -129,6 +130,7 @@
 		9C0000000000000000000090 /* AddHourSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000090 /* AddHourSheet.swift */; };
 		9C0000000000000000000091 /* ChartDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000091 /* ChartDetailView.swift */; };
 		9C0000000000000000000092 /* DeepAnalysisHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000092 /* DeepAnalysisHomeView.swift */; };
+		AA5600000000000000000416 /* DayMasterVerdict.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000417 /* DayMasterVerdict.swift */; };
 		9C0000000000000000000093 /* ChapterReadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000093 /* ChapterReadingView.swift */; };
 		9C0000000000000000000094 /* ChapterReadingInputForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000094 /* ChapterReadingInputForm.swift */; };
 		9C00000000000000000009D /* ChapterFeedbackControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C10000000000000000009D /* ChapterFeedbackControl.swift */; };
@@ -357,6 +359,7 @@
 		9C100000000000000000005B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		9C100000000000000000016A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		9C100000000000000000005C /* cities.sqlite */ = {isa = PBXFileReference; lastKnownFileType = file; path = cities.sqlite; sourceTree = "<group>"; };
+		AA5600000000000000000415 /* admin1_en.tsv */ = {isa = PBXFileReference; lastKnownFileType = text; name = admin1_en.tsv; path = "../../tools/city-data/admin1_en.tsv"; sourceTree = SOURCE_ROOT; };
 		9C10000000000000000000FE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9C1000000000000000000F3 /* QiSongti-Regular.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = QiSongti-Regular.otf; sourceTree = "<group>"; };
 		9C1000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE-SourceHanSerif-OFL.txt; sourceTree = "<group>"; };
@@ -373,6 +376,7 @@
 		9C1000000000000000000090 /* AddHourSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AddHourSheet.swift; path = QiCompass/Features/DeepAnalysis/AddHourSheet.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000091 /* ChartDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChartDetailView.swift; path = QiCompass/Features/DeepAnalysis/ChartDetailView.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000092 /* DeepAnalysisHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeepAnalysisHomeView.swift; path = QiCompass/Features/DeepAnalysis/DeepAnalysisHomeView.swift; sourceTree = SOURCE_ROOT; };
+		AA5600000000000000000417 /* DayMasterVerdict.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DayMasterVerdict.swift; path = QiCompass/Features/DeepAnalysis/DayMasterVerdict.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000093 /* ChapterReadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChapterReadingView.swift; path = QiCompass/Features/DeepAnalysis/ChapterReadingView.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000094 /* ChapterReadingInputForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChapterReadingInputForm.swift; path = QiCompass/Features/DeepAnalysis/ChapterReadingInputForm.swift; sourceTree = SOURCE_ROOT; };
 		9C10000000000000000009D /* ChapterFeedbackControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChapterFeedbackControl.swift; path = QiCompass/Features/DeepAnalysis/ChapterFeedbackControl.swift; sourceTree = SOURCE_ROOT; };
@@ -571,6 +575,7 @@
 				9C1000000000000000000096 /* ChapterContent.swift */,
 				9C1000000000000000000097 /* ChapterContentView.swift */,
 				9C1000000000000000000092 /* DeepAnalysisHomeView.swift */,
+				AA5600000000000000000417 /* DayMasterVerdict.swift */,
 				4E934C0BB8DC936F13BAC016 /* AuxiliaryCards.swift */,
 				9F614F24B096FF767B7F3934 /* ElementBalanceBar.swift */,
 				4255481FAAC0FE0B73318A8D /* XijiCard.swift */,
@@ -749,6 +754,7 @@
 				9C100000000000000000005B /* Localizable.xcstrings */,
 				9C100000000000000000016A /* InfoPlist.xcstrings */,
 				9C100000000000000000005C /* cities.sqlite */,
+				AA5600000000000000000415 /* admin1_en.tsv */,
 				9C10000000000000000000FE /* PrivacyInfo.xcprivacy */,
 				9C1000000000000000000F3 /* QiSongti-Regular.otf */,
 				9C1000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt */,
@@ -945,6 +951,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				9C000000000000000000005B /* Localizable.xcstrings in Resources */,
 				9C000000000000000000016A /* InfoPlist.xcstrings in Resources */,
 				9C000000000000000000005C /* cities.sqlite in Resources */,
+				AA5600000000000000000414 /* admin1_en.tsv in Resources */,
 				9C00000000000000000000FE /* PrivacyInfo.xcprivacy in Resources */,
 				9C00000000000000000000F3 /* QiSongti-Regular.otf in Resources */,
 				9C00000000000000000000F5 /* LICENSE-SourceHanSerif-OFL.txt in Resources */,
@@ -1038,6 +1045,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				9C0000000000000000000096 /* ChapterContent.swift in Sources */,
 				9C0000000000000000000097 /* ChapterContentView.swift in Sources */,
 				9C0000000000000000000092 /* DeepAnalysisHomeView.swift in Sources */,
+				AA5600000000000000000416 /* DayMasterVerdict.swift in Sources */,
 				8C8B45F2BC9CEB18B25325BB /* AuxiliaryCards.swift in Sources */,
 				59AC47F39B10B857E9BA4AB6 /* ElementBalanceBar.swift in Sources */,
 				55954DFCA60CA28A8EA608D2 /* XijiCard.swift in Sources */,

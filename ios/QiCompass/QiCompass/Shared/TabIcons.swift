@@ -29,7 +29,7 @@ enum TabIcons {
         var body: some View {
             ZStack {
                 // 同源复用 EnsoView 笔触(静态直出,线宽按定稿 5.5% 而非展示态 6.3%)
-                EnsoView(size: size, strokeWidth: size * 0.055, breathing: false, animated: false)
+                EnsoView(size: size, strokeWidth: size * 0.055)
                 // 中心墨点 r = 13/180 ≈ 7.2%(直径 14.4%)
                 Circle()
                     .fill(BaziTheme.inkDeep)

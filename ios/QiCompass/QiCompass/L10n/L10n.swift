@@ -25,35 +25,36 @@ enum L10n {
     enum Onboarding {
         // -- Welcome 屏(O1,第 1 屏;i18n 补录 2026-08-29)--
 
-        /// Welcome 副标题(墨圆/品牌印之下)。
-        /// zh: "读懂你的命局";en: "Know your chart"
+        /// 欢迎页大标题(整页唯一的重点)。
+        /// zh: "读懂你的命局";en: "See what you\nwere born with."
         static let welcomeTagline = String(localized: "onboarding.welcome.tagline")
 
-        /// 左滑提示(经文之下、系统翻页点之上)。
-        /// zh: "左滑录入生辰 ›";en: "Swipe to enter birth details ›"
-        static let welcomeSwipeHint = String(localized: "onboarding.welcome.swipeHint")
-
-        /// T13(2026-11-23):欢迎页定调句——「专业不忽悠」的第一次落地。
-        /// zh: "看结构与倾向,不判吉凶";en: "Patterns and tendencies, not good or bad luck"
+        /// 标题下的说明:先说八字是什么、凭什么算,再说立场(T13「专业不忽悠」)。
+        /// zh: "八字由你出生的日期、时辰和地点推算。\n看结构与倾向，不判吉凶。"
+        /// en: "BaZi is the Chinese birth chart, drawn from the date, hour and place you were born.
+        /// It shows tendencies, not good or bad luck."
         static let welcomeStance = String(localized: "onboarding.welcome.stance")
 
-        /// T13:免费/付费边界前置(竞品「付费墙过多」差评的预防针)。
-        /// zh: "命盘与前两章免费 · 完整命书一次买断,无订阅";en: "Your chart and first two chapters are free · The full reading is a one-time purchase, no subscription"
+        /// 主按钮,价格前置在动作里。zh: "免费排盘";en: "Get my free chart"
+        static let welcomeCTA = String(localized: "onboarding.welcome.cta")
+
+        /// T13:免费/付费边界前置(竞品「付费墙过多」差评的预防针),按钮下小字。
+        /// zh: "命盘与前两章免费\n完整命书一次买断，无订阅"
+        /// en: "Your first two chapters are free.\nThe full reading is a one-time purchase, no subscription."
         static let welcomePricing = String(localized: "onboarding.welcome.pricing")
 
         // -- 表单页(第 2 屏)--
 
         /// 表单页标题。
-        /// zh: "你的出生信息";en: "Your birth details"
+        /// zh: "你何时、何地出生？";en: "When and where\nwere you born?"
         static let formTitle = String(localized: "onboarding.form.title")
 
-        /// 表单页小副标(标题之下;i18n 补录 2026-08-29)。
-        /// zh: "八字 · 由此起算";en: "Your BaZi starts here"
-        static let formSubtitle = String(localized: "onboarding.form.subtitle")
+        /// 左上返回按钮的读屏文案(界面只有箭头)。zh: "返回";en: "Back"
+        static let formBack = String(localized: "onboarding.form.back")
 
         /// 隐私微文案(表单页底部,Q1 拆分下沉:隐私信息在用户交出生信息那一刻出现)。
         /// T11(2026-11-23)改错:排盘在后端完成、登录后有云同步,旧文案不实。
-        /// zh: "不需要账号 · 不跟踪 · 不卖数据";en: "No account needed · No tracking · We never sell your data"
+        /// zh: "不需要账号 · 不跟踪 · 不卖数据";en: "No account. No tracking. We never sell your data."
         static let formPrivacyLine = String(localized: "onboarding.form.privacyLine")
 
         // -- 排盘布算屏(O3,水墨孤本 InkCalculatingView)--
@@ -81,30 +82,45 @@ enum L10n {
         // (EN 侧 09-23 已以"读着像开发备注"修过一轮,zh 留的口子至此收掉);
         // 立场完整版三条仍在 Profile 关于页「为什么可信」(aboutStance1-3)。
 
-        /// 节点句四模板(2026-10-19 拍板替换旧 personalTease——原日主 teaser 的
-        /// 「只属于你」职责升级为后端规则引擎算出的过去节点;docs/生肖屏节点句
-        /// 设计决策.md §5;2026-10-20 拍板样式升 body 13 宋体)。zh-Hant 用字:
-        /// 沖/剋(对齐 10-06 衝→沖 校正)。kind 未知(未来后端新枚举 × 老客户端)
-        /// → nil,调用方 log 后不渲染(不静默吞)。
-        /// 格式化收在 L10n 内(同 `confirmTimeUnknown` 惯例),格式串不泄漏到视图层。
-        static func revealNodeSentenceText(kind: String, year: Int, age: Int) -> String? {
-            let format: String
+        /// 过去那一年的两句文案(后端规则引擎算出的过去节点,docs/生肖屏节点句设计决策.md §5):
+        /// 先一句大白话(「容易有大变动的一年」),再写约几岁和命理依据。年份另作大字,不进句子。
+        /// zh-Hant 用字:沖 / 剋(对齐 10-06 衝→沖 校正)。
+        /// kind 未知(未来后端新枚举 × 老客户端)→ nil,调用方 log 后不渲染(不静默吞)。
+        static func revealPastYear(kind: String, age: Int) -> (lead: String, basis: String)? {
+            let lead: String
+            let basisFormat: String
             switch kind {
             case "chong_day_pillar":
-                format = String(localized: "onboarding.reveal.node.chongDayPillar")
+                lead = String(localized: "onboarding.reveal.node.chongDayPillar.lead")
+                basisFormat = String(localized: "onboarding.reveal.node.chongDayPillar.basis")
             case "chong_day_zhi":
-                format = String(localized: "onboarding.reveal.node.chongDayZhi")
+                lead = String(localized: "onboarding.reveal.node.chongDayZhi.lead")
+                basisFormat = String(localized: "onboarding.reveal.node.chongDayZhi.basis")
             case "chong_month_zhi":
-                format = String(localized: "onboarding.reveal.node.chongMonthZhi")
+                lead = String(localized: "onboarding.reveal.node.chongMonthZhi.lead")
+                basisFormat = String(localized: "onboarding.reveal.node.chongMonthZhi.basis")
             case "luck_transition":
-                format = String(localized: "onboarding.reveal.node.luckTransition")
+                lead = String(localized: "onboarding.reveal.node.luckTransition.lead")
+                basisFormat = String(localized: "onboarding.reveal.node.luckTransition.basis")
             default:
                 return nil
             }
-            return String(format: format, year, age)
+            return (lead, String(format: basisFormat, age))
         }
 
-        /// 反馈屏 CTA(2026-08-31 起落地深度解析;zh="开始深度解析", en="Start deep analysis")
+        /// 标题下的年份行。zh: "1990 年生";en: "Your BaZi year is 1990."
+        static func revealYear(_ baziYear: Int) -> String {
+            String(format: String(localized: "onboarding.reveal.year"), baziYear)
+        }
+
+        /// 标题下的年份行,立春前出生(八字年 = 公历年减一)。
+        /// zh: "你生在 1986 年立春（2 月 4 日前后）之前，八字按 1985 年算。"
+        /// en: "Your BaZi year is 1985. It runs until Start of Spring, around February 4, 1986."
+        static func revealYearBeforeLichun(baziYear: Int) -> String {
+            String(format: String(localized: "onboarding.reveal.year.beforeLichun"), baziYear, baziYear + 1)
+        }
+
+        /// 反馈屏 CTA,落地命盘主页。zh: "看我的命盘";en: "Read my chart"
         static let revealCTA = String(localized: "onboarding.reveal.cta")
 
         // -- 立春降级态(S08,D10 年柱歧义 → 生肖屏降级,不猜)--
@@ -129,8 +145,8 @@ enum L10n {
             String(format: String(localized: "zodiac.lnyMismatch"), lnyZodiac, yearPillar)
         }
 
-        /// T17(2026-11-23):1 月 1 日到立春之间出生的生肖说明(K5;拼装见
-        /// `OnboardingView.beforeLichunText`)。zh 的 %2$@ = 干支+生肖
+        /// T17(2026-11-23):1 月 1 日到立春之间出生的生肖说明(K5;排盘口径说明页的个性化行,
+        /// 拼装见 `OnboardingView.beforeLichunText`)。zh 的 %2$@ = 干支+生肖
         /// 「乙丑(牛)」;en = "Wood Ox"(yearSignLabel)。
         static func beforeLichun(_ year: Int, yearPillar: String) -> String {
             String(format: String(localized: "zodiac.beforeLichun"), year, yearPillar)
@@ -187,10 +203,19 @@ enum L10n {
         /// zh: "出生日期与时刻无法合成，请重新选择";en: "Couldn't combine date and time — please reselect"
         static let errorCombineFailed = String(localized: "birthform.error.combineFailed")
 
-        /// 日期区教育微文案(D8 把矛盾变成教育;S04 补「时刻可跳过」半句)。
-        /// zh: "日期决定年月柱与生肖;时刻决定时柱与喜忌;不知道时刻可先跳过"
-        /// en: "Date sets year & month pillars and your zodiac; time sets the hour pillar and favorable elements; skip the time if unknown"
+        /// 日期弹层副题:日期决定什么。
+        /// zh: "日期决定年柱、月柱、日柱和生肖。"
+        /// en: "Your birth date sets the year, month and day pillars, and your zodiac animal."
         static let dateEducationHint = String(localized: "birthform.date.educationHint")
+
+        /// 出生地下方的真太阳时说明:标题 + 正文(时刻与出生地两栏共用这一段)。
+        /// zh: "八字按太阳算时间，不按钟表。";en: "BaZi runs on sun time, not clock time."
+        static let sunTimeTitle = String(localized: "birthform.sunTime.title")
+
+        /// zh: "按出生证明上的时间原样填写就好，夏令时和真太阳时由我们按出生地换算。"
+        /// en: "Enter the time exactly as it appears on your birth certificate. We'll handle daylight
+        /// saving and convert it using your birthplace."
+        static let sunTimeBody = String(localized: "birthform.sunTime.body")
 
         // -- 时刻三模式(2026-09-23 三入口合并进时间弹层:S04 toggle + 时辰快选
         //    DisclosureGroup 退役,单一时刻行点开 sheet 内选模式)--
@@ -253,32 +278,40 @@ enum L10n {
         /// zh: "未选择时刻";en: "Not selected yet"
         static let confirmTimeUnpicked = String(localized: "birthform.confirm.timeUnpicked")
 
-        /// T4(2026-11-22 竞品差评对照):确认 sheet 真太阳时预告——用户第一次看到
-        /// 排盘时间与输入不同前先铺认知(时辰未知不显示,由补时辰链路另行解释)。
-        /// zh: "排盘时会按出生地换算成真太阳时,时柱可能和钟表时间所在的时辰
-        /// 不同。你填写的时间会原样保存。"
-        static let confirmSolarHint = String(localized: "birthConfirm.solarHint")
+        /// T4(2026-11-22 竞品差评对照):确认页真太阳时预告的前半句,点名时刻与城市——用户
+        /// 第一次看到排盘时间与输入不同前先铺认知(时辰未知不显示,由补时辰链路另行解释)。
+        /// zh: "排盘时会把 %1$@ 换算成%2$@的真太阳时，"
+        /// en: "We'll convert %1$@ to true solar time for %2$@,"
+        static func confirmSolarLead(time: String, place: String) -> String {
+            String(format: String(localized: "birthConfirm.solarHint.lead"), time, place)
+        }
 
-        /// T14(2026-11-23,P0):时间栏「填钟表时间,别自己调整」防重复校正。
+        /// 后半句,紧接 `confirmSolarLead`。zh: "所以时柱可能和钟表时间对不上。你填的时间会原样保存。"
+        /// en: "so your hour pillar may not match the clock. The time you entered is saved as it is."
+        static let confirmSolarRest = String(localized: "birthConfirm.solarHint.rest")
+
+        /// T14(2026-11-23,P0):时刻弹层「填钟表时间,别自己调整」防重复校正。
         /// zh: "按出生证明上的钟表时间填写即可。夏令时和真太阳时由我们换算,请不要自己调整。"
         static let timeClockHint = String(localized: "birthform.time.clockHint")
 
         /// T14(P1):性别栏为什么必选(大运顺逆的引擎输入)。
+        /// zh: "决定大运顺排还是逆排。";en: "Sets the direction of your luck cycles."
         static let genderHint = String(localized: "birthform.gender.hint")
 
-        /// T14(P1):出生地为什么必填(时区/夏令时/真太阳时)。
+        /// T14(P1):出生地为什么必填(时辰未知时显示;有时刻时由 `sunTimeTitle` 那一段承担)。
         static let placeHint = String(localized: "birthform.place.hint")
 
-        /// T15(2026-11-23):确认弹窗「当地时制」行标签。
-        /// zh: "当地时制";en: "Local time"
+        /// T15(2026-11-23):确认页「当地时制」行标签。
+        /// zh: "当地时制";en: "Time zone"
         static let tzLabel = String(localized: "birthConfirm.tz.label")
 
         /// T12(2026-11-23,D4=B 拍板:必勾复选框):AI 数据授权说明(复选框标签)。
         /// zh: "我同意:出生信息发送到我们的服务器排盘;生成解读时,命盘数据
         /// 会交给第三方 AI 服务处理。我们不跟踪、不卖数据。"
+        /// en 用第一人称(I agree that we send **my** …),与「我同意」同一口吻。
         static let dataConsentText = String(localized: "birthConfirm.dataConsent")
 
-        /// T12:「隐私说明 ›」链接(打开 PrivacyInfoSheet)。
+        /// T12:「隐私说明」链接(打开 PrivacyInfoSheet)。
         static let privacyLink = String(localized: "birthConfirm.privacyLink")
 
         /// "命盘别名" 字段标签(字段 Micro 标签与 TextField 标题共用同一 key)。
@@ -339,7 +372,7 @@ enum L10n {
         static let genderFemale = String(localized: "birthform.gender.female")
 
         /// 性别必选校验错误(2026-09-19 去默认值:gender 未选不再默认 male)。
-        /// zh: "请选择性别";en: "Please select your gender"
+        /// zh: "请选择性别";en: "Please select your sex at birth"
         static let errorGenderRequired = String(localized: "birthform.error.genderRequired")
 
         /// 出生地字段标签。
@@ -347,7 +380,7 @@ enum L10n {
         static let birthplaceLabel = String(localized: "birthform.birthplace.label")
 
         /// CTA 标题。
-        /// zh: "开始排盘";en: "Chart my destiny"
+        /// zh: "开始排盘";en: "Make my chart"
         static let ctaStart = String(localized: "birthform.cta.start")
 
         /// CTA loading 文案。
@@ -362,7 +395,7 @@ enum L10n {
         /// sheet 标题。zh: "出生城市";en: "Birth city"
         static let title = String(localized: "city.search.title")
 
-        /// 搜索框占位。zh: "搜索出生城市";en: "Search birth city"
+        /// 搜索框占位。zh: "搜索出生城市";en: "Search for a city"
         static let placeholder = String(localized: "city.search.placeholder")
 
         /// 取消按钮。zh: "取消";en: "Cancel"
@@ -385,9 +418,11 @@ enum L10n {
         /// 自定义地点入口。zh: "找不到出生地?自定义地点";en: "Can't find it? Custom location"
         static let customEntry = String(localized: "city.search.custom.entry")
 
-        /// 出生地卡片内自定义地点提示(BirthFormView)。
-        /// zh: "搜不到?搜索页底部可自定义地点(经度 + 时区)。";en: "Can't find it? Custom location (longitude + time zone) at the bottom of search."
-        static let customEntryHint = String(localized: "city.search.custom.entryHint")
+        /// 选中自定义地点后的显示名。zh: "自定义地点";en: "Custom location"
+        static let customPlace = String(localized: "city.search.custom.place")
+
+        /// 句子里提到自定义地点时的写法。zh: "出生地";en: "your birthplace"
+        static let placeInSentence = String(localized: "city.search.custom.placeInSentence")
 
         /// 经度字段标题。zh: "经度(东正西负)";en: "Longitude (E+/W−)"
         static let customLongitude = String(localized: "city.search.custom.longitude")
@@ -1015,6 +1050,10 @@ enum L10n {
     /// `required` / `cta.*` 与 M5 财富两问共用引用(key 不重复建)。
     /// 选项 value(睡眠/疲劳/体重/情绪/其他)是提交 payload,不本地化,不进本表。
     enum HealthForm {
+        /// 表单下的说明。zh: "提交后本章按你的情况生成 · 信息仅用于本命主的健康章，不进入其它章节"
+        /// en: "This chapter is written around your answers. They're used here only, not in any other chapter."
+        static let note = String(localized: "healthform.note")
+
         /// 章头 kicker。
         /// zh: "第 伍 章 · 生成前两问";en: "Chapter V · Two questions first"
         static let kicker = String(localized: "healthform.kicker")
@@ -1107,6 +1146,10 @@ enum L10n {
     /// 章头「取消」走 `L10n.Common.cancel`,「必答」/「生成本章」等走 `L10n.HealthForm`(共用)。
     /// preference value(保守/平衡/进攻)是提交 payload,不本地化,不进本表。
     enum WealthForm {
+        /// 表单下的说明。zh: "提交后本章按你的情况生成 · 信息仅用于本命主的财富章，不进入其它章节"
+        /// en: "This chapter is written around your answers. They're used here only, not in any other chapter."
+        static let note = String(localized: "wealthform.note")
+
         /// 章头 kicker。
         /// zh: "第 陆 章 · 生成前两问";en: "Chapter VI · Two questions first"
         static let kicker = String(localized: "wealthform.kicker")
@@ -1659,7 +1702,7 @@ enum L10n {
         /// 横幅主行:进度 + 预计耗时(S4:未购标「免费 i/N 章」说清分母只含
         /// 可跑章——付费章未购不生成,写 0/6 是虚报;已购去掉「免费」)。
         /// zh: "命书生成中 · 免费 %lld/%lld 章 · 约需 %lld 分钟"
-        /// en: "Building your reading · %lld/%lld free chapters · about %lld min"
+        /// en: "Building your reading · %1$lld/%2$lld free chapters · about %3$lld min"
         static func bannerProgress(done: Int, total: Int, minutes: Int, isOwned: Bool) -> String {
             String(
                 format: String(localized: isOwned ? "deepchain.banner.progressOwned" : "deepchain.banner.progress"),
@@ -1691,19 +1734,6 @@ enum L10n {
             guard AppLanguage.current.isChinese, table.indices.contains(n) else { return String(n) }
             return table[n]
         }
-
-        /// 目录次数小注(2026-09-19 S05:状态行「今日剩余 N 次」下,解释消耗口径)。
-        /// 2026-09-23 review #4:删「· 每日重置」尾巴——达限态 tocStatusText 已有
-        /// 「明日 HH:mm 重置」,三态恒显的小注再说一遍是重复。
-        /// zh: "已读章节走缓存，不消耗次数"
-        /// en: "Cached chapters don't use reads"
-        static let tocQuotaNote = String(localized: "deepchain.toc.quotaNote")
-
-        /// 目录节标下命书概念行(S4:「命书」/EN "reading" 首次出现的铺垫,
-        /// 未读完 8 章时显示;2026-11-08 目录批:章名引用更新)。
-        /// zh: "命书 = 按章节生成的完整命盘解读:先看人生主线与天赋本事(免费)，再展开高配低配、使用说明、生财之道、精力曲线与行动。"
-        /// en: "Your reading, chapter by chapter — your throughline and talents first (free), then high/low configs, your manual, how you earn, energy and next steps."
-        static let tocIntro = String(localized: "deepchain.toc.intro")
 
         // MARK: 等待卡 + 完成通知(方案一/二/四,2026-10-11)
 
@@ -1866,6 +1896,13 @@ enum L10n {
         /// 中性陈述不是错误提示(无红字无感叹号,留白是水墨表达)。
         /// zh: "时辰未知";en: "Birth hour unknown"
         static let hourUnknown = String(localized: "common.hourUnknown")
+
+        /// 章号圆徽朗读。zh: "第 3 章" / "第 3 章，未解锁";en: "Chapter 3" / "Chapter 3, locked"
+        static func chapterNumber(_ number: Int, locked: Bool) -> String {
+            String(format: locked
+                ? String(localized: "common.chapterNumberLocked")
+                : String(localized: "common.chapterNumber"), number)
+        }
     }
 
     // MARK: - Tab 标签(2026-09-24 i18n 硬编码收编:原 RootTabView 字面量)
@@ -1963,29 +2000,37 @@ enum L10n {
             String(format: String(localized: "deepanalysis.hero.pillarUndetermined"), label)
         }
 
-        // -- hero 喜忌行(2026-10-01 四柱横排重构)/ 从格降级 --
+        /// 四柱下的真太阳时一行。`solarDayOffset`:换算后落在前一天 -1 / 同一天 0 / 后一天 1。
+        /// zh: "纽约 14:30，真太阳时是 13:47" / "波士顿 00:20，真太阳时是前一天 23:38"
+        /// en: "2:30 PM in New York is 1:47 PM by the sun"
+        static func sunTime(place: String, clock: String, solar: String, solarDayOffset: Int) -> String {
+            let format: String
+            switch solarDayOffset {
+            case ..<0: format = String(localized: "deepanalysis.sunTime.dayBefore")
+            case 0:    format = String(localized: "deepanalysis.sunTime.sameDay")
+            default:   format = String(localized: "deepanalysis.sunTime.dayAfter")
+            }
+            return String(format: format, place, clock, solar)
+        }
 
-        /// 从格降级整句(喜忌行)。zh: "从格 · 喜忌留空";en: "Special pattern · favorable elements withheld"
-        static let sideNoteSpecialPattern = String(localized: "deepanalysis.hero.sideNote.specialPattern")
+        // 日主那句话的模板在 `DayMasterVerdict.Template`(键 deepanalysis.verdict.*)。
 
-        /// 喜忌行「喜」label。zh: "喜";en: "Favored"(S1 去绝对化口径,与 XijiCard
-        /// xijiFavorable 同词汇;2026-10-01 review 修正:初版随 mock 抄了 "Favorable"/
-        /// "Avoid",正是 BP 评审 R11 废除、S1 已拍板替换的措辞)
-        static let xijiFavorableLabel = String(localized: "deepanalysis.hero.xiji.favorableLabel")
+        // -- 命书目录头 --
 
-        /// 喜忌行「忌」label。zh: "忌";en: "Less supportive"(同上,S1 口径)
-        static let xijiUnfavorableLabel = String(localized: "deepanalysis.hero.xiji.unfavorableLabel")
-
-        // -- 命书目录头(2026-10-01 大标题 + 进度条)--
-
-        /// 目录大标题。zh: "命书";en: "Your Reading"(S4 已拍板 EN 弃 book 比喻;
-        /// 2026-10-01 review 修正:初版 "The Book" 抄自 mock,与 tocIntro
-        /// "Your reading, chapter by chapter…" 及 stageGenerating "Building your
-        /// reading…" 同屏混用两个比喻)
+        /// 目录大标题。zh: "命书";en: "Your reading"(S4 已拍板 EN 弃 book 比喻)
         static let tocTitle = String(localized: "deepanalysis.toc.title")
 
         /// 已读进度条 VoiceOver 标签。zh: "已读进度";en: "Reading progress"
         static let readProgressA11y = String(localized: "deepanalysis.toc.progressA11y")
+
+        /// 八章读完后的按钮(%@ = 首章名)。zh: "重读 · 壹 %@";en: "Read again · %@"
+        static func reread(_ chapterName: String) -> String {
+            String(format: String(localized: "deepanalysis.home.reread"), chapterName)
+        }
+
+        /// 盘面细目入口。zh: "盘面细目：辅柱、五行、神煞、大运全表"
+        /// en: "Full chart: pillars, elements, omens, luck cycles"
+        static let fullChart = String(localized: "deepanalysis.home.fullChart")
 
         // -- 四柱表(2026-10-14 表格重构:左侧行标签列承载语义,格内只放裸值不带前缀) --
 

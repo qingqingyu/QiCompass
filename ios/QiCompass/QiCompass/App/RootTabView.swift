@@ -8,10 +8,9 @@ import SwiftUI
 /// - Tab 顺序:今日运势在最左(默认选中位置),深度解析第二,合盘第三,**"我的"第四**(决策 #17)。
 ///
 /// 2026-08-13 onboarding 三屏重构:
-/// - 6 屏压成 3 屏:Welcome → 出生表单(嵌 onboarding sheet 第 2 页)→ 生肖反馈(终态屏)。
-///   原 fullScreenCover 表单流删除。
+/// - 6 屏压成 3 屏:Welcome → 出生表单 → 生肖反馈(终态屏)。
 /// - showOnboarding 与 hasSeenOnboarding 解耦:hasSeenOnboarding 只做「下次启动还弹不弹」
-///   gate;sheet 显示由 showOnboarding 独立控制。提交成功 → hasSeenOnboarding=true(修复
+///   gate;引导的显示由 showOnboarding 独立控制。提交成功 → hasSeenOnboarding=true(修复
 ///   "反馈屏 kill App → 重启重走 onboarding → 重复排盘" bug);CTA 点击 → dismiss + 落地深度解析(2026-08-31 改,原今日运势)。
 ///
 /// 监听 `.switchTab` Notification(决策 D3):合盘空态 CTA → 切到深度解析。
@@ -26,7 +25,7 @@ struct RootTabView: View {
     static let defaultTab: Tab = .dailyFortune
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
 
-    /// onboarding sheet 显示状态(2026-08-13 与 hasSeenOnboarding 解耦)。
+    /// onboarding 显示状态(2026-08-13 与 hasSeenOnboarding 解耦)。
     /// 启动时 !hasSeenOnboarding → true;反馈屏 CTA 点击 → false。
     @State private var showOnboarding = false
 
@@ -138,10 +137,13 @@ struct RootTabView: View {
             Task { await EditBirthRecovery.resumePending(environment: env) }
             // 首启 / 后续启动分流日志,便于定位"onboarding 没弹 / 反复弹"等异常
             AppLogger.app.info("RootTabView.onAppear hasSeenOnboarding=\(hasSeenOnboarding, privacy: .public) selectedTab=\(selectedTab.switchKey, privacy: .public)")
-            // 2026-08-13:首启(未看过 onboarding)弹三屏 onboarding sheet。
+            // 2026-08-13:首启(未看过 onboarding)呈现三屏 onboarding。
             // showOnboarding 独立于 hasSeenOnboarding,提交成功不再自动 dismiss(否则反馈屏没机会展示)。
+            // 不带转场直接铺满:首启第一眼就是欢迎页,由它画出墨圆,不先露出底下的主界面
             if !hasSeenOnboarding {
-                showOnboarding = true
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { showOnboarding = true }
             }
             // T12 + P1(2026-11-24):补授权分流已上移到 body 根级
             // (dataConsentGate 条件渲染)——sheet 形态挡不住 Today tab
@@ -160,13 +162,14 @@ struct RootTabView: View {
                 Task { await env.entitlementStore.synchronizeFromBackend(apiClient: env.apiClient) }
             }
         }
-        .sheet(isPresented: $showOnboarding) {
+        // 全屏而不是 sheet(2026-12-26):sheet 顶上会露出一条灰底,也压掉一截高度
+        .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingView(
                 onComplete: {
-                    // 反馈屏 CTA 点击 → chart 已存档。dismiss sheet + 落地深度解析
+                    // 反馈屏 CTA 点击 → chart 已存档。收起引导 + 落地深度解析
                     // (2026-08-31 用户拍板:新用户首落深度解析跑第一次解读;
                     //  冷启动默认 tab 仍为 .dailyFortune,2026-08-01 决策只动这一支)。
-                    AppLogger.app.info("OnboardingView onComplete 触发 → dismiss sheet + 落地 .deepAnalysis")
+                    AppLogger.app.info("OnboardingView onComplete 触发 → 收起引导 + 落地 .deepAnalysis")
                     showOnboarding = false
                     selectedTab = .deepAnalysis
                 },
@@ -178,7 +181,6 @@ struct RootTabView: View {
                 }
             )
             .environmentObject(env)
-            .interactiveDismissDisabled()
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchTab)) { note in
             // guard 失败也要打日志:之前 silent return,出问题排查无据
@@ -283,6 +285,8 @@ extension BaziTheme {
         static let cmd: CGFloat = 12
         static let md: CGFloat = 16
         static let lg: CGFloat = 24
+        /// 引导流程各页与生辰表单的左右边距(非 8pt 网格值,2026-12-26 定稿)。
+        static let page: CGFloat = 28
         static let xl: CGFloat = 32
         static let xxl: CGFloat = 48
     }

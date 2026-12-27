@@ -5,7 +5,7 @@ import SwiftUI
 // 视觉事实源:DESIGN.md §Motion + docs/design-ref/shuimo/variant-c-shuimo.html。
 // Launch Screen 本身是静态的(Info.plist UIColorName = 冷宣纸),本视图承担
 // 启动后的品牌瞬间:墨圆 ink-in → 竖题「观命」→ 整体淡出。
-// 圆心不放印(2026-12-25 用户拍板去掉「观」印,欢迎页同步)。
+// 圆心不放印(2026-12-25 用户拍板去掉「观」印,欢迎页同步;欢迎页的印在竖排题字下)。
 //
 // 时序(正常):enso ink-in 1.2s 起 0.1s;竖题 0.7s 起;页脚 1.1s 起;
 // 1.4s 开始 0.25s 淡出,1.65s onFinished 收场。全程 allowsHitTesting(false),
@@ -28,7 +28,7 @@ struct SplashTransitionView: View {
 
                 // 主体:墨圆 + 竖题(参考 variant-c-shuimo:圆左题右)
                 HStack(alignment: .center, spacing: 34) {
-                    EnsoView(size: 196, breathing: true)
+                    BrushEnsoView(size: 196, breathing: true)
 
                     VStack(spacing: 18) {
                         // 2026-11-25 改名:四字「玄机问道」→ 两字「观命」,字距 11→16 收拢留白

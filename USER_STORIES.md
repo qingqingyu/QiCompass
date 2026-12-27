@@ -228,18 +228,19 @@
 #### US-ON-01:首启动被吸引 → 体验出生输入 → 收到生肖反馈
 **作为**新用户,**我想**首次打开 app 时被吸引、快速体验出生信息输入,**以便**立刻收到"我的生肖 + 人格 + 好朋友/需磨合"反馈并进入 app。
 
-**验收标准(2026-08-13 grill-me 三屏重构,6 屏压 3 屏):**
+**验收标准(2026-08-13 三屏重构;2026-12-26 版式与文案改版):**
 - 三屏流程:
-  1. **Welcome**(吸引屏,不变):朱砂印章 "玄" + "玄机问道" + 副标题 "读懂你的命局" + 论语经文
-  2. **出生表单**(TabView 第 2 页):出生时间 / 时辰快捷选 / 性别 / 出生地 / 提交 CTA;底部隐私微文案 "命盘只存你手机 · 无账号"
-  3. **生肖反馈**(终态屏,提交成功后整体切换,无 swipe 回退):生肖印章图(盖章动效)+ "辰 · 龙" + "乾造(男) · 庚辰年(2000)" + 人格段落 + 好朋友 3 chips + 需磨合 1 chip + 日主 teaser(2026-09-23 加)+ 收尾 hairline(立场微文案 2026-10-11 删除)+ CTA "开始深度解析"(钉底;2026-08-31 改,原"查看今日运势")
+  1. **Welcome**(吸引屏):毛笔墨圆 + 竖排《论语》题字与「观」印 + 一句大标题 + 一段说明(八字是什么、不判吉凶)+ 一个写着「免费」的主按钮 + 免费 / 买断边界。打开 3 秒内能看出先读哪句、下一步点哪里
+  2. **出生表单**(点按钮进入,左上返回):日期 / 时刻 / 出生地 / 性别;出生地紧跟时刻,一段话说清为什么要填(八字按太阳算时间,夏令时与真太阳时由我们换算);不知道时刻可直接在时刻行选「不知道」;主按钮与隐私小字钉在底部,任何机型都完整可见
+  3. **生肖反馈**(终态屏,提交成功后整体切换,无 swipe 回退):生肖印章图(盖章动效)+ 年柱竖排 + 「属龙」/ "Metal Dragon" + 八字年(不是公历年)+ 过去那一年(先大白话、再年龄与命理依据;没有合格节点则不显示)+ 人格段落 + 好朋友 / 需磨合两行 + CTA「看我的命盘」(钉底)
 - 信任文案下沉:隐私微文案 → 表单页底;完整版 → Profile 关于页(立场微文案原在反馈屏底,**2026-10-11 拍板删除**——工程腔生硬且无引导作用)
-- `@AppStorage("hasSeenOnboarding")` 只做启动 gate;sheet 显示由 `showOnboarding` 独立 @State 控制
+- `@AppStorage("hasSeenOnboarding")` 只做启动 gate;引导的显示由 `showOnboarding` 独立 @State 控制
 - 提交成功(chart 已存档)即设 `hasSeenOnboarding = true`(kill 重启不重走 onboarding,避免重复排盘)
-- 点反馈屏 CTA → dismiss sheet + 落地深度解析 Tab(2026-08-31 改,原今日运势)
-- **禁止下滑 dismiss**(`.interactiveDismissDisabled()`)
-- 提交前二次确认 sheet(防首次输错 → 重置代价大)
-- 无障碍:VoiceOver 由主/次文字朗读(印章组合整体隐藏防「辰 龙」读两次;CTA hint 已于 2026-09-23 删除——硬编码中文对 EN VoiceOver 是噪音),Reduce Motion 跳过盖章动效
+- 点反馈屏 CTA → 收起引导 + 落地深度解析 Tab(2026-08-31 改,原今日运势)
+- **全屏呈现、不能下滑关闭**(`.fullScreenCover`,2026-12-26;原 sheet 顶上露灰底)
+- 提交前二次确认页(防首次输错 → 重置代价大);授权复选框默认不勾,与主按钮同屏
+- **英文界面不出现中文句子**:城市、行政区、国家写英文名;汉字只作干支、章号、印章与题字
+- 无障碍:VoiceOver 由标题与正文朗读(生肖图整体隐藏;CTA hint 已于 2026-09-23 删除——硬编码中文对 EN VoiceOver 是噪音),Reduce Motion 跳过盖章动效
 
 ---
 
@@ -250,14 +251,14 @@
 ```
 首启动
   ↓
-Onboarding sheet(3 屏,禁止下滑 dismiss;2026-08-13 三屏重构)
-  ├─ 屏 1 Welcome(玄字印章 + 副标题 + 论语经文)
-  ├─ 屏 2 出生表单(出生时间 / 时辰快捷选 / 性别 / 出生地 + 隐私微文案;
-  │          提交 → 二次确认 sheet → 排盘 + chart 存档)
+Onboarding(全屏 3 屏,不能下滑关闭;2026-08-13 三屏重构,2026-12-26 改版)
+  ├─ 屏 1 Welcome(墨圆 + 题字 + 大标题 + 「免费排盘」按钮)
+  ├─ 屏 2 出生表单(日期 / 时刻 / 出生地 + 真太阳时说明 / 性别;
+  │          提交 → 二次确认页(含数据授权)→ 排盘 + chart 存档)
   └─ 屏 3 生肖反馈(提交成功整体切换,终态无回退:
-     盖章动效印章图 + 辰·龙 + 乾造·庚辰年 + 人格段落 +
-     好朋友 3 chips + 需磨合 1 chip + 日主 teaser + CTA 钉底)
-  ↓ 点 CTA "开始深度解析",dismiss sheet,落地深度解析 Tab(2026-08-31 改)
+     盖章动效印章图 + 年柱 + 属龙 + 八字年 + 过去那一年 + 人格段落 +
+     好朋友 / 需磨合两行 + CTA 钉底)
+  ↓ 点 CTA「看我的命盘」,收起引导,落地深度解析 Tab(2026-08-31 改)
 深度解析 Tab(命书链已于排盘成功时自动开跑,2026-09-08 起;
   β 点击触发已废,推翻 08-01「用户主动触发」)
   ↓
@@ -294,7 +295,7 @@ Tab 3 每日运势
 状态机:
   - .empty → LoadingStateView("准备中…")
   - .loading → LoadingStateView("推演流日中…")
-  - .chartMissing → DailyFortuneEmptyView(命盘存档缺失空态;首启被 onboarding sheet 盖住、完成落地本 Tab 时经 hasSeenOnboarding onChange 自动加载,正常流程基本不可见)
+  - .chartMissing → DailyFortuneEmptyView(命盘存档缺失空态;首启被引导页盖住、完成落地本 Tab 时经 hasSeenOnboarding onChange 自动加载,正常流程基本不可见)
   - .hourAmbiguousBlocked → HourUnknownGateNotice(S09 日柱歧义全拦,CTA 进补时辰 sheet)
   - .ready → DailyFortuneMainView
   - .failed → ErrorStateView
@@ -414,7 +415,7 @@ AI 解读生成(400-500 字)
 ### 无障碍 review
 
 - [ ] Onboarding VoiceOver 走查(主/次文字朗读;印章组合隐藏;CTA hint 2026-09-23 已删)
-- [ ] Onboarding Reduce Motion(TabView .page 系统处理)
+- [ ] Onboarding Reduce Motion(墨圆与文字入场、盖章动效全部跳过)
 - [ ] 主要 CTA 有 accessibilityHint(待补全)
 - [ ] 装饰性元素 accessibilityHidden(待补全)
 - [ ] Dynamic Type 支持(待验证)

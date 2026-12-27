@@ -576,28 +576,17 @@ final class DeepAnalysisViewModel {
         return formatter.string(from: date)
     }
 
-    // MARK: - 出生日期/时刻展示串(S03 拆双 picker;表单时刻行与确认 sheet 共用)
+    // MARK: - 出生日期 / 时刻显示串(表单两行与确认页同一份,出生地钟面)
 
-    /// 出生日期串(yyyy-MM-dd,出生地钟面);未选择 → nil(调用方自行展示占位/—)。
-    var wallBirthDateString: String? {
+    /// 出生日期(公历长日期);未选择 → nil(调用方自行展示占位/—)。
+    func birthDateText(locale: Locale = .current) -> String? {
         guard let birthDate else { return nil }
-        return Self.fixedWallFormatter(template: "yyyy-MM-dd", timeZone: placeCalendar.timeZone)
-            .string(from: birthDate)
+        return BaziDateFormatter.longDate(birthDate, timeZone: placeCalendar.timeZone, locale: locale)
     }
 
-    /// 出生时刻串(HH:mm,出生地钟面;取 birthTime 的时分)。
-    var wallBirthTimeString: String {
-        Self.fixedWallFormatter(template: "HH:mm", timeZone: placeCalendar.timeZone)
-            .string(from: birthTime)
-    }
-
-    /// 固定模板钟面 formatter(展示用,POSIX locale 防系统格式注入)。
-    private static func fixedWallFormatter(template: String, timeZone: TimeZone) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = template
-        formatter.timeZone = timeZone
-        return formatter
+    /// 出生时刻(取 birthTime 的时分,写法与表盘一致)。
+    func birthTimeText(locale: Locale = .current) -> String {
+        BaziDateFormatter.clockTime(birthTime, timeZone: placeCalendar.timeZone, locale: locale)
     }
 
     /// T15(2026-11-23):确认弹窗「当地时制」行的判定时刻(展示用,非抛):
@@ -669,13 +658,11 @@ final class DeepAnalysisViewModel {
         return combined
     }
 
-    /// 确认 sheet 时刻行文案(S04):已知 → HH:mm(2026-09-23 起:已知但未选 →
-    /// 诚实展示「未选择时刻」,与日期「—」/半夜未答同口径);未知 →「未知(半夜:是/否/不确定)」。
-    /// 勾选但三态未选时确认 sheet 仍可先于校验出现(onSubmit → sheet → calculate),
-    /// 此刻诚实展示「半夜:未答」,提交在 calculate 内被 formInvalid 拦截。
+    /// 确认页时刻行文案(S04):已知 → 时刻;未知 →「未知(半夜:是/否/不确定)」。确认页只在
+    /// `checkForm` 通过后弹,「未选择时刻」「半夜:未答」两支是防御:真走到也照实写,不伪造值。
     var confirmBirthTimeText: String {
         if hourKnown {
-            return birthTimePicked ? wallBirthTimeString : L10n.BirthForm.confirmTimeUnpicked
+            return birthTimePicked ? birthTimeText() : L10n.BirthForm.confirmTimeUnpicked
         }
         guard let choice = lateNightChoice else {
             return L10n.BirthForm.confirmTimeUnknownNoAnswer
@@ -728,6 +715,21 @@ final class DeepAnalysisViewModel {
             errors.append(String(localized: "经度需在 -180 到 180 之间"))
         }
         return errors
+    }
+
+    /// 校验并把结果落到页面状态:有错 → `.formInvalid`(表单显示错误)返回 false;通过 → 清掉
+    /// 上一次的错误返回 true。提交与引导流程的确认页共用——确认页要逐条核对日期、时刻、城市,
+    /// 并按它们说明换算,缺一项就没法核对,所以先校验再弹。
+    func checkForm() -> Bool {
+        let errors = validateForm()
+        guard errors.isEmpty else {
+            // 规则 1:表单校验失败抛错前打 warning(用户预期)
+            AppLogger.app.warning("deepVM.checkForm invalid errors=\(errors.joined(separator: "; "), privacy: .public)")
+            state = .formInvalid(errors)
+            return false
+        }
+        if case .formInvalid = state { state = .empty }
+        return true
     }
 
     /// 从表单构造请求(S02 契约:裸钟面 + timezone + 物理真值;S04 增 hour_known/late_night)。
@@ -829,13 +831,7 @@ final class DeepAnalysisViewModel {
         let gender = self.gender
         let selectedPlace = self.selectedPlace
         AppLogger.app.info("deepVM.calculate.start birth=\(birthDate?.description ?? "nil") gender=\(gender ?? "nil", privacy: .public) place=\(selectedPlace?.displayLabel ?? "nil", privacy: .public)")
-        let errors = validateForm()
-        if !errors.isEmpty {
-            // 规则 1:表单校验失败抛错前打 warning(用户预期)
-            AppLogger.app.warning("deepVM.calculate.form_invalid errors=\(errors.joined(separator: "; "), privacy: .public)")
-            state = .formInvalid(errors)
-            return
-        }
+        guard checkForm() else { return }
 
         calculateTask?.cancel()
 

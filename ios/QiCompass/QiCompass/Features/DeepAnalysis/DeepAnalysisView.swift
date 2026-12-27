@@ -352,7 +352,7 @@ struct DeepAnalysisView: View {
                             },
                             onCancel: { vm.cancelCalculation() }
                         )
-                        .padding(.horizontal, BaziTheme.Spacing.xxl)
+                        .padding(.horizontal, BaziTheme.Spacing.page)
                         .padding(.top, BaziTheme.Spacing.md)
                         BirthFormView(vm: vm, onSubmit: vm.calculate)
                     }

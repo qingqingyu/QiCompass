@@ -5,16 +5,16 @@ import Foundation
 /// 点击动作,视图层零分支判断——测试 target 无 ViewInspector,行状态经此
 /// 模型断言。
 enum ChapterRowModel: Equatable {
-    /// 已读:实线圆徽 + 右缘墨点,点击进阅读页
+    /// 已读:实线圆徽 + 右缘 ›,点击进阅读页
     case read
     /// 免费未读:实线圆徽,点击开卷(起链 + 进章)
     case unreadFree
-    /// 付费未解锁:虚线圆徽 + 章名弱化 + 付费标,点击付费墙
+    /// 付费未解锁:虚线圆徽 + 付费标,点击付费墙
     /// (时辰未知时墙内自动转补时辰拦截态,S07)
     case lockedPaid
-    /// 生成中:实线圆徽 + 右缘「生成中…」
+    /// 生成中:实线圆徽 + 章名右侧呼吸墨点「生成中」
     case generating
-    /// 排队中(2026-10-15):链在跑但未轮到本章——右缘「排队中」静态小字,
+    /// 排队中(2026-10-15):链在跑但未轮到本章——章名右侧「排队中」静态小字,
     /// 无 ›;点击不进章,只给页内轻提示(等待页「约半分钟」文案对排队章
     /// 是虚假承诺,拦截进章)
     case queued
@@ -65,11 +65,6 @@ enum ChapterRowModel: Equatable {
 
     /// 圆徽锁定视觉(虚线):付费未解锁章。
     var isBadgeLocked: Bool {
-        self == .lockedPaid
-    }
-
-    /// 章名弱化(灰墨):付费未解锁。
-    var isDim: Bool {
         self == .lockedPaid
     }
 }

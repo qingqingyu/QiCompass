@@ -101,7 +101,7 @@ enum ZodiacHelper {
         gender == "male" ? "乾造(男)" : "坤造(女)"
     }
 
-    // MARK: - 反馈屏文案(2026-09-23 EN review:去命理黑话 + 个人化 teaser)
+    // MARK: - 反馈屏文案
 
     /// 十天干拼音(EN 展示层;稳定域常量,同 `ShichenDisplay` 范式不进 xcstrings)。
     private static let ganPinyin: [String: String] = [
@@ -109,55 +109,27 @@ enum ZodiacHelper {
         "己": "Ji", "庚": "Geng", "辛": "Xin", "壬": "Ren", "癸": "Gui",
     ]
 
-    /// 反馈屏次文字(生肖决策 Q13 C+ii;2026-09-23 EN review:坤造/干支对海外用户
-    /// 是黑话,EN 副标去命理术语)。
-    /// - zh / zh-Hant:`坤造(女) · 乙丑年(1985)`(命理 + 公历双轨,行为不变)
-    /// - en:`Wood Ox · 1985`(年干五行 + 生肖 + 公历年;性别称谓与干支不进 EN 副标)
+    /// 反馈屏大标题:zh「属牛」/ zh-Hant「屬牛」/ en "Wood Ox"。年柱干支另在图左竖排,
+    /// 中文标题不再带五行:民间常按纳音称「金牛」「火羊」,与年干五行不是一回事。
+    /// 五行缺失(理论不可达)→ en 退裸生肖,不编造;年柱歧义 → nil(降级态不渲染标题)。
     ///
     /// language 显式传参:纯函数可单测——`AppLanguage.current` 读系统语言且无
     /// 测试注入通道,设备语言会左右结果(2026-09-23 测试假红教训)。
-    /// gender / birthYear 理论不可达的 nil(表单校验前置保证非空)诚实降级并记日志,
-    /// 逻辑自 OnboardingView.subLabel 原样搬移(zh 行为零变化)。
-    static func revealSubLabel(
-        zodiac: String,
-        yearGanZhi: String,
+    static func revealTitle(
+        zodiac: String?,
         yearGanElement: String?,
-        gender: String?,
-        birthYear: Int?,
         language: AppLanguage
-    ) -> String {
-        if language.isChinese {
-            guard let gender else {
-                AppLogger.app.error("ZodiacHelper.revealSubLabel gender_missing(理论不可达，请上报)")
-                guard let birthYear else { return "\(yearGanZhi)年" }
-                return "\(yearGanZhi)年(\(birthYear))"
-            }
-            let genderText = genderLabel(forGender: gender)
-            guard let birthYear else {
-                AppLogger.app.error("ZodiacHelper.revealSubLabel birthDate_missing(理论不可达，请上报)")
-                return "\(genderText) · \(yearGanZhi)年"
-            }
-            return "\(genderText) · \(yearGanZhi)年(\(birthYear))"
+    ) -> String? {
+        guard let zodiac, isKnownZodiac(zodiac) else { return nil }
+        switch language {
+        case .zh:     return "属\(animalChar(forZodiac: zodiac))"
+        case .zhHant: return "屬\(animalCharHant(forZodiac: zodiac))"
+        case .en:     return yearSignLabel(yearGanElement: yearGanElement, zodiac: zodiac) ?? zodiac
         }
-        // EN:Wood Ox · 1985(年柱歧义 → zodiac 空 / 干支「—」时跳过前段,
-        // 降级态本就不渲染副标,此分支仅保参数完备)
-        var parts: [String] = []
-        if !zodiac.isEmpty, yearGanZhi != "—" {
-            // T7(2026-11-22):抽出的 yearSignLabel(单一事实源);五行 key 缺失
-            // → 裸生肖兜底(既有行为,test_revealSubLabel_englishWithoutElementFallsBack 锁定)
-            if let label = yearSignLabel(yearGanElement: yearGanElement, zodiac: zodiac) {
-                parts.append(label)
-            } else {
-                parts.append(zodiac)
-            }
-        }
-        if let birthYear { parts.append("\(birthYear)") }
-        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
-    /// 年柱系英标签「Wood Ox」(年干五行 + 生肖;T7 2026-11-22 自 revealSubLabel
-    /// en 分支抽出,反馈屏副标 / ChartHeaderView yearTag / ProfileView metaLine /
-    /// T6 农历新年对照句共用)。
+    /// 年柱系英标签「Wood Ox」(年干五行 + 生肖;反馈屏标题 / ChartHeaderView yearTag /
+    /// ProfileView metaLine / T6 农历新年对照句共用)。
     /// 任一缺失(五行 key 未知 / 生肖空)→ nil,调用方决定降级,不静默编造。
     static func yearSignLabel(yearGanElement: String?, zodiac: String) -> String? {
         guard !zodiac.isEmpty,
@@ -166,9 +138,7 @@ enum ZodiacHelper {
         return "\(element) \(zodiac)"
     }
 
-    /// 反馈屏个人化 teaser 的日主展示串(2026-09-23 EN review:第一屏只露年柱层
-    /// 太浅,补一句只属于本人的**确定性**事实——日主,引流深度解析;排盘真值
-    /// 纯查表,无 AI 参与,不触碰 LLM 边界)。
+    /// 日主展示串(命主卡 / 盘面细目 / 付费墙共用;排盘真值纯查表,无 AI 参与)。
     /// - zh / zh-Hant:「丁火」(干支汉字简繁同形,T5 无需分流)
     /// - en:"Ding Fire"(拼音 + 五行,稳定域常量)
     /// 日柱歧义(S02:gan / ganElement 任一 nil)→ nil,调用方不渲染该行(不猜)。
@@ -331,7 +301,7 @@ struct ZodiacAvatarMark: View {
                 .accessibilityHidden(true)
         case .inkDot:
             // EnsoView 内部已 accessibilityHidden(纯装饰墨圆,属相信息由上下文文本承载)
-            EnsoView(size: size, animated: false)
+            EnsoView(size: size)
         case .hidden:
             EmptyView()
         }

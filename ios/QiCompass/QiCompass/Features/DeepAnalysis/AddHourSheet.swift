@@ -373,7 +373,8 @@ struct AddHourSheet: View {
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.timeZone = vm.placeTimeZone
         let date = formatter.string(from: vm.snapshot.birthSolarTime)
-        if let city = vm.snapshot.cityName, !city.isEmpty {
+        if let city = BirthPlaceName.display(
+            placeName: vm.snapshot.cityName, geonameId: vm.snapshot.archivedGeonameId) {
             return "\(date) · \(city)"
         }
         return date

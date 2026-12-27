@@ -341,3 +341,177 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
         XCTAssertFalse(ChartHeaderView.trueSolarTimeText(instant, timezoneID: "Not/AZone").isEmpty)
     }
 }
+
+// MARK: - 日主那句话(DayMasterVerdict,2026-12-26)
+
+/// 四柱下的那句话:英文界面此前直接显示后端的中文整句。语言与模板都显式传参,断言不随
+/// 测试设备的语言变;译文从编译产物里按语言取,锁的是真正上屏的那句。
+@MainActor
+final class DayMasterVerdictTests: XCTestCase {
+
+    private func strings(_ language: AppLanguage) throws -> [String: String] {
+        let folder = [AppLanguage.zh: "zh-Hans", .zhHant: "zh-Hant", .en: "en"][language]
+        let path = try XCTUnwrap(
+            Bundle.main.path(
+                forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: folder),
+            "\(language) 编译产物缺 Localizable.strings")
+        return try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+    }
+
+    private func verdict(
+        _ language: AppLanguage, strength: String?,
+        favorable: [String] = [], unfavorable: [String] = [], hasDayPillar: Bool = true
+    ) throws -> DayMasterVerdict? {
+        let table = try strings(language)
+        let pillar = PillarDTO(
+            ganZhi: "丙午", gan: "丙", zhi: "午", ganElement: "fire", zhiElement: "fire",
+            hideGan: ["丁", "己"], shishenGan: "日主", shishenZhi: ["劫财", "伤官"],
+            nayin: "天河水", dishi: "帝旺", xunkong: "寅卯")
+        return DayMasterVerdict(
+            response: TestCharts.response(
+                contentHash: "verdict", strength: strength, day: hasDayPillar ? pillar : nil,
+                favorable: favorable, unfavorable: unfavorable),
+            language: language,
+            localized: { table[$0.rawValue] ?? "缺译文 \($0.rawValue)" })
+    }
+
+    /// 十个模板 × 三语都有译文,且恰好一个 `%@`——多一个或少一个都会丢词。
+    func test_templates_haveOneSlotInEveryLanguage() throws {
+        for language in AppLanguage.allCases {
+            let table = try strings(language)
+            for template in DayMasterVerdict.Template.allCases {
+                let text = try XCTUnwrap(table[template.rawValue], "\(language) 缺 \(template.rawValue)")
+                XCTAssertEqual(text.components(separatedBy: "%@").count, 2, "\(language) \(text)")
+            }
+        }
+    }
+
+    func test_english_isEnglishOnly() throws {
+        let text = try XCTUnwrap(verdict(
+            .en, strength: "strong", favorable: ["金", "水", "土"], unfavorable: ["木", "火"])).text
+        XCTAssertEqual(
+            text,
+            "Your Day Master is Bǐng Fire, on the strong side. "
+                + "Metal, Water and Earth support you. Wood and Fire support you less.")
+        for strength in ["strong", "weak", "balanced", "special_pattern", "unknown_hour", "new_value"] {
+            let text = try XCTUnwrap(verdict(.en, strength: strength, favorable: ["水"], unfavorable: ["火"])).text
+            XCTAssertNil(
+                text.range(of: "\\p{Han}", options: .regularExpression), "英文界面漏出中文(\(strength)): \(text)")
+        }
+    }
+
+    /// 英文谓语跟着单复数变。
+    func test_english_singularVerb() throws {
+        XCTAssertEqual(
+            try verdict(.en, strength: "weak", favorable: ["水"], unfavorable: ["火"])?.text,
+            "Your Day Master is Bǐng Fire, on the weak side. Water supports you. Fire supports you less.")
+    }
+
+    func test_chinese_joinsFavorableAndUnfavorable() throws {
+        XCTAssertEqual(
+            try verdict(.zh, strength: "strong", favorable: ["金", "水", "土"], unfavorable: ["木", "火"])?.text,
+            "日主丙火，身强。\n喜金、水、土，忌木、火。")
+        XCTAssertEqual(
+            try verdict(.zhHant, strength: "weak", favorable: ["水"], unfavorable: ["火"])?.text,
+            "日主丙火，身弱。\n喜水，忌火。")
+        // 只有一侧:不留半句,也不多标点
+        XCTAssertEqual(
+            try verdict(.zh, strength: "balanced", favorable: ["水"])?.text, "日主丙火，命局中和。\n喜水。")
+        XCTAssertEqual(try verdict(.zh, strength: "balanced")?.text, "日主丙火，命局中和。")
+    }
+
+    /// 从格与时辰未知:后端把喜忌留空;就算响应里带了,也不说。
+    func test_specialPatternAndUnknownHour_neverNameElements() throws {
+        for language in AppLanguage.allCases {
+            for strength in ["special_pattern", "unknown_hour"] {
+                XCTAssertEqual(
+                    try verdict(language, strength: strength, favorable: ["水"], unfavorable: ["火"]),
+                    try verdict(language, strength: strength), "\(language) \(strength)")
+            }
+        }
+    }
+
+    /// 旺衰取值不认识(老响应 / 未来后端新值)→ 只说日主,不猜强弱。
+    func test_unknownStrength_onlyNamesDayMaster() throws {
+        for strength in [nil, "new_value"] {
+            XCTAssertEqual(try verdict(.zh, strength: strength)?.text, "日主丙火。")
+            XCTAssertEqual(try verdict(.en, strength: strength)?.text, "Your Day Master is Bǐng Fire.")
+        }
+    }
+
+    func test_ambiguousDayPillar_isNil() throws {
+        XCTAssertNil(try verdict(.en, strength: "strong", favorable: ["水"], hasDayPillar: false))
+    }
+
+    /// 日主与五行词单独成段(界面按它着色),其余是正文。
+    func test_elementWordsAreSeparateSegments() throws {
+        let verdict = try XCTUnwrap(
+            verdict(.en, strength: "strong", favorable: ["金", "水"], unfavorable: ["木"]))
+        XCTAssertEqual(
+            verdict.segments.filter { $0.element != nil }.map(\.text), ["Bǐng Fire", "Metal", "Water", "Wood"])
+        XCTAssertEqual(verdict.segments.compactMap(\.element), [.fire, .metal, .water, .wood])
+    }
+}
+
+// MARK: - 真太阳时一行(DeepAnalysisHomeView.sunTimeLine,2026-12-26)
+
+/// 换算结果全部来自后端的 `true_solar_time`,客户端只负责写出来。
+@MainActor
+final class SunTimeLineTests: XCTestCase {
+
+    /// 24 小时制地区,断言不随模拟器设置变。
+    private static let locale = Locale(identifier: "en_GB")
+
+    private func line(
+        birth: String, solar: String?, zone: String? = "America/New_York", place: String? = "Testville"
+    ) throws -> String? {
+        var solarDate: Date?
+        if let solar, let zone {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: zone)
+            formatter.dateFormat = "yyyy-MM-dd HH:mm"
+            solarDate = try XCTUnwrap(formatter.date(from: solar))
+        }
+        return DeepAnalysisHomeView.sunTimeLine(
+            response: TestCharts.response(contentHash: "sun", trueSolarTime: solarDate, birthTimezone: zone),
+            request: TestCharts.request(birthDatetime: birth, placeName: place, geonameId: nil),
+            locale: Self.locale)
+    }
+
+    private func expected(_ solar: String, clock: String, dayOffset: Int) -> String {
+        L10n.DeepChart.sunTime(place: "Testville", clock: clock, solar: solar, solarDayOffset: dayOffset)
+    }
+
+    func test_sameDay() throws {
+        XCTAssertEqual(
+            try line(birth: "1990-07-15T14:30:00", solar: "1990-07-15 13:28"),
+            expected("13:28", clock: "14:30", dayOffset: 0))
+    }
+
+    /// 午夜前后出生:换算后落到前一天 / 后一天,必须写明,不能只给一个钟点。
+    func test_crossesMidnight() throws {
+        XCTAssertEqual(
+            try line(birth: "1990-03-01T00:20:00", solar: "1990-02-28 23:24"),
+            expected("23:24", clock: "00:20", dayOffset: -1))
+        XCTAssertEqual(
+            try line(birth: "1990-12-31T23:50:00", solar: "1991-01-01 00:10"),
+            expected("00:10", clock: "23:50", dayOffset: 1))
+        XCTAssertEqual(
+            Set([-1, 0, 1].map { expected("00:10", clock: "23:50", dayOffset: $0) }).count, 3,
+            "三种情况各有各的句子")
+    }
+
+    /// 时辰未知(后端不给真太阳时)、缺出生地时区(老快照)→ 不写,不猜。
+    func test_missingInputs_areNil() throws {
+        XCTAssertNil(try line(birth: "1990-07-15T12:00:00", solar: nil))
+        XCTAssertNil(try line(birth: "1990-07-15T14:30:00", solar: nil, zone: nil))
+        XCTAssertNil(try line(birth: "not-a-date", solar: "1990-07-15 13:28"))
+    }
+
+    /// 没有地名(老快照)也读得通:写「出生地」。
+    func test_missingPlace_usesBirthplace() throws {
+        let text = try XCTUnwrap(line(birth: "1990-07-15T14:30:00", solar: "1990-07-15 13:28", place: nil))
+        XCTAssertTrue(text.contains(L10n.CitySearch.placeInSentence), text)
+    }
+}

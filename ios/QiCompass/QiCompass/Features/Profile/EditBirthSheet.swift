@@ -13,8 +13,8 @@ struct EditBirthSheet: View {
     let onUnchanged: () -> Void
 
     var body: some View {
-        // 与 onboarding 表单页同一版式:页头固定 + 表单(`BirthFormView` 自带 ScrollView,
-        // 弹性撑满)+ 失败提示固定在底部——不在外面再套一层 ScrollView
+        // 页头固定 + 表单(`BirthFormView` 自带 ScrollView 与固定底栏,弹性撑满)+ 失败提示
+        // 固定在最底——不在外面再套一层 ScrollView
         VStack(alignment: .leading, spacing: 0) {
             header
                 .riseIn(delay: 0.05)
@@ -23,6 +23,7 @@ struct EditBirthSheet: View {
                 onSubmit: { Task { @MainActor in await vm.submit() } },
                 showsAlias: false,
                 ctaTitle: L10n.EditBirth.cta,
+                surface: BaziTheme.cardSurface,
                 isLoading: vm.phase == .submitting,
                 // 当前盘有已购内容时「不知道出生时间」置灰(TASK-33.1)
                 hourUnknownDisabledReason: vm.hourUnknownDisabledReason
@@ -32,7 +33,7 @@ struct EditBirthSheet: View {
                     .font(BaziFont.caption(size: 12))
                     .foregroundStyle(BaziTheme.destructive)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, BaziTheme.Spacing.xxl)
+                    .padding(.horizontal, BaziTheme.Spacing.page)
                     .padding(.vertical, BaziTheme.Spacing.sm)
             }
         }
@@ -87,6 +88,6 @@ struct EditBirthSheet: View {
                 .tracking(1)
                 .foregroundStyle(BaziTheme.inkMuted)
         }
-        .padding(.horizontal, BaziTheme.Spacing.xxl)
+        .padding(.horizontal, BaziTheme.Spacing.page)
     }
 }

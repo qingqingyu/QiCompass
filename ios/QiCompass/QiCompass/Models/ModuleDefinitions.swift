@@ -50,7 +50,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
 
     /// 一句话副标题(S4 章名人话化,2026-09-30 BP 内容评审 R8/R12/R13:
     /// 系统分析术语 → 按各章实际产出说人话;en 走 xcstrings 同 key)。
-    /// 目录行/阅读页章节头/付费墙卖点共同消费,改这里即三处同步。
+    /// 目录行与 M4 / M5 填写页共用。英文 2026-12-26 收短到目录一行放得下。
     /// 2026-11-07 壹章副题改「你的盘是什么类型」(用户原话定稿,无问号沿
     /// 副题标点风格;与小节③问句构成进门-作答回声,见 docs/命书壹章标题推敲.md)。
     /// 2026-11-08 目录批(外部建议用户整批背书,docs/命书目录批改-2026-11-08.md):
@@ -62,7 +62,8 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
         switch self {
         case .m0: return String(localized: "你的盘是什么类型")
         case .m1: return String(localized: "天生就会的 · 后天练出的 · 为自保养成、长期在消耗你的")
-        case .m2: return String(localized: "如有神助和倒霉透顶，差的不是运气")
+        // 付费墙首条卖点用同一句中文;英文目录要一行放得下,所以各用各的键
+        case .m2: return String(localized: "deepanalysis.toc.m2Subtitle")
         case .m3: return String(localized: "最佳运行条件 · 容易失灵的时候 · 适合你的节奏")
         case .m4: return String(localized: "精力的起落规律，和最有效的恢复方式")
         case .m5: return String(localized: "适合你的赚钱方式，攒什么家底替你挣钱")

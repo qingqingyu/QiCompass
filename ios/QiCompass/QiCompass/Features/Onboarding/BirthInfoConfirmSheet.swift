@@ -1,146 +1,203 @@
 import SwiftUI
 
-/// 提交前二次确认 sheet(生肖阶段 3,仅 onboarding 用)。
+/// 提交前的确认页(引导流程用)。
 ///
-/// 设计意图(生肖设计决策 line 116):新用户首次排盘输错只能"重置命盘"全部重来(Q20),
-/// 代价大。确认 sheet 让用户在 commit 前再核对一次出生信息,降低首次输入错误率。
+/// 为什么要有:新用户首次排盘输错只能「重置命盘」全部重来(生肖设计决策 Q20),提交前逐条核对
+/// 一遍代价小得多。表单先过校验再弹本页(`DeepAnalysisViewModel.checkForm`),各行都有值;
+/// 「—」只是防御性占位。
 ///
-/// 文案模板:"2000-05-03 / 14:30 / 男 / 广州"(S03 拆双 picker 后日期与时刻分行)。
-/// 不在此 view 内拼接完整句子,而是分行展示(更易扫读)。
-///
-/// 视觉:对齐 ZodiacRevealView 同款 BaziTheme / BaziFont,不另起风格。
+/// 授权复选框与主按钮必须同屏(合规:先见披露再同意)。常见机型整页放得下;小屏放不下时只有
+/// 上半的核对部分滚动,授权与按钮固定在底部。
 struct BirthInfoConfirmSheet: View {
     @Bindable var vm: DeepAnalysisViewModel
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
-    /// T12(D4=B 拍板:必勾复选框):未勾选时「确认排盘」置灰。
-    /// 点击确认时写入同意记录后才调 onConfirm(顺序保证:先落盘再排盘)。
+    /// T12(D4=B 拍板:必勾复选框):未勾选时主按钮置灰。
     @State private var consentChecked = false
     @State private var showPrivacySheet = false
 
+    private var isChinese: Bool { AppLanguage.current.isChinese }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.xl) {
-            Text("确认出生信息")
-                .font(BaziFont.display(size: 20))
-                .foregroundStyle(BaziTheme.ink)
-
-            VStack(spacing: BaziTheme.Spacing.md) {
-                // S03 拆双 picker:日期与时刻分行展示,与表单两行共用同一 VM 事实源(数值一致)
-                infoRow(label: L10n.BirthForm.birthDateLabel, value: vm.wallBirthDateString ?? "—")
-                // S04 时辰未知:无时辰态明示「未知(半夜:是/否/不确定)」,防误提交
-                infoRow(label: L10n.BirthForm.birthTimeLabel, value: vm.confirmBirthTimeText)
-                // T15(2026-11-23):当地时制行(偏移 + 当时夏令时/标准时间;
-                // 时辰未知只显示偏移——12:00 占位不足以声称夏令时与否)。
-                // 取不到时区 → 整行不显示并记日志(不猜设备时区)
-                if let tzName = BirthPlaceResolver.effectiveTimezoneName(vm.selectedPlace),
-                   let tz = TimeZone(identifier: tzName),
-                   let ruleDate = vm.combinedBirthDateForDisplay {
-                    let ruleText = DeepAnalysisViewModel.localTimeRuleText(
-                        date: ruleDate, timeZone: tz, hourKnown: vm.hourKnown)
-                    infoRow(label: L10n.BirthForm.tzLabel, value: ruleText)
-                } else if vm.birthDate != nil {
-                    // body 内不能裸调非 View 表达式:日志移入 Color.clear 的
-                    // task(一次性,视图重算不重放)——对齐仓内 degradedBody
-                    /// onAppear 打点范式
-                    Color.clear
-                        .frame(height: 0)
-                        .task {
-                            AppLogger.app.warning(
-                                "op=birthConfirm.tzRow missing_timezone_or_date place=\(vm.selectedPlace?.displayLabel ?? "nil", privacy: .public)")
-                        }
-                }
-                // 性别未选(2026-09-19 去默认值):此 sheet 弹在 validateForm 之前,
-                // 诚实展示「未选择」,提交在 calculate 内被 formInvalid 拦截(与日期「—」同口径)
-                infoRow(label: String(localized: "性别"), value: genderText)
-                infoRow(label: String(localized: "出生地"), value: vm.selectedPlace?.displayLabel ?? "—")
+        ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 0) {
+                details
+                consent
+                    .padding(.top, 28)
+                Spacer(minLength: BaziTheme.Spacing.md)
+                actions
             }
-
-            // T4(2026-11-22 竞品差评对照):真太阳时预告——第一次看到排盘时间与
-            // 输入不同前先铺认知(说明类信息 inkMuted caption,不用朱红/卡片)。
-            // 时辰未知不显示:时柱对比说明由补时辰链路与页头 ⓘ 承担
-            if vm.hourKnown {
-                Text(L10n.BirthForm.confirmSolarHint)
-                    .font(BaziFont.caption(size: 12))
-                    .foregroundStyle(BaziTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                details
+                    .padding(.bottom, BaziTheme.Spacing.lg)
             }
-
-            // T12(2026-11-23,D4=B 拍板):AI 数据授权——必勾复选框 + 隐私说明
-            // 链接(与老用户补授权 sheet 共用 DataConsentBlock,单一实现)。
-            // Apple 5.1.2(i):交第三方 AI 前明确披露 + 明确许可。
-            DataConsentBlock(isOn: $consentChecked) {
-                showPrivacySheet = true
-            }
-            .padding(.bottom, BaziTheme.Spacing.xs)
-
-            VStack(spacing: BaziTheme.Spacing.sm) {
-                Button(action: {
-                    guard consentChecked else { return }
-                    HapticEngine.medium()
-                    DataConsent.recordConsent()
-                    onConfirm()
-                }) {
-                    Text("确认排盘")
-                        .font(BaziFont.button())
-                        .foregroundStyle(BaziTheme.onInkDeep)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, BaziTheme.Spacing.md)
-                        .background(
-                            consentChecked ? BaziTheme.inkDeep : BaziTheme.inkDeep.opacity(0.3),
-                            in: RoundedRectangle(cornerRadius: 5))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
+                    consent
+                    actions
                 }
-                .disabled(!consentChecked)
-                .accessibilityHint("用以上信息排盘，进入今日运势")
-
-                Button(action: { onCancel() }) {
-                    Text("返回修改")
-                        .font(BaziFont.body())
-                        .foregroundStyle(BaziTheme.inkMuted)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, BaziTheme.Spacing.sm)
-                }
-                .accessibilityHint("回到表单修改出生信息")
+                .padding(.top, BaziTheme.Spacing.cmd)
+                .background(BaziTheme.paper)
             }
         }
-        .padding(BaziTheme.Spacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BaziTheme.paper)
         .sheet(isPresented: $showPrivacySheet) {
             PrivacyInfoSheet()
         }
         .onAppear {
             // 规则 1:用户主动触发的入口日志(便于排查"sheet 没弹 / 反复弹")
-            AppLogger.app.info("BirthInfoConfirmSheet.shown birth=\(vm.wallBirthDateString ?? "nil") time=\(vm.confirmBirthTimeText, privacy: .public) gender=\(vm.gender ?? "nil", privacy: .public) place=\(vm.selectedPlace?.displayLabel ?? "nil", privacy: .public)")
+            AppLogger.app.info("BirthInfoConfirmSheet.shown birth=\(vm.birthDateText() ?? "nil") time=\(vm.confirmBirthTimeText, privacy: .public) gender=\(vm.gender ?? "nil", privacy: .public) place=\(vm.selectedPlace?.displayLabel ?? "nil", privacy: .public)")
+            if timeZoneText == nil {
+                AppLogger.app.warning(
+                    "op=birthConfirm.tzRow missing_timezone_or_date place=\(vm.selectedPlace?.displayLabel ?? "nil", privacy: .public)")
+            }
         }
     }
 
-    // MARK: - 子组件
+    // MARK: - 核对部分
 
-    /// 性别行文案(2026-09-19 去默认值):nil 显「未选择」——旧行 `== "male" ? "男" : "女"`
-    /// 会把未选错显成「女」,是替用户做决定的残留。
-    /// 男/女复用 GenderChipRow 同款 L10n key(单一事实源);「未选择」暂硬编码,
-    /// 与本 sheet 既有未本地化文案(「性别」/「出生地」标签)同一 i18n 债口径。
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("确认出生信息")
+                .font(BaziFont.display(size: isChinese ? 30 : 32, weight: .semibold))
+                .tracking(isChinese ? 0 : -0.5)
+                .foregroundStyle(BaziTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 0) {
+                hairline
+                ForEach(rows, id: \.label) { row in
+                    infoRow(row)
+                    hairline
+                }
+            }
+            .padding(.top, 20)
+
+            // T4(2026-11-22 竞品差评对照):真太阳时预告——第一次看到排盘时间与输入不同前先
+            // 铺认知。时辰未知没有时刻可换算,不显示
+            if vm.hourKnown {
+                solarNote
+                    .padding(.top, BaziTheme.Spacing.md)
+            }
+        }
+        .padding(.top, 44)
+        .padding(.horizontal, BaziTheme.Spacing.page)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private struct Row {
+        let label: String
+        let value: String
+    }
+
+    private var rows: [Row] {
+        var rows = [
+            Row(label: L10n.BirthForm.birthDateLabel, value: vm.birthDateText() ?? "—"),
+            // 时辰未知明示「未知(半夜:是/否/不确定)」,防误提交(S04)
+            Row(label: L10n.BirthForm.birthTimeLabel, value: vm.confirmBirthTimeText),
+            Row(label: L10n.BirthForm.birthplaceLabel, value: vm.selectedPlace?.displayLabel ?? "—"),
+        ]
+        if let timeZoneText {
+            rows.append(Row(label: L10n.BirthForm.tzLabel, value: timeZoneText))
+        }
+        rows.append(Row(label: L10n.BirthForm.genderLabel, value: genderText))
+        return rows
+    }
+
+    /// T15(2026-11-23):出生当时的 UTC 偏移与夏令时 / 标准时间(时辰未知只写偏移:12:00 占位
+    /// 不足以断定是不是夏令时)。取不到时区 → nil,整行不显示,不猜设备时区。
+    private var timeZoneText: String? {
+        guard let name = BirthPlaceResolver.effectiveTimezoneName(vm.selectedPlace),
+              let timeZone = TimeZone(identifier: name),
+              let date = vm.combinedBirthDateForDisplay
+        else { return nil }
+        return DeepAnalysisViewModel.localTimeRuleText(
+            date: date, timeZone: timeZone, hourKnown: vm.hourKnown)
+    }
+
     private var genderText: String {
         switch vm.gender {
         case "male": return L10n.BirthForm.genderMale
         case "female": return L10n.BirthForm.genderFemale
-        default: return String(localized: "未选择")
+        default: return "—"
         }
     }
 
-    @ViewBuilder
-    private func infoRow(label: String, value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .font(BaziFont.caption())
+    private func infoRow(_ row: Row) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(row.label)
+                .font(BaziFont.body(size: 14.5))
                 .foregroundStyle(BaziTheme.inkMuted)
-                .frame(width: 64, alignment: .leading)
-            Text(value)
-                .font(BaziFont.body())
+                .frame(width: 112, alignment: .leading)
+            Text(row.value)
+                .font(BaziFont.label(size: 17))
                 .foregroundStyle(BaziTheme.ink)
-            Spacer()
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, BaziTheme.Spacing.xs)
+        .padding(.vertical, 10)
+        .frame(minHeight: 52)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(BaziTheme.hairline)
+            .frame(height: 1)
+    }
+
+    /// 点名换算哪个时刻、按哪座城市。英文前半句加粗;宋体只有一档字重,中文靠墨色深浅分主次。
+    private var solarNote: some View {
+        let lead = Text(L10n.BirthForm.confirmSolarLead(
+            time: vm.birthTimeText(),
+            place: vm.selectedPlace?.nameInSentence ?? L10n.CitySearch.placeInSentence))
+            .foregroundStyle(BaziTheme.ink)
+        let rest = Text(L10n.BirthForm.confirmSolarRest)
+            .foregroundStyle(BaziTheme.ink.opacity(0.78))
+        return (isChinese ? lead + rest : lead.fontWeight(.semibold) + Text(verbatim: " ") + rest)
+            .font(BaziFont.body(size: 14))
+            .lineSpacing(isChinese ? 1 : 4)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - 授权与按钮
+
+    /// T12(2026-11-23,D4=B 拍板):AI 数据授权(与老用户补授权 sheet 共用 `DataConsentBlock`)。
+    /// Apple 5.1.2(i):交第三方 AI 前明确披露 + 明确许可。
+    private var consent: some View {
+        DataConsentBlock(isOn: $consentChecked) {
+            showPrivacySheet = true
+        }
+        .padding(.horizontal, BaziTheme.Spacing.page)
+    }
+
+    private var actions: some View {
+        VStack(spacing: BaziTheme.Spacing.xs) {
+            PrimaryCTAButton(
+                title: String(localized: "确认排盘"),
+                loadingTitle: L10n.BirthForm.ctaLoading,
+                isLoading: false,
+                isEnabled: consentChecked,
+                isLarge: true,
+                action: {
+                    // 先写同意记录再排盘
+                    DataConsent.recordConsent()
+                    onConfirm()
+                }
+            )
+            Button(action: onCancel) {
+                Text("返回修改")
+                    .font(BaziFont.label(size: 16))
+                    .foregroundStyle(BaziTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("回到表单修改出生信息")
+        }
+        .padding(.horizontal, BaziTheme.Spacing.page)
+        .padding(.bottom, BaziTheme.Spacing.xs)
     }
 }

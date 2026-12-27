@@ -39,6 +39,34 @@ enum BaziDateFormatter {
         AppLanguage.current == .zhHant ? _lunarHant : _lunarZH
     }
 
+    // MARK: - 出生日期 / 时刻(按出生地时区渲染)
+
+    /// 公历长日期:zh →「1988年5月21日」,en → "May 21, 1988"。历法锁公历(泰国等地区的系统
+    /// 默认不是公历)。
+    static func longDate(_ date: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        birthFormatter(dateStyle: .long, timeStyle: .none, timeZone: timeZone, locale: locale)
+            .string(from: date)
+    }
+
+    /// 时刻:12 / 24 小时制跟随系统,与系统表盘同一写法(en-US → "2:30 PM",zh-CN →「14:30」)。
+    static func clockTime(_ date: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        birthFormatter(dateStyle: .none, timeStyle: .short, timeZone: timeZone, locale: locale)
+            .string(from: date)
+    }
+
+    private static func birthFormatter(
+        dateStyle: DateFormatter.Style, timeStyle: DateFormatter.Style,
+        timeZone: TimeZone, locale: Locale
+    ) -> DateFormatter {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = locale
+        f.timeZone = timeZone
+        f.dateStyle = dateStyle
+        f.timeStyle = timeStyle
+        return f
+    }
+
     /// 公历显示:按 user locale,dateStyle = .long(完整格式,含星期由 template 决定)。
     /// zh → "2026年8月12日";en → "August 12, 2026"。
     static let gregorianLong: DateFormatter = {
