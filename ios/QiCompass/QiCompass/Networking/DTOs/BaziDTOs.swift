@@ -235,7 +235,7 @@ struct MetaBlockDTO: Codable, Sendable, Equatable {
 
 /// 过去命局节点(后端四规则各取最强 1 个:天克地冲日柱 / 冲日支 / 冲月支 /
 /// 换大运;只回望 ≤ 上一完整公历年,不预言)。后端只出结构化数据,
-/// 文案三语模板在 xcstrings(`L10n.Onboarding.revealNodeSentenceText`)。
+/// 文案三语模板在 xcstrings(`L10n.Onboarding.revealPastYear`)。
 struct PastNodeDTO: Codable, Sendable, Equatable {
     /// "chong_day_pillar" | "chong_day_zhi" | "chong_month_zhi" | "luck_transition"
     let kind: String

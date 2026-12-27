@@ -1277,7 +1277,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I agree that we send your birth details to our servers to calculate your chart, and that your chart data is shared with a third-party AI service to write your readings. We don't track you or sell your data."
+            "value" : "I agree that we send my birth details to our servers to calculate my chart, and that my chart data is shared with a third-party AI service to write my readings. We don't track you or sell your data."
           }
         },
         "zh-Hans" : {
@@ -1300,42 +1300,65 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privacy details ›"
+            "value" : "Privacy details"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隐私说明 ›"
+            "value" : "隐私说明"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隱私說明 ›"
+            "value" : "隱私說明"
           }
         }
       }
     },
-    "birthConfirm.solarHint" : {
+    "birthConfirm.solarHint.lead" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For your chart, we convert this to true solar time for your birthplace, so your hour pillar may not match the clock hour. The time you entered is saved as it is."
+            "value" : "We'll convert %1$@ to true solar time for %2$@,"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排盘时会按出生地换算成真太阳时，时柱可能和钟表时间所在的时辰不同。你填写的时间会原样保存。"
+            "value" : "排盘时会把 %1$@ 换算成%2$@的真太阳时，"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排盤時會按出生地換算成真太陽時，時柱可能和鐘錶時間所在的時辰不同。你填寫的時間會原樣保存。"
+            "value" : "排盤時會把 %1$@ 換算成%2$@的真太陽時，"
+          }
+        }
+      }
+    },
+    "birthConfirm.solarHint.rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "so your hour pillar may not match the clock. The time you entered is saved as it is."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所以时柱可能和钟表时间对不上。你填的时间会原样保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所以時柱可能和鐘錶時間對不上。你填的時間會原樣保存。"
           }
         }
       }
@@ -1346,7 +1369,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · daylight saving time"
+            "value" : "%@, daylight saving time"
           }
         },
         "zh-Hans" : {
@@ -1369,7 +1392,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Local time"
+            "value" : "Time zone"
           }
         },
         "zh-Hans" : {
@@ -1415,7 +1438,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · standard time"
+            "value" : "%@, standard time"
           }
         },
         "zh-Hans" : {
@@ -1714,7 +1737,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chart my destiny"
+            "value" : "Make my chart"
           }
         },
         "zh-Hans" : {
@@ -1737,19 +1760,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Date sets year & month pillars and your zodiac; time sets the hour pillar and favorable elements; skip the time if unknown"
+            "value" : "Your birth date sets the year, month and day pillars, and your zodiac animal."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日期决定年月柱与生肖;时刻决定时柱与喜忌;不知道时刻可先跳过"
+            "value" : "日期决定年柱、月柱、日柱和生肖。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日期決定年月柱與生肖;時刻決定時柱與喜忌;不知道時刻可先跳過"
+            "value" : "日期決定年柱、月柱、日柱和生肖。"
           }
         }
       }
@@ -1875,7 +1898,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please select your gender"
+            "value" : "Please select your sex at birth"
           }
         },
         "zh-Hans" : {
@@ -1967,19 +1990,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traditional BaZi uses your sex at birth to set the direction of your luck cycles."
+            "value" : "Sets the direction of your luck cycles."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "传统八字用出生时的性别决定大运顺排还是逆排。"
+            "value" : "决定大运顺排还是逆排。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "傳統八字用出生時的性別決定大運順排還是逆排。"
+            "value" : "決定大運順排還是逆排。"
           }
         }
       }
@@ -2210,6 +2233,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "出生地用來確定當時的時區、夏令時和真太陽時。"
+          }
+        }
+      }
+    },
+    "birthform.sunTime.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the time exactly as it appears on your birth certificate. We'll handle daylight saving and convert it using your birthplace."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按出生证明上的时间原样填写就好，夏令时和真太阳时由我们按出生地换算。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按出生證明上的時間原樣填寫就好，夏令時和真太陽時由我們按出生地換算。"
+          }
+        }
+      }
+    },
+    "birthform.sunTime.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BaZi runs on sun time, not clock time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "八字按太阳算时间，不按钟表。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "八字按太陽算時間，不按鐘錶。"
           }
         }
       }
@@ -3065,29 +3134,6 @@
         }
       }
     },
-    "city.search.custom.entryHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not in the list? Add a custom location (longitude + time zone) at the bottom of search."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜不到？搜索页底部可自定义地点（经度 + 时区）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜不到？搜尋頁底部可自定義地點（經度 + 時區）。"
-          }
-        }
-      }
-    },
     "city.search.custom.errorLongitude" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3347,7 +3393,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search birth city"
+            "value" : "Search for a city"
           }
         },
         "zh-Hans" : {
@@ -3429,6 +3475,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "common.chapterNumber" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapter %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 章"
+          }
+        }
+      }
+    },
+    "common.chapterNumberLocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapter %lld, locked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 章，未解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 章，未解鎖"
           }
         }
       }
@@ -9149,71 +9241,48 @@
         }
       }
     },
-    "deepanalysis.hero.sideNote.specialPattern" : {
+    "deepanalysis.home.fullChart" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Special pattern · favorable elements withheld"
+            "value" : "Full chart: pillars, elements, omens, luck cycles"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从格 · 喜忌留空"
+            "value" : "盘面细目：辅柱、五行、神煞、大运全表"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從格 · 喜忌留空"
+            "value" : "盤面細目：輔柱、五行、神煞、大運全表"
           }
         }
       }
     },
-    "deepanalysis.hero.xiji.favorableLabel" : {
+    "deepanalysis.home.reread" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Favored"
+            "value" : "Read again · %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "喜"
+            "value" : "重读 · 壹 %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "喜"
-          }
-        }
-      }
-    },
-    "deepanalysis.hero.xiji.unfavorableLabel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Less supportive"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "忌"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "忌"
+            "value" : "重讀 · 壹 %@"
           }
         }
       }
@@ -9494,6 +9563,98 @@
         }
       }
     },
+    "deepanalysis.sunTime.dayAfter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ in %1$@ is %3$@ by the sun, the day after"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@，真太阳时是后一天 %3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@，真太陽時是後一天 %3$@"
+          }
+        }
+      }
+    },
+    "deepanalysis.sunTime.dayBefore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ in %1$@ is %3$@ by the sun, the day before"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@，真太阳时是前一天 %3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@，真太陽時是前一天 %3$@"
+          }
+        }
+      }
+    },
+    "deepanalysis.sunTime.sameDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ in %1$@ is %3$@ by the sun"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@，真太阳时是 %3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@，真太陽時是 %3$@"
+          }
+        }
+      }
+    },
+    "deepanalysis.toc.m2Subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When it all clicks, and when nothing does"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如有神助和倒霉透顶，差的不是运气"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如有神助和倒楣透頂，差的不是運氣"
+          }
+        }
+      }
+    },
     "deepanalysis.toc.progressA11y" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9523,7 +9684,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your Reading"
+            "value" : "Your reading"
           }
         },
         "zh-Hans" : {
@@ -9536,6 +9697,236 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "命書"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.balanced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Day Master is %@, well balanced."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@，命局中和。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@，命局中和。"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.favorable.many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ support you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喜%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喜%@"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.favorable.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ supports you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喜%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喜%@"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.hourUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Day Master is %@. Without your birth hour, we can't tell how strong it is or which elements support you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@。\n时辰未知，旺衰与喜忌暂不判定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@。\n時辰未知，旺衰與喜忌暫不判定。"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.plain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Day Master is %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@。"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.special" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Day Master is %@. The chart follows a special pattern, so we don't name supporting elements."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@。\n命局呈从格特征，喜忌留空。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@。\n命局呈從格特徵，喜忌留空。"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.strong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Day Master is %@, on the strong side."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@，身强。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@，身強。"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.unfavorable.many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ support you less."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忌%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忌%@"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.unfavorable.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ supports you less."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忌%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忌%@"
+          }
+        }
+      }
+    },
+    "deepanalysis.verdict.weak" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Day Master is %@, on the weak side."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@，身弱。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日主%@，身弱。"
           }
         }
       }
@@ -9776,7 +10167,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Building your reading · %lld/%lld free chapters · about %lld min"
+            "value" : "Building your reading · %1$lld/%2$lld free chapters · about %3$lld min"
           }
         },
         "zh-Hans" : {
@@ -9799,7 +10190,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Building your reading · %lld/%lld chapters done · about %lld min"
+            "value" : "Building your reading · %1$lld/%2$lld chapters done · about %3$lld min"
           }
         },
         "zh-Hans" : {
@@ -9835,52 +10226,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在生成本章 · 約半分鐘 · 失敗不消耗次數"
-          }
-        }
-      }
-    },
-    "deepchain.toc.quotaNote" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-opening finished chapters is free"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已读章节走缓存，不消耗次数"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已讀章節走緩存，不消耗次數"
-          }
-        }
-      }
-    },
-    "deepchain.toc.intro" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your reading, chapter by chapter — your throughline and talents first (free), then high/low configs, your manual, how you earn, energy and next steps."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "命书 = 按章节生成的完整命盘解读:先看人生主线与天赋本事(免费)，再展开高配低配、使用说明、生财之道、精力曲线与行动。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "命書 = 按章節生成的完整命盤解讀:先看人生主線與天賦本事(免費)，再展開高配低配、使用說明、生財之道、精力曲線與行動。"
           }
         }
       }
@@ -12695,13 +13040,36 @@
         }
       }
     },
+    "onboarding.form.back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        }
+      }
+    },
     "onboarding.form.privacyLine" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No account needed · No tracking · We never sell your data"
+            "value" : "No account. No tracking. We never sell your data."
           }
         },
         "zh-Hans" : {
@@ -12718,48 +13086,25 @@
         }
       }
     },
-    "onboarding.form.subtitle" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your BaZi starts here"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "八字 · 由此起算"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "八字 · 由此起算"
-          }
-        }
-      }
-    },
     "onboarding.form.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your birth details"
+            "value" : "When and where\nwere you born?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的出生信息"
+            "value" : "你何时、何地出生？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的出生資訊"
+            "value" : "你何時、何地出生？"
           }
         }
       }
@@ -13069,19 +13414,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start deep analysis"
+            "value" : "Read my chart"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开始深度解析"
+            "value" : "看我的命盘"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始深度解析"
+            "value" : "看我的命盤"
           }
         }
       }
@@ -13132,94 +13477,232 @@
         }
       }
     },
-    "onboarding.reveal.node.chongDayPillar" : {
+    "onboarding.reveal.node.chongDayPillar.basis" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In %1$ld (around age %2$ld), the year clashed with and opposed your day pillar — the rarest marker of change in a bazi chart."
+            "value" : "Around age %lld. The year clashed with and opposed your day pillar, the rarest marker of change in a BaZi chart."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（约 %2$ld 岁），流年与你的日柱天克地冲——命局中最少见的变化之年。"
+            "value" : "那年你约 %lld 岁。流年与你的日柱天克地冲，是命局里最少见的变化之年。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（約 %2$ld 歲），流年與你的日柱天剋地沖——命局中最少見的變化之年。"
+            "value" : "那年你約 %lld 歲。流年與你的日柱天剋地沖，是命局裡最少見的變化之年。"
           }
         }
       }
     },
-    "onboarding.reveal.node.chongDayZhi" : {
+    "onboarding.reveal.node.chongDayPillar.lead" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In %1$ld (around age %2$ld), the year's branch clashed with your day branch — a year bazi marks for personal change."
+            "value" : "The kind of year when big things shift."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（约 %2$ld 岁），流年冲你的日支——命理中标记个人变动的一年。"
+            "value" : "容易有大变动的一年"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（約 %2$ld 歲），流年沖你的日支——命理中標記個人變動的一年。"
+            "value" : "容易有大變動的一年"
           }
         }
       }
     },
-    "onboarding.reveal.node.chongMonthZhi" : {
+    "onboarding.reveal.node.chongDayZhi.basis" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In %1$ld (around age %2$ld), the year's branch clashed with your month branch — a year of shifting ground in your chart."
+            "value" : "Around age %lld. In BaZi terms, the year's branch clashed with your day branch."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（约 %2$ld 岁），流年冲你的月支——命理中环境与根基变动的一年。"
+            "value" : "那年你约 %lld 岁。命理上叫流年冲日支。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（約 %2$ld 歲），流年沖你的月支——命理中環境與根基變動的一年。"
+            "value" : "那年你約 %lld 歲。命理上叫流年沖日支。"
           }
         }
       }
     },
-    "onboarding.reveal.node.luckTransition" : {
+    "onboarding.reveal.node.chongDayZhi.lead" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In %1$ld (around age %2$ld), you stepped into a new decade pillar — a ten-year turn of the chart."
+            "value" : "The kind of year when your own life shifts."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（约 %2$ld 岁），你步入新的大运——命局十年一段的换轨之年。"
+            "value" : "自己的生活容易变动的一年"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$ld 年（約 %2$ld 歲），你步入新的大運——命局十年一段的換軌之年。"
+            "value" : "自己的生活容易變動的一年"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.node.chongMonthZhi.basis" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Around age %lld. In BaZi terms, the year's branch clashed with your month branch."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那年你约 %lld 岁。命理上叫流年冲月支。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那年你約 %lld 歲。命理上叫流年沖月支。"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.node.chongMonthZhi.lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The kind of year when your surroundings shift."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "身边环境容易变动的一年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "身邊環境容易變動的一年"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.node.luckTransition.basis" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Around age %lld. You moved into a new luck cycle, which happens every ten years."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那年你约 %lld 岁，换了新的大运。大运十年一换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那年你約 %lld 歲，換了新的大運。大運十年一換。"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.node.luckTransition.lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your next ten years began."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的十年从这年开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的十年從這年開始"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your BaZi year is %lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 年生"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 年生"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.year.beforeLichun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your BaZi year is %1$lld. It runs until Start of Spring, around February 4, %2$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你生在 %2$lld 年立春（2 月 4 日前后）之前，八字按 %1$lld 年算。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你生在 %2$lld 年立春（2 月 4 日前後）之前，八字按 %1$lld 年算。"
           }
         }
       }
@@ -13270,25 +13753,48 @@
         }
       }
     },
+    "onboarding.welcome.cta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get my free chart"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费排盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費排盤"
+          }
+        }
+      }
+    },
     "onboarding.welcome.pricing" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your chart and first two chapters are free · The full reading is a one-time purchase, no subscription"
+            "value" : "Your first two chapters are free.\nThe full reading is a one-time purchase, no subscription."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "命盘与前两章免费 · 完整命书一次买断，无订阅"
+            "value" : "命盘与前两章免费\n完整命书一次买断，无订阅"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "命盤與前兩章免費 · 完整命書一次買斷，無訂閱"
+            "value" : "命盤與前兩章免費\n完整命書一次買斷，無訂閱"
           }
         }
       }
@@ -13299,42 +13805,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Patterns and tendencies, not good or bad luck"
+            "value" : "BaZi is the Chinese birth chart, drawn from the date, hour and place you were born. It shows tendencies, not good or bad luck."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "看结构与倾向，不判吉凶"
+            "value" : "八字由你出生的日期、时辰和地点推算。\n看结构与倾向，不判吉凶。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "看結構與傾向，不判吉凶"
-          }
-        }
-      }
-    },
-    "onboarding.welcome.swipeHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swipe to enter birth details ›"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "左滑录入生辰 ›"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "左滑錄入生辰 ›"
+            "value" : "八字由你出生的日期、時辰和地點推算。\n看結構與傾向，不判吉凶。"
           }
         }
       }
@@ -13345,7 +13828,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Know your chart"
+            "value" : "See what you\nwere born with."
           }
         },
         "zh-Hans" : {
@@ -16353,36 +16836,13 @@
         }
       }
     },
-    "今日剩余 %lld 次" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld generations left today"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日剩余 %lld 次"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日剩餘 %lld 次"
-          }
-        }
-      }
-    },
     "今日次数已用尽 · 明日 %@ 重置" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Today's generations are used up · resets at %@ tomorrow"
+            "value" : "Daily limit reached. Resets tomorrow at %@"
           }
         },
         "zh-Hans" : {
@@ -16405,7 +16865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paid"
+            "value" : "Locked"
           }
         },
         "zh-Hans" : {
@@ -16490,7 +16950,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Best running conditions · where you stall · the rhythm that fits you"
+            "value" : "When you run best, and where you stall"
           }
         },
         "zh-Hans" : {
@@ -16826,29 +17286,6 @@
         }
       }
     },
-    "出生地" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Birthplace"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出生地"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出生地"
-          }
-        }
-      }
-    },
     "出生地:%@" : {
       "localizations" : {
         "en" : {
@@ -17036,7 +17473,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What comes naturally · what you trained · what you built to cope — and what it costs you"
+            "value" : "What comes naturally, and what it costs"
           }
         },
         "zh-Hans" : {
@@ -18225,7 +18662,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your energy rhythm and how you recover best"
+            "value" : "Your energy rhythm, and how to recharge"
           }
         },
         "zh-Hans" : {
@@ -18620,13 +19057,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read %lld / %lld"
+            "value" : "%1$lld of %2$lld read"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已读 %lld / %lld"
+            "value" : "已读 %1$lld / %2$lld"
           }
         },
         "zh-Hant" : {
@@ -18727,22 +19164,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "當前柱"
-          }
-        }
-      }
-    },
-    "性别" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sex at birth"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "性別"
           }
         }
       }
@@ -18938,7 +19359,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How you earn, and what to build so it earns for you"
+            "value" : "What to build so it earns for you"
           }
         },
         "zh-Hans" : {
@@ -19390,29 +19811,6 @@
         }
       }
     },
-    "未选择" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not chosen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未选择"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未選擇"
-          }
-        }
-      }
-    },
     "本命盘未命中神煞" : {
       "localizations" : {
         "en" : {
@@ -19829,22 +20227,6 @@
         }
       }
     },
-    "用以上信息排盘，进入今日运势" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chart with these details & see today's fortune"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用以上資訊排盤，進入今日運勢"
-          }
-        }
-      }
-    },
     "有冲的地方，也有合的地方，拉扯中平稳。" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19999,22 +20381,6 @@
         }
       }
     },
-    "盘面细目(辅柱 · 五行 · 神煞 · 大运全表)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Full chart (auxiliary pillars · elements · omens · luck cycles)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "盤面細目(輔柱 · 五行 · 神煞 · 大運全表)"
-          }
-        }
-      }
-    },
     "目录" : {
       "localizations" : {
         "en" : {
@@ -20116,7 +20482,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm birth details"
+            "value" : "Check your birth details"
           }
         },
         "zh-Hant" : {
@@ -20132,7 +20498,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm & chart"
+            "value" : "Confirm and make my chart"
           }
         },
         "zh-Hant" : {
@@ -20288,28 +20654,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 順位"
-          }
-        }
-      }
-    },
-    "第%@章%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapter %1$@ · %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第%1$@章%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第%1$@章%2$@"
           }
         }
       }
@@ -20544,7 +20888,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How your energy turns, where it pays off most, where you jam on the way up, and the steps"
+            "value" : "Where you get stuck, and the way up"
           }
         },
         "zh-Hans" : {
@@ -20744,7 +21088,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock the full reading · 叁 to 捌"
+            "value" : "Unlock chapters 3 to 8"
           }
         },
         "zh-Hans" : {
@@ -20756,7 +21100,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解印全本 · 叄至捌章"
+            "value" : "解印全本 · 參至捌章"
           }
         }
       }
@@ -21449,7 +21793,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back & edit"
+            "value" : "Back and edit"
           }
         },
         "zh-Hant" : {

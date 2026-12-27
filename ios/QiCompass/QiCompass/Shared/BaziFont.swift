@@ -86,9 +86,9 @@ enum BaziFont {
         return songti(size: size, weight: weight)
     }
 
-    /// 八字专用干支字体(与 display 同族;干支为中文术语,始终走 display 路由)。
+    /// 干支字体:**始终宋体**。原来走 display,英文界面的干支落到系统黑体(2026-12-26 真机截图)。
     static func ganzhi(size: CGFloat, weight: Font.Weight = .medium) -> Font {
-        display(size: size, weight: weight)
+        brush(size: size, weight: weight)
     }
 
     /// 品牌层字体(**始终宋体,不走 EN 路由**):干支题款/印章/品牌字用。
@@ -113,6 +113,11 @@ enum BaziFont {
         return .custom(name, size: size)
     }
 
+    /// 字段名 / 行名 / 选项(中文宋体 / 英文系统 medium)。
+    static func label(size: CGFloat = 13) -> Font {
+        isChineseUI ? body(size: size) : .system(size: size, weight: .medium)
+    }
+
     /// 数字 / 西文(DESIGN.md §Numeric:SF Pro Text + tabular-nums)。
     static func numeric(size: CGFloat = 14, weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight)
@@ -120,8 +125,8 @@ enum BaziFont {
     }
 
     /// Latin 大字距小标(KNOWFATE 类,8.5-10pt + 调用侧 .tracking(≈字号的 0.55 倍))。
-    static func latinCaps(size: CGFloat = 9.5) -> Font {
-        .system(size: size, weight: .regular)
+    static func latinCaps(size: CGFloat = 9.5, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
     }
 
     /// chip / 标签(系统默认 medium)。

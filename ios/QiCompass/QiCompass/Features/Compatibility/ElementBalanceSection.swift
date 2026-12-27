@@ -103,7 +103,7 @@ struct ElementBalanceSection: View {
         let isZh = AppLanguage.current.isChinese
         return HStack(spacing: 8) {
             Text(isZh ? row.element.label : row.element.englishLabel)
-                .font(BaziFont.ganzhi(size: 15))
+                .font(BaziFont.display(size: 15))
                 .foregroundStyle(row.element.color)
                 .lineLimit(1)
                 .frame(width: Self.labelColumnWidth, alignment: .leading)

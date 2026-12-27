@@ -32,6 +32,18 @@ enum ElementColors: String, CaseIterable {
         }
     }
 
+    /// 写成文字时用的颜色。土、金的原色在宣纸上只有 2.8:1 / 3.1:1,写成字偏淡,各压深一档
+    /// (3.7:1 / 4.1:1);其余同 `color`。色块与细条仍用 `color`。
+    var textColor: Color {
+        switch self {
+        case .earth: return BaziTheme.dyn(Color(red: 0x8F/255, green: 0x6D/255, blue: 0x15/255),
+                                          Color(red: 0xC4/255, green: 0xA2/255, blue: 0x55/255))
+        case .metal: return BaziTheme.dyn(Color(red: 0x6E/255, green: 0x6C/255, blue: 0x65/255),
+                                          Color(red: 0xA8/255, green: 0xA6/255, blue: 0x9E/255))
+        case .wood, .fire, .water: return color
+        }
+    }
+
     /// 中文标签(展示用)。
     var label: String {
         switch self {

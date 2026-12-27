@@ -161,7 +161,7 @@ struct ChartHeaderView: View {
         if case .en = language {
             if let zodiac, ZodiacHelper.isKnownZodiac(zodiac) {
                 let name = zodiacName(zodiac)
-                // 元素缺失(理论不可达)退裸生肖,与 revealSubLabel 兜底同约定
+                // 元素缺失(理论不可达)退裸生肖,与 revealTitle 兜底同约定
                 parts.append(
                     ZodiacHelper.yearSignLabel(yearGanElement: ganElement, zodiac: name)
                     ?? name)
@@ -190,7 +190,7 @@ struct ChartHeaderView: View {
     // MARK: - 大字日期(裸钟面字符串解析,纯函数供单测)
 
     /// UTC 固定时区(identifier 是编译期常量,失败即运行环境异常)。
-    private static let utc = TimeZone(identifier: "UTC")!
+    static let utc = TimeZone(identifier: "UTC")!
 
     /// 解析 birth_datetime(裸钟面 yyyy-MM-dd'T'HH:mm:ss)→ UTC Date。
     /// **时区锁 UTC**:字符串是出生地钟面值,解析与回显都不做任何时区换算

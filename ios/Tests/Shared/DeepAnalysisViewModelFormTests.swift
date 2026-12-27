@@ -364,7 +364,8 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertEqual(vm.birthDate, shown, "未拨动点确定 → 表盘当前读数即被选中")
         XCTAssertFalse(vm.validateForm().contains(L10n.BirthForm.errorDateRequired),
                        "确认后不得再拦「请选择出生日期」: \(vm.validateForm())")
-        XCTAssertEqual(vm.wallBirthDateString, "1990-03-21", "行文案 = 表盘所示日期")
+        XCTAssertEqual(
+            vm.birthDateText(locale: Self.britishEnglish), "21 March 1990", "行文案 = 表盘所示日期")
         let request = try vm.buildRequest()
         XCTAssertTrue(request.birthDatetime.hasPrefix("1990-03-21T"), request.birthDatetime)
     }
@@ -407,7 +408,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertTrue(vm.birthTimePicked, "表盘揭示后点确定 → 已选")
         XCTAssertFalse(vm.validateForm().contains(L10n.BirthForm.errorTimeRequired),
                        "确认后不得再拦「请选择出生时刻」: \(vm.validateForm())")
-        XCTAssertEqual(vm.wallBirthTimeString, "12:00", "时刻行 = 表盘所示正午")
+        XCTAssertEqual(vm.birthTimeText(locale: Self.britishEnglish), "12:00", "时刻行 = 表盘所示正午")
         let request = try vm.buildRequest()
         XCTAssertTrue(request.birthDatetime.hasSuffix("T12:00:00"), request.birthDatetime)
     }
@@ -507,27 +508,72 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertTrue(addHourVM.birthTimePicked, "时辰格显式选择 → 已选")
     }
 
-    // MARK: - S03 确认 sheet / 表单两行的数值一致性(wallBirthDateString / wallBirthTimeString)
+    // MARK: - S03 确认页 / 表单两行的数值一致性(birthDateText / birthTimeText)
 
-    func testConfirmSheetStringsMatchRequestValues() throws {
+    /// 日期、时刻的写法跟随系统地区;测试钉住一个 24 小时制地区,断言不随模拟器设置变。
+    private static let britishEnglish = Locale(identifier: "en_GB")
+
+    /// 把屏上两行按同一写法读回去,与提交串逐字相同——任一侧用错时区(设备时区 / 出生地时区)
+    /// 都会差出几小时甚至一天。
+    func testBirthLinesMatchRequestValues() throws {
         vm.birthDate = Date(timeIntervalSince1970: 580_262_400)
         vm.selectedPlace = .city(Self.losAngeles)
         vm.setShichenHour(10) // 时辰快捷选生效 → 10:00
 
         let request = try vm.buildRequest()
-        let dateStr = try XCTUnwrap(vm.wallBirthDateString, "已选日期 → 展示串非 nil")
-        let timeStr = vm.wallBirthTimeString
+        let date = try XCTUnwrap(vm.birthDateText(locale: Self.britishEnglish), "已选日期 → 展示串非 nil")
+        let time = vm.birthTimeText(locale: Self.britishEnglish)
+        XCTAssertEqual(time, "10:00", "时辰快捷选中点小时须体现在时刻串")
 
-        XCTAssertEqual(timeStr, "10:00", "时辰快捷选中点小时须体现在时刻串")
-        XCTAssertTrue(request.birthDatetime.hasPrefix(dateStr),
-                      "确认 sheet 日期值与提交值同源: \(request.birthDatetime) vs \(dateStr)")
-        XCTAssertTrue(request.birthDatetime.dropFirst(11).hasPrefix(timeStr),
-                      "确认 sheet 时刻值与提交值同源: \(request.birthDatetime) vs \(timeStr)")
+        let shown = DateFormatter()
+        shown.locale = Self.britishEnglish
+        shown.timeZone = TimeZone(secondsFromGMT: 0)
+        shown.dateFormat = "d MMMM yyyy HH:mm"
+        let submitted = DateFormatter()
+        submitted.locale = Locale(identifier: "en_US_POSIX")
+        submitted.timeZone = TimeZone(secondsFromGMT: 0)
+        submitted.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        XCTAssertEqual(
+            submitted.string(from: try XCTUnwrap(shown.date(from: "\(date) \(time)"), "\(date) \(time)")),
+            request.birthDatetime,
+            "屏上的日期时刻与提交值同源")
     }
 
-    func testWallBirthDateStringNilWhenUnselected() {
-        XCTAssertNil(vm.wallBirthDateString, "未选择日期 → nil(调用方展示占位，不伪造默认日期)")
-        XCTAssertFalse(vm.wallBirthTimeString.isEmpty, "时刻串始终有默认值(默认锚点)")
+    func testBirthDateTextNilWhenUnselected() {
+        XCTAssertNil(vm.birthDateText(), "未选择日期 → nil(调用方展示占位，不伪造默认日期)")
+        XCTAssertFalse(vm.birthTimeText().isEmpty, "时刻串始终有默认值(默认锚点)")
+    }
+
+    /// 历法锁公历:系统设成佛历 / 和历的手机上,出生年份也必须是公历年。
+    func testBirthDateTextIsGregorianWhateverTheSystemCalendar() throws {
+        vm.selectedPlace = .city(Self.beijing)
+        vm.birthDate = Date(timeIntervalSince1970: 638_000_000) // 1990-03-21 +08
+        for identifier in ["th_TH", "ja_JP@calendar=japanese"] {
+            let text = try XCTUnwrap(vm.birthDateText(locale: Locale(identifier: identifier)))
+            XCTAssertTrue(text.contains("1990"), "\(identifier): \(text)")
+        }
+    }
+
+    // MARK: - 先校验再弹确认页(checkForm)
+
+    func testCheckFormShowsErrorsWithoutSubmitting() {
+        // 空表单:错误落到页面、返回 false(调用方不弹确认页),不发请求
+        XCTAssertFalse(vm.checkForm())
+        guard case .formInvalid(let errors) = vm.state else {
+            return XCTFail("校验不过须停在 formInvalid,实际: \(vm.state)")
+        }
+        XCTAssertEqual(errors, vm.validateForm(), "与提交时的校验同一份")
+        XCTAssertNil(vm.lastRequest, "只校验,不发请求")
+    }
+
+    func testCheckFormPassesAndClearsOldErrors() {
+        XCTAssertFalse(vm.checkForm(), "前置:先留下一次错误")
+        filledForm()
+        vm.gender = "female"
+        vm.setShichenHour(10)
+        XCTAssertTrue(vm.checkForm(), "\(vm.validateForm())")
+        XCTAssertEqual(vm.state, .empty, "通过后上一次的错误须清掉,不留在表单上")
+        XCTAssertNil(vm.lastRequest, "通过也不提交:还要经过确认页")
     }
 
     // MARK: - S04 时辰未知入口(D1 单一入口)+ 二值半夜问题(D3)
@@ -633,7 +679,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         vm.birthTimePicked = false
         XCTAssertEqual(vm.confirmBirthTimeText, L10n.BirthForm.confirmTimeUnpicked, "已知未选 → 未选择时刻")
         vm.setShichenHour(10)
-        XCTAssertEqual(vm.confirmBirthTimeText, vm.wallBirthTimeString, "已知路径展示串不变")
+        XCTAssertEqual(vm.confirmBirthTimeText, vm.birthTimeText(), "已知路径 = 表单那一行的写法")
 
         vm.setHourKnown(false)
         vm.lateNightChoice = .yes
@@ -642,7 +688,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         vm.lateNightChoice = .unsure
         XCTAssertEqual(vm.confirmBirthTimeText, L10n.BirthForm.confirmTimeUnknown(L10n.BirthForm.lateNightUnsure))
 
-        vm.lateNightChoice = nil // 确认 sheet 先于校验可见(onSubmit → sheet → calculate)
+        vm.lateNightChoice = nil // 防御:校验会先拦下,真走到也照实写
         XCTAssertEqual(vm.confirmBirthTimeText, L10n.BirthForm.confirmTimeUnknownNoAnswer)
     }
 
@@ -1381,8 +1427,9 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         // 正常态渲染已有主路径兜底,此处只兜 S08 新增分支)。
         let vc = UIHostingController(rootView: ZodiacRevealView(
             zodiac: "",
-            mainLabel: "—",
-            subLabel: "坤造(女) · —年(1990)",
+            yearPillar: "—",
+            title: "",
+            yearLine: nil,
             friendZodiacs: [],
             clashZodiac: "",
             onComplete: {}
@@ -1392,9 +1439,8 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
     }
 
     func testS08InkDotAvatarEnsoRenderSmoke() {
-        // 墨点头像渲染冒烟:inkDot 态用 EnsoView(animated: false 静态直出),
-        // ImageRenderer/列表复用场景不依赖 onAppear 入场动画。
-        let vc = UIHostingController(rootView: EnsoView(size: 64, animated: false))
+        // 墨点头像渲染冒烟:inkDot 态用 EnsoView(恒静态,不依赖 onAppear)。
+        let vc = UIHostingController(rootView: EnsoView(size: 64))
         let size = vc.view.sizeThatFits(CGSize(width: 100, height: 100))
         XCTAssertGreaterThan(size.height, 0, "EnsoView 静态渲染须可布局(不 crash)")
     }
