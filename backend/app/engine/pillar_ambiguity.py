@@ -27,6 +27,7 @@ from datetime import datetime
 
 from lunar_python import Solar
 
+from ..core.term_clock import term_clock
 from ..core.true_solar_time import (
     compute_true_solar_time,
     day_pillar_ambiguous,
@@ -61,15 +62,18 @@ def _interval_probe_endpoints(calc_birth: datetime,
 
 
 def _probe_year_month_ganzhi(wall_aware: datetime,
-                             longitude: float) -> tuple[str, str]:
-    """单探针排盘:墙钟时刻 → 真太阳时 → lunar_python,返回 (年柱干支, 月柱干支)。
+                             longitude: float,
+                             birth_timezone: str) -> tuple[str, str]:
+    """单探针排盘:墙钟时刻 → 真太阳时 → 北京标准钟面 → lunar_python,返回 (年柱干支, 月柱干支)。
 
-    与主排盘同款链路(compute_true_solar_time + Solar.fromDate + setSect(1),
-    sect 对齐 bazi_engine.SECT 坑1)。lunar_python 异常向上抛,由引擎包装为
+    与主排盘同款链路(compute_true_solar_time + term_clock + setSect(1),sect 对齐 bazi_engine.SECT
+    坑1);年 / 月柱按真太阳时放到北京标准钟面上的那份排(2026-12-29 口径 B,core/term_clock.py——
+    lunar_python 的节气表是北京时间;夏令时只扣一次也靠 term_clock)。每个探针端点各查一次
+    出生地夏令时偏移(端点可能在切换点两侧)。lunar_python 异常向上抛,由引擎包装为
     BaziCalculationFailedError(不吞)。
     """
     adjusted = compute_true_solar_time(wall_aware, longitude).adjusted
-    ec = Solar.fromDate(adjusted.replace(tzinfo=None)).getLunar().getEightChar()
+    ec = Solar.fromDate(term_clock(adjusted, wall_aware, birth_timezone)).getLunar().getEightChar()
     ec.setSect(1)  # 坑1:库默认 sect=2,与产品决策「默认 23:00 换日」冲突
     return ec.getYear(), ec.getMonth()
 
@@ -79,6 +83,7 @@ def detect_pillar_ambiguity(
     calc_birth: datetime,
     longitude: float,
     late_night: bool | None,
+    birth_timezone: str,
 ) -> PillarAmbiguity:
     """时辰未知(hour_known=false)时的三柱歧义检测。
 
@@ -90,6 +95,8 @@ def detect_pillar_ambiguity(
         longitude: 出生地经度(东正西负),与主排盘同值
         late_night: 「半夜出生」三态(S01/D3:True=是 / False=否 /
                     None=不确定),日柱区间测试的第 1 步输入
+        birth_timezone: 出生地 IANA 时区名(与主排盘同值),年 / 月柱探针查夏令时偏移用
+                    (core/term_clock.py)
 
     Returns:
         PillarAmbiguity(终态标记):
@@ -110,8 +117,9 @@ def detect_pillar_ambiguity(
         calc_birth, late_night)
 
     year_start, month_start = _probe_year_month_ganzhi(
-        interval_first, longitude)
-    year_end, month_end = _probe_year_month_ganzhi(interval_last, longitude)
+        interval_first, longitude, birth_timezone)
+    year_end, month_end = _probe_year_month_ganzhi(
+        interval_last, longitude, birth_timezone)
 
     # 日柱:D3 区间测试(2026-09-01 修订,拆掉旧「late_night != False 恒
     # unknown」与「offset < −60 西偏网」两处判据)。offset 用占位链路的

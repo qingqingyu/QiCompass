@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from lunar_python import Solar
+from lunar_python import EightChar, Solar
 from lunar_python.util.LunarUtil import LunarUtil as _LunarUtil
 
 from ..models.bazi import ElementBalance, GanZhiNaYin, Pillar, Pillars
@@ -59,6 +59,18 @@ ZODIAC_NAME_ZH_HANT: dict[str, str] = {
 # 三张生肖表键集合同步守卫(不同步即 import 报错,不等到某条路径取不到才炸)
 assert set(ZODIAC_NAME) == set(ZODIAC_NAME_ZH) == set(ZODIAC_NAME_ZH_HANT), (
     "ZODIAC_NAME / ZODIAC_NAME_ZH / ZODIAC_NAME_ZH_HANT 键集合不同步(engine/pillars.py)")
+
+# lunar_python 1.4.8 EightChar.__getDiShi 用的十二长生起点表(名称改写的私有属性,通过 getattr 取)。
+# 拼装路径(_term_pillar,海外出生才有)离线复刻这条算式——日干来自当地那份 EightChar,不能直接拿
+# 节气钟面那份的 getXxxDiShi。import 时校验形状:库升级改了名字 / 表长,立刻在 import 处报错,
+# 而不是等到某张海外盘排到才 500(与下方 SHISHEN_GAN 的 assert 同一纪律)。
+_CHANG_SHENG_OFFSET: dict[str, int] | None = getattr(
+    EightChar, "_EightChar__CHANG_SHENG_OFFSET", None)
+assert _CHANG_SHENG_OFFSET is not None and set(_CHANG_SHENG_OFFSET) == set(GAN_ELEMENT), (
+    "EightChar._EightChar__CHANG_SHENG_OFFSET 表异常,lunar_python 版本不兼容,"
+    "需复核 engine/pillars.py::_di_shi")
+assert len(EightChar.CHANG_SHENG) == 12, (
+    f"EightChar.CHANG_SHENG 表异常:{len(EightChar.CHANG_SHENG)} ≠ 12 项,lunar_python 版本不兼容")
 
 
 def year_pillar_ganzhi(year: int) -> str:
@@ -120,6 +132,17 @@ KE_WO: dict[str, str] = {
 }
 
 
+def _gan_zhi_elements(gan: str, zhi: str) -> tuple[str, str]:
+    """干支 → (干五行, 支五行)英文 key;未知干支 → ValueError(不静默吞)。"""
+    gan_element = GAN_ELEMENT.get(gan)
+    if gan_element is None:
+        raise ValueError(f"未知天干: {gan!r}")
+    zhi_element = ZHI_ELEMENT.get(zhi)
+    if zhi_element is None:
+        raise ValueError(f"未知地支: {zhi!r}")
+    return gan_element, zhi_element
+
+
 def _build_pillar(ec: Any, prefix: str) -> Pillar:
     """从 EightChar 构造单柱。
 
@@ -128,12 +151,7 @@ def _build_pillar(ec: Any, prefix: str) -> Pillar:
     gan_zhi: str = getattr(ec, f"get{prefix}")()
     gan: str = getattr(ec, f"get{prefix}Gan")()
     zhi: str = getattr(ec, f"get{prefix}Zhi")()
-    gan_element = GAN_ELEMENT.get(gan)
-    if gan_element is None:
-        raise ValueError(f"未知天干: {gan!r}")
-    zhi_element = ZHI_ELEMENT.get(zhi)
-    if zhi_element is None:
-        raise ValueError(f"未知地支: {zhi!r}")
+    gan_element, zhi_element = _gan_zhi_elements(gan, zhi)
     hide_gan: list[str] = list(getattr(ec, f"get{prefix}HideGan")())
     shishen_gan: str = getattr(ec, f"get{prefix}ShiShenGan")()
     shishen_zhi: list[str] = list(getattr(ec, f"get{prefix}ShiShenZhi")())
@@ -156,14 +174,71 @@ def _build_pillar(ec: Any, prefix: str) -> Pillar:
     )
 
 
-def build_pillars(ec: Any) -> Pillars:
-    """构造四柱。调用方必须已 setSect(1)。"""
+def build_pillars(ec: Any, ec_terms: Any | None = None) -> Pillars:
+    """构造四柱。调用方必须已对两个 EightChar setSect(1)。
+
+    ec_terms:年柱 / 月柱的节气上下文——真太阳时放到北京标准钟面那份(core/term_clock.py::
+    term_clock;2026-12-29 口径 B)。None 或与 ec 同一对象 → 年 / 月柱照旧取 ec(出生地标准偏移
+    为 UTC+8——中国,含 1986–1991 夏令时期间——时调用方直接复用 ec,与修前逐柱相同);
+    不同对象 → 干支 / 藏干 / 纳音 / 旬空取 ec_terms,十神与地势按 ec 的日主算(日柱是当地的,
+    两份 EightChar 的日柱可能不是同一天)。日柱 / 时柱恒取 ec(当地真太阳时)。
+    """
+    term_ec = ec if ec_terms is None else ec_terms
     return Pillars(
-        year=_build_pillar(ec, "Year"),
-        month=_build_pillar(ec, "Month"),
+        year=_build_pillar(term_ec, "Year") if term_ec is ec else _term_pillar(ec, term_ec, "Year"),
+        month=_build_pillar(term_ec, "Month") if term_ec is ec else _term_pillar(ec, term_ec, "Month"),
         day=_build_pillar(ec, "Day"),
         hour=_build_pillar(ec, "Time"),
     )
+
+
+def _term_pillar(ec: Any, term_ec: Any, prefix: str) -> Pillar:
+    """年 / 月柱:干支 / 藏干 / 纳音 / 旬空来自节气上下文 term_ec,十神 / 地势按 ec 的日主重算。
+
+    十神 = LunarUtil.SHI_SHEN[日干 + 干],地势 = 十二长生表按日干与地支序——与 lunar_python
+    EightChar.__getShiShenZhi / __getDiShi 同一张表同一条算式(它内部用的是同一份 EightChar
+    的日干,而这里日干来自另一份,所以不能直接拿 term_ec 的 getXxxShiShenGan / getXxxDiShi)。
+    """
+    gan_zhi: str = getattr(term_ec, f"get{prefix}")()
+    gan: str = getattr(term_ec, f"get{prefix}Gan")()
+    zhi: str = getattr(term_ec, f"get{prefix}Zhi")()
+    gan_element, zhi_element = _gan_zhi_elements(gan, zhi)
+    hide_gan: list[str] = list(getattr(term_ec, f"get{prefix}HideGan")())
+    day_gan = ec.getDayGan()
+    shishen_gan = _LunarUtil.SHI_SHEN.get(day_gan + gan)
+    if shishen_gan is None:
+        raise ValueError(f"十神表缺项: 日干 {day_gan!r} + {gan!r}")
+    shishen_zhi: list[str] = []
+    for hidden in hide_gan:
+        god = _LunarUtil.SHI_SHEN.get(day_gan + hidden)
+        if god is None:
+            raise ValueError(f"十神表缺项: 日干 {day_gan!r} + {hidden!r}")
+        shishen_zhi.append(god)
+    zhi_index = getattr(term_ec.getLunar(), f"get{prefix}ZhiIndexExact")()
+    return Pillar(
+        gan_zhi=gan_zhi,
+        gan=gan,
+        zhi=zhi,
+        gan_element=gan_element,
+        zhi_element=zhi_element,
+        hide_gan=hide_gan,
+        shishen_gan=shishen_gan,
+        shishen_zhi=shishen_zhi,
+        nayin=getattr(term_ec, f"get{prefix}NaYin")(),
+        dishi=_di_shi(ec, zhi_index),
+        xunkong=getattr(term_ec, f"get{prefix}XunKong")(),
+    )
+
+
+def _di_shi(ec: Any, zhi_index: int) -> str:
+    """地势(十二长生):日干起算,阳干顺数 / 阴干逆数。复刻 EightChar.__getDiShi(表取库的)。"""
+    day_gan = ec.getDayGan()
+    index = _CHANG_SHENG_OFFSET[day_gan] + (zhi_index if ec.getDayGanIndex() % 2 == 0 else -zhi_index)
+    if index >= 12:
+        index -= 12
+    if index < 0:
+        index += 12
+    return EightChar.CHANG_SHENG[index]
 
 
 def compute_element_balance(pillars: Pillars) -> ElementBalance:
@@ -291,9 +366,65 @@ def ten_god(day_master: str, other_gan: str) -> str:
     return god
 
 
-def build_auxiliary_gong(ec: Any) -> tuple[GanZhiNaYin, GanZhiNaYin, GanZhiNaYin]:
-    """命宫 / 身宫 / 胎元(库自带)。"""
+def build_auxiliary_gong(ec: Any, ec_terms: Any | None = None
+                         ) -> tuple[GanZhiNaYin, GanZhiNaYin, GanZhiNaYin]:
+    """命宫 / 身宫 / 胎元。
+
+    None 或同一对象 → 库自带(出生地标准偏移为 UTC+8 时,含 1986–1991 夏令时期间,与修前相同)。
+    不同对象 → 年干(立春)/ 月柱取节气上下文 ec_terms,时支取 ec(当地真太阳时),按 lunar_python
+    EightChar 的算式重算(getMingGong / getShenGong / getTaiYuan 同一张表同一条算式;tests 锁两路一致)。
+    """
+    if ec_terms is None or ec_terms is ec:
+        return _auxiliary_gong_from_library(ec)
+    term_lunar = ec_terms.getLunar()
+    year_gan_index = term_lunar.getYearGanIndexExact()
+    month_zhi = ec_terms.getMonthZhi()
+    time_zhi = ec.getTimeZhi()
+    month_i = EightChar.MONTH_ZHI.index(month_zhi)
+    # 库里两处的时支序号用的不是同一张表:命宫在 MONTH_ZHI(寅=1…丑=12)里数,
+    # 身宫在 LunarUtil.ZHI(子=1…亥=12)里数——照抄,不能「统一」
+    ming_time_i = EightChar.MONTH_ZHI.index(time_zhi)
+    shen_time_i = _LunarUtil.ZHI.index(time_zhi)
+
+    offset = month_i + ming_time_i
+    offset = 26 - offset if offset >= 14 else 14 - offset
+    gan_index = (year_gan_index + 1) * 2 + offset
+    while gan_index > 10:
+        gan_index -= 10
+    ming_gz = _LunarUtil.GAN[gan_index] + EightChar.MONTH_ZHI[offset]
+
+    offset = month_i + shen_time_i
+    if offset > 12:
+        offset -= 12
+    gan_index = (year_gan_index + 1) * 2 + offset
+    while gan_index > 10:
+        gan_index -= 10
+    shen_gz = _LunarUtil.GAN[gan_index] + EightChar.MONTH_ZHI[offset]
+
+    gan_index = term_lunar.getMonthGanIndexExact() + 1
+    if gan_index >= 10:
+        gan_index -= 10
+    zhi_index = term_lunar.getMonthZhiIndexExact() + 3
+    if zhi_index >= 12:
+        zhi_index -= 12
+    tai_gz = _LunarUtil.GAN[gan_index + 1] + _LunarUtil.ZHI[zhi_index + 1]
+
+    return (
+        GanZhiNaYin(gan_zhi=ming_gz, nayin=_nayin(ming_gz)),
+        GanZhiNaYin(gan_zhi=shen_gz, nayin=_nayin(shen_gz)),
+        GanZhiNaYin(gan_zhi=tai_gz, nayin=_nayin(tai_gz)),
+    )
+
+
+def _auxiliary_gong_from_library(ec: Any) -> tuple[GanZhiNaYin, GanZhiNaYin, GanZhiNaYin]:
     ming = GanZhiNaYin(gan_zhi=ec.getMingGong(), nayin=ec.getMingGongNaYin())
     shen = GanZhiNaYin(gan_zhi=ec.getShenGong(), nayin=ec.getShenGongNaYin())
     tai = GanZhiNaYin(gan_zhi=ec.getTaiYuan(), nayin=ec.getTaiYuanNaYin())
     return ming, shen, tai
+
+
+def _nayin(gan_zhi: str) -> str:
+    nayin = _LunarUtil.NAYIN.get(gan_zhi)
+    if nayin is None:
+        raise ValueError(f"纳音表缺项: {gan_zhi!r}")
+    return nayin

@@ -20,6 +20,7 @@ from lunar_python import Solar
 
 from ..core.calc_rule_snapshot import build_calc_rule_snapshot
 from ..core.content_hash import compute_content_hash
+from ..core.term_clock import beijing_clock, term_clock
 from ..core.tz_resolution import (
     FLAG_AMBIGUOUS,
     FLAG_NEAR_TRANSITION,
@@ -111,10 +112,12 @@ class BaziEngine:
                    在 API 层完成(app/core/tz_resolution,S02 契约),
                    引擎只消费 aware 时刻 —— 对盘 fixtures 直喂 aware 不变
             dst_flags: 时区解析边角(歧义/跳过/切换附近),并入 boundary_warning
-            birth_timezone: 出生地 IANA 时区名,必填。三处用到:进 calc_rule_snapshot;
+            birth_timezone: 出生地 IANA 时区名,必填。四处用到:进 calc_rule_snapshot;
                    进 content_hash(hash v3,当前时柱随它变,只改时区名 = 新盘);
                    「当前时刻」按它换算(第 5 步)——birth 挂固定偏移时用 birth.tzinfo
-                   换算会把出生当时的偏移套到「现在」上,当前时柱会算错
+                   换算会把出生当时的偏移套到「现在」上,当前时柱会算错;
+                   年 / 月柱的节气钟面查出生地夏令时偏移(第 2 步,core/term_clock.py——
+                   固定偏移本身不知道哪一小时是夏令时,两路同源才一致)
             hour_known: 是否知道出生时刻(docs/时辰未知设计决策.md)。False 时
                    时辰部分统一替换为候选区间中点占位喂 lunar_python
                    (否 11:30 / 是 23:30 / 不确定 12:00,见
@@ -153,7 +156,7 @@ class BaziEngine:
             pillar_ambiguity = (
                 detect_pillar_ambiguity(
                     calc_birth=calc_birth, longitude=longitude,
-                    late_night=late_night,
+                    late_night=late_night, birth_timezone=birth_timezone,
                 ) if not hour_known else None
             )
 
@@ -161,17 +164,30 @@ class BaziEngine:
             solar_result = compute_true_solar_time(calc_birth, longitude)
             adjusted = solar_result.adjusted
 
-            # 2. lunar_python 排盘(用真太阳时调整后的时间)
-            # lunar_python 按本地日历组件算,naive datetime 即可
+            # 2. lunar_python 排盘(用真太阳时调整后的时间),两份钟面
+            #    (2026-12-29 口径 B,见 core/term_clock.py):
+            #    - 当地真太阳时钟面 → 日柱 / 时柱 / 命宫的时支(日柱要当地日期、时柱要当地时辰)
+            #    - 真太阳时放到北京标准钟面 → 年柱 / 月柱 / 节气名 / 起运时长(lunar_python 的
+            #      节气表是北京时间;拿当地钟面直接比,海外交节窗口内会算错)
+            #    出生地标准偏移为 UTC+8(中国,含 1986–1991 夏令时期间)时两份钟面相同,复用同一个
+            #    EightChar(与修前「真太阳时直接喂库」逐柱相同)。夏令时只在这里扣一次:adjusted 挂的
+            #    tzinfo 含夏令时,不能直接 beijing_clock(adjusted)(会扣两次),须走 term_clock
             adjusted_naive = adjusted.replace(tzinfo=None)
             lunar = Solar.fromDate(adjusted_naive).getLunar()
             ec = lunar.getEightChar()
             ec.setSect(SECT)  # 强制(坑1)
+            term_naive = term_clock(adjusted, calc_birth, birth_timezone)
+            if term_naive == adjusted_naive:
+                term_lunar, ec_terms = lunar, ec
+            else:
+                term_lunar = Solar.fromDate(term_naive).getLunar()
+                ec_terms = term_lunar.getEightChar()
+                ec_terms.setSect(SECT)  # 强制(坑1)
 
             # 3. 四柱 + 命宫/身宫/胎元 + 五行
             # 时辰未知:先按占位排满四柱拿年/月柱与辅助宫,再把未知柱显式
             # 置 null(占位时柱/歧义柱不冒充真实数据漏到响应)
-            pillars = build_pillars(ec)
+            pillars = build_pillars(ec, ec_terms)
             day_pillar_unknown = (
                 pillar_ambiguity is not None and pillar_ambiguity.day
             )
@@ -184,7 +200,7 @@ class BaziEngine:
                     pillars.month = None
                 if day_pillar_unknown:
                     pillars.day = None
-            ming_gong, shen_gong, tai_yuan = build_auxiliary_gong(ec)
+            ming_gong, shen_gong, tai_yuan = build_auxiliary_gong(ec, ec_terms)
             element_balance = compute_element_balance(pillars)
 
             # 3.1 生肖:年柱地支 → 英文生肖名(对齐 iOS Zodiac_*.imageset)
@@ -308,7 +324,10 @@ class BaziEngine:
             if pillar_ambiguity is not None and pillar_ambiguity.month:
                 luck_pillars = []
             else:
-                luck_pillars = build_luck_pillars(ec, gender)
+                # 起运时长 = 出生到下一个 / 上一个节的时间差,须两边同一钟面(北京标准钟面,
+                # 即 ec_terms 那份)才是真实时长;大运干支从月柱起排,月柱也是 ec_terms 那份
+                # (2026-12-29 口径 B)
+                luck_pillars = build_luck_pillars(ec_terms, gender)
 
             # 5. 流年/流日/流时 + 当前大运
             # birth.tzinfo 非 None 由 compute_true_solar_time 已保证(第 1 步会抛 ValueError)
@@ -375,7 +394,7 @@ class BaziEngine:
             # S06 按章节策略另行定义)
             if hour_known:
                 meta_block = _build_meta_block(
-                    lunar=lunar,
+                    lunar=term_lunar,
                     gender=gender,
                     birth=birth,
                     adjusted=adjusted,
@@ -497,8 +516,10 @@ class BaziEngine:
 def _clock_time_pillars(birth: datetime) -> dict[str, str]:
     """按出生地钟面时间(不做真太阳时校正)排四柱干支(T1 对照柱)。
 
-    lunar_python 按本地日历组件算,naive 组件即用户填写的钟面时间(与主
-    排盘 adjusted_naive 同口径);setSect(1) 与主排盘一致(23:00 换日)。
+    lunar_python 按本地日历组件算,日柱 / 时柱的 naive 组件即用户填写的钟面时间;年柱 / 月柱
+    按同一真实时刻的北京钟面(2026-12-29 口径 B,core/term_clock.py 的 beijing_clock——不涉
+    真太阳时,直接换算真实时刻;主排盘的年 / 月柱另加真太阳时修正走 term_clock,两者相差
+    真太阳时修正量,与日柱 / 时柱的差别同源);setSect(1) 与主排盘一致(23:00 换日)。
     用户拿别家不做校正的软件比对时对的就是这组柱。
 
     仅展示对照用:不参与 content_hash / 喜忌 / 任何判断与 token。
@@ -511,9 +532,15 @@ def _clock_time_pillars(birth: datetime) -> dict[str, str]:
     naive = birth.replace(tzinfo=None)
     ec = Solar.fromDate(naive).getLunar().getEightChar()
     ec.setSect(SECT)  # 强制(坑1),与主排盘同规则
+    term_naive = beijing_clock(birth)
+    if term_naive == naive:
+        ec_terms = ec
+    else:
+        ec_terms = Solar.fromDate(term_naive).getLunar().getEightChar()
+        ec_terms.setSect(SECT)
     return {
-        "year": ec.getYear(),
-        "month": ec.getMonth(),
+        "year": ec_terms.getYear(),
+        "month": ec_terms.getMonth(),
         "day": ec.getDay(),
         "hour": ec.getTime(),
     }

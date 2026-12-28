@@ -1,7 +1,8 @@
 """流年/流日/流时 + 当前大运定位。
 
-- current_year_pillar:用 getYearInGanZhiByLiChun()(立春换年,非公历年)
-- current_day/hour_pillar:用 Solar.fromDate(now) 现排
+- current_year_pillar:EightChar.getYear()(立春换年,精确到交节时刻,按北京钟面判,
+  见 core/term_clock.py)
+- current_day/hour_pillar:用 Solar.fromDate(now) 现排(出生地钟面)
 - current_luck_pillar:在 luck_pillars 里按 start_year <= now.year <= end_year 查
 """
 
@@ -11,13 +12,21 @@ from datetime import datetime
 
 from lunar_python import Solar
 
+from ..core.term_clock import beijing_clock
 from ..models.bazi import CurrentPillar, LuckPillar
 
 
 def build_current_year_pillar(now: datetime) -> str:
-    """流年(按立春切换,非公历年)。"""
-    lunar = Solar.fromDate(now).getLunar()
-    return lunar.getYearInGanZhiByLiChun()
+    """流年(按立春切换,非公历年)。
+
+    立春是全球同一瞬间,lunar_python 的节气表是北京时间:`now` 须 offset-aware,按同一绝对时刻的
+    北京钟面判年(2026-12-29 口径 B,core/term_clock.py);naive 入参无法换算绝对时刻,显式报错。
+    取 EightChar.getYear() 而不是 Lunar.getYearInGanZhiByLiChun():后者按日粒度判(立春当天
+    00:00 就换年,2026-12-29 实测 1995-02-04 14:00 即乙亥),前者精确到交节时刻,与年柱同一口径。
+    """
+    ec = Solar.fromDate(beijing_clock(now)).getLunar().getEightChar()
+    ec.setSect(1)
+    return ec.getYear()
 
 
 def build_current_day_pillar(now: datetime) -> str:
