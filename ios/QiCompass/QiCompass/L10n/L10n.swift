@@ -1003,8 +1003,11 @@ enum L10n {
         static let aboutPrivacy3 = String(localized: "profile.about.privacy3")
 
         /// 隐私 4(T11 新增:合盘称呼与问事原文也发给 AI——对齐 Apple 5.1.2(i)
-        /// 「清楚披露发给谁」)。
-        /// zh: "合盘时填写的称呼、问事时输入的问题,也会发给 AI 服务用于生成回答。"
+        /// 「清楚披露发给谁」);2026-12-28 补第伍、陆章(M4 / M5)填写的内容——此前漏披露。
+        /// 新增任何「用户填写 → 进 prompt」的输入,须同步改本条三语值、隐私政策三处
+        /// (tmp/app-store-launch/privacy-policy.md 与官网 en / zh-hant 页)并 bump
+        /// `DataConsent.currentVersion`。
+        /// zh: "合盘时填写的称呼、问事时输入的问题，以及第伍、陆章里填的年龄、近来的身体状况、资产收入概况和风险偏好，也会发给 AI 服务，用于生成解读和回答。"
         static let aboutPrivacy4 = String(localized: "profile.about.privacy4")
 
         // -- S10 补时辰常驻入口(D7:静默态下唯一保留的主动入口)--

@@ -1277,19 +1277,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I agree that we send my birth details to our servers to calculate my chart, and that my chart data is shared with a third-party AI service to write my readings. We don't track you or sell your data."
+            "value" : "I agree that we send my birth details to our servers to calculate my chart, and that my chart data and anything I enter are shared with third-party AI services to write my readings. We don't track you or sell your data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我同意：出生信息发送到我们的服务器排盘；生成解读时，命盘数据会交给第三方 AI 服务处理。我们不跟踪、不卖数据。"
+            "value" : "我同意：出生信息发送到我们的服务器排盘；生成解读时，命盘数据和我填写的内容会交给第三方 AI 服务处理。我们不跟踪、不卖数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我同意：出生資訊傳送到我們的伺服器排盤；生成解讀時，命盤資料會交給第三方 AI 服務處理。我們不追蹤、不賣資料。"
+            "value" : "我同意：出生資訊傳送到我們的伺服器排盤；生成解讀時，命盤資料和我填寫的內容會交給第三方 AI 服務處理。我們不追蹤、不賣資料。"
           }
         }
       }
@@ -5268,19 +5268,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your chart is calculated on our servers, and your chart data is shared with a third-party AI service to write your readings. By continuing, you agree to this. We don't track you or sell your data."
+            "value" : "Your chart is calculated on our servers, and your chart data and anything you enter are shared with third-party AI services to write your readings. By continuing, you agree to this. We don't track you or sell your data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排盘在我们的服务器完成；生成解读时，命盘数据会交给第三方 AI 服务处理。继续使用即表示你同意。我们不跟踪、不卖数据。"
+            "value" : "排盘在我们的服务器完成；生成解读时，命盘数据和你填写的内容会交给第三方 AI 服务处理。继续使用即表示你同意。我们不跟踪、不卖数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排盤在我們的伺服器完成；生成解讀時，命盤資料會交給第三方 AI 服務處理。繼續使用即表示你同意。我們不追蹤、不賣資料。"
+            "value" : "排盤在我們的伺服器完成；生成解讀時，命盤資料和你填寫的內容會交給第三方 AI 服務處理。繼續使用即表示你同意。我們不追蹤、不賣資料。"
           }
         }
       }
@@ -14955,19 +14955,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Names you enter for compatibility readings and questions you ask are also sent to the AI service to write your answers."
+            "value" : "Names you enter for compatibility readings, questions you ask, and your answers in Chapters V and VI (age, how you've been feeling, assets and income, risk appetite) are also sent to the AI services to write your readings and answers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合盘时填写的称呼、问事时输入的问题，也会发给 AI 服务用于生成回答。"
+            "value" : "合盘时填写的称呼、问事时输入的问题，以及第伍、陆章里填的年龄、近来的身体状况、资产收入概况和风险偏好，也会发给 AI 服务，用于生成解读和回答。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合盤時填寫的稱呼、問事時輸入的問題，也會發給 AI 服務用於生成回答。"
+            "value" : "合盤時填寫的稱呼、問事時輸入的問題，以及第伍、陸章裡填的年齡、近來的身體狀況、資產收入概況和風險偏好，也會發給 AI 服務，用於生成解讀和回答。"
           }
         }
       }

@@ -761,7 +761,7 @@ final class DataConsentRecordTests: XCTestCase {
         XCTAssertFalse(DataConsent.isCurrent(defaults: d), "未同意 → 非当前")
         DataConsent.recordConsent(defaults: d)
         XCTAssertTrue(DataConsent.isCurrent(defaults: d))
-        XCTAssertEqual(d.integer(forKey: DataConsent.versionKey), 1)
+        XCTAssertEqual(d.integer(forKey: DataConsent.versionKey), DataConsent.currentVersion)
         let at = try XCTUnwrap(d.string(forKey: DataConsent.atKey))
         XCTAssertNotNil(ISO8601DateFormatter().date(from: at), "at 键为 ISO 8601:\(at)")
     }
@@ -781,6 +781,16 @@ final class DataConsentRecordTests: XCTestCase {
         XCTAssertFalse(DataConsent.isCurrent(defaults: d))
         DataConsent.recordConsent(defaults: d)
         XCTAssertTrue(DataConsent.isCurrent(defaults: d))
+    }
+
+    func test_versionOneConsent_mustConsentAgain() {
+        // 2026-12-28 披露范围补上第伍、陆章的填写内容(口径 2):只同意过口径 1 的
+        // 老用户启动时必须重新弹补授权
+        let d = makeDefaults()
+        d.set(1, forKey: DataConsent.versionKey)
+        XCTAssertTrue(DataConsent.needsRetroConsent(hasSeenOnboarding: true, defaults: d))
+        DataConsent.recordConsent(defaults: d)
+        XCTAssertFalse(DataConsent.needsRetroConsent(hasSeenOnboarding: true, defaults: d))
     }
 
     // MARK: 启动分流判据(needsRetroConsent,对齐 CompleteOnceGate 纯函数范式;

@@ -30,7 +30,7 @@ ACCOUNT
 - Account deletion: Me tab > Settings > Delete Account (shown when signed in).
 
 PRIVACY AND THIRD-PARTY AI
-- Before the first chart is calculated, the user must tick a consent box. The "Privacy details" link next to it names the third-party AI providers (Z.ai and DeepSeek) and what they receive: chart data, birth time, birthplace and gender, plus names entered for compatibility readings and questions typed in Ask.
+- Before the first chart is calculated, the user must tick a consent box. The "Privacy details" link next to it names the third-party AI providers (Z.ai and DeepSeek) and what they receive: chart data, birth time, birthplace and gender, plus names entered for compatibility readings, questions typed in Ask, and the answers given in chapters 5 and 6 (age, how the user has been feeling, assets and income, risk appetite).
 - Privacy Policy: Me tab > About, and on every purchase screen. https://knowfate.app/en/privacy
 
 Contact: hello@knowfate.app
@@ -57,7 +57,7 @@ Contact: hello@knowfate.app
 
 ## 提交前要确认
 
-- [ ] **先补隐私披露，再提交**：第五章（精力）会收年龄和近来状况，第六章（财富）会收资产 / 收入概况和风险偏好，这些都会发给第三方 AI。但 App 内「隐私说明」、隐私政策第 1、2 节都没写，第 6 节还写着「只提供上述出生信息」。补完后，把上面英文「what they receive」一句的末尾改成：`plus names entered for compatibility readings, questions typed in Ask, and the answers given in chapters 5 and 6 (age, how you have been feeling, assets and income, risk appetite).`
+- [ ] 隐私披露已改好(2026-12-28:App 内隐私说明与授权句、隐私政策、官网两页);**提交前确认送审包含这次 iOS 改动,且官网已重新部署**
 - [x] 两个样例生辰在生产后端能出盘（2026-12-28 用公开排盘接口实测，两张都是普通盘，喜忌正常给出）
 - [ ] 用送审的那个包，按上面 5 步在真机上原样走一遍，核对等待时间和按钮名（出盘以外的 AI 生成这次没有实测）
 - [ ] 第三方 AI 服务商以生产 `.env` 为准，与 App 内隐私说明、隐私政策三处一致

@@ -10,7 +10,7 @@
 |---|---|---|
 | `listing-zh.md` | 旧版中国区商店文案 | **已作废**,以 `docs/appstore-metadata.md` 三语版为准 |
 | `iap-listing.md` | 三个内购的三语显示名称 / 描述 + 审核备注 | v0.2(2026-12-28),待用户过目 |
-| `privacy-policy.md` | 隐私政策可发布正文 | v0.4(2026-12-17 定稿:生效日期 2026-12-17、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 2026-12-18 已上线);**待补**:第五、六章输入未披露、§6 分级 4+ → 9+ |
+| `privacy-policy.md` | 隐私政策可发布正文 | v0.5(2026-12-28 补第五、六章输入披露、分级 9+;生效日期 2026-12-28、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 2026-12-18 已上线);**v0.5 待重新部署官网** |
 | `review-compliance.md` | 审核合规要点(话术边界 / 隐私 / IAP / 年龄分级) | v0.3(2026-12-28) |
 | `screenshots-plan.md` | 截图与预览视频规划 | 草稿 v0.1(规划完,图未做) |
 | `review-notes.md` | App Review 备注(测试步骤 / 4.3 差异说明 / AI 授权位置) | v0.2(2026-12-28),提交前确认项见文末 |
@@ -20,7 +20,7 @@
 - [ ] 1. 定稿 `docs/appstore-metadata.md` + `iap-listing.md` 全部文案(用户拍板)
 - [ ] 2. Apple Developer 账号确认 + App Store Connect 建 App(_bundle id / SKU_)
 - [ ] 3. 截图制作(按 `screenshots-plan.md`,可用 promo-site 生成内容 + 模拟器截图)
-- [ ] 4. 隐私政策补第五、六章输入的披露并重新部署(网址 knowfate.app/en/privacy 与 /zh-hant/privacy 已在线)
+- [ ] 4. 重新部署官网,让隐私政策 v0.5 上线(网址 knowfate.app/en/privacy 与 /zh-hant/privacy 已在线)
 - [x] 5. 技术支持 URL:https://knowfate.app/en/support(2026-12-28 实测在线)
 - [ ] 6. IAP 商品配置:深度 $17.99 / 合盘 $11.99 / 问事 15 问 $4.99(消耗型,文案见 `iap-listing.md`)
 - [ ] 7. 年龄分级问卷(按 `review-compliance.md` §年龄分级作答)
