@@ -2,15 +2,21 @@ import SwiftUI
 
 /// 合盘分享卡预览 sheet(TASK-36.1,2026-12-14 情人节 D4;2026-12-19 改版 P1)。
 ///
-/// 上面是卡片缩略预览(同一个视图按比例缩小),中间是「卡上显示称呼」开关
+/// 上面是卡片缩略预览(就是渲染好的那张图,等比缩小),中间是「卡上显示称呼」开关
 /// (每次打开都默认关,不记忆——D5;对方没有用户自己填的称呼时不显示开关),
 /// 下面是 `ShareLink`(SwiftUI `Image` 是 Transferable,带 `SharePreview`)。
 /// 拨动开关后重新渲染。
 ///
 /// 渲染:`ImageRenderer` 只在主线程用(同 `Shared/TabIcons.swift`),`scale = 3`。
 /// 画布宽恒 360pt:中文 / 繁中 360×640(1080×1920px);英文文案更长,按内容加高
-/// (`proposedSize` 高度给 nil),预览随之按高度封顶缩放。内容强制亮色,深色模式下
+/// (`proposedSize` 高度给 nil),预览固定高度、宽度按图的比例走。内容强制亮色,深色模式下
 /// 分享出去的图也是宣纸底。
+///
+/// **预览只放图,不在 sheet 里再排一遍活的卡面**(2026-12-28):原来预览是卡面视图本身,
+/// 用 GeometryReader 量高度 → 写 `@State` → 改缩放 → 再排版,卡面里还有 LazyVGrid。用户在
+/// 中文界面点「分享合盘卡」后整个 App 不再响应;没拿到卡死时的调用栈,按代码判断是这条
+/// 量高回路停不下来(这一页上只有它会反复触发排版),整条去掉。渲染也从 `onAppear` 挪到
+/// `task`,不夹在 sheet 弹出的那次更新里做。
 /// 渲染失败(`renderer.uiImage == nil`)不静默:记日志 + sheet 里一行「合盘卡生成失败,
 /// 请重试」,不给分享按钮(没有图可分享)。
 struct PairShareSheet: View {
@@ -24,17 +30,9 @@ struct PairShareSheet: View {
 
     /// 输出像素倍率:360×640pt × 3 = 1080×1920px(简 / 繁);英文卡面按内容加高,宽仍 1080px。
     private static let renderScale: CGFloat = 3
-    /// 预览缩放上限(216×384pt,375pt 屏宽的 sheet 里放得下)。
-    private static let previewScaleLimit: CGFloat = 0.6
-    /// 预览高度上限(pt):英文卡面更高时改按高度封顶,保持等比。
-    private static let previewMaxHeight: CGFloat = 384
-    /// 预览用:卡面自然高度(中文 / 繁中 640;英文按内容加高)。nil = 尚未量到,先按 640 占位。
-    @State private var previewCanvasHeight: CGFloat?
-
-    /// 实际预览缩放:中文 / 繁中取上限;英文卡面更高时按高度封顶。
-    private var previewScale: CGFloat {
-        min(Self.previewScaleLimit, Self.previewMaxHeight / (previewCanvasHeight ?? PairShareCardView.canvasMinHeight))
-    }
+    /// 预览高度(pt),宽按图的比例:中文 / 繁中 216×384,英文卡面更高、预览相应更窄。
+    /// 375pt 屏宽的 sheet 里放得下。
+    private static let previewHeight: CGFloat = 384
 
     /// 对方有没有用户自己填的称呼(兜底名不算);没有就不显示开关。
     private var canShowNames: Bool {
@@ -89,33 +87,30 @@ struct PairShareSheet: View {
         .background(BaziTheme.cardSurface)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onAppear(perform: render)
-        .onChange(of: showNames) { _, _ in render() }
+        // 打开时渲染一次,拨动开关再渲染一次
+        .task(id: showNames) { render() }
     }
 
     // MARK: - 预览
 
-    /// 缩略预览:同一个卡面视图,强制亮色,等比缩小。高度取卡面的自然高度
-    /// (`fixedSize` 竖向 + GeometryReader 回传),中文 / 繁中即 640,英文更高时整张等比缩小。
+    /// 缩略预览:渲染好的那张图等比缩小——看到的就是分享出去的那一张。
+    /// 出图前先放一块同样大小的宣纸占位,图到了版面不跳;渲染失败时不放预览,由下方的失败提示说明。
+    @ViewBuilder
     private var preview: some View {
-        let canvas = PairShareCardView.canvasSize
-        let height = previewCanvasHeight ?? canvas.height
-        let scale = previewScale
-        return PairShareCardView(content: content)
-            .shareCardLightScheme()
-            .fixedSize(horizontal: false, vertical: true)
-            .background(
-                GeometryReader { proxy in
-                    Color.clear.preference(key: PairCardCanvasHeightKey.self, value: proxy.size.height)
-                }
-            )
-            .onPreferenceChange(PairCardCanvasHeightKey.self) { previewCanvasHeight = $0 }
-            .scaleEffect(scale)
-            .frame(width: canvas.width * scale, height: height * scale)
-            // 预览是一张图的缩略:整体一个 VoiceOver 元素(卡面里四柱 / 小字 / 评估卡几十个
-            // Text 不逐个成焦点——label 加在非元素容器上会下发到每个子元素,逐格读「合盘卡」)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.PairCard.title)
+        if let rendered {
+            Image(uiImage: rendered)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(height: Self.previewHeight)
+                .accessibilityLabel(L10n.PairCard.title)
+        } else if !renderFailed {
+            BaziTheme.paper
+                .shareCardLightScheme()
+                .aspectRatio(PairShareCardView.canvasSize, contentMode: .fit)
+                .frame(height: Self.previewHeight)
+                .accessibilityHidden(true)
+        }
     }
 
     // MARK: - 渲染
@@ -139,19 +134,10 @@ struct PairShareSheet: View {
     }
 }
 
-// MARK: - 卡面自然高度(预览缩放用)
-
-private struct PairCardCanvasHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
 // MARK: - 强制亮色
 
 extension View {
-    /// 分享卡专用:不管系统深浅色,卡面按亮色宣纸渲染。
+    /// 分享卡专用:不管系统深浅色,卡面(与出图前的占位)都按亮色宣纸渲染。
     func shareCardLightScheme() -> some View {
         environment(\.colorScheme, .light)
     }
