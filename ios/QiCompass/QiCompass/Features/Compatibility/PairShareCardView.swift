@@ -96,7 +96,7 @@ struct PairShareCardView: View {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(content.pillars) { pillar in
                         Text(pillar.position)
-                            .font(.caption2)
+                            .font(BaziFont.fixed(.caption2))
                             .foregroundStyle(pillar.isDay ? BaziTheme.ink : BaziTheme.inkMuted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)

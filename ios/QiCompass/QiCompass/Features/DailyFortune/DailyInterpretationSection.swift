@@ -83,7 +83,7 @@ struct DailyInterpretationSection: View {
                             Image(systemName: "checkmark.seal")
                             Text(L10n.DailyFortune.interpretCached)
                         }
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.inkMuted)
                     }
                 } else {
@@ -361,7 +361,7 @@ private extension DailyInterpretationSection {
     func interpretationCTABlock() -> some View {
         VStack(spacing: 12) {
             Text(L10n.DailyFortune.interpretCTA)
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .multilineTextAlignment(.center)
 

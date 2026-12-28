@@ -377,7 +377,7 @@ struct DeepAnalysisView: View {
                         Button(L10n.PaywallGate.backToForm) {
                             vm.reset()
                         }
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.cinnabar)
                     }
                     .padding()
@@ -432,7 +432,7 @@ struct DeepAnalysisView: View {
             ProgressView()
                 .tint(BaziTheme.cinnabar)
             Text(stage.text)
-                .font(.body)
+                .font(BaziFont.fixed(.body))
                 .foregroundStyle(BaziTheme.inkMuted)
             // 排盘等待页可收起(2026-09-08):收起回表单,排盘后台继续
             Button(action: onCollapse) {
@@ -458,7 +458,7 @@ struct DeepAnalysisView: View {
         VStack(spacing: 16) {
             ErrorStateView(error: error, retry: retry)
             Button("返回表单", action: onBack)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.cinnabar)
                 .padding(.top, 8)
         }
@@ -531,7 +531,7 @@ struct LoadingStateView: View {
             ProgressView()
                 .tint(BaziTheme.cinnabar)
             Text(title)
-                .font(.body)
+                .font(BaziFont.fixed(.body))
                 .foregroundStyle(BaziTheme.inkMuted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -551,15 +551,15 @@ struct EmptyStateView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(BaziTheme.ink.opacity(0.4))
             Text(title)
-                .font(.title2.weight(.semibold))
+                .font(BaziFont.fixed(.title2).weight(.semibold))
                 .foregroundStyle(BaziTheme.ink)
             Text(subtitle)
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .multilineTextAlignment(.center)
             Button(action: action) {
                 Text(ctaTitle)
-                    .font(.body.weight(.semibold))
+                    .font(BaziFont.fixed(.body).weight(.semibold))
                     .foregroundStyle(BaziTheme.onInkDeep)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 12)
@@ -584,16 +584,16 @@ struct SuccessCardView: View {
                 .font(.system(size: 40))
                 .foregroundStyle(BaziTheme.jade)
             Text(title)
-                .font(.title2.weight(.semibold))
+                .font(BaziFont.fixed(.title2).weight(.semibold))
                 .foregroundStyle(BaziTheme.ink)
             Text(bodyText)
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.ink)
                 .multilineTextAlignment(.center)
             if let ctaTitle, let action {
                 Button(action: action) {
                     Text(ctaTitle)
-                        .font(.body.weight(.semibold))
+                        .font(BaziFont.fixed(.body).weight(.semibold))
                         .foregroundStyle(BaziTheme.onInkDeep)
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)

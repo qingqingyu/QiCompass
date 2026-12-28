@@ -68,7 +68,7 @@ struct SyncedFortuneTable: View {
             Text(L10n.Compatibility.syncedSync)
                 .frame(width: syncColumnWidth, alignment: .trailing)
         }
-        .font(.caption2)
+        .font(BaziFont.fixed(.caption2))
         .foregroundStyle(BaziTheme.inkMuted)
         .padding(.top, 2)
         .padding(.bottom, 8)
@@ -96,12 +96,12 @@ struct SyncedFortuneTable: View {
             .frame(width: yearColumnWidth, alignment: .leading)
 
             Text(text.personA)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.ink.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(text.personB)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.ink.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: .leading)
 

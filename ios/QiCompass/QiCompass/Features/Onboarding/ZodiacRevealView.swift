@@ -141,7 +141,7 @@ struct ZodiacRevealView: View {
                 hairline
                 // full 态由 `ZodiacRevealMode.resolve` 保证 zodiac 已知,不会触发 fatalError
                 Text(ZodiacHelper.personalityText(forZodiac: zodiac))
-                    .font(BaziFont.body(size: isChinese ? 16.5 : 16))
+                    .font(BaziFont.body(size: isChinese ? 16.5 : 15))
                     .lineSpacing(isChinese ? 3 : 5)
                     .foregroundStyle(BaziTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -180,7 +180,7 @@ struct ZodiacRevealView: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: isChinese ? 2 : 5) {
             Text(title)
-                .font(BaziFont.display(size: isChinese ? 42 : 40, weight: .semibold))
+                .font(BaziFont.display(size: isChinese ? 42 : 34, weight: .semibold))
                 .tracking(isChinese ? 2 : -0.6)
                 .foregroundStyle(BaziTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -207,7 +207,7 @@ struct ZodiacRevealView: View {
 
     private func yearLineText(_ text: Text) -> some View {
         text
-            .font(BaziFont.body(size: isChinese ? 14 : 13.5))
+            .font(BaziFont.body(size: isChinese ? 14 : 13))
             .lineSpacing(isChinese ? 1 : 4)
             .foregroundStyle(BaziTheme.inkMuted)
             .multilineTextAlignment(.leading)
@@ -218,17 +218,17 @@ struct ZodiacRevealView: View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             // 先转成 String:插值字面量会按地区加千位分隔,显示成「2,016」
             Text(String(past.year))
-                .font(BaziFont.display(size: 27, weight: .semibold))
+                .font(BaziFont.display(size: isChinese ? 27 : 23, weight: .semibold))
                 .tracking(-0.3)
                 .foregroundStyle(BaziTheme.ink)
                 .frame(width: Self.labelColumn, alignment: .leading)
             VStack(alignment: .leading, spacing: isChinese ? 2 : 5) {
                 Text(past.lead)
-                    .font(BaziFont.display(size: 18))
+                    .font(BaziFont.display(size: isChinese ? 18 : 16))
                     .lineSpacing(2)
                     .foregroundStyle(BaziTheme.ink)
                 Text(past.basis)
-                    .font(BaziFont.body(size: isChinese ? 14 : 13.5))
+                    .font(BaziFont.body(size: isChinese ? 14 : 13))
                     .lineSpacing(isChinese ? 1 : 3)
                     .foregroundStyle(BaziTheme.inkMuted)
             }
@@ -256,7 +256,7 @@ struct ZodiacRevealView: View {
                             .scaledToFit()
                             .frame(width: Self.chipImageSize, height: Self.chipImageSize)
                         Text(ZodiacHelper.displayName(forZodiac: name))
-                            .font(BaziFont.label(size: isChinese ? 16 : 14.5))
+                            .font(BaziFont.label(size: isChinese ? 16 : 14))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -292,7 +292,7 @@ struct ZodiacRevealView: View {
 
             VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
                 Text(L10n.Onboarding.revealYearAmbiguousNotice)
-                    .font(BaziFont.display(size: 24))
+                    .font(BaziFont.display(size: isChinese ? 24 : 20))
                     .lineSpacing(isChinese ? 4 : 6)
                     .foregroundStyle(BaziTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -342,8 +342,6 @@ struct ZodiacRevealView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 19)
             caption()
-                // 年柱是画面的一部分,不随系统字号放大(同欢迎页题字)
-                .dynamicTypeSize(.large)
                 .padding(.leading, 26)
                 .padding(.top, (side - 110) * 0.14)
         }

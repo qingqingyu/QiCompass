@@ -94,26 +94,26 @@ struct PairSummaryCard: View {
             HStack(spacing: 14) {
                 if summary.isInterpreted {
                     Text("已解读")
-                        .font(.caption2)
+                        .font(BaziFont.fixed(.caption2))
                         .tracking(AppLanguage.current.isChinese ? 1 : 0)
                         .foregroundStyle(BaziTheme.jade)
                 } else {
                     Text("总览可读")
-                        .font(.caption2)
+                        .font(BaziFont.fixed(.caption2))
                         .tracking(AppLanguage.current.isChinese ? 1 : 0)
                         .foregroundStyle(BaziTheme.inkMutedSecondary)
                 }
                 if let birthDate = summary.birthDate {
                     Text(Self.dateFormatter.string(from: birthDate))
-                        .font(.caption2)
+                        .font(BaziFont.fixed(.caption2))
                         .foregroundStyle(BaziTheme.inkMutedSecondary)
                 }
                 Text("日主 \(summary.dayMaster)")
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .foregroundStyle(BaziTheme.inkMutedSecondary)
                 Spacer()
                 Text("查看 ›")
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .tracking(AppLanguage.current.isChinese ? 1 : 0)
                     .foregroundStyle(BaziTheme.inkMuted)
             }
@@ -144,17 +144,17 @@ struct PairSummaryCard: View {
                 Spacer()
                 // 失败态:朱色文字标(不做实底块)
                 Text("推演失败 · 此对隔离")
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .tracking(AppLanguage.current.isChinese ? 1 : 0)
                     .foregroundStyle(BaziTheme.destructive)
             }
 
             // 错误摘要(不静默吞,展示真实错误描述)
             Text(error.errorDescription ?? L10n.Common.unknownError)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.inkMuted)
             Text(error.subtitle)
-                .font(.caption2)
+                .font(BaziFont.fixed(.caption2))
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
 
             // 重试按钮(单对重试,不拖垮其他对)
@@ -169,7 +169,7 @@ struct PairSummaryCard: View {
                     }
                     Text(isRetrying ? String(localized: "重试中…") : String(localized: "重试这一对"))
                 }
-                .font(.caption.weight(.semibold))
+                .font(BaziFont.fixed(.caption).weight(.semibold))
                 .foregroundStyle(BaziTheme.ink)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)

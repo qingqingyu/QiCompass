@@ -91,7 +91,7 @@ struct ElementBalanceSection: View {
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.caption2)
+        .font(BaziFont.fixed(.caption2))
         .foregroundStyle(BaziTheme.inkMuted)
         .padding(.top, 2)
         .padding(.bottom, 8)

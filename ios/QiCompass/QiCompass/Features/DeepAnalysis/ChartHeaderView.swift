@@ -73,7 +73,7 @@ struct ChartHeaderView: View {
                 solarNotesSection
             } else if let warning = response.boundaryWarning {
                 Text("⚠ \(warning)")
-                    .font(.caption)
+                    .font(BaziFont.fixed(.caption))
                     .foregroundStyle(BaziTheme.cinnabar)
                     .padding(BaziTheme.Spacing.sm)
                     .background(BaziTheme.cinnabarSoft, in: RoundedRectangle(cornerRadius: BaziTheme.Radius.sm))

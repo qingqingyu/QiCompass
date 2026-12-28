@@ -15,7 +15,7 @@ struct CountdownResetLabel: View {
             let h = Int(secs) / 3600
             let m = (Int(secs) % 3600) / 60
             Text(L10n.Common.countdownLabel(hours: h, minutes: m))
-                .font(.caption2)
+                .font(BaziFont.fixed(.caption2))
                 .foregroundStyle(BaziTheme.inkMuted)
         }
     }
@@ -42,12 +42,12 @@ struct DailyLimitReachedView: View {
     var body: some View {
         VStack(spacing: 4) {
             Text(L10n.Common.limitReached)
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.shenshaInauspicious)
             CountdownResetLabel(nextReset: nextReset)
             if suggestsLogin, !env.accountManager.isLoggedIn {
                 Text(L10n.Common.loginQuotaHint)
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .foregroundStyle(BaziTheme.inkMuted)
             }
         }

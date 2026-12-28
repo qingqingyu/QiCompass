@@ -237,10 +237,9 @@ struct ChapterReadingView: View {
                 .layoutPriority(1)
                 Spacer(minLength: 8)
                 // 宋体自带行高 1.437 倍(60pt 字占 86pt),压回 60 高的框里,免得把
-                // 整个章首撑高;字形本身不超框。框固定,字也锁默认字号档
+                // 整个章首撑高;字形本身不超框
                 Text(chapterNumeral)
                     .font(BaziFont.brush(size: 60))
-                    .dynamicTypeSize(.large)
                     .foregroundStyle(BaziTheme.ink.opacity(0.16))
                     .fixedSize()
                     .frame(height: 60)
@@ -666,7 +665,7 @@ struct ChapterReadingView: View {
             Color.clear.frame(height: 28)
             HStack(spacing: 8) {
                 Image(systemName: "lock.fill")
-                    .font(.caption)
+                    .font(BaziFont.fixed(.caption))
                     .foregroundStyle(BaziTheme.inkMutedSecondary)
                 Text("付费内容，解锁后可生成")
                     .font(BaziFont.caption(size: 12))
@@ -755,12 +754,8 @@ struct ChapterReadingView: View {
                     Text(next == nil ? String(localized: "读完了") : String(localized: "下一章"))
                         .chapterLabelStyle()
                     (next.map { pagerTitle($0) } ?? Text(String(localized: "回到目录"))
-                        .font(BaziFont.display(size: 18)))
+                        .font(BaziFont.display(size: ChapterType.pagerSize)))
                         .tracking(ChapterType.tracking(0.5))
-                        // 英文章名是固定字号,章号(打包宋体)会随系统字号放大 → 锁默认档;
-                        // 中文两者同族,一起放大
-                        .dynamicTypeSize(AppLanguage.current.isChinese
-                            ? ...DynamicTypeSize.accessibility5 : ...DynamicTypeSize.large)
                         .foregroundStyle(nextLocked ? BaziTheme.inkMuted : BaziTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -790,9 +785,9 @@ struct ChapterReadingView: View {
     private func pagerTitle(_ module: ModuleID) -> Text {
         let idx = ModuleID.allCases.firstIndex(of: module) ?? 0
         return Text(verbatim: NumeralBadge.numeral(idx + 1))
-            .font(BaziFont.brush(size: 18))
+            .font(BaziFont.brush(size: ChapterType.pagerSize))
         + Text(verbatim: " · \(module.chapterName)")
-            .font(BaziFont.display(size: 18))
+            .font(BaziFont.display(size: ChapterType.pagerSize))
     }
 }
 

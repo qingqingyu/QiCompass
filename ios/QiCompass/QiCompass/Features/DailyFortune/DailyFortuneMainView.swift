@@ -268,7 +268,7 @@ struct DailyFortuneMainView: View {
                         Image(systemName: "wifi.slash")
                         Text(L10n.DailyFortune.mainOffline)
                     }
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .foregroundStyle(BaziTheme.inkMuted)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 6)
