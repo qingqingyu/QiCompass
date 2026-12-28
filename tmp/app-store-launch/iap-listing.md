@@ -1,44 +1,70 @@
-# IAP 商品文案(草稿 v0.1,2026-08-15 补)
+# 内购商品文案（三语，v0.2，2026-12-28）
 
-> App Store Connect 内购字段:显示名称 ≤30 字符,描述 ≤45 字符(中文区)。
-> 商品形态:消耗型 IAP per 命盘(MONETIZATION.md 拍板),无订阅。
-> 合规口径:写清"按盘/按对计费"的消耗性质,苹果审核对消耗型必须明示购买单位。
+> 字数上限（App Store Connect）：显示名称 2–30 字符，描述 ≤45 字符，审核备注 ≤4000 字符。下面每条后面括号里是实际字数。
+> 三个商品都是**消耗型**，没有订阅。商品 ID 与基准价以 `MONETIZATION.md` 为准，**ID 一个字都不能改**。
+> v0.2 改动：补问事次数包，补繁体和英文；章节名按 App 现行目录重写（v0.1 的「十神结构、财运、爱情、健康、六亲、晚年」「爱情深度」都已不存在）。
+> 改章节名或章数时，这里要一起改。
 
-## 商品 1:深度解析完整解读($17.99 / 消耗型)
+## 1. 深度命书
 
-**显示名称**(14 字符):
-```
-深度解析完整解读（单个命盘）
-```
+- 商品 ID：`com.qicompass.deep_analysis.single`
+- 参考名称（只在后台显示）：`Deep Analysis Single`
+- 基准价：$17.99
 
-**描述**(约 40 字符):
-```
-解锁该命盘全部6章：十神结构、财运、爱情、健康、六亲、晚年。按盘计费，永久有效。
-```
+| 语言 | 显示名称 | 描述 |
+|---|---|---|
+| 简体 | `深度命书 · 余下六章` | `解锁一份命盘的第三至第八章，含精力、财富与行动手册。一次买断，不过期。` |
+| 繁體 | `深度命書 · 餘下六章` | `解鎖一份命盤的第三至第八章，含精力、財富與行動手冊。一次買斷，不過期。` |
+| English | `Full Reading: 6 More Chapters` | `Unlocks chapters 3–8 for one birth chart.` |
 
-**备注口径**:免费部分(排盘+今日运势+每章试读)永久免费;每个新增/修改的命盘单独解锁。
-
-## 商品 2:合盘完整解读($11.99 / 消耗型)
-
-**显示名称**(12 字符):
-```
-合盘完整解读（单对关系）
-```
-
-**描述**(约 42 字符):
-```
-解锁这对关系的全部4章：爱情深度、合作事业、财运合拍、流年同步。按对计费，永久有效。
-```
-
-## 审核备注建议(提交 IAP 时填)
+审核备注：
 
 ```
-本商品为消耗型解锁,单位为"单个命盘(或单对关系)"的解读内容。App 内免费功能:
-排盘、今日运势、每章试读。测试路径:输入任意出生信息 → 排盘 → 深度解析 Tab →
-点击"生成免费解读" → 付费章节锁 → 触发购买。沙盒环境可完整走通购买与解锁流程。
+Consumable. One purchase unlocks chapters 3–8 of the reading for one birth chart. It is a one-time purchase, does not expire, and is not a subscription. It is consumable because a user can buy it again for a different birth chart.
+Where to find it: create a chart, open the Chart tab, tap any locked chapter (chapter 3 or later). The purchase screen opens. "Restore purchases" is on the same screen.
 ```
 
-## 待办
+## 2. 合盘
 
-- [ ] 英文区 IAP 文案(随 i18n)
-- [ ] 价格层级确认:$17.99 / $11.99 对应的人民币定价由 Apple 按税率自动换算,提交时核对显示价
+- 商品 ID：`com.qicompass.compatibility.single`
+- 参考名称：`Compatibility Single`
+- 基准价：$11.99
+
+| 语言 | 显示名称 | 描述 |
+|---|---|---|
+| 简体 | `合盘解读 · 余下四章` | `解锁一对关系的后四章：五行共振、合作事业、财运合拍、流年同步。一次买断。` |
+| 繁體 | `合盤解讀 · 餘下四章` | `解鎖一對關係的後四章：五行共振、合作事業、財運合拍、流年同步。一次買斷。` |
+| English | `Compatibility: 4 More Chapters` | `Unlocks 4 more chapters for one pair.` |
+
+审核备注：
+
+```
+Consumable. One purchase unlocks the four remaining compatibility chapters for one pair of charts. It is a one-time purchase, does not expire, and is not a subscription. It is consumable because a user can buy it again for a different pair.
+Where to find it: create a chart, open the Match tab, tap "Add partner" and enter a second birth (the birth hour is required). Read the two free chapters, then unlock the rest. "Restore purchases" is on the same screen.
+```
+
+## 3. 问事次数包
+
+- 商品 ID：`com.qicompass.daily_ask.pack15`
+- 参考名称：`Daily Ask Pack 15`
+- 基准价：$4.99
+
+| 语言 | 显示名称 | 描述 |
+|---|---|---|
+| 简体 | `问事次数包 · 15 问` | `可提问 15 次，每发一条消息用一次。不过期，不限命盘。` |
+| 繁體 | `問事次數包 · 15 問` | `可提問 15 次，每發一則訊息用一次。不過期，不限命盤。` |
+| English | `Ask Pack: 15 Questions` | `15 questions, one per message. Never expire.` |
+
+审核备注：
+
+```
+Consumable. Adds 15 questions to the Ask feature on the Today tab. Each message sent uses one question. Questions never expire. New installs include 3 free questions in total.
+Where to find it: open the Today tab, open Ask, and use the 3 free questions. The "+15 questions" button then appears.
+```
+
+## 每个商品还要做的（后台操作）
+
+- [ ] 上传一张**审核截图**（只给审核员看，拍对应的付费墙即可；三个商品各一张）
+- [ ] 定价填基准价，其他地区由苹果自动换算；提交前看一眼台币、港币、新币显示价
+- [ ] 销售地区去掉中国大陆，与 App 本体一致
+- [ ] 首次提交时，在 App 版本页把三个商品**一起勾选送审**；漏勾的话商品不会跟着版本过审，上架后买不了
