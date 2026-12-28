@@ -125,6 +125,8 @@
 		9C0000000000000000000076 /* PairSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000076 /* PairSummary.swift */; };
 		9C0000000000000000000078 /* CompatibilityRosterPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000078 /* CompatibilityRosterPersistence.swift */; };
 		9C0000000000000000000079 /* InkKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000079 /* InkKit.swift */; };
+		9C0000000000000000000B1 /* SolarTermTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000B1 /* SolarTermTable.swift */; };
+		9C0000000000000000000B2 /* BirthPillarPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000B2 /* BirthPillarPreview.swift */; };
 		9C000000000000000000007A /* SplashTransitionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000007A /* SplashTransitionView.swift */; };
 		9C000000000000000000007B /* TabIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C100000000000000000007B /* TabIcons.swift */; };
 		9C0000000000000000000090 /* AddHourSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1000000000000000000090 /* AddHourSheet.swift */; };
@@ -161,6 +163,7 @@
 		8AE8C0B9D496FF55EC3A1388 /* Shared/AccountDeleteLocalDeactivationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92102EE2EC18780B685AA5CD /* Shared/AccountDeleteLocalDeactivationTests.swift */; };
 		9C4F1A2B3C5D7E9F0A1B2C3E /* Shared/AppLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4F1A2B3C5D7E9F0A1B2C3D /* Shared/AppLanguageTests.swift */; };
 		A00000000000000000000021 /* Shared/ZodiacRevealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11000000000000000000021 /* Shared/ZodiacRevealTests.swift */; };
+		A0000000000000000000061 /* Shared/BirthPillarPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1100000000000000000061 /* Shared/BirthPillarPreviewTests.swift */; };
 		A00000000000000000000008 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A21000000000000000000001 /* XCTest.framework */; };
 		A00000000000000000000009 /* AI/CachedInterpretationReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11000000000000000000008 /* AI/CachedInterpretationReaderTests.swift */; };
 		A0000000000000000000000A /* Compatibility/CompatibilityViewModelBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1100000000000000000000A /* Compatibility/CompatibilityViewModelBatchTests.swift */; };
@@ -371,6 +374,8 @@
 		9C1000000000000000000076 /* PairSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PairSummary.swift; path = QiCompass/Features/Compatibility/PairSummary.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000078 /* CompatibilityRosterPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompatibilityRosterPersistence.swift; path = QiCompass/Features/Compatibility/CompatibilityRosterPersistence.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000079 /* InkKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InkKit.swift; path = QiCompass/Shared/InkKit.swift; sourceTree = SOURCE_ROOT; };
+		9C1000000000000000000B1 /* SolarTermTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SolarTermTable.swift; path = QiCompass/Shared/SolarTermTable.swift; sourceTree = SOURCE_ROOT; };
+		9C1000000000000000000B2 /* BirthPillarPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthPillarPreview.swift; path = QiCompass/Features/DeepAnalysis/BirthPillarPreview.swift; sourceTree = SOURCE_ROOT; };
 		9C100000000000000000007A /* SplashTransitionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SplashTransitionView.swift; path = QiCompass/Shared/SplashTransitionView.swift; sourceTree = SOURCE_ROOT; };
 		9C100000000000000000007B /* TabIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TabIcons.swift; path = QiCompass/Shared/TabIcons.swift; sourceTree = SOURCE_ROOT; };
 		9C1000000000000000000090 /* AddHourSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AddHourSheet.swift; path = QiCompass/Features/DeepAnalysis/AddHourSheet.swift; sourceTree = SOURCE_ROOT; };
@@ -407,6 +412,7 @@
 		92102EE2EC18780B685AA5CD /* Shared/AccountDeleteLocalDeactivationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/AccountDeleteLocalDeactivationTests.swift; sourceTree = "<group>"; };
 		9C4F1A2B3C5D7E9F0A1B2C3D /* Shared/AppLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/AppLanguageTests.swift; sourceTree = "<group>"; };
 		A11000000000000000000021 /* Shared/ZodiacRevealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ZodiacRevealTests.swift; sourceTree = "<group>"; };
+		A1100000000000000000061 /* Shared/BirthPillarPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/BirthPillarPreviewTests.swift; sourceTree = "<group>"; };
 		A11000000000000000000008 /* AI/CachedInterpretationReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AI/CachedInterpretationReaderTests.swift; sourceTree = "<group>"; };
 		A1100000000000000000000A /* Compatibility/CompatibilityViewModelBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/CompatibilityViewModelBatchTests.swift; sourceTree = "<group>"; };
 		A11000000000000000000044 /* Compatibility/CompatibilitySelectPartnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/CompatibilitySelectPartnerTests.swift; sourceTree = "<group>"; };
@@ -556,6 +562,7 @@
 				AA560000000000000000040d /* ChartReplacementService.swift */,
 				58F34390B983BDE0003B56E8 /* DeepAnalysisViewModel.swift */,
 				643A486D97B60329C7050463 /* BirthFormView.swift */,
+				9C1000000000000000000B2 /* BirthPillarPreview.swift */,
 				7C2700000000000000000001 /* CitySearchEngine.swift */,
 				7C2700000000000000000002 /* CityPickerField.swift */,
 				7C2700000000000000000003 /* CitySearchSheet.swift */,
@@ -732,6 +739,7 @@
 				9C100000000000000000003D /* ErrorStateView.swift */,
 				9C100000000000000000003F /* PrimaryCTAButton.swift */,
 				9C1000000000000000000079 /* InkKit.swift */,
+				9C1000000000000000000B1 /* SolarTermTable.swift */,
 				9C100000000000000000007A /* SplashTransitionView.swift */,
 				9C100000000000000000007B /* TabIcons.swift */,
 				9C1000000000000000000060 /* ZodiacHelper.swift */,
@@ -850,6 +858,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				A1100000000000000000021 /* Shared/ChapterFeedbackTests.swift */,
 				A11000000000000000000013 /* Shared/AddHourFlowTests.swift */,
 				A11000000000000000000021 /* Shared/ZodiacRevealTests.swift */,
+				A1100000000000000000061 /* Shared/BirthPillarPreviewTests.swift */,
 			);
 			name = Tests;
 			path = ../Tests;
@@ -1120,6 +1129,8 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				CC000000000000000000000D /* ChainDoneToast.swift in Sources */,
 				9C000000000000000000003F /* PrimaryCTAButton.swift in Sources */,
 				9C0000000000000000000079 /* InkKit.swift in Sources */,
+				9C0000000000000000000B1 /* SolarTermTable.swift in Sources */,
+				9C0000000000000000000B2 /* BirthPillarPreview.swift in Sources */,
 				9C000000000000000000007A /* SplashTransitionView.swift in Sources */,
 				9C000000000000000000007B /* TabIcons.swift in Sources */,
 				9C0000000000000000000040 /* Entitlement.swift in Sources */,
@@ -1179,6 +1190,7 @@ A0000000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AA5600000000000000000412 /* Shared/ChartReplacementTests.swift in Sources */,
 				9C4F1A2B3C5D7E9F0A1B2C3E /* Shared/AppLanguageTests.swift in Sources */,
 				A00000000000000000000021 /* Shared/ZodiacRevealTests.swift in Sources */,
+				A0000000000000000000061 /* Shared/BirthPillarPreviewTests.swift in Sources */,
 				A00000000000000000000011 /* Paywall/PaywallHourUnknownGateTests.swift in Sources */,
 				A00000000000000000000016 /* Paywall/PaywallContractStepTests.swift in Sources */,
 				A00000000000000000000053 /* Paywall/AskPackRedeemTests.swift in Sources */,

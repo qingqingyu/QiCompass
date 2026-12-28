@@ -80,6 +80,17 @@ class SelectCheckTest(unittest.TestCase):
         self.assertIn("site-build", ids)
         self.assertIn("site-future", ids)
 
+    def test_ios_solar_terms_inputs_select_the_check(self):
+        # 2026-12-28:iOS 节气表(生成物 SolarTermTable.swift)与导出脚本任一改了都重算比对;
+        # 消费它的手写查表代码不触发(不是产物)
+        for changed in ("tools/export_ios_solar_terms.py",
+                        "ios/QiCompass/QiCompass/Shared/SolarTermTable.swift"):
+            ids = check_mod.select_check_ids([changed], check_mod.CHECKS)
+            self.assertIn("ios-solar-terms", ids, changed)
+        ids = check_mod.select_check_ids(["ios/QiCompass/QiCompass/Features/DeepAnalysis/BirthPillarPreview.swift"],
+                                         check_mod.CHECKS)
+        self.assertNotIn("ios-solar-terms", ids)
+
     def test_site_cities_inputs_select_site_cities_data(self):
         # TASK-45.2:官网城市子集(cities.json / site-countries.json)的导出脚本、两份产物、
         # 城市库与四张静态表任一改了都要重算比对(--check 挂进统一入口,纯标准库不需要 venv)

@@ -452,9 +452,9 @@ extension View {
 /// 确定按钮无 accessibilityLabel——label 已是同一 Text,SwiftUI 自动派生。
 struct WheelSheetHeader: View {
     let title: String
-    /// 可选副题(nil 不渲染)。现役两处:生辰表单日期弹层「日期决定什么」、时刻弹层「填钟表
-    /// 时间」(T14)。「未选择,拨动表盘完成选择」一类的提示不放这里:与 2026-12-19「确定 =
-    /// 确认所见」矛盾(用户拍板删除)。
+    /// 可选副题(nil 不渲染)。现役一处:生辰表单时刻弹层「填钟表时间」(T14)。生辰表单日期弹层
+    /// 2026-12-28 起副题位换成实时读数(`BirthPillarLiveView`,挂在头部下方)。「未选择,拨动表盘
+    /// 完成选择」一类的提示不放这里:与 2026-12-19「确定 = 确认所见」矛盾(用户拍板删除)。
     var subtitle: String? = nil
     let confirm: () -> Void
 
@@ -488,6 +488,56 @@ struct WheelSheetHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+// MARK: wheel sheet 版式
+
+/// 中高度 sheet 的版式容器(2026-12-28,日期 / 时刻弹层共用):头部区(标题 / 读数 / 模式 chip)
+/// 按内容高,表盘吃掉剩余高度并夹在 120…`maxWheelHeight` 之间,整体在 sheet 里垂直居中。
+/// 为什么不是固定表盘高:sheet 高度随机型变(SE 667pt 到 Pro Max 932pt),头部又随时长
+/// (日期弹层加了实时读数、英文更会折行),写死表盘高在矮机型上会把表盘下沿裁掉。
+/// `estimatedHeaderHeight` 只是首帧的估值(避免首帧表盘先高后矮跳一下),随后按实测值重排。
+struct FittedWheelSheet<Header: View, Wheel: View>: View {
+    var maxWheelHeight: CGFloat
+    var estimatedHeaderHeight: CGFloat
+    @ViewBuilder var header: () -> Header
+    @ViewBuilder var wheel: (CGFloat) -> Wheel
+
+    @State private var headerHeight: CGFloat?
+
+    var body: some View {
+        GeometryReader { geo in
+            let fixed = FittedWheelSheetMetrics.verticalPadding * 2 + (headerHeight ?? estimatedHeaderHeight) + BaziTheme.Spacing.md
+            let wheelHeight = min(maxWheelHeight, max(FittedWheelSheetMetrics.minWheelHeight, geo.size.height - fixed))
+            VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
+                header()
+                    .background {
+                        GeometryReader { probe in
+                            Color.clear.preference(key: WheelSheetHeaderHeightKey.self, value: probe.size.height)
+                        }
+                    }
+                wheel(wheelHeight)
+            }
+            .padding(.horizontal, BaziTheme.Spacing.xl)
+            .padding(.vertical, FittedWheelSheetMetrics.verticalPadding)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
+        }
+        .onPreferenceChange(WheelSheetHeaderHeightKey.self) { headerHeight = $0 }
+    }
+}
+
+/// `FittedWheelSheet` 的常量(泛型类型里不能放 static 存储属性,放文件级命名空间)。
+private enum FittedWheelSheetMetrics {
+    static let verticalPadding: CGFloat = BaziTheme.Spacing.lg
+    static let minWheelHeight: CGFloat = 120
+}
+
+/// 头部区实测高度。
+private struct WheelSheetHeaderHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

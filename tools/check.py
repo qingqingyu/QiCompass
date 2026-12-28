@@ -588,6 +588,17 @@ def run_songti() -> Result:
     return run_cmd([sys.executable, "tools/build_songti_fonts.py", "--verify"])
 
 
+def run_ios_solar_terms() -> Result:
+    # iOS 节气表(引导日期弹层「实时读出三柱」的查表数据,2026-12-28):SolarTermTable.swift 与
+    # lunar_python 重算结果逐字节一致(export_ios_solar_terms.py --check,自带 749 个抽样日与
+    # lunar_python 直排比对的自检)。不挂进来的话手改生成物 / 改了范围后统一入口照样全绿。
+    # 脚本经 backend_python.py 定位 venv,缺失时自身非零退出——这里先判,环境缺失报 NOT-RUN
+    notrun = backend_venv_or_notrun()
+    if notrun is not None:
+        return notrun
+    return run_cmd([sys.executable, "tools/export_ios_solar_terms.py", "--check"])
+
+
 def run_zodiac_chip_icons() -> Result:
     # 生肖 chip 小图标 = 512px 原图加粗后缩小的导出产物:重算比对,拦手改小图与换了原图忘记重跑
     # (2026-12-25)。纯标准库脚本,不需要 backend venv
@@ -881,6 +892,8 @@ CHECKS: tuple[Check, ...] = (
         "tools/build_songti_fonts.py", "ios/**/QiSongti*.otf",
         "ios/**/Localizable.xcstrings", "backend/app/engine/term_translations.py",
     ), source="Design System(字体)"),
+    Check("ios-solar-terms", ("tools/export_ios_solar_terms.py", "ios/**/SolarTermTable.swift"),
+          source="iOS 节气表(引导日期弹层实时读数)"),
     Check("songti-manual", ("ios/**/*.swift",), source="Design System(字体·Swift 字面量)"),
     Check("zodiac-chip-icons", ("tools/build_zodiac_chip_icons.py", "ios/**/Assets.xcassets/Zodiac*"),
           source="Design System(生肖 chip 小图标与原图重算一致)"),
@@ -946,6 +959,7 @@ def execute(cid: str, ctx: Ctx) -> Result:
         "site-og-fonts": lambda: run_site_og_fonts(),
         "site-node-tests": lambda: run_site_node_tests(),
         "songti": lambda: run_songti(),
+        "ios-solar-terms": lambda: run_ios_solar_terms(),
         "zodiac-chip-icons": lambda: run_zodiac_chip_icons(),
         "pbxproj": lambda: run_pbxproj(ctx.base, ctx.changed),
         "commit-format": lambda: run_commit_format(ctx.base),

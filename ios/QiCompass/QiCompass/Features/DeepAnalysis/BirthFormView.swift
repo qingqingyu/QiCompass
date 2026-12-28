@@ -7,8 +7,9 @@ import SwiftUI
 /// 截断;改版前按钮随内容滚动,首屏只露出上半截。
 ///
 /// - 每栏一行(`InkFieldRow`):标签在上、值在下、底部 hairline,整行可点
-/// - 日期 / 时刻未选都显占位、`validateForm` 拦截。时刻未选时弹层显留白空态,轻触才出表盘
-///   ——正午种子只是位置,不是值
+/// - 日期 / 时刻未选都显占位、`validateForm` 拦截。弹层开即见表盘(2026-12-28 起时刻弹层
+///   与日期弹层一致,不再先留白);未选时表盘的位置只是位置,不是值——不拨动点「确定」
+///   = 确认所见,下滑关闭仍未选。日期弹层表盘上方实时读出三柱与生肖(`BirthPillarPreview`)
 /// - **轮盘「确定」= 确认表盘当前显示的值**(2026-12-19):此前只有拨动才写回,表盘恰好停在
 ///   用户要的值上时点确定等于没选。不开轮盘 / 下滑关闭(没点确定)仍是未选
 /// - 时刻弹层三种填法:精确时间 / 只知道时辰(取中点小时)/ 不知道(时辰未知降级路径,半夜
@@ -54,10 +55,6 @@ struct BirthFormView: View {
     @State private var showDatePicker = false
     @State private var showTimePicker = false
     @State private var timeMode: TimeMode = .exact
-    /// 时刻 wheel 是否已揭示(2026-09-23 二段「空值」):未选时 sheet 不渲染表盘,
-    /// 显 dashed 留白空态,轻触才换出 wheel——系统表盘无法空白,空态是「无默认值」
-    /// 的诚实表达。开 sheet 时重置为 `vm.birthTimePicked`(已选直达表盘)。
-    @State private var timeWheelRevealed = false
 
     /// 表单是否在飞(排盘中 / 宿主自定义的在飞标记)。
     private var busy: Bool { isLoading ?? vm.isCalculating }
@@ -217,10 +214,12 @@ struct BirthFormView: View {
     private var timeRow: some View {
         Button {
             HapticEngine.light()
-            // 打开 sheet 落在当前态对应的模式(未知态重开 → unknown 模式 + 提示行);
-            // 空态重置:未选过时刻 → 重新从留白空态开始(不携带上次的表盘位置)
+            // 打开 sheet 落在当前态对应的模式(未知态重开 → unknown 模式 + 提示行)
             timeMode = vm.hourKnown ? .exact : .unknown
-            timeWheelRevealed = vm.birthTimePicked
+            // 2026-12-28 起表盘直接出现(去掉 09-23 的留白空态):未选时先把表盘放到
+            // 出生城市钟面正午——只是位置不是值,不拨动点「确定」= 确认所见(2026-12-19),
+            // 下滑关闭仍未选,「不被默认值」的保护不变
+            seedNoonIfUnpicked()
             showTimePicker = true
         } label: {
             InkFieldRow(label: L10n.BirthForm.birthTimeLabel) {
@@ -295,12 +294,13 @@ struct BirthFormView: View {
     /// **确定 = 确认表盘当前显示的日期**(2026-12-19,`confirmDateWheelSelection`):
     /// 拨过 → 幂等;没拨 → 表盘初始位置即被选中(此前确定只收起、未拨动保持 nil,
     /// 表盘恰好是用户要的日期时「确定点不下去」)。下滑(没点确定)仍是未选。
-    /// 副题说明日期决定什么(原在表单行下,2026-12-26 移来:表单只留真太阳时那一段说明)。
+    /// 头部下方是实时读数(2026-12-28,学 Lapse「滚轮一动上方出结果」):滚到哪一天,年 / 月 / 日
+    /// 三柱和生肖跟着换——原副题「日期决定年柱、月柱、日柱和生肖」从一句说明变成看得见的结果。
+    /// 读数按表盘当前显示的日期查节气表(`BirthPillarPreview`,只预览,排盘仍走后端)。
     private var datePickerSheet: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
+        FittedWheelSheet(maxWheelHeight: 240, estimatedHeaderHeight: 116) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleDate,
-                subtitle: L10n.BirthForm.dateEducationHint,
                 confirm: {
                     // 确认表盘当前读数(未拨动 = 初始位置);须在收起前——收起后
                     // 表盘不再可见,「你看到的就是你选的」只在这一刻成立
@@ -308,6 +308,8 @@ struct BirthFormView: View {
                     showDatePicker = false
                 }
             )
+            dateLiveReadout
+        } wheel: { height in
             DatePicker(
                 "",
                 selection: datePickerBinding,
@@ -316,42 +318,63 @@ struct BirthFormView: View {
             )
             .datePickerStyle(.wheel)
             .labelsHidden()
-            // 滚轮加高(2026-09-23):iOS 26 medium detent 内默认表盘被压到
-            // ~170pt(实测),拨动带过窄难精准落位;显式高度防压缩,18.3 上
-            // 与默认(~216)基本持平。
-            .frame(height: 240)
+            // 表盘高度由 FittedWheelSheet 按剩余空间给(240 封顶):medium sheet 里
+            // 加了读数块后,固定 240 在矮机型(SE)会裁掉表盘下沿;显式高度仍防压缩
+            // (iOS 26 medium detent 内默认表盘被压到 ~170pt,实测)
+            .frame(height: height)
             // WYSIWYG:表盘按出生城市时区显示(S03;换算责任在后端 zoneinfo)
             .environment(\.calendar, vm.placeCalendar)
         }
-        .padding(.horizontal, BaziTheme.Spacing.xl)
-        .padding(.vertical, BaziTheme.Spacing.lg)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .presentationBackground(BaziTheme.paper)
     }
 
+    /// 表盘当前显示的日期(未拨动 = 初始位置的日期)→ 实时读数;时辰未知时不带时刻。
+    @ViewBuilder
+    private var dateLiveReadout: some View {
+        let shown = vm.placeCalendar.dateComponents([.year, .month, .day], from: vm.birthDate ?? Self.unselectedDateSeed)
+        if let year = shown.year, let month = shown.month, let day = shown.day,
+           let preview = BirthPillarPreview.resolve(
+               year: year, month: month, day: day,
+               time: knownBirthTime(in: vm.placeCalendar)) {
+            BirthPillarLiveView(preview: preview, year: year, month: month, day: day)
+                .padding(.top, BaziTheme.Spacing.md)
+        }
+    }
+
+    /// 已选时刻(出生地钟面时分);时辰未知或未选 → nil。
+    private func knownBirthTime(in calendar: Calendar) -> (hour: Int, minute: Int)? {
+        guard vm.hourKnown, vm.birthTimePicked else { return nil }
+        let components = calendar.dateComponents([.hour, .minute], from: vm.birthTime)
+        guard let hour = components.hour, let minute = components.minute else {
+            AppLogger.app.error("op=birthForm.knownBirthTime 缺时分 birthTime=\(vm.birthTime, privacy: .private)")
+            return nil
+        }
+        return (hour, minute)
+    }
+
     /// 时刻 sheet(2026-09-23 三入口合并):三枚模式 chip + 对应内容。
-    /// - 精确时间:未选时**留白空态**(系统表盘无法空白,「空值」= 不渲染表盘,
-    ///   轻触揭示 + 正午种子锚,见 timeEmptyState);揭示后 hourAndMinute wheel
-    ///   live 写回 + 置 birthTimePicked;**确定 = 确认表盘当前显示的时刻**
-    ///   (2026-12-19,`confirmTimeWheelSelection`:不拨也能选上正午种子;留白
-    ///   空态下点确定仍不算选——空态明示「未选择」)
+    /// - 精确时间:**表盘直接出现**(2026-12-28 起去掉 09-23 的留白空态,学 Lapse——和日期弹层
+    ///   一致,少一击);未选时开 sheet 先播种出生城市钟面正午(位置非值),表盘上方一行
+    ///   「时刻 · 时辰」实时更新。拨动 live 写回 + 置 birthTimePicked;**确定 = 确认表盘
+    ///   当前显示的时刻**(2026-12-19,`confirmTimeWheelSelection`:不拨也能选上正午);
+    ///   下滑关闭仍未选,「不被默认值」的保护只剩这一条
     /// - 只知道时辰:12 圆格(setShichenHour 中点小时)
     /// - 不知道:点选即走 D1 降级路径(setHourKnown(false))并收起 sheet,
     ///   半夜三态问(D3)在表单展开;重开 sheet 停留 unknown 模式显提示行
     /// 无「不晚于当下」范围——单时刻无从与当下比较,未来校验落在日期+时刻合成值上(VM.validateForm)。
     private var timePickerSheet: some View {
-        VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
+        FittedWheelSheet(maxWheelHeight: 216, estimatedHeaderHeight: 190) {
             WheelSheetHeader(
                 title: L10n.BirthForm.datePickerTitleTime,
                 // T14(2026-11-23):exact 模式头部带「填钟表时间」提示,选时场景
                 // 再钉一次;shichen/unknown 不显示(没有钟表时刻)
-                subtitle: timeMode == .exact ? L10n.BirthForm.timeClockHint : nil,
+                subtitle: isExactMode ? L10n.BirthForm.timeClockHint : nil,
                 confirm: {
-                    // 只有 exact 模式且表盘在屏才算「看到了表盘」(与下方渲染判据
-                    // 同源);留白空态、时辰格模式、未知模式点确定只是收起
-                    vm.confirmTimeWheelSelection(
-                        wheelShown: timeMode == .exact && isTimeWheelOnScreen)
+                    // 只有精确模式(表盘在屏)才算「看到了表盘」(与下方渲染判据同源);
+                    // 时辰格 / 未知模式点确定只是收起
+                    vm.confirmTimeWheelSelection(wheelShown: isExactMode)
                     showTimePicker = false
                 }
             )
@@ -370,25 +393,22 @@ struct BirthFormView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, BaziTheme.Spacing.xs)
             }
+            if isExactMode {
+                timeLiveReadout
+            }
+        } wheel: { height in
             switch timeMode {
             case .exact:
-                if isTimeWheelOnScreen {
-                    DatePicker(
-                        "",
-                        selection: timePickerBinding,
-                        displayedComponents: [.hourAndMinute]
-                    )
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    // WYSIWYG:表盘按出生城市时区显示(S03;换算责任在后端 zoneinfo)
-                    .environment(\.calendar, vm.placeCalendar)
-                    // 揭示/收起纯淡入(镜像 lateNightSection 惯例,配 timeEmptyState
-                    // 的 withAnimation;无 transition 时该动画包装无效)
-                    .transition(.opacity)
-                } else {
-                    timeEmptyState
-                        .transition(.opacity)
-                }
+                DatePicker(
+                    "",
+                    selection: timePickerBinding,
+                    displayedComponents: [.hourAndMinute]
+                )
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .frame(height: height)
+                // WYSIWYG:表盘按出生城市时区显示(S03;换算责任在后端 zoneinfo)
+                .environment(\.calendar, vm.placeCalendar)
             case .shichen:
                 shichenGrid
             case .unknown:
@@ -400,51 +420,28 @@ struct BirthFormView: View {
                     .padding(.top, BaziTheme.Spacing.sm)
             }
         }
-        .padding(.horizontal, BaziTheme.Spacing.xl)
-        .padding(.vertical, BaziTheme.Spacing.lg)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .presentationBackground(BaziTheme.paper)
     }
 
-    /// 精确时间模式下时刻表盘是否在屏(揭示过,或之前已选——开 sheet 即直达表盘)。
-    /// 渲染与头部「确定」共用同一判据(2026-12-19):确定 = 确认所见,所见以在屏为准。
-    private var isTimeWheelOnScreen: Bool {
-        vm.birthTimePicked || timeWheelRevealed
+    /// 精确时间模式且时刻已知 = 表盘在屏(渲染与头部「确定」同一判据,2026-12-19:确定 = 确认所见)。
+    private var isExactMode: Bool {
+        vm.hourKnown && timeMode == .exact
     }
 
-    /// 时刻留白空态(2026-09-23 二段「空值」):dashed hairline 框 = 未选临时态语义
-    /// (DESIGN.md:dashed 专用于锁框/临时态,与 PillarsTable 未知柱同语言)。
-    /// 轻触揭示表盘并播种正午 12:00(出生城市钟面)——空态下点确定仍是未选
-    /// (validateForm 拦截);揭示后表盘所见即所选:拨动写回,或点确定确认
-    /// 所播种的正午(2026-12-19,confirmTimeWheelSelection)。
-    private var timeEmptyState: some View {
-        Button {
-            HapticEngine.light()
-            if !vm.birthTimePicked {
-                vm.birthTime = vm.placeCalendar.date(
-                    bySettingHour: 12, minute: 0, second: 0, of: Date()
-                ) ?? vm.birthTime
-            }
-            withAnimation(.easeOut(duration: 0.2)) { timeWheelRevealed = true }
-        } label: {
-            VStack(spacing: BaziTheme.Spacing.sm) {
-                Text(L10n.BirthForm.birthTimePlaceholder)
-                    .font(BaziFont.body(size: 15))
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
-                Text(L10n.BirthForm.timeWheelStartHint)
-                    .font(BaziFont.caption(size: 11))
-                    .foregroundStyle(BaziTheme.inkMuted)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 200)
-            .contentShape(Rectangle())
-            .overlay(
-                RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
-                    .stroke(BaziTheme.hairlineDashed, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            )
+    /// 表盘上方的「时刻 · 时辰」一行:表盘所示时刻 + 它落在哪个时辰(未拨动时 = 正午种子)。
+    private var timeLiveReadout: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(vm.birthTimeText())
+                .font(BaziFont.body(size: 16))
+                .foregroundStyle(BaziTheme.ink)
+            Text(currentShichenTag)
+                .font(BaziFont.body(size: 13))
+                .foregroundStyle(BaziTheme.inkMuted)
         }
-        .buttonStyle(.plain)
+        .contentTransition(.opacity)
+        .animation(.easeOut(duration: 0.2), value: vm.birthTime)
         .accessibilityElement(children: .combine)
     }
 
@@ -503,14 +500,26 @@ struct BirthFormView: View {
                     vm.setHourKnown(true)
                 }
             }
+            // 表盘在任何路径出现都先落到正午(从「不知道」/「只知道时辰」切回来也一样),
+            // 不让 1990 锚点在非 +08 时区露出一个不是正午的初始位置
+            if mode == .exact {
+                seedNoonIfUnpicked()
+            }
             timeMode = mode
         }
     }
 
-    /// 时刻 wheel 桥:拨动即写回并置 `birthTimePicked`(2026-09-23 时刻去默认值,
-    /// 表盘揭示时的正午种子只是位置,系统 wheel 无法空白表盘,未选态由
-    /// timeEmptyState 承担「空值」;不拨动时的选中入口是头部「确定」,
-    /// 2026-12-19)。
+    /// 未选时刻时把表盘放到出生城市钟面正午——只是位置不是值(2026-09-23 二段;2026-12-28 起开 sheet /
+    /// 切到精确模式都播种,表盘直接出现)。
+    private func seedNoonIfUnpicked() {
+        guard vm.hourKnown, !vm.birthTimePicked else { return }
+        vm.birthTime = vm.placeCalendar.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? vm.birthTime
+    }
+
+    /// 时刻 wheel 桥:拨动即写回并置 `birthTimePicked`(2026-09-23 时刻去默认值)。
+    /// 开 sheet 时播种的正午只是位置,系统 wheel 无法空白表盘——「未选」由 `birthTimePicked`
+    /// 仍为 false 承担(时刻行显占位、validateForm 拦);不拨动时的选中入口是头部「确定」
+    /// (2026-12-19,`confirmTimeWheelSelection`),下滑关闭不算选。
     private var timePickerBinding: Binding<Date> {
         Binding(
             get: { vm.birthTime },
