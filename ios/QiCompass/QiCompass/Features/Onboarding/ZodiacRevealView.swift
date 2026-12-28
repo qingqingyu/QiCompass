@@ -2,23 +2,29 @@ import SwiftUI
 
 /// 生肖反馈屏(onboarding 第 3 屏,终态;提交成功后呈现)。
 ///
-/// 设计事实源:`生肖设计决策.md` Q4-Q21 + `docs/生肖屏节点句设计决策.md`。
+/// 设计事实源:`生肖设计决策.md` Q4-Q21 + `docs/生肖屏节点句设计决策.md`(2026-12-28 分三屏一节)。
 ///
-/// 版式(2026-12-26 改版):
+/// 版式(2026-12-26 改版;2026-12-28 起分三屏,学 Stardust「一屏一身份」):
 /// - 生肖图在右上,年柱竖排在左(与欢迎页的题字呼应);图的大小随屏高伸缩,常见机型一屏放得下
-/// - 标题 → 年份说明 → 过去那一年 → 人格 → 好朋友 / 需磨合两行 → 主按钮钉底
-/// - 过去那一年排在人格前面:它只对本人成立,用户能马上对照自己的经历;没有合格节点时人格顶上
-/// - 好朋友 / 需磨合是两行陈述,不用胶囊(胶囊像可点的按钮)
+/// - **三屏,每屏一个事实,按钮逐屏预告下一屏**(2026-12-28):
+///   ① 生肖(标题 → 年份说明 → 人格)→「过去那一年 ›」
+///   ② 过去那一年(大字年份 + 大白话 + 依据)→「谁与你相合 ›」
+///   ③ 好朋友 / 需磨合两行 →「看我的命盘」
+///   没有合格节点(老响应 / 无过去节点)时跳过第 ② 屏。第 ②③ 屏生肖图缩到 150 留在顶上,
+///   三屏是同一张纸往下讲,不是三个页面
+/// - 过去那一年只对本人成立,用户能马上对照自己的经历;好朋友 / 需磨合是两行陈述,不用胶囊
+///   (胶囊像可点的按钮)
 ///
 /// 其余规则:
-/// - **动效**(Q15 B):盖章——图 scale 0.8 → 1.05 → 1.0 + 朱砂细环扩散,落定瞬间触感「砰」,
-///   随后文字、按钮错峰淡入
+/// - **动效**(Q15 B):第 ① 屏盖章——图 scale 0.8 → 1.05 → 1.0 + 朱砂细环扩散,落定瞬间触感「砰」,
+///   随后标题(0.6s)→ 人格(1.1s)→ 按钮(1.6s)**分拍淡入**(2026-12-28,学 Stardust:一屏里
+///   逐块出字,让用户按顺序读);第 ②③ 屏正文 0.25s 淡入,按钮 0.9s
 /// - **暗色**(Q18 A):生肖图走 Asset Catalog appearance set,系统自动选深浅两版
 ///   (必须是 PNG:webp 会被 actool 静默丢弃,屏上只剩空白;见 ZodiacRevealTests)
 /// - **失败路径**(Q19 A):此 view 不处理错误,数据由调用方保证完整
 /// - **立春降级态**(S08,D10):`year_branch_zodiac == null`(立春交界日 + 时辰未知)→
 ///   `ZodiacRevealMode.yearAmbiguous`:生肖 / 人格 / 好朋友 / 需磨合全部不展示(**不猜**,两侧
-///   候选生肖都不给),一句如实告知 + 补时辰提示 + 「继续」。没有盖章仪式,静穆淡入
+///   候选生肖都不给),一句如实告知 + 补时辰提示 + 「继续」。不分屏,没有盖章仪式,静穆淡入
 ///
 /// **数据来源**:调用方(OnboardingView)从后端 `BaziResponse` 推导。生肖由 `lunar_python` 按
 /// 立春算,不按公历年或农历新年。
@@ -47,9 +53,9 @@ struct ZodiacRevealView: View {
     let friendZodiacs: [String]
     /// 需磨合英文生肖名(六冲 1 个,后端算)。
     let clashZodiac: String
-    /// nil = 没有合格节点 / 老响应 / kind 未知 → 整段不渲染,不放宽规则去凑。
+    /// nil = 没有合格节点 / 老响应 / kind 未知 → 「过去那一年」整屏不渲染,不放宽规则去凑。
     var pastYear: PastYear? = nil
-    /// CTA 点击回调(进深度解析 tab,2026-08-31 改)。
+    /// CTA 点击回调(最后一屏「看我的命盘」→ 进深度解析 tab,2026-08-31 改)。
     let onComplete: () -> Void
     /// S10 接线:立春降级态补时辰提示点击 → 打开补时辰 sheet(OnboardingView 注入;
     /// nil = 无宿主(测试渲染)→ 纯文本)。
@@ -59,6 +65,8 @@ struct ZodiacRevealView: View {
 
     /// T6:排盘口径说明页(年份说明的点击入口)。
     @State private var showBasisSheet = false
+    /// 当前屏(下标进 `ZodiacRevealFlow.stages(hasPastYear:)`)。
+    @State private var stageIndex = 0
 
     // MARK: - 动画 state(初始态 = 入场前)
 
@@ -66,14 +74,17 @@ struct ZodiacRevealView: View {
     @State private var stampScale: CGFloat = 0.8
     @State private var haloOpacity: Double = 0
     @State private var haloScale: CGFloat = 0.85
-    @State private var textOpacity: Double = 0
-    @State private var ctaOpacity: Double = 0
+    /// 年柱竖排的淡入(第 ① 屏 0.6s 节拍)。放父视图而不挂 RevealFadeIn:年柱留在画面区,
+    /// 翻屏时 ViewThatFits 可能换候选重建子树,挂在子树上会重淡一次。
+    @State private var yearPillarOpacity: Double = 0
 
     // MARK: - 视觉尺寸
 
-    /// 生肖图边长:屏高够就撑到 250,不够先缩图;再放不下(小屏 / 大字号)整页滚动,图固定 200。
+    /// 第 ① 屏生肖图边长:屏高够就撑到 250,不够先缩图;再放不下(小屏 / 大字号)整页滚动,图固定 200。
     private static let artRange: ClosedRange<CGFloat> = 130...250
     private static let artRangeScrolling: ClosedRange<CGFloat> = 200...200
+    /// 第 ②③ 屏生肖图缩到这个边长留在顶上(留出正文的空间,又不断了「同一张纸」)。
+    private static let compactArtRange: ClosedRange<CGFloat> = 150...150
     /// 「2016」与「好朋友」所在的左列。英文三个生肖名最长的一组(Rooster / Rat / Monkey)
     /// 在 393pt 宽的机型上正好排得下。
     private static let labelColumn: CGFloat = 102
@@ -88,13 +99,35 @@ struct ZodiacRevealView: View {
         ZodiacRevealMode.resolve(zodiac: zodiac) == .yearAmbiguous
     }
 
+    private var stages: [ZodiacRevealStage] {
+        ZodiacRevealFlow.stages(hasPastYear: pastYear != nil)
+    }
+
+    private var stage: ZodiacRevealStage {
+        let stages = stages
+        return stages[min(stageIndex, stages.count - 1)]
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            ViewThatFits(in: .vertical) {
-                content(artRange: Self.artRange)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                ScrollView {
-                    content(artRange: Self.artRangeScrolling)
+            if isAmbiguous {
+                ViewThatFits(in: .vertical) {
+                    degradedContent(artRange: Self.artRange)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    ScrollView {
+                        degradedContent(artRange: Self.artRangeScrolling)
+                    }
+                }
+            } else {
+                let range = stage == .identity ? Self.artRange : Self.compactArtRange
+                // 滚动兜底(小屏 / 大字号)第 ① 屏图固定 200,不跟着 ScrollView 的无限高缩到 ideal 130
+                let scrollingRange = stage == .identity ? Self.artRangeScrolling : Self.compactArtRange
+                ViewThatFits(in: .vertical) {
+                    fullContent(stage: stage, artRange: range)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    ScrollView {
+                        fullContent(stage: stage, artRange: scrollingRange)
+                    }
                 }
             }
             ctaButton
@@ -108,36 +141,37 @@ struct ZodiacRevealView: View {
                 await playDegradedAnimation()
             } else {
                 await playStampAnimation()
+                await revealYearPillar()
             }
         }
     }
 
-    @ViewBuilder
-    private func content(artRange: ClosedRange<CGFloat>) -> some View {
-        if isAmbiguous {
-            degradedContent(artRange: artRange)
-        } else {
-            fullContent(artRange: artRange)
-        }
-    }
+    // MARK: - 正常态(三屏)
 
-    // MARK: - 正常态
-
-    private func fullContent(artRange: ClosedRange<CGFloat>) -> some View {
+    private func fullContent(stage: ZodiacRevealStage, artRange: ClosedRange<CGFloat>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             hero(artRange: artRange) {
                 stampArt
             } caption: {
                 yearPillarColumn
             }
+            // 按屏重建:每屏的正文各自从 0 淡入(RevealFadeIn 自己计时),旧屏随 transition 退场
+            stageBody(stage)
+                .padding(.horizontal, BaziTheme.Spacing.page)
+                .id(stage)
+                .transition(.opacity)
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 0) {
+    /// 某一屏标题区以下、按钮以上的正文。
+    @ViewBuilder
+    private func stageBody(_ stage: ZodiacRevealStage) -> some View {
+        let beats = ZodiacRevealFlow.beats(for: stage)
+        VStack(alignment: .leading, spacing: 0) {
+            switch stage {
+            case .identity:
                 heading
                     .padding(.bottom, BaziTheme.Spacing.md)
-                if let pastYear {
-                    hairline
-                    pastYearRow(pastYear)
-                }
                 hairline
                 // full 态由 `ZodiacRevealMode.resolve` 保证 zodiac 已知,不会触发 fatalError
                 Text(ZodiacHelper.personalityText(forZodiac: zodiac))
@@ -146,14 +180,38 @@ struct ZodiacRevealView: View {
                     .foregroundStyle(BaziTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 15)
+                    .modifier(RevealFadeIn(delay: beats.secondary ?? beats.body))
+                hairline
+            case .pastYear:
+                stageTitle(L10n.Onboarding.revealStagePastYearTitle)
+                if let pastYear {
+                    hairline
+                    pastYearRow(pastYear)
+                    hairline
+                }
+            case .relations:
+                stageTitle(L10n.Onboarding.revealStageRelationsTitle)
                 hairline
                 zodiacRow(L10n.Onboarding.revealFriendsTitle, friendZodiacs)
                 hairline
                 zodiacRow(L10n.Onboarding.revealClashTitle, [clashZodiac])
                 hairline
             }
-            .padding(.horizontal, BaziTheme.Spacing.page)
-            .opacity(textOpacity)
+        }
+        .modifier(RevealFadeIn(delay: beats.body))
+    }
+
+    /// 第 ②③ 屏的页标题(每页一个大标题:DESIGN.md 引导流程字阶「页标题 32」)。
+    private func stageTitle(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text)
+                .font(BaziFont.display(size: isChinese ? 32 : 30, weight: .semibold))
+                .tracking(isChinese ? 0 : -0.5)
+                .foregroundStyle(BaziTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, isChinese ? BaziTheme.Spacing.sm : 14)
+                .padding(.bottom, BaziTheme.Spacing.md)
         }
     }
 
@@ -172,7 +230,7 @@ struct ZodiacRevealView: View {
             }
         }
         .foregroundStyle(BaziTheme.inkMuted)
-        .opacity(textOpacity)
+        .opacity(yearPillarOpacity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(label) \(isChinese ? yearPillar : pinyin ?? yearPillar)"))
     }
@@ -278,7 +336,7 @@ struct ZodiacRevealView: View {
     // MARK: - 立春降级态(S08,D10 年柱歧义;一句告知 + 一个动作)
 
     /// 与正常态同一版式:印章之位空着(虚线圆,与四柱表的未知柱同一写法——是留白,不是报错),
-    /// 下面一句如实告知 + 补时辰提示。
+    /// 下面一句如实告知 + 补时辰提示。不分屏。
     private func degradedContent(artRange: ClosedRange<CGFloat>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             hero(artRange: artRange) {
@@ -313,7 +371,7 @@ struct ZodiacRevealView: View {
             }
             .padding(.top, BaziTheme.Spacing.md)
             .padding(.horizontal, BaziTheme.Spacing.page)
-            .opacity(textOpacity)
+            .modifier(RevealFadeIn(delay: 0.35))
         }
     }
 
@@ -366,54 +424,92 @@ struct ZodiacRevealView: View {
         }
     }
 
-    // MARK: - CTA(钉底部不进滚动;正常态「看我的命盘」/ 降级态「继续」)
+    // MARK: - CTA(钉底部不进滚动;每屏的按钮随屏重建,标题换 + 各自淡入)
 
     private var ctaButton: some View {
-        let label = isAmbiguous ? L10n.Onboarding.revealCTADegraded : L10n.Onboarding.revealCTA
-        return PrimaryCTAButton(
-            title: label,
-            loadingTitle: label,
-            isLoading: false,
-            isLarge: true,
-            action: onComplete
-        )
-        .opacity(ctaOpacity)
+        Group {
+            if isAmbiguous {
+                PrimaryCTAButton(
+                    title: L10n.Onboarding.revealCTADegraded,
+                    loadingTitle: L10n.Onboarding.revealCTADegraded,
+                    isLoading: false,
+                    isLarge: true,
+                    action: onComplete
+                )
+                .modifier(RevealFadeIn(delay: 0.7))
+                .accessibilityLabel(L10n.Onboarding.revealCTADegraded)
+            } else {
+                let flow = ZodiacRevealFlow.cta(stage: stage, stages: stages)
+                PrimaryCTAButton(
+                    title: flow.title,
+                    loadingTitle: flow.title,
+                    isLoading: false,
+                    isLarge: true,
+                    action: advance
+                )
+                .modifier(RevealFadeIn(delay: ZodiacRevealFlow.beats(for: stage).cta))
+                // 箭头是文案的一部分,读屏只读标题
+                .accessibilityLabel(flow.accessibilityLabel)
+            }
+        }
         .padding(.horizontal, BaziTheme.Spacing.page)
         .padding(.top, 14)
         .padding(.bottom, BaziTheme.Spacing.md)
+        // 按屏重建:换标题时旧按钮随 transition 淡出、新按钮按本屏节拍淡入
+        .id(isAmbiguous ? ZodiacRevealStage.identity : stage)
+        .transition(.opacity)
+    }
+
+    /// 按钮动作:非最后一屏 → 翻下一屏;最后一屏 → onComplete(Q7 闸门在调用方)。
+    /// 触感不在这里发:`PrimaryCTAButton` 每次点击已有一记 medium,再叠一记 light 会双震。
+    private func advance() {
+        guard stageIndex + 1 < stages.count else {
+            onComplete()
+            return
+        }
+        AppLogger.app.info("op=zodiacReveal.advance next=\(stages[stageIndex + 1].rawValue, privacy: .public)")
+        if reduceMotion {
+            stageIndex += 1
+        } else {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                stageIndex += 1
+            }
+        }
+    }
+
+    /// 年柱随第 ① 屏标题同一节拍(0.6s)淡入;Reduce Motion 直出。
+    private func revealYearPillar() async {
+        guard !reduceMotion else {
+            yearPillarOpacity = 1
+            return
+        }
+        if await !sleepOrCancel(.milliseconds(600)) { return }
+        withAnimation(.easeOut(duration: 0.3)) {
+            yearPillarOpacity = 1
+        }
     }
 
     // MARK: - 降级态动效(S08)
 
-    /// 静穆 ink-in,三拍错峰(圆位 → 告知句 → CTA)。**无**盖章 spring、**无**朱砂环、**无**触感:
-    /// 哇时刻未发生,不表演。取消语义与 `playStampAnimation` 一致。Reduce Motion:全部直出。
+    /// 静穆 ink-in,两拍错峰(圆位 → 告知句;按钮由 RevealFadeIn 计时)。**无**盖章 spring、**无**朱砂环、
+    /// **无**触感:哇时刻未发生,不表演。取消语义与 `playStampAnimation` 一致。
+    /// Reduce Motion:圆位直出。
     private func playDegradedAnimation() async {
         guard !reduceMotion else {
             stampOpacity = 1
-            textOpacity = 1
-            ctaOpacity = 1
             return
         }
         withAnimation(.easeOut(duration: 0.4)) {
             stampOpacity = 1
         }
-        if await !sleepOrCancel(.milliseconds(350)) { return }
-        withAnimation(.easeOut(duration: 0.3)) {
-            textOpacity = 1
-        }
-        if await !sleepOrCancel(.milliseconds(350)) { return }
-        withAnimation(.easeOut(duration: 0.3)) {
-            ctaOpacity = 1
-        }
     }
 
     // MARK: - 盖章动效(Q15 B)
 
-    /// 时序(总 ~1.15s):
+    /// 时序(总 ~0.8s,之后文字、按钮各自按节拍淡入):
     /// 1. t=0-0.25s — 图 spring 入场到 scale 1.05(dampingFraction=0.55 自然 overshoot),朱砂环显现
     /// 2. t=0.28s   — 触感「砰」+ 图落定到 1.0;朱砂环扩散到 1.12 并消散
-    /// 3. t=0.58s   — 年柱与文字淡入
-    /// 4. t=0.88s   — CTA 淡入
+    /// 3. 文字 / 按钮的节拍见 `ZodiacRevealFlow.beats`(.identity 屏:标题 0.6s → 人格 1.1s → 按钮 1.6s)
     ///
     /// **取消语义**:`.task` 在 view disappear 时被取消,`Task.sleep` 抛 `CancellationError`。
     /// 用 `sleepOrCancel` 显式捕获:返回 false 表示被取消,直接 return 后续 phase 不执行。
@@ -425,8 +521,6 @@ struct ZodiacRevealView: View {
             stampOpacity = 1
             stampScale = 1
             haloScale = 1
-            textOpacity = 1
-            ctaOpacity = 1
             withAnimation(.easeInOut(duration: 0.15)) {
                 haloOpacity = 0.6
             }
@@ -455,18 +549,6 @@ struct ZodiacRevealView: View {
             haloScale = 1.12
             haloOpacity = 0
         }
-
-        if await !sleepOrCancel(.milliseconds(300)) { return }
-
-        withAnimation(.easeOut(duration: 0.3)) {
-            textOpacity = 1.0
-        }
-
-        if await !sleepOrCancel(.milliseconds(300)) { return }
-
-        withAnimation(.easeOut(duration: 0.3)) {
-            ctaOpacity = 1.0
-        }
     }
 
     /// 显式处理 `Task.sleep` 的 `CancellationError`。
@@ -479,6 +561,114 @@ struct ZodiacRevealView: View {
             // 唯一抛出的是 CancellationError(.task 被 view disappear 取消)
             return false
         }
+    }
+}
+
+// MARK: - 从中间一屏开始(测试 / 预览用)
+
+extension ZodiacRevealView {
+    /// 从第 `startStage` 屏开始(默认 0 = 完整流程)。产品路径不走这里:OnboardingView 用成员初始化器,
+    /// 第 ① 屏起;第 ②③ 屏靠点按钮翻过去。放 extension 里保住成员初始化器。
+    init(
+        zodiac: String, yearPillar: String, title: String, yearLine: String?, basisLine: String?,
+        friendZodiacs: [String], clashZodiac: String, pastYear: PastYear?, startStage: Int,
+        onComplete: @escaping () -> Void, onAddHour: (() -> Void)? = nil
+    ) {
+        self.init(zodiac: zodiac, yearPillar: yearPillar, title: title, yearLine: yearLine, basisLine: basisLine,
+                  friendZodiacs: friendZodiacs, clashZodiac: clashZodiac, pastYear: pastYear,
+                  onComplete: onComplete, onAddHour: onAddHour)
+        _stageIndex = State(initialValue: max(0, startStage))
+    }
+}
+
+// MARK: - 三屏流程(纯函数,可单测)
+
+/// 反馈屏的三个事实,按出场顺序。
+enum ZodiacRevealStage: String {
+    /// 生肖:标题 + 年份说明 + 人格
+    case identity
+    /// 过去那一年:大字年份 + 大白话 + 依据
+    case pastYear
+    /// 好朋友 / 需磨合
+    case relations
+}
+
+enum ZodiacRevealFlow {
+    /// 一屏一块的出字节拍(秒):正文块 / 次要块(nil = 没有)/ 按钮。
+    /// 第 ① 屏分拍(学 Stardust:图落定后标题 0.6s、人格 1.1s、按钮 1.6s,让用户按顺序读);
+    /// 第 ②③ 屏是翻页过来的,正文 0.25s、按钮 0.9s。
+    struct Beats: Equatable {
+        let body: Double
+        let secondary: Double?
+        let cta: Double
+    }
+
+    static func stages(hasPastYear: Bool) -> [ZodiacRevealStage] {
+        hasPastYear ? [.identity, .pastYear, .relations] : [.identity, .relations]
+    }
+
+    static func beats(for stage: ZodiacRevealStage) -> Beats {
+        switch stage {
+        case .identity: Beats(body: 0.6, secondary: 1.1, cta: 1.6)
+        case .pastYear, .relations: Beats(body: 0.25, secondary: nil, cta: 0.9)
+        }
+    }
+
+    /// 某屏的按钮:最后一屏「看我的命盘」;其余预告下一屏(箭头在文案里;没有过去那一年时
+    /// 生肖屏直接预告「谁与你相合」)。读屏标签去掉箭头——用下一屏的标题,不另立文案。
+    /// `stages` 须是 `stages(hasPastYear:)` 的结果且含 `stage`,否则 preconditionFailure(调用方同一来源)。
+    static func cta(stage: ZodiacRevealStage, stages: [ZodiacRevealStage]) -> (title: String, accessibilityLabel: String) {
+        guard let index = stages.firstIndex(of: stage) else {
+            preconditionFailure("ZodiacRevealFlow.cta: 当前屏 \(stage.rawValue) 不在流程 \(stages) 里")
+        }
+        guard index + 1 < stages.count else {
+            return (L10n.Onboarding.revealCTA, L10n.Onboarding.revealCTA)
+        }
+        switch stages[index + 1] {
+        case .pastYear: return (L10n.Onboarding.revealStageCTAPastYear, L10n.Onboarding.revealStagePastYearTitle)
+        case .relations: return (L10n.Onboarding.revealStageCTARelations, L10n.Onboarding.revealStageRelationsTitle)
+        case .identity: preconditionFailure("ZodiacRevealFlow.cta: 生肖屏只会是第一屏")
+        }
+    }
+}
+
+// MARK: - 入场淡入(挂在按屏重建的子树上,各自计时)
+
+/// 出现后等 `delay` 再 0.3 秒淡入;Reduce Motion 直出。`.task` 在 view disappear 时被取消,
+/// 取消时停在不显示态(视图已不在屏上,无视觉影响),不静默吞——与 `ZodiacRevealView.sleepOrCancel` 同口径。
+/// 没显示出来之前**不接命中、不进读屏树**:SwiftUI 的 `.opacity(0)` 不断命中测试,不拦的话按钮在
+/// 淡入前的 1.6s(第 ① 屏)里看不见却点得到——提前点底部直接翻屏,快速双击还会连跳两屏;
+/// VoiceOver 同理(右滑到看不见的按钮双击即翻屏)。
+struct RevealFadeIn: ViewModifier {
+    let delay: Double
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .allowsHitTesting(shown || reduceMotion)
+            .accessibilityHidden(!(shown || reduceMotion))
+            .task {
+                guard !shown else { return }
+                // Reduce Motion 直出也要把 shown 置位:只靠 `|| reduceMotion` 撑着,用户在引导页
+                // 期间去系统设置关掉它再回来,环境值一变正文就归 0 且 `.task` 不再重跑
+                // (与 `ZodiacRevealView.revealYearPillar` 同写法)
+                guard !reduceMotion else {
+                    shown = true
+                    return
+                }
+                do {
+                    try await Task.sleep(for: .seconds(delay))
+                } catch {
+                    // 唯一抛出的是 CancellationError(view 已 disappear)
+                    return
+                }
+                withAnimation(.easeOut(duration: 0.3)) {
+                    shown = true
+                }
+            }
     }
 }
 
