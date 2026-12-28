@@ -337,7 +337,7 @@ struct BirthFormView: View {
         if let year = shown.year, let month = shown.month, let day = shown.day,
            let preview = BirthPillarPreview.resolve(
                year: year, month: month, day: day,
-               time: knownBirthTime(in: vm.placeCalendar)) {
+               time: knownBirthTime(in: vm.placeCalendar), in: vm.placeCalendar) {
             BirthPillarLiveView(preview: preview, year: year, month: month, day: day)
                 .padding(.top, BaziTheme.Spacing.md)
         }

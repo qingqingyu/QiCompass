@@ -8,11 +8,12 @@ import SwiftUI
 /// `tools/check.py` 的 ios-solar-terms 项守着不漂移),这里只做公历日数差与查表;
 /// 真正的四柱仍以后端响应为准。
 ///
-/// 与后端口径的边界(`bazi_engine.calculate` 第 2 步):后端把出生地钟面(经真太阳时修正)
-/// 直接喂给 lunar_python,lunar_python 拿它和**北京时间**的节气时刻比较。本查表照同一口径
-/// 比较钟面与节气表;差别只在真太阳时修正量客户端不算,所以交节时刻 ±`boundaryMinutes`
-/// 内、或时辰未知的交节日,年 / 月柱按「交界」显示(立春日两侧候选都给;其余交节日取
-/// 交节后的月柱并标「节气日」),不替后端下结论——与 S08 立春降级态同一纪律。
+/// 与后端口径(`bazi_engine.calculate` 第 2 步 + `core/term_clock.py`,2026-12-29):节气是全球
+/// 同一瞬间,年 / 月柱按「真太阳时放到北京标准钟面」判(后端把真太阳时修正后的钟面换到北京标准
+/// 时区再喂 lunar_python,夏令时只扣一次;本查表不做真太阳时修正,直接把当地钟面换算成北京钟面)。
+/// 差别只在真太阳时修正量,所以交节时刻 ±`boundaryMinutes` 内、或时辰未知的交节日,年 / 月柱按
+/// 「交界」显示(立春日两侧候选都给;其余交节日取交节后的月柱并标「节气日」),不替后端下结论——
+/// 与 S08 立春降级态同一纪律。
 struct BirthPillarPreview: Equatable {
     /// 某一柱的查表结果。
     enum Pillar: Equatable {
@@ -24,6 +25,12 @@ struct BirthPillarPreview: Equatable {
         /// 定值时的干支(如「乙亥」);交界 → nil。
         var ganzhi: String? {
             if case .fixed(let index, _) = self { return SolarTermTable.ganzhi60[index] }
+            return nil
+        }
+
+        /// 定值时的六十甲子序号;交界 → nil。
+        var fixedIndex: Int? {
+            if case .fixed(let index, _) = self { return index }
             return nil
         }
     }
@@ -49,63 +56,134 @@ struct BirthPillarPreview: Equatable {
     /// (经度差 ±20 分钟 + 均时差 ±16 分钟);西域 / 海外更宽,排盘后才知道。
     static let boundaryMinutes = 180
 
-    /// 按出生地钟面查表。
+    /// 按出生地钟面查表(与后端 `core/term_clock.py` 同口径)。
+    ///
+    /// 节气是全球同一瞬间,表里的交节时刻是北京时间:先把当地钟面换算成绝对时刻、再换成北京钟面去比
+    /// (2026-12-29 起;此前直接拿当地钟面比,海外出生在交节日附近会读错年 / 月柱)。日柱仍按当地
+    /// 日期(23 点后进次日,setSect(1))。真太阳时修正客户端不算——交节时刻前后 `boundaryMinutes`
+    /// 内按交界处理,排盘后才知道。
     /// - Parameters:
-    ///   - time: 已知时刻(出生地钟面时分);时辰未知传 nil——交节日整日按交界处理。
-    ///     23 点后日柱进次日(setSect(1),与后端同规则;22–23 点真太阳时翻日的边角不在这里猜)。
-    /// - Returns: 公历年超出 `SolarTermTable` 范围(1900 年立春前 / 2100 年后)→ nil,界面不显示预览;
-    ///   日柱查不了(公历组件造不出日期,理论不可达——输入来自系统日期表盘)→ 记 error 后同样 nil,
-    ///   不拿 0 位甲子冒充(禁止用默认值掩盖失败)。
-    static func resolve(year: Int, month: Int, day: Int, time: (hour: Int, minute: Int)?) -> BirthPillarPreview? {
-        guard (1...12).contains(month), day >= 1, let rows = SolarTermTable.yearRows else { return nil }
-        guard (SolarTermTable.firstYear...SolarTermTable.lastYear).contains(year) else { return nil }
-        let thisYear = rows[year - SolarTermTable.firstYear]
-        let previousYear = year - 1 >= SolarTermTable.firstYear ? rows[year - 1 - SolarTermTable.firstYear] : nil
-        let dateKey = (month, day)
-        let minutes = time.map { $0.hour * 60 + $0.minute }
-        guard let dayPillar = Self.dayPillar(year: year, month: month, day: day, time: time) else { return nil }
+    ///   - time: 已知时刻(出生地钟面时分);时辰未知传 nil——当地这一整天两端各查一次,两端不一致
+    ///     (= 这一天里发生了交节)就按交界 / 节气日处理。
+    ///   - place: 出生地日历(`DeepAnalysisViewModel.placeCalendar`,只借它的时区)。
+    /// - Returns: 公历年超出 `SolarTermTable` 范围(1900 年立春前 / 2100 年后)、出生地时区造不出
+    ///   时刻、日柱查不了 → nil,界面不显示预览,不拿默认值冒充(禁止用默认值掩盖失败)。
+    static func resolve(year: Int, month: Int, day: Int, time: (hour: Int, minute: Int)?,
+                        in place: Calendar) -> BirthPillarPreview? {
+        guard (1...12).contains(month), day >= 1, SolarTermTable.yearRows != nil else { return nil }
+        guard let dayPillar = dayPillar(year: year, month: month, day: day, time: time) else { return nil }
+        guard let beijing = Self.beijingCalendar else { return nil }
 
-        /// 与某一节的相对位置:−1 节前 / +1 节后 / 0 交界(同一天且时辰未知或离交节不足半宽)。
+        func beijingMinute(_ localComponents: DateComponents) -> (year: Int, month: Int, day: Int, minute: Int)? {
+            guard let instant = place.date(from: localComponents) else {
+                AppLogger.app.error("op=birthPillarPreview.localInstant failed tz=\(place.timeZone.identifier, privacy: .public)")
+                return nil
+            }
+            let parts = beijing.dateComponents([.year, .month, .day, .hour, .minute], from: instant)
+            guard let y = parts.year, let m = parts.month, let d = parts.day, let h = parts.hour, let mi = parts.minute else {
+                AppLogger.app.error("op=birthPillarPreview.beijingParts failed tz=\(place.timeZone.identifier, privacy: .public)")
+                return nil
+            }
+            return (y, m, d, h * 60 + mi)
+        }
+
+        if let time {
+            var components = DateComponents(year: year, month: month, day: day)
+            components.hour = time.hour
+            components.minute = time.minute
+            guard let instant = beijingMinute(components), let lookup = lookupBeijing(instant, windowMinutes: boundaryMinutes) else {
+                return nil
+            }
+            return BirthPillarPreview(year: lookup.year, month: lookup.month, day: dayPillar)
+        }
+
+        // 时辰未知:当地 00:00 与 23:59 两端的北京钟面各查一次(不带交界窗——用户可能的出生时刻
+        // 铺满全天,两端各落在交节前后才叫「这一天里交了节」);两端不一致 = 这一天里发生了交节
+        guard let start = beijingMinute(DateComponents(year: year, month: month, day: day, hour: 0, minute: 0)),
+              let end = beijingMinute(DateComponents(year: year, month: month, day: day, hour: 23, minute: 59)),
+              let first = lookupBeijing(start, windowMinutes: 0),
+              let last = lookupBeijing(end, windowMinutes: 0)
+        else { return nil }
+
+        let yearPillar: Pillar
+        if let a = first.year.fixedIndex, let b = last.year.fixedIndex, a == b {
+            yearPillar = .fixed(index: a)
+        } else {
+            // 这一天里过了立春:两侧候选都给,不猜(前 = 当天开始时的年柱,后 = 当天结束时的)
+            guard let before = first.year.fixedIndex, let after = last.year.fixedIndex else { return nil }
+            yearPillar = .boundary(before: before, after: after)
+        }
+        let monthPillar: Pillar
+        if let a = first.month.fixedIndex, let b = last.month.fixedIndex, a == b {
+            monthPillar = .fixed(index: a)
+        } else {
+            // 立春日年、月同时换 → 两侧候选;其余交节日取交节后的,标节气日
+            guard let before = first.month.fixedIndex, let after = last.month.fixedIndex else { return nil }
+            if case .boundary = yearPillar {
+                monthPillar = .boundary(before: before, after: after)
+            } else {
+                monthPillar = .fixed(index: after, termDay: true)
+            }
+        }
+        return BirthPillarPreview(year: yearPillar, month: monthPillar, day: dayPillar)
+    }
+
+    /// 北京钟面(固定 UTC+8,与节气表同时区;不用 Asia/Shanghai——它含 1986–1991 夏令时)。
+    private static let beijingCalendar: Calendar? = {
+        guard let zone = TimeZone(secondsFromGMT: 8 * 3600) else {
+            AppLogger.app.error("op=birthPillarPreview.beijingZone 固定 UTC+8 时区构造失败(理论不可达)")
+            return nil
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
+    }()
+
+    /// 北京钟面上的年 / 月柱(按交节时刻);`minute` 为当天第几分钟。
+    /// `windowMinutes` > 0 时离交节不足这个半宽按交界(已知时刻用;未知时刻两端探测用 0)。
+    /// 公历年出表(1900 年立春前 / 2100 年后)→ nil。
+    private typealias BeijingInstant = (year: Int, month: Int, day: Int, minute: Int)
+
+    private static func lookupBeijing(_ instant: BeijingInstant, windowMinutes: Int) -> (year: Pillar, month: Pillar)? {
+        guard let rows = SolarTermTable.yearRows,
+              (SolarTermTable.firstYear...SolarTermTable.lastYear).contains(instant.year)
+        else { return nil }
+        let thisYear = rows[instant.year - SolarTermTable.firstYear]
+        let previousYear = instant.year - 1 >= SolarTermTable.firstYear ? rows[instant.year - 1 - SolarTermTable.firstYear] : nil
+        let dateKey = (instant.month, instant.day)
+
+        /// 与某一节的相对位置:−1 节前 / +1 节后 / 0 交界(离交节不足半宽)。
         func side(of jie: SolarTermTable.Jie) -> Int {
             if dateKey < (jie.month, jie.day) { return -1 }
             if dateKey > (jie.month, jie.day) { return 1 }
-            guard let minutes else { return 0 }
-            let diff = minutes - (jie.hour * 60 + jie.minute)
-            return abs(diff) < Self.boundaryMinutes ? 0 : (diff > 0 ? 1 : -1)
+            let diff = instant.minute - (jie.hour * 60 + jie.minute)
+            return abs(diff) < windowMinutes ? 0 : (diff > 0 ? 1 : -1)
+        }
+        /// 最后一个不晚于此刻的节(年初小寒前用上一年大雪;1900 年年初上一年不在表里 → nil)
+        func currentMonth() -> (jie: SolarTermTable.Jie, side: Int)? {
+            if let jie = thisYear.jie.reversed().first(where: { side(of: $0) >= 0 }) {
+                return (jie, side(of: jie))
+            }
+            guard let previousYear else { return nil }
+            return (previousYear.jie[11], 1)
         }
 
-        // 年柱:以立春(下标 1)分年
         let lichun = thisYear.jie[1]
-        let yearPillar: Pillar
         switch side(of: lichun) {
         case 0:
-            // 立春交界日:年、月同时换,两侧候选都给。1900 年立春日前一年不在表里 → 查不了
+            // 立春交界:年、月同时换,两侧候选都给(立春前的月 = 当年小寒起的丑月)
             guard let previousYear else { return nil }
-            yearPillar = .boundary(before: previousYear.yearIndex, after: thisYear.yearIndex)
-            // 立春前的月 = 当年小寒起的那个月(丑月),不是上一年的大雪(子月)
-            return BirthPillarPreview(
-                year: yearPillar,
-                month: .boundary(before: thisYear.jie[0].monthIndex, after: lichun.monthIndex),
-                day: dayPillar)
+            return (.boundary(before: previousYear.yearIndex, after: thisYear.yearIndex),
+                    .boundary(before: thisYear.jie[0].monthIndex, after: lichun.monthIndex))
         case -1:
-            guard let previousYear else { return nil }
-            yearPillar = .fixed(index: previousYear.yearIndex)
+            guard let previousYear, let current = currentMonth() else { return nil }
+            return (.fixed(index: previousYear.yearIndex),
+                    current.side == 0 ? .fixed(index: current.jie.monthIndex, termDay: true) : .fixed(index: current.jie.monthIndex))
         default:
-            yearPillar = .fixed(index: thisYear.yearIndex)
+            guard let current = currentMonth() else { return nil }
+            return (.fixed(index: thisYear.yearIndex),
+                    current.side == 0 ? .fixed(index: current.jie.monthIndex, termDay: true) : .fixed(index: current.jie.monthIndex))
         }
-
-        // 月柱:最后一个不晚于当天的节;年初小寒前用上一年大雪
-        let monthPillar: Pillar
-        if let jie = thisYear.jie.reversed().first(where: { side(of: $0) >= 0 }) {
-            monthPillar = side(of: jie) == 0
-                ? .fixed(index: jie.monthIndex, termDay: true)   // 非立春的交节日:取交节后的,标节气日
-                : .fixed(index: jie.monthIndex)
-        } else {
-            guard let previousYear else { return nil }
-            monthPillar = .fixed(index: previousYear.jie[11].monthIndex)
-        }
-
-        return BirthPillarPreview(year: yearPillar, month: monthPillar, day: dayPillar)
     }
 
     /// 日柱;公历组件造不出日期(`Calendar.date(from:)` 返回 nil,理论不可达)→ 记 error 后 nil,
