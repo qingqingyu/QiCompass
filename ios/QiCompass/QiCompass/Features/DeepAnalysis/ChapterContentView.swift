@@ -6,16 +6,16 @@ import SwiftUI
 // ChapterContent 节点树的视觉层,版面语言对齐 DESIGN.md(水墨孤本)。两条规矩:
 // 1. **一条左边线**:标题 / 标签 / 正文 / 表格全部从同一条线起笔,标题前不放横线
 //    (横线把标题推离正文线,折行后又浮在两行之间,像汉字「一」)。
-// 2. **标题一定大于正文**:章名 34 > 节标题 24 > 条目题 19 > 正文 16 > 标签 13
+// 2. **标题一定大于正文**:章名 28 > 节标题 20 > 条目题 17 > 正文 15 > 标签 12
 //    (中文 32 / 22.5 / 20 / 16 / 13),数值只在 `ChapterType` 一处。
 //
 // 节点 → 版式:
-// - 小节题:没有结论句的章,问句本身就是节标题(24);有结论句的章(M0 v9+)
-//   结论句当节标题,节名降为句上 13 号短标签;首节直接以结论句开头,不放标签
-// - 正文:16 · 行高约 26 · 不缩进,段间 14(文内换行经 `leadParagraphs` 拆段)
-// - 键值行:标签 13 灰 + 值按正文排
+// - 小节题:没有结论句的章,问句本身就是节标题(20);有结论句的章(M0 v9+)
+//   结论句当节标题,节名降为句上短标签;首节直接以结论句开头,不放标签
+// - 正文:15 · 行高约 24.5 · 不缩进,段间 14(文内换行经 `leadParagraphs` 拆段)
+// - 键值行:标签 12 灰 + 值按正文排
 // - 十神分层表:三行,层名 | 白话短释 | 十神名(看得懂的在前、最大)
-// - 条目卡:题 19 + 正文 / 键值 / 条目列,卡间 hairline
+// - 条目卡:题 17 + 正文 / 键值 / 条目列,卡间 hairline
 // - 「据」:全部收在章末折叠
 // 无卡片底 / 无渐变 / 朱红不进。纯展示,数据源单一(ChapterContent)。
 
@@ -23,26 +23,28 @@ import SwiftUI
 /// CompatibilityInterpretationSection 用同一套)。
 ///
 /// 中英分档的原因:打包宋体自带行高 1.437 倍,系统西文约 1.19 倍——同一个
-/// lineSpacing 在两种字体上出来的行高不同;宋体又只有 Regular 一档,同字号看着
-/// 比西文衬线大,所以大标题中文略小。
+/// lineSpacing 在两种字体上出来的行高不同。英文整体比中文小一档:英文标题长、
+/// 容易折行,同字号在真机上看着偏大(2026-12-28 用户真机反馈)。
 enum ChapterType {
     private static var isChinese: Bool { AppLanguage.current.isChinese }
 
     /// 字距只给中文:英文小写拉开字距会散。
     static func tracking(_ chinese: CGFloat) -> CGFloat { isChinese ? chinese : 0 }
 
-    static var chapterTitleSize: CGFloat { isChinese ? 32 : 34 }
-    static var sectionTitleSize: CGFloat { isChinese ? 22.5 : 24 }
+    static var chapterTitleSize: CGFloat { isChinese ? 32 : 28 }
+    static var sectionTitleSize: CGFloat { isChinese ? 22.5 : 20 }
     static var sectionTitleLineSpacing: CGFloat { isChinese ? 0 : 1.5 }
-    static var itemTitleSize: CGFloat { isChinese ? 20 : 19 }
+    static var itemTitleSize: CGFloat { isChinese ? 20 : 17 }
     static var itemTitleLineSpacing: CGFloat { isChinese ? 0 : 2 }
-    static let bodySize: CGFloat = 16
-    /// 行高:英文约 26、中文 27。
-    static var bodyLineSpacing: CGFloat { isChinese ? 4 : 7 }
+    static var bodySize: CGFloat { isChinese ? 16 : 15 }
+    /// 行高:英文约 24.5、中文 27。
+    static var bodyLineSpacing: CGFloat { isChinese ? 4 : 6.5 }
     static let paragraphSpacing: CGFloat = 14
-    static let guideSize: CGFloat = 15
+    static var guideSize: CGFloat { isChinese ? 15 : 14 }
     static var guideLineSpacing: CGFloat { isChinese ? 1 : 4 }
-    static let labelSize: CGFloat = 13
+    static var labelSize: CGFloat { isChinese ? 13 : 12 }
+    /// 阅读页末「下一章」行。
+    static var pagerSize: CGFloat { isChinese ? 18 : 16 }
     /// 小节与小节之间。
     static let sectionSpacing: CGFloat = 48
 }
@@ -268,7 +270,7 @@ private struct NodeView: View {
     private func layerNameLine(name: String, gloss: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(gloss ?? name)
-                .font(BaziFont.display(size: AppLanguage.current.isChinese ? 18 : 16))
+                .font(BaziFont.display(size: AppLanguage.current.isChinese ? 18 : 15))
                 .foregroundStyle(BaziTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 6)

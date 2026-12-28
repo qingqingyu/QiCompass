@@ -168,7 +168,7 @@ struct CompatibilityInterpretationSection: View {
         HStack(spacing: 14) {
             NumeralBadge(index: index, locked: true, size: 38)
             Text(title)
-                .font(BaziFont.display(size: 17))
+                .font(BaziFont.display(size: AppLanguage.current.isChinese ? 17 : 16))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
@@ -214,10 +214,10 @@ struct CompatibilityInterpretationSection: View {
     private func failedBlock(_ message: String, onRetry: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
             Text(message)
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.shenshaInauspicious)
             Button("重试", action: onRetry)
-                .font(.caption.weight(.semibold))
+                .font(BaziFont.fixed(.caption).weight(.semibold))
                 .foregroundStyle(BaziTheme.cinnabar)
         }
         .frame(maxWidth: .infinity)
@@ -549,10 +549,9 @@ struct CompatibilityChapterText: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // 宋体自带行高 1.437 倍,压回 46 高的框里;框固定,字也锁默认字号档
+            // 宋体自带行高 1.437 倍,压回 46 高的框里
             Text(NumeralBadge.numeral(position))
                 .font(BaziFont.brush(size: 46))
-                .dynamicTypeSize(.large)
                 .foregroundStyle(BaziTheme.ink.opacity(0.16))
                 .fixedSize()
                 .frame(height: 46)

@@ -66,7 +66,7 @@ struct BirthFormView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let heading {
                     Text(heading)
-                        .font(BaziFont.display(size: isChinese ? 32 : 34, weight: .semibold))
+                        .font(BaziFont.display(size: isChinese ? 32 : 28, weight: .semibold))
                         .tracking(isChinese ? 0 : -0.5)
                         .foregroundStyle(BaziTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -573,11 +573,11 @@ struct BirthFormView: View {
                     Group {
                         if isChinese {
                             Text(ShichenDisplay.name(forMidHour: hour))
-                                .font(.body.weight(.medium))
+                                .font(BaziFont.fixed(.body).weight(.medium))
                         } else {
                             VStack(spacing: 1) {
                                 Text(ShichenDisplay.name(forMidHour: hour))
-                                    .font(.footnote.weight(.medium))
+                                    .font(BaziFont.fixed(.footnote).weight(.medium))
                                 Text(ShichenDisplay.range(forMidHour: hour))
                                     .font(BaziFont.caption(size: 7))
                                     .lineLimit(1)
@@ -647,12 +647,12 @@ struct BirthFormView: View {
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.BirthForm.sunTimeTitle)
-                        .font(BaziFont.display(size: isChinese ? 17 : 16.5, weight: .semibold))
+                        .font(BaziFont.display(size: isChinese ? 17 : 15, weight: .semibold))
                         .foregroundStyle(BaziTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Text(L10n.BirthForm.sunTimeBody)
-                        .font(BaziFont.body(size: isChinese ? 14 : 13.5))
+                        .font(BaziFont.body(size: isChinese ? 14 : 13))
                         .lineSpacing(isChinese ? 1 : 3)
                         .foregroundStyle(BaziTheme.ink.opacity(0.76))
                         .fixedSize(horizontal: false, vertical: true)

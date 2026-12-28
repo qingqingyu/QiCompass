@@ -201,9 +201,8 @@ struct SealStamp: View {
     var body: some View {
         Text(character)
             // brush 而非 display:EN 界面下 display 走系统衬线(无汉字),印字会回退成黑体
-            // (2026-12-25 真机截图)。印面尺寸固定,打包宋体默认随系统字号放大会撑破印框 → 锁默认档
+            // (2026-12-25 真机截图)
             .font(BaziFont.brush(size: size * 0.52, weight: .medium))
-            .dynamicTypeSize(.large)
             .foregroundStyle(outlined ? BaziTheme.cinnabar : BaziTheme.paper)
             .frame(width: size, height: size)
             .background(
@@ -313,8 +312,6 @@ struct NumeralBadge: View {
                 Text(Self.numeral(index))
                     // brush 不是 display:display 在英文界面是西文衬线,汉字会落到黑体
                     .font(BaziFont.brush(size: size * 0.4, weight: .medium))
-                    // 圆徽尺寸固定,字锁默认档(同 SealStamp)
-                    .dynamicTypeSize(.large)
                     .foregroundStyle(BaziTheme.ink)
             }
             .accessibilityElement(children: .ignore)
@@ -432,7 +429,7 @@ struct InkFieldRow<Content: View>: View {
 extension View {
     /// 字段行里的值。未填的占位淡一档,对比度仍过 AA。
     func inkFieldValue(isPlaceholder: Bool = false) -> some View {
-        font(BaziFont.body(size: 19))
+        font(BaziFont.body(size: AppLanguage.current.isChinese ? 19 : 17))
             .foregroundStyle(isPlaceholder ? BaziTheme.ink.opacity(0.64) : BaziTheme.ink)
             .multilineTextAlignment(.leading)
     }
@@ -583,7 +580,7 @@ struct InkOptionChip: View {
             action()
         } label: {
             Text(title)
-                .font(isLarge ? BaziFont.label(size: 16) : BaziFont.body(size: 15))
+                .font(isLarge ? BaziFont.label(size: AppLanguage.current.isChinese ? 16 : 15) : BaziFont.body(size: 15))
                 .frame(maxWidth: .infinity, minHeight: isLarge ? 48 : nil)
                 .padding(.vertical, isLarge ? 0 : 11)
                 .foregroundStyle(isSelected ? BaziTheme.paper : (isLarge ? BaziTheme.ink : BaziTheme.inkMuted))

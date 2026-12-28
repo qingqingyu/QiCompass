@@ -112,7 +112,7 @@ struct DataConsentBlock: View {
         VStack(alignment: .leading, spacing: 0) {
             Toggle(isOn: $isOn) {
                 Text(L10n.BirthForm.dataConsentText)
-                    .font(BaziFont.body(size: 13.5))
+                    .font(BaziFont.body(size: isChinese ? 13.5 : 13))
                     .lineSpacing(isChinese ? 1 : 3)
                     .foregroundStyle(BaziTheme.ink.opacity(0.78))
                     .fixedSize(horizontal: false, vertical: true)
@@ -121,7 +121,7 @@ struct DataConsentBlock: View {
             .toggleStyle(InkCheckboxToggleStyle())
             Button(action: onOpenPrivacy) {
                 Text(L10n.BirthForm.privacyLink)
-                    .font(BaziFont.body(size: 13.5))
+                    .font(BaziFont.body(size: isChinese ? 13.5 : 13))
                     .underline()
                     .foregroundStyle(BaziTheme.ink)
                     .padding(.vertical, BaziTheme.Spacing.xs)

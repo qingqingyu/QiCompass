@@ -21,11 +21,11 @@ struct CurrentStatusCard: View {
     private func row(_ label: String, _ value: String?) -> some View {
         HStack {
             Text(label)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.inkMuted)
             Spacer()
             Text(value ?? L10n.DeepChart.notCharted)
-                .font(.body.weight(.medium))
+                .font(BaziFont.fixed(.body).weight(.medium))
                 .foregroundStyle(value != nil ? BaziTheme.ink : BaziTheme.inkMuted)
         }
     }

@@ -480,8 +480,6 @@ private struct WelcomePage: View {
                 SealStamp(character: BrandMark.sealCharacter, size: 23, rotation: -3, stampDelay: 1.2)
                     .padding(.top, 10)
             }
-            // 题字是画面的一部分,不随系统字号放大(同 SealStamp)
-            .dynamicTypeSize(.large)
             .padding(.leading, 25)
             // 小屏(SE)画面区矮,题字上提,不压到下方文字
             .padding(.top, geo.size.height < 320 ? BaziTheme.Spacing.sm : 30)
@@ -507,7 +505,7 @@ private struct WelcomePage: View {
             .riseIn(delay: 0.2)
 
             Text(L10n.Onboarding.welcomeTagline)
-                .font(BaziFont.display(size: isChinese ? 46 : 40, weight: .semibold))
+                .font(BaziFont.display(size: isChinese ? 46 : 34, weight: .semibold))
                 .tracking(isChinese ? 1 : -0.6)
                 .foregroundStyle(BaziTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -516,7 +514,7 @@ private struct WelcomePage: View {
                 .riseIn(delay: 0.3)
 
             Text(L10n.Onboarding.welcomeStance)
-                .font(BaziFont.body(size: isChinese ? 16.5 : 16))
+                .font(BaziFont.body(size: isChinese ? 16.5 : 15))
                 .lineSpacing(isChinese ? 4 : 5)
                 .foregroundStyle(BaziTheme.ink.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)

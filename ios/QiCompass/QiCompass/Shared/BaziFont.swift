@@ -19,6 +19,11 @@ import UIKit
 /// - **Numeric / Tabular**:系统默认 + `.monospacedDigit()`(SF Pro Text)。
 /// - **LatinCaps**:KNOWFATE 字距标(system + 调用侧 .tracking 大间距)。
 ///
+/// **字号固定,不跟系统「文字大小」**(DESIGN.md 决策 2026-10-28;2026-12-28 补齐):
+/// `Font.custom(_:size:)` 和 `.caption` / `.body` 这类系统文字样式默认会跟着放大,
+/// `.system(size:)` 不会,混用时中文宋体比图上大约 1.3 倍。所以宋体一律走 `fixedSize:`,
+/// 系统文字样式改用 `BaziFont.fixed(_:)`。
+///
 /// 历史:宋瓷时代 display 走系统 `.serif`(Songti SC)——2026-08-26 换轨楷体
 /// (孤本手抄);真机无楷宋字体 + Apple 下载 API 空成功(S1.0 实证),2026-10-18
 /// S1b 打包霞鹜文楷落地,同日晚用户目验后拍板全宋体(思源宋体子集)。`zcool*`
@@ -70,7 +75,7 @@ enum BaziFont {
     /// 思源宋体仅打包 Regular 一档(对齐 S1b 拍板①;weight 参数只作用于回退分支)。
     private static func songti(size: CGFloat, weight: Font.Weight = .regular) -> Font {
         if let name = songtiName {
-            return .custom(name, size: size)
+            return .custom(name, fixedSize: size)
         }
         return .system(size: size, weight: weight, design: .serif)
     }
@@ -110,7 +115,7 @@ enum BaziFont {
         guard isChineseUI, let name = songtiName else {
             return .system(size: size)
         }
-        return .custom(name, size: size)
+        return .custom(name, fixedSize: size)
     }
 
     /// 字段名 / 行名 / 选项(中文宋体 / 英文系统 medium)。
@@ -142,6 +147,20 @@ enum BaziFont {
     /// 说明文字(系统默认小号)。
     static func caption(size: CGFloat = 12) -> Font {
         .system(size: size)
+    }
+
+    // MARK: - 系统文字样式的固定字号版
+
+    /// 苹果文字样式在系统默认档的字号。
+    enum FixedStyle: CGFloat {
+        case title = 28, title2 = 22
+        case body = 17, subheadline = 15, footnote = 13
+        case caption = 12, caption2 = 11
+    }
+
+    /// 代替 `.font(BaziFont.fixed(.caption))` 一类写法:默认档下大小相同,但不随系统「文字大小」变。
+    static func fixed(_ style: FixedStyle, design: Font.Design? = nil) -> Font {
+        .system(size: style.rawValue, design: design)
     }
 
     // MARK: - 旧 API alias(渐进重构)

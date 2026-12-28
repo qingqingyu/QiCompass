@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// 画布宽恒 360pt。中文 / 繁中内容恒装进 640(9:16);英文文案更长(评估卡标题是全大写
 /// 长词、解释 50–75 字符),在 `minHeight` 640 之上按内容加高——`PairShareSheet` 以
-/// `proposedSize(width: 360, height: nil)` 渲染,预览按实际高度缩放。
+/// `proposedSize(width: 360, height: nil)` 渲染,预览直接缩放渲染好的图。
 /// 动画全关:`ImageRenderer` 快照不保证跑 `onAppear`(`SealStamp(stampDelay: nil)`)。
 /// 强制亮色由 `PairShareSheet` 在渲染与预览外层注入(`.environment(\.colorScheme, .light)`),
 /// 深色模式下分享出去的图也是宣纸底。
@@ -96,7 +96,7 @@ struct PairShareCardView: View {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(content.pillars) { pillar in
                         Text(pillar.position)
-                            .font(.caption2)
+                            .font(BaziFont.fixed(.caption2))
                             .foregroundStyle(pillar.isDay ? BaziTheme.ink : BaziTheme.inkMuted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -210,21 +210,25 @@ struct PairShareCardView: View {
     }
 
     /// 四张评估卡 2×2(同 `AssessmentCardGrid`:hairline 左线格,无卡片底)。
+    /// 用 HStack 逐行排,不用 LazyVGrid:懒加载网格是给滚动列表用的,高度靠估算、可能随
+    /// 可见范围变;这里最多四张卡,出图又按内容定高,要一次排定(2026-12-28)。
     private var assessmentGrid: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(content.gridTitle)
                 .font(BaziFont.caption(size: 10))
                 .tracking(1.5)
                 .foregroundStyle(BaziTheme.inkMutedSecondary)
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 10, alignment: .top),
-                    GridItem(.flexible(), spacing: 10, alignment: .top),
-                ],
-                spacing: 10
-            ) {
-                ForEach(content.cards) { card in
-                    assessmentCard(card)
+            VStack(spacing: 10) {
+                ForEach(Array(stride(from: 0, to: content.cards.count, by: 2)), id: \.self) { index in
+                    HStack(alignment: .top, spacing: 10) {
+                        assessmentCard(content.cards[index])
+                        if index + 1 < content.cards.count {
+                            assessmentCard(content.cards[index + 1])
+                        } else {
+                            // 单数张:右边空着,左边那张仍占半宽
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
                 }
             }
         }

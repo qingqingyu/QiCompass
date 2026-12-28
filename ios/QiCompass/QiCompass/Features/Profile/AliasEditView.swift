@@ -37,7 +37,7 @@ struct AliasEditView: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.destructive)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

@@ -801,15 +801,6 @@ struct DailyAskChatView: View {
                 drawerLayer
             }
         }
-        // 聊天页 Dynamic Type 封顶 .large(系统默认档;TASK-43,2026-12-20)。
-        // 中文 UI 下打包宋体走 Font.custom,默认随系统「文字大小」放大,而 sans
-        // 小字(.system(size:))不放大——调大字号的用户在聊天页看到的是宋体大了
-        // 一圈、小字没动的失衡版面(EN 路由 BaziFont 本就走 .system(size:) 固定
-        // 字号,封顶对 EN 无感知差异)。封顶后本页恒按设计字号显示;调小时照常
-        // 变小。只罩聊天页自身(含问事录抽屉):今日页等其他页面不跟,全 App
-        // 是否封顶另行决定;从本页拉起的购买墙 sheet 不受影响(sheet 的字号
-        // 环境取系统设置,不继承呈现方——2026-12-21 模拟器最大档实测)。
-        .dynamicTypeSize(...DynamicTypeSize.large)
         // 跨午夜:回前台刷新今日键——旧线转只读、列表重新分组(拍板:
         // 换日 = 新盘,昨天的活跃线不作数)
         .onChange(of: scenePhase) { _, phase in
