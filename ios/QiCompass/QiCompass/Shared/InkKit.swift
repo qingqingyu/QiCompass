@@ -184,6 +184,20 @@ struct SealStamp: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stamped = false
 
+    /// 内衬细框:数值与颜色先拆成显式常量再组视图。原先嵌在 `.overlay` 三目里的四个表达式
+    /// 让 Xcode 报「unable to type-check in reasonable time」(44e81533 只在 Linux 存根下编过);
+    /// 取值与原写法逐项相同——实印 = 纸色细框留边,空心印 = 朱描边贴框,其余不显示。
+    private var sealInsetBorder: some View {
+        let lineW: CGFloat = outlined ? 1 : max(1, size * 0.045)
+        let inset: CGFloat = outlined ? 0 : max(1, size * 0.06)
+        let shown: Double = (outlined || insetBorder) ? 1 : 0
+        let color = outlined ? BaziTheme.cinnabar.opacity(0.5) : BaziTheme.paper.opacity(0.35)
+        return RoundedRectangle(cornerRadius: size * 0.07)
+            .strokeBorder(color, lineWidth: lineW)
+            .padding(inset)
+            .opacity(shown)
+    }
+
     var body: some View {
         Text(character)
             // brush 而非 display:EN 界面下 display 走系统衬线(无汉字),印字会回退成黑体
@@ -198,13 +212,7 @@ struct SealStamp: View {
             )
             .overlay(
                 // 实印:纸色内衬细框(留白边);空心印:朱描边(50%)即印面本体,1pt 贴框。
-                RoundedRectangle(cornerRadius: size * 0.07)
-                    .strokeBorder(
-                        outlined ? BaziTheme.cinnabar.opacity(0.5) : BaziTheme.paper.opacity(0.35),
-                        lineWidth: outlined ? 1 : max(1, size * 0.045)
-                    )
-                    .padding(outlined ? 0 : max(1, size * 0.06))
-                    .opacity(outlined || insetBorder ? 1 : 0)
+                sealInsetBorder
             )
             .rotationEffect(.degrees(rotation))
             .scaleEffect(stamped ? 1 : 1.9)
