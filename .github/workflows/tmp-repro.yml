@@ -19,7 +19,7 @@ jobs:
         include:
           - name: unit
             os: xcode-27
-            plan: "current@large:unit"
+            plan: "current@large:unit noseal@large:unit"
           - name: unit-latest
             os: macos-latest
             plan: "current@large:unit"

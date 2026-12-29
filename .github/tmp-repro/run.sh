@@ -65,6 +65,7 @@ unit() {
   limit 600 xcodebuild test-without-building -project "$ROOT/ios/QiCompass/QiCompass.xcodeproj" \
     -scheme QiCompass -destination "id=$UDID" -derivedDataPath "$ROOT/dd" \
     -only-testing:QiCompassTests/PairShareCardContentTests -parallel-testing-enabled NO \
+    -testLanguage zh-Hans -testRegion CN \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 90 \
     -maximum-test-execution-time-allowance 90 -resultBundlePath "$OUT/$variant-unit.xcresult" > "$log" 2>&1
   local rc=$?
