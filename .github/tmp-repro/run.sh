@@ -12,7 +12,8 @@ echo "REPRO device=$LABEL udid=$UDID"
 xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b | tail -1
 
 # 计划:「改法@系统文字大小:测试,测试 …」,同一台机器里依次编译、依次点。改法相同就不重编。
-# 改法 = variants/<名字>/:REF 文件写提交号 = 整个 ios/ 换成那一版;*.swift.txt = 盖上这几个文件
+# 改法 = variants/<名字>/:REF 文件写提交号 = 整个 ios/ 换成那一版;*.swift.txt = 盖上这几个文件;
+# fix.patch = 打上这个补丁。测试名写 unit = 跑分享卡那一组单元测试
 PLAN="${REPRO_PLAN:-current@large:test1_zh,test2_en}"
 
 xcodebuild build-for-testing -project "$HERE/uitest/Repro.xcodeproj" -scheme Repro \
@@ -37,12 +38,37 @@ prepare() {
   for f in "$dir"/*.swift.txt; do
     [ -f "$f" ] || continue
     name="$(basename "$f" .txt)"
-    target="$(find "$ROOT/ios/QiCompass/QiCompass" -name "$name" | head -1)"
+    target="$(find "$ROOT/ios" -name "$name" | head -1)"
     [ -n "$target" ] || { echo "找不到 $name"; return 1; }
     cp "$f" "$target"; echo "REPRO $variant 换上 $name"
   done
+  if [ -f "$dir/fix.patch" ]; then
+    git -C "$ROOT" apply "$dir/fix.patch" || return 1
+    echo "REPRO $variant 打上 fix.patch"
+  fi
   echo "REPRO $variant 源码 = $(git -C "$ROOT" log -1 --format='%h %ad' --date=iso "$ref")"
   python3 "$HERE/patch_app.py"
+}
+
+# 分享卡单元测试:每个用例限时 90 秒,主线程卡死会被 Xcode 掐掉并报超时
+unit() {
+  local log="$OUT/$variant-unit.log"
+  echo "REPRO $variant unit build start $(date +%T)"
+  xcodebuild build-for-testing -project "$ROOT/ios/QiCompass/QiCompass.xcodeproj" -scheme QiCompass \
+    -destination "id=$UDID" -derivedDataPath "$ROOT/dd" COMPILER_INDEX_STORE_ENABLE=NO \
+    USE_MOCK_API_CLIENT=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    PROVISIONING_PROFILE_SPECIFIER= > "$OUT/build-$variant-unit.log" 2>&1 \
+    || { grep -E "error:" "$OUT/build-$variant-unit.log" | sort -u | head -30; return 1; }
+  echo "REPRO $variant unit build ok $(date +%T)"
+  limit 600 xcodebuild test-without-building -project "$ROOT/ios/QiCompass/QiCompass.xcodeproj" \
+    -scheme QiCompass -destination "id=$UDID" -derivedDataPath "$ROOT/dd" \
+    -only-testing:QiCompassTests/PairShareCardContentTests -parallel-testing-enabled NO \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 90 \
+    -maximum-test-execution-time-allowance 90 > "$log" 2>&1
+  local rc=$?
+  echo "===== $variant-unit rc=$rc $(date +%T) ====="
+  grep -E "Test Case .*(passed|failed)|error: |Executed|TEST |exceeded|Restarting" "$log" | cut -c1-320 | head -60
+  return $rc
 }
 
 failed=0; built=""
@@ -66,6 +92,7 @@ for item in $PLAN; do
   echo "REPRO 系统文字大小 = $(xcrun simctl ui "$UDID" content_size)"
 
   for t in $tests; do
+    if [ "$t" = unit ]; then unit || failed=1; continue; fi
     tag="$variant-$size-$t"
     if [ "$t" = test4_systemZh ]; then
       xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CN en-CN
@@ -95,7 +122,11 @@ for item in $PLAN; do
     echo "--- CPU"; awk '{print $1, $3}' "$OUT/$tag.cpu.log" 2>/dev/null | paste -sd' ' - | cut -c1-1500
     for f in $(ls "$OUT"/samples/"$tag"-*.txt 2>/dev/null | head -3); do
       echo "===== SAMPLE $(basename "$f")"
-      sed -n '/^Call graph/,/^$/p' "$f" | cut -c1-230 | head -90
+      sed -n '/^Call graph/,/^$/p' "$f" | cut -c1-210 | head -110
+      echo "--- 栈里 App 自己和排版相关的帧"
+      sed -n '/^Call graph/,/^$/p' "$f" | grep -oE '[0-9]+ [^+]*(PairShare|AssessmentCard|LazyVGrid|LazyGrid|PreferenceKey|GeometryReader|ScaleEffect|FixedSize|CompatibilityMain|ShareLink|ImageRenderer)[^+]*' \
+        | sed 's/^[0-9]* //' | cut -c1-200 | sort | uniq -c | sort -rn | head -25
+      sed -n '/^Sort by top of stack/,/^$/p' "$f" | head -15
     done
   done
 done

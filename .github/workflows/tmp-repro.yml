@@ -12,13 +12,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   repro:
-    name: ${{ matrix.runner }}
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        runner: [xcode-27, macos-latest]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+        include:
+          - name: old
+            plan: "old@extra-extra-extra-large:test1_zh,test2_en old@large:test1_zh,unit"
+          - name: new
+            plan: "current@extra-extra-extra-large:test1_zh,test6_zhSave fixed@extra-extra-extra-large:test6_zhSave,unit,test4_systemZh"
+    runs-on: xcode-27
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - name: Xcode and simulators
@@ -28,18 +32,8 @@ jobs:
           xcrun simctl list devices available | head -40
       - name: Repro
         env:
-          REPRO_PLAN: "old@extra-extra-extra-large:test1_zh,test2_en old@large:test1_zh current@extra-extra-extra-large:test1_zh,test6_zhSave"
+          REPRO_PLAN: ${{ matrix.plan }}
         run: bash .github/tmp-repro/run.sh
-      - name: Upload
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: repro-${{ matrix.runner }}
-          path: |
-            repro-out/**
-            !repro-out/**/*.xcresult/**
-          include-hidden-files: false
-          retention-days: 3
       - name: Dump shots
         if: always()
         run: bash .github/tmp-repro/dump_shots.sh
