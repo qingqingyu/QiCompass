@@ -26,7 +26,7 @@
       }
     },
     "NSPhotoLibraryAddUsageDescription" : {
-      "comment" : "相册写入说明:分享合盘卡 → 系统分享面板点「存储图像」时弹出(只写入,不读取)",
+      "comment" : "相册写入说明:分享合盘卡 → 系统分享面板点「保存图像」时弹出(只写入,不读取)",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

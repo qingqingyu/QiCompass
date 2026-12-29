@@ -184,6 +184,10 @@ struct SealStamp: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stamped = false
 
+    /// 印已落定。不播动画(`stampDelay == nil`)时从第一帧就是落定的样子,不等 `onAppear`:
+    /// `ImageRenderer` 出图不跑 `onAppear`,等它的话图里没有这枚印(2026-12-29 前合盘分享卡一直缺「合」印)。
+    private var isSettled: Bool { stamped || stampDelay == nil }
+
     /// 内衬细框:数值与颜色先拆成显式常量再组视图。原先嵌在 `.overlay` 三目里的四个表达式
     /// 让 Xcode 报「unable to type-check in reasonable time」(44e81533 只在 Linux 存根下编过);
     /// 取值与原写法逐项相同——实印 = 纸色细框留边,空心印 = 朱描边贴框,其余不显示。
@@ -214,8 +218,8 @@ struct SealStamp: View {
                 sealInsetBorder
             )
             .rotationEffect(.degrees(rotation))
-            .scaleEffect(stamped ? 1 : 1.9)
-            .opacity(stamped ? 0.94 : 0)
+            .scaleEffect(isSettled ? 1 : 1.9)
+            .opacity(isSettled ? 0.94 : 0)
             .onAppear {
                 guard let delay = stampDelay, stamped == false else {
                     stamped = true
