@@ -18,6 +18,11 @@ final class ReproUITests: XCTestCase {
     /// 先用英文打开过合盘页(本机留下英文解读),再在 App 内切到中文——打开时会走自动翻译
     func test5_enThenZh() { scenario(lang: "zh", entry: "分享合盘卡", share: "分享", warmUpIn: "en") }
 
+    /// 分享面板里点「存储图像」:Info.plist 没有相册写入说明,怀疑会闪退
+    func test6_zhSave() {
+        scenario(lang: "zh", entry: "分享合盘卡", share: "分享", save: ["存储图像", "Save Image", "儲存影像"])
+    }
+
     private let start = Date()
 
     private func mark(_ text: String) {
@@ -43,7 +48,8 @@ final class ReproUITests: XCTestCase {
         print("REPRO-TREE END \(title)")
     }
 
-    private func scenario(lang: String, entry: String, share: String, warmUpIn: String? = nil) {
+    private func scenario(lang: String, entry: String, share: String, warmUpIn: String? = nil,
+                          save: [String] = []) {
         let app = XCUIApplication(bundleIdentifier: "com.qicompass.app")
         if let warmUpIn {
             app.launchEnvironment = ["REPRO_SEED": "1", "REPRO_SETLANG": warmUpIn]
@@ -114,6 +120,11 @@ final class ReproUITests: XCTestCase {
         mark("RESULT lang=\(lang) system share sheet presented=\(presented)")
         XCTAssertTrue(presented, "点「\(share)」后没有弹出系统分享面板")
 
+        if presented, !save.isEmpty {
+            saveImage(app, activity: activity, labels: save)
+            return
+        }
+
         // 关掉分享面板,看 App 还能不能点
         if presented {
             let close = app.buttons.matching(
@@ -143,6 +154,40 @@ final class ReproUITests: XCTestCase {
         } else {
             mark("names toggle not found")
         }
+    }
+
+    private func saveImage(_ app: XCUIApplication, activity: XCUIElement, labels: [String]) {
+        let target = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        if !(target.exists && target.isHittable) {
+            let more = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label IN {'View More', '显示更多', '查看更多', '更多选项'}")).firstMatch
+            if more.exists { more.tap(); mark("view more tapped"); sleep(3) }
+            var swipes = 0
+            while !(target.exists && target.isHittable) && swipes < 4 {
+                activity.swipeUp()
+                swipes += 1
+                sleep(1)
+            }
+        }
+        shot("6-save-list")
+        let names = activity.descendants(matching: .cell).allElementsBoundByIndex.prefix(40).map(\.label)
+        mark("activity cells=\(names)")
+        guard target.exists else { mark("RESULT save item not found"); return }
+        target.tap()
+        mark("save tapped label=\(target.label)")
+        sleep(3)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        if alert.waitForExistence(timeout: 5) {
+            mark("alert=\(alert.label) buttons=\(alert.buttons.allElementsBoundByIndex.map(\.label))")
+            shot("7-save-alert")
+            alert.buttons.element(boundBy: max(0, alert.buttons.count - 1)).tap()
+            sleep(3)
+        }
+        shot("8-after-save")
+        mark("RESULT save app state=\(app.state.rawValue) (4 = 还在前台, 1 = 已退出)")
+        XCTAssertEqual(app.state, .runningForeground, "点「存储图像」后 App 不在前台了")
     }
 
     /// XCUITest 每一步都等 App「动画停下来」;App 里有常驻的呼吸动画,会一直等到超时。
