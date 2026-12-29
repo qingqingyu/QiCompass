@@ -601,8 +601,9 @@ final class PairShareCardContentTests: XCTestCase {
                     abs(rgba.0 - 0xE7) <= 3 && abs(rgba.1 - 0xE2) <= 3 && abs(rgba.2 - 0xD5) <= 3,
                     "\(context) (\(x),\(y)) 应为亮色宣纸,实际 \(rgba)")
             }
-            // 「合」印:快照不依赖 onAppear,必须在图里。认的是一整块朱红(22pt 见方的印面,去掉字和细框
-            // 约 260 像素):火行字 #A85A42 离朱红只差 40,容差给大了,没有印也会判过(2026-12-29 前就是这样漏掉的)
+            // 「合」印:认一整块朱红(22pt 见方的印面,实测约 300 像素)。火行字 #A85A42 离朱红只差 40,
+            // 容差给到 40 会把它也算进来。App 里真正分享的那张图有没有印,由下面的预览页用例看:
+            // 这里直接出图时 onAppear 会跑,App 里不会,只看这里发现不了缺印
             let sealPixels = pixels.count(near: (0xA8, 0x32, 0x26), tolerance: 20)
             XCTAssertGreaterThanOrEqual(sealPixels, 150,
                                         "\(context) 快照里的朱红只有 \(sealPixels) 像素——「合」印没渲染出来")
@@ -630,11 +631,11 @@ final class PairShareCardContentTests: XCTestCase {
 
     // MARK: - 预览页
 
-    /// 2026-12-28 真机:中文界面点「分享合盘卡」后整个 App 不再响应。2026-12-29 在模拟器里复现:
-    /// 要「中文界面 + 系统『文字大小』调大」才会卡,英文、默认字号都正常——当时只有中文字跟着系统放大,
-    /// 旧预览页在弹出的那次排版里量卡面高度、改状态、再排版,停不下来。
+    /// 2026-12-28 真机:中文界面点「分享合盘卡」后整个 App 不再响应。2026-12-29 在模拟器里用旧代码复现:
+    /// 旧预览页弹出时自己量卡面高度、改状态、再排版,高度落在某些值上就停不下来——调大系统「文字大小」的
+    /// 中文卡会卡;换成本用例的数据,是默认字号的英文卡会卡。
     /// 上面的出图用例只走 `ImageRenderer`,不经过预览页,一直是绿的。这里照合盘页的样子把预览页真的弹出来
-    /// (两档系统字号 × 三语),弹得出来、看得到卡面才算过。
+    /// (两档系统字号 × 三语),弹得出来、看得到卡面(含「合」印)才算过。
     func test预览页弹出_三语两档系统字号都不卡死并显示卡面() async throws {
         let scene = try await Self.hostWindowScene()
         for textSize in [UIContentSizeCategory.large, .extraExtraExtraLarge] {

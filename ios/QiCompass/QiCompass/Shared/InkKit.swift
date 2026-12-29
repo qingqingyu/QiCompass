@@ -185,7 +185,8 @@ struct SealStamp: View {
     @State private var stamped = false
 
     /// 印已落定。不播动画(`stampDelay == nil`)时从第一帧就是落定的样子,不等 `onAppear`:
-    /// `ImageRenderer` 出图不跑 `onAppear`,等它的话图里没有这枚印(2026-12-29 前合盘分享卡一直缺「合」印)。
+    /// `ImageRenderer` 出图不保证跑 `onAppear`,2026-12-29 前 App 里出的合盘分享卡图一直缺「合」印
+    /// (单元测试里直接出图时它会跑,所以测试是绿的)。
     private var isSettled: Bool { stamped || stampDelay == nil }
 
     /// 内衬细框:数值与颜色先拆成显式常量再组视图。原先嵌在 `.overlay` 三目里的四个表达式
