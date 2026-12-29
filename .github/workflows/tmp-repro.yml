@@ -12,14 +12,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   repro:
-    name: ${{ matrix.runner }} / ${{ matrix.variant }}
+    name: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: xcode-27, variant: current }
-          - { runner: xcode-27, variant: before }
-          - { runner: macos-latest, variant: current }
+        runner: [xcode-27, macos-latest]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
@@ -31,13 +28,13 @@ jobs:
           xcrun simctl list devices available | head -40
       - name: Repro
         env:
-          REPRO_VARIANT: ${{ matrix.variant }}
+          REPRO_PLAN: "current:test1_zh,test2_en gridfix:test1_zh,test2_en"
         run: bash .github/tmp-repro/run.sh
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: repro-${{ matrix.runner }}-${{ matrix.variant }}
+          name: repro-${{ matrix.runner }}
           path: |
             repro-out/**
             !repro-out/**/*.xcresult/**
