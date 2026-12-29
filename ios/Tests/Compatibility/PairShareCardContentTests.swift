@@ -631,35 +631,40 @@ final class PairShareCardContentTests: XCTestCase {
     /// 2026-12-28 真机:中文界面点「分享合盘卡」后整个 App 不再响应。上面的出图用例一直是绿的——
     /// 它们只走 `ImageRenderer`,不经过预览页。这里把预览页挂进窗口:主线程若陷在排版里,
     /// 用例会停在这一步跑不完;跑完了还要在页面上找到卡面那枚朱红「合」印,证明预览图已经出来。
+    /// 两档系统字号都要过:出事那台手机的「文字大小」是调大的,只有中文字跟着放大,默认档测不出来。
     func test预览页挂进窗口_三语都能排完版并显示卡面() async throws {
-        for language in Self.languages {
-            freezeLanguage(language)
-            let context = language.rawValue
-            let host = UIHostingController(rootView: PairShareSheet(
-                input: input(relation: Self.relations[1], fiveElements: "互补佳", alias: "阿杰", language: language)))
-            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            defer {
-                window.isHidden = true
-                window.rootViewController = nil
-            }
-            window.layoutIfNeeded()
+        for textSize in [UIContentSizeCategory.large, .extraExtraExtraLarge] {
+            for language in Self.languages {
+                freezeLanguage(language)
+                let context = "\(language.rawValue) 系统字号 \(textSize.rawValue)"
+                let host = UIHostingController(rootView: PairShareSheet(
+                    input: input(relation: Self.relations[1], fiveElements: "互补佳", alias: "阿杰", language: language)))
+                let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+                window.traitOverrides.preferredContentSizeCategory = textSize
+                window.rootViewController = host
+                window.makeKeyAndVisible()
+                defer {
+                    window.isHidden = true
+                    window.rootViewController = nil
+                }
+                window.layoutIfNeeded()
+                XCTAssertEqual(host.traitCollection.preferredContentSizeCategory, textSize, context)
 
-            // 渲染在 `task` 里做,让出主线程等它跑完;排版停不下来的话,这一句等不回来
-            try await Task.sleep(for: .seconds(1))
+                // 渲染在 `task` 里做,让出主线程等它跑完;排版停不下来的话,这一句等不回来
+                try await Task.sleep(for: .seconds(1))
 
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let snapshot = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                let snapshot = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                    _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                }
+                let pixels = try PixelReader(image: snapshot)
+                XCTAssertTrue(pixels.containsColorNear((0xA8, 0x32, 0x26), tolerance: 40),
+                              "\(context) 预览页上找不到朱红「合」印——卡面预览没有显示出来")
+                // 渲染失败的提示字也是朱红,只认颜色会误判通过;那时页面上没有宣纸底
+                XCTAssertTrue(pixels.containsColorNear((0xE7, 0xE2, 0xD5), tolerance: 3),
+                              "\(context) 预览页上找不到宣纸底——显示的是失败提示,不是卡面")
             }
-            let pixels = try PixelReader(image: snapshot)
-            XCTAssertTrue(pixels.containsColorNear((0xA8, 0x32, 0x26), tolerance: 40),
-                          "\(context) 预览页上找不到朱红「合」印——卡面预览没有显示出来")
-            // 渲染失败的提示字也是朱红,只认颜色会误判通过;那时页面上没有宣纸底
-            XCTAssertTrue(pixels.containsColorNear((0xE7, 0xE2, 0xD5), tolerance: 3),
-                          "\(context) 预览页上找不到宣纸底——显示的是失败提示,不是卡面")
         }
     }
 }
