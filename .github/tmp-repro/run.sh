@@ -16,10 +16,12 @@ xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b | tail -
 # fix.patch = 打上这个补丁。测试名写 unit = 跑分享卡那一组单元测试
 PLAN="${REPRO_PLAN:-current@large:test1_zh,test2_en}"
 
-xcodebuild build-for-testing -project "$HERE/uitest/Repro.xcodeproj" -scheme Repro \
-  -destination "id=$UDID" -derivedDataPath "$ROOT/ddt" > "$OUT/build-uitest.log" 2>&1 \
-  || { grep -E "error:" "$OUT/build-uitest.log" | sort -u | head -30; tail -40 "$OUT/build-uitest.log"; exit 1; }
-echo "REPRO uitest build ok $(date +%T)"
+if echo "$PLAN" | grep -q ':.*test'; then
+  xcodebuild build-for-testing -project "$HERE/uitest/Repro.xcodeproj" -scheme Repro \
+    -destination "id=$UDID" -derivedDataPath "$ROOT/ddt" > "$OUT/build-uitest.log" 2>&1 \
+    || { grep -E "error:" "$OUT/build-uitest.log" | sort -u | head -30; tail -40 "$OUT/build-uitest.log"; exit 1; }
+  echo "REPRO uitest build ok $(date +%T)"
+fi
 
 build() {
   xcodebuild build -project "$ROOT/ios/QiCompass/QiCompass.xcodeproj" -scheme QiCompass \
@@ -64,14 +66,18 @@ unit() {
     -scheme QiCompass -destination "id=$UDID" -derivedDataPath "$ROOT/dd" \
     -only-testing:QiCompassTests/PairShareCardContentTests -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 90 \
-    -maximum-test-execution-time-allowance 90 > "$log" 2>&1
+    -maximum-test-execution-time-allowance 90 -resultBundlePath "$OUT/$variant-unit.xcresult" > "$log" 2>&1
   local rc=$?
+  mkdir -p "$OUT/keyshots/$variant-unit"
+  xcrun xcresulttool export attachments --path "$OUT/$variant-unit.xcresult" \
+    --output-path "$OUT/keyshots/$variant-unit" > "$OUT/$variant-unit-attachments.log" 2>&1 \
+    || tail -3 "$OUT/$variant-unit-attachments.log"
   echo "===== $variant-unit rc=$rc $(date +%T) ====="
-  grep -E "Test Case .*(passed|failed)|error: |Executed|TEST |exceeded|Restarting" "$log" | cut -c1-320 | head -60
+  grep -E "Test Case .*(passed|failed)|error: |Executed|TEST |exceeded|Restarting|Fatal error|Crash:|REPRO-PIXELS" "$log" | cut -c1-320 | head -60
   return $rc
 }
 
-failed=0; built=""
+failed=0; built=""; appbuilt=""
 for item in $PLAN; do
   head="${item%%:*}"; tests="$(echo "${item#*:}" | tr ',' ' ')"
   variant="${head%%@*}"; size=large; [ "$head" = "$variant" ] || size="${head#*@}"
@@ -80,11 +86,14 @@ for item in $PLAN; do
   fi
   if [ "$built" != "$variant" ]; then
     prepare || exit 1
+    built="$variant"; appbuilt=""
+  fi
+  if [ "$tests" != unit ] && [ "$appbuilt" != "$variant" ]; then
     echo "REPRO $variant build start $(date +%T)"
     if ! build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=; then
       grep -E "error:" "$OUT/build-$variant.log" | sort -u | head -40; tail -30 "$OUT/build-$variant.log"; exit 1
     fi
-    built="$variant"
+    appbuilt="$variant"
     echo "REPRO $variant build ok $(date +%T)"
   fi
   APP="$ROOT/dd/Build/Products/Debug-iphonesimulator/QiCompass.app"

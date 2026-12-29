@@ -53,3 +53,16 @@ replace_once(
                 rendered.map { "\($0.size)" } ?? "nil"))
         }
         let renderer = ImageRenderer(""")
+
+tests = HERE.parents[1] / "ios/Tests/Compatibility/PairShareCardContentTests.swift"
+if "count(near:" in tests.read_text(encoding="utf-8"):
+    replace_once(
+        tests,
+        "            XCTAssertGreaterThanOrEqual(sealPixels, 150,",
+        """            print("REPRO-PIXELS image \\(context) seal=\\(sealPixels)")
+            XCTAssertGreaterThanOrEqual(sealPixels, 150,""")
+    replace_once(
+        tests,
+        "                    isCardVisible = pixels.count(near:",
+        """                    print("REPRO-PIXELS preview \\(context) red30=\\(pixels.count(near: (0xA8, 0x32, 0x26), tolerance: 30)) paper=\\(pixels.count(near: (0xE7, 0xE2, 0xD5), tolerance: 3))")
+                    isCardVisible = pixels.count(near:""")

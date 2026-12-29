@@ -20,7 +20,7 @@ final class ReproUITests: XCTestCase {
 
     /// 分享面板里点「存储图像」:Info.plist 没有相册写入说明,怀疑会闪退
     func test6_zhSave() {
-        scenario(lang: "zh", entry: "分享合盘卡", share: "分享", save: ["存储图像", "Save Image", "儲存影像"])
+        scenario(lang: "zh", entry: "分享合盘卡", share: "分享", save: ["保存图像", "存储图像", "Save Image", "儲存影像"])
     }
 
     private let start = Date()
@@ -156,38 +156,57 @@ final class ReproUITests: XCTestCase {
         }
     }
 
-    private func saveImage(_ app: XCUIApplication, activity: XCUIElement, labels: [String]) {
+    private func labels(_ app: XCUIApplication) -> [String] {
+        let elements = app.buttons.allElementsBoundByIndex + app.cells.allElementsBoundByIndex
+        return elements.map(\.label).filter { !$0.isEmpty }
+    }
+
+    private func saveImage(_ app: XCUIApplication, activity: XCUIElement, labels wanted: [String]) {
+        sleep(4)
+        shot("6-panel")
+        mark("panel items=\(labels(app))")
         let target = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+            .matching(NSPredicate(format: "label IN %@", wanted)).firstMatch
         if !(target.exists && target.isHittable) {
             let more = app.descendants(matching: .any).matching(
                 NSPredicate(format: "label IN {'View More', '显示更多', '查看更多', '更多选项'}")).firstMatch
-            if more.exists { more.tap(); mark("view more tapped"); sleep(3) }
+            if more.exists { more.tap(); mark("view more tapped"); sleep(4) }
+            shot("6b-panel-expanded")
+            mark("expanded items=\(labels(app))")
             var swipes = 0
-            while !(target.exists && target.isHittable) && swipes < 4 {
-                activity.swipeUp()
+            while !(target.exists && target.isHittable) && swipes < 3 {
+                app.swipeUp()
                 swipes += 1
-                sleep(1)
+                sleep(2)
             }
+            mark("after swipes items=\(labels(app))")
         }
-        shot("6-save-list")
-        let names = activity.descendants(matching: .cell).allElementsBoundByIndex.prefix(40).map(\.label)
-        mark("activity cells=\(names)")
-        guard target.exists else { mark("RESULT save item not found"); return }
+        guard target.exists else { mark("RESULT save item not found"); shot("6c-not-found"); return }
+        mark("RESULT save item found label=\(target.label)")
         target.tap()
-        mark("save tapped label=\(target.label)")
+        mark("save tapped")
         sleep(3)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let alert = springboard.alerts.firstMatch
-        if alert.waitForExistence(timeout: 5) {
+        if alert.waitForExistence(timeout: 8) {
             mark("alert=\(alert.label) buttons=\(alert.buttons.allElementsBoundByIndex.map(\.label))")
             shot("7-save-alert")
             alert.buttons.element(boundBy: max(0, alert.buttons.count - 1)).tap()
-            sleep(3)
+            sleep(4)
+        } else {
+            mark("no permission alert")
         }
         shot("8-after-save")
         mark("RESULT save app state=\(app.state.rawValue) (4 = 还在前台, 1 = 已退出)")
-        XCTAssertEqual(app.state, .runningForeground, "点「存储图像」后 App 不在前台了")
+        XCTAssertEqual(app.state, .runningForeground, "点「保存图像」后 App 不在前台了")
+        // 存完还能不能接着点
+        let share = app.buttons["分享"]
+        mark("after save share exists=\(share.exists) hittable=\(share.exists && share.isHittable)")
+        if share.exists, share.isHittable {
+            share.tap()
+            mark("RESULT share again after save presented=\(activity.waitForExistence(timeout: 20))")
+            shot("9-share-again")
+        }
     }
 
     /// XCUITest 每一步都等 App「动画停下来」;App 里有常驻的呼吸动画,会一直等到超时。
