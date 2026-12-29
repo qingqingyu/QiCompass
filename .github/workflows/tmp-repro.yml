@@ -22,7 +22,10 @@ jobs:
             plan: "current@large:unit noseal@large:unit"
           - name: unit-latest
             os: macos-latest
-            plan: "current@large:unit"
+            plan: "current@large:unit noseal@large:unit"
+          - name: unit-26
+            os: macos-26
+            plan: "current@large:unit noseal@large:unit"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     steps:
