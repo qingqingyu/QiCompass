@@ -11,8 +11,9 @@ IFS=$'\t' read -r UDID LABEL <<<"$(python3 "$HERE/pick_device.py")"
 echo "REPRO device=$LABEL udid=$UDID"
 xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b | tail -1
 
-# 计划:「改法:测试,测试 改法:测试」,同一台机器里依次编译、依次点
-PLAN="${REPRO_PLAN:-current:test1_zh,test2_en}"
+# 计划:「改法@系统文字大小:测试,测试 …」,同一台机器里依次编译、依次点。改法相同就不重编。
+# 改法 = variants/<名字>/:REF 文件写提交号 = 整个 ios/ 换成那一版;*.swift.txt = 盖上这几个文件
+PLAN="${REPRO_PLAN:-current@large:test1_zh,test2_en}"
 
 xcodebuild build-for-testing -project "$HERE/uitest/Repro.xcodeproj" -scheme Repro \
   -destination "id=$UDID" -derivedDataPath "$ROOT/ddt" > "$OUT/build-uitest.log" 2>&1 \
@@ -25,31 +26,47 @@ build() {
     USE_MOCK_API_CLIENT=YES COMPILER_INDEX_STORE_ENABLE=NO "$@" > "$OUT/build-$variant.log" 2>&1
 }
 
-failed=0
+# 换源码:从提交里的 ios/ 出发,再换成这一种改法,最后打复现补丁
+prepare() {
+  local dir="$HERE/variants/$variant" ref=HEAD f name target
+  if [ -f "$dir/REF" ]; then
+    git -C "$ROOT" fetch -q --depth 1 origin "$(cat "$dir/REF")" || return 1
+    ref="$(cat "$dir/REF")"
+  fi
+  rm -rf "$ROOT/ios" && git -C "$ROOT" checkout -q "$ref" -- ios || return 1
+  for f in "$dir"/*.swift.txt; do
+    [ -f "$f" ] || continue
+    name="$(basename "$f" .txt)"
+    target="$(find "$ROOT/ios/QiCompass/QiCompass" -name "$name" | head -1)"
+    [ -n "$target" ] || { echo "找不到 $name"; return 1; }
+    cp "$f" "$target"; echo "REPRO $variant 换上 $name"
+  done
+  echo "REPRO $variant 源码 = $(git -C "$ROOT" log -1 --format='%h %ad' --date=iso "$ref")"
+  python3 "$HERE/patch_app.py"
+}
+
+failed=0; built=""
 for item in $PLAN; do
-  variant="${item%%:*}"; tests="$(echo "${item#*:}" | tr ',' ' ')"
-  # 每种改法都从提交里的源码出发,再盖上这一种的文件,最后打复现补丁
-  git -C "$ROOT" checkout -q -- ios || exit 1
-  if [ -d "$HERE/variants/$variant" ]; then
-    for f in "$HERE/variants/$variant"/*.swift.txt; do
-      name="$(basename "$f" .txt)"
-      target="$(find "$ROOT/ios/QiCompass/QiCompass" -name "$name" | head -1)"
-      [ -n "$target" ] || { echo "找不到 $name"; exit 1; }
-      cp "$f" "$target"; echo "REPRO $variant 换上 $name"
-    done
-  elif [ "$variant" != current ]; then
+  head="${item%%:*}"; tests="$(echo "${item#*:}" | tr ',' ' ')"
+  variant="${head%%@*}"; size=large; [ "$head" = "$variant" ] || size="${head#*@}"
+  if [ "$variant" != current ] && [ ! -d "$HERE/variants/$variant" ]; then
     echo "没有 variants/$variant"; exit 1
   fi
-  python3 "$HERE/patch_app.py" || exit 1
-  echo "REPRO $variant build start $(date +%T)"
-  if ! build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=; then
-    grep -E "error:" "$OUT/build-$variant.log" | sort -u | head -40; tail -30 "$OUT/build-$variant.log"; exit 1
+  if [ "$built" != "$variant" ]; then
+    prepare || exit 1
+    echo "REPRO $variant build start $(date +%T)"
+    if ! build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=; then
+      grep -E "error:" "$OUT/build-$variant.log" | sort -u | head -40; tail -30 "$OUT/build-$variant.log"; exit 1
+    fi
+    built="$variant"
+    echo "REPRO $variant build ok $(date +%T)"
   fi
-  echo "REPRO $variant build ok $(date +%T)"
   APP="$ROOT/dd/Build/Products/Debug-iphonesimulator/QiCompass.app"
+  xcrun simctl ui "$UDID" content_size "$size" || exit 1
+  echo "REPRO 系统文字大小 = $(xcrun simctl ui "$UDID" content_size)"
 
   for t in $tests; do
-    tag="$variant-$t"
+    tag="$variant-$size-$t"
     if [ "$t" = test4_systemZh ]; then
       xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CN en-CN
       xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLocale zh_CN

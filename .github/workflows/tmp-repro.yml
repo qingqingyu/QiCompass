@@ -28,7 +28,7 @@ jobs:
           xcrun simctl list devices available | head -40
       - name: Repro
         env:
-          REPRO_PLAN: "current:test1_zh,test2_en gridfix:test1_zh,test2_en"
+          REPRO_PLAN: "old@extra-extra-extra-large:test1_zh,test2_en old@large:test1_zh current@extra-extra-extra-large:test1_zh"
         run: bash .github/tmp-repro/run.sh
       - name: Upload
         if: always()
