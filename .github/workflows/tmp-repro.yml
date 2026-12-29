@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tmp-repro-pair-share-new
+  group: tmp-repro-pair-share-unit
   cancel-in-progress: true
 jobs:
   repro:
@@ -18,10 +18,12 @@ jobs:
       matrix:
         include:
           - name: unit
+            os: xcode-27
             plan: "current@large:unit"
-          - name: save
-            plan: "current@extra-extra-extra-large:test6_zhSave nokey@extra-extra-extra-large:test6_zhSave"
-    runs-on: xcode-27
+          - name: unit-latest
+            os: macos-latest
+            plan: "current@large:unit"
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
