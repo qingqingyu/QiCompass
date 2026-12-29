@@ -602,8 +602,8 @@ final class PairShareCardContentTests: XCTestCase {
                     "\(context) (\(x),\(y)) 应为亮色宣纸,实际 \(rgba)")
             }
             // 「合」印:认一整块朱红(22pt 见方的印面,实测约 300 像素)。火行字 #A85A42 离朱红只差 40,
-            // 容差给到 40 会把它也算进来。App 里真正分享的那张图有没有印,由下面的预览页用例看:
-            // 这里直接出图时 onAppear 会跑,App 里不会,只看这里发现不了缺印
+            // 容差给到 40 会把它也算进来。这里直接出图时 onAppear 会跑,App 里出的图缺过印、这里却看不出来;
+            // 下面的预览页用例走 App 同一条出图路径,那里也查印
             let sealPixels = pixels.count(near: (0xA8, 0x32, 0x26), tolerance: 20)
             XCTAssertGreaterThanOrEqual(sealPixels, 150,
                                         "\(context) 快照里的朱红只有 \(sealPixels) 像素——「合」印没渲染出来")
