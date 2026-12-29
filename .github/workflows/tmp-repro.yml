@@ -1,0 +1,48 @@
+# 临时:复现「中文界面下 分享合盘卡 → 分享 点不动」。只在这个修复分支上触发,
+# 查清后连同 .github/tmp-repro/ 一起删掉,不进 main。
+name: tmp-repro-pair-share
+on:
+  push:
+    branches: [claude/chinese-heban-card-freeze-v57ttq]
+    paths: ['.github/workflows/tmp-repro.yml', '.github/tmp-repro/**']
+permissions:
+  contents: read
+concurrency:
+  group: tmp-repro-pair-share
+  cancel-in-progress: true
+jobs:
+  repro:
+    name: ${{ matrix.runner }} / ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: xcode-27, variant: current }
+          - { runner: xcode-27, variant: before }
+          - { runner: macos-latest, variant: current }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | head -40
+      - name: Repro
+        env:
+          REPRO_VARIANT: ${{ matrix.variant }}
+        run: bash .github/tmp-repro/run.sh
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repro-${{ matrix.runner }}-${{ matrix.variant }}
+          path: |
+            repro-out/**
+            !repro-out/**/*.xcresult/**
+          include-hidden-files: false
+          retention-days: 3
+      - name: Dump shots
+        if: always()
+        run: bash .github/tmp-repro/dump_shots.sh
