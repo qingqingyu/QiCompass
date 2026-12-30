@@ -15,7 +15,7 @@ import SwiftUI
 /// - 时令表边界:1/31 23:59 平时、2/1 00:00 情人节、2/15 23:59 情人节、2/16 00:00 平时
 /// - TASK-38.5:设备日历是佛历 / 日本年号 / 民国历时,落款仍按公历日判定
 /// - 渲染:简体 / 繁体 ImageRenderer 出图都是 360×640、强制亮色(外层深色也宣纸底)、「合」印在快照里可见
-/// - 预览页:三语都真的挂进窗口跑一遍,排得完版、预览图出得来(2026-12-28 真机卡死)
+/// - 预览页:三语 × 两档系统字号都真的弹出来跑一遍,不卡死、看得到卡面(2026-12-28 真机卡死)
 @MainActor
 final class PairShareCardContentTests: XCTestCase {
 
@@ -601,9 +601,12 @@ final class PairShareCardContentTests: XCTestCase {
                     abs(rgba.0 - 0xE7) <= 3 && abs(rgba.1 - 0xE2) <= 3 && abs(rgba.2 - 0xD5) <= 3,
                     "\(context) (\(x),\(y)) 应为亮色宣纸,实际 \(rgba)")
             }
-            // 「合」印:快照不依赖 onAppear,朱红必须在图里
-            XCTAssertTrue(pixels.containsColorNear((0xA8, 0x32, 0x26), tolerance: 40),
-                          "\(context) 快照里找不到朱红——「合」印没渲染出来")
+            // 「合」印:认一整块朱红(22pt 见方的印面,实测约 300 像素)。火行字 #A85A42 离朱红只差 40,
+            // 容差给到 40 会把它也算进来。这里直接出图时 onAppear 会跑,App 里出的图缺过印、这里却看不出来;
+            // 下面的预览页用例走 App 同一条出图路径,那里也查印
+            let sealPixels = pixels.count(near: (0xA8, 0x32, 0x26), tolerance: 20)
+            XCTAssertGreaterThanOrEqual(sealPixels, 150,
+                                        "\(context) 快照里的朱红只有 \(sealPixels) 像素——「合」印没渲染出来")
             // 双盘表的干支(墨 / 五行色)与中轴细线
             XCTAssertTrue(pixels.containsColorNear((0x1C, 0x1B, 0x1E), tolerance: 30),
                           "\(context) 快照里找不到墨字——评估卡的值没渲染出来")
@@ -628,39 +631,97 @@ final class PairShareCardContentTests: XCTestCase {
 
     // MARK: - 预览页
 
-    /// 2026-12-28 真机:中文界面点「分享合盘卡」后整个 App 不再响应。上面的出图用例一直是绿的——
-    /// 它们只走 `ImageRenderer`,不经过预览页。这里把预览页挂进窗口:主线程若陷在排版里,
-    /// 用例会停在这一步跑不完;跑完了还要在页面上找到卡面那枚朱红「合」印,证明预览图已经出来。
-    func test预览页挂进窗口_三语都能排完版并显示卡面() async throws {
-        for language in Self.languages {
-            freezeLanguage(language)
-            let context = language.rawValue
-            let host = UIHostingController(rootView: PairShareSheet(
-                input: input(relation: Self.relations[1], fiveElements: "互补佳", alias: "阿杰", language: language)))
-            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            defer {
-                window.isHidden = true
-                window.rootViewController = nil
-            }
-            window.layoutIfNeeded()
+    /// 2026-12-28 真机:中文界面点「分享合盘卡」后整个 App 不再响应。2026-12-29 在模拟器里用旧代码复现:
+    /// 旧预览页弹出时自己量卡面高度、改状态、再排版,高度落在某些值上就停不下来——调大系统「文字大小」的
+    /// 中文卡会卡;换成本用例的数据,是默认字号的英文卡会卡。
+    /// 上面的出图用例只走 `ImageRenderer`,不经过预览页,一直是绿的。这里照合盘页的样子把预览页真的弹出来
+    /// (两档系统字号 × 三语),弹得出来、看得到卡面(含「合」印)才算过。
+    func test预览页弹出_三语两档系统字号都不卡死并显示卡面() async throws {
+        let scene = try await Self.hostWindowScene()
+        for textSize in [UIContentSizeCategory.large, .extraExtraExtraLarge] {
+            for language in Self.languages {
+                freezeLanguage(language)
+                let context = "\(language.rawValue) 系统字号 \(textSize.rawValue)"
+                let presenter = UIHostingController(rootView: PreviewSheetPresenter(
+                    input: input(relation: Self.relations[1], fiveElements: "互补佳", alias: "阿杰", language: language)))
+                let window = UIWindow(windowScene: scene)
+                window.traitOverrides.preferredContentSizeCategory = textSize
+                window.rootViewController = presenter
+                let watchdog = Self.startWatchdog(context)
+                window.makeKeyAndVisible()
+                defer {
+                    watchdog.cancel()
+                    window.isHidden = true
+                    window.rootViewController = nil
+                }
 
-            // 渲染在 `task` 里做,让出主线程等它跑完;排版停不下来的话,这一句等不回来
-            try await Task.sleep(for: .seconds(1))
-
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let snapshot = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                // 等预览页弹出来、卡面渲染完(渲染在 `task` 里做)。朱红「合」印 + 宣纸底都在才算看到卡面:
+                // 渲染失败的提示字也是朱红,出图前的占位也是宣纸底,只认一种会误判通过。
+                // 预览是 0.6 倍的卡,印面约 13pt 见方;容差 30 以内没有火行字
+                var snapshot = UIImage()
+                var isCardVisible = false
+                let deadline = Date().addingTimeInterval(10)
+                while isCardVisible == false, Date() < deadline {
+                    try await Task.sleep(for: .milliseconds(300))
+                    snapshot = Self.snapshot(of: window)
+                    let pixels = try PixelReader(image: snapshot)
+                    isCardVisible = pixels.count(near: (0xA8, 0x32, 0x26), tolerance: 30) >= 30
+                        && pixels.containsColorNear((0xE7, 0xE2, 0xD5), tolerance: 3)
+                }
+                XCTAssertEqual(
+                    presenter.presentedViewController?.traitCollection.preferredContentSizeCategory, textSize,
+                    "\(context) 预览页没有弹出来,或没有用上这一档系统字号")
+                if isCardVisible == false {
+                    let attachment = XCTAttachment(image: snapshot)
+                    attachment.name = "pair-share-preview-\(language.rawValue)-\(textSize.rawValue)"
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                    XCTFail("\(context) 预览页上看不到卡面(要同时有朱红「合」印和宣纸底),截图见附件")
+                }
             }
-            let pixels = try PixelReader(image: snapshot)
-            XCTAssertTrue(pixels.containsColorNear((0xA8, 0x32, 0x26), tolerance: 40),
-                          "\(context) 预览页上找不到朱红「合」印——卡面预览没有显示出来")
-            // 渲染失败的提示字也是朱红,只认颜色会误判通过;那时页面上没有宣纸底
-            XCTAssertTrue(pixels.containsColorNear((0xE7, 0xE2, 0xD5), tolerance: 3),
-                          "\(context) 预览页上找不到宣纸底——显示的是失败提示,不是卡面")
         }
+    }
+
+    /// 测试宿主 App 的窗口场景。窗口要挂在场景上才会真的显示,弹出预览页、截图都靠它。
+    private static func hostWindowScene() async throws -> UIWindowScene {
+        func current() -> UIWindowScene? {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        }
+        let deadline = Date().addingTimeInterval(10)
+        while current() == nil, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return try XCTUnwrap(current(), "测试宿主 App 一直没有窗口场景")
+    }
+
+    private static func snapshot(of window: UIWindow) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
+
+    /// 主线程卡死时,用例里的等待都不会返回,整轮测试会停在这一条。后台计时,到点还没取消就带着原因崩掉:
+    /// Xcode 把这一条记成失败,接着跑后面的用例。
+    private nonisolated static func startWatchdog(_ context: String, seconds: Int = 60) -> DispatchWorkItem {
+        let item = DispatchWorkItem {
+            fatalError("\(context) 弹出预览页后 \(seconds) 秒主线程没有回来:排版卡死")
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(seconds), execute: item)
+        return item
+    }
+}
+
+/// 与合盘页同样的弹法:先有一页,再用 `.sheet` 弹出预览页。
+private struct PreviewSheetPresenter: View {
+    let input: PairShareCardContent.Input
+    @State private var isPresented = false
+
+    var body: some View {
+        Color.white
+            .onAppear { isPresented = true }
+            .sheet(isPresented: $isPresented) { PairShareSheet(input: input) }
     }
 }
 
@@ -700,13 +761,17 @@ private struct PixelReader {
     }
 
     func containsColorNear(_ target: (Int, Int, Int), tolerance: Int) -> Bool {
-        for i in stride(from: 0, to: buffer.count, by: 4) {
+        count(near: target, tolerance: tolerance) > 0
+    }
+
+    /// 与目标色每个通道都差不超过 `tolerance` 的像素有多少。
+    func count(near target: (Int, Int, Int), tolerance: Int) -> Int {
+        stride(from: 0, to: buffer.count, by: 4).reduce(into: 0) { total, i in
             if abs(Int(buffer[i]) - target.0) <= tolerance,
                abs(Int(buffer[i + 1]) - target.1) <= tolerance,
                abs(Int(buffer[i + 2]) - target.2) <= tolerance {
-                return true
+                total += 1
             }
         }
-        return false
     }
 }
