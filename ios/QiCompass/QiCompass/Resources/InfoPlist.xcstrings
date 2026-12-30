@@ -24,6 +24,30 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "相册写入说明:分享合盘卡 → 系统分享面板点「保存图像」时弹出(只写入,不读取)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used only to save the pair card you choose to your photo library. KnowFate never reads your photos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只用来把你选择保存的合盘卡存进相册，不会读取你的照片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只用來把你選擇儲存的合盤卡存進相簿，不會讀取你的照片。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
