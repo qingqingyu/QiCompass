@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import importlib
+import os
+import re
 
 import pytest
 
@@ -61,6 +63,13 @@ def test_resolve_passthrough_non_router():
 # ===== config 解析 fail-fast =====
 
 def _reload_config(monkeypatch, **env) -> object:
+    # 先清掉环境里已有的 AI_ROUTE_N_* 组再按用例设值:这三条用例都以「某键缺失」为前提
+    # (缺 MODULES / 缺 MODEL),本机 .env 若配了完整一组(发版脚本 pytest 前会 source .env),
+    # 前提就不成立——test_config_partial_route_group_raises 在本机必挂、干净 CI 上必过。
+    # 清的是 env 不是 config:reload 会按清后的 env 重解析;monkeypatch teardown 原样还原。
+    for key in list(os.environ):
+        if re.match(r"^AI_ROUTE_\d+_", key):
+            monkeypatch.delenv(key)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     from app import config
