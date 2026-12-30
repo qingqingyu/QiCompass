@@ -10,10 +10,10 @@
 |---|---|---|
 | `listing-zh.md` | 旧版中国区商店文案 | **已作废**,以 `docs/appstore-metadata.md` 三语版为准 |
 | `iap-listing.md` | 三个内购的三语显示名称 / 描述 + 审核备注 | v0.2(2026-12-28),待用户过目 |
-| `privacy-policy.md` | 隐私政策可发布正文 | v0.5(2026-12-28 补第五、六章输入披露、分级 9+;生效日期 2026-12-28、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 2026-12-18 已上线);**v0.5 待重新部署官网** |
-| `review-compliance.md` | 审核合规要点(话术边界 / 隐私 / IAP / 年龄分级) | v0.3(2026-12-28) |
+| `privacy-policy.md` | 隐私政策可发布正文 | v0.5(2026-12-30 第五、六章不再收集输入、分级 9+;生效日期 2026-12-30、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 2026-12-18 已上线);**v0.5 待重新部署官网** |
+| `review-compliance.md` | 审核合规要点(话术边界 / 隐私 / IAP / 年龄分级) | v0.4(2026-12-30) |
 | `screenshots-plan.md` | 截图与预览视频规划 | 草稿 v0.1(规划完,图未做) |
-| `review-notes.md` | App Review 备注(测试步骤 / 4.3 差异说明 / AI 授权位置) | v0.2(2026-12-28),提交前确认项见文末 |
+| `review-notes.md` | App Review 备注(测试步骤 / 4.3 差异说明 / AI 授权位置) | v0.3(2026-12-30),提交前确认项见文末 |
 
 ## 上架流程清单(v1 不上中国大陆;三语同时上)
 

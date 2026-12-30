@@ -1023,11 +1023,11 @@ enum L10n {
         static let aboutPrivacy3 = String(localized: "profile.about.privacy3")
 
         /// 隐私 4(T11 新增:合盘称呼与问事原文也发给 AI——对齐 Apple 5.1.2(i)
-        /// 「清楚披露发给谁」);2026-12-28 补第伍、陆章(M4 / M5)填写的内容——此前漏披露。
+        /// 「清楚披露发给谁」)。第伍、陆章 2026-12-30 起不再向用户提问,不列。
         /// 新增任何「用户填写 → 进 prompt」的输入,须同步改本条三语值、隐私政策三处
         /// (tmp/app-store-launch/privacy-policy.md 与官网 en / zh-hant 页)并 bump
         /// `DataConsent.currentVersion`。
-        /// zh: "合盘时填写的称呼、问事时输入的问题，以及第伍、陆章里填的年龄、近来的身体状况、资产收入概况和风险偏好，也会发给 AI 服务，用于生成解读和回答。"
+        /// zh: "合盘时填写的称呼、问事时输入的问题，也会发给 AI 服务，用于生成解读和回答。"
         static let aboutPrivacy4 = String(localized: "profile.about.privacy4")
 
         // -- S10 补时辰常驻入口(D7:静默态下唯一保留的主动入口)--
@@ -1065,163 +1065,6 @@ enum L10n {
         /// 标题漏迁,en/zh-hant 直出中文)。
         /// zh: "重置失败";en: "Reset failed"
         static let resetFailedTitle = String(localized: "profile.reset.failedTitle")
-    }
-
-    // MARK: - M4 健康输入两问(ChapterReadingInputForm 消费;i18n 补录 2026-08-29)
-
-    /// M4 精力曲线「生成前两问」(阅读页页内表单;2026-11-08 目录批章名更新,原健康续航)。
-    /// `required` / `cta.*` 与 M5 财富两问共用引用(key 不重复建)。
-    /// 选项 value(睡眠/疲劳/体重/情绪/其他)是提交 payload,不本地化,不进本表。
-    enum HealthForm {
-        /// 表单下的说明。zh: "提交后本章按你的情况生成 · 信息仅用于本命主的健康章，不进入其它章节"
-        /// en: "This chapter is written around your answers. They're used here only, not in any other chapter."
-        static let note = String(localized: "healthform.note")
-
-        /// 章头 kicker。
-        /// zh: "第 伍 章 · 生成前两问";en: "Chapter V · Two questions first"
-        static let kicker = String(localized: "healthform.kicker")
-
-        /// 章题。
-        /// zh: "精力曲线 · 因你而异";en: "Energy curve · shaped by you"
-        static let title = String(localized: "healthform.title")
-
-        /// 副题(章题之下)。
-        /// zh: "这一章结合你的年龄与近况推演，答案只影响本章内容。仅供参考，不替代医生。"
-        /// en: "This chapter draws on your age and current state. Your answers shape this chapter only. For reference — not medical advice."
-        static let subtitle = String(localized: "healthform.subtitle")
-
-        /// Q1 问题名。
-        /// zh: "你的年龄";en: "Your age"
-        static let ageQuestion = String(localized: "healthform.age.question")
-
-        /// 「必答」朱红小字(M4/M5 共用)。
-        /// zh: "必答";en: "Required"
-        static let required = String(localized: "healthform.required")
-
-        /// 年龄减小按钮 accessibilityLabel。
-        /// zh: "减小年龄";en: "Decrease age"
-        static let ageDecrease = String(localized: "healthform.age.decrease")
-
-        /// 年龄增大按钮 accessibilityLabel。
-        /// zh: "增大年龄";en: "Increase age"
-        static let ageIncrease = String(localized: "healthform.age.increase")
-
-        /// stepper 年龄值(zh "30 岁" / en "30 yrs")。
-        static func ageValue(_ age: Int) -> String {
-            String(format: String(localized: "healthform.age.value"), age)
-        }
-
-        /// Q2 问题名。
-        /// zh: "近来的身体状况";en: "How you've been feeling"
-        static let concernQuestion = String(localized: "healthform.concern.question")
-
-        /// chip「睡眠」短标。zh: "睡眠";en: "Sleep"
-        static let concernSleep = String(localized: "healthform.concern.sleep")
-
-        /// chip「疲劳」短标。zh: "疲劳";en: "Fatigue"
-        static let concernFatigue = String(localized: "healthform.concern.fatigue")
-
-        /// chip「体重」短标。zh: "体重";en: "Weight"
-        static let concernWeight = String(localized: "healthform.concern.weight")
-
-        /// chip「情绪」短标。zh: "情绪";en: "Mood"
-        static let concernMood = String(localized: "healthform.concern.mood")
-
-        /// chip「其他」短标。zh: "其他";en: "Other"
-        static let concernOther = String(localized: "healthform.concern.other")
-
-        /// 「睡眠」选中 detail 注。
-        /// zh: "入睡难 / 醒得早 / 不解乏";en: "Hard to fall asleep / waking early / unrefreshed"
-        static let concernSleepDetail = String(localized: "healthform.concern.sleep.detail")
-
-        /// 「疲劳」选中 detail 注。
-        /// zh: "工作日长期精力不济";en: "Running on empty on workdays"
-        static let concernFatigueDetail = String(localized: "healthform.concern.fatigue.detail")
-
-        /// 「体重」选中 detail 注。
-        /// zh: "代谢 / 食欲 / 体型";en: "Metabolism / appetite / body shape"
-        static let concernWeightDetail = String(localized: "healthform.concern.weight.detail")
-
-        /// 「情绪」选中 detail 注。
-        /// zh: "焦虑 / 低落 / 易怒";en: "Anxiety / low mood / irritability"
-        static let concernMoodDetail = String(localized: "healthform.concern.mood.detail")
-
-        /// 「其他」选中 detail 注。
-        /// zh: "暂无法填细节，仅告知大类";en: "No details for now — just the category"
-        static let concernOtherDetail = String(localized: "healthform.concern.other.detail")
-
-        /// 提交 CTA 标题(M4/M5 共用)。
-        /// zh: "生成本章";en: "Generate this chapter"
-        static let ctaGenerate = String(localized: "healthform.cta.generate")
-
-        /// 提交 CTA loading(M4/M5 共用)。
-        /// zh: "生成中…";en: "Divining…"
-        static let ctaLoading = String(localized: "healthform.cta.loading")
-
-        /// CTA 之下「稍后」Micro 注(M4/M5 共用)。
-        /// zh: "稍后在章节内补答也可";en: "You can also answer later in the chapter"
-        static let ctaLater = String(localized: "healthform.cta.later")
-    }
-
-    // MARK: - M5 财富输入表单(WealthInputForm;i18n 补录 2026-08-29)
-
-    /// M5 生财之道「生成前两问」输入 sheet(2026-11-08 目录批章名更新,原财富结构)。
-    /// 章头「取消」走 `L10n.Common.cancel`,「必答」/「生成本章」等走 `L10n.HealthForm`(共用)。
-    /// preference value(保守/平衡/进攻)是提交 payload,不本地化,不进本表。
-    enum WealthForm {
-        /// 表单下的说明。zh: "提交后本章按你的情况生成 · 信息仅用于本命主的财富章，不进入其它章节"
-        /// en: "This chapter is written around your answers. They're used here only, not in any other chapter."
-        static let note = String(localized: "wealthform.note")
-
-        /// 章头 kicker。
-        /// zh: "第 陆 章 · 生成前两问";en: "Chapter VI · Two questions first"
-        static let kicker = String(localized: "wealthform.kicker")
-
-        /// 章题。
-        /// zh: "生财之道 · 因你而异";en: "How you earn · shaped by you"
-        static let title = String(localized: "wealthform.title")
-
-        /// 副题(章题之下)。
-        /// zh: "这一章结合你的资产概况与风险偏好推演，答案只影响本章内容。自我认知参考，不构成投资建议。"
-        /// en: "This chapter draws on your assets and risk appetite. Your answers shape this chapter only. Self-knowledge only — not investment advice."
-        static let subtitle = String(localized: "wealthform.subtitle")
-
-        /// Q1 问题名(问题标签与 TextField 标题共用同一 key)。
-        /// zh: "资产 / 收入概况";en: "Assets & income snapshot"
-        static let assetsQuestion = String(localized: "wealthform.assets.question")
-
-        /// Q1 输入占位。
-        /// zh: "如:中等收入，有积蓄，无房产";en: "e.g. median income, some savings, no property"
-        static let assetsPlaceholder = String(localized: "wealthform.assets.placeholder")
-
-        /// Q1 脚注(计数器左侧)。
-        /// zh: "可粗略，不需精确数字";en: "Rough is fine — no exact numbers"
-        static let assetsHint = String(localized: "wealthform.assets.hint")
-
-        /// Q2 问题名。
-        /// zh: "风险偏好";en: "Risk appetite"
-        static let riskQuestion = String(localized: "wealthform.risk.question")
-
-        /// chip「保守」短标。zh: "保守";en: "Conservative"
-        static let riskConservative = String(localized: "wealthform.risk.conservative")
-
-        /// chip「平衡」短标。zh: "平衡";en: "Balanced"
-        static let riskBalanced = String(localized: "wealthform.risk.balanced")
-
-        /// chip「进攻」短标。zh: "进攻";en: "Aggressive"
-        static let riskAggressive = String(localized: "wealthform.risk.aggressive")
-
-        /// 「保守」选中 hint 注。
-        /// zh: "保本为先，不愿承担亏损";en: "Capital first — no losses please"
-        static let riskConservativeHint = String(localized: "wealthform.risk.conservative.hint")
-
-        /// 「平衡」选中 hint 注。
-        /// zh: "中等风险，稳健增长";en: "Moderate risk, steady growth"
-        static let riskBalancedHint = String(localized: "wealthform.risk.balanced.hint")
-
-        /// 「进攻」选中 hint 注。
-        /// zh: "高波动换高回报可能";en: "High volatility for a shot at high returns"
-        static let riskAggressiveHint = String(localized: "wealthform.risk.aggressive.hint")
     }
 
     // MARK: - 问事次数包购买墙(S4c C3)
@@ -1321,12 +1164,6 @@ enum L10n {
 
         /// 贰 据:M0 主导十神(「名字 · 短释」)。
         static let basisDominant = String(localized: "paywall.personal.basis.dominant")
-
-        /// 叁 据:静态,M4 会先问的两件事。
-        static let basisAskHealth = String(localized: "paywall.personal.basis.askHealth")
-
-        /// 肆 据:静态,M5 会先问的两件事。
-        static let basisAskWealth = String(localized: "paywall.personal.basis.askWealth")
 
         /// 伍 据:M0 核心循环的起止十神。
         static let basisCoreLoop = String(localized: "paywall.personal.basis.coreLoop")
@@ -1834,8 +1671,7 @@ enum L10n {
             String(localized: isOwned ? "deepchain.notify.titleOwned" : "deepchain.notify.titleFree")
         }
 
-        /// 完成通知正文(章数为当下已成章数,随可跑口径浮动:未购 2;
-        /// 已购且 M4/M5 输入已填 8;已购但 M4/M5 待输入时=6,如实报数不虚诺)。
+        /// 完成通知正文(章数为当下已成章数,随可跑口径浮动:未购 2,已购 8)。
         /// zh owned: "%lld 章俱备 · 回来续读" / free: "免费 %lld 章已成 · 回来开启"
         /// en owned: "%lld chapters woven — come back and read" / free: "%lld free chapters ready — come explore"
         static func notifyBody(chapterCount: Int, isOwned: Bool) -> String {
@@ -1887,7 +1723,7 @@ enum L10n {
 
     /// 共享文案(跨模块复用:CountdownResetLabel / DailyLimitReachedView / M4-M5 章头取消)。
     enum Common {
-        /// 取消按钮(M4/M5 输入 sheet 章头等)。
+        /// 取消按钮。
         /// zh: "取消";en: "Cancel"
         static let cancel = String(localized: "common.cancel")
 

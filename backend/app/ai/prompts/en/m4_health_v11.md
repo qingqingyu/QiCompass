@@ -29,16 +29,13 @@ Conclusions from earlier chapters (a basis only; the reader has read these, so c
 Summary: {structure_fingerprint}
 Talents: {innate}
 
-The reader's age: {age}
-What bothers the reader most right now: {current_concern}
-
 This chapter is about how the reader holds up from day to day. The reader sees five questions. Put your answers under each:
 1. "When are you at your best, and when at your worst?" → battery_type
   - type: one word, burst, climb or fluctuating
   - charge_pattern: one or two sentences, when, and doing what, the reader is at their best
   - drain_pattern: one or two sentences, when the reader is at their worst
   - evidence: one sentence, which part of the chart shows it
-2. "What knocks you off your highs?" → imbalance_risks, exactly 3 items, those related to what bothers the reader first
+2. "What knocks you off your highs?" → imbalance_risks, exactly 3 items, the most likely first
   - system: which part of the body or daily rhythm, such as sleep, digestion or mood, at most 4 words
   - trigger: one sentence, the situation that brings it on, nothing else
   - early_sign: one sentence, the first thing the reader would feel
@@ -52,7 +49,7 @@ This chapter is about how the reader holds up from day to day. The reader sees f
 5. "How do you stay out of slumps?" → weekly_maintenance, 3 items, one sentence each, things the reader can do every week
 
 You are not a doctor. Do not diagnose, name a condition, or mention medication, supplements or doses. Talk only about sleep, rhythm, rest and movement. The link between the Five Elements and the body is a traditional idea; do not present it as medical fact.
-medical_note: if what bothers the reader is a physical complaint that lasts or gets worse, say clearly that it is time to see a doctor and offer no substitute. If not, one sentence as a reminder.
+medical_note: one sentence reminding the reader that a physical complaint that lasts or gets worse needs a doctor, and that this letter is no substitute.
 
 Output JSON:
 {{

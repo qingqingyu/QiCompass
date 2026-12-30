@@ -1,9 +1,10 @@
-# App Review 备注草稿（v0.2，2026-12-28）
+# App Review 备注草稿（v0.3，2026-12-30）
 
 > 用途：App Store Connect →「App 审核信息 → 备注」。审核员读英文，正文用英文；中文对照供拍板。
 > 目的：①让审核员走通免费 + 付费流程（2.1）；②主动回应 4.3(b)——苹果把算命类（fortune telling）列为饱和品类，要求有明显不同或更好的体验；③说明第三方 AI 数据共享的授权位置（5.1.2(i)）。
 > 字数上限 4000 字符。三个内购各自的审核备注在 `iap-listing.md`。
-> v0.2 改动：删 Google 登录（App 内已无入口）；问事免费次数「每天几次」→「一共 3 次」；等待时间、标签名、按钮名按 App 英文界面核对；补出生地；补第二个人的样例生辰；补第五、六章会先问两个问题。
+> v0.2 改动：删 Google 登录（App 内已无入口）；问事免费次数「每天几次」→「一共 3 次」；等待时间、标签名、按钮名按 App 英文界面核对；补出生地；补第二个人的样例生辰。
+> v0.3 改动：第五、六章已不再向用户提问，相关描述删去。
 
 ---
 
@@ -21,7 +22,7 @@ HOW KNOWFATE DIFFERS FROM OTHER ASTROLOGY APPS
 HOW TO TEST (no account needed)
 1. Launch the app and tap "Get my free chart". Sample birth: 15 March 1990, 10:30, Taipei, female. On the confirmation screen, tick the data-sharing consent box and continue.
 2. Chart tab: the first two chapters are free. They are written by an AI service on request and usually take a minute or two. You can leave the screen while they generate.
-3. Tap a locked chapter (chapter 3 or later) to open the purchase screen. This is a one-time consumable purchase, not a subscription. "Restore purchases" is on the same screen. After purchase the remaining six chapters are written one after another, which can take several minutes. Chapters 5 and 6 first ask two short questions.
+3. Tap a locked chapter (chapter 3 or later) to open the purchase screen. This is a one-time consumable purchase, not a subscription. "Restore purchases" is on the same screen. After purchase the remaining six chapters are written one after another, which can take several minutes.
 4. Today tab: a daily reading (up to about 3 minutes the first time each day). The Ask feature includes 3 free questions in total per install; after that, a consumable pack of 15 questions is offered.
 5. Match tab: tap "Add partner". Sample: 20 August 1988, 14:00, Taipei, male. Two chapters are free (up to about 5 minutes); the other four are a separate consumable purchase.
 
@@ -30,7 +31,7 @@ ACCOUNT
 - Account deletion: Me tab > Settings > Delete Account (shown when signed in).
 
 PRIVACY AND THIRD-PARTY AI
-- Before the first chart is calculated, the user must tick a consent box. The "Privacy details" link next to it names the third-party AI providers (Z.ai and DeepSeek) and what they receive: chart data, birth time, birthplace and gender, plus names entered for compatibility readings, questions typed in Ask, and the answers given in chapters 5 and 6 (age, how the user has been feeling, assets and income, risk appetite).
+- Before the first chart is calculated, the user must tick a consent box. The "Privacy details" link next to it names the third-party AI providers (Z.ai and DeepSeek) and what they receive: chart data, birth time, birthplace and gender, plus names entered for compatibility readings and questions typed in Ask.
 - Privacy Policy: Me tab > About, and on every purchase screen. https://knowfate.app/en/privacy
 
 Contact: hello@knowfate.app
@@ -47,7 +48,7 @@ Contact: hello@knowfate.app
 **测试步骤**（不用登录）：
 1. 点「免费排盘」，样例生辰：1990-03-15 10:30 台北 女；确认页勾选数据授权。
 2. 「深度」页前两章免费，AI 现写，通常一两分钟。
-3. 点第三章以后的锁章 → 付费墙（消耗型、非订阅、同页有恢复购买）。买后六章依次生成，要几分钟；第五、六章会先问两个问题。
+3. 点第三章以后的锁章 → 付费墙（消耗型、非订阅、同页有恢复购买）。买后六章依次生成，要几分钟。
 4. 「今日」页每日解读，当天第一次最多约 3 分钟；问事每次安装一共送 3 次，用完可买 15 次包。
 5. 「合盘」页点「添加对方」，样例：1988-08-20 14:00 台北 男；两章免费（最多约 5 分钟），另外四章单独购买。
 
@@ -57,7 +58,7 @@ Contact: hello@knowfate.app
 
 ## 提交前要确认
 
-- [ ] 隐私披露已改好(2026-12-28:App 内隐私说明与授权句、隐私政策、官网两页);**提交前确认送审包含这次 iOS 改动,且官网已重新部署**
+- [ ] 隐私文案已改好(2026-12-30:App 内隐私说明与授权句、隐私政策、官网两页);**提交前确认送审包含这次 iOS 改动,且官网已重新部署**
 - [x] 两个样例生辰在生产后端能出盘（2026-12-28 用公开排盘接口实测，两张都是普通盘，喜忌正常给出）
 - [ ] 用送审的那个包，按上面 5 步在真机上原样走一遍，核对等待时间和按钮名（出盘以外的 AI 生成这次没有实测）
 - [ ] 第三方 AI 服务商以生产 `.env` 为准，与 App 内隐私说明、隐私政策三处一致

@@ -41,7 +41,7 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
         )
     }
 
-    func test_row_fetching_failed_needsInput_locked() {
+    func test_row_fetching_failed_locked() {
         XCTAssertEqual(
             ChapterRowModel.resolve(module: .m0, state: .fetching, hasEntitlement: false),
             .generating
@@ -49,10 +49,6 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
         XCTAssertEqual(
             ChapterRowModel.resolve(module: .m2, state: .failed(message: "网络不稳"), hasEntitlement: true),
             .retryable
-        )
-        XCTAssertEqual(
-            ChapterRowModel.resolve(module: .m4, state: .needsInput, hasEntitlement: true),
-            .needsInput
         )
         // VM 付费守卫显式置 locked(如购买回退):保持锁态,不被 entitlement 覆盖
         XCTAssertEqual(
@@ -217,9 +213,9 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
     // MARK: - ChainProgress(2026-09-08 断点续跑:主页进度横幅纯派生)
 
     func test_chainProgress_freeUser_runnableIsTwo() {
-        // 免费盘:runnable = M0/M1(付费未购不计、M4/M5 无输入不计),全未生成
+        // 免费盘:runnable = M0/M1(付费未购不计),全未生成
         let progress = ChainProgress.resolve(
-            moduleStates: [:], hasEntitlement: false, hasM4Input: false, hasM5Input: false
+            moduleStates: [:], hasEntitlement: false
         )
         XCTAssertEqual(progress.total, 2)
         XCTAssertEqual(progress.done, 0)
@@ -229,17 +225,9 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
 
     func test_chainProgress_entitled_excludesUnfilledM4M5_includesWhenFilled() {
         let states: [ModuleID: ModuleState] = [.m0: .ok(text: "a", cached: true)]
-        // 已购但 M4/M5 未填输入:runnable = M0-M3 + M6 + M7 = 6(等用户动作的章不占预计耗时)
-        let unfilled = ChainProgress.resolve(
-            moduleStates: states, hasEntitlement: true, hasM4Input: false, hasM5Input: false
-        )
-        XCTAssertEqual(unfilled.total, 6)
-        XCTAssertEqual(unfilled.done, 1)
-        XCTAssertEqual(unfilled.remaining, 5)
-        XCTAssertEqual(unfilled.estimatedMinutes, 4, "5 章 × 45s = 225s → ceil = 4 分钟")
-        // 填了输入:捌章全计
+        // 已购:捌章全计
         let filled = ChainProgress.resolve(
-            moduleStates: states, hasEntitlement: true, hasM4Input: true, hasM5Input: true
+            moduleStates: states, hasEntitlement: true
         )
         XCTAssertEqual(filled.total, 8)
         XCTAssertEqual(filled.done, 1)
@@ -260,7 +248,7 @@ final class DeepAnalysisChapterRowTests: XCTestCase {
             .m2: .ok(text: "b", cached: true),
         ]
         let progress = ChainProgress.resolve(
-            moduleStates: states, hasEntitlement: false, hasM4Input: false, hasM5Input: false
+            moduleStates: states, hasEntitlement: false
         )
         XCTAssertEqual(progress.total, 2)
         XCTAssertEqual(progress.done, 1)

@@ -22,7 +22,7 @@ L1 确定性(checks/deterministic)/ L2 接地(checks/grounding)/ L3 裁判(S05)�
     M1 (M0) → [innate, defensive, one_leverage]
     M2 (M0 + M1) → [threshold, switch_actions]
     M3 (M0) → [ideal_life_structure, environment_checklist]
-    M4 (M0 + 用户输入)
+    M4 (M0)
     M5 (M0 + M1 + M3 + 用户输入)
     M6 (M0 + M1 + M2) → [leverage]
     M7 (M1 + M2 + M3 + M6,不传 chart)
@@ -116,19 +116,6 @@ MODULE_DEPS: dict[str, tuple[str, ...]] = {
 
 # 确定性:固定 now,当前大运/流年不随真实时间漂移
 _FIXED_NOW = datetime(2025, 1, 15, 12, 0, tzinfo=timezone.utc)
-
-
-# ---------- M4/M5 用户输入(spike 固定值;生产由 iOS Stage 8 收集) ----------
-
-_M4_USER_INPUT: dict[str, Any] = {
-    "age": 32,
-    "current_concern": "睡眠质量差,工作日长期疲劳",
-}
-
-_M5_USER_INPUT: dict[str, Any] = {
-    "assets_summary": "中等收入,有些积蓄,无房产",
-    "preference": "平衡(中等风险)",
-}
 
 
 # dry-run 链式字段 placeholder(模拟上游 LLM 输出,让 M1-M7 渲染能跑通)
@@ -430,15 +417,7 @@ async def run_chain_for_case(
             })
             continue
 
-        # M4/M5 追加固定用户输入
         context = dict(chain_ctx)
-        if module == "m4_health":
-            context["age"] = _M4_USER_INPUT["age"]
-            context["current_concern"] = _M4_USER_INPUT["current_concern"]
-        elif module == "m5_wealth":
-            context["assets_summary"] = _M5_USER_INPUT["assets_summary"]
-            context["preference"] = _M5_USER_INPUT["preference"]
-
         status = await _run_one_module(
             module=module, context=context, case_dir=case_dir,
             ai_client=ai_client, dry_run=dry_run,

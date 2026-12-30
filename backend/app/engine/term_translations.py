@@ -1248,13 +1248,11 @@ def _translate_daily_fortune_context(context: dict, language: str) -> dict:
 
 
 # deep(M0-M7)context 里唯一翻译的字段:chart(engine 中文术语 JSON)。
-# 其余字段两类,均**不动**:
+# 其余字段**不动**:
 # - 链式注入字段(structure_fingerprint / main_axis / core_loop / innate /
 #   defensive / threshold / ideal_life_structure / one_leverage /
 #   switch_actions / environment_checklist / leverage):上一模块 LLM 输出,
 #   en 链路本身即英文(zh 产出注入 en 请求属用户中途切语言的边缘情形,LLM 可理解)
-# - 用户输入字段(age / current_concern / assets_summary / preference):自由文本,
-#   不属于术语表职责(决策 1 翻译责任层只覆盖 engine 确定性术语)
 _CHAPTER_TEXT_MODULES: Final[frozenset[str]] = frozenset(m.name for m in MODULES if m.family == "chapter")
 
 

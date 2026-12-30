@@ -1148,7 +1148,7 @@ struct ProfileView: View {
     /// | 域 | 项目 | 处置 |
     /// |---|---|---|
     /// | 命盘域·SwiftData | ChartSnapshot / UserSnapshotLink / CompatibilitySnapshot / DailyFortuneSnapshot / InterpretationCache | 删 |
-    /// | 命盘域·UserDefaults | deep M4/M5 输入 + M0 降级标记 + **合盘 5 keys(名单V2/A盘/context/legacy/临时草稿)** + **最近城市选择** | 清 |
+    /// | 命盘域·UserDefaults | M0 降级标记 + **合盘 5 keys(名单V2/A盘/context/legacy/临时草稿)** + **最近城市选择** | 清 |
     /// | 钱域 | **本地 Entitlement(购买凭证镜像)——保留**:匿名用户同生辰(content_hash 按 出生日+2h时辰桶+时区偏移+性别+经度 6 位小数(≈0.1m)+子时规则 寻址,见 backend `app/core/content_hash.py`)重排后付费章直接解锁,堵「匿名+重置+恢复不了→Apple 双扣款」洞;后端 entitlement 行本就不动;在飞购买续接记录(pending_redeems)同样保留(购买完整性>重置) | 留 |
     /// | 防刷域 | 每日免费次数池(daily_read_count_*)——重置**不回满**当日额度(午夜自然重置) | 留 |
     /// | 身份域 | user_local_id + Keychain 登录全套(重置 ≠ 登出 ≠ 换设备身份) | 留 |
@@ -1401,10 +1401,7 @@ struct ProfileView: View {
             // 旧问答在新盘复活,或成永不清理的隐私残骸
             try fetchAndDeleteAll(AskConversation.self)
             try context.save()
-            // L2/F4:M4/M5 用户输入按盘存 UserDefaults(不在 SwiftData),随全量
-            // 数据一并前缀清扫(隐私口径与命盘数据同级)
-            DeepUserInputPersistence.clearAll()
-            // F5(2026-10-06):M0 STALE 降级标记同存 UserDefaults,同批清扫
+            // F5(2026-10-06):M0 STALE 降级标记存 UserDefaults,同批清扫
             // (命盘数据已全删,标记无主即噪音)
             DeepStaleM0MarkerPersistence.clearAll()
             // 域定义收口(2026-10-17):合盘 5 keys(名单 V2/A 盘/context/legacy/

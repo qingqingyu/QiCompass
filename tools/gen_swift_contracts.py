@@ -61,10 +61,9 @@ BAZI_TERMS = ROOT / "ios/QiCompass/QiCompass/L10n/BaziTerms.swift"
 ENTITLEMENT_DTOS = ROOT / "ios/QiCompass/QiCompass/Networking/DTOs/EntitlementDTOs.swift"
 MODULE_DEFS = ROOT / "ios/QiCompass/QiCompass/Models/ModuleDefinitions.swift"
 
-# 链式字段 = REQUIRED_FIELDS 减去这三类(由请求 / 用户输入直接提供,不是上游输出)。
+# 链式字段 = REQUIRED_FIELDS 减去这两个(盘与指纹由请求直接提供,单独处理)。
 # 公开:check_prompt_sync ③ 打印每模块链式字段时用同一份(两处各写一份会漂)
-CHAIN_FIXED = frozenset({"chart", "structure_fingerprint", "age", "current_concern",
-                         "assets_summary", "preference"})
+CHAIN_FIXED = frozenset({"chart", "structure_fingerprint"})
 
 
 def swift_str(value: str) -> str:

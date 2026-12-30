@@ -46,7 +46,7 @@ from .output_contracts import (
 from .prompt_prep import _prepare_prompt_and_key
 from .server_context import resolve_server_context, verify_server_translation_source
 from .quota import (
-    _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES, _enforce_daily_quota,
+    _REFUND_FIDELITY_EXEMPT_MODULES, _enforce_daily_quota,
     _paid_bucket_owner, _quota_exhausted, _quota_tier, _raise_quota_exceeded,
     _refund_daily_quota, _require_entitlement,
 )
@@ -203,12 +203,9 @@ async def interpret(
             )
             # 分类退款:契约/截断失败属服务商侧非用户过错——校验已收进 factory,天然只由
             # 真正扣款的 leader 执行(follower 共享结果未扣款,退了会把自己 bucket 其他
-            # 请求的计数减 1);受退款日上限保护。豁免范围见 _REFUND_CONTRACT_EXEMPT_MODULES
-            # (TASK-31 D5:只有 m4/m5 不退——它们带用户自由文本,可故意触发契约失败;
-            # m0-m3/m6/m7 的 prompt 只含服务端数据,失败照退)。退款按 tier 桶:免费/付费
-            # 各自封顶。
-            if req.module not in _REFUND_CONTRACT_EXEMPT_MODULES:
-                await _refund_daily_quota(
+            # 请求的计数减 1);受退款日上限保护。各模块的 prompt 只含服务端数据
+            # (理由见 quota.py 注释),失败一律退。退款按 tier 桶:免费/付费各自封顶。
+            await _refund_daily_quota(
                 request, req, current_user_id, day, paid_owner=paid_owner)
             raise
 

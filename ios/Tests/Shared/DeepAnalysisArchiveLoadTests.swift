@@ -71,9 +71,6 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
                 !vm.isChainRunning && !vm.isHydrating && vm.inflightHydrateCount == 0
             }
         }
-        // L2/F4:M4/M5 持久化按 contentHash 落 UserDefaults——同类用例共用
-        // beijing 盘(同 hash),不清会让「无输入」类用例读到别家输入
-        DeepUserInputPersistence.clearAll()
         vm = nil
         entitlementStore = nil
         counter = nil
@@ -145,65 +142,20 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         )
     }
 
-    // MARK: - M4/M5 用户输入持久化(L2/F4,2026-10-01)
+    // MARK: - 旧版第伍、陆章答案清理(2026-12-30)
 
-    func testDeepUserInputPersistenceRoundtripAndClearAll() {
-        let hash = "l2_roundtrip_hash"
-        defer { DeepUserInputPersistence.clearAll() }
-        // 空 → nil
-        XCTAssertNil(DeepUserInputPersistence.loadM4(contentHash: hash))
-        XCTAssertNil(DeepUserInputPersistence.loadM5(contentHash: hash))
-        // 往返
-        DeepUserInputPersistence.saveM4(.init(age: 30, concern: "睡眠"), contentHash: hash)
-        DeepUserInputPersistence.saveM5(.init(assets: "工资", preference: "稳"), contentHash: hash)
-        XCTAssertEqual(
-            DeepUserInputPersistence.loadM4(contentHash: hash),
-            .init(age: 30, concern: "睡眠")
-        )
-        XCTAssertEqual(
-            DeepUserInputPersistence.loadM5(contentHash: hash),
-            .init(assets: "工资", preference: "稳")
-        )
-        // 坏数据:解码失败 → nil(显式日志,不拿坏数据冒充输入)
-        UserDefaults.standard.set(
-            Data([0xFF, 0xFE, 0x00]),
-            forKey: DeepUserInputPersistence.m4KeyPrefix + "bad_hash"
-        )
-        XCTAssertNil(DeepUserInputPersistence.loadM4(contentHash: "bad_hash"))
-        // nil hash(状态机错乱防御):不落盘、不 crash
-        DeepUserInputPersistence.saveM4(.init(age: 1, concern: "x"), contentHash: nil)
-        XCTAssertNil(DeepUserInputPersistence.loadM4(contentHash: "nil_guard"))
-        // 前缀全清(resetAllData 路径)
-        DeepUserInputPersistence.clearAll()
-        XCTAssertNil(DeepUserInputPersistence.loadM4(contentHash: hash))
-        XCTAssertNil(DeepUserInputPersistence.loadM5(contentHash: hash))
-    }
-
-    /// 重启模拟:上个会话提交过的 M4/M5 输入落了持久化,新 VM(内存为 nil)
-    /// 经 loadArchivedChart → hydrate 起手读回——翻译链/续跑不再丢输入。
-    func testHydrateRestoresPersistedM4M5Inputs() async throws {
-        let request = Self.beijingRequest()
-        let response = try await apiClient.calculateBazi(request: request)
-        DeepUserInputPersistence.saveM4(
-            .init(age: 41, concern: "体力"), contentHash: response.contentHash
-        )
-        DeepUserInputPersistence.saveM5(
-            .init(assets: "存款", preference: "保守"), contentHash: response.contentHash
-        )
-
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: response, request: request)
-        vm.loadArchivedChart(response: response, request: request)
-        // 等 hydrate 起手的读回落地(不能等 !isHydrating:hydrate Task 未启动时
-        // 该值本就为 false,会秒过造成假红)
-        _ = await waitUntil(timeout: 10) {
-            self.vm.m4UserInput != nil && self.vm.m5UserInput != nil
-        }
-
-        XCTAssertEqual(vm.m4UserInput?.age, 41, "hydrate 起手应读回持久化的 M4 输入")
-        XCTAssertEqual(vm.m4UserInput?.concern, "体力")
-        XCTAssertEqual(vm.m5UserInput?.assets, "存款", "hydrate 起手应读回持久化的 M5 输入")
-        XCTAssertEqual(vm.m5UserInput?.preference, "保守")
+    /// 旧版按盘存在 UserDefaults 的答案,启动时全部清掉;其他键不动。
+    func testLegacyDeepUserInputClearAll() throws {
+        let suite = "legacy-deep-user-input-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(Data("a".utf8), forKey: "deep.m4Input.hash-a")
+        defaults.set(Data("b".utf8), forKey: "deep.m5Input.hash-b")
+        defaults.set("keep", forKey: "deep.other")
+        LegacyDeepUserInput.clearAll(defaults: defaults)
+        XCTAssertNil(defaults.data(forKey: "deep.m4Input.hash-a"))
+        XCTAssertNil(defaults.data(forKey: "deep.m5Input.hash-b"))
+        XCTAssertEqual(defaults.string(forKey: "deep.other"), "keep")
     }
 
     // MARK: - archivedDisplayRequest(城市盘)
@@ -717,12 +669,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         )
     }
 
-    /// 2026-10-08 排版批次 P1 回归:M4/M5 输入按模块过滤后随请求发送——
-    /// 修复前 runSingleV1Module 无条件直传两份持久化输入,orchestrator 契约
-    /// 校验「非 m4 带 m4Input / 非 m5 带 m5Input」即 invalidV1ModuleInput:
-    /// 用户先填 M4 再填 M5 后,M4/M5 的断点续跑与单章重试全部被拒
-    /// (.failed,请求发不出)。镜像翻译链 1731 的口径。
-    func test双输入在场_M4M5续跑不拒_请求只带本模块输入() async throws {
+    /// 2026-12-30:第伍、陆章不再先问用户,上游齐了就直接生成,不停下来等填写。
+    func testM4M5上游就绪_直接生成不等用户填写() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
         try seedDeepEntitlement(hash: response.contentHash)
@@ -730,13 +678,6 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         try seedV1Cache(hash: response.contentHash, module: .m0, text: Self.m0CacheJSON)
         try seedV1Cache(hash: response.contentHash, module: .m1, text: Self.m1ChainCacheJSON)
         try seedV1Cache(hash: response.contentHash, module: .m3, text: Self.m3ChainCacheJSON)
-        // 双输入都在场(hydrate 起手读回 → m4UserInput/m5UserInput 双非 nil)
-        DeepUserInputPersistence.saveM4(
-            .init(age: 41, concern: "体力"), contentHash: response.contentHash
-        )
-        DeepUserInputPersistence.saveM5(
-            .init(assets: "存款", preference: "保守"), contentHash: response.contentHash
-        )
 
         // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
         try chartStore.upsert(response: response, request: request)
@@ -748,20 +689,8 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         }
         XCTAssertTrue(
             settled,
-            "双输入在场时 M4/M5 必须可生成(修复前 invalidV1ModuleInput 全拒)，实际:\(vm.moduleStates)"
+            "上游链字段就位时 M4/M5 必须直接生成，实际:\(vm.moduleStates)"
         )
-
-        guard let m4Req = apiClient.recordedInterpretRequests.last(where: { $0.module == "m4_health" }) else {
-            return XCTFail("必须发出 m4_health 请求，实际模块:\(apiClient.recordedInterpretRequests.map(\.module))")
-        }
-        XCTAssertEqual(m4Req.m4Age, 41)
-        XCTAssertNil(m4Req.m5AssetsSummary, "m4 请求不得携带 m5 输入(修复前无条件直传两份)")
-
-        guard let m5Req = apiClient.recordedInterpretRequests.last(where: { $0.module == "m5_wealth" }) else {
-            return XCTFail("必须发出 m5_wealth 请求，实际模块:\(apiClient.recordedInterpretRequests.map(\.module))")
-        }
-        XCTAssertEqual(m5Req.m5AssetsSummary, "存款")
-        XCTAssertNil(m5Req.m4Age, "m5 请求不得携带 m4 输入")
     }
 
     /// 2026-10-08 外评 #6 回归:服务端免费配额 429(QUOTA_EXCEEDED)与本地
@@ -1022,10 +951,10 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         try chartStore.upsert(response: response, request: request)
         vm.loadArchivedChart(response: response, request: request)
 
-        // 已购盘:M0 回填跳过,M1 续跑生成,M4/M5 停在 needsInput;
+        // 已购盘:M0 回填跳过,M1 续跑生成;
         // M1 若是 .pending = 上游链字段守卫触发(main_axis/core_loop 没重建——
         // 2026-09-25 起 M1 必带这两个字段,M1 .ok 即证明链字段重建成功)。
-        // M2/M3/M6/M7 .pending = 其必带字段(innate/defensive/threshold 等)
+        // M2–M7 .pending = 其必带字段(innate/defensive/threshold 等)
         // 来自 M1/M2 输出,而 mock M1 返回占位 JSON 无可解析链字段 → 守卫
         // 拦下不发(旧断言曾期望它们 .ok,这正是"发了注定 422 请求"被 mock
         // 掩盖的 bug 表征,已纠正;v3 加粗链条 2026-10-10 起 M3 同样消费
@@ -1036,12 +965,13 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
                 && self.vm.moduleStates[.m3] == .pending
                 && self.vm.moduleStates[.m6] == .pending
                 && self.vm.moduleStates[.m7] == .pending
-                && self.vm.moduleStates[.m4] == .needsInput
+                && self.vm.moduleStates[.m4] == .pending
+                && self.vm.moduleStates[.m5] == .pending
                 && !self.vm.isChainRunning
         }
         XCTAssertTrue(settled, """
         回填 + 续跑:M0 缓存跳过、M1 续跑(证明链字段重建)、\
-        M2/M3/M6/M7 缺上游字段拦 .pending、M4/M5 待输入。\
+        M2–M7 缺上游字段拦 .pending。\
         实际:\(vm.moduleStates) isChainRunning=\(vm.isChainRunning)
         """)
         XCTAssertEqual(
@@ -1274,203 +1204,6 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
     }
 
     // MARK: - #7(2026-10-02):M4/M5 用户输入按盘隔离 + 补时辰 remap 迁移
-
-    /// 换盘清洗 M4/M5 输入(A 的年龄/关注点不得给 B 用),新盘按自己 hash
-    /// 读回已存输入;切回 A 无缝恢复。
-    func test换盘清M4输入_新盘按hash读回() async throws {
-        let requestA = Self.beijingRequest()
-        let responseA = try await apiClient.calculateBazi(request: requestA)
-        let requestB = BaziCalculateRequest(
-            birthDatetime: "1995-11-03T08:00:00",
-            timezone: "Asia/Urumqi",
-            gender: "female",
-            longitude: 87.62,
-            latitude: nil,
-            placeName: "自定义地点",
-            geonameId: nil,
-            ziHourRule: "zi_next_day"
-        )
-        let responseB = try await apiClient.calculateBazi(request: requestB)
-        XCTAssertNotEqual(responseA.contentHash, responseB.contentHash, "前置:必须两张盘")
-        // 耗尽配额:压掉自动起链噪音(本用例只看输入态)
-        for _ in 0..<DailyReadCounter.ReadLimit.globalDaily {
-            _ = counter.tryConsume(module: "bazi_deep")
-        }
-
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseA, request: requestA)
-        vm.loadArchivedChart(response: responseA, request: requestA)
-        _ = await waitUntil { !self.vm.isHydrating }
-        vm.submitM4Input(age: 42, concern: "睡眠")
-        XCTAssertEqual(vm.m4UserInput?.age, 42, "前置:A 盘已提交 M4 输入")
-
-        // 换 B:清洗后输入为 nil(不得沿用 A 的),B 无存档输入保持 nil
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseB, request: requestB)
-        vm.loadArchivedChart(response: responseB, request: requestB)
-        _ = await waitUntil { !self.vm.isHydrating }
-        XCTAssertNil(vm.m4UserInput, "换盘后不得沿用 A 盘的 M4 输入(B 用会是别人的关注点)")
-
-        // 切回 A:hydrate 起手按 hash 读回 A 的已存输入
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseA, request: requestA)
-        vm.loadArchivedChart(response: responseA, request: requestA)
-        let restored = await waitUntil { self.vm.m4UserInput != nil && !self.vm.isHydrating }
-        XCTAssertTrue(restored, "切回 A 必须按 hash 读回 A 的输入")
-        XCTAssertEqual(vm.m4UserInput?.age, 42)
-        XCTAssertEqual(vm.m4UserInput?.concern, "睡眠")
-    }
-
-    /// 补时辰 remap:老 hash 下的 M4/M5 输入迁移到新 hash(不覆盖新 hash
-    /// 已有输入;老 key 保留可回溯)。
-    func test补时辰remap迁移M4M5输入到新hash() {
-        let oldHash = "remap-old-hash"
-        let newHash = "remap-new-hash"
-        let occupiedHash = "remap-occupied-hash"
-        defer {
-            [oldHash, newHash, occupiedHash].forEach {
-                UserDefaults.standard.removeObject(forKey: DeepUserInputPersistence.m4KeyPrefix + $0)
-                UserDefaults.standard.removeObject(forKey: DeepUserInputPersistence.m5KeyPrefix + $0)
-            }
-        }
-
-        // 无迁移可做(老 hash 无输入)→ 不写新键
-        DeepUserInputPersistence.remapHash(from: oldHash, to: newHash)
-        XCTAssertNil(DeepUserInputPersistence.loadM4(contentHash: newHash))
-
-        // M4+M5 迁移
-        DeepUserInputPersistence.saveM4(.init(age: 41, concern: "疲劳"), contentHash: oldHash)
-        DeepUserInputPersistence.saveM5(.init(assets: "存款稳定", preference: "保守"), contentHash: oldHash)
-        DeepUserInputPersistence.remapHash(from: oldHash, to: newHash)
-        XCTAssertEqual(DeepUserInputPersistence.loadM4(contentHash: newHash)?.concern, "疲劳", "M4 输入应迁移到新 hash")
-        XCTAssertEqual(DeepUserInputPersistence.loadM5(contentHash: newHash)?.preference, "保守", "M5 输入应迁移到新 hash")
-        XCTAssertNotNil(DeepUserInputPersistence.loadM4(contentHash: oldHash), "老 key 保留(可回溯语义)")
-
-        // 新 hash 已有输入 → 不覆盖
-        DeepUserInputPersistence.saveM4(.init(age: 20, concern: "新输入"), contentHash: occupiedHash)
-        DeepUserInputPersistence.remapHash(from: oldHash, to: occupiedHash)
-        XCTAssertEqual(
-            DeepUserInputPersistence.loadM4(contentHash: occupiedHash)?.concern, "新输入",
-            "目标 hash 已有输入不得被老 hash 的值覆盖"
-        )
-
-        // 同 hash(防御位)→ 无操作
-        DeepUserInputPersistence.remapHash(from: newHash, to: newHash)
-        XCTAssertEqual(DeepUserInputPersistence.loadM4(contentHash: newHash)?.concern, "疲劳")
-    }
-
-    // MARK: - R4 换盘 M4/M5 输入分流(bug 分支,2026-10-02 review)
-
-    /// 真换人:A 盘的 M4/M5 输入不得串进 B 盘;B 盘自己持久化的值要能读回。
-    /// (L2 改「内存为 nil 才读持久化」后,换盘不清内存 = B 盘永远读不回自己的值。)
-    func test换人切换_清M4M5输入_B盘读回自己的值() async throws {
-        let requestA = Self.beijingRequest()
-        let responseA = try await apiClient.calculateBazi(request: requestA)
-        DeepUserInputPersistence.saveM4(
-            .init(age: 41, concern: "A的困惑"), contentHash: responseA.contentHash
-        )
-        let requestB = BaziCalculateRequest(
-            birthDatetime: "1995-11-03T08:00:00",
-            timezone: "Asia/Urumqi",
-            gender: "female",
-            longitude: 87.62,
-            latitude: nil,
-            placeName: "自定义地点",
-            geonameId: nil,
-            ziHourRule: "zi_next_day"
-        )
-        let responseB = try await apiClient.calculateBazi(request: requestB)
-        DeepUserInputPersistence.saveM4(
-            .init(age: 28, concern: "B的困惑"), contentHash: responseB.contentHash
-        )
-
-        // A 盘:hydrate 起手读回 A 的输入
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseA, request: requestA)
-        vm.loadArchivedChart(response: responseA, request: requestA)
-        _ = await waitUntil(timeout: 10) { self.vm.m4UserInput != nil }
-        XCTAssertEqual(vm.m4UserInput?.concern, "A的困惑", "前置:A 盘已读回自己的输入")
-
-        // 换 B 盘:内存清空 → hydrate 按新 hash 读回 B 的输入(不是 A 的)
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseB, request: requestB)
-        vm.loadArchivedChart(response: responseB, request: requestB)
-        XCTAssertNil(vm.m4UserInput, "换人切换必须同步清内存输入(再由 hydrate 读回)")
-        _ = await waitUntil(timeout: 10) { self.vm.m4UserInput != nil }
-        XCTAssertEqual(vm.m4UserInput?.age, 28, "B 盘必须读回自己的持久化输入")
-        XCTAssertEqual(vm.m4UserInput?.concern, "B的困惑", "A 盘输入不得串进 B 盘")
-    }
-
-    /// R4 修订(2026-10-06 review 核实):换盘守卫不再做「三柱一致即同人」的
-    /// 兜底 remap——同一天出生的两人(无时辰 A → 有时辰 B,年/月/日三柱一致)
-    /// 会命中旧判据,把 A 的年龄/健康关注串进 B 的盘并持久化(隐私串盘)。
-    /// 同人补时辰的输入沿用只认 AddHourViewModel.submit 的显式 remap
-    /// (见 AddHourFlowTests);本用例钉住守卫侧不再发生兜底迁移。
-    func test同日生换盘_不得兜底迁移M4M5输入() async throws {
-        let requestKnown = Self.beijingRequest()  // 有时柱形态(「另一人」B)
-        let responseKnown = try await apiClient.calculateBazi(request: requestKnown)
-        let responseSameDayNoHour = Self.hourUnknownVariant(of: responseKnown)
-        DeepUserInputPersistence.saveM4(
-            .init(age: 41, concern: "A的隐私"), contentHash: responseSameDayNoHour.contentHash
-        )
-        defer {
-            [responseSameDayNoHour.contentHash, responseKnown.contentHash].forEach {
-                UserDefaults.standard.removeObject(forKey: DeepUserInputPersistence.m4KeyPrefix + $0)
-                UserDefaults.standard.removeObject(forKey: DeepUserInputPersistence.m5KeyPrefix + $0)
-            }
-        }
-
-        // 无时辰盘:hydrate 读回 A 的输入
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseSameDayNoHour, request: requestKnown)
-        vm.loadArchivedChart(response: responseSameDayNoHour, request: requestKnown)
-        _ = await waitUntil(timeout: 10) { self.vm.m4UserInput != nil }
-        XCTAssertEqual(vm.m4UserInput?.concern, "A的隐私", "前置:无时辰盘已读回输入")
-
-        // 同年月日、时柱从无到有的换盘(修复前 isSamePersonHourAddition 兜底
-        // 命中并 remap):不得把 A 的隐私输入迁移到 B 的 hash
-        // D4 B1:loadArchivedChart 契约 = 盘已存档;birth 路径要从存档重建出生信息,先落档
-        try chartStore.upsert(response: responseKnown, request: requestKnown)
-        vm.loadArchivedChart(response: responseKnown, request: requestKnown)
-        XCTAssertNil(
-            DeepUserInputPersistence.loadM4(contentHash: responseKnown.contentHash),
-            "同日生换盘不得兜底迁移隐私输入(修复前经三柱判据串盘)"
-        )
-        XCTAssertNil(vm.m4UserInput, "换盘恒清内存输入(#7 统一口径)")
-    }
-
-    /// 从既有响应构造时辰未知变体(pillars.hour = nil + 独立 hash;
-    /// 年/月/日柱与原盘一致,模拟同人「补时辰前」的形态)。
-    private static func hourUnknownVariant(of base: BaziResponse) -> BaziResponse {
-        BaziResponse(
-            contentHash: base.contentHash + "-nohour",
-            trueSolarTime: base.trueSolarTime,
-            trueSolarOffsetMinutes: base.trueSolarOffsetMinutes,
-            utcOffsetSeconds: base.utcOffsetSeconds,
-            pillars: PillarsDTO(
-                year: base.pillars.year, month: base.pillars.month,
-                day: base.pillars.day, hour: nil
-            ),
-            mingGong: base.mingGong, shenGong: base.shenGong, taiYuan: base.taiYuan,
-            elementBalance: base.elementBalance,
-            favorableElements: base.favorableElements,
-            unfavorableElements: base.unfavorableElements,
-            dayMasterStrength: base.dayMasterStrength,
-            tiaoshouApplied: base.tiaoshouApplied,
-            xijiMethod: base.xijiMethod, patternHint: base.patternHint,
-            shensha: base.shensha, luckPillars: base.luckPillars,
-            currentLuckPillar: base.currentLuckPillar,
-            currentYearPillar: base.currentYearPillar,
-            currentDayPillar: base.currentDayPillar,
-            currentHourPillar: base.currentHourPillar,
-            calcRuleSnapshot: base.calcRuleSnapshot,
-            boundaryWarning: base.boundaryWarning,
-            yearBranchZodiac: base.yearBranchZodiac,
-            yearBranchFriends: base.yearBranchFriends,
-            yearBranchClash: base.yearBranchClash,
-            meta: base.meta
-        )
-    }
 
     /// 从既有响应构造日柱歧义变体(pillars.day = nil → hourUnknownGate = .dayAmbiguous)。
     private static func dayAmbiguousVariant(of base: BaziResponse) -> BaziResponse {
@@ -1729,7 +1462,7 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
     }
 
     /// 拍板①(十七轮):本地池耗尽 + 已购(免扣付费章可跑)→ 链**不**断,
-    /// m4/M5 照常落 .needsInput(链继续走到的证据),达限章保留禁重试态。
+    /// 达限章保留禁重试态,后续章缺 m1 的链字段落 .pending,不白发请求。
     func testRunV1Chain_本地池达限_已购链继续_拍板一保持() async throws {
         let request = Self.beijingRequest()
         let response = try await apiClient.calculateBazi(request: request)
@@ -1756,19 +1489,13 @@ final class DeepAnalysisArchiveLoadTests: XCTestCase {
         }
 
         vm.generateV1AllModules()
-        // 断链判定的行为证据:链继续走到 m4/m5(generateV1AllModules 起手把
-        // 全章重置 .pending,m4/m5 再落 .needsInput = 链确实走过了 m0/m1 的
-        // 本地池达限;链若在 m0 断,m4/m5 将停留 .pending)
         let settled = await waitUntil(timeout: 12) {
-            self.vm.moduleStates[.m4] == .needsInput
-                && self.vm.moduleStates[.m5] == .needsInput
-                && self.vm.moduleStates[.m2] == .pending
-                && !self.vm.isChainRunning
+            if case .dailyLimitReached = self.vm.moduleStates[.m1] {
+                return !self.vm.isChainRunning
+            }
+            return false
         }
-        XCTAssertTrue(
-            settled,
-            "已购 + 本地池在 m1 处耗尽:链须继续走完(m4/m5 落 .needsInput)，实际:\(vm.moduleStates)"
-        )
+        XCTAssertTrue(settled, "m1 处本地池耗尽后链须正常收尾，实际:\(vm.moduleStates)")
         guard case .dailyLimitReached = vm.moduleStates[.m1] else {
             return XCTFail(
                 "m1 本地池达限须落 .dailyLimitReached(禁重试态)，实际:\(String(describing: vm.moduleStates[.m1]))"

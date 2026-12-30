@@ -21,54 +21,48 @@
 - 字符串里引用词语用中文引号「」，不用半角双引号，不然 JSON 会坏；要换行就写 \n
 - 说到命盘数据用中文说法，写「十神权重」「日主偏弱」「喜木、水，忌金」「没有给喜忌」，任何一句话里都不出现英文字段名，evidence 里也一样
 
-===== 模块 M5:财富结构 =====
+===== 模块 M4:健康续航系统 =====
 
 {chart}
 
 前面章节的结论（只当依据。对方已经读过，里面的句子一句都不要搬过来）：
 概括:{structure_fingerprint}
 天赋:{innate}
-生活结构:{ideal_life_structure}
 
-对方自己填的：资产和收入大概是 {assets_summary}，偏好是 {preference}
+这一章讲你的精力。对方会看到五个问题，每个问题下面放回答：
+一、「什么时候状态最好，什么时候最差？」→ battery_type
+  - type：爆发、爬坡、波动三种里选一种，只写这两个字
+  - charge_pattern：一两句，什么时候、做什么的时候状态最好
+  - drain_pattern：一两句，什么时候最差
+  - evidence：一句，命盘里哪一处看出来的
+二、「怎么会从高分掉下来？」→ imbalance_risks，恰好 3 条，最容易出现的排前面
+  - system：身体哪方面，比如睡眠、消化、情绪，六个字以内
+  - trigger：一句，什么情况下会这样，只写情况
+  - early_sign：一句，最早会有什么感觉
+三、「累了怎么缓过来？」→ recovery_levers，恰好 3 条，最省力、见效最快的排前面。先从天赋里做起来不累的事想
+  - action：一句，做什么
+  - why_it_works_for_you：一句，你的什么性子或习惯让它管用
+  - cost：low 或 mid
+四、「掉进低谷，怎么爬出来？」→ reset_7day，恰好 7 天，每天一件事
+  - focus：六个字以内
+  - action：一两句
+五、「怎么少掉进低谷？」→ weekly_maintenance，3 条，每条一句，每周都能做
 
-这一章讲你怎么挣钱、怎么留住钱。对方会看到四个问题，每个问题下面放回答：
-一、「我最该靠哪种钱吃饭？哪种钱挣了反倒伤了我？」→ income_forms，工资、项目、咨询、投资、股权、内容六种全部排序，rank 从 1 到 6
-  - fit：一两句，这种钱的来法哪里合你的性子。说人，不说命盘
-  - friction：一句，哪里不合你的性子。也是说人，不说命盘
-  - evidence：一句，命盘里哪一处看出来的，财星多少、日主强弱都只写在这里
-二、「钱最容易从哪儿漏？漏了怎么止损？」→ leaks，2-3 条
-  - type：八个字以内，钱漏在哪
-  - how_it_shows：一两句，只说钱是怎么从你手里出去的
-  - rule：一句「如果……就……」，你能照着做
-三、「我该求稳，还是能搏一把？」→ strategies，保守、平衡、进攻各一套
-  - condition：一句，什么情况下用这一套
-  - action：一两句，具体怎么做
-四、「我能攒下什么家底，让它替我挣钱？」→ asset_ideas，恰好 3 条，要用得上你的天赋，也合你的生活结构
-  - idea：十五个字以内
-  - uses_talent：一句，做这件事的哪一步用得上你的本事
-  - fits_life_structure：一句，做这件事时间怎么排、要几个人，是不是你过得惯的那种。只说这件事本身，生活结构里的原话不搬
-  - startup_cost：一句，开头要花什么
-  - likely_blocker：一句，你最可能卡在哪一步
-
-只谈哪种挣钱方式合你这个人。不提任何股票、基金、币种、平台的名字，不预测涨跌，不说收益率、回本时间和金额。
-disclaimer：一句，说明这不是投资建议，大的决定要问持牌的专业人士。
+这不是看病：不诊断，不提病名，不提药、补剂和剂量，只说作息、节奏、休息和活动。五行对应身体哪方面只是老说法，别写成医学事实。
+medical_note：一句，提醒对方：身体不舒服一直不好或者越来越重，要去看医生，这封信代替不了。
 
 输出 JSON：
 {{
-  "income_forms": [{{ "form": "", "rank": 1, "fit": "", "friction": "", "evidence": "" }}],
-  "leaks": [{{ "type": "", "how_it_shows": "", "rule": "如果……就……" }}],
-  "strategies": {{
-    "conservative": {{ "condition": "", "action": "" }},
-    "balanced": {{ "condition": "", "action": "" }},
-    "aggressive": {{ "condition": "", "action": "" }}
-  }},
-  "asset_ideas": [{{ "idea": "", "uses_talent": "", "fits_life_structure": "", "startup_cost": "", "likely_blocker": "" }}],
-  "disclaimer": ""
+  "battery_type": {{ "type": "", "evidence": "", "charge_pattern": "", "drain_pattern": "" }},
+  "imbalance_risks": [{{ "system": "", "trigger": "", "early_sign": "" }}],
+  "recovery_levers": [{{ "action": "", "why_it_works_for_you": "", "cost": "low|mid" }}],
+  "reset_7day": [{{ "day": 1, "focus": "", "action": "" }}],
+  "weekly_maintenance": [],
+  "medical_note": ""
 }}
 
 从格盘条款（收到 chart 且 useful_god_candidates 是空列表时适用——从格/专旺盘）：
-- 本模块必须在正文诚实声明一次「本盘不入常格，引擎不下喜忌结论」，放在 rank 1 那一条的 fit 的第一句
+- 本模块必须在正文诚实声明一次「本盘不入常格，引擎不下喜忌结论」，放在 battery_type.charge_pattern 的第一句
 - 说完这一句就回来讲人，照常写你会怎么做，不得出现「喜 / 宜 / 忌 / 适合 / 补」类推荐措辞
 - 不得自行推断喜用——引擎没下的结论，不得替它下
 

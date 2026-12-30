@@ -9,7 +9,7 @@ iOS 本地 UserDefaults(DailyReadCounter),服务端零感知。
 出口下正常用户不再互相挤兑):
 - 只对**真烧 LLM** 的调用计数(缓存命中 / 禁词拦截等零成本路径不计)
 - 免费 module 计数;付费 module 同计但独立分桶(2026-10-08 第十四轮
-  拍板:付费不再豁免——M4/M5 用户输入不绑 token,换输入即新缓存键新
+  拍板:付费不再豁免——合盘称呼等客户端文本换了即新缓存键新
   调用;付费桶 paid: 前缀、上限 PAID_DAILY_LIMIT,与免费互不挤兑)
 - bucket:登录请求按 user_id;匿名按客户端 IP(user_local_id 客户端可
   随意伪造,不作 bucket——PoC 中攻击者每请求换 UUID 即绕开)

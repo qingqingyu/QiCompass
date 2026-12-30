@@ -632,10 +632,10 @@ async def test_translate_birth_path_rejects_same_text_on_injected_key(
     assert ok.status_code == 200, ok.text
 
 
-async def test_translate_birth_path_m4_cross_input_blocked(
+async def test_m4_legacy_user_inputs_are_ignored(
         interpret_client, mock_ai_client, tmp_entitlement_store):
-    """M4 换输入:攻击者用自己的 age/concern 生成,再以受害者的输入走 birth 路径翻译——
-    user_input_hash 不比对就会把译文投进受害者输入的目标键;精确源键核验 → 409。"""
+    """2026-12-30 起 M4 / M5 不收用户输入:旧版 App 仍带 m4_age 等字段 → 照常 200,输入不进
+    prompt,且与不带输入的新版 App 落同一条缓存。"""
     from tests.test_interpret_paid import _seed_entitlement
 
     h = _hash(BIRTH_A)
@@ -650,41 +650,17 @@ async def test_translate_birth_path_m4_cross_input_blocked(
         "parent_fingerprint": "fp-甲", "target_date": None,
     })
     mock_ai_client.set_response(M4_JSON)
-    r_victim = await interpret_client.post("/api/interpret", json={
+    body = {
         "content_hash": h, "module": "m4_health", "birth": BIRTH_A,
         "parent_fingerprint": "fp-甲", "target_date": None, "user_local_id": "u1",
-        "m4_age": 30, "m4_current_concern": "睡眠",
-    })
-    assert r_victim.status_code == 200, r_victim.text
-    victim_text = r_victim.json()["interpretation"]
-    # 目标语言 en 的链行要先存在(翻译请求的目标键按 en 链字段组装;M0 / M1 先译好)
-    m0_en = json.dumps({
-        "structure_fingerprint": "fp-甲",
-        "main_axis": {"dominant": "Rob Wealth", "secondary": "Hurting Officer"},
-        "core_loop": {"from": "Rob Wealth", "to": "Hurting Officer"},
-    }, ensure_ascii=False)
-    mock_ai_client.set_response(m0_en)
-    rt0 = await interpret_client.post("/api/interpret/translate", json=_translate_body(
-        "m0_structure", BIRTH_A, M0_JSON), headers={"X-QiCompass-Lang": "en"})
-    assert rt0.status_code == 200, rt0.text
-    mock_ai_client.set_response(M1_LEGIT_JSON)
-    rt1 = await interpret_client.post("/api/interpret/translate", json=_translate_body(
-        "m1_talent", BIRTH_A, M1_LEGIT_JSON, fp="fp-甲"),
-        headers={"X-QiCompass-Lang": "en"})
-    assert rt1.status_code == 200, rt1.text
-
-    mock_ai_client.set_response(M4_JSON)
-    r_bad = await interpret_client.post("/api/interpret/translate", json=_translate_body(
-        "m4_health", BIRTH_A, victim_text, fp="fp-甲",
-        m4_age=40, m4_current_concern="体重"), headers={"X-QiCompass-Lang": "en"})
-    assert r_bad.status_code == 409, r_bad.text
-    assert r_bad.json()["error"]["code"] == "STALE_SOURCE"
-    # 对照:同输入翻译可过
-    mock_ai_client.set_response(M4_JSON)
-    r_ok = await interpret_client.post("/api/interpret/translate", json=_translate_body(
-        "m4_health", BIRTH_A, victim_text, fp="fp-甲",
-        m4_age=30, m4_current_concern="睡眠"), headers={"X-QiCompass-Lang": "en"})
-    assert r_ok.status_code == 200, r_ok.text
+    }
+    old_app = await interpret_client.post("/api/interpret", json={
+        **body, "m4_age": 77, "m4_current_concern": "旧版填写的困扰"})
+    assert old_app.status_code == 200, old_app.text
+    assert "旧版填写的困扰" not in mock_ai_client.last_prompt
+    new_app = await interpret_client.post("/api/interpret", json=body)
+    assert new_app.status_code == 200, new_app.text
+    assert new_app.json()["cached"] is True
 
 
 async def test_translate_birth_path_daily_exact_key(interpret_client, mock_ai_client):
