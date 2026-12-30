@@ -127,7 +127,7 @@ struct PartnerHeader: View {
                         subline(partner)
                     }
                     Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.medium))
+                        .font(BaziFont.fixed(.caption2).weight(.medium))
                         .foregroundStyle(BaziTheme.inkMuted)
                 }
                 .padding(.horizontal, 10)
@@ -144,7 +144,7 @@ struct PartnerHeader: View {
                 HStack(spacing: 7) {
                     if rosterIsEmpty {
                         Image(systemName: "plus")
-                            .font(.caption2.weight(.medium))
+                            .font(BaziFont.fixed(.caption2).weight(.medium))
                     }
                     Text(rosterIsEmpty
                          ? L10n.CompatibilityPartner.addPartner
@@ -152,7 +152,7 @@ struct PartnerHeader: View {
                         .font(BaziFont.caption(size: 12))
                         .tracking(2)
                     Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.medium))
+                        .font(BaziFont.fixed(.caption2).weight(.medium))
                 }
                 .foregroundStyle(BaziTheme.inkMuted)
                 .padding(.horizontal, 12)

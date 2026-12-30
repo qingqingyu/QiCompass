@@ -196,7 +196,7 @@ struct CitySearchSheet: View {
             } else if results.isEmpty {
                 Section {
                     Text(L10n.CitySearch.noResults(query))
-                        .font(.subheadline)
+                        .font(BaziFont.fixed(.subheadline))
                         .foregroundStyle(BaziTheme.inkMuted)
                 }
             } else {
@@ -212,7 +212,7 @@ struct CitySearchSheet: View {
                     showCustomForm = true
                 } label: {
                     Label(L10n.CitySearch.customEntry, systemImage: "mappin.and.ellipse")
-                        .font(.subheadline)
+                        .font(BaziFont.fixed(.subheadline))
                         .foregroundStyle(BaziTheme.cinnabar)
                 }
                 .listRowBackground(BaziTheme.cardSurface)
@@ -229,11 +229,11 @@ struct CitySearchSheet: View {
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.displayName)
-                    .font(.body.weight(.medium))
+                    .font(BaziFont.fixed(.body).weight(.medium))
                     .foregroundStyle(BaziTheme.ink)
                 if !record.subtitle.isEmpty {
                     Text(record.subtitle)
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.inkMuted)
                 }
             }
@@ -253,7 +253,7 @@ struct CitySearchSheet: View {
                     select(.city(record))
                 } label: {
                     Text(record.displayName)
-                        .font(.footnote)
+                        .font(BaziFont.fixed(.footnote))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 6)
@@ -311,7 +311,7 @@ struct CitySearchSheet: View {
             if let customError {
                 Section {
                     Text(customError)
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.destructive)
                         .listRowBackground(BaziTheme.cardSurface)
                 }
@@ -322,7 +322,7 @@ struct CitySearchSheet: View {
                     confirmCustom()
                 } label: {
                     Text(L10n.CitySearch.customConfirm)
-                        .font(.body.weight(.semibold))
+                        .font(BaziFont.fixed(.body).weight(.semibold))
                         .foregroundStyle(BaziTheme.paper)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -345,10 +345,10 @@ struct CitySearchSheet: View {
     private func errorView(_ message: String) -> some View {
         VStack(spacing: BaziTheme.Spacing.md) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.title)
+                .font(BaziFont.fixed(.title))
                 .foregroundStyle(BaziTheme.destructive)
             Text(message)
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .multilineTextAlignment(.center)
         }

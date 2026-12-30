@@ -12,7 +12,7 @@ struct ShenshaChips: View {
         VStack(alignment: .leading, spacing: 10) {
             if shensha.isEmpty {
                 Text("本命盘未命中神煞")
-                    .font(.caption)
+                    .font(BaziFont.fixed(.caption))
                     .foregroundStyle(BaziTheme.inkMuted)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(BaziTheme.Spacing.md)
@@ -38,11 +38,11 @@ struct ShenshaChips: View {
             // L3 术语:i18n-display-layer-handoff §3——神煞 en = 意译 + 汉字括注(chip 主标)
             // 单行不换行(2026-10-17:「天罗地网 时柱」换行比同排 chip 高,对齐问题)
             Text(BaziTerms.shenshaChipText(item.name))
-                .font(.caption.weight(.medium))
+                .font(BaziFont.fixed(.caption).weight(.medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(BaziTerms.display(item.position))
-                .font(.caption2)
+                .font(BaziFont.fixed(.caption2))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .lineLimit(1)
                 .fixedSize()

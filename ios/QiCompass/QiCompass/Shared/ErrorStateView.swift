@@ -52,13 +52,13 @@ struct ErrorStateView: View {
                 ))
 
             Text(userFacingError.errorDescription ?? L10n.Common.unknownError)
-                .font(.title2.weight(.semibold))
+                .font(BaziFont.fixed(.title2).weight(.semibold))
                 .foregroundStyle(BaziTheme.ink)
 
             // subtitle 与 errorDescription 相同时(.generic)不重复展示
             if userFacingError.subtitle != (userFacingError.errorDescription ?? "") {
                 Text(userFacingError.subtitle)
-                    .font(.subheadline)
+                    .font(BaziFont.fixed(.subheadline))
                     .foregroundStyle(BaziTheme.inkMuted)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
@@ -70,7 +70,7 @@ struct ErrorStateView: View {
                 // (本地池与登录无关,不引导)
                 if serverPool, !env.accountManager.isLoggedIn {
                     Text(L10n.Common.loginQuotaHint)
-                        .font(.caption2)
+                        .font(BaziFont.fixed(.caption2))
                         .foregroundStyle(BaziTheme.inkMuted)
                 }
             } else if case .birthInfoUnavailable = userFacingError {
@@ -78,7 +78,7 @@ struct ErrorStateView: View {
             } else if showsRetryButton {
                 Button(action: { HapticEngine.light(); retry() }) {
                     Text("重试")
-                        .font(.body.weight(.semibold))
+                        .font(BaziFont.fixed(.body).weight(.semibold))
                         .foregroundStyle(BaziTheme.onInkDeep)
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)
@@ -94,11 +94,11 @@ struct ErrorStateView: View {
                 Button(showDetail ? "收起详情" : "展开详情") {
                     showDetail.toggle()
                 }
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.cinnabar)
                 if showDetail {
                     Text(detailText)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(BaziFont.fixed(.caption, design: .monospaced))
                         .foregroundStyle(BaziTheme.inkMuted)
                         .padding(BaziTheme.Spacing.md)
                         .background(BaziTheme.cardSurface, in: RoundedRectangle(cornerRadius: BaziTheme.Radius.sm))
@@ -222,7 +222,7 @@ struct RecalculateChartButton: View {
             }
         } label: {
             Text(L10n.Errors.birthInfoRecalculate)
-                .font(.body.weight(.semibold))
+                .font(BaziFont.fixed(.body).weight(.semibold))
                 .foregroundStyle(BaziTheme.onInkDeep)
                 .padding(.horizontal, 28)
                 .padding(.vertical, 12)
@@ -237,10 +237,10 @@ struct RequestRejectedView: View {
     var body: some View {
         VStack(spacing: 12) {
             Text(L10n.Errors.rejectedTitle)
-                .font(.subheadline.weight(.medium))
+                .font(BaziFont.fixed(.subheadline).weight(.medium))
                 .foregroundStyle(BaziTheme.shenshaInauspicious)
             Text(L10n.Errors.rejectedSubtitle)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .tracking(1)
                 .foregroundStyle(BaziTheme.inkMuted)
                 .multilineTextAlignment(.center)
@@ -256,10 +256,10 @@ struct BirthInfoUnavailableView: View {
     var body: some View {
         VStack(spacing: 12) {
             Text(L10n.Errors.birthInfoTitle)
-                .font(.subheadline.weight(.medium))
+                .font(BaziFont.fixed(.subheadline).weight(.medium))
                 .foregroundStyle(BaziTheme.shenshaInauspicious)
             Text(L10n.Errors.birthInfoSubtitle)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .tracking(1)
                 .foregroundStyle(BaziTheme.inkMuted)
                 .multilineTextAlignment(.center)

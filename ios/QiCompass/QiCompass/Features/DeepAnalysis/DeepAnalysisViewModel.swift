@@ -107,7 +107,8 @@ final class DeepAnalysisViewModel {
 
     /// 出生时刻独立绑定(S03:与日期拆开)。默认锚点只取其钟面时分(出生地钟面),
     /// 日期分量不参与提交;时辰快捷选(setShichenHour)只改写本绑定;
-    /// 深度表单未选态不显示表盘(空值),揭示时由视图播种正午(见 BirthFormView.timeEmptyState)。
+    /// 深度表单未选态下时刻弹层开即见表盘(2026-12-28),视图先把表盘播种到出生城市钟面正午
+    /// (见 BirthFormView.seedNoonIfUnpicked;位置非值,拨动或点「确定」才成为选择)。
     var birthTime: Date = DeepAnalysisViewModel.defaultBirthTimeAnchor
 
     /// 时刻是否被用户显式选择(2026-09-23 时刻去默认值,镜像 09-19 日期/性别改造):
@@ -810,9 +811,9 @@ final class DeepAnalysisViewModel {
         }
     }
 
-    /// 时刻轮盘 sheet 点「确定」(精确时间模式):表盘已揭示 = 确认表盘当前显示的
-    /// 时刻(未拨动时即揭示时播种的正午;`birthTime` 已是该值,只补选中标志)。
-    /// 不算选择的两种:`wheelShown == false`(留白空态——空态明示「未选择」,
+    /// 时刻轮盘 sheet 点「确定」(精确时间模式):表盘在屏 = 确认表盘当前显示的
+    /// 时刻(未拨动时即开 sheet 时播种的正午;`birthTime` 已是该值,只补选中标志)。
+    /// 不算选择的两种:`wheelShown == false`(时辰格 / 未知模式——表盘不在屏,
     /// 确定只是收起)与时辰未知(hourKnown=false 时时刻行不参与提交,置了会与
     /// 「未知 ↔ 已知来回切」的所见即所得打架)。已选过 → 幂等。
     func confirmTimeWheelSelection(wheelShown: Bool) {

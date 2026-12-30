@@ -38,6 +38,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `lunar_python` **强制 `setSect(1)`**（库默认 `sect=2` 早晚子时，与产品决策"默认 23:00 换日"冲突）
 - 大运 `index=0` 的 `ganZhi=""` 是童限过渡，前端跳过，从 `index=1` 开始展示
 - **出生时刻的 UTC 偏移只有服务端算**（D2，TASK-32.2 / 32.9）：首次排盘不带偏移（服务端按出生地 IANA 时区解析），实际用的偏移随排盘响应 `utc_offset_seconds` 返回；之后所有带出生信息的请求原样回传——解读 / 翻译的 `birth`、`birth_b` 与问事的 `birth` **必填**（缺 → 422，`test_utc_offset.py` 锁），合盘 `person_b` 可选。服务端给了偏移就不查 tzdata，同一张盘的 hash 与命盘不随 tzdata 修订而变。iOS 只回传不自己算（`ChartSnapshotStore.birthRequest` 是唯一来源）；「必填」的规则只有一份实现（`backend/app/core/tz_resolution.py::require_utc_offset`，`InterpretRequest` / `DailyAskRequest` / 改绑的 `RebindItem` 共用），改口径只改那一处
+- **iOS 节气表是生成物**(2026-12-28):`ios/QiCompass/QiCompass/Shared/SolarTermTable.swift` 由 `tools/export_ios_solar_terms.py`(backend venv 的 lunar_python)整文件生成——引导流程日期弹层的「实时读出三柱」只查这张表 + 做公历日数差,**不是客户端排盘**(真正的四柱仍走后端);查表与交界判据在 `Features/DeepAnalysis/BirthPillarPreview.swift`(与后端口径的边界见其头注)。改范围 / 口径改脚本后重跑写回,`tools/check.py` 的 `ios-solar-terms` 项(`--check`,自带 749 个抽样日与 lunar_python 直排比对)拦手改生成物与忘记写回
 
 ### LLM 边界：只润色不判断
 

@@ -547,3 +547,77 @@ extension ZodiacRevealTests {
         XCTAssertNotEqual(k4, k5)
     }
 }
+
+// MARK: - 分三屏(2026-12-28):流程纯函数 + 第 ②③ 屏渲染冒烟
+
+extension ZodiacRevealTests {
+
+    func testRevealStages_skipPastYearWhenMissing() {
+        XCTAssertEqual(ZodiacRevealFlow.stages(hasPastYear: true), [.identity, .pastYear, .relations])
+        XCTAssertEqual(ZodiacRevealFlow.stages(hasPastYear: false), [.identity, .relations])
+    }
+
+    func testRevealCTA_announcesNextStage() {
+        let full = ZodiacRevealFlow.stages(hasPastYear: true)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .identity, stages: full).title, L10n.Onboarding.revealStageCTAPastYear)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .pastYear, stages: full).title, L10n.Onboarding.revealStageCTARelations)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .relations, stages: full).title, L10n.Onboarding.revealCTA)
+        // 读屏标签 = 下一屏标题,不带箭头
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .identity, stages: full).accessibilityLabel, L10n.Onboarding.revealStagePastYearTitle)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .relations, stages: full).accessibilityLabel, L10n.Onboarding.revealCTA)
+    }
+
+    func testRevealCTA_withoutPastYearGoesStraightToRelations() {
+        let short = ZodiacRevealFlow.stages(hasPastYear: false)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .identity, stages: short).title, L10n.Onboarding.revealStageCTARelations)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .identity, stages: short).accessibilityLabel, L10n.Onboarding.revealStageRelationsTitle)
+        XCTAssertEqual(ZodiacRevealFlow.cta(stage: .relations, stages: short).title, L10n.Onboarding.revealCTA)
+    }
+
+    func testRevealCTAHasChevronAndLabelHasNot() {
+        let full = ZodiacRevealFlow.stages(hasPastYear: true)
+        for stage in [ZodiacRevealStage.identity, .pastYear] {
+            let flow = ZodiacRevealFlow.cta(stage: stage, stages: full)
+            XCTAssertTrue(flow.title.hasSuffix("›"), "预告下一屏的按钮带箭头: \(flow.title)")
+            XCTAssertFalse(flow.accessibilityLabel.hasSuffix("›"))
+        }
+    }
+
+    func testRevealBeats_identityIsStaggeredLaterStagesAreQuick() {
+        let identity = ZodiacRevealFlow.beats(for: .identity)
+        XCTAssertEqual(identity.body, 0.6)
+        XCTAssertEqual(identity.secondary, 1.1)
+        XCTAssertEqual(identity.cta, 1.6)
+        for stage in [ZodiacRevealStage.pastYear, .relations] {
+            let beats = ZodiacRevealFlow.beats(for: stage)
+            XCTAssertEqual(beats.body, 0.25)
+            XCTAssertNil(beats.secondary)
+            XCTAssertEqual(beats.cta, 0.9)
+        }
+    }
+
+    /// 第 ②③ 屏(缩小的生肖图 + 页标题 + 正文)body 求值不 crash、可布局。
+    func testLaterStagesRenderSmoke() {
+        for startStage in 1...2 {
+            let view = ZodiacRevealView(
+                zodiac: "Pig", yearPillar: "乙亥", title: "属猪", yearLine: "1995 年生", basisLine: nil,
+                friendZodiacs: ["Tiger", "Rabbit", "Goat"], clashZodiac: "Snake",
+                pastYear: .init(year: 2018, lead: "自己的生活容易变动的一年", basis: "那年你约 23 岁。命理上叫流年冲日支。"),
+                startStage: startStage, onComplete: {})
+            let vc = UIHostingController(rootView: view)
+            let size = vc.view.sizeThatFits(CGSize(width: 393, height: 852))
+            XCTAssertGreaterThan(size.height, 0, "第 \(startStage + 1) 屏须可布局")
+        }
+    }
+
+    /// 没有过去那一年:第 ① 屏渲染冒烟(按钮直接预告「谁与你相合」)。
+    func testIdentityStageWithoutPastYearRenderSmoke() {
+        let view = ZodiacRevealView(
+            zodiac: "Pig", yearPillar: "乙亥", title: "属猪", yearLine: "1995 年生", basisLine: nil,
+            friendZodiacs: ["Tiger", "Rabbit", "Goat"], clashZodiac: "Snake", pastYear: nil,
+            startStage: 0, onComplete: {})
+        let vc = UIHostingController(rootView: view)
+        XCTAssertGreaterThan(vc.view.sizeThatFits(CGSize(width: 393, height: 852)).height, 0)
+    }
+}
+

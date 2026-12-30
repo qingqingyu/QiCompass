@@ -275,7 +275,7 @@ struct PartnerPickerSheet: View {
                 Circle()
                     .stroke(BaziTheme.hairlineDashed, lineWidth: 1.4)
                     .frame(width: 22, height: 22)
-                    .overlay(Text("＋").font(.caption).foregroundStyle(BaziTheme.inkMuted))
+                    .overlay(Text("＋").font(BaziFont.fixed(.caption)).foregroundStyle(BaziTheme.inkMuted))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.CompatibilityPartner.addPartner)
                         .font(BaziFont.body())
@@ -553,11 +553,11 @@ private struct PartnerRow: View {
             EmptyView()
         } else if isSelected {
             Image(systemName: "checkmark.circle.fill")
-                .font(.body)
+                .font(BaziFont.fixed(.body))
                 .foregroundStyle(BaziTheme.cinnabar)
         } else {
             Image(systemName: "circle")
-                .font(.body)
+                .font(BaziFont.fixed(.body))
                 .foregroundStyle(BaziTheme.inkMuted.opacity(0.5))
         }
     }

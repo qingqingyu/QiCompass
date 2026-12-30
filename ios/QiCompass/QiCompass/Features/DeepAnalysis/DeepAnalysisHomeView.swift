@@ -256,12 +256,10 @@ struct DeepAnalysisHomeView: View {
         .contentShape(Rectangle())
     }
 
-    /// 干支单字。宋体自带约 1.44 倍行高,两字叠排用固定行高收紧(框只定位,不裁字);
-    /// 字已经够大,不再随系统字号放大。
+    /// 干支单字。宋体自带约 1.44 倍行高,两字叠排用固定行高收紧(框只定位,不裁字)。
     private func glyph(_ character: String, elementKey: String, isDay: Bool) -> some View {
         Text(verbatim: character)
             .font(BaziFont.ganzhi(size: isDay ? 41 : 32))
-            .dynamicTypeSize(.large)
             .foregroundStyle(ElementColors.from(elementKey)?.textColor ?? BaziTheme.ink)
             .fixedSize()
             .frame(height: isDay ? 44 : 38)
@@ -311,12 +309,14 @@ struct DeepAnalysisHomeView: View {
 
     // MARK: - 日主那句话
 
+    private static var verdictSize: CGFloat { AppLanguage.current.isChinese ? 22 : 19 }
+
     /// 点击看旺衰的一句人话(S5;时辰未知没有旺衰 → 不可点)。
     @ViewBuilder
     private var verdict: some View {
         if let verdict = DayMasterVerdict(response: response) {
             let text = verdictText(verdict)
-                .font(BaziFont.display(size: 22))
+                .font(BaziFont.display(size: Self.verdictSize))
                 .tracking(isChinese ? 0.3 : -0.25)
                 .lineSpacing(isChinese ? 3 : 4)
                 .foregroundStyle(BaziTheme.ink)
@@ -348,7 +348,7 @@ struct DeepAnalysisHomeView: View {
         verdict.segments.reduce(Text(verbatim: "")) { text, segment in
             guard let element = segment.element else { return text + Text(verbatim: segment.text) }
             return text + Text(verbatim: segment.text)
-                .font(BaziFont.display(size: 22, weight: .semibold))
+                .font(BaziFont.display(size: Self.verdictSize, weight: .semibold))
                 .foregroundStyle(element.textColor)
         }
     }
@@ -417,7 +417,7 @@ struct DeepAnalysisHomeView: View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
             HStack(alignment: .lastTextBaseline, spacing: BaziTheme.Spacing.cmd) {
                 Text(L10n.DeepChart.tocTitle)
-                    .font(BaziFont.display(size: isChinese ? 30 : 28, weight: .semibold))
+                    .font(BaziFont.display(size: isChinese ? 30 : 24, weight: .semibold))
                     .tracking(isChinese ? 2 : -0.4)
                     .foregroundStyle(BaziTheme.ink)
                     // 右侧状态字再长也不挤标题
@@ -523,14 +523,14 @@ struct DeepAnalysisHomeView: View {
                     // 付费标 / 生成中 / 排队中与章名同一行,副题占满整宽
                     HStack(spacing: BaziTheme.Spacing.sm) {
                         Text(module.chapterName)
-                            .font(BaziFont.display(size: isChinese ? 20 : 19.5, weight: .semibold))
+                            .font(BaziFont.display(size: isChinese ? 20 : 17, weight: .semibold))
                             .tracking(isChinese ? 1 : -0.2)
                             .foregroundStyle(BaziTheme.ink)
                         Spacer(minLength: 0)
                         rowStatus(row)
                     }
                     Text(module.subtitle)
-                        .font(BaziFont.body(size: isChinese ? 14 : 13.5))
+                        .font(BaziFont.body(size: isChinese ? 14 : 13))
                         .foregroundStyle(BaziTheme.inkMuted)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -707,7 +707,7 @@ struct DeepAnalysisHomeView: View {
     @ViewBuilder
     private func ghostButton(_ title: String, action: (() -> Void)?) -> some View {
         let label = Text(title)
-            .font(BaziFont.label(size: isChinese ? 15 : 14))
+            .font(BaziFont.label(size: isChinese ? 15 : 13.5))
             .foregroundStyle(BaziTheme.inkMuted)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

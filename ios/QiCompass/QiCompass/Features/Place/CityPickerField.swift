@@ -54,7 +54,7 @@ struct CityPickerField: View {
             }
             Spacer()
             Image(systemName: "magnifyingglass")
-                .font(.subheadline)
+                .font(BaziFont.fixed(.subheadline))
                 .foregroundStyle(BaziTheme.inkMuted)
         }
         .padding(BaziTheme.Spacing.sm)

@@ -380,8 +380,8 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         XCTAssertEqual(vm.birthDate, scrolled, "已拨到的值不得被确认覆盖")
     }
 
-    /// 时刻轮盘:留白空态(表盘没揭示)点「确定」不算选——空态明示「未选择」,确定只是收起。
-    /// 不点开表盘就不会被正午种子代选(「不被默认值」的保护只剩这一条,锁住)。
+    /// 时刻轮盘:表盘不在屏(时辰格 / 未知模式)点「确定」不算选——没看到表盘,确定只是收起。
+    /// 不点「确定」就不会被正午种子代选(「不被默认值」的保护只剩这一条,锁住)。
     func testConfirmTimeWheelKeepsUnselectedWhenWheelNotShown() {
         filledForm()
         vm.birthTimePicked = false
@@ -393,19 +393,19 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
                       "仍须拦「请选择出生时刻」")
     }
 
-    /// 时刻轮盘:揭示(播种正午 12:00)后不拨动直接点「确定」→ 选中所见的正午,
+    /// 时刻轮盘:表盘在屏(开 sheet 时播种正午 12:00)不拨动直接点「确定」→ 选中所见的正午,
     /// 提交串时分 = 12:00(所见即所选)。
     func testConfirmTimeWheelMarksPickedWhenShown() throws {
         filledForm()
         vm.birthTimePicked = false
-        // 镜像 BirthFormView.timeEmptyState 揭示时的播种写法(出生城市钟面正午)
+        // 镜像 BirthFormView.seedNoonIfUnpicked 的播种写法(出生城市钟面正午)
         let seededNoon = try XCTUnwrap(
             vm.placeCalendar.date(bySettingHour: 12, minute: 0, second: 0, of: Date()))
         vm.birthTime = seededNoon
 
         vm.confirmTimeWheelSelection(wheelShown: true)
 
-        XCTAssertTrue(vm.birthTimePicked, "表盘揭示后点确定 → 已选")
+        XCTAssertTrue(vm.birthTimePicked, "表盘在屏点确定 → 已选")
         XCTAssertFalse(vm.validateForm().contains(L10n.BirthForm.errorTimeRequired),
                        "确认后不得再拦「请选择出生时刻」: \(vm.validateForm())")
         XCTAssertEqual(vm.birthTimeText(locale: Self.britishEnglish), "12:00", "时刻行 = 表盘所示正午")
@@ -1597,18 +1597,27 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
     // MARK: - 阅读页换章从头读(2026-12-26)
 
     func testReadingNextChapterStartsAtTop() throws {
-        // 第一章读到末尾 → 点「下一章」→ 第二章须从头开始。换 rootView 与真机上换
-        // path 同一回事:同一个阅读页视图,只是 module 参数变了。
+        // 第一章读到末尾 → 点「下一章」→ 第二章须从头开始。按真实 App 的路径驱动:
+        // NavigationStack + `path = [target]`(DeepAnalysisView.onNavigate 同一写法)。
+        // 2026-12-28 改:原写法直接换 `host.rootView`,实测 UIHostingController 不会把新内容
+        // 挂进 UIKit 层(contentSize 原样不变、新建的 representable 不进窗口),测不到东西。
         let longText = Array(repeating: "这一段用来把正文撑到超过一屏。", count: 80)
             .joined(separator: "\n")
         vm.moduleStates[.m0] = .ok(text: longText, cached: true)
         vm.moduleStates[.m1] = .ok(text: longText, cached: true)
-
-        let host = UIHostingController(rootView: readingView(module: .m0))
+        @Bindable var model = ReadingPathModel()
+        let root = NavigationStack(path: $model.path) {
+            Color.clear
+                .navigationDestination(for: ModuleID.self) { module in
+                    self.readingView(module: module)
+                }
+        }
+        let host = UIHostingController(rootView: root)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
+        model.path = [.m0]
         settleLayout(host)
 
         let first = try XCTUnwrap(Self.firstScrollView(in: host.view), "第一章须有滚动区")
@@ -1620,13 +1629,23 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         settleLayout(host)
         XCTAssertEqual(first.contentOffset.y, firstEnd, accuracy: 1, "前提:第一章已滚到末尾")
 
-        host.rootView = readingView(module: .m1)
+        model.path = [.m1]
         settleLayout(host)
 
-        let second = try XCTUnwrap(Self.firstScrollView(in: host.view), "第二章须有滚动区")
+        // 换 path 后旧的那一页在导航容器的视图层级里还会留一会儿(UINavigationController 的
+        // 过场;2026-12-28 实测两页并存),深度优先找到的第一个滚动区是它——要断言的是**新**
+        // 那一页:取最后一个。旧页若已被回收就只剩一个,取到的是同一页。
+        let scrolls = Self.allScrollViews(in: host.view)
+        let second = try XCTUnwrap(scrolls.last, "第二章须有滚动区")
         XCTAssertEqual(
             second.contentOffset.y, -second.adjustedContentInset.top, accuracy: 1,
             "换章后须停在最上面,不能沿用上一章的滚动位置")
+    }
+
+    /// 导航路径盒子(`NavigationStack(path:)` 要 Binding,测试里用 Observable 持有)。
+    @Observable
+    final class ReadingPathModel {
+        var path: [ModuleID] = []
     }
 
     private func readingView(module: ModuleID) -> ChapterReadingView {
@@ -1647,6 +1666,13 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
         host.view.layoutIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.3))
         host.view.layoutIfNeeded()
+    }
+
+    private static func allScrollViews(in view: UIView) -> [UIScrollView] {
+        var found: [UIScrollView] = []
+        if let scrollView = view as? UIScrollView { found.append(scrollView) }
+        for subview in view.subviews { found += allScrollViews(in: subview) }
+        return found
     }
 
     private static func firstScrollView(in view: UIView) -> UIScrollView? {

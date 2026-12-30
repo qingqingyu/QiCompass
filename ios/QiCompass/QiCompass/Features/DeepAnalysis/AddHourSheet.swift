@@ -464,11 +464,11 @@ struct AddHourSheet: View {
                     Group {
                         if isChinese {
                             Text(ShichenDisplay.name(forMidHour: hour))
-                                .font(.body.weight(.medium))
+                                .font(BaziFont.fixed(.body).weight(.medium))
                         } else {
                             VStack(spacing: 1) {
                                 Text(ShichenDisplay.name(forMidHour: hour))
-                                    .font(.footnote.weight(.medium))
+                                    .font(BaziFont.fixed(.footnote).weight(.medium))
                                 Text(ShichenDisplay.range(forMidHour: hour))
                                     .font(BaziFont.caption(size: 7))
                                     .lineLimit(1)

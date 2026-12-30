@@ -83,7 +83,7 @@ struct DualPillarsTable: View {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(pillars) { p in
                         Text(p.position)
-                            .font(.caption2)
+                            .font(BaziFont.fixed(.caption2))
                             .foregroundStyle(
                                 isDayPillar(p) ? BaziTheme.ink : BaziTheme.inkMuted
                             )

@@ -18,11 +18,11 @@ struct XijiCard: View {
         VStack(alignment: .leading, spacing: 10) {
             if isSpecialPattern {
                 Text("喜忌结论留空，详见命书。")
-                    .font(.caption)
+                    .font(BaziFont.fixed(.caption))
                     .foregroundStyle(BaziTheme.inkMuted)
                 if let hint = response.patternHint {
                     Text(L10n.DeepChart.patternHint(BaziTerms.display(hint == "zhuanwang" ? "专旺" : "从格")))
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.inkMuted)
                 }
             } else {
@@ -36,18 +36,18 @@ struct XijiCard: View {
 
             if response.tiaoshouApplied {
                 Text(L10n.DeepChart.tiaoshouAppliedBody)
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .foregroundStyle(BaziTheme.jade)
             }
             if let method = response.xijiMethod {
                 Text(L10n.DeepChart.xijiMethod(BaziTerms.display(method)))
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .foregroundStyle(BaziTheme.inkMuted)
             }
             if !isSpecialPattern {
                 // S1 喜忌去绝对化:常驻一行释义,化解"喜/忌 = 生活禁忌"的读法
                 Text(L10n.DeepChart.xijiDisclaimer)
-                    .font(.caption2)
+                    .font(BaziFont.fixed(.caption2))
                     .foregroundStyle(BaziTheme.inkMuted)
                     .padding(.top, 2)
             }
@@ -58,7 +58,7 @@ struct XijiCard: View {
     private func elementRow(label: String, elements: [String], isFavorable: Bool) -> some View {
         HStack(spacing: 6) {
             Text(label)
-                .font(.caption)
+                .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.inkMuted)
             ForEach(elements, id: \.self) { elem in
                 elementChip(elem, isFavorable: isFavorable)
@@ -79,7 +79,7 @@ struct XijiCard: View {
         let xijiLabel = isFavorable ? L10n.DeepChart.xijiFavorableA11y : L10n.DeepChart.xijiUnfavorableA11y
         let displayElem = BaziTerms.display(elem)
         return Text(displayElem)
-            .font(.caption.weight(.medium))
+            .font(BaziFont.fixed(.caption).weight(.medium))
             .foregroundStyle(elementColor)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)

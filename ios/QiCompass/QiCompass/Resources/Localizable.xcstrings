@@ -1754,29 +1754,6 @@
         }
       }
     },
-    "birthform.date.educationHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your birth date sets the year, month and day pillars, and your zodiac animal."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日期决定年柱、月柱、日柱和生肖。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日期決定年柱、月柱、日柱和生肖。"
-          }
-        }
-      }
-    },
     "birthform.datePicker.title.date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2394,29 +2371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已按「不知道」繼續，想起時刻可隨時改選"
-          }
-        }
-      }
-    },
-    "birthform.timePicker.startHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to start picking"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轻触开始选择"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輕觸開始選擇"
           }
         }
       }
@@ -23235,6 +23189,167 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入資訊讀寫失敗，請重試"
+          }
+        }
+      }
+    },
+    "onboarding.birthPreview.date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld-%2$lld-%3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 年 %2$lld 月 %3$lld 日"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 年 %2$lld 月 %3$lld 日"
+          }
+        }
+      }
+    },
+    "onboarding.birthPreview.lichunBoundary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Born on the Start-of-Spring boundary — the year and month pillars depend on the hour; we'll settle them when we chart."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立春交界日，年柱和月柱要看时辰——排盘后确定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立春交界日，年柱和月柱要看時辰——排盤後確定"
+          }
+        }
+      }
+    },
+    "onboarding.birthPreview.termDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solar-term day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节气日"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節氣日"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.stage.pastYear.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A year of change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "过去那一年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去那一年"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.stage.relations.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural friends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谁与你相合"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誰與你相合"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.stage.cta.pastYear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A year of change ›"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "过去那一年 ›"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去那一年 ›"
+          }
+        }
+      }
+    },
+    "onboarding.reveal.stage.cta.relations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural friends ›"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谁与你相合 ›"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誰與你相合 ›"
           }
         }
       }

@@ -36,7 +36,7 @@ struct CompatibilityMainView: View {
                         dayMasterRelation: response.qualitativeAssessment.dayMasterRelation)
                 } else {
                     Text("双盘数据读取失败")
-                        .font(.caption)
+                        .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.shenshaInauspicious)
                 }
 

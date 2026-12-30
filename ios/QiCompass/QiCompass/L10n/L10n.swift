@@ -138,6 +138,35 @@ enum L10n {
         /// zh: "继续";en: "Continue"
         static let revealCTADegraded = String(localized: "onboarding.reveal.cta.degraded")
 
+        // -- 反馈屏分三屏(2026-12-28):生肖 → 过去那一年 → 谁与你相合,按钮逐屏预告下一屏 --
+
+        /// 第 2 屏标题。zh: "过去那一年";en: "A year of change"
+        static let revealStagePastYearTitle = String(localized: "onboarding.reveal.stage.pastYear.title")
+
+        /// 第 3 屏标题(好朋友 / 需磨合)。zh: "谁与你相合";en: "Natural friends"
+        static let revealStageRelationsTitle = String(localized: "onboarding.reveal.stage.relations.title")
+
+        /// 第 1 屏按钮(预告下一屏;箭头是文案的一部分,读屏标签取对应标题)。
+        /// zh: "过去那一年 ›";en: "A year of change ›"
+        static let revealStageCTAPastYear = String(localized: "onboarding.reveal.stage.cta.pastYear")
+
+        /// 第 2 屏按钮。zh: "谁与你相合 ›";en: "Natural friends ›"
+        static let revealStageCTARelations = String(localized: "onboarding.reveal.stage.cta.relations")
+
+        // -- 日期弹层实时读数(2026-12-28,表盘上方的「年月日 · 三柱 · 生肖」)--
+
+        /// 大字日期格式(%1$lld 年 %2$lld 月 %3$lld 日,字间留白);只有中文走这条,英文用 DateFormatter。
+        /// zh / zh-Hant: "%1$lld 年 %2$lld 月 %3$lld 日"
+        static let birthPreviewDateFormat = String(localized: "onboarding.birthPreview.date")
+
+        /// 立春交界日(时辰未知 / 离交节不足 3 小时):年柱、月柱两侧候选都给,这句说明为什么。
+        /// zh: "立春交界日，年柱和月柱要看时辰——排盘后确定"
+        /// en: "Born on the Start-of-Spring boundary — the year and month pillars depend on the hour; we'll settle them when we chart."
+        static let birthPreviewLichunBoundary = String(localized: "onboarding.birthPreview.lichunBoundary")
+
+        /// 交节日的小标(月柱取交节后的那个,标出来提醒)。zh: "节气日";en: "Solar-term day"
+        static let birthPreviewTermDay = String(localized: "onboarding.birthPreview.termDay")
+
         /// T6 农历新年口径生肖差异句(K4,2026-11-22 竞品差评对照;
         /// %1$@ = 农历口径生肖,%2$@ = 立春口径年柱对照,拼装见
         /// `OnboardingView.lnyMismatchText`)。
@@ -203,10 +232,6 @@ enum L10n {
         /// zh: "出生日期与时刻无法合成，请重新选择";en: "Couldn't combine date and time — please reselect"
         static let errorCombineFailed = String(localized: "birthform.error.combineFailed")
 
-        /// 日期弹层副题:日期决定什么。
-        /// zh: "日期决定年柱、月柱、日柱和生肖。"
-        /// en: "Your birth date sets the year, month and day pillars, and your zodiac animal."
-        static let dateEducationHint = String(localized: "birthform.date.educationHint")
 
         /// 出生地下方的真太阳时说明:标题 + 正文(时刻与出生地两栏共用这一段)。
         /// zh: "八字按太阳算时间，不按钟表。";en: "BaZi runs on sun time, not clock time."
@@ -348,11 +373,6 @@ enum L10n {
         /// zh: "未选择，拨动表盘完成选择";en: "Not selected yet — scroll to pick"
         static let dateUnselectedHint = String(localized: "birthform.datePicker.unselectedHint")
 
-        /// 时刻留白空态的轻触提示(2026-09-23 二段「空值」:未选时 sheet 不渲染表盘,
-        /// dashed 留白区本体 = 未选语义,此文案是揭示动作引导;中心文字复用
-        /// birthTimePlaceholder)。
-        /// zh: "轻触开始选择";en: "Tap to start picking"
-        static let timeWheelStartHint = String(localized: "birthform.timePicker.startHint")
 
         /// 时辰快捷选字段标签(2026-09-23 合并后仅 AddHourSheet 补时辰页使用)。
         /// zh: "时辰快捷选(可选)";en: "Quick hour pick (optional)"

@@ -59,7 +59,7 @@ struct BirthInfoConfirmSheet: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("确认出生信息")
-                .font(BaziFont.display(size: isChinese ? 30 : 32, weight: .semibold))
+                .font(BaziFont.display(size: isChinese ? 30 : 28, weight: .semibold))
                 .tracking(isChinese ? 0 : -0.5)
                 .foregroundStyle(BaziTheme.ink)
                 .lineLimit(1)
@@ -128,11 +128,11 @@ struct BirthInfoConfirmSheet: View {
     private func infoRow(_ row: Row) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(row.label)
-                .font(BaziFont.body(size: 14.5))
+                .font(BaziFont.body(size: isChinese ? 14.5 : 13.5))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .frame(width: 112, alignment: .leading)
             Text(row.value)
-                .font(BaziFont.label(size: 17))
+                .font(BaziFont.label(size: isChinese ? 17 : 15.5))
                 .foregroundStyle(BaziTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -157,7 +157,7 @@ struct BirthInfoConfirmSheet: View {
         let rest = Text(L10n.BirthForm.confirmSolarRest)
             .foregroundStyle(BaziTheme.ink.opacity(0.78))
         return (isChinese ? lead + rest : lead.fontWeight(.semibold) + Text(verbatim: " ") + rest)
-            .font(BaziFont.body(size: 14))
+            .font(BaziFont.body(size: isChinese ? 14 : 13.5))
             .lineSpacing(isChinese ? 1 : 4)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -189,7 +189,7 @@ struct BirthInfoConfirmSheet: View {
             )
             Button(action: onCancel) {
                 Text("返回修改")
-                    .font(BaziFont.label(size: 16))
+                    .font(BaziFont.label(size: isChinese ? 16 : 15))
                     .foregroundStyle(BaziTheme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())

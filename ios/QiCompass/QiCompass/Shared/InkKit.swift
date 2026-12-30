@@ -184,12 +184,30 @@ struct SealStamp: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stamped = false
 
+    /// 印已落定。不播动画(`stampDelay == nil`)时从第一帧就是落定的样子,不等 `onAppear`:
+    /// `ImageRenderer` 出图不保证跑 `onAppear`,2026-12-29 前 App 里出的合盘分享卡图一直缺「合」印
+    /// (单元测试里直接出图时它会跑,所以测试是绿的)。
+    private var isSettled: Bool { stamped || stampDelay == nil }
+
+    /// 内衬细框:数值与颜色先拆成显式常量再组视图。原先嵌在 `.overlay` 三目里的四个表达式
+    /// 让 Xcode 报「unable to type-check in reasonable time」(44e81533 只在 Linux 存根下编过);
+    /// 取值与原写法逐项相同——实印 = 纸色细框留边,空心印 = 朱描边贴框,其余不显示。
+    private var sealInsetBorder: some View {
+        let lineW: CGFloat = outlined ? 1 : max(1, size * 0.045)
+        let inset: CGFloat = outlined ? 0 : max(1, size * 0.06)
+        let shown: Double = (outlined || insetBorder) ? 1 : 0
+        let color = outlined ? BaziTheme.cinnabar.opacity(0.5) : BaziTheme.paper.opacity(0.35)
+        return RoundedRectangle(cornerRadius: size * 0.07)
+            .strokeBorder(color, lineWidth: lineW)
+            .padding(inset)
+            .opacity(shown)
+    }
+
     var body: some View {
         Text(character)
             // brush 而非 display:EN 界面下 display 走系统衬线(无汉字),印字会回退成黑体
-            // (2026-12-25 真机截图)。印面尺寸固定,打包宋体默认随系统字号放大会撑破印框 → 锁默认档
+            // (2026-12-25 真机截图)
             .font(BaziFont.brush(size: size * 0.52, weight: .medium))
-            .dynamicTypeSize(.large)
             .foregroundStyle(outlined ? BaziTheme.cinnabar : BaziTheme.paper)
             .frame(width: size, height: size)
             .background(
@@ -198,17 +216,11 @@ struct SealStamp: View {
             )
             .overlay(
                 // 实印:纸色内衬细框(留白边);空心印:朱描边(50%)即印面本体,1pt 贴框。
-                RoundedRectangle(cornerRadius: size * 0.07)
-                    .strokeBorder(
-                        outlined ? BaziTheme.cinnabar.opacity(0.5) : BaziTheme.paper.opacity(0.35),
-                        lineWidth: outlined ? 1 : max(1, size * 0.045)
-                    )
-                    .padding(outlined ? 0 : max(1, size * 0.06))
-                    .opacity(outlined || insetBorder ? 1 : 0)
+                sealInsetBorder
             )
             .rotationEffect(.degrees(rotation))
-            .scaleEffect(stamped ? 1 : 1.9)
-            .opacity(stamped ? 0.94 : 0)
+            .scaleEffect(isSettled ? 1 : 1.9)
+            .opacity(isSettled ? 0.94 : 0)
             .onAppear {
                 guard let delay = stampDelay, stamped == false else {
                     stamped = true
@@ -305,8 +317,6 @@ struct NumeralBadge: View {
                 Text(Self.numeral(index))
                     // brush 不是 display:display 在英文界面是西文衬线,汉字会落到黑体
                     .font(BaziFont.brush(size: size * 0.4, weight: .medium))
-                    // 圆徽尺寸固定,字锁默认档(同 SealStamp)
-                    .dynamicTypeSize(.large)
                     .foregroundStyle(BaziTheme.ink)
             }
             .accessibilityElement(children: .ignore)
@@ -424,7 +434,7 @@ struct InkFieldRow<Content: View>: View {
 extension View {
     /// 字段行里的值。未填的占位淡一档,对比度仍过 AA。
     func inkFieldValue(isPlaceholder: Bool = false) -> some View {
-        font(BaziFont.body(size: 19))
+        font(BaziFont.body(size: AppLanguage.current.isChinese ? 19 : 17))
             .foregroundStyle(isPlaceholder ? BaziTheme.ink.opacity(0.64) : BaziTheme.ink)
             .multilineTextAlignment(.leading)
     }
@@ -444,9 +454,9 @@ extension View {
 /// 确定按钮无 accessibilityLabel——label 已是同一 Text,SwiftUI 自动派生。
 struct WheelSheetHeader: View {
     let title: String
-    /// 可选副题(nil 不渲染)。现役两处:生辰表单日期弹层「日期决定什么」、时刻弹层「填钟表
-    /// 时间」(T14)。「未选择,拨动表盘完成选择」一类的提示不放这里:与 2026-12-19「确定 =
-    /// 确认所见」矛盾(用户拍板删除)。
+    /// 可选副题(nil 不渲染)。现役一处:生辰表单时刻弹层「填钟表时间」(T14)。生辰表单日期弹层
+    /// 2026-12-28 起副题位换成实时读数(`BirthPillarLiveView`,挂在头部下方)。「未选择,拨动表盘
+    /// 完成选择」一类的提示不放这里:与 2026-12-19「确定 = 确认所见」矛盾(用户拍板删除)。
     var subtitle: String? = nil
     let confirm: () -> Void
 
@@ -480,6 +490,56 @@ struct WheelSheetHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+// MARK: wheel sheet 版式
+
+/// 中高度 sheet 的版式容器(2026-12-28,日期 / 时刻弹层共用):头部区(标题 / 读数 / 模式 chip)
+/// 按内容高,表盘吃掉剩余高度并夹在 120…`maxWheelHeight` 之间,整体在 sheet 里垂直居中。
+/// 为什么不是固定表盘高:sheet 高度随机型变(SE 667pt 到 Pro Max 932pt),头部又随时长
+/// (日期弹层加了实时读数、英文更会折行),写死表盘高在矮机型上会把表盘下沿裁掉。
+/// `estimatedHeaderHeight` 只是首帧的估值(避免首帧表盘先高后矮跳一下),随后按实测值重排。
+struct FittedWheelSheet<Header: View, Wheel: View>: View {
+    var maxWheelHeight: CGFloat
+    var estimatedHeaderHeight: CGFloat
+    @ViewBuilder var header: () -> Header
+    @ViewBuilder var wheel: (CGFloat) -> Wheel
+
+    @State private var headerHeight: CGFloat?
+
+    var body: some View {
+        GeometryReader { geo in
+            let fixed = FittedWheelSheetMetrics.verticalPadding * 2 + (headerHeight ?? estimatedHeaderHeight) + BaziTheme.Spacing.md
+            let wheelHeight = min(maxWheelHeight, max(FittedWheelSheetMetrics.minWheelHeight, geo.size.height - fixed))
+            VStack(alignment: .leading, spacing: BaziTheme.Spacing.md) {
+                header()
+                    .background {
+                        GeometryReader { probe in
+                            Color.clear.preference(key: WheelSheetHeaderHeightKey.self, value: probe.size.height)
+                        }
+                    }
+                wheel(wheelHeight)
+            }
+            .padding(.horizontal, BaziTheme.Spacing.xl)
+            .padding(.vertical, FittedWheelSheetMetrics.verticalPadding)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
+        }
+        .onPreferenceChange(WheelSheetHeaderHeightKey.self) { headerHeight = $0 }
+    }
+}
+
+/// `FittedWheelSheet` 的常量(泛型类型里不能放 static 存储属性,放文件级命名空间)。
+private enum FittedWheelSheetMetrics {
+    static let verticalPadding: CGFloat = BaziTheme.Spacing.lg
+    static let minWheelHeight: CGFloat = 120
+}
+
+/// 头部区实测高度。
+private struct WheelSheetHeaderHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
@@ -525,7 +585,7 @@ struct InkOptionChip: View {
             action()
         } label: {
             Text(title)
-                .font(isLarge ? BaziFont.label(size: 16) : BaziFont.body(size: 15))
+                .font(isLarge ? BaziFont.label(size: AppLanguage.current.isChinese ? 16 : 15) : BaziFont.body(size: 15))
                 .frame(maxWidth: .infinity, minHeight: isLarge ? 48 : nil)
                 .padding(.vertical, isLarge ? 0 : 11)
                 .foregroundStyle(isSelected ? BaziTheme.paper : (isLarge ? BaziTheme.ink : BaziTheme.inkMuted))

@@ -10,9 +10,8 @@ struct LuckPillarsTimeline: View {
     let luckPillars: [LuckPillarDTO]
     let currentLuckPillar: CurrentPillarDTO?
 
-    /// 卡内容宽:随 Dynamic Type 放大(原写死 64,大字号下年龄/年份被挤成两行)。
-    /// Scaled 后缀 = DeepAnalysisHomeView @ScaledMetric 命名先例。
-    @ScaledMetric(relativeTo: .caption2) private var columnWidthScaled: CGFloat = 64
+    /// 卡内容宽(字号固定,不随系统「文字大小」变)。
+    private static let columnWidth: CGFloat = 64
 
     private var validPillars: [LuckPillarDTO] {
         luckPillars.filter { !$0.ganZhi.isEmpty }
@@ -37,7 +36,7 @@ struct LuckPillarsTimeline: View {
         VStack(spacing: 4) {
             // 保留本地化键 "%lld-%lld岁"(en "yrs" / zh-Hant「歲」),不可改 verbatim
             Text("\(lp.startAge)-\(lp.endAge)岁")
-                .font(.caption2)
+                .font(BaziFont.fixed(.caption2))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -47,18 +46,18 @@ struct LuckPillarsTimeline: View {
                 .lineLimit(1)
             // verbatim:LocalizedStringKey 的 Int 插值会按 locale 加千分位(1,998)
             Text(verbatim: "\(lp.startYear)-\(lp.endYear)")
-                .font(.caption2)
+                .font(BaziFont.fixed(.caption2))
                 .foregroundStyle(BaziTheme.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             // 每张卡都占「当前」这一行,非当前卡隐藏 → 整排等高
             Text("当前")
-                .font(.caption2.weight(.semibold))
+                .font(BaziFont.fixed(.caption2).weight(.semibold))
                 .foregroundStyle(BaziTheme.cinnabar)
                 .opacity(isCurrent ? 1 : 0)
                 .accessibilityHidden(!isCurrent)
         }
-        .frame(width: columnWidthScaled)
+        .frame(width: Self.columnWidth)
         // 等高兜底:须在 padding/background 之前,否则只拉高布局框、底色描边不跟
         .frame(maxHeight: .infinity, alignment: .top)
         .padding(BaziTheme.Spacing.sm)

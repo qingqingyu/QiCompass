@@ -32,6 +32,10 @@
 	     声明后每次上传 App Store Connect 不再弹出口合规问卷 -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- 分享合盘卡时把图存进相册用:没有这条说明,系统分享面板里不出现「保存图像」(2026-12-29 模拟器实测)。
+	     只写入、不读取相册;三语文案在 InfoPlist.xcstrings -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Used only to save the pair card you choose to your photo library. KnowFate never reads your photos.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIAppFonts</key>
