@@ -37,8 +37,15 @@ struct RootTabView: View {
     /// 先于同意外发到 AI。改为根级条件渲染:gate=true 只渲染 DataConsentSheet
     /// (全屏,无主 UI 可交互),同意后落盘翻 false 才挂载主界面。初始化直读
     /// UserDefaults(@AppStorage 包装属性在同类属性初始化时不可引用)。
-    @State private var dataConsentGate = UserDefaults.standard.bool(
-        forKey: "hasSeenOnboarding") && !DataConsent.isCurrent()
+    /// 单元测试宿主里不挂 tab 页(TASK-49 合入 main 后主仓全量实测):tab 页监听
+    /// `viewedChartChanged` 后拿宿主自己的库 resolve,「没有自己的盘 → 清掉记录」会把测试刚写进
+    /// `.standard` 的「正在看的别人的盘」记录清掉(每次 save 后 3ms 一条 clear,12 条假红)。
+    /// 宿主式单元测试进程带 `XCTestConfigurationFilePath`,生产进程没有(`simctl launch`、
+    /// XCUITest 启动的目标 App 进程 Xcode 26.6 实测都没有),行为不变。**只判键在不在**:
+    /// 本机实测值是空串,改成判非空 / 判文件存在会让假红回来。测试都自己建视图,不依赖宿主的
+    /// tab 页与它们的 onAppear 副作用。
+    @State private var dataConsentGate = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        || (UserDefaults.standard.bool(forKey: "hasSeenOnboarding") && !DataConsent.isCurrent())
 
     enum Tab: Hashable {
         case dailyFortune
