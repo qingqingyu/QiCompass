@@ -142,6 +142,14 @@ struct PaywallView: View {
                         .tracking(0.5)
                         .foregroundStyle(BaziTheme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                    // TASK-49.5:看别人时多一行——这是谁的命书、和自己那份分开买
+                    if let ownerLine = viewModel.ownerLine {
+                        Text(ownerLine)
+                            .font(BaziFont.caption(size: 11.5))
+                            .tracking(0.5)
+                            .foregroundStyle(BaziTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
             }

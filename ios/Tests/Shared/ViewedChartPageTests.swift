@@ -449,6 +449,116 @@ final class ViewedChartPageTests: XCTestCase {
         await windDown(vm)
     }
 
+    // MARK: - 已购归属(TASK-49.5)
+
+    private func seedDeepPurchase(_ hash: String) throws {
+        container.mainContext.insert(Entitlement(
+            transactionId: "deep_tx", productId: "sku", contentHash: hash,
+            module: EntitlementModule.baziDeep, userLocalId: UserIdentity.userLocalId,
+            purchasedAt: .now, originalPurchaseDate: .now, isActive: true))
+        try container.mainContext.save()
+    }
+
+    func testDeepPage_RecordsTheNameWhenTheViewedChartAlreadyHasADeepPurchase() async throws {
+        try seedOwnAndMom()
+        try ViewedChartPersistence.save(.init(contentHash: mom, alias: "妈妈"))
+        try seedDeepPurchase(mom)
+        await api.holdInterpret()
+        let env = makeEnv()
+        let vm = DeepAnalysisViewModel(
+            orchestrator: env.deepAnalysisOrchestrator, entitlementStore: env.entitlementStore)
+        host(DeepAnalysisView(vm: vm), env: env)
+        let loaded = await waitUntil { vm.isReady }
+        XCTAssertTrue(loaded)
+        let recorded = await waitUntil { PurchasedChartNames.all()[self.mom] == "妈妈" }
+        XCTAssertTrue(recorded, "打开已购的别人的盘要记下称呼(「已购」归属行用)")
+        await windDown(vm)
+    }
+
+    func testRecordViewedAlias_OnlyForTheChartBeingViewed() {
+        PurchasedChartNames.recordViewedAlias(nil, for: mom)
+        XCTAssertNil(PurchasedChartNames.all()[mom], "没在看别人:不记")
+        PurchasedChartNames.recordViewedAlias(
+            CurrentChart(contentHash: mom, owner: .own, ownHash: mom), for: mom)
+        XCTAssertNil(PurchasedChartNames.all()[mom], "看自己:不记")
+        PurchasedChartNames.recordViewedAlias(
+            CurrentChart(contentHash: mom, owner: .other(alias: "妈妈"), ownHash: own), for: dad)
+        XCTAssertNil(PurchasedChartNames.all()[dad], "hash 对不上正在看的盘:不记")
+        PurchasedChartNames.recordViewedAlias(
+            CurrentChart(contentHash: mom, owner: .other(alias: "妈妈"), ownHash: own), for: mom)
+        XCTAssertEqual(PurchasedChartNames.all()[mom], "妈妈")
+    }
+
+    func testPurchaseOwner_FourCasesInOrder() throws {
+        try seedOwnAndMom()
+        try TestCharts.archive(dad, in: chartStore)
+        let links = try ownLinks()
+        let charts = try allCharts()
+        let viewingMom = CurrentChart(contentHash: mom, owner: .other(alias: "妈妈"), ownHash: own)
+        // ① 自己的盘(有 link)
+        XCTAssertEqual(ProfileView.purchaseOwner(
+            contentHash: own, module: EntitlementModule.baziDeep, current: viewingMom,
+            snapshotLinks: links, chartSnapshots: charts, names: [:]), .own)
+        // ② 正在看的人
+        XCTAssertEqual(ProfileView.purchaseOwner(
+            contentHash: mom, module: EntitlementModule.baziDeep, current: viewingMom,
+            snapshotLinks: links, chartSnapshots: charts, names: [:]), .named(alias: "妈妈"))
+        // ② 名字表里有的别人(现在没在看)
+        XCTAssertEqual(ProfileView.purchaseOwner(
+            contentHash: dad, module: EntitlementModule.baziDeep, current: viewingMom,
+            snapshotLinks: links, chartSnapshots: charts, names: [dad: "爸爸"]), .named(alias: "爸爸"))
+        // ③ 本机有盘、没名字 → 出生日期
+        let dated = ProfileView.purchaseOwner(
+            contentHash: dad, module: EntitlementModule.baziDeep, current: viewingMom,
+            snapshotLinks: links, chartSnapshots: charts, names: [:])
+        guard case .dated(let text) = dated else { return XCTFail("应为按出生日期,实际 \(dated)") }
+        // 走的是钟面日期主路径(`fallbackBirthDate(for:)` 在 `wallBirthDateText` 为 nil 时会
+        // 回退真太阳时格式化):先显式确认夹具有钟面串,再比对——否则 nil 期望值锁不住主路径
+        let wallDate = try XCTUnwrap(
+            chartStore.get(contentHash: dad)?.wallBirthDateText,
+            "夹具快照应有钟面日期串(老快照形态才会 nil)")
+        XCTAssertEqual(wallDate, "1990-03-15", "夹具出生 1990-03-15,钟面日期应一致")
+        XCTAssertEqual(text, wallDate)
+        // ④ 都没有
+        let stranger = String(repeating: "e", count: 64)
+        XCTAssertEqual(ProfileView.purchaseOwner(
+            contentHash: stranger, module: EntitlementModule.baziDeep, current: viewingMom,
+            snapshotLinks: links, chartSnapshots: charts, names: [:]), .missing)
+        // 合盘购买那一行不变
+        XCTAssertNil(ProfileView.purchaseOwner(
+            contentHash: mom, module: EntitlementModule.compatibility, current: viewingMom,
+            snapshotLinks: links, chartSnapshots: charts, names: [:]))
+    }
+
+    func testPurchaseOwnerAction_BackToOwnOrSwitchOnlyWhenNamedAndPresent() throws {
+        try seedOwnAndMom()
+        try TestCharts.archive(dad, in: chartStore)
+        let charts = try allCharts()
+        let viewingMom = CurrentChart(contentHash: mom, owner: .other(alias: "妈妈"), ownHash: own)
+        // 看别人时自己那笔 = 换回我的盘
+        XCTAssertEqual(ProfileView.purchaseOwnerAction(
+            .own, hash: own, current: viewingMom, chartSnapshots: charts), .backToOwn)
+        // 看自己时自己那笔不可点
+        XCTAssertNil(ProfileView.purchaseOwnerAction(
+            .own, hash: own, current: nil, chartSnapshots: charts))
+        // 正在看的那个人:不可点(已经在看)
+        XCTAssertNil(ProfileView.purchaseOwnerAction(
+            .named(alias: "妈妈"), hash: mom, current: viewingMom, chartSnapshots: charts))
+        // 名字和盘都在本机、不是正在看的:可点,换过去
+        XCTAssertEqual(ProfileView.purchaseOwnerAction(
+            .named(alias: "爸爸"), hash: dad, current: viewingMom, chartSnapshots: charts),
+            .switchTo(.init(contentHash: dad, alias: "爸爸")))
+        // 盘不在本机:不可点
+        let stranger = String(repeating: "e", count: 64)
+        XCTAssertNil(ProfileView.purchaseOwnerAction(
+            .named(alias: "陌生人"), hash: stranger, current: viewingMom, chartSnapshots: charts))
+        // 按出生日期 / 不在手机上:不可点
+        XCTAssertNil(ProfileView.purchaseOwnerAction(
+            .dated(birthDate: "1990-01-01"), hash: dad, current: viewingMom, chartSnapshots: charts))
+        XCTAssertNil(ProfileView.purchaseOwnerAction(
+            .missing, hash: stranger, current: viewingMom, chartSnapshots: charts))
+    }
+
     // MARK: - 「我的」页:命主块信息判定
 
     func testPrimaryInfo_ViewingOtherUsesTheViewedChartAndHasNoLink() throws {

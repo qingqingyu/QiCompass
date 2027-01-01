@@ -771,6 +771,14 @@ struct ProfileView: View {
                     .font(BaziFont.caption(size: 10))
                     .foregroundStyle(BaziTheme.inkMutedSecondary)
             }
+            // 深度解析归属行(TASK-49.5):这笔命书属于哪张盘
+            if let owner = Self.purchaseOwner(
+                contentHash: ent.contentHash, module: ent.module, current: current,
+                snapshotLinks: snapshotLinks, chartSnapshots: chartSnapshots,
+                names: PurchasedChartNames.all())
+            {
+                purchaseOwnerRow(owner, hash: ent.contentHash)
+            }
             // 合盘归属行:「A × B」(与命主块 title+metaLine 同构)
             if let pair = pairLine(for: ent) {
                 Text(pair)
@@ -781,6 +789,125 @@ struct ProfileView: View {
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
             if !isLast { sectionDivider }
+        }
+    }
+
+    // MARK: - 已购归属(TASK-49.5)
+
+    /// 一笔深度解析购买属于哪张盘,按顺序判断:有自己的 link → 自己;是正在看的人,或名字表
+    /// 里有 → 那个人;本机有这张盘 → 按出生日期;都没有 → 不在这台手机上。
+    enum PurchaseOwner: Equatable {
+        case own
+        case named(alias: String)
+        case dated(birthDate: String)
+        case missing
+    }
+
+    static func purchaseOwner(
+        contentHash: String,
+        module: String,
+        current: CurrentChart?,
+        snapshotLinks: [UserSnapshotLink],
+        chartSnapshots: [ChartSnapshot],
+        names: [String: String]
+    ) -> PurchaseOwner? {
+        // 合盘购买那一行不变(有它自己的「A × B」归属)
+        guard module == EntitlementModule.baziDeep else { return nil }
+        if snapshotLinks.contains(where: { $0.snapshotHash == contentHash }) {
+            return .own
+        }
+        if current?.contentHash == contentHash, let alias = current?.otherAlias {
+            return .named(alias: alias)
+        }
+        if let name = names[contentHash] {
+            return .named(alias: name)
+        }
+        if let chart = chartSnapshots.first(where: { $0.contentHash == contentHash }) {
+            return .dated(birthDate: fallbackBirthDate(for: chart))
+        }
+        return .missing
+    }
+
+    /// 归属行文字。
+    static func purchaseOwnerText(_ owner: PurchaseOwner) -> String {
+        switch owner {
+        case .own: return L10n.Profile.purchaseOwnerOwn
+        case .named(let alias): return L10n.Profile.purchaseOwnerOther(alias)
+        case .dated(let birthDate): return L10n.Profile.purchaseOwnerBirthDate(birthDate)
+        case .missing: return L10n.Profile.purchaseOwnerMissing
+        }
+    }
+
+    /// 归属行能不能点(任务书 49.5 第 4 条):名字和盘都在本机、且不是正在看的那张时行尾加 ›,
+    /// 点了换过去;自己那笔在看别人时 = 换回我的盘。看过妈妈、给她买了命书,再换成爸爸以后,
+    /// 妈妈就没有入口了——只能重新填一遍她的出生信息,差一分钟都打不开那本命书。
+    enum PurchaseOwnerAction: Equatable {
+        case backToOwn
+        case switchTo(ViewedChart)
+    }
+
+    static func purchaseOwnerAction(
+        _ owner: PurchaseOwner, hash: String, current: CurrentChart?, chartSnapshots: [ChartSnapshot]
+    ) -> PurchaseOwnerAction? {
+        switch owner {
+        case .own:
+            // 正在看自己:没什么可换;看别人:这一笔就是「换回我的盘」
+            return current?.otherAlias != nil ? .backToOwn : nil
+        case .named(let alias):
+            guard current?.contentHash != hash,
+                  chartSnapshots.contains(where: { $0.contentHash == hash }) else { return nil }
+            return .switchTo(.init(contentHash: hash, alias: alias))
+        case .dated, .missing:
+            return nil
+        }
+    }
+
+    private func purchaseOwnerRow(_ owner: PurchaseOwner, hash: String) -> some View {
+        let action = Self.purchaseOwnerAction(
+            owner, hash: hash, current: current, chartSnapshots: chartSnapshots)
+        return Group {
+            if let action {
+                Button {
+                    HapticEngine.light()
+                    func switchToDeepPage() {
+                        NotificationCenter.default.post(
+                            name: .switchTab, object: nil,
+                            userInfo: ["tab": RootTabView.Tab.deepAnalysis.switchKey])
+                    }
+                    switch action {
+                    case .backToOwn:
+                        ViewedChartPersistence.returnToOwn()
+                        switchToDeepPage()
+                    case .switchTo(let target):
+                        do {
+                            try ViewedChartPersistence.save(target)
+                        } catch {
+                            // 记录没写成就不切页:切过去深度页拿到的还是旧盘,用户只看到「点了没反应」。
+                            // 与 saveViewedAlias 同款——出错留痕、不做成功路径的后续动作
+                            AppLogger.persistence.error(
+                                "op=profile.purchaseOwnerSwitch failed hash=\(hash.prefix(8), privacy: .public) error=\(String(describing: error), privacy: .public)"
+                            )
+                            return
+                        }
+                        switchToDeepPage()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(Self.purchaseOwnerText(owner))
+                            .font(BaziFont.caption(size: 10.5))
+                            .foregroundStyle(BaziTheme.inkMutedSecondary)
+                        Text("›")
+                            .font(BaziFont.caption(size: 11))
+                            .foregroundStyle(BaziTheme.inkMutedSecondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(Self.purchaseOwnerText(owner))
+                    .font(BaziFont.caption(size: 10.5))
+                    .foregroundStyle(BaziTheme.inkMutedSecondary)
+            }
         }
     }
 

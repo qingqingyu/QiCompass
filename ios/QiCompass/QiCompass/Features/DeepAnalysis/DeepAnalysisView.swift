@@ -133,7 +133,15 @@ struct DeepAnalysisView: View {
                                 // 2026-12-14 付费墙改版 D4:这里不再关 sheet——未绑定账号的用户
                                 // 买完要先看到「已解锁 + 绑定账号」,关闭由 PaywallView 自己做
                                 vm.retryLockedV1Modules()
-                            }
+                                // TASK-49.5:看别人时买 / 恢复成功 → 记下「这张盘叫什么」
+                                // (「已购」归属行用)
+                                PurchasedChartNames.recordViewedAlias(
+                                    currentChart, for: response.contentHash)
+                            },
+                            // TASK-49.5:看别人时标题下多一行「这是妈妈的命书,和你自己那份分开购买」
+                            ownerLine: currentChart?.contentHash == response.contentHash
+                                ? currentChart?.otherAlias.map { L10n.Viewing.paywallOwnerOther($0) }
+                                : nil
                         )
                     )
                 } else {
@@ -369,6 +377,11 @@ struct DeepAnalysisView: View {
             // 翻译链落「重新排盘」出口
             let response = try env.chartSnapshotStore.decodeResponse(from: snapshot)
             vm.loadArchivedChart(response: response, request: snapshot.archivedDisplayRequest)
+            // TASK-49.5:打开别人的盘时发现这张盘已有深度权益(换手机、延迟到账)→ 同样记下称呼,
+            // 「已购」那一行才有名字可显示
+            if vm.hasDeepEntitlement(contentHash: current.contentHash) {
+                PurchasedChartNames.recordViewedAlias(current, for: current.contentHash)
+            }
         } catch {
             AppLogger.persistence.error(
                 "op=deepView.resolveArchive failed error=\(String(describing: error), privacy: .public)"

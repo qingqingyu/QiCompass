@@ -1069,6 +1069,24 @@ enum L10n {
         /// 入口行右侧小字。zh: "命书留在你这里";en: "Your reading stays with you"
         static let viewOtherHint = String(localized: "profile.viewOther.hint")
 
+        // -- 已购归属行(TASK-49.5)--
+
+        /// zh: "属于：我自己的命盘";en: "For: my own chart"
+        static let purchaseOwnerOwn = String(localized: "profile.purchase.owner.own")
+
+        /// zh: "属于：%@的命盘";en: "For: %@'s chart"
+        static func purchaseOwnerOther(_ alias: String) -> String {
+            String(format: String(localized: "profile.purchase.owner.other"), alias)
+        }
+
+        /// zh: "属于：%@ 出生的命盘";en: "For: chart born %@"
+        static func purchaseOwnerBirthDate(_ date: String) -> String {
+            String(format: String(localized: "profile.purchase.owner.birthDate"), date)
+        }
+
+        /// zh: "不在这台手机上：重新填一次出生信息就能看"
+        static let purchaseOwnerMissing = String(localized: "profile.purchase.owner.missing")
+
         // -- 重置命盘确认弹窗(D2,2026-11-06 从裸中文迁入)--
 
         /// 重置确认弹窗标题。
@@ -2371,6 +2389,12 @@ enum L10n {
 
         /// 换回后底部提示。zh: "已换回你自己的盘";en: "You're back on your own chart"
         static let toastReturned = String(localized: "viewing.toast.returned")
+
+        /// 付费墙标题下的小字(TASK-49.5;看别人时;%@ = 称呼)。
+        /// zh: "这是%@的命书，和你自己那份分开购买";en: "This is %@'s reading, bought separately from yours"
+        static func paywallOwnerOther(_ alias: String) -> String {
+            String(format: String(localized: "paywall.owner.other"), alias)
+        }
     }
 
     // MARK: - 修改出生信息(TASK-32.8)

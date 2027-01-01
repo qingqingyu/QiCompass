@@ -140,6 +140,17 @@ enum PurchasedChartNames {
         set(name, for: new, in: defaults)
     }
 
+    /// 深度页两处写入(TASK-49.5):看别人时购买 / 恢复成功、打开别人的盘时发现这张盘已有
+    /// 深度权益(覆盖换手机、延迟到账)。只在**正在看的就是这张盘**时记——hash 对不上不记,
+    /// 别把别人的名字写到别的盘上。
+    static func recordViewedAlias(
+        _ current: CurrentChart?, for contentHash: String, in defaults: UserDefaults = .standard
+    ) {
+        guard let current, current.contentHash == contentHash,
+              let alias = current.otherAlias else { return }
+        set(alias, for: contentHash, in: defaults)
+    }
+
     /// 重置命盘:清掉。
     static func clear(_ defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: key)

@@ -25,6 +25,35 @@ final class PaywallLayoutTests: XCTestCase {
     /// (852 / 2 - 底部安全区 34 ≈ 392)。
     private static let mediumContentHeight: CGFloat = 392
     private static let phoneWidth: CGFloat = 393
+    /// TASK-49.5:看别人时标题下多一行「这是妈妈的命书,和你自己那份分开购买」——有无这一行
+    /// 两种高度都要放得下(.medium 不裁切;有这一行时清单更高,仍须在滚动区里)。归属行只加在
+    /// 标题区,底栏(`PaywallPurchaseFooter`)不认识它,底栏预算由 `test_purchaseFooter_fitsMediumDetentBudget` 守。
+    func test_ownerLine_StaysInTheTitleAreaAndKeepsMediumScrollable() throws {
+        let without = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis))
+        let heightWithout = without.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude)).height
+        without.view.removeFromSuperview()
+
+        let withOwner = try installPaywallInWindow(
+            module: .deepAnalysis, personal: Self.personalFixture(for: .deepAnalysis),
+            ownerLine: "这是妈妈的命书,和你自己那份分开购买")
+        defer { withOwner.view.removeFromSuperview() }
+        let ideal = withOwner.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
+        XCTAssertGreaterThan(ideal.height, heightWithout, "归属行应让标题区变高(在标题区,不在别处)")
+        if ideal.height > Self.mediumContentHeight {
+            XCTAssertTrue(Self.containsScrollView(withOwner.view), "有归属行时超出 .medium 同样必须可滚动")
+        }
+        // EN 长句(折两行)同样放得下
+        let english = try installPaywallInWindow(
+            module: .deepAnalysis, personal: nil,
+            ownerLine: "This is Great-Grandmother Zhao's reading, bought separately from yours")
+        defer { english.view.removeFromSuperview() }
+        let idealEN = english.sizeThatFits(in: CGSize(width: Self.phoneWidth, height: .greatestFiniteMagnitude))
+        if idealEN.height > Self.mediumContentHeight {
+            XCTAssertTrue(Self.containsScrollView(english.view), "EN 长句同样必须可滚动")
+        }
+    }
+
     /// 固定底栏(空闲态)高度上限:.medium 392pt 里至少给印章头 + 两章清单
     /// (约 60 + 2 × 54)留出位置。中文约 160pt、英文小字折两行约 175pt。
     private static let footerHeightBudget: CGFloat = 200
@@ -230,14 +259,16 @@ final class PaywallLayoutTests: XCTestCase {
     private func installPaywallInWindow(
         module: PaywallModule,
         interfaceStyle: UIUserInterfaceStyle = .unspecified,
-        personal: PaywallPersonalLines? = nil
+        personal: PaywallPersonalLines? = nil,
+        ownerLine: String? = nil
     ) throws -> UIHostingController<some View> {
         let env = makeEnvironment()
         let viewModel = PaywallViewModel(
             module: module,
             contentHash: "layout-test",
             purchaseManager: env.purchaseManager,
-            personal: personal
+            personal: personal,
+            ownerLine: ownerLine
         )
         // 真实的 .medium sheet 顶边在屏幕中段,顶部安全区为 0;测试窗口贴着屏幕顶边,
         // 灵动岛机型的 54pt 安全区会把内容整体往下推(2026-12-15 快照里标题上方多出一大块
