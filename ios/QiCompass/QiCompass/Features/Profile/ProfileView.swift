@@ -1418,6 +1418,11 @@ struct ProfileView: View {
             // 对应「本机已无此盘」的换盘报上去,云端旧盘下云
             BirthEditJournal.clear()
             ChartReplacementOutbox().clear()
+            // TASK-49.1:正在看的别人的盘与「买过命书的别人叫什么」同属命盘域(都由
+            // 出生信息派生的 hash + 称呼组成),一并清掉。必须在 hasSeenOnboarding = false
+            // **之前**:那一句会触发各页按「没有自己的盘」重新取盘,此时记录得已经没了
+            ViewedChartPersistence.clear()
+            PurchasedChartNames.clear()
             // T12(2026-11-23):AI 数据授权记录归入设置域清除——重走 onboarding
             // 时确认 sheet 重新要求勾选(Apple 5.1.2(i) 审计口径:重置 = 撤回)
             DataConsent.clear()

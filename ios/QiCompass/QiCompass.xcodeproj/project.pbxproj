@@ -206,6 +206,8 @@
 		AA5600000000000000000111 /* Compatibility/PairHourGapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000110 /* Compatibility/PairHourGapTests.swift */; };
 		AA5600000000000000000400 /* EntitlementRebindService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000401 /* EntitlementRebindService.swift */; };
 		AA5600000000000000000402 /* BirthEditJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000403 /* BirthEditJournal.swift */; };
+		AA4901000000000000000004 /* CurrentChartResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4901000000000000000003 /* CurrentChartResolver.swift */; };
+		AA4901000000000000000002 /* ViewedChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4901000000000000000001 /* ViewedChart.swift */; };
 		AA5600000000000000000404 /* RebindConfirmationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000405 /* RebindConfirmationModel.swift */; };
 		AA5600000000000000000406 /* RebindConfirmSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000407 /* RebindConfirmSheet.swift */; };
 		AA5600000000000000000408 /* EditBirthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000409 /* EditBirthViewModel.swift */; };
@@ -218,6 +220,7 @@
 		AA560000000000000000010d /* Compatibility/PairShareCardContentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000010c /* Compatibility/PairShareCardContentTests.swift */; };
 		AA5600000000000000000101 /* Shared/EntitlementRebindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */; };
 		AA5600000000000000000103 /* Shared/BirthEditFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */; };
+		AA4901000000000000000006 /* Shared/ViewedChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4901000000000000000005 /* Shared/ViewedChartTests.swift */; };
 		AA5600000000000000000105 /* Compatibility/PartnerEditRebindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */; };
 		AA560000000000000000040e /* Shared/ChartReplacementTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA560000000000000000040f /* Shared/ChartReplacementTestDoubles.swift */; };
 		AA5600000000000000000410 /* Shared/BirthOffsetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5600000000000000000411 /* Shared/BirthOffsetTests.swift */; };
@@ -455,6 +458,8 @@
 		AA5600000000000000000110 /* Compatibility/PairHourGapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PairHourGapTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000401 /* EntitlementRebindService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntitlementRebindService.swift; path = QiCompass/Services/EntitlementRebindService.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000403 /* BirthEditJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BirthEditJournal.swift; path = QiCompass/Services/BirthEditJournal.swift; sourceTree = SOURCE_ROOT; };
+		AA4901000000000000000003 /* CurrentChartResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CurrentChartResolver.swift; path = QiCompass/Services/CurrentChartResolver.swift; sourceTree = SOURCE_ROOT; };
+		AA4901000000000000000001 /* ViewedChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ViewedChart.swift; path = QiCompass/Shared/ViewedChart.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000405 /* RebindConfirmationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RebindConfirmationModel.swift; path = QiCompass/Shared/RebindConfirmationModel.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000407 /* RebindConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RebindConfirmSheet.swift; path = QiCompass/Shared/RebindConfirmSheet.swift; sourceTree = SOURCE_ROOT; };
 		AA5600000000000000000409 /* EditBirthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EditBirthViewModel.swift; path = QiCompass/Features/Profile/EditBirthViewModel.swift; sourceTree = SOURCE_ROOT; };
@@ -467,6 +472,7 @@
 		AA560000000000000000010c /* Compatibility/PairShareCardContentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PairShareCardContentTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/EntitlementRebindTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/BirthEditFlowTests.swift; sourceTree = "<group>"; };
+		AA4901000000000000000005 /* Shared/ViewedChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ViewedChartTests.swift; sourceTree = "<group>"; };
 		AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compatibility/PartnerEditRebindTests.swift; sourceTree = "<group>"; };
 		AA560000000000000000040f /* Shared/ChartReplacementTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ChartReplacementTestDoubles.swift; sourceTree = "<group>"; };
 		AA5600000000000000000411 /* Shared/BirthOffsetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/BirthOffsetTests.swift; sourceTree = "<group>"; };
@@ -553,6 +559,8 @@
 				AA560000000000000000010e /* PairHourGap.swift */,
 				AA5600000000000000000401 /* EntitlementRebindService.swift */,
 				AA5600000000000000000403 /* BirthEditJournal.swift */,
+				AA4901000000000000000003 /* CurrentChartResolver.swift */,
+				AA4901000000000000000001 /* ViewedChart.swift */,
 				AA5600000000000000000405 /* RebindConfirmationModel.swift */,
 				AA5600000000000000000407 /* RebindConfirmSheet.swift */,
 				AA5600000000000000000409 /* EditBirthViewModel.swift */,
@@ -836,6 +844,7 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AA5600000000000000000110 /* Compatibility/PairHourGapTests.swift */,
 				AA5600000000000000000100 /* Shared/EntitlementRebindTests.swift */,
 				AA5600000000000000000102 /* Shared/BirthEditFlowTests.swift */,
+				AA4901000000000000000005 /* Shared/ViewedChartTests.swift */,
 				AA5600000000000000000104 /* Compatibility/PartnerEditRebindTests.swift */,
 				AA560000000000000000040f /* Shared/ChartReplacementTestDoubles.swift */,
 				AA5600000000000000000411 /* Shared/BirthOffsetTests.swift */,
@@ -1026,6 +1035,8 @@ A1100000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AA560000000000000000010f /* PairHourGap.swift in Sources */,
 				AA5600000000000000000400 /* EntitlementRebindService.swift in Sources */,
 				AA5600000000000000000402 /* BirthEditJournal.swift in Sources */,
+				AA4901000000000000000004 /* CurrentChartResolver.swift in Sources */,
+				AA4901000000000000000002 /* ViewedChart.swift in Sources */,
 				AA5600000000000000000404 /* RebindConfirmationModel.swift in Sources */,
 				AA5600000000000000000406 /* RebindConfirmSheet.swift in Sources */,
 				AA5600000000000000000408 /* EditBirthViewModel.swift in Sources */,
@@ -1184,6 +1195,7 @@ A0000000000000000000004E /* Compatibility/CompatibilityRelationDetailTests.swift
 				AA5600000000000000000111 /* Compatibility/PairHourGapTests.swift in Sources */,
 				AA5600000000000000000101 /* Shared/EntitlementRebindTests.swift in Sources */,
 				AA5600000000000000000103 /* Shared/BirthEditFlowTests.swift in Sources */,
+				AA4901000000000000000006 /* Shared/ViewedChartTests.swift in Sources */,
 				AA5600000000000000000105 /* Compatibility/PartnerEditRebindTests.swift in Sources */,
 				AA560000000000000000040e /* Shared/ChartReplacementTestDoubles.swift in Sources */,
 				AA5600000000000000000410 /* Shared/BirthOffsetTests.swift in Sources */,

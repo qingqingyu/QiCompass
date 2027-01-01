@@ -151,20 +151,26 @@ final class ChartSnapshotStore {
     /// 删除一张**未被引用**的存档(TASK-32.8:用户在改绑确认框点了取消,丢弃这次新排的盘)。
     ///
     /// 只在「没有任何东西引用它」时删:有关联(`UserSnapshotLink`)、被合盘快照当作 A / B 盘、
-    /// 有章节解读或每日快照 → 不删并返回 false(这些引用各有归属,不在这里级联删)。
+    /// 有章节解读或每日快照、正在被人看(TASK-49.1:`viewedChart` 记录)、买过命书的别人
+    /// (`purchasedChartNames` 名字表)→ 不删并返回 false(这些引用各有归属,不在这里
+    /// 级联删)。后两条不加有个少见的坑:正在看妈妈、她的解读还没生成出来时,在合盘里
+    /// 把某个对方改成和妈妈一样的生日又取消,妈妈的盘会被当成没人用的删掉。
     /// 快照本就不存在 → false(幂等)。SwiftData 错误显式上抛。
     func deleteIfUnreferenced(
         contentHash: String,
         linkStore: UserSnapshotLinkStore,
         interpretStore: InterpretationCacheStore,
         dailyStore: DailyFortuneSnapshotStore,
-        compatibilityStore: CompatibilitySnapshotStore
+        compatibilityStore: CompatibilitySnapshotStore,
+        defaults: UserDefaults = .standard
     ) throws -> Bool {
         guard try get(contentHash: contentHash) != nil else { return false }
         if try linkStore.findAlias(snapshotHash: contentHash) != nil { return false }
         if try interpretStore.count(contentHash: contentHash) > 0 { return false }
         if try dailyStore.count(chartHash: contentHash) > 0 { return false }
         if try compatibilityStore.count(referencing: contentHash) > 0 { return false }
+        if ViewedChartPersistence.load(from: defaults)?.contentHash == contentHash { return false }
+        if PurchasedChartNames.all(defaults)[contentHash] != nil { return false }
         let hash = contentHash
         let rows = try context.fetch(FetchDescriptor<ChartSnapshot>(
             predicate: #Predicate { $0.contentHash == hash }))
