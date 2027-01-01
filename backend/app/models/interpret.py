@@ -9,8 +9,8 @@
 - target_date 与 module 交叉校验(daily_fortune 必填,其他必须 null)
 - user_local_id 与 module 交叉校验(PAID_MODULES 必填,其他可选)
 - parent_fingerprint 与 module 交叉校验(M1-M7 必填,M0 自身不需要)
-- m4_age + m4_current_concern 与 m4_health 交叉校验(必填)
-- m5_assets_summary + m5_preference 与 m5_wealth 交叉校验(必填)
+- m4_health / m5_wealth 2026-12-30 起不再收用户输入;旧版 App 仍会带 m4_age 等四个字段,
+  按 pydantic 默认忽略(不报错,也不进 prompt)
 - birth 必填(D4 B1,2026-12-03 拍板):prompt 上下文由服务端从出生信息重算命盘后组装,
   客户端不再发 context / context_token;重算 hash 须等于 content_hash(hash 即绑定)
 - prompt_version 不在 Request 中(必须来自后端 config.PROMPT_VERSIONS,禁止客户端决定)
@@ -42,8 +42,8 @@ Module = Literal[
     "m1_talent",          # 免费:天赋能力(innate/trained/defensive)
     "m2_high_low",        # 付费:高配/低配(环境/信念/觉察)
     "m3_system",          # 付费:人生系统模式
-    "m4_health",          # 付费:健康续航(需 age + current_concern)
-    "m5_wealth",          # 付费:财富结构(需 assets_summary + preference)
+    "m4_health",          # 付费:健康续航
+    "m5_wealth",          # 付费:财富结构
     "m6_dynamics",        # 付费:结构动力学(高阶)
     "m7_manual",          # 付费:落地手册
 ]
@@ -82,9 +82,6 @@ def entitlement_base_module(module: str) -> str:
 # = 有章节上游的模块(同一件事:要注入上游字段的正是这些模块)
 CHAPTERS_WITH_UPSTREAM: frozenset[str] = frozenset(m.name for m in MODULES if m.chain_upstream)
 
-# 需要用户输入(M4/M5)的 module
-CHAPTERS_NEEDING_USER_INPUT: frozenset[str] = frozenset({"m4_health", "m5_wealth"})
-
 # 合盘模块 = 注册表 family="compat" 的模块(与 prompts.COMPATIBILITY_MODULES 同一派生;这里不经
 # prompts import 以免 models → ai.prompts → models 的环)
 _COMPAT_MODULES: frozenset[str] = frozenset(m.name for m in MODULES if m.family == "compat")
@@ -107,24 +104,13 @@ class InterpretRequest(BaseModel):
     question: Any | None = Field(
         None, description="保留字段,MVP 忽略")
 
-    # v1 prompt 系统新字段(M0-M7 链式调用 + 按需模块)
+    # v1 prompt 系统新字段(M0-M7 链式调用)
     # max_length 防御:客户端理论上不会超,但 422 比 OOM 优雅(M0 的
-    # structure_fingerprint 是 LLM 产出的短语,模板要求短;用户输入也应合理短)
+    # structure_fingerprint 是 LLM 产出的短语,模板要求短)
     parent_fingerprint: str | None = Field(
         None, max_length=256,
         description="M0 产出的 structure_fingerprint;M1-M7 必填"
                     "(M0 自身不需要)。用于链式调用缓存隔离 parent_hash 维度。")
-    m4_age: int | None = Field(
-        None, description="M4(m4_health)必填:年龄", ge=0, le=150)
-    m4_current_concern: str | None = Field(
-        None, max_length=500,
-        description="M4(m4_health)必填:当前困扰(睡眠/疲劳/体重/情绪 等)")
-    m5_assets_summary: str | None = Field(
-        None, max_length=500,
-        description="M5(m5_wealth)必填:资产/收入概况(可粗略)")
-    m5_preference: str | None = Field(
-        None, max_length=100,
-        description="M5(m5_wealth)必填:偏好(保守/平衡/进攻)")
 
     # D4 B1(2026-12-03 拍板):服务端组装——客户端只发出生信息,后端重算命盘并核对
     # content_hash 相等(hash 即绑定);链字段取自后端缓存行。见 birth_shape_check。
@@ -163,30 +149,6 @@ class InterpretRequest(BaseModel):
     @classmethod
     def parent_fingerprint_stripped(cls, v: str | None) -> str | None:
         """strip 后非空校验(同 user_local_id 策略)。"""
-        if v is None:
-            return None
-        normalized = v.strip()
-        return normalized or None
-
-    @field_validator("m4_current_concern")
-    @classmethod
-    def m4_current_concern_stripped(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        normalized = v.strip()
-        return normalized or None
-
-    @field_validator("m5_assets_summary")
-    @classmethod
-    def m5_assets_summary_stripped(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        normalized = v.strip()
-        return normalized or None
-
-    @field_validator("m5_preference")
-    @classmethod
-    def m5_preference_stripped(cls, v: str | None) -> str | None:
         if v is None:
             return None
         normalized = v.strip()
@@ -259,58 +221,6 @@ class InterpretRequest(BaseModel):
             raise ValueError(
                 f"module={self.module} 时 parent_fingerprint 必填"
                 f"(M0 产出的 structure_fingerprint,链式调用必需)")
-        return self
-
-    @model_validator(mode="after")
-    def m4_health_requires_user_inputs(self) -> "InterpretRequest":
-        """M4 健康模块必填 age + current_concern(v1 按需模块设计)。
-
-        反向校验:非 m4_health 时 m4_age / m4_current_concern 必须为 null,
-        防止客户端对无关 module 塞字段(语义严谨 + 未来扩展不埋雷)。
-        """
-        if self.module == "m4_health":
-            if self.m4_age is None:
-                raise ValueError(
-                    "module=m4_health 时 m4_age 必填(年龄)")
-            if not self.m4_current_concern:
-                raise ValueError(
-                    "module=m4_health 时 m4_current_concern 必填"
-                    "(睡眠/疲劳/体重/情绪 等)")
-        else:
-            if self.m4_age is not None:
-                raise ValueError(
-                    f"module={self.module} 时 m4_age 必须为 null"
-                    f"(仅 m4_health 使用)")
-            if self.m4_current_concern is not None:
-                raise ValueError(
-                    f"module={self.module} 时 m4_current_concern 必须为 null"
-                    f"(仅 m4_health 使用)")
-        return self
-
-    @model_validator(mode="after")
-    def m5_wealth_requires_user_inputs(self) -> "InterpretRequest":
-        """M5 财富模块必填 assets_summary + preference(v1 按需模块设计)。
-
-        反向校验:非 m5_wealth 时 m5_* 必须为 null(同 m4 策略)。
-        """
-        if self.module == "m5_wealth":
-            if not self.m5_assets_summary:
-                raise ValueError(
-                    "module=m5_wealth 时 m5_assets_summary 必填"
-                    "(资产/收入概况,可粗略)")
-            if not self.m5_preference:
-                raise ValueError(
-                    "module=m5_wealth 时 m5_preference 必填"
-                    "(保守/平衡/进攻)")
-        else:
-            if self.m5_assets_summary is not None:
-                raise ValueError(
-                    f"module={self.module} 时 m5_assets_summary 必须为 null"
-                    f"(仅 m5_wealth 使用)")
-            if self.m5_preference is not None:
-                raise ValueError(
-                    f"module={self.module} 时 m5_preference 必须为 null"
-                    f"(仅 m5_wealth 使用)")
         return self
 
 

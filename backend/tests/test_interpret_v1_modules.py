@@ -5,11 +5,9 @@
 - PAID_MODULES 白名单含 m2-m7,不含 m0/m1
 - M1-M7 缺 parent_fingerprint → 422(链式调用契约)
 - M0 缺 parent_fingerprint 不报错(它是 fingerprint 产生者)
-- M4 缺 m4_age / m4_current_concern → 422(按需模块契约)
-- M5 缺 m5_assets_summary / m5_preference → 422
 - m0-m7 在 PROMPT_VERSIONS 未注册 → 422 "尚未支持"(Stage 5 落地前保护)
 - 路由层接入 resolve_temperature(MockAIClient.last_temperature 验证)
-- CacheKey parent_hash / user_input_hash 正确计算(单元测)
+- CacheKey parent_hash 正确计算(单元测)
 
 注:Stage 5 落地 PROMPT_VERSIONS + 模板后,m0-m7 才能真正调通。
 本测试文件重点验证 schema 层契约 + 路由层 v1 接入正确性。
@@ -22,7 +20,7 @@ import typing
 
 import pytest
 
-from app.api.interpret.prompt_prep import _hash_parent_fingerprint, _hash_user_input
+from app.api.interpret.prompt_prep import _hash_parent_fingerprint
 from app.config import resolve_temperature
 from app.models.interpret import (
     PAID_MODULES,
@@ -69,14 +67,13 @@ def test_module_literal_accepts_v1_modules():
     # M4 付费 + 用户输入
     legacy(InterpretRequest,
         module="m4_health", parent_fingerprint="fp",
-        user_local_id="user-1", m4_age=30, m4_current_concern="睡眠",
+        user_local_id="user-1",
         **base_kwargs,
     )
     # M5 付费 + 用户输入
     legacy(InterpretRequest,
         module="m5_wealth", parent_fingerprint="fp",
-        user_local_id="user-1", m5_assets_summary="中等",
-        m5_preference="平衡", **base_kwargs,
+        user_local_id="user-1", **base_kwargs,
     )
 
 
@@ -162,78 +159,10 @@ async def test_paid_v1_module_without_user_local_id_returns_422(
         "target_date": None,
         "parent_fingerprint": "test-fingerprint",
     }
-    if module == "m4_health":
-        base.update(m4_age=30, m4_current_concern="睡眠不好")
-    else:
-        base.update(m5_assets_summary="中等", m5_preference="平衡")
     # 故意不传 user_local_id
     resp = await interpret_client.post("/api/interpret", json=base)
     assert resp.status_code == 422
     assert "user_local_id" in str(resp.json())
-
-
-async def test_m4_without_age_returns_422(interpret_client):
-    """M4 缺 m4_age → 422。"""
-    resp = await interpret_client.post("/api/interpret", json={
-        "content_hash": "hash-m4-no-age",
-        "module": "m4_health",
-        "context": BAZI_DEEP_CONTEXT,
-        "target_date": None,
-        "parent_fingerprint": "fp",
-        "user_local_id": "user-1",
-        "m4_current_concern": "睡眠不好",
-        # 故意不传 m4_age
-    })
-    assert resp.status_code == 422
-    assert "m4_age" in str(resp.json())
-
-
-async def test_m4_without_concern_returns_422(interpret_client):
-    """M4 缺 m4_current_concern → 422。"""
-    resp = await interpret_client.post("/api/interpret", json={
-        "content_hash": "hash-m4-no-concern",
-        "module": "m4_health",
-        "context": BAZI_DEEP_CONTEXT,
-        "target_date": None,
-        "parent_fingerprint": "fp",
-        "user_local_id": "user-1",
-        "m4_age": 30,
-        # 故意不传 m4_current_concern
-    })
-    assert resp.status_code == 422
-    assert "m4_current_concern" in str(resp.json())
-
-
-async def test_m5_without_assets_returns_422(interpret_client):
-    """M5 缺 m5_assets_summary → 422。"""
-    resp = await interpret_client.post("/api/interpret", json={
-        "content_hash": "hash-m5-no-assets",
-        "module": "m5_wealth",
-        "context": BAZI_DEEP_CONTEXT,
-        "target_date": None,
-        "parent_fingerprint": "fp",
-        "user_local_id": "user-1",
-        "m5_preference": "平衡",
-        # 故意不传 m5_assets_summary
-    })
-    assert resp.status_code == 422
-    assert "m5_assets_summary" in str(resp.json())
-
-
-async def test_m5_without_preference_returns_422(interpret_client):
-    """M5 缺 m5_preference → 422。"""
-    resp = await interpret_client.post("/api/interpret", json={
-        "content_hash": "hash-m5-no-pref",
-        "module": "m5_wealth",
-        "context": BAZI_DEEP_CONTEXT,
-        "target_date": None,
-        "parent_fingerprint": "fp",
-        "user_local_id": "user-1",
-        "m5_assets_summary": "中等收入",
-        # 故意不传 m5_preference
-    })
-    assert resp.status_code == 422
-    assert "m5_preference" in str(resp.json())
 
 
 # ===== Stage 5 落地后:m0-m7 已注册到 PROMPT_VERSIONS,context 校验生效 =====
@@ -268,12 +197,6 @@ async def test_v1_module_with_legacy_context_returns_422_missing_fields(
             module=module,
             user_local_id="user-1",
         )
-    if module == "m4_health":
-        payload["m4_age"] = 30
-        payload["m4_current_concern"] = "睡眠"
-    if module == "m5_wealth":
-        payload["m5_assets_summary"] = "中等"
-        payload["m5_preference"] = "平衡"
 
     resp = await interpret_client.post("/api/interpret", json=payload)
     assert resp.status_code == 422
@@ -344,7 +267,7 @@ def test_resolve_temperature_returns_expected_for_all_v1_modules():
         )
 
 
-# ===== CacheKey 维度扩展:parent_hash / user_input_hash 计算(单元测)=====
+# ===== CacheKey 维度扩展:parent_hash 计算(单元测)=====
 
 
 def test_hash_parent_fingerprint_none_returns_empty():
@@ -362,94 +285,6 @@ def test_hash_parent_fingerprint_value_returns_sha256():
     result = _hash_parent_fingerprint("结构指纹示例")
     assert result == hashlib.sha256("结构指纹示例".encode("utf-8")).hexdigest()
     assert len(result) == 64
-
-
-def test_hash_user_input_old_module_returns_empty():
-    """非 v1 模块(daily_fortune)无用户输入维度 → 空串。"""
-    req = legacy(InterpretRequest,
-        content_hash="h",
-        module="daily_fortune",
-        context=DAILY_FORTUNE_CONTEXT,
-        target_date="2026-07-12",
-    )
-    assert _hash_user_input(req) == ""
-
-
-def test_hash_user_input_m0_returns_empty():
-    """M0 自身无用户输入 → 空串。"""
-    req = legacy(InterpretRequest,
-        content_hash="h",
-        module="m0_structure",
-        context=BAZI_DEEP_CONTEXT,
-        target_date=None,
-    )
-    assert _hash_user_input(req) == ""
-
-
-def test_hash_user_input_m4_returns_deterministic_hash():
-    """M4 用户输入 → sha256,确定性。"""
-    req = legacy(InterpretRequest,
-        content_hash="h",
-        module="m4_health",
-        context=BAZI_DEEP_CONTEXT,
-        target_date=None,
-        parent_fingerprint="fp",
-        user_local_id="u1",
-        m4_age=30,
-        m4_current_concern="睡眠不好",
-    )
-    h1 = _hash_user_input(req)
-    h2 = _hash_user_input(req)
-    assert h1 == h2, "同输入必须同哈希(确定性)"
-    assert h1 != ""
-
-
-def test_hash_user_input_m4_different_age_different_hash():
-    """M4 不同 age → 不同哈希(隔离维度有效)。"""
-    req_30 = legacy(InterpretRequest,
-        content_hash="h", module="m4_health", context=BAZI_DEEP_CONTEXT,
-        target_date=None, parent_fingerprint="fp", user_local_id="u1",
-        m4_age=30, m4_current_concern="睡眠",
-    )
-    req_35 = legacy(InterpretRequest,
-        content_hash="h", module="m4_health", context=BAZI_DEEP_CONTEXT,
-        target_date=None, parent_fingerprint="fp", user_local_id="u1",
-        m4_age=35, m4_current_concern="睡眠",
-    )
-    assert _hash_user_input(req_30) != _hash_user_input(req_35)
-
-
-def test_hash_user_input_m5_returns_deterministic_hash():
-    """M5 用户输入 → sha256,确定性。"""
-    req = legacy(InterpretRequest,
-        content_hash="h",
-        module="m5_wealth",
-        context=BAZI_DEEP_CONTEXT,
-        target_date=None,
-        parent_fingerprint="fp",
-        user_local_id="u1",
-        m5_assets_summary="中等收入",
-        m5_preference="平衡",
-    )
-    h1 = _hash_user_input(req)
-    expected_payload = "assets=中等收入|preference=平衡"
-    expected = hashlib.sha256(expected_payload.encode("utf-8")).hexdigest()
-    assert h1 == expected
-
-
-def test_hash_user_input_m5_different_preference_different_hash():
-    """M5 不同 preference → 不同哈希。"""
-    req_balanced = legacy(InterpretRequest,
-        content_hash="h", module="m5_wealth", context=BAZI_DEEP_CONTEXT,
-        target_date=None, parent_fingerprint="fp", user_local_id="u1",
-        m5_assets_summary="中等", m5_preference="平衡",
-    )
-    req_aggressive = legacy(InterpretRequest,
-        content_hash="h", module="m5_wealth", context=BAZI_DEEP_CONTEXT,
-        target_date=None, parent_fingerprint="fp", user_local_id="u1",
-        m5_assets_summary="中等", m5_preference="进攻",
-    )
-    assert _hash_user_input(req_balanced) != _hash_user_input(req_aggressive)
 
 
 # ===== 2026-08-23 断链修复:entitlement base module 映射 =====

@@ -107,9 +107,10 @@ final class PaywallPersonalLinesTests: XCTestCase {
             }
             XCTAssertTrue(text.contains("甲"), "命盘事实含日主")
             XCTAssertTrue(text.contains("水"), "命盘事实含喜用神")
-            // 其余「据」行不受影响
-            XCTAssertNotNil(lines.chapters[2].basis, "主导十神仍可作叁 的据")
-            XCTAssertNotNil(lines.chapters[4].basis, "核心循环起止仍可作伍 的据")
+            // 其余「据」行不受影响(主导十神 = 贰 M3;核心循环起止 = 伍 M6。叁 / 肆 M4 / M5
+            // 自 2f6a1e1f 起不再先问两件事、不显示据行,不在这里断言)
+            XCTAssertNotNil(lines.chapters[1].basis, "主导十神仍可作据")
+            XCTAssertNotNil(lines.chapters[4].basis, "核心循环起止仍可作据")
         }
     }
 
@@ -146,9 +147,9 @@ final class PaywallPersonalLinesTests: XCTestCase {
         // 贰:主导十神 + 短释(名字与短释都已是用户语言)
         XCTAssertTrue(basis[1]?.contains("七杀") == true)
         XCTAssertTrue(basis[1]?.contains(BaziTermNotes.shortGloss(for: "七杀") ?? "∅") == true)
-        // 叁 / 肆:静态的两问
-        XCTAssertNotNil(basis[2])
-        XCTAssertNotNil(basis[3])
+        // 叁 / 肆(M4 / M5):不再先问两件事,不显示据(2f6a1e1f;与 test_neitherM0NorM1ShowsNoBasis 同口径)
+        XCTAssertNil(basis[2])
+        XCTAssertNil(basis[3])
         // 伍:核心循环起止
         XCTAssertTrue(basis[4]?.contains("七杀") == true && basis[4]?.contains("正印") == true)
         // 陆:输入全部来自付费章,不显示据
@@ -178,10 +179,9 @@ final class PaywallPersonalLinesTests: XCTestCase {
         XCTAssertNil(basis[4])
     }
 
-    func test_neitherM0NorM1LeavesOnlyTheTwoStaticQuestions() {
+    func test_neitherM0NorM1ShowsNoBasis() {
         let lines = deep(m0: nil, m1: nil)
-        XCTAssertEqual(lines.chapters.map(\.basis), [nil, nil, L10n.PaywallPersonal.basisAskHealth,
-                                                   L10n.PaywallPersonal.basisAskWealth, nil, nil])
+        XCTAssertEqual(lines.chapters.map(\.basis), [nil, nil, nil, nil, nil, nil])
         // 交付行不依赖 M0 / M1:壹 / 肆 的新句照常,其余沿用静态预告
         XCTAssertEqual(lines.chapters.map(\.delivery), [
             L10n.PaywallPersonal.deliveryHighLow,
@@ -269,7 +269,6 @@ final class PaywallPersonalLinesTests: XCTestCase {
             "paywall.personal.bridge.headline", "paywall.personal.bridge.note",
             "paywall.personal.bridge.facts", "paywall.personal.bridge.facts.twoParts",
             "paywall.personal.basis.talentDefense", "paywall.personal.basis.dominant",
-            "paywall.personal.basis.askHealth", "paywall.personal.basis.askWealth",
             "paywall.personal.basis.coreLoop", "paywall.personal.delivery.highLow",
             "paywall.personal.delivery.wealth", "paywall.personal.compat.basis.fiveElements",
             "paywall.personal.compat.basis.relation", "paywall.personal.compat.basis.years",
@@ -459,7 +458,6 @@ final class PaywallPersonalLinesTests: XCTestCase {
             "paywall.personal.bridge.headline", "paywall.personal.bridge.note",
             "paywall.personal.bridge.facts", "paywall.personal.bridge.facts.twoParts",
             "paywall.personal.basis.talentDefense", "paywall.personal.basis.dominant",
-            "paywall.personal.basis.askHealth", "paywall.personal.basis.askWealth",
             "paywall.personal.basis.coreLoop", "paywall.personal.delivery.highLow",
             "paywall.personal.delivery.wealth", "paywall.personal.compat.basis.fiveElements",
             "paywall.personal.compat.basis.relation", "paywall.personal.compat.basis.years",

@@ -1,16 +1,14 @@
-"""章节输出不合格(503)时退不退当天次数——按模块(TASK-31.4,D5)。
+"""章节输出不合格(503)时退当天次数(TASK-31.4,D5)。
 
-D5(2026-12-09 拍板):只有 M4 / M5 不退,其余(M0–M3 / M6 / M7)都退,仍受每日退款上限约束。
-理由:D4 B1 之后 M1–M3 / M6 / M7 的 prompt 只含服务端数据(盘面 + 服务端缓存里由
-M0–M3 / M6 产出的上游字段),用户没法故意让它们输出不合格;只有 M4 / M5 带用户自由文本
-(M4 的 current_concern,M5 的 assets_summary / preference)。
+2026-12-30 起一律退(M4 / M5 不再收用户自由文本,原 D5 豁免取消),仍受每日退款上限约束。
+理由:所有章节的 prompt 只含服务端数据(盘面 + 服务端缓存里的上游字段),用户没法故意让
+它们输出不合格。
 
 全部走 birth 路径(出生信息 → 服务端重算 + 从缓存取链字段):上游链用真实 /api/interpret
 逐章生成,只把被测那一章的 LLM 输出换成不合格的。两条证据一起断言:
 
-- 净计数:失败前后的每日计数相同 = 扣了又退;多 1 = 扣了没退;
-- 退款次数表(`free_llm_quota_refunds`,`try_refund` 每退一次 +1):退了的模块恰多 1 次,
-  不退的模块一行不增。只看净计数分不出「扣了又退」和「根本没扣」,这张表是「确实退了」
+- 净计数:失败前后的每日计数相同 = 扣了又退;
+- 退款次数表(`free_llm_quota_refunds`,`try_refund` 每退一次 +1):恰多 1 次。只看净计数分不出「扣了又退」和「根本没扣」,这张表是「确实退了」
   的直接证据;它也是每日退款上限(`REFUND_DAILY_LIMIT`)计数的地方。
 """
 
@@ -21,7 +19,6 @@ import sqlite3
 
 import pytest
 
-from app.models.interpret import CHAPTERS_NEEDING_USER_INPUT
 from tests.test_interpret_paid import _seed_entitlement
 from tests.test_interpret_server_context import BIRTH_A
 from tests.test_translate_birth_chain import (
@@ -69,28 +66,25 @@ def _without(module: str, *fields: str) -> str:
     return json.dumps(out, ensure_ascii=False)
 
 
-M4_INPUTS = {"m4_age": 36, "m4_current_concern": "最近睡眠不好"}
-M5_INPUTS = {"m5_assets_summary": "工资为主,少量存款", "m5_preference": "平衡"}
-
-# (模块, 不合格的 LLM 输出, 请求附带的用户输入, 失败后是否退当天次数)
+# (模块, 不合格的 LLM 输出)
 CASES = [
-    pytest.param("m0_structure", '{"structure_fingerprint": "fp-甲"}', {}, True,
+    pytest.param("m0_structure", '{"structure_fingerprint": "fp-甲"}',
                  id="m0-missing-chain-field"),
-    pytest.param("m0_structure", _half(OUT["m0_structure"][ZH]), {}, True,
+    pytest.param("m0_structure", _half(OUT["m0_structure"][ZH]),
                  id="m0-half-json"),
-    pytest.param("m1_talent", _without("m1_talent", "one_leverage"), {}, True,
+    pytest.param("m1_talent", _without("m1_talent", "one_leverage"),
                  id="m1-missing-chain-field"),
-    pytest.param("m1_talent", _half(OUT["m1_talent"][ZH]), {}, True, id="m1-half-json"),
-    pytest.param("m2_high_low", _half(OUT["m2_high_low"][ZH]), {}, True, id="m2-half-json"),
-    pytest.param("m3_system", _half(OUT["m3_system"][ZH]), {}, True, id="m3-half-json"),
-    pytest.param("m4_health", _half({"energy": {"plan": "早睡早起"}}), M4_INPUTS, False,
-                 id="m4-half-json-with-concern"),
-    pytest.param("m4_health", "[]", M4_INPUTS, False, id="m4-non-object-json"),
-    pytest.param("m5_wealth", _half({"structure": {"monthly": "先储蓄"}}), M5_INPUTS, False,
-                 id="m5-half-json-with-input"),
-    pytest.param("m6_dynamics", _without("m6_dynamics", "leverage"), {}, True,
+    pytest.param("m1_talent", _half(OUT["m1_talent"][ZH]), id="m1-half-json"),
+    pytest.param("m2_high_low", _half(OUT["m2_high_low"][ZH]), id="m2-half-json"),
+    pytest.param("m3_system", _half(OUT["m3_system"][ZH]), id="m3-half-json"),
+    pytest.param("m4_health", _half({"energy": {"plan": "早睡早起"}}),
+                 id="m4-half-json"),
+    pytest.param("m4_health", "[]", id="m4-non-object-json"),
+    pytest.param("m5_wealth", _half({"structure": {"monthly": "先储蓄"}}),
+                 id="m5-half-json"),
+    pytest.param("m6_dynamics", _without("m6_dynamics", "leverage"),
                  id="m6-missing-chain-field"),
-    pytest.param("m7_manual", _half(OUT["m7_manual"][ZH]), {}, True, id="m7-half-json"),
+    pytest.param("m7_manual", _half(OUT["m7_manual"][ZH]), id="m7-half-json"),
 ]
 
 
@@ -101,20 +95,20 @@ def paid(tmp_entitlement_store):
                       user_local_id=PAID_USER)
 
 
-@pytest.mark.parametrize("module, bad_output, user_inputs, refunded", CASES)
+@pytest.mark.parametrize("module, bad_output", CASES)
 async def test_contract_failure_refund_by_module(
         interpret_client, mock_ai_client, tmp_free_quota_store, paid,
-        module, bad_output, user_inputs, refunded):
-    """503 之后:除 M4 / M5 外都退当天次数(净计数不变);M4 / M5 不退(净计数 +1)。"""
+        module, bad_output):
+    """503 之后退当天次数:净计数不变,退款次数表恰 +1。"""
     if module != "m0_structure":  # 上游链用真实生成逐章铺好(链字段取自缓存行)
         # M4 / M5 不在 CHAIN 里,统一铺到 M3(盖住 M5 的上游全集 M0–M3;M4 只用到 M1)
         await _gen_chain(
             interpret_client, mock_ai_client,
-            upto="m3_system" if module in CHAPTERS_NEEDING_USER_INPUT
+            upto="m3_system" if module in ("m4_health", "m5_wealth")
             else CHAIN[CHAIN.index(module) - 1])
     body = {
         "content_hash": H, "module": module, "birth": BIRTH_A, "target_date": None,
-        "user_local_id": PAID_USER, **user_inputs,
+        "user_local_id": PAID_USER,
     }
     if module != "m0_structure":
         body["parent_fingerprint"] = _fp(ZH)
@@ -126,19 +120,13 @@ async def test_contract_failure_refund_by_module(
     assert resp.status_code == 503, resp.text
     after = _quota(tmp_free_quota_store)
     refunded_times = _refunds(tmp_free_quota_store)
-    if refunded:
-        assert after == before, f"{module} 输出不合格应退当天次数:前 {before} 后 {after}"
-        assert refunded_times == 1, f"{module} 应恰退 1 次,退款次数表 {refunded_times}"
-    else:
-        delta = sum(after.values()) - sum(before.values())
-        assert delta == 1, f"{module} 输出不合格不退(带用户自由文本):前 {before} 后 {after}"
-        assert refunded_times == 0, f"{module} 不得进退款次数表,实际 {refunded_times}"
+    assert after == before, f"{module} 输出不合格应退当天次数:前 {before} 后 {after}"
+    assert refunded_times == 1, f"{module} 应恰退 1 次,退款次数表 {refunded_times}"
 
 
 async def test_daily_fortune_contract_failure_refunded(
         interpret_client, mock_ai_client, tmp_free_quota_store):
-    """daily_fortune 的 context 全部服务端确定性派生(盘 + 日期):输出不合格照退,
-    D5 只动章节的豁免范围,每日不受影响。"""
+    """daily_fortune 的 context 全部服务端确定性派生(盘 + 日期):输出不合格照退。"""
     before = _quota(tmp_free_quota_store)
     mock_ai_client.set_response('{"day_signal": "宜静')
     resp = await interpret_client.post("/api/interpret", json={

@@ -9,7 +9,7 @@ import Foundation
 /// 本类型只做**本机**的四步(同步、可测、不碰网络):
 /// 1. 当前用户的关联改到新盘(`UserSnapshotLinkStore.replaceLink`;仅老盘有 link 时——
 ///    临时人 / 他人盘本就无 link,不建)
-/// 2. 名单与 M4/M5 输入 remap(与补时辰同款)
+/// 2. 名单 remap(与补时辰同款)
 /// 3. 删除旧盘的本机解读:章节解读缓存(该 hash 的全部模块)、每日运势快照、
 ///    A 盘为旧 hash 的合盘快照(连同其解读)——拍板「改绑 · 旧解读」:改绑视为
 ///    「更正出生信息」,同时堵住「买一次,先看自己的,再改成别人的」
@@ -52,7 +52,7 @@ final class ChartReplacementService {
     /// - Parameters:
     ///   - alias: 老盘的 link 别名(nil = 老盘无 link:不建新 link,其余三步照做)
     ///   - remapRoster: false 时跳过合盘名单那一行(TASK-49.4:更正「看别人的盘」里的人
-    ///     不是更正合盘名单里那个人,名单不动);M4 / M5 输入照旧跟随
+    ///     不是更正名单里那个人,名单不动)
     /// - Throws: 任一步的 SwiftData 错误(显式上抛,不吞——本机替换是「旧盘解读删除」
     ///   与「关联改到新盘」的组合,半途失败必须让调用方知道)
     func replaceLocally(
@@ -75,11 +75,11 @@ final class ChartReplacementService {
             linkReplaced = true
         }
 
-        // 2. 名单 / M4·M5 输入 remap(两个 remapHash 都不 throw:写不进去时各自记日志)
+        // 2. 名单 remap(remapHash 不 throw:写不进去时自己记日志);`remapRoster: false`
+        //    跳过(更正「看别人的盘」里的人不是更正合盘名单里那个人)
         if remapRoster {
             CompatibilityRosterPersistence.remapHash(from: oldHash, to: newHash)
         }
-        DeepUserInputPersistence.remapHash(from: oldHash, to: newHash)
 
         // 3. 删旧盘的本机解读
         let deletedInterpretations = try interpretStore.deleteAll(contentHash: oldHash)

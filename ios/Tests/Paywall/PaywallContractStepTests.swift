@@ -83,9 +83,8 @@ final class PaywallContractStepTests: XCTestCase {
 
     /// TASK-35 新口径:每章两行——「交付」行 ≤16 字(caption 单行,同静态预告);
     /// 「据」行是 12.5pt 浓墨,只约束**模板部分**(用户内容置空后)≤22 字——
-    /// 最长的是 M5 的两问「会先问你两件事:资产 / 收入概况、风险偏好」(22 字,
-    /// 12.5pt 下约 240pt,接近清单列约 270pt 的单行上限;再长就折行,视图用
-    /// fixedSize 兜住不截断)。用户内容(M1 名字 / 十神名 / 核心循环)是已生成内容
+    /// 22 字在 12.5pt 下约 240pt,接近清单列约 270pt 的单行上限;再长就折行,
+    /// 视图用 fixedSize 兜住不截断。用户内容(M1 名字 / 十神名 / 核心循环)是已生成内容
     /// 的原样摘录,长度不由这里定。
     func test_personalLines_deliveryShort_andBasisTemplateShort() {
         let chart = TestCharts.response(contentHash: "contract-step")
@@ -97,13 +96,11 @@ final class PaywallContractStepTests: XCTestCase {
         for chapter in PaywallModule.compatibility.chapterTeasers {
             XCTAssertLessThanOrEqual(chapter.count, 16)
         }
-        // 「据」行的模板部分(叁 / 肆 是整句静态文案,没有用户内容)
+        // 「据」行的模板部分
         let empty = ""
         let templates = [
             String(format: L10n.PaywallPersonal.basisTalentDefense, empty, empty),
             String(format: L10n.PaywallPersonal.basisDominant, empty),
-            L10n.PaywallPersonal.basisAskHealth,
-            L10n.PaywallPersonal.basisAskWealth,
             String(format: L10n.PaywallPersonal.basisCoreLoop, empty, empty),
             String(format: L10n.PaywallPersonal.compatBasisFiveElements, empty),
             String(format: L10n.PaywallPersonal.compatBasisRelation, empty),

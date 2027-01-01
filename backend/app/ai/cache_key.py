@@ -8,8 +8,8 @@ frozen=True 自动生成 __hash__,可作 SingleflightCoalescer 的 dict key。
 v1 prompt 系统新增两维:
 - parent_hash:M0 产出的 structure_fingerprint 哈希,用于 M1-M7 链式调用缓存隔离
   (同 chart 但不同 M0 输出 → 不同缓存)
-- user_input_hash:M4(age+concern)/ M5(assets+preference)用户输入哈希
-  (同 chart 同 fingerprint 但不同用户输入 → 不同缓存)
+- user_input_hash:2026-12-30 起恒为空串(M4 / M5 不再收用户输入)。列与字段保留:
+  存量行仍有非空值,账号删除按它清掉含用户输入的旧行,也免一次改主键的迁移
 老模块这两字段默认空串,行为不变。
 """
 
@@ -39,9 +39,7 @@ class CacheKey:
         parent_hash: v1 链式调用 — M0 structure_fingerprint 的 sha256。
             M0 自身无 parent → 空串;M1-M7 必填(否则同 chart 不同 M0 输出会污染)。
             老模块(daily_fortune/daily_ask)留空串,行为不变。
-        user_input_hash: v1 按需模块 — M4/M5 用户输入的 sha256。
-            M4 = age + current_concern;M5 = assets_summary + preference。
-            非按需模块留空串。
+        user_input_hash: 已停用,恒为空串(见模块 docstring)。
         language: 目标语言代码("zh" / "en",未来扩展 "ja" / "es")
     """
 

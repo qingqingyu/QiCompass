@@ -104,10 +104,6 @@ extension PaywallPersonalLines {
                 } else {
                     basis = nil
                 }
-            case .m4:
-                basis = L10n.PaywallPersonal.basisAskHealth
-            case .m5:
-                basis = L10n.PaywallPersonal.basisAskWealth
             case .m6:
                 if let coreLoop {
                     basis = String(
@@ -117,7 +113,7 @@ extension PaywallPersonalLines {
                     basis = nil
                 }
             default:
-                // M7 的输入全部来自付费章:没有买前可用的个人内容
+                // M4 / M5 不显示据行(2026-12-30 起不再先问两件事);M7 的输入全部来自付费章
                 basis = nil
             }
             chapters.append(PaywallChapterLines(

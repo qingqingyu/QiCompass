@@ -17,7 +17,7 @@ from app.api.interpret.compat_postprocess import (
     _COMPAT_POSTPROCESS_MODULES, _TRANSLATE_COMPAT_MODULES,
 )
 from app.api.interpret.quota import (
-    _REFUND_CONTRACT_EXEMPT_MODULES, _REFUND_FIDELITY_EXEMPT_MODULES,
+    _REFUND_FIDELITY_EXEMPT_MODULES,
 )
 from app.api.interpret.server_context import _CHAPTER_UPSTREAMS
 from app.config import MODULE_EFFORTS, MODULE_TEMPERATURES, resolve_effort
@@ -26,7 +26,6 @@ from app.models.entitlement import EntitlementModule
 from app.models.interpret import (
     PAID_MODULES,
     TRANSLATE_MODULES,
-    CHAPTERS_NEEDING_USER_INPUT,
     CHAPTERS_WITH_UPSTREAM,
     CHAPTER_MODULES,
     _ENTITLEMENT_BASE_MODULE,
@@ -151,9 +150,6 @@ def test_derived_sets_equal_registry_derivations():
     assert CHAPTER_MODULES == _V1
     assert _CHAPTER_TEXT_MODULES == _V1
     assert CHAPTERS_WITH_UPSTREAM == _WITH_UPSTREAM
-    # TASK-31 D5:契约失败不退的只有带用户自由文本的章节(m4 / m5)
-    assert _REFUND_CONTRACT_EXEMPT_MODULES == CHAPTERS_NEEDING_USER_INPUT
-    assert _REFUND_CONTRACT_EXEMPT_MODULES == {"m4_health", "m5_wealth"}
     assert _CHAPTER_UPSTREAMS == {
         m.name: m.chain_upstream for m in MODULES if m.chain_upstream}
     assert TRANSLATE_MODULES == {m.name for m in MODULES if m.translatable}

@@ -195,7 +195,7 @@ final class AddHourViewModel {
     // MARK: - 提交(hash 重建闭环)
 
     /// 重建请求 → 重算 → 断言新 hash → 替换本机命盘(共用例程 `ChartReplacementService`,
-    /// TASK-32.7:link 改到新盘(有则原 alias / 无则不建)→ 名单 / M4·M5 输入 remap →
+    /// TASK-32.7:link 改到新盘(有则原 alias / 无则不建)→ 名单 remap →
     /// 删旧盘解读)→ 上报云端。返回新响应(nil = 失败,phase 已置 .failed 人话文案)。
     @discardableResult
     func submit() async -> BaziResponse? {
@@ -219,11 +219,11 @@ final class AddHourViewModel {
                 throw AddHourError.hashNotChanged(contentHash: snapshot.contentHash)
             }
             // 替换本机命盘(TASK-32.7,共用例程 ChartReplacementService):关联改到新盘
-            // (仅老盘有 link 时,alias 继承;临时人不建)→ 名单 / M4·M5 输入 remap →
+            // (仅老盘有 link 时,alias 继承;临时人不建)→ 名单 remap →
             // 删旧盘的本机解读(拍板「改绑 · 旧解读」)→ 旧快照保留为未关联状态。
             // 与此前内联写法的差异:link 改写失败由「只记日志」改为显式失败(旧盘
             // 仍被关联着就上报云端,会让还在用的旧盘从云端消失,所以失败不报到云端);
-            // roster / 输入 remap 不 throw(各自记日志,与之前一致)。
+            // roster remap 不 throw(自己记日志,与之前一致)。
             // 失败时用户只看人话(SwiftData 错误是代码性信息,不进用户 UI,2026-08-16),
             // 详情进日志;盘已落库,再按一次 CTA 重算得同一 hash、例程幂等,自愈。
             do {

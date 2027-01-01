@@ -128,15 +128,6 @@ def _legacy_context(req: InterpretRequest) -> dict[str, Any] | None:
     if context is None:
         return None
     ctx = dict(context)
-    # M4/M5 按需输入与真实组装同形(见 server_context._assemble_context)
-    if req.m4_age is not None:
-        ctx["age"] = req.m4_age
-    if req.m4_current_concern is not None:
-        ctx["current_concern"] = req.m4_current_concern
-    if req.m5_assets_summary is not None:
-        ctx["assets_summary"] = req.m5_assets_summary
-    if req.m5_preference is not None:
-        ctx["preference"] = req.m5_preference
     return ctx
 
 

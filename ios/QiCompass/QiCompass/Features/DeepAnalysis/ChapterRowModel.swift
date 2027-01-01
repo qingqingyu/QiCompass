@@ -20,8 +20,6 @@ enum ChapterRowModel: Equatable {
     case queued
     /// 失败:进阅读页原地重试
     case retryable
-    /// M4/M5 待输入:进阅读页页内两问表单
-    case needsInput
 
     static func resolve(
         module: ModuleID,
@@ -40,8 +38,6 @@ enum ChapterRowModel: Equatable {
                 // 「重新排盘」出口/达限倒计时而非重试按钮,
                 // 这里只管圆徽/行视觉
                 return .retryable
-            case .needsInput:
-                return .needsInput
             case .locked:
                 return .lockedPaid
             case .pending:
@@ -80,7 +76,6 @@ extension ChapterRowModel: CustomStringConvertible {
         case .generating: return "generating"
         case .queued: return "queued"
         case .retryable: return "retryable"
-        case .needsInput: return "needsInput"
         }
     }
 }
@@ -168,8 +163,7 @@ enum HomeCTAModel: Equatable {
 /// v1 链进度与预计耗时(主页 chainBanner 消费,纯函数可测,与 ChapterRowModel
 /// 同范式:视图层零分支)。
 ///
-/// 口径:只统计「可跑」章——排除付费未解锁(locked 语义)与 M4/M5 未填输入
-/// (needsInput 语义,它们等用户动作,不占生成时间);done 只数 runnable 中的
+/// 口径:只统计「可跑」章——排除付费未解锁(locked 语义);done 只数 runnable 中的
 /// .ok(缓存回填的 ok 也算)。ETA 按每章 ~45s(实测 30-50s,90s 超时上限)
 /// 向上取整分钟——宁多报不虚报。
 enum ChainProgress {
@@ -185,17 +179,13 @@ enum ChainProgress {
     /// 从模块状态派生进度四元组。
     static func resolve(
         moduleStates: [ModuleID: ModuleState],
-        hasEntitlement: Bool,
-        hasM4Input: Bool,
-        hasM5Input: Bool
+        hasEntitlement: Bool
     ) -> (done: Int, total: Int, remaining: Int, estimatedMinutes: Int) {
         var done = 0
         var total = 0
         for module in ModuleID.allCases {
             let paidBlocked = module.isPaid && !hasEntitlement
-            let inputBlocked = module.needsUserInput
-                && (module == .m4 ? !hasM4Input : !hasM5Input)
-            guard !paidBlocked, !inputBlocked else { continue }
+            guard !paidBlocked else { continue }
             total += 1
             if moduleStates[module]?.isOk == true {
                 done += 1

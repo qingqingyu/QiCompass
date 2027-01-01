@@ -7,8 +7,8 @@
 - prompt_hash 由渲染后的 prompt sha256 得到,避免客户端用同一 content_hash
   携带不同 context 污染跨用户缓存
 - provider/model 是缓存身份,切换后不会误用另一家/另一模型的结果
-- v1 prompt 系统:parent_hash 隔离 M0 fingerprint 变化;user_input_hash 隔离
-  M4/M5 用户输入变化。两字段对老模块默认空串,行为不变。
+- v1 prompt 系统:parent_hash 隔离 M0 fingerprint 变化;user_input_hash
+  2026-12-30 起恒空(M4/M5 不再收输入)。两字段对老模块默认空串,行为不变。
 - language 是 i18n 身份(i18n 决策 3),同 content_hash 不同 language 独立缓存,
   避免英文用户拿到中文缓存
 
@@ -311,7 +311,7 @@ class InterpretationCache:
 
         与 has_interpretation_text 的差别:额外匹配 prompt_hash / parent_hash /
         user_input_hash——这三维由源 context(含链式字段 main_axis / core_loop /
-        structure_fingerprint)与 parent_fingerprint / M4-M5 用户输入派生,
+        structure_fingerprint)与 parent_fingerprint 派生,
         是「攻击者用真盘 + 未绑定链式字段注入生成 → 落在注入键 → 翻译投进
         正常键」通道的关死点。排除 provider / model(服务端配置,非攻击面,
         且防 provider 漂移误杀合法翻译)。

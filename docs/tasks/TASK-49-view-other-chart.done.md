@@ -525,6 +525,10 @@ App 文件在 `ios/QiCompass/QiCompass/` 下,测试在 `ios/Tests/` 下。
 - 任务书 §5 提到的「重置命盘后欢迎页要重启才出现」没有验证、不在本任务;49.2 只修了深度页停在旧盘的问题。
 - 新增 xcstrings key 追加在文件末尾(文本手术,不做 JSON 重写):文件本就没按 key 排序(相邻两项逆序:任务前 122 处,追加后 136 处),Xcode 下次保存会重排,无功能影响。
 
+## 合入主线时的 reconcile(2027-01-02)
+
+推远端前把 `origin/main`(上架前改动 `2f6a1e1f`「第伍、陆章不再向用户提问」)合进来:`DeepUserInputPersistence` 整个已删——`replaceLocally` 里 M4 / M5 输入 remap 那一行随之去掉,`remapRoster: false` 只剩「跳过合盘名单」一层语义,任务书 49.1「M4 / M5 输入照旧跟随」作废;`ViewedChartTests` 对应用例改名为 `…KeepsRosterAndViewedStillFollows`。xcstrings 由 git 三方自动合并(校验:26 个 TASK-49 key 齐全、改值 intact、远端删掉的 key 不在)。
+
 ## 留给真机走查(§6.2 之外新增)
 
 - 「不是填错」后立刻点取消 / 下滑:应全部无响应,450ms 后自动开「看别人的盘」(视图层冻结单测覆盖不到)。

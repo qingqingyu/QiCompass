@@ -9,8 +9,8 @@
   M1_talent → innate + defensive + one_leverage
   M2_high_low → threshold + switch_actions
   M3_system → ideal_life_structure + environment_checklist
-  M4_health(用户输入 age + current_concern) → 不向下游传
-  M5_wealth(用户输入 assets_summary + preference) → 不向下游传
+  M4_health → 不向下游传
+  M5_wealth → 不向下游传
   M6_dynamics → leverage
   M7_manual(基于 M1-M6 累积字段) → 终点
 
@@ -46,33 +46,12 @@ from spike_helpers import _build_chart_json, _call_module  # noqa: E402
 logger = logging.getLogger("promo-site.v1_chain")
 
 
-# ---------- M4 / M5 用户输入 schema ----------
-
-class V1UserInput:
-    """M4_health / M5_wealth 需要的用户输入(prompt 模板规定必填)。
-
-    promo 表单收集后,以此结构传入 run_v1_chain。
-    """
-    def __init__(
-        self,
-        m4_age: str = "",
-        m4_current_concern: str = "",
-        m5_assets_summary: str = "",
-        m5_preference: str = "",
-    ):
-        self.m4_age = m4_age or "30"
-        self.m4_current_concern = m4_current_concern or "目前工作压力大,睡眠一般"
-        self.m5_assets_summary = m5_assets_summary or "主要是工资收入,有少量存款和一套自住房"
-        self.m5_preference = m5_preference or "稳健型,优先保障,追求被动收入"
-
-
 # ---------- 链式 runner ----------
 
 async def run_v1_chain(
     *,
     client: Any,
     chart: dict[str, Any],
-    user_input: V1UserInput | None = None,
     stop_on_m0_failure: bool = True,
 ) -> list[dict[str, Any]]:
     """跑 M0-M7 全链路,返回各 module 状态列表。
@@ -80,15 +59,11 @@ async def run_v1_chain(
     Args:
         client: AIClient 实例(已经选好 provider + key)
         chart: BaziEngine.calculate() 返回的 dict
-        user_input: M4/M5 用户输入;None 用默认占位
         stop_on_m0_failure: M0 失败是否中断链(默认 True,对齐 iOS)
 
     Returns:
         [{module, ok, parsed, errors, elapsed_ms}, ...] 按 M0-M7 顺序
     """
-    if user_input is None:
-        user_input = V1UserInput()
-
     # 构造 chart JSON(M0 必需)
     chart_json = _build_chart_json(chart)
     chain_ctx: dict[str, Any] = {"chart": chart_json}
@@ -127,18 +102,12 @@ async def run_v1_chain(
         chain_ctx["ideal_life_structure"] = json.dumps(p.get("ideal_life_structure", {}), ensure_ascii=False)
         chain_ctx["environment_checklist"] = json.dumps(p.get("environment_checklist", []), ensure_ascii=False)
 
-    # ---------- M4(需 age + current_concern 用户输入) ----------
-    m4_ctx = dict(chain_ctx)
-    m4_ctx["age"] = user_input.m4_age
-    m4_ctx["current_concern"] = user_input.m4_current_concern
-    s = await _call_and_record("m4_health", m4_ctx, client, statuses)
+    # ---------- M4 ----------
+    s = await _call_and_record("m4_health", dict(chain_ctx), client, statuses)
     # M4 不向下游传字段
 
-    # ---------- M5(需 assets_summary + preference 用户输入) ----------
-    m5_ctx = dict(chain_ctx)
-    m5_ctx["assets_summary"] = user_input.m5_assets_summary
-    m5_ctx["preference"] = user_input.m5_preference
-    s = await _call_and_record("m5_wealth", m5_ctx, client, statuses)
+    # ---------- M5 ----------
+    s = await _call_and_record("m5_wealth", dict(chain_ctx), client, statuses)
     # M5 不向下游传字段
 
     # ---------- M6 ----------
@@ -210,8 +179,8 @@ MODULE_META: dict[str, dict[str, str]] = {
     "m1_talent":        {"title": "M1 · 天赋",         "desc": "天赋能力 + 高/低配版"},
     "m2_high_low":      {"title": "M2 · 高配/低配",    "desc": "高配/低配版本 + 阈值 + 切换动作"},
     "m3_system":        {"title": "M3 · 系统",         "desc": "人生系统模式 + 理想生活结构"},
-    "m4_health":        {"title": "M4 · 健康",         "desc": "健康续航(需用户输入年龄 + 关注点)"},
-    "m5_wealth":        {"title": "M5 · 财富",         "desc": "财富结构(需用户输入资产 + 偏好)"},
+    "m4_health":        {"title": "M4 · 健康",         "desc": "健康续航"},
+    "m5_wealth":        {"title": "M5 · 财富",         "desc": "财富结构"},
     "m6_dynamics":      {"title": "M6 · 动力学",       "desc": "结构动力学高阶 + 杠杆点"},
     "m7_manual":        {"title": "M7 · 手册",         "desc": "落地手册(基于 M1-M6 总结)"},
 }

@@ -124,16 +124,12 @@ _M4_CONTEXT = {
     "chart": CHART_JSON,
     "structure_fingerprint": "fp",
     "innate": _INNATE_JSON,
-    "age": "30",
-    "current_concern": "睡眠差",
 }
 _M5_CONTEXT = {
     "chart": CHART_JSON,
     "structure_fingerprint": "fp",
     "innate": _INNATE_JSON,
     "ideal_life_structure": _IDEAL_LIFE_JSON,
-    "assets_summary": "年收入 30 万,无负债",
-    "preference": "平衡",
 }
 _M6_CONTEXT = {
     "chart": CHART_JSON,
@@ -325,8 +321,8 @@ def test_v1_prompt_versions_registry_matches_expected():
     expected["m1_talent"] = 10
     expected["m2_high_low"] = 11
     expected["m3_system"] = 10
-    expected["m4_health"] = 10
-    expected["m5_wealth"] = 9
+    expected["m4_health"] = 11
+    expected["m5_wealth"] = 10
     expected["m6_dynamics"] = 9
     expected["m7_manual"] = 9
     for module in v1_modules:

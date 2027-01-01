@@ -83,7 +83,6 @@ from context_builder import (  # noqa: E402
 
 from v1_chain import (  # noqa: E402
     MODULE_META as V1_MODULE_META,
-    V1UserInput,
     run_v1_chain,
 )
 
@@ -1758,7 +1757,7 @@ async def console_order(request: Request, order_id: int):
 
 @app.get("/bazi-v1", response_class=HTMLResponse)
 async def bazi_v1_form(request: Request):
-    """v1 链输入表单(bazi 出生信息 + M4/M5 用户输入)。"""
+    """v1 链输入表单(bazi 出生信息)。"""
     return templates.TemplateResponse(
         "bazi_v1_form.html",
         {"request": request},
@@ -1775,12 +1774,6 @@ async def bazi_v1_handler(request: Request):
     try:
         birth, gender, longitude, tz_name = _parse_birth_from_form(form)
         city = form.get("city") or None
-        user_input = V1UserInput(
-            m4_age=(form.get("m4_age") or "").strip(),
-            m4_current_concern=(form.get("m4_current_concern") or "").strip(),
-            m5_assets_summary=(form.get("m5_assets_summary") or "").strip(),
-            m5_preference=(form.get("m5_preference") or "").strip(),
-        )
     except (ValueError, TypeError) as e:
         logger.warning("bazi_v1.form_parse_failed error=%s", e)
         return templates.TemplateResponse(
@@ -1812,7 +1805,6 @@ async def bazi_v1_handler(request: Request):
         statuses = await run_v1_chain(
             client=client,
             chart=chart,
-            user_input=user_input,
         )
 
         # ④ 给 chart 加派生字段(模板展示命盘概览)
@@ -1836,12 +1828,6 @@ async def bazi_v1_handler(request: Request):
                 "ai_model": used_model,
                 "ok_count": ok_count,
                 "total_count": len(statuses),
-                "user_input": {
-                    "m4_age": user_input.m4_age,
-                    "m4_current_concern": user_input.m4_current_concern,
-                    "m5_assets_summary": user_input.m5_assets_summary,
-                    "m5_preference": user_input.m5_preference,
-                },
             },
         )
 

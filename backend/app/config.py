@@ -362,7 +362,7 @@ if REFUND_DAILY_LIMIT <= 0:
         f"QICOMPASS_REFUND_DAILY_LIMIT must be positive (got {REFUND_DAILY_LIMIT})")
 
 # ---------- 付费 LLM 生成每日上限 ----------
-# 付费 module 不豁免服务端计数:M4/M5 用户输入不绑 token,每次换输入 = 新缓存键 = 新 LLM
+# 付费 module 不豁免服务端计数:合盘称呼等客户端文本仍能换出新缓存键 = 新 LLM
 # 调用,已购用户可无限烧(成本 DoS 面)。按同款 bucket 维度(登录 user_id / 匿名 IP)独立
 # 计数(paid: 前缀分桶,与免费互不挤兑),缓存命中不计。
 # 500 而非 100:匿名付费按 IP 分桶,有与免费桶同样的 CGNAT 共享出口问题——每人每盘 6 个

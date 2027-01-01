@@ -82,10 +82,10 @@ def test_three_modules_all_fields_required():
     # v1 module 特有字段断言
     assert REQUIRED_FIELDS["m0_structure"] == ["chart"], "M0 只需 chart"
     assert "structure_fingerprint" in REQUIRED_FIELDS["m1_talent"]
-    assert "current_concern" in REQUIRED_FIELDS["m4_health"], (
-        "M4 context 含 current_concern(对齐模板占位符)")
-    assert "age" in REQUIRED_FIELDS["m4_health"]
-    assert "assets_summary" in REQUIRED_FIELDS["m5_wealth"]
+    # 2026-12-30 起 M4 / M5 不收用户输入,只看盘与上游结论
+    assert REQUIRED_FIELDS["m4_health"] == ["chart", "structure_fingerprint", "innate"]
+    assert REQUIRED_FIELDS["m5_wealth"] == [
+        "chart", "structure_fingerprint", "innate", "ideal_life_structure"]
     assert "chart" not in REQUIRED_FIELDS["m7_manual"], "M7 不需 chart(基于 M1-M6 结论)"
 
 
@@ -475,13 +475,11 @@ def test_v1_m2_to_m6_render_with_chain_inputs():
         ("m4_health", {
             "chart": _v1_chart_json(), "structure_fingerprint": "fp",
             "innate": '[{"name":"创造力"}]',
-            "age": 30, "current_concern": "睡眠不好",
         }),
         ("m5_wealth", {
             "chart": _v1_chart_json(), "structure_fingerprint": "fp",
             "innate": '[{"name":"创造力"}]',
             "ideal_life_structure": '{"time":"灵活"}',
-            "assets_summary": "中等收入", "preference": "平衡",
         }),
         ("m6_dynamics", {
             "chart": _v1_chart_json(), "structure_fingerprint": "fp",
@@ -516,19 +514,6 @@ def test_v1_m7_renders_without_chart():
     # M7 模板不含 {chart} 占位符,渲染后也不应出现 chart JSON 数据
     assert "{chart}" not in prompt
     assert '"pillars"' not in prompt, "M7 不应含 chart 数据(pillars 字段)"
-
-
-def test_v1_m4_accepts_int_age():
-    """M4 age 字段可以是 int(validate_context 允许标量)。"""
-    ctx = {
-        "chart": _v1_chart_json(),
-        "structure_fingerprint": "fp",
-        "innate": '[{"name":"创造力"}]',
-        "age": 35,  # int
-        "current_concern": "焦虑",
-    }
-    prompt = render_prompt("m4_health", ctx)
-    assert "35" in prompt
 
 
 def test_v1_m0_missing_chart_returns_invalid_input_error():

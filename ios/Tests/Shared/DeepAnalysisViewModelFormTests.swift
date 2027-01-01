@@ -1462,8 +1462,7 @@ final class DeepAnalysisViewModelFormTests: XCTestCase {
     }
 
     func testCalculateSuccessAutoStartsChain() async throws {
-        // 排盘成功 → 自动起链:免费盘 M0/M1 生成完成、M2-M7 付费锁
-        // (locked 优先于 M4/M5 needsInput:未付费先引导解锁)、链落定
+        // 排盘成功 → 自动起链:免费盘 M0/M1 生成完成、M2-M7 付费锁、链落定
         filledForm()
         vm.calculate()
 

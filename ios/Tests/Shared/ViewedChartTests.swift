@@ -54,7 +54,6 @@ final class ViewedChartTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: ViewedChartPersistence.key)
         PurchasedChartNames.clear(.standard)
         CompatibilityRosterPersistence.clear()
-        DeepUserInputPersistence.clearAll()
     }
 
     // MARK: - 夹具
@@ -295,17 +294,13 @@ final class ViewedChartTests: XCTestCase {
         XCTAssertEqual(ViewedChartPersistence.load(from: .standard)?.contentHash, mom)
     }
 
-    func testReplaceLocallyWithoutRosterRemapKeepsRosterButM4M5AndViewedStillFollow() throws {
+    func testReplaceLocallyWithoutRosterRemapKeepsRosterAndViewedStillFollows() throws {
         try TestCharts.archive(mom, in: chartStore)
         try TestCharts.archive(newer, in: chartStore)
         CompatibilityRosterPersistence.saveV2(
             personAHash: mom, context: "general",
             roster: .init(entries: [.archived(snapshotHash: mom), .archived(snapshotHash: newer)],
                           selectedEntryID: nil))
-        let m4 = DeepUserInputPersistence.M4Payload(age: 30, concern: "事业方向")
-        let m5 = DeepUserInputPersistence.M5Payload(assets: "存款", preference: "稳妥")
-        DeepUserInputPersistence.saveM4(m4, contentHash: mom)
-        DeepUserInputPersistence.saveM5(m5, contentHash: mom)
         try ViewedChartPersistence.save(.init(contentHash: mom, alias: "妈妈"))
 
         _ = try service.replaceLocally(oldHash: mom, newHash: newer, alias: nil, remapRoster: false)
@@ -315,9 +310,8 @@ final class ViewedChartTests: XCTestCase {
         XCTAssertEqual(
             CompatibilityRosterPersistence.loadV2()?.entries,
             [.archived(snapshotHash: mom), .archived(snapshotHash: newer)])
-        // M4 / M5 输入照旧跟随;正在看的记录跟到新 hash
-        XCTAssertEqual(DeepUserInputPersistence.loadM4(contentHash: newer), m4)
-        XCTAssertEqual(DeepUserInputPersistence.loadM5(contentHash: newer), m5)
+        // 正在看的记录照旧跟到新 hash(任务书原写「M4 / M5 输入照旧跟随」,第伍陆章提问
+        // 已于 2f6a1e1f 删除,这一层不存在了)
         XCTAssertEqual(
             ViewedChartPersistence.load(from: .standard),
             .init(contentHash: newer, alias: "妈妈"))

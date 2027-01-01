@@ -378,9 +378,7 @@ struct DeepAnalysisHomeView: View {
         if vm.isChainRunning {
             let progress = ChainProgress.resolve(
                 moduleStates: vm.moduleStates,
-                hasEntitlement: hasEntitlementForPaid,
-                hasM4Input: vm.m4UserInput != nil,
-                hasM5Input: vm.m5UserInput != nil
+                hasEntitlement: hasEntitlementForPaid
             )
             if progress.remaining > 0 {
                 VStack(alignment: .leading, spacing: 2) {
@@ -500,8 +498,8 @@ struct DeepAnalysisHomeView: View {
             case .lockedPaid:
                 // 付费未解锁 → 付费墙(时辰未知时墙内自动转补时辰拦截态,S07)
                 onShowPaywall()
-            case .read, .generating, .retryable, .needsInput:
-                // 已生成/生成中/失败/需输入 → 进阅读页(四态自呈现)
+            case .read, .generating, .retryable:
+                // 已生成/生成中/失败 → 进阅读页(四态自呈现)
                 onOpenChapter(module)
             case .queued:
                 // 排队中:不进章(等待页「约半分钟」对排队章是虚假承诺),
@@ -582,7 +580,7 @@ struct DeepAnalysisHomeView: View {
         case .queued:
             // 排队中(2026-10-15):静态小字,无 ›(不可进)、无动画——呼吸墨点专属「生成中」
             rowStatusText(L10n.DeepChain.tocQueued)
-        case .read, .unreadFree, .retryable, .needsInput:
+        case .read, .unreadFree, .retryable:
             EmptyView()
         }
     }
@@ -610,7 +608,7 @@ struct DeepAnalysisHomeView: View {
             } else {
                 RowChevron()
             }
-        case .unreadFree, .retryable, .needsInput:
+        case .unreadFree, .retryable:
             RowChevron()
         case .lockedPaid, .generating, .queued:
             EmptyView()
