@@ -1110,4 +1110,26 @@ final class BirthEditFlowTests: XCTestCase {
         XCTAssertNil(try chartStore.get(contentHash: new), "没有排出新盘")
         XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己", "自己的盘不动")
     }
+
+    /// 别人的盘带着老安装的存量 link(09-05 前名册入口建的「妈妈」)时同样不能给它续 link:
+    /// `make(viewedAlias:)` 强制 `oldAlias` 为 nil,收尾走 alias nil。上面的用例里妈妈的盘
+    /// 本就没有 link,`findAlias` 返 nil 是天然的,锁不住这道强制。
+    func testCorrectingAnotherPerson_OldAliasStaysNilEvenWithALegacyLink() async throws {
+        try seedViewedMom()
+        _ = try linkStore.upsert(userId: UserIdentity.currentUserId, snapshotHash: mom, alias: "妈妈")
+        await client.setCalculateResponses([TestCharts.response(contentHash: momNew)])
+
+        let vm = try makeViewedVM(alias: "妈妈")
+        XCTAssertNil(vm.oldAlias, "哪怕这张盘有 link,更正别人也不拿它续 link")
+        changeBirthDate(vm, to: "1991-07-01")
+        await vm.submit()
+        await vm.confirmReplacement()
+
+        XCTAssertNil(try linkStore.findAlias(snapshotHash: momNew), "新盘不建 link")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: mom), "妈妈", "存量 link 原样留着(清它不是本任务的事)")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己", "自己的 link 不变")
+        XCTAssertEqual(
+            ViewedChartPersistence.load(from: .standard)?.contentHash, momNew,
+            "正在看的记录仍跟到新 hash")
+    }
 }

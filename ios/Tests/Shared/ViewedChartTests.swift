@@ -323,6 +323,21 @@ final class ViewedChartTests: XCTestCase {
             .init(contentHash: newer, alias: "妈妈"))
     }
 
+    /// 更正别人的盘(`replaceLocally`)时名字表要**复制**到新 hash(「已购」归属行才认得新盘),
+    /// 旧条目留着——购买可能转不走,仍在旧盘上。
+    func testReplaceLocallyCopiesPurchasedNameToNewHash() throws {
+        try TestCharts.archive(mom, in: chartStore)
+        try TestCharts.archive(newer, in: chartStore)
+        PurchasedChartNames.set("妈妈", for: mom)   // 名字表走 .standard(生产路径同款)
+        try ViewedChartPersistence.save(.init(contentHash: mom, alias: "妈妈"))
+
+        _ = try service.replaceLocally(oldHash: mom, newHash: newer, alias: nil)
+
+        XCTAssertEqual(
+            PurchasedChartNames.all(), [mom: "妈妈", newer: "妈妈"],
+            "replaceLocally 要把旧 hash 的名字复制到新 hash,旧条目不删")
+    }
+
     // MARK: - deleteIfUnreferenced 把正在看的盘 / 买过命书的别人的盘当「被引用」
 
     func testDeleteIfUnreferencedKeepsViewedChartAndPurchasedNameCharts() throws {

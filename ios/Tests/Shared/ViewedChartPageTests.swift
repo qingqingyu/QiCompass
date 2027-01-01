@@ -530,6 +530,22 @@ final class ViewedChartPageTests: XCTestCase {
             snapshotLinks: links, chartSnapshots: charts, names: [:]))
     }
 
+    /// 判断顺序真的按「link → 名字」:同一张盘既有 link 又在名字表里(老安装名册入口建的
+    /// 他人存量 link,后来又以「看别人的盘」看过并买过命书)时,按 link 判为自己——上一条
+    /// 用例的四例互不重叠,锁不住顺序。
+    func testPurchaseOwnChartLinkWinsOverARecordedName() throws {
+        try seedOwnAndMom()
+        // 老安装的他人存量 link(09-05 前名册入口):妈妈的盘也有 link
+        _ = try linkStore.upsert(userId: UserIdentity.currentUserId, snapshotHash: mom, alias: "妈妈")
+        let links = try ownLinks()
+        let charts = try allCharts()
+        XCTAssertEqual(
+            ProfileView.purchaseOwner(
+                contentHash: mom, module: EntitlementModule.baziDeep, current: nil,
+                snapshotLinks: links, chartSnapshots: charts, names: [mom: "母亲"]),
+            .own, "有 link 的盘先判为自己,名字表不参与")
+    }
+
     func testPurchaseOwnerAction_BackToOwnOrSwitchOnlyWhenNamedAndPresent() throws {
         try seedOwnAndMom()
         try TestCharts.archive(dad, in: chartStore)

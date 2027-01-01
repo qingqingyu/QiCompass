@@ -500,6 +500,12 @@ App 文件在 `ios/QiCompass/QiCompass/` 下,测试在 `ios/Tests/` 下。
 
 `tools/check.py` 每片 PASS(rule-version / songti / pbxproj / sku-sync / commit-format);`build_songti_fonts.py --verify` 两条腿全覆盖(新文案全部走 xcstrings,简体 GBK / 繁体 Big5 本就在子集里,没有重建字体);`check_sku_sync.py` PASS(49.5 动了 `PaywallViewModel`)。
 
+## 总 review(2027-01-01)
+
+双 review 循环 2 轮收敛(Three Check → code-review-expert 交替):六条问题逐条核实——三条红线成立(`runCalculation` / `replaceLocally(alias:)` / `displayAlias` 三个建 link 口子都不会作用到别人的盘;今日页 `refresh()` 直连管线有世代号、`handleRetryDue` 与 `checkBusinessDateChanged` 都要求 `.ready`,`resetForChartChange` 后不会再写旧盘;更正别人的盘 `finish(isViewedOther:)` 与重放路径都不发 `primaryChartReplaced`、不上报),`viewedChartChanged` 自清再发一次即收敛、补时辰的「通知 + onDismiss」双重 resolve 同 hash 幂等,任务书 §1.1–1.9 文案尺寸与 §49.1–49.5 测试清单全部有实现 / 用例。变异验证 12 处(取消三个任务 / `isOnScreen` 守卫 / 只改名不重载 / `titleAlias` 不进 `displayAlias` / `deleteIfUnreferenced` 两道引用 / `runCalculation` 换 `runAddHourRecalculation` / `finish` 的 `isViewedOther` / `remapRoster`……)全部变红;**三处现有用例锁不住的接线补了用例**(+3):`replaceLocally` 里的 `PurchasedChartNames.copyName`(`testReplaceLocallyCopiesPurchasedNameToNewHash`)、`purchaseOwner` 的 link 先于名字表(`testPurchaseOwnChartLinkWinsOverARecordedName`)、`EditBirthViewModel.make(viewedAlias:)` 在盘带老安装存量 link 时仍强制 `oldAlias` 为 nil(`testCorrectingAnotherPerson_OldAliasStaysNilEvenWithALegacyLink`)。生产代码零改动;iOS 全量 1241 → 1244 全绿。
+
+过程备注:`-only-testing` 带多个标识符时 xcodebuild 偶发漏跑 `ViewOtherChartFlowTests`(定向总数 118 而不是 127,xcresult 里只剩四个 suite;同样的命令重跑一次就在)——定向跑完要按 xcresult 核对五个 suite 都在,总数对不上就重跑。
+
 ## 与任务书不一致的地方(都有理由,review 时已逐条核对)
 
 1. **顶上一行用 `.safeAreaInset(edge: .top)`,不是任务书写的 `ZStack { 底色; VStack { 顶上一行; content } }`**:`DeepAnalysisHomeView` 有一条「盖住状态栏的宣纸」overlay,在 VStack 里它会盖住上一行的兄弟;`safeAreaInset` 把那一行画在内容之上、内容从它下面开始,背景向上铺到状态栏,效果与任务书一致。没有那一行时布局一字不变。
