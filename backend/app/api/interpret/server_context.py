@@ -161,17 +161,7 @@ def _assemble_context(req: InterpretRequest, language: str) -> dict[str, Any]:
     if req.module in CHAPTER_MODULES:
         result = compute_chart(req.birth)
         assert_content_hash(result["content_hash"], req.content_hash, module=req.module)
-        context = chapter_chart_context(result)
-        # M4/M5 按需输入(age 为 int,其余 str,与模板占位符同形)
-        if req.m4_age is not None:
-            context["age"] = req.m4_age
-        if req.m4_current_concern is not None:
-            context["current_concern"] = req.m4_current_concern
-        if req.m5_assets_summary is not None:
-            context["assets_summary"] = req.m5_assets_summary
-        if req.m5_preference is not None:
-            context["preference"] = req.m5_preference
-        return context
+        return chapter_chart_context(result)
     if req.module in _COMPAT_MODULES:
         assert req.birth_b is not None and req.compat_context is not None  # schema 已校验
         try:
@@ -355,8 +345,8 @@ async def verify_server_translation_source(
     """birth 路径翻译原文防伪:按**源语言**组装源上下文 → 与生成同一代码路径算完整源键
     → has_interpretation_exact 逐字核验(prompt_hash / parent_hash / user_input_hash 三维全比)。
 
-    注入链字段生成的行落在注入键,M4/M5 换输入生成的行 user_input_hash 不同,都与真实
-    源键永不相等。
+    注入链字段生成的行落在注入键,2026-12-30 前带用户输入生成的 M4/M5 行 user_input_hash
+    非空,都与真实源键永不相等。
 
     源链的根(fingerprint):请求回传的是**目标语言** M0 译文的 fingerprint,与源语言
     M0 行的 fingerprint 文本不同(译后);所以 M1-M7 逐个尝试源语言 M0 根行的 fingerprint

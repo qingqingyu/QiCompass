@@ -17,7 +17,7 @@ from ...ai.prompts import (
 )
 from ...engine.term_translations import ChartJSONDecodeError, translate_context
 from ...errors import BaziCalculationFailedError, InvalidInputError
-from ...models.interpret import InterpretRequest, CHAPTERS_NEEDING_USER_INPUT
+from ...models.interpret import InterpretRequest
 
 logger = logging.getLogger(__name__)
 
@@ -32,43 +32,6 @@ def _hash_parent_fingerprint(fingerprint: str | None) -> str:
         return ""
     return hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
 
-
-def _hash_user_input(req: InterpretRequest) -> str:
-    """M4/M5 用户输入 → sha256 hex(作 CacheKey.user_input_hash)。
-
-    非 M4/M5 module → 空串。用于 v1 按需模块:同 chart 同 fingerprint 但不同用户
-    输入,M4/M5 缓存隔离。schema 层 m4/m5_*_requires_user_inputs 已保证 M4/M5 时
-    各字段非空;此处显式 invariant 校验——schema 校验后字段仍为 None 即代码 bug,
-    RuntimeError 显式暴露比 f-string 静默产出 "age=None|..." 污染 hash 更安全。
-    """
-    if req.module not in CHAPTERS_NEEDING_USER_INPUT:
-        return ""
-    if req.module == "m4_health":
-        if req.m4_age is None or req.m4_current_concern is None:
-            raise RuntimeError(
-                f"_hash_user_input invariant violated: m4_health with "
-                f"age={req.m4_age!r} concern={req.m4_current_concern!r} "
-                f"(schema validator should have caught this)")
-        payload = f"age={req.m4_age}|concern={req.m4_current_concern}"
-    elif req.module == "m5_wealth":
-        if req.m5_assets_summary is None or req.m5_preference is None:
-            raise RuntimeError(
-                f"_hash_user_input invariant violated: m5_wealth with "
-                f"assets={req.m5_assets_summary!r} "
-                f"preference={req.m5_preference!r} "
-                f"(schema validator should have caught this)")
-        payload = (
-            f"assets={req.m5_assets_summary}"
-            f"|preference={req.m5_preference}"
-        )
-    else:
-        # CHAPTERS_NEEDING_USER_INPUT 扩展时漏加 handler 会显式暴露,
-        # 避免新 module 被静默当 m5_wealth 处理导致缓存隔离失效
-        raise RuntimeError(
-            f"_hash_user_input invariant violated: module={req.module!r} "
-            f"in CHAPTERS_NEEDING_USER_INPUT but no hash handler "
-            f"(需在 _hash_user_input 加 elif 分支)")
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 # ---------- 端点共享层(D10.1:两个端点共用,禁止复制粘贴) ----------
 
@@ -192,7 +155,6 @@ def _prepare_prompt_and_key(
 
     prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     parent_hash = _hash_parent_fingerprint(req.parent_fingerprint)
-    user_input_hash = _hash_user_input(req)
 
     log_ctx = {
         "request_id": request_id,
@@ -204,7 +166,6 @@ def _prepare_prompt_and_key(
         "provider": ai_client.provider,
         "model": ai_client.model,
         "parent_hash": parent_hash,
-        "user_input_hash": user_input_hash,
         "language": language,
     }
     cache_key = CacheKey(
@@ -216,7 +177,6 @@ def _prepare_prompt_and_key(
         provider=ai_client.provider,
         model=ai_client.model,
         parent_hash=parent_hash,
-        user_input_hash=user_input_hash,
         language=language,
     )
     return _PreparedPrompt(

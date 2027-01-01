@@ -7,7 +7,6 @@ import Foundation
 ///
 /// 设计决策(2026-08-11 用户拍板):
 /// - M0+M1 免费,M2-M7 付费
-/// - M4/M5 按需模块,需要用户输入(age+concern / assets+preference)
 /// - M0 是 fingerprint 产生者,M1-M7 链式注入 parent_fingerprint
 ///
 /// 现有 InterpretState(单文本态)保留给合盘 / 每日运势继续用,
@@ -50,7 +49,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
 
     /// 一句话副标题(S4 章名人话化,2026-09-30 BP 内容评审 R8/R12/R13:
     /// 系统分析术语 → 按各章实际产出说人话;en 走 xcstrings 同 key)。
-    /// 目录行与 M4 / M5 填写页共用。英文 2026-12-26 收短到目录一行放得下。
+    /// 目录行用。英文 2026-12-26 收短到目录一行放得下。
     /// 2026-11-07 壹章副题改「你的盘是什么类型」(用户原话定稿,无问号沿
     /// 副题标点风格;与小节③问句构成进门-作答回声,见 docs/命书壹章标题推敲.md)。
     /// 2026-11-08 目录批(外部建议用户整批背书,docs/命书目录批改-2026-11-08.md):
@@ -83,12 +82,6 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
         !isFree
     }
 
-    /// 需要用户输入的按需模块(M4 / M5)。
-    /// 决定 ModuleCardView 显示 "提供输入" CTA(.needsInput state)。
-    var needsUserInput: Bool {
-        self == .m4 || self == .m5
-    }
-
     /// 链式调用契约:M1-M7 必填 parent_fingerprint,M0 自身不需要。
     /// 对齐 backend `app/models/interpret.py:CHAPTERS_WITH_UPSTREAM`。
     var requiresParentFingerprint: Bool {
@@ -107,7 +100,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
     /// 链式调用依赖(本模块执行前必须成功的上游模块)。
     /// 对齐 backend/spikes/prompt_validation/run_v1_chain_spike.py 依赖图。
     /// M0 无依赖;M1 needs M0;M2 needs M0+M1;M3 needs M0;
-    /// M4 needs M0(+用户输入);M5 needs M0+M1+M3(+用户输入);
+    /// M4 needs M0;M5 needs M0+M1+M3;
     /// M6 needs M0+M1+M2;M7 needs M1+M2+M3+M6(注意不含 M0,M7 模板不读 chart)。
     var dependencies: [ModuleID] {
         switch self {
@@ -128,7 +121,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
 
     /// 传递依赖方闭包(直接/间接依赖本模块的全部模块;不含自身)。
     /// 链一致守卫的切断范围用(2026-10-08 十六轮 #1):上游 miss 只切断
-    /// 真正依赖它的下游,而不是其后所有章——M4/M5 从未生成(用户没填输入)
+    /// 真正依赖它的下游,而不是其后所有章——M4/M5 从未生成
     /// 不应切断任何章(依赖图上无模块依赖 M4/M5),否则 M5-M7 的本地缓存
     /// 行被误判不可回填,重启后白走网络重取、切语言时被当无原文重新生成。
     /// 全模块数量 8,BFS 短闭包,调用侧(`readAll` 循环)按模块一次计算,
@@ -147,7 +140,7 @@ enum ModuleID: String, CaseIterable, Codable, Sendable {
     }
 
     /// 本模块渲染 prompt 必带的**链式字段**(backend `REQUIRED_FIELDS` 减去
-    /// chart / structure_fingerprint / M4/M5 用户输入——那三类由
+    /// chart / structure_fingerprint——那两类由
     /// DeepAnalysisOrchestrator.runV1Module 直接组装)。
     ///
     /// 字段值 = 上游模块 JSON 输出的序列化字符串,VM 从 v1ChainFields 取出后

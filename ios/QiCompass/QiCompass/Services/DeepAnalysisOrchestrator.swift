@@ -194,16 +194,11 @@ final class DeepAnalysisOrchestrator {
     /// - 命中后端缓存 → refund(同老逻辑)
     /// - 失败 → refund(重试不消耗)
     ///
-    /// 注:M4/M5 的用户输入通过 m4Input / m5Input tuple 传入,VM 在阅读页
-    /// 页内表单(ChapterReadingInputForm)收集后传入。
-    ///
     /// - Parameters:
     ///   - response:排盘响应(D4 B1 起只取 contentHash——命盘由后端从存档出生
     ///     信息重算,客户端不再读 response 字段组装 chart JSON)
     ///   - module:v1 module 名(m0_structure ~ m7_manual)
     ///   - parentFingerprint:M0 输出的 structure_fingerprint;M1-M7 必填,M0 传 nil
-    ///   - m4Input:M4 健康模块用户输入(age + concern);仅 m4_health 传非 nil
-    ///   - m5Input:M5 财富模块用户输入(assets + preference);仅 m5_wealth 传非 nil
     ///   - chainFields 已删(D4 B1):链式字段由后端从自己的缓存行取,客户端只回传
     ///     parentFingerprint 作链选择提示;VM 的 v1ChainFields 仍用于上游守卫与
     ///     翻译链的 parentFingerprint(译后 M0 指纹),不再进请求体。
@@ -211,17 +206,13 @@ final class DeepAnalysisOrchestrator {
         response: BaziResponse,
         module: String,
         parentFingerprint: String? = nil,
-        m4Input: (age: Int, concern: String)? = nil,
-        m5Input: (assets: String, preference: String)? = nil,
         quotaExempt: Bool = false
     ) async throws -> InterpretResponse {
         // P1 #3 修复:入参契约前置校验(对齐 backend Pydantic model_validator)。
         // 客户端层先拦,给清晰错误而非依赖网络 422 往返(对齐 CLAUDE.md 错误显式传播)。
         try Self.validateV1ModuleInputs(
             module: module,
-            parentFingerprint: parentFingerprint,
-            m4Input: m4Input,
-            m5Input: m5Input
+            parentFingerprint: parentFingerprint
         )
 
         AppLogger.app.info("deep.runV1Module.start contentHash=\(response.contentHash, privacy: .public) module=\(module, privacy: .public) hasParent=\(parentFingerprint != nil, privacy: .public)")
@@ -241,9 +232,7 @@ final class DeepAnalysisOrchestrator {
             let req = try buildV1Request(
                 response: response,
                 module: module,
-                parentFingerprint: parentFingerprint,
-                m4Input: m4Input,
-                m5Input: m5Input
+                parentFingerprint: parentFingerprint
             )
 
             let resp = try await AppLogger.measure(
@@ -325,24 +314,18 @@ final class DeepAnalysisOrchestrator {
         response: BaziResponse,
         module: String,
         parentFingerprint: String? = nil,
-        m4Input: (age: Int, concern: String)? = nil,
-        m5Input: (assets: String, preference: String)? = nil,
         sourceLanguage: String,
         sourcePromptVersion: Int,
         sourceInterpretation: String
     ) async throws -> InterpretResponse {
         try Self.validateV1ModuleInputs(
             module: module,
-            parentFingerprint: parentFingerprint,
-            m4Input: m4Input,
-            m5Input: m5Input
+            parentFingerprint: parentFingerprint
         )
         let req = try buildV1Request(
             response: response,
             module: module,
-            parentFingerprint: parentFingerprint,
-            m4Input: m4Input,
-            m5Input: m5Input
+            parentFingerprint: parentFingerprint
         )
         let translateReq = TranslateRequest(
             base: req,
@@ -403,9 +386,7 @@ final class DeepAnalysisOrchestrator {
     private func buildV1Request(
         response: BaziResponse,
         module: String,
-        parentFingerprint: String?,
-        m4Input: (age: Int, concern: String)?,
-        m5Input: (assets: String, preference: String)?
+        parentFingerprint: String?
     ) throws -> InterpretRequest {
         guard let birth = try chartStore.birthRequest(contentHash: response.contentHash) else {
             throw ChartSnapshotStore.BirthRequestError.unavailable(
@@ -418,11 +399,7 @@ final class DeepAnalysisOrchestrator {
             targetDate: nil,
             question: nil,
             userLocalId: UserIdentity.userLocalId,
-            parentFingerprint: parentFingerprint,
-            m4Age: m4Input?.age,
-            m4CurrentConcern: m4Input?.concern,
-            m5AssetsSummary: m5Input?.assets,
-            m5Preference: m5Input?.preference
+            parentFingerprint: parentFingerprint
         )
     }
 
@@ -431,13 +408,9 @@ final class DeepAnalysisOrchestrator {
     ///
     /// 校验规则(对齐 backend app/models/interpret.py):
     /// - M0(m0_structure)不需要 parent_fingerprint;M1-M7 必填
-    /// - M4(m4_health)必填 m4Input(age + concern);其他 module 必须为 nil
-    /// - M5(m5_wealth)必填 m5Input(assets + preference);其他 module 必须为 nil
     private static func validateV1ModuleInputs(
         module: String,
-        parentFingerprint: String?,
-        m4Input: (age: Int, concern: String)?,
-        m5Input: (assets: String, preference: String)?
+        parentFingerprint: String?
     ) throws {
         // parent_fingerprint 契约:M0 不需要,M1-M7 必填
         let isM0 = (module == "m0_structure")
@@ -448,32 +421,6 @@ final class DeepAnalysisOrchestrator {
         }
 
         // 链式字段不再由客户端发送(D4 B1):后端从自己的缓存行取,此处无可校验。
-
-        // M4 入参契约:必须传 m4Input,其他 module 不应传
-        let isM4 = (module == "m4_health")
-        if isM4 && m4Input == nil {
-            throw DeepAnalysisError.invalidV1ModuleInput(
-                "module=m4_health 必须传 m4Input(age + concern)"
-            )
-        }
-        if !isM4 && m4Input != nil {
-            throw DeepAnalysisError.invalidV1ModuleInput(
-                "module=\(module) 不应传 m4Input(仅 m4_health 使用)"
-            )
-        }
-
-        // M5 入参契约:必须传 m5Input,其他 module 不应传
-        let isM5 = (module == "m5_wealth")
-        if isM5 && m5Input == nil {
-            throw DeepAnalysisError.invalidV1ModuleInput(
-                "module=m5_wealth 必须传 m5Input(assets + preference)"
-            )
-        }
-        if !isM5 && m5Input != nil {
-            throw DeepAnalysisError.invalidV1ModuleInput(
-                "module=\(module) 不应传 m5Input(仅 m5_wealth 使用)"
-            )
-        }
     }
 
     /// 剩余次数(全局池,VM 用于 UI 展示)。

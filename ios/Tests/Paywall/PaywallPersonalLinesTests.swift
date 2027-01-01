@@ -178,10 +178,9 @@ final class PaywallPersonalLinesTests: XCTestCase {
         XCTAssertNil(basis[4])
     }
 
-    func test_neitherM0NorM1LeavesOnlyTheTwoStaticQuestions() {
+    func test_neitherM0NorM1ShowsNoBasis() {
         let lines = deep(m0: nil, m1: nil)
-        XCTAssertEqual(lines.chapters.map(\.basis), [nil, nil, L10n.PaywallPersonal.basisAskHealth,
-                                                   L10n.PaywallPersonal.basisAskWealth, nil, nil])
+        XCTAssertEqual(lines.chapters.map(\.basis), [nil, nil, nil, nil, nil, nil])
         // 交付行不依赖 M0 / M1:壹 / 肆 的新句照常,其余沿用静态预告
         XCTAssertEqual(lines.chapters.map(\.delivery), [
             L10n.PaywallPersonal.deliveryHighLow,
@@ -269,7 +268,6 @@ final class PaywallPersonalLinesTests: XCTestCase {
             "paywall.personal.bridge.headline", "paywall.personal.bridge.note",
             "paywall.personal.bridge.facts", "paywall.personal.bridge.facts.twoParts",
             "paywall.personal.basis.talentDefense", "paywall.personal.basis.dominant",
-            "paywall.personal.basis.askHealth", "paywall.personal.basis.askWealth",
             "paywall.personal.basis.coreLoop", "paywall.personal.delivery.highLow",
             "paywall.personal.delivery.wealth", "paywall.personal.compat.basis.fiveElements",
             "paywall.personal.compat.basis.relation", "paywall.personal.compat.basis.years",
@@ -459,7 +457,6 @@ final class PaywallPersonalLinesTests: XCTestCase {
             "paywall.personal.bridge.headline", "paywall.personal.bridge.note",
             "paywall.personal.bridge.facts", "paywall.personal.bridge.facts.twoParts",
             "paywall.personal.basis.talentDefense", "paywall.personal.basis.dominant",
-            "paywall.personal.basis.askHealth", "paywall.personal.basis.askWealth",
             "paywall.personal.basis.coreLoop", "paywall.personal.delivery.highLow",
             "paywall.personal.delivery.wealth", "paywall.personal.compat.basis.fiveElements",
             "paywall.personal.compat.basis.relation", "paywall.personal.compat.basis.years",

@@ -93,11 +93,6 @@ final class ChartReplacementTests: XCTestCase {
         CompatibilityRosterPersistence.saveV2(
             personAHash: old, context: "general",
             roster: .init(entries: [.archived(snapshotHash: old)], selectedEntryID: nil))
-        let m4 = DeepUserInputPersistence.M4Payload(age: 30, concern: "事业方向")
-        let m5 = DeepUserInputPersistence.M5Payload(assets: "存款", preference: "稳妥")
-        DeepUserInputPersistence.saveM4(m4, contentHash: old)
-        DeepUserInputPersistence.saveM5(m5, contentHash: old)
-        defer { DeepUserInputPersistence.clearAll() }
 
         let outcome = try service.replaceLocally(oldHash: old, newHash: newer, alias: "我自己")
 
@@ -108,10 +103,6 @@ final class ChartReplacementTests: XCTestCase {
         // 2. 名单 remap:A 盘与存档条目都指向新盘
         XCTAssertEqual(CompatibilityRosterPersistence.loadPersonAHash(), newer)
         XCTAssertEqual(CompatibilityRosterPersistence.loadV2()?.entries, [.archived(snapshotHash: newer)])
-        //    M4 / M5 输入迁到新盘(老键保留,可回溯)
-        XCTAssertEqual(DeepUserInputPersistence.loadM4(contentHash: newer), m4)
-        XCTAssertEqual(DeepUserInputPersistence.loadM5(contentHash: newer), m5)
-        XCTAssertEqual(DeepUserInputPersistence.loadM4(contentHash: old), m4)
         // 3. 旧盘的三类解读全删;新盘的不动
         let none = try readingCounts(old)
         XCTAssertEqual([none.interp, none.daily, none.compat], [0, 0, 0])

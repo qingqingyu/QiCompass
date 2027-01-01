@@ -204,11 +204,11 @@ final class DeepAnalysisViewModel {
 
     /// 状态是否「可跑未完成」(十七轮 #1 抽出,resume 守卫与达限断链两处
     /// 共用,防两份 switch 漂移):nil/.pending/.failed 且已解锁可跑;
-    /// .ok/.locked/.needsInput/.fetching/.birthInfoUnavailable/.rejected/.dailyLimitReached
+    /// .ok/.locked/.fetching/.birthInfoUnavailable/.rejected/.dailyLimitReached
     /// 均不可跑(出生信息缺料走「重新排盘」,请求被拒为终态,服务端达限走 UTC 零点重置)。
     private static func isRunnableState(_ state: ModuleState?, entitled: Bool) -> Bool {
         switch state {
-        case .ok, .locked, .needsInput, .fetching,
+        case .ok, .locked, .fetching,
              .birthInfoUnavailable, .rejected, .dailyLimitReached:
             return false
         case nil, .pending, .failed:
@@ -218,7 +218,7 @@ final class DeepAnalysisViewModel {
 
     /// 本地池耗尽时链是否仍有**真实进展**(十八轮外评 #3):按 runV1Chain
     /// 的串行语义走一遍 m0→m7。链只会对「第一个未被跳过的章」发请求:
-    /// .locked/.needsInput/.缺链字段/.缺用户输入的章链内 no-op 跳过;
+    /// .locked/.缺链字段的章链内 no-op 跳过;
     /// .dailyLimitReached/.birthInfoUnavailable 直接断链;M0 在飞重试整链
     /// 让位;扣次章在空池下 attempt 必本地抛达限(DeepAnalysisError 落
     /// .failed,无网络成本)——M0 失败断整链,非 M0 按链内 quotaFreeAhead
@@ -231,8 +231,8 @@ final class DeepAnalysisViewModel {
     ) -> Bool {
         for module in ModuleID.allCases {
             switch moduleStates[module] {
-            case .ok, .locked, .needsInput:
-                continue  // 链内跳过(ok 直接过 / 后两者 no-op 重置同态)
+            case .ok, .locked:
+                continue  // 链内跳过(ok 直接过 / locked no-op 重置同态)
             case .fetching:
                 // M0 重试在飞 → 链让位(deferring),此刻无新进展;
                 // M1-M7 在飞 → 链跳过,由该重试自担成败
@@ -257,9 +257,6 @@ final class DeepAnalysisViewModel {
             case nil, .pending, .failed:
                 // 付费未解锁 → 链内标 .locked 跳过(不发请求)
                 if !entitled(module) { continue }
-                // M4/M5 缺用户输入 → 链内标 .needsInput 跳过
-                if module == .m4, m4UserInput == nil { continue }
-                if module == .m5, m5UserInput == nil { continue }
                 // 缺链字段/上游指纹 → 链内标 .pending 跳过(不发请求)
                 if module.requiresParentFingerprint {
                     let missing = (v1ChainFields["structure_fingerprint"] == nil
@@ -285,16 +282,6 @@ final class DeepAnalysisViewModel {
         }
         return false
     }
-
-    /// M4 用户输入(Stage 8;盘面小景 S3 起由阅读页页内表单 ChapterReadingInputForm 填写)。
-    /// nil = 用户尚未填 → M4 模块标 .needsInput,等用户填。
-    /// 非 nil = 用户填过 → runSingleV1Module(.m4) 用此值调 orchestrator。
-    /// 外部只读(submitM4Input 写入),避免绕过 submit 路径(不会触发 retry)。
-    private(set) var m4UserInput: (age: Int, concern: String)?
-    /// M5 用户输入(Stage 8;盘面小景 S3 起由阅读页页内表单填写)。
-    /// nil = 用户尚未填 → M5 模块标 .needsInput,等用户填。
-    /// 外部只读(submitM5Input 写入),避免绕过 submit 路径(不会触发 retry)。
-    private(set) var m5UserInput: (assets: String, preference: String)?
 
     /// v1 链式调用 Task(用户重新触发或 reset 时取消)。
     private var v1ChainTask: Task<Void, Never>?
@@ -952,20 +939,6 @@ final class DeepAnalysisViewModel {
             translationChainTask?.cancel()
             isTranslatingChain = false
             autoTranslationState = nil
-            // #7(2026-10-02):M4/M5 用户输入也属旧盘——残留会让新盘沿用旧盘
-            // 输入生成(user_input_hash 错位 → 缓存 miss 扣次数,内容还是别人
-            // 的年龄/关注点)。清空后下方 hydrate 起手按新 hash 读回该盘自己
-            // 的已存输入(补时辰 remap 已迁移则无缝衔接)。
-            // R4 修订(2026-10-06 review 核实):拔掉「三柱一致 + 时柱从无到有
-            // 即判同人」的兜底 remap——同一天出生的两个人(双胞胎/亲友)同样
-            // 命中该判据,会把 A 的年龄/健康关注等隐私输入串进 B 的盘并持久化
-            // (loadArchivedChart 是通用换盘入口,无法确认「新盘由补时辰而来」,
-            // sheet dismiss 含取消/静默完成等非重算形态)。同人补时辰的输入沿用
-            // 只走 AddHourViewModel.submit 的显式 remap——按 sheet 打开时的老盘
-            // hash 精确迁移,同人不靠猜;此处恒清内存,由 hydrate 按新 hash
-            // 读回各盘自己的持久化输入。
-            m4UserInput = nil
-            m5UserInput = nil
             AppLogger.app.info(
                 "deepVM.loadArchivedChart chart_changed oldHash=\(old.contentHash, privacy: .public) newHash=\(response.contentHash, privacy: .public) — v1 链状态已清洗"
             )
@@ -990,7 +963,7 @@ final class DeepAnalysisViewModel {
     /// 触发点:calculate 成功 / loadArchivedChart(冷启动、补时辰刷新)。
     /// 回填范围:moduleStates 为 nil(重启后未恢复)或 .failed(上次链被掐,
     /// 但该章可能已完成并落本地缓存)的章;**不覆盖** ok/fetching/pending/
-    /// locked/needsInput(保住既有语义态,同 hash 重入不清状态)。
+    /// locked(保住既有语义态,同 hash 重入不清状态)。
     /// 回填失败(identity 解析失败 / SwiftData 读失败)→ 记日志跳过自动续跑,
     /// 不打断 UI(错误显式传播到日志层;目录呈未读,用户点开卷可手动重试)。
     ///
@@ -1022,19 +995,6 @@ final class DeepAnalysisViewModel {
         // 出生信息缺料态不自动降级(无自动恢复路径:原料缺失只能重新排盘)——
         // 保持失效态等用户重排,不白发注定 422 的请求、不抹掉「重新排盘」指引;
         // 用户重新排盘会换一个 VM 实例 / 走 loadArchivedChart 换盘路径,届时清态。
-        // L2/F4 起手读回持久化的 M4/M5 输入(重启后 m4UserInput/m5UserInput 为
-        // nil——翻译链缺输入会把已生成章标 .needsInput,原文从屏幕消失)。
-        // 内存已有值不覆盖(同会话重入 hydrate 不吞掉刚提交的新输入)。
-        if m4UserInput == nil,
-           let saved = DeepUserInputPersistence.loadM4(contentHash: response.contentHash) {
-            m4UserInput = (saved.age, saved.concern)
-            AppLogger.app.info("deepVM.hydrateAndResume.m4_input_restored hash=\(response.contentHash, privacy: .public)")
-        }
-        if m5UserInput == nil,
-           let saved = DeepUserInputPersistence.loadM5(contentHash: response.contentHash) {
-            m5UserInput = (saved.assets, saved.preference)
-            AppLogger.app.info("deepVM.hydrateAndResume.m5_input_restored hash=\(response.contentHash, privacy: .public)")
-        }
         let outcome = await performRestore(response: response)
         // 世代失配 = await 期间已换盘:isHydrating 由新盘 hydrate 持有,此处
         // 不得复位(提前解除会放行第三次重入);收尾(autoTranslate/resume)
@@ -1127,13 +1087,13 @@ final class DeepAnalysisViewModel {
     }
 
     /// 回填状态谓词(单一事实源):仅 nil(重启未恢复)/ .failed(上次链被掐,
-    /// 但可能已落本地缓存)的章可回填;ok/fetching/pending/locked/needsInput
+    /// 但可能已落本地缓存)的章可回填;ok/fetching/pending/locked
     /// 是既有语义态,不覆盖。查询清单(await 前)与写回重检(await 后)共用,
     /// 防两处口径漂移。
     private static func isRestorableModuleState(_ state: ModuleState?) -> Bool {
         switch state {
         case nil, .failed: return true
-        case .ok, .fetching, .pending, .locked, .needsInput, .birthInfoUnavailable, .rejected,
+        case .ok, .fetching, .pending, .locked, .birthInfoUnavailable, .rejected,
              .dailyLimitReached:
             return false
         }
@@ -1276,7 +1236,7 @@ final class DeepAnalysisViewModel {
     /// 守卫链:非 ready 不跑;日柱歧义不跑(S07 纵深防御);链在跑不重复起
     /// (含后台被掐后 Task 挂起场景,回前台自然恢复);hydrate 在飞不抢跑
     /// (由 hydrate 收尾统一触发);无可跑未完成章不空转(.ok 已完成 / .locked
-    /// 等购买 / .needsInput 等用户填表 / .fetching 有单章重试在飞均排除);
+    /// 等购买 / .fetching 有单章重试在飞均排除);
     /// 每日次数耗尽不跑(CTA limit ghost 已有人话,自动跑只会满屏 failed);
     /// 翻译提议挂着不跑(D10.5:原文缺失的模块应由译后 M0 的目标语言链字段
     /// 驱动生成,自动跑会用原文 fingerprint 造成缓存键错位——翻译收尾再续跑)。
@@ -1332,47 +1292,6 @@ final class DeepAnalysisViewModel {
     // 单文本老路径)随 DeepAnalysisResultView 删除一并移除:新 UI(主页目录 +
     // ChapterReadingView)只消费 moduleStates 的 v1 模块化路径。InterpretState
     // 枚举保留(state 机 .ready 关联值依赖)。老缓存数据不清库,只是不再展示。
-
-    // MARK: - v1 prompt 系统用户输入提交(Stage 8)
-
-    /// M4 用户输入提交(ChapterReadingView 页内表单的 onSubmit 回调)。
-    /// 写入 m4UserInput + 持久化(L2/F4:切语言必重启,重启后翻译链/续跑
-    /// 需要 user_input_hash 对齐,输入丢失会把已生成章翻成「待填写」)+ 若
-    /// M4 当前是 .needsInput 则触发自动重试。
-    /// 注:上游依赖(M0)是否 ok 由 runSingleV1Module 内部守卫处理(缺失时标 .pending)。
-    func submitM4Input(age: Int, concern: String) {
-        m4UserInput = (age, concern)
-        DeepUserInputPersistence.saveM4(
-            .init(age: age, concern: concern), contentHash: currentContentHashForPersistence
-        )
-        // age 非敏感(concern 含健康信息 → privacy)
-        AppLogger.app.info("deepVM.submitM4Input age=\(age) concern=\(concern, privacy: .private)")
-        if moduleStates[.m4] == .needsInput {
-            retryV1Module(.m4)
-        }
-    }
-
-    /// M5 用户输入提交(ChapterReadingView 页内表单的 onSubmit 回调)。
-    /// 写入 m5UserInput + 持久化(L2/F4 同上)+ 若 M5 当前是 .needsInput
-    /// 则触发自动重试。
-    /// 注:上游依赖(M0+M1+M3)是否 ok 由 runSingleV1Module 内部守卫处理。
-    func submitM5Input(assets: String, preference: String) {
-        m5UserInput = (assets, preference)
-        DeepUserInputPersistence.saveM5(
-            .init(assets: assets, preference: preference), contentHash: currentContentHashForPersistence
-        )
-        // assets 含财务信息 → privacy;preference 三选一非敏感但跟随 private 保持一致
-        AppLogger.app.info("deepVM.submitM5Input assets=\(assets, privacy: .private) preference=\(preference, privacy: .private)")
-        if moduleStates[.m5] == .needsInput {
-            retryV1Module(.m5)
-        }
-    }
-
-    /// 当前盘的 contentHash(持久化键用);.ready 外(表单态)为 nil → 不落盘。
-    private var currentContentHashForPersistence: String? {
-        if case .ready(let response, _) = state { return response.contentHash }
-        return nil
-    }
 
     // MARK: - v1 prompt 系统链式调用(Stage 7c)
 
@@ -1539,7 +1458,7 @@ final class DeepAnalysisViewModel {
     /// 购买成功后重跑全部 `.locked` 模块(PaywallView onPurchaseSuccess 调,v1 模式)。
     ///
     /// runSingleV1Module 顶部的付费守卫会重新求值(entitlement 已写入)→ 放行正常跑。
-    /// 已 ok 的模块不动(不重刷),failed/pending/needsInput 维持原状。
+    /// 已 ok 的模块不动(不重刷),failed/pending 维持原状。
     /// 2026-08-23 断链修复:M2-M7 此前从不置 .locked、购买成功回调走老路径,
     /// v1 链付费模块对用户不可达;本方法 + 守卫补全闭环。
     func retryLockedV1Modules() {
@@ -1693,9 +1612,6 @@ final class DeepAnalysisViewModel {
     /// 跑单个 v1 module。从 moduleStates 取依赖状态,从 v1ChainFields 取链式字段。
     /// 成功后解析 JSON 提取链式字段(structure_fingerprint 等)写入 v1ChainFields。
     ///
-    /// Stage 8 改造:M4/M5 用户输入从 VM 状态字段(m4UserInput / m5UserInput)取,
-    /// 替代 Stage 7c 的硬编码占位值。若 M4/M5 用户输入为 nil → 标 .needsInput,
-    /// 不调 orchestrator(等用户填 sheet 提交后再重试)。
     @MainActor
     private func runSingleV1Module(
         _ module: ModuleID, response: BaziResponse, quotaExempt: Bool = false,
@@ -1703,7 +1619,7 @@ final class DeepAnalysisViewModel {
     ) async {
         // 同盘守卫(双 review P1 修复):retryV1Module / retryLockedV1Modules 的
         // 任务 fire-and-forget 不被持有,loadArchivedChart 换盘清洗只 cancel
-        // v1ChainTask——旧盘在飞任务若不清拦,会把旧盘的 locked/needsInput/
+        // v1ChainTask——旧盘在飞任务若不清拦,会把旧盘的 locked/
         // fetching/ok/failed 写进新盘 moduleStates(跨盘污染:新盘目录显示旧盘
         // 「已读」、阅读页展示旧盘正文)。入口 + await 返回后双检,覆盖全部写点。
         // chainGeneration(2026-10-07 review 修复 A):翻译链降级路径传入链世代
@@ -1728,7 +1644,6 @@ final class DeepAnalysisViewModel {
         // 不发注定 403 的请求、不消耗每日配额;onUnlock(已装配 PaywallView sheet)
         // 引导购买,购买成功后 retryLockedV1Modules 重跑(此处守卫重查放行)。
         // 守卫覆盖链式启动 / 单模块重试 / 购买后重跑三条路径(单点强制)。
-        // locked 优先于 M4/M5 needsInput:未付费先引导解锁,再收用户输入。
         // module 用基础名 "bazi_deep" 查(单 SKU 解锁全部深度付费内容,
         // 与后端 entitlement_base_module 映射、redeem 写入形态三方对齐)。
         if module.isPaid, !hasDeepEntitlement(contentHash: response.contentHash) {
@@ -1737,24 +1652,10 @@ final class DeepAnalysisViewModel {
             return
         }
 
-        // M4 缺用户输入 → 标 .needsInput,不调 orchestrator
-        if module == .m4 && m4UserInput == nil {
-            moduleStates[module] = .needsInput
-            AppLogger.app.info("deepVM.runSingleV1Module.m4_needs_input contentHash=\(response.contentHash, privacy: .public)")
-            return
-        }
-        // M5 缺用户输入 → 标 .needsInput
-        if module == .m5 && m5UserInput == nil {
-            moduleStates[module] = .needsInput
-            AppLogger.app.info("deepVM.runSingleV1Module.m5_needs_input contentHash=\(response.contentHash, privacy: .public)")
-            return
-        }
-
         // 上游依赖守卫:M1-M7 需要 structure_fingerprint + 本模块必带链式字段
         // (requiredChainFields,来自上游模块输出);v1ChainFields 缺任一,
         // 不发注定 422 的请求,标 .pending 等用户先重试上游模块。
-        // 场景:用户在 M4 needsInput 时填了输入 → submitM4Input 自动调 retryV1Module(.m4),
-        // 但 M0 可能已失败(网络断 / 日限) → 此处拦回 .pending,不浪费次数。
+        // 场景:用户单章重试,但 M0 可能已失败(网络断 / 日限)→ 此处拦回 .pending,不浪费次数。
         // 2026-09-25 扩展:原来只查 structure_fingerprint,漏查 main_axis 等
         // 链式字段 → m1 真机每次必 422"prompt 渲染缺字段:['main_axis'，'core_loop']"。
         if module.requiresParentFingerprint {
@@ -1781,12 +1682,6 @@ final class DeepAnalysisViewModel {
                 response: response,
                 module: module.rawValue,
                 parentFingerprint: parentFingerprint,
-                // 输入按模块过滤(镜像翻译链 1684-1685 的口径):orchestrator 校验
-                // 「非 m4 带 m4Input / 非 m5 带 m5Input 即 invalidV1ModuleInput」,
-                // 无条件直传会把持久化的两份输入灌给所有模块——用户先填 M4 再填
-                // M5 后,M5 及一切单章重试/断点续跑全部被拒(2026-10-08 走查实锤)。
-                m4Input: module == .m4 ? m4UserInput : nil,
-                m5Input: module == .m5 ? m5UserInput : nil,
                 // 版本迁移豁免(第十六轮外评 #1):集合内章的重算由服务端
                 // prompt bump 强制,非用户过错,与翻译 STALE 降级同款豁免;
                 // 章成功后出集(下方 .ok 落态处),一次性。付费章豁免
@@ -1883,14 +1778,9 @@ final class DeepAnalysisViewModel {
                 return
             }
             if APIError.isRequestRejected(error) {
-                // 422:同一请求重试必再失败。M4 / M5 的 422 来自用户输入(如字素簇与码点
-                // 不等导致超长)→ 回到输入表单让用户改了重交;其余章落终态,章节页只给
-                // 说明、不渲染「重试本章」(链遇终态章跳过不断链,后续章照常)
-                if module.needsUserInput {
-                    moduleStates[module] = .needsInput
-                } else {
-                    moduleStates[module] = .rejected
-                }
+                // 422:同一请求重试必再失败 → 落终态,章节页只给说明、不渲染「重试本章」
+                // (链遇终态章跳过不断链,后续章照常)
+                moduleStates[module] = .rejected
                 return
             }
             // D4b:服务端找不到本链的上游缓存行(409 STALE_SOURCE——服务端清库 /
@@ -1970,11 +1860,9 @@ final class DeepAnalysisViewModel {
         let isOwned = hasDeepEntitlement(contentHash: response.contentHash)
         guard Self.shouldNotifyBookComplete(
             moduleStates: moduleStates,
-            hasEntitlement: isOwned,
-            hasM4Input: m4UserInput != nil,
-            hasM5Input: m5UserInput != nil
+            hasEntitlement: isOwned
         ) else { return }
-        // 去重登记(2026-10-11 三查):跨语言重生成/补 M4/M5 输入会对同一本
+        // 去重登记(2026-10-11 三查):跨语言重生成会对同一本
         // 已成的书再次走到 remaining==0——同一轮成书只发一条(见字段注释)
         let notifiedKey = "\(response.contentHash)|\(isOwned)"
         guard !bookCompletionNotified.contains(notifiedKey) else {
@@ -1992,19 +1880,15 @@ final class DeepAnalysisViewModel {
     }
 
     /// 完成判定(纯函数,测试直接断言):复用 `ChainProgress` 的「可跑」口径
-    /// ——付费未解锁与 M4/M5 未填输入不计入分母,remaining == 0 即齐。
+    /// ——付费未解锁不计入分母,remaining == 0 即齐。
     /// 未购用户 total=2(M0/M1),免费两章齐即「免费章节已成」。
     static func shouldNotifyBookComplete(
         moduleStates: [ModuleID: ModuleState],
-        hasEntitlement: Bool,
-        hasM4Input: Bool,
-        hasM5Input: Bool
+        hasEntitlement: Bool
     ) -> Bool {
         let progress = ChainProgress.resolve(
             moduleStates: moduleStates,
-            hasEntitlement: hasEntitlement,
-            hasM4Input: hasM4Input,
-            hasM5Input: hasM5Input
+            hasEntitlement: hasEntitlement
         )
         return progress.total > 0 && progress.remaining == 0
     }
@@ -2166,18 +2050,8 @@ final class DeepAnalysisViewModel {
             if staleM0Downgraded {
                 // M0 已按目标语言重生成:本章节原文基于旧 M0,翻译只会混叙事,
                 // 改走正常生成(exempt 豁免;链字段来自重生成后的新 M0,键对齐)。
-                // 付费无 entitlement / M4/M5 缺输入:镜像下方翻译路径口径处理。
+                // 付费无 entitlement:镜像下方翻译路径口径处理。
                 if module.isPaid, !hasDeepEntitlement(contentHash: response.contentHash) {
-                    crossLanguageRows[module] = nil
-                    continue
-                }
-                if module == .m4 && m4UserInput == nil {
-                    moduleStates[module] = .needsInput
-                    crossLanguageRows[module] = nil
-                    continue
-                }
-                if module == .m5 && m5UserInput == nil {
-                    moduleStates[module] = .needsInput
                     crossLanguageRows[module] = nil
                     continue
                 }
@@ -2215,20 +2089,6 @@ final class DeepAnalysisViewModel {
                 // translation_pending 守卫解除),否则提议的 modules 集合与剩余
                 // 待译章漂移(重试会按陈旧集合再处理已清行)
                 syncTranslationOfferWithRows()
-                continue
-            }
-            // M4/M5 缺用户输入:翻译请求需要 user_input 维度(键对齐);
-            // 改标 .needsInput,用户重填后走正常生成(目标语言,叙事一致)
-            if module == .m4 && m4UserInput == nil {
-                moduleStates[module] = .needsInput
-                crossLanguageRows[module] = nil
-                syncTranslationOfferWithRows()  // B5:同上,清行后收口提议
-                continue
-            }
-            if module == .m5 && m5UserInput == nil {
-                moduleStates[module] = .needsInput
-                crossLanguageRows[module] = nil
-                syncTranslationOfferWithRows()  // B5:同上,清行后收口提议
                 continue
             }
             // 下游链字段守卫(镜像 runSingleV1Module:译后 M0 字段缺 = 提取失败)
@@ -2278,8 +2138,6 @@ final class DeepAnalysisViewModel {
                     response: response,
                     module: module.rawValue,
                     parentFingerprint: parentFingerprint,
-                    m4Input: module == .m4 ? m4UserInput : nil,
-                    m5Input: module == .m5 ? m5UserInput : nil,
                     sourceLanguage: sourceLanguage,
                     sourcePromptVersion: source.promptVersion,
                     sourceInterpretation: source.interpretation
@@ -2544,10 +2402,6 @@ final class DeepAnalysisViewModel {
         // 整链完成通知登记一并清(2026-10-11 三查):reset = 重开卷,重排同盘
         // 重新等一整条链,成书时仍应通知(登记只拦「同一轮成书」的重复)。
         bookCompletionNotified.removeAll()
-        // Stage 8 修复:清 M4/M5 用户输入,避免跨命盘污染
-        // (排盘 A 填的 concern 不能给排盘 B 用,违反「八字计算必须确定性」语义)
-        m4UserInput = nil
-        m5UserInput = nil
         // 翻译侧状态一并复位(2026-10-02 bug 分支三查):reset → 表单 → 新盘走
         // calculate(),不经 loadArchivedChart 的换盘守卫(state 已 .empty,守卫
         // 不触发)——残留会让新盘健康章挂陈旧「翻译失败 · 重试」小注;offer/rows
@@ -2597,139 +2451,33 @@ final class DeepAnalysisViewModel {
     }
 }
 
-// MARK: - M4/M5 用户输入持久化(L2/F4,2026-10-01 语言切换走查)
+// MARK: - 旧版第伍、陆章答案清理(2026-12-30)
 
-/// 按 contentHash 持久化 M4/M5 用户输入(UserDefaults,JSON 编码)。
-///
-/// 为什么不用 SwiftData:数据小(两个短字段 × 每盘一行)、无查询需求、
-/// 新 @Model = pbxproj 4 处登记 + 迁移风险,UserDefaults 足够。
-/// 生命周期:写入 = submitM4/5Input;读回 = hydrateAndResume 起手(内存
-/// 缺值时);清扫 = ProfileView.resetAllData(前缀全清)。**link 删除不清**
-/// ——与 UserSnapshotLinkStore.replaceLink 的「ChartSnapshot 不动,历史缓存可
-/// 回溯」语义对齐(盘还在,输入就该在)。
-/// 隐私:仅本机,与命盘数据同等级;「重置命盘」随全量数据一并清除。
-enum DeepUserInputPersistence {
+/// 2026-12-30 前第伍、陆章会问年龄 / 身体状况 / 资产 / 风险偏好,答案按盘存在 UserDefaults。
+/// 现在不再收集,App 启动时把旧版留下的清掉(没有就什么都不做)。
+enum LegacyDeepUserInput {
+    static let keyPrefixes = ["deep.m4Input.", "deep.m5Input."]
 
-    static let m4KeyPrefix = "deep.m4Input."
-    static let m5KeyPrefix = "deep.m5Input."
-
-    struct M4Payload: Codable, Equatable {
-        let age: Int
-        let concern: String
-    }
-
-    struct M5Payload: Codable, Equatable {
-        let assets: String
-        let preference: String
-    }
-
-    static func saveM4(_ payload: M4Payload, contentHash: String?) {
-        guard let contentHash else {
-            // submit 只在 .ready 态可发起(阅读页表单);nil = 状态机错乱,显式留痕不落盘
-            AppLogger.persistence.warning("op=deepUserInput.saveM4.skip reason=no_content_hash")
-            return
-        }
-        guard let data = encode(payload) else { return }  // 失败跳过写入(不落空 Data 掩盖)
-        UserDefaults.standard.set(data, forKey: m4KeyPrefix + contentHash)
-    }
-
-    static func saveM5(_ payload: M5Payload, contentHash: String?) {
-        guard let contentHash else {
-            AppLogger.persistence.warning("op=deepUserInput.saveM5.skip reason=no_content_hash")
-            return
-        }
-        guard let data = encode(payload) else { return }  // 同上
-        UserDefaults.standard.set(data, forKey: m5KeyPrefix + contentHash)
-    }
-
-    /// 读回;解码失败显式日志 + 返回 nil(不静默吞——按无输入走 .needsInput,
-    /// 用户重填,不拿坏数据冒充)。
-    static func loadM4(contentHash: String) -> M4Payload? {
-        decode(M4Payload.self, forKey: m4KeyPrefix + contentHash)
-    }
-
-    static func loadM5(contentHash: String) -> M5Payload? {
-        decode(M5Payload.self, forKey: m5KeyPrefix + contentHash)
-    }
-
-    /// 前缀全清(resetAllData「清除全部数据」)。
-    static func clearAll() {
-        let defaults = UserDefaults.standard
-        let removed = defaults.dictionaryRepresentation().keys
-            .filter { $0.hasPrefix(m4KeyPrefix) || $0.hasPrefix(m5KeyPrefix) }
-        removed.forEach { defaults.removeObject(forKey: $0) }
-        if !removed.isEmpty {
-            AppLogger.persistence.info("op=deepUserInput.clearAll removed=\(removed.count, privacy: .public)")
-        }
-    }
-
-    /// S10 补时辰换新 hash:把老 hash 下的 M4/M5 输入迁移到新 hash
-    /// (#7,2026-10-02)。不迁移的话补时辰后输入不落新键——内存值清空后
-    /// (换盘清洗)重启即丢,L2(ff26a00)要保的「重启后输入还在」在补时辰
-    /// 场景失效。新 hash 已有输入则**不覆盖**(用户可能在补时辰重算后改过);
-    /// 老 key 保留,与 link/ChartSnapshot 的「可回溯」语义一致。
-    static func remapHash(from oldHash: String, to newHash: String) {
-        guard oldHash != newHash else { return }
-        var migrated: [String] = []
-        if let m4 = loadM4(contentHash: oldHash),
-           loadM4(contentHash: newHash) == nil {
-            saveM4(m4, contentHash: newHash)
-            migrated.append("m4")
-        }
-        if let m5 = loadM5(contentHash: oldHash),
-           loadM5(contentHash: newHash) == nil {
-            saveM5(m5, contentHash: newHash)
-            migrated.append("m5")
-        }
-        if !migrated.isEmpty {
-            AppLogger.persistence.info(
-                "op=deepUserInput.remap_hash old=\(oldHash, privacy: .public) new=\(newHash, privacy: .public) migrated=\(migrated.joined(separator: ","), privacy: .public)"
-            )
-        }
-    }
-
-    // MARK: - Private
-
-    /// 编码失败 → nil 且**不写入**(2026-10-02 review:此前返回空 Data 被照常
-    /// set 进 UserDefaults,用默认值掩盖失败——坏数据潜伏到下次读取才以
-    /// decode_failed 二次报错。调用方 nil 即跳过写入,错误当场留痕)。
-    /// Codable 合成编码两字段 struct 实际不可能失败,此处为防御位。
-    private static func encode<T: Encodable>(_ value: T) -> Data? {
-        do {
-            return try JSONEncoder().encode(value)
-        } catch {
-            AppLogger.persistence.error(
-                "op=deepUserInput.encode_failed type=\(String(describing: T.self), privacy: .public) error=\(String(describing: error), privacy: .public) — 跳过写入"
-            )
-            return nil
-        }
-    }
-
-    private static func decode<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-        do {
-            return try JSONDecoder().decode(T.self, from: data)
-        } catch {
-            AppLogger.persistence.error(
-                "op=deepUserInput.decode_failed key=\(key, privacy: .public) error=\(String(describing: error), privacy: .public) — 按无输入处理"
-            )
-            return nil
-        }
+    static func clearAll(defaults: UserDefaults = .standard) {
+        let stale = defaults.dictionaryRepresentation().keys
+            .filter { key in keyPrefixes.contains { key.hasPrefix($0) } }
+        guard !stale.isEmpty else { return }
+        stale.forEach { defaults.removeObject(forKey: $0) }
+        AppLogger.persistence.info("op=legacyDeepUserInput.clearAll removed=\(stale.count, privacy: .public)")
     }
 }
 
 // MARK: - F5 降级标记持久化(2026-10-06 review 核实;2026-10-07 去内存镜像)
 
 /// M0 STALE 降级标记的单一事实源(UserDefaults,JSON 编码 Set<String>),
-/// 照 DeepUserInputPersistence 模式。
+/// 按盘隔离。
 ///
 /// 为什么持久化(修复前仅 VM 内存):M0 STALE 降级重生成成功后、下游重生成
 /// 完成前杀 App,重启 hydrate 会重建跨语言提议并自动续跑——内存标记丢失让
 /// 下游走「翻译」而非「重生成」:新 M0 指纹 × 旧 M0 叙事原文混拼,写进正常
 /// 生成的目标语言缓存键(后端按 content_hash 全局共享,毒化波及同盘所有
 /// 用户)。生命周期:提议收空 / 兜底弃行 / 全部译完时按键清除;换盘与 reset
-/// 都不清(键按盘隔离,见 VM 属性注释);清扫 = ProfileView.resetAllData
-/// (与 M4/M5 输入同批)。
+/// 都不清(键按盘隔离,见 VM 属性注释);清扫 = ProfileView.resetAllData。
 ///
 /// 为什么不留 VM 内存镜像(2026-10-07 review 修复):镜像 + 写穿的模式下,
 /// resetAllData 只清了磁盘,活着的 VM 实例下次写穿会把内存快照**整份写回**

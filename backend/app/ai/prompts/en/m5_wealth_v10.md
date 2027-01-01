@@ -30,8 +30,6 @@ Summary: {structure_fingerprint}
 Talents: {innate}
 Life structure: {ideal_life_structure}
 
-What the reader filled in: assets and income are roughly {assets_summary}; the preference is {preference}
-
 This chapter is about how the reader earns money and keeps it. The reader sees four questions. Put your answers under each:
 1. "Which kind of money should I live on, and which hurts me?" → income_forms. Rank all six from 1 to 6: salary, projects, consulting, investing, equity, content
   - fit: one or two sentences, what about the way this money comes in suits the reader's temperament. Talk about the person, not the chart

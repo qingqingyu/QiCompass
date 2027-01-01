@@ -59,8 +59,7 @@ final class ChainCompletionNotifierTests: XCTestCase {
             states[module] = Self.okState()
         }
         XCTAssertTrue(DeepAnalysisViewModel.shouldNotifyBookComplete(
-            moduleStates: states, hasEntitlement: true,
-            hasM4Input: true, hasM5Input: true
+            moduleStates: states, hasEntitlement: true
         ))
     }
 
@@ -71,8 +70,7 @@ final class ChainCompletionNotifierTests: XCTestCase {
         }
         states[.m7] = .pending
         XCTAssertFalse(DeepAnalysisViewModel.shouldNotifyBookComplete(
-            moduleStates: states, hasEntitlement: true,
-            hasM4Input: true, hasM5Input: true
+            moduleStates: states, hasEntitlement: true
         ))
     }
 
@@ -84,30 +82,14 @@ final class ChainCompletionNotifierTests: XCTestCase {
             .m5: .locked, .m6: .locked, .m7: .locked,
         ]
         XCTAssertTrue(DeepAnalysisViewModel.shouldNotifyBookComplete(
-            moduleStates: states, hasEntitlement: false,
-            hasM4Input: false, hasM5Input: false
-        ))
-    }
-
-    func test_shouldNotify_needsInputExcludedFromDenominator() {
-        // M4/M5 未填输入不计分母(等用户动作 ≠ 未完成):其余章 ok → 完成
-        var states: [ModuleID: ModuleState] = [:]
-        for module in ModuleID.allCases {
-            states[module] = Self.okState()
-        }
-        states[.m4] = .needsInput
-        states[.m5] = .needsInput
-        XCTAssertTrue(DeepAnalysisViewModel.shouldNotifyBookComplete(
-            moduleStates: states, hasEntitlement: true,
-            hasM4Input: false, hasM5Input: false
+            moduleStates: states, hasEntitlement: false
         ))
     }
 
     func test_shouldNotify_emptyStates_isFalse() {
         // total=0 不得当「完成」(空集的 remaining 恒 0,须显式拦)
         XCTAssertFalse(DeepAnalysisViewModel.shouldNotifyBookComplete(
-            moduleStates: [:], hasEntitlement: true,
-            hasM4Input: true, hasM5Input: true
+            moduleStates: [:], hasEntitlement: true
         ))
     }
 

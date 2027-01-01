@@ -10,7 +10,6 @@ import Foundation
 /// - 每个 module 独立状态机,失败可单独重试(不影响其他模块)
 /// - M0 失败 → 整条链中断(后续 M1-M7 缺 parent_fingerprint 无法跑)
 /// - 付费模块未解锁显示 `.locked`,购买成功后自动转 `.pending`(由 VM 触发)
-/// - M4/M5 需用户输入时显 `.needsInput`,Stage 8 输入 sheet 提交后转 `.pending`
 enum ModuleState: Equatable {
     /// 未请求(初始态 / 上游依赖未完成 / 用户未点击)
     case pending
@@ -22,8 +21,6 @@ enum ModuleState: Equatable {
     case failed(message: String)
     /// 付费模块未解锁(显示锁标 + 解锁 CTA,触发 PaywallView)
     case locked
-    /// M4/M5 需要用户输入(显示"提供输入"CTA,Stage 8 弹 sheet)
-    case needsInput
     /// 出生信息缺料(D4 B1):存档快照重建不出出生信息(早于 3695b6a 的老
     /// 快照),请求必被拒,重试无意义——章节页渲染「重新排盘」出口而非「重试
     /// 本章」(落态入口:DeepAnalysisViewModel 通用 catch 的
@@ -45,7 +42,7 @@ enum ModuleState: Equatable {
     var isTerminal: Bool {
         switch self {
         case .pending, .fetching: return false
-        case .ok, .failed, .locked, .needsInput, .birthInfoUnavailable, .rejected,
+        case .ok, .failed, .locked, .birthInfoUnavailable, .rejected,
              .dailyLimitReached:
             return true
         }

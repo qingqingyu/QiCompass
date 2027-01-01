@@ -326,7 +326,7 @@ struct NumeralBadge: View {
 
 // MARK: 流式换行布局
 
-/// 流式换行布局(chip 按内容宽逐个排,放不下换行;水墨两问输入的 chip 组用)。
+/// 流式换行布局(chip 按内容宽逐个排,放不下换行;chip 组用)。
 ///
 /// SwiftUI 原生 `Layout` 协议(iOS 16+),零依赖。参考屏
 /// deep-p4-input.html `.chips` 的 flex-wrap 行为:行内/行间同一 spacing,

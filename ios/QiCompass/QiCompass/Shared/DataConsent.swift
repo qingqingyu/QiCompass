@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Apple 审核指南 5.1.2(i)(2025-11 更新):把个人数据交给第三方 AI 前
 /// 「clearly disclose + explicit permission」。落盘两键:
-/// - `aiDataConsentVersion`:已同意的口径版本(当前 1;文案实质变化时 +1,
+/// - `aiDataConsentVersion`:已同意的口径版本(文案实质变化时 +1,
 ///   老用户重新弹补授权 sheet)
 /// - `aiDataConsentAt`:ISO 8601 同意时刻(审计用)
 ///
@@ -14,7 +14,10 @@ import Foundation
 enum DataConsent {
     /// 当前授权口径版本。bump 时机:授权文案的**实质变化**(披露范围/服务商
     /// 变更),措辞微调不 bump。
-    static let currentVersion = 1
+    /// - 1(2026-11-23):首版
+    /// - 2(2026-12-28):授权句由「命盘数据」改为「命盘数据和我填写的内容」
+    ///   (指合盘称呼与问事问题)
+    static let currentVersion = 2
 
     static let versionKey = "aiDataConsentVersion"
     static let atKey = "aiDataConsentAt"

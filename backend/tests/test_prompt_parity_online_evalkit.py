@@ -55,10 +55,6 @@ FIXTURE_OUTPUTS: dict[str, dict] = {
 }
 CHAIN_PRODUCERS = ("m0_structure", "m1_talent", "m2_high_low", "m3_system", "m6_dynamics")
 
-# 评测机对 M4 / M5 注入的固定用户输入(evalkit/runner.py::_M4_USER_INPUT / _M5_USER_INPUT)
-M4_INPUTS = {"age": 32, "current_concern": "长期加班,睡眠质量差"}
-M5_INPUTS = {"assets_summary": "中等收入,有些积蓄,无房产", "preference": "平衡(中等风险)"}
-
 
 def _evalkit_chain_ctx(result: dict) -> dict:
     """按评测机的写回顺序从固定输出构造 chain_ctx(chart + canonical 链字段)。"""
@@ -103,7 +99,7 @@ def test_m0_prompt_online_equals_evalkit(birth, label):
 
 
 def test_chain_prompt_online_equals_evalkit_for_downstream_modules():
-    """给定同一组 M0–M6 固定输出:M1–M7 的 prompt 线上 == 评测机(含 M4 / M5 的固定输入)。"""
+    """给定同一组 M0–M6 固定输出:M1–M7 的 prompt 线上 == 评测机。"""
     from app.context_assembler import compute_chart
     from app.models.bazi import BaziCalculateRequest
 
@@ -113,16 +109,10 @@ def test_chain_prompt_online_equals_evalkit_for_downstream_modules():
         hour_known=True))
     chain_ctx = _evalkit_chain_ctx(result)
 
-    for module in ("m1_talent", "m2_high_low", "m3_system", "m6_dynamics", "m7_manual"):
+    for module in ("m1_talent", "m2_high_low", "m3_system", "m4_health", "m5_wealth",
+                   "m6_dynamics", "m7_manual"):
         online = _online_prompt(module, chain_ctx)
         evalkit = render_prompt(module, dict(chain_ctx))
-        assert online == evalkit, module
-
-    for module, inputs in (("m4_health", M4_INPUTS), ("m5_wealth", M5_INPUTS)):
-        context = dict(chain_ctx)
-        context.update(inputs)
-        online = _online_prompt(module, context)
-        evalkit = render_prompt(module, dict(context))
         assert online == evalkit, module
 
 

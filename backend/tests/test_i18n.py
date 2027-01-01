@@ -936,12 +936,9 @@ class TestDeepEnTranslation:
 
     def test_chain_and_user_fields_untouched(self):
         ctx = {"chart": self._chart_json(),
-               "structure_fingerprint": "以正财为轴的结构",
-               "age": 30, "current_concern": "睡眠"}
+               "structure_fingerprint": "以正财为轴的结构"}
         out = translate_context(ctx, "en", "m4_health")
         assert out["structure_fingerprint"] == "以正财为轴的结构"  # LLM 产出不动
-        assert out["age"] == 30
-        assert out["current_concern"] == "睡眠"  # 用户输入不动
 
     def test_render_m0_en_full_chain(self):
         """en M0 全链路:translate_context → render,不再 FileNotFoundError。"""

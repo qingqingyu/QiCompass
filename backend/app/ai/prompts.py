@@ -52,8 +52,8 @@ PROMPT_VERSIONS: dict[str, int] = {
     "m1_talent": 10,            # 免费:天赋能力(innate/trained/defensive + one_leverage)
     "m2_high_low": 11,          # 付费:高配/低配 + 阈值(环境/信念/觉察)
     "m3_system": 10,            # 付费:人生系统模式(运行模式/失效环境/理想结构)
-    "m4_health": 10,            # 付费:健康续航(需 age + current_concern)
-    "m5_wealth": 9,             # 付费:财富结构(需 assets_summary + preference)
+    "m4_health": 11,            # 付费:健康续航;v11 起只看盘,不再收年龄与身体状况
+    "m5_wealth": 10,            # 付费:财富结构;v10 起只看盘,不再收资产与风险偏好
     "m6_dynamics": 9,           # 付费:结构动力学高阶(能量路径/杠杆/易损点/升级路径)
     "m7_manual": 9,             # 付费:落地手册(true_leverage + 90 天行动)
     "translate": 4,             # 翻译端点专用:不进 REQUIRED_FIELDS,渲染走 translate 端点自建函数
@@ -165,11 +165,9 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
                      "innate", "defensive"],
     "m3_system": ["chart", "structure_fingerprint", "main_axis",
                    "core_loop", "innate", "threshold"],
-    "m4_health": ["chart", "structure_fingerprint", "innate",
-                   "age", "current_concern"],
+    "m4_health": ["chart", "structure_fingerprint", "innate"],
     "m5_wealth": [
         "chart", "structure_fingerprint", "innate", "ideal_life_structure",
-        "assets_summary", "preference",
     ],
     "m6_dynamics": [
         "chart", "structure_fingerprint", "core_loop",
@@ -301,7 +299,7 @@ class _StrictFormatDict(dict):
 
 
 # context 字段长度上限。context 的盘面部分自 D4 B1 起由服务端组装,但链字段(LLM 输出
-# 缓存行)、M4/M5 用户输入、合盘称呼仍是外部文本进 prompt——无上限 = 10KB 注入文本
+# 缓存行)、合盘称呼仍是外部文本进 prompt——无上限 = 10KB 注入文本
 # 照单全收(客户端组装时代 PoC 实证)+ prompt 膨胀 DoS 面,上限表照旧把关。
 # 分档:默认 4096;结构化大字段单独放宽(合法值量级 + 余量)。
 _FIELD_CHAR_LIMITS: dict[str, int] = {

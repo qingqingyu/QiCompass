@@ -29,8 +29,8 @@
     M1 (needs M0) → [innate, trained, defensive, one_leverage]
     M2 (needs M0 + M1.innate + M1.defensive) → [threshold, switch_actions]
     M3 (needs M0) → [ideal_life_structure, environment_checklist]
-    M4 (needs M0 + age + current_concern) → [health outputs]
-    M5 (needs M0 + M1.innate + M3.ideal_life_structure + assets + preference) → [wealth outputs]
+    M4 (needs M0) → [health outputs]
+    M5 (needs M0 + M1.innate + M3.ideal_life_structure) → [wealth outputs]
     M6 (needs M0 + M1.innate + M1.defensive + M2.threshold + M0.core_loop) → [leverage]
     M7 (needs M1.one_leverage + M2.switch_actions + M3.environment_checklist + M6.leverage) → [manual outputs]
 """
@@ -68,19 +68,6 @@ from app.engine.chart_builder import build_v1_chart
 from .fixtures import SPIKE_CASES, parse_birth
 
 logger = logging.getLogger("spike.v1_chain")
-
-
-# ---------- M4/M5 用户输入(Stage 6 spike 固定值,生产由 iOS Stage 8 收集) ----------
-
-_M4_USER_INPUT: dict[str, Any] = {
-    "age": 32,
-    "current_concern": "睡眠质量差,工作日长期疲劳",
-}
-
-_M5_USER_INPUT: dict[str, Any] = {
-    "assets_summary": "中等收入,有些积蓄,无房产",
-    "preference": "平衡(中等风险)",
-}
 
 
 # dry-run 链式字段 placeholder(模拟 LLM 上游模块输出,让 M1-M7 prompt 能渲染)
@@ -294,26 +281,20 @@ async def run_chain_for_case(
             ensure_ascii=False,
         )
 
-    # M4(needs M0 + 用户输入)
-    m4_context = dict(chain_ctx)
-    m4_context["age"] = _M4_USER_INPUT["age"]
-    m4_context["current_concern"] = _M4_USER_INPUT["current_concern"]
+    # M4(needs M0)
     m4_status = await _run_one_module(
         module="m4_health",
-        context=m4_context,
+        context=dict(chain_ctx),
         case_dir=case_dir,
         ai_client=ai_client,
         dry_run=dry_run,
     )
     module_statuses["m4_health"] = m4_status
 
-    # M5(needs M0 + M1.innate + M3.ideal_life_structure + 用户输入)
-    m5_context = dict(chain_ctx)
-    m5_context["assets_summary"] = _M5_USER_INPUT["assets_summary"]
-    m5_context["preference"] = _M5_USER_INPUT["preference"]
+    # M5(needs M0 + M1.innate + M3.ideal_life_structure)
     m5_status = await _run_one_module(
         module="m5_wealth",
-        context=m5_context,
+        context=dict(chain_ctx),
         case_dir=case_dir,
         ai_client=ai_client,
         dry_run=dry_run,

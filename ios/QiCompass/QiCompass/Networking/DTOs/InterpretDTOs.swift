@@ -28,14 +28,6 @@ struct InterpretRequest: Codable, Sendable {
     /// M0 产出的 structure_fingerprint;M1-M7 必填(M0 自身不需要)。后端按它在自己
     /// 的缓存里挑同一条链的 M0 行(D4b:找不到 → 409 STALE_SOURCE)。
     let parentFingerprint: String?
-    /// M4 健康模块必填:年龄。仅 m4_health module 用。
-    let m4Age: Int?
-    /// M4 健康模块必填:当前困扰(睡眠/疲劳/体重/情绪)。
-    let m4CurrentConcern: String?
-    /// M5 财富模块必填:资产/收入概况(可粗略)。
-    let m5AssetsSummary: String?
-    /// M5 财富模块必填:偏好(保守/平衡/进攻)。
-    let m5Preference: String?
 
     // 合盘(compatibility_* 模块)
     /// 合盘 B 盘出生信息。
@@ -54,10 +46,6 @@ struct InterpretRequest: Codable, Sendable {
         case question
         case userLocalId = "user_local_id"
         case parentFingerprint = "parent_fingerprint"
-        case m4Age = "m4_age"
-        case m4CurrentConcern = "m4_current_concern"
-        case m5AssetsSummary = "m5_assets_summary"
-        case m5Preference = "m5_preference"
         case birthB = "birth_b"
         case compatContext = "compat_context"
         case nameA = "name_a"
@@ -73,10 +61,6 @@ struct InterpretRequest: Codable, Sendable {
         userLocalId: String? = nil,
         // v1 prompt 系统链式调用字段(默认 nil 向后兼容非 v1 模块调用)
         parentFingerprint: String? = nil,
-        m4Age: Int? = nil,
-        m4CurrentConcern: String? = nil,
-        m5AssetsSummary: String? = nil,
-        m5Preference: String? = nil,
         // 合盘专属
         birthB: BaziCalculateRequest? = nil,
         compatContext: String? = nil,
@@ -90,10 +74,6 @@ struct InterpretRequest: Codable, Sendable {
         self.question = question
         self.userLocalId = userLocalId
         self.parentFingerprint = parentFingerprint
-        self.m4Age = m4Age
-        self.m4CurrentConcern = m4CurrentConcern
-        self.m5AssetsSummary = m5AssetsSummary
-        self.m5Preference = m5Preference
         self.birthB = birthB
         self.compatContext = compatContext
         self.nameA = nameA
@@ -121,10 +101,6 @@ struct InterpretRequest: Codable, Sendable {
         userLocalId = try container.decodeIfPresent(String.self, forKey: .userLocalId)
         // 可选字段(decodeIfPresent:缺 key 返 nil)
         parentFingerprint = try container.decodeIfPresent(String.self, forKey: .parentFingerprint)
-        m4Age = try container.decodeIfPresent(Int.self, forKey: .m4Age)
-        m4CurrentConcern = try container.decodeIfPresent(String.self, forKey: .m4CurrentConcern)
-        m5AssetsSummary = try container.decodeIfPresent(String.self, forKey: .m5AssetsSummary)
-        m5Preference = try container.decodeIfPresent(String.self, forKey: .m5Preference)
         birthB = try container.decodeIfPresent(BaziCalculateRequest.self, forKey: .birthB)
         compatContext = try container.decodeIfPresent(String.self, forKey: .compatContext)
         nameA = try container.decodeIfPresent(String.self, forKey: .nameA)
@@ -145,10 +121,6 @@ struct InterpretRequest: Codable, Sendable {
         try container.encodeIfPresent(userLocalId, forKey: .userLocalId)
         // 可选字段:nil 不编码(后端 model_validator 按 None 处理,默认空校验通过)
         try container.encodeIfPresent(parentFingerprint, forKey: .parentFingerprint)
-        try container.encodeIfPresent(m4Age, forKey: .m4Age)
-        try container.encodeIfPresent(m4CurrentConcern, forKey: .m4CurrentConcern)
-        try container.encodeIfPresent(m5AssetsSummary, forKey: .m5AssetsSummary)
-        try container.encodeIfPresent(m5Preference, forKey: .m5Preference)
         try container.encodeIfPresent(birthB, forKey: .birthB)
         try container.encodeIfPresent(compatContext, forKey: .compatContext)
         try container.encodeIfPresent(nameA, forKey: .nameA)

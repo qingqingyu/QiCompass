@@ -6,7 +6,7 @@ import SwiftUI
 /// 自定义顶 bar(‹ + 目录)+ 页内章首(第 N 章 · 共八章 / 大字章名 / 右侧淡墨
 /// 大写章号 / 朱红短线)+ 正文 + 文末「下一章」行(Tab 栏在阅读页隐藏)+ 全屏
 /// 右滑回目录手势(2026-10-13)。章名滚出视口后才出现在顶 bar 中央,同一屏不
-/// 重复;没有页内章首的态(布算中 / 失败 / 表单…)顶 bar 一直显示章名。
+/// 重复;没有页内章首的态(布算中 / 失败…)顶 bar 一直显示章名。
 ///
 /// 正文排版见 ChapterContentView(字阶单源 `ChapterType`);章末 closing hairline
 /// (「批」印 2026-12-19 退役,见 chapterClosing)。
@@ -15,7 +15,6 @@ import SwiftUI
 /// - .ok:正文 + 章末收笔线(JSON 形态但解析失败 → 显式异常态 + 重生成 CTA,不裸奔)
 /// - .fetching / .pending:三墨点 breathe + 竖排「布算中」+ 小注(reduce-motion 静态)
 /// - .failed:人话错误 + 原地重试 CTA + 「重试不消耗今日次数」
-/// - .needsInput:M4/M5 页内两问表单(ChapterReadingInputForm,原地作答)
 /// - .locked:防御态(目录不推锁章,但购买回退/状态错乱时诚实呈现解锁 CTA)
 struct ChapterReadingView: View {
     @Bindable var vm: DeepAnalysisViewModel
@@ -86,9 +85,7 @@ struct ChapterReadingView: View {
         // 右滑补同等出口,动作与「‹ / 目录」一致(dismiss())。挂
         // simultaneousGesture 不截获正文纵向滚动;起手 25pt 后才开始跟踪,
         // 收手时横向位移 >60pt 且水平主导(|dx|>|dy|)才触发——斜向/纵向
-        // 滚动不误触。全页各态(ok/布算中/失败/表单)统一生效;离开丢的是
-        // M4/M5 表单**未提交**的在填值(本地 @State,与点「目录」按钮同口径,
-        // 已提交值才存 VM);「目录」按钮保留,无障碍路径不受影响。
+        // 滚动不误触。全页各态(ok/布算中/失败)统一生效;「目录」按钮保留,无障碍路径不受影响。
         .simultaneousGesture(
             DragGesture(minimumDistance: 25)
                 .onEnded { value in
@@ -197,8 +194,6 @@ struct ChapterReadingView: View {
                     dailyLimitReachedBody(nextReset: nextReset)
                 case .locked:
                     lockedBody
-                case .needsInput:
-                    needsInputBody
                 }
                 // 文末下一章(2026-11-28,取代底部固定翻章条):各态都在内容末尾
                 // 给出口,失败/布算中态也能直接翻章(与旧翻章条同语义)。
@@ -524,9 +519,7 @@ struct ChapterReadingView: View {
     private var chainProgress: (done: Int, total: Int, remaining: Int, estimatedMinutes: Int) {
         ChainProgress.resolve(
             moduleStates: vm.moduleStates,
-            hasEntitlement: hasEntitlementForPaid,
-            hasM4Input: vm.m4UserInput != nil,
-            hasM5Input: vm.m5UserInput != nil
+            hasEntitlement: hasEntitlementForPaid
         )
     }
 
@@ -684,41 +677,6 @@ struct ChapterReadingView: View {
                 isLoading: false,
                 action: onShowPaywall
             )
-            Spacer()
-        }
-        .padding(.horizontal, 28)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: - M4/M5 needsInput(页内两问表单,定稿 ⑧)
-
-    /// 章题 + 副题 + 亮纸框两问表单:原地作答,提交走 VM.submitM4/M5Input
-    /// (内部自动重试,状态流翻到 fetching→ok,不离开阅读页)。
-    @ViewBuilder
-    private var needsInputBody: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // 章名在顶 bar(2026-11-28),此处不再重复 30pt 章题
-            Color.clear.frame(height: 28)
-            Text(module.subtitle)
-                .font(BaziFont.caption(size: 13))
-                .tracking(ChapterType.tracking(1))
-                .foregroundStyle(BaziTheme.inkMutedSecondary)
-            if module.needsUserInput {
-                ChapterReadingInputForm(
-                    module: module,
-                    initialM4: vm.m4UserInput,
-                    initialM5: vm.m5UserInput,
-                    onSubmitM4: { age, concern in
-                        vm.submitM4Input(age: age, concern: concern)
-                    },
-                    onSubmitM5: { assets, preference in
-                        vm.submitM5Input(assets: assets, preference: preference)
-                    }
-                )
-            } else {
-                // 目录/CTA 不推 needsInput 态的章;到这说明状态机错乱,显式记录
-                let _ = AppLogger.app.error("chapterReading.needsInputBody unexpected module=\(module.rawValue, privacy: .public)")
-            }
             Spacer()
         }
         .padding(.horizontal, 28)
