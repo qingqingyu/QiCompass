@@ -1058,6 +1058,17 @@ enum L10n {
         /// zh: "填错了，更正";en: "Fix a mistake"
         static let editBirthHint = String(localized: "profile.editBirth.hint")
 
+        /// 「看别人的盘」入口行(有自己的盘时显示;TASK-49.3)。
+        /// zh: "看别人的盘";en: "View someone else's chart"
+        static let viewOtherEntry = String(localized: "profile.viewOther.entry")
+
+        /// 同一行,正在看别人时的标题。
+        /// zh: "再换一个人看";en: "View another person's chart"
+        static let viewOtherAgain = String(localized: "profile.viewOther.again")
+
+        /// 入口行右侧小字。zh: "命书留在你这里";en: "Your reading stays with you"
+        static let viewOtherHint = String(localized: "profile.viewOther.hint")
+
         // -- 重置命盘确认弹窗(D2,2026-11-06 从裸中文迁入)--
 
         /// 重置确认弹窗标题。
@@ -2316,6 +2327,31 @@ enum L10n {
 
         /// 关闭按钮。zh: "关闭";zh-Hant: "關閉";en: "Close"
         static let close = String(localized: "chartBasis.close")
+    }
+
+    // MARK: - 看别人的盘:弹层(TASK-49.3)
+
+    enum ViewOther {
+        /// 弹层标题。zh: "看别人的盘";en: "View someone else's chart"
+        static let title = String(localized: "viewother.sheet.title")
+
+        /// 说明。zh: "只换现在看的盘。买过的命书留在你自己的盘上，随时能换回来。"
+        static let subtitle = String(localized: "viewother.sheet.subtitle")
+
+        /// 第一项标签。zh: "怎么称呼";en: "What do you call them?"
+        static let nameLabel = String(localized: "viewother.name.label")
+
+        /// 提示字。zh: "妈妈 / 爸爸 / 朋友";en: "Mom / Dad / Friend"
+        static let namePlaceholder = String(localized: "viewother.name.placeholder")
+
+        /// 小胶囊。zh: "妈妈";en: "Mom"
+        static let nameMom = String(localized: "viewother.name.mom")
+
+        /// 小胶囊。zh: "爸爸";en: "Dad"
+        static let nameDad = String(localized: "viewother.name.dad")
+
+        /// 称呼空着时的错。zh: "写一个称呼，换过去后好认是谁的盘"
+        static let nameEmpty = String(localized: "viewother.name.empty")
     }
 
     // MARK: - 看别人的盘:顶上一行与换回提示(TASK-49.2)

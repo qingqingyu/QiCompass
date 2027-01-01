@@ -98,6 +98,8 @@ struct ProfileView: View {
     /// 看别人时的改名 sheet(TASK-49.2):别人的盘没有 link,不塞进 `linkToEdit`;
     /// 保存走 `ViewedChartPersistence.rename`,不 push 云端。
     @State private var showViewedAliasEdit = false
+    /// 「看别人的盘」sheet VM(TASK-49.3;nil = 未打开)。
+    @State private var viewOtherVM: ViewOtherChartViewModel?
 
     // MARK: 看别人的盘(TASK-49.2)
 
@@ -150,6 +152,8 @@ struct ProfileView: View {
                                 )
                             }
                             editBirthRow(primary)
+                            // 看别人的盘(TASK-49.3):有自己的盘才出现——本块只在有命主信息时渲染
+                            viewOtherRow(primary)
                         }
                         // S2(2026-09-30 BP 评审 R4/R5):账号信息在命盘之后——
                         // 信息优先级 = 我的命盘 → 账号。F3(2026-10-01):
@@ -225,6 +229,10 @@ struct ProfileView: View {
                 AliasEditView(initialAlias: link.alias) { newAlias in
                     saveAlias(linkId: link.id, newAlias: newAlias)
                 }
+            }
+            // TASK-49.3:看别人的盘(排盘 → 只换正在看的盘;不建 link、命书不动)
+            .sheet(item: $viewOtherVM) { vm in
+                ViewOtherChartSheet(vm: vm, onCancel: { viewOtherVM = nil })
             }
             // TASK-49.2:看别人时改名——改的是本机记录里的称呼,不动 link、不上云
             .sheet(isPresented: $showViewedAliasEdit) {
@@ -602,6 +610,39 @@ struct ProfileView: View {
         ) {
             openEditBirthSheet()
         }
+    }
+
+    /// 「看别人的盘」入口行(TASK-49.3):正在看别人时写「再换一个人看」;右侧小字两态相同。
+    /// 实线细圈(不是临时态)。
+    private func viewOtherRow(_ primary: PrimaryProfileInfo) -> some View {
+        entryRow(
+            title: primary.isOther ? L10n.Profile.viewOtherAgain : L10n.Profile.viewOtherEntry,
+            subtitle: nil,
+            hint: L10n.Profile.viewOtherHint,
+            dashed: false
+        ) {
+            openViewOtherSheet()
+        }
+    }
+
+    /// 打开「看别人的盘」。`prefillFrom`:从另一份表单把出生信息带过去、称呼留空
+    /// (TASK-49.4「不是填错,我想看别人的盘」)。成功 → 关弹层、跳深度页(那里的
+    /// `viewedChartChanged` 会把新盘取出来)。
+    private func openViewOtherSheet(prefillFrom: DeepAnalysisViewModel? = nil) {
+        let form = DeepAnalysisViewModel(
+            orchestrator: env.deepAnalysisOrchestrator, entitlementStore: env.entitlementStore)
+        if let prefillFrom {
+            ViewOtherChartViewModel.prefill(from: prefillFrom, into: form)
+        }
+        let vm = ViewOtherChartViewModel(
+            form: form, orchestrator: env.deepAnalysisOrchestrator, linkStore: env.userSnapshotLinkStore)
+        vm.onSwitched = {
+            viewOtherVM = nil
+            NotificationCenter.default.post(
+                name: .switchTab, object: nil,
+                userInfo: ["tab": RootTabView.Tab.deepAnalysis.switchKey])
+        }
+        viewOtherVM = vm
     }
 
     // MARK: - 入口行骨架(TASK-49.2,任务书 1.1)

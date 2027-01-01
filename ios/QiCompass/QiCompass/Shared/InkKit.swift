@@ -604,6 +604,40 @@ struct InkOptionChip: View {
     }
 }
 
+/// 称呼快捷小胶囊(TASK-49.3「看别人的盘」):与 `InkOptionChip` 小号同一套视觉
+/// (未选 hairline 描边空底、选中浓墨实底 + 纸色字),差异只有两点——**按内容宽,不撑满
+/// 整行**,高 44。它不是选项:选中态只反映输入框里的字此刻等于它,点了把字填进去。
+struct AliasQuickPickChip: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            HapticEngine.light()
+            action()
+        } label: {
+            Text(title)
+                .font(BaziFont.body(size: 15))
+                .foregroundStyle(isSelected ? BaziTheme.paper : BaziTheme.inkMuted)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(
+                    RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
+                        .fill(isSelected ? BaziTheme.ink : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: BaziTheme.Radius.sm)
+                        .stroke(BaziTheme.ink.opacity(isSelected ? 0 : 0.34), lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+}
+
 // MARK: - breathe 修饰符(常驻微呼吸,DESIGN.md §Motion 7-8s 档)
 
 /// 极缓呼吸(不透明度 1 ↔ 0.92):布算中三墨点 / 目录行生成中指示的常驻
