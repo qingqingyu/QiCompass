@@ -152,6 +152,7 @@ AI 八字命理 iOS App：深度解析 / 合盘 / 每日运势 三模块。
 - `IPHONEOS_DEPLOYMENT_TARGET = 17.2`
 - **ChartSnapshot 用 D1 设计**：`contentHash`（按出生信息算，**不含** schema_version）+ `schemaVersion` 独立字段 + `payload` JSON Data 承载易变结构（pillars/十神/纳音/神煞/喜忌/luck_pillars）
 - **不用** VersionedSchema / SchemaMigrationPlan（D1 减轻依赖，演化靠 JSON payload + lazy 重算）
+- **`UserSnapshotLink` 只代表用户自己的盘**（TASK-49，2026-12-31）；正在看的别人的盘是本机记录（`ViewedChartPersistence`，UserDefaults），取当前盘一律走 `CurrentChartResolver`——**绝不给别人的盘建 link**（合盘取最新 link 当「我」、`SyncManager.push()` 按 link 上云、`runCalculation` 会删上一条最新 link）
 
 ### AI 解读缓存（D2）
 

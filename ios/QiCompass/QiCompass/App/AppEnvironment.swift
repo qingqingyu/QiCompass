@@ -48,6 +48,11 @@ final class AppEnvironment: ObservableObject {
     // TASK-32.8:换盘时的购买改绑(「修改出生信息」/ 修改合盘对方 + 启动重放)
     let entitlementRebindService: EntitlementRebindService
 
+    /// TASK-49.1:「现在看的是哪张盘」的唯一答案(自己的盘 = 最新 link;正在看的
+    /// 别人的盘是本机 UserDefaults 记录)。深度 / 今日 / 我的三页都问它,不再各自
+    /// 取最新 link;合盘、同步、排盘仍然用 link(它们要的就是用户自己)。
+    let currentChartResolver: CurrentChartResolver
+
     init(modelContainer: ModelContainer, apiClient: APIClient, useMockClient: Bool) {
         // 规则 2:函数入口日志。AppEnvironment 装配是启动关键路径,失败会让整个 App 不可用。
         AppLogger.app.info("AppEnvironment.init 开始 useMockClient=\(useMockClient, privacy: .public)")
@@ -141,6 +146,9 @@ final class AppEnvironment: ObservableObject {
             compatibilityStore: compatibilityStore,
             modelContext: context
         )
+        // TASK-49.1 装配:当前盘判定(共享 userLinkStore / chartStore;记录走 .standard)
+        self.currentChartResolver = CurrentChartResolver(
+            linkStore: userLinkStore, chartStore: chartStore)
         accountManager.onSignedIn = { [weak syncManager, weak entitlementStore] in
             // Slice 6:登录成功后链式同步:
             // 1. pull:拉云端所有命盘到本地(SyncManager 内部触发 backfillLocalLinks 迁移老 link)

@@ -13,6 +13,8 @@ import Foundation
 /// 3. 删除旧盘的本机解读:章节解读缓存(该 hash 的全部模块)、每日运势快照、
 ///    A 盘为旧 hash 的合盘快照(连同其解读)——拍板「改绑 · 旧解读」:改绑视为
 ///    「更正出生信息」,同时堵住「买一次,先看自己的,再改成别人的」
+///    (TASK-49.1:三个删除之后,正在看的别人的盘记录与「买过命书的别人」名字表
+///    跟到新 hash——`remapRoster: false` 时只跳过合盘名单那一行)
 /// 4. 旧快照保留为未关联状态(可回溯,与补时辰相同)
 ///
 /// 上报云端(登录时先 push 再 `/api/sync/replace`)在 `SyncManager`——它持有网络与
@@ -49,9 +51,13 @@ final class ChartReplacementService {
     ///
     /// - Parameters:
     ///   - alias: 老盘的 link 别名(nil = 老盘无 link:不建新 link,其余三步照做)
+    ///   - remapRoster: false 时跳过合盘名单那一行(TASK-49.4:更正「看别人的盘」里的人
+    ///     不是更正合盘名单里那个人,名单不动);M4 / M5 输入照旧跟随
     /// - Throws: 任一步的 SwiftData 错误(显式上抛,不吞——本机替换是「旧盘解读删除」
     ///   与「关联改到新盘」的组合,半途失败必须让调用方知道)
-    func replaceLocally(oldHash: String, newHash: String, alias: String?) throws -> Outcome {
+    func replaceLocally(
+        oldHash: String, newHash: String, alias: String?, remapRoster: Bool = true
+    ) throws -> Outcome {
         guard oldHash != newHash else {
             throw ChartReplacementError.sameHash(contentHash: oldHash)
         }
@@ -70,13 +76,22 @@ final class ChartReplacementService {
         }
 
         // 2. 名单 / M4·M5 输入 remap(两个 remapHash 都不 throw:写不进去时各自记日志)
-        CompatibilityRosterPersistence.remapHash(from: oldHash, to: newHash)
+        if remapRoster {
+            CompatibilityRosterPersistence.remapHash(from: oldHash, to: newHash)
+        }
         DeepUserInputPersistence.remapHash(from: oldHash, to: newHash)
 
         // 3. 删旧盘的本机解读
         let deletedInterpretations = try interpretStore.deleteAll(contentHash: oldHash)
         let deletedDaily = try dailyStore.deleteAll(chartHash: oldHash)
         let deletedCompat = try compatibilityStore.deleteAll(personAHash: oldHash)
+
+        // 3b. TASK-49.1:正在看的别人的盘与「买过命书的别人叫什么」跟到新 hash。
+        //    放在这里(三个删除都成功之后)是为了从合盘给妈妈补时辰时,正在看的记录
+        //    也能跟到新盘——那条路只经过本例程。名字是复制不是搬:购买可能转不走,
+        //    旧盘上仍有,旧条目留着。remapHash 只在记录就是 oldHash 时才写并发通知。
+        try ViewedChartPersistence.remapHash(from: oldHash, to: newHash)
+        PurchasedChartNames.copyName(from: oldHash, to: newHash)
 
         // 4. 旧快照保留为未关联状态(不删 ChartSnapshot)
         let outcome = Outcome(

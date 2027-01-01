@@ -216,6 +216,11 @@ final class PaywallViewModel {
         hourUnknownGate != .hourKnown
     }
 
+    /// 标题下面的一行小字(TASK-49.5):看别人时打开付费墙写「这是妈妈的命书,和你自己那份
+    /// 分开购买」;看自己时 nil、不显示。只加在标题区——底部购买区的高度有 `PaywallLayoutTests`
+    /// 量着,不碰。
+    let ownerLine: String?
+
     init(
         module: PaywallModule,
         contentHash: String,
@@ -224,7 +229,8 @@ final class PaywallViewModel {
         hourUnknownSilenced: Bool = false,
         personal: PaywallPersonalLines? = nil,
         onAddHour: (() -> Void)? = nil,
-        onPurchaseSuccess: (() -> Void)? = nil
+        onPurchaseSuccess: (() -> Void)? = nil,
+        ownerLine: String? = nil
     ) {
         self.module = module
         self.personal = personal
@@ -234,6 +240,7 @@ final class PaywallViewModel {
         self.hourUnknownSilenced = hourUnknownSilenced
         self.onAddHour = onAddHour
         self.onPurchaseSuccess = onPurchaseSuccess
+        self.ownerLine = ownerLine
     }
 
     /// 恢复购买(「恢复购买」按钮;拦截态守卫与 purchase() 同构——

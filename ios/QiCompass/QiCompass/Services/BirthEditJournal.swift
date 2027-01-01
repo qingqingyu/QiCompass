@@ -18,6 +18,10 @@ struct PendingBirthEdit: Codable, Equatable {
     /// 用户在提交请求失败后点了取消、当时又核实不了服务端写没写:下次启动预检后按取消收尾
     /// (服务端没写 → 清记录、丢新盘),只有服务端其实已经写了才补完本机。
     var userCancelled: Bool = false
+    /// 这次更正的是「正在看的别人的盘」(TASK-49.4):重放收尾按别人走——不建 link、不动合盘
+    /// 名单、不发 `primaryChartReplaced`、不上报云端。**必须是可选类型**:自动合成的解码不认
+    /// 默认值,写成 `Bool = false` 会让不带这个字段的老记录解不开。
+    var isViewedOther: Bool? = nil
 }
 
 /// 待完成记录的读写(UserDefaults;key `com.qicompass.pendingBirthEdit`)。

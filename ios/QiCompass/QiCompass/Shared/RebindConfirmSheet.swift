@@ -7,6 +7,11 @@ import SwiftUI
 /// 解读删除)。有可转的项时按钮写「确认转移」,没有时只写「确认」。
 /// 提交中不许关(避免「服务端已写、本机没落地」的半途离场——那条路由待完成记录兜底,
 /// 但能不触发就不触发)。
+///
+/// TASK-49.4(三个可选参数,默认值 = 现状,合盘修改对方不传):没有购买时不显示引导句和
+/// 清单(标题 `titleWhenEmpty`,如「确认更正」);主按钮可换成 `confirmTitle`(「是我填错了,
+/// 转移」);`onNotAMistake` 非 nil 时主按钮下面多一颗描边按钮「不是填错,我想看别人的盘」——
+/// **只在更正自己的盘时传**,主按钮按下去以后(`commitAttempted`)不再显示。
 struct RebindConfirmSheet: View {
     @Bindable var model: RebindConfirmationModel
     /// 用户确认:宿主负责「提交(如服务端还没定)+ 本机收尾 + 关闭」;本机收尾失败时
@@ -14,14 +19,25 @@ struct RebindConfirmSheet: View {
     let onConfirm: () async -> Void
     /// 用户取消:宿主负责收尾(核实 / 丢弃新盘 / 还原名单),完成后自行关闭。
     let onCancel: () async -> Void
+    /// 没有购买时的标题(nil = 恒「转移已购内容」)。
+    var titleWhenEmpty: String? = nil
+    /// 有可转的项时主按钮的文案(nil = 现状「确认转移」)。
+    var confirmTitle: String? = nil
+    /// 「不是填错,我想看别人的盘」(nil = 不显示)。
+    var onNotAMistake: (() async -> Void)? = nil
+
+    /// 没有购买:引导句与清单都不显示(此前会留一段空白和一条线)。
+    private var hasPurchases: Bool { !model.purchases.isEmpty }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BaziTheme.Spacing.lg) {
                 header
                     .riseIn(delay: 0.10)
-                purchasesSection
-                    .riseIn(delay: 0.18)
+                if hasPurchases {
+                    purchasesSection
+                        .riseIn(delay: 0.18)
+                }
                 rulesSection
                     .riseIn(delay: 0.26)
 
@@ -34,12 +50,23 @@ struct RebindConfirmSheet: View {
 
                 PrimaryCTAButton(
                     title: model.needsServer && model.committableCount > 0
-                        ? L10n.Rebind.actionConfirm : L10n.Rebind.actionConfirmNone,
+                        ? (confirmTitle ?? L10n.Rebind.actionConfirm) : L10n.Rebind.actionConfirmNone,
                     loadingTitle: L10n.Rebind.committing,
                     isLoading: model.isBusy,
                     action: { Task { @MainActor in await onConfirm() } }
                 )
                 .padding(.top, BaziTheme.Spacing.md)
+                // 描边按钮(TASK-49.4):高 52 / 1pt inkDeep / 圆角 5 / 16pt,主按钮下 10pt;
+                // 请求发出后就不再显示
+                if let onNotAMistake, !model.commitAttempted {
+                    InkOutlinedButton(
+                        title: L10n.Rebind.actionViewOther, height: 52, fontSize: 16,
+                        isEnabled: !model.isBusy
+                    ) {
+                        Task { @MainActor in await onNotAMistake() }
+                    }
+                    .padding(.top, 10)
+                }
                 Button {
                     HapticEngine.light()
                     Task { @MainActor in await onCancel() }
@@ -68,14 +95,17 @@ struct RebindConfirmSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
-            Text(L10n.Rebind.title)
+            Text(hasPurchases ? L10n.Rebind.title : (titleWhenEmpty ?? L10n.Rebind.title))
                 .font(BaziFont.display(size: 20))
                 .tracking(2)
                 .foregroundStyle(BaziTheme.ink)
-            Text(model.phase == .checking ? L10n.Rebind.checking : L10n.Rebind.intro)
-                .font(BaziFont.caption(size: 11))
-                .tracking(1)
-                .foregroundStyle(BaziTheme.inkMuted)
+            // 没有购买时没有引导句(也没有「正在核对购买…」——没有要核对的)
+            if hasPurchases {
+                Text(model.phase == .checking ? L10n.Rebind.checking : L10n.Rebind.intro)
+                    .font(BaziFont.caption(size: 11))
+                    .tracking(1)
+                    .foregroundStyle(BaziTheme.inkMuted)
+            }
         }
     }
 

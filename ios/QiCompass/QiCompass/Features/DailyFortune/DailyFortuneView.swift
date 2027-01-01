@@ -1,5 +1,4 @@
 import SwiftUI
-import SwiftData
 
 /// Tab 3:每日运势。状态机驱动 + AI 解读进入即自动生成 + 下拉刷新 + 子时换日三重触发。
 ///
@@ -21,6 +20,13 @@ struct DailyFortuneView: View {
     @State private var currentChartHash: String?
     @State private var currentZiHourRule: String = "zi_next_day"
 
+    // TASK-49.2:现在看的是哪张盘(`CurrentChartResolver`;顶上一行据此写「正在看 · 妈妈」
+    // 或「我自己的命盘」)。取盘不再各自 fetch 最新 link。
+    @State private var currentChart: CurrentChart?
+    /// 页面在不在屏幕上:收到换盘通知时,只有在屏幕上才立刻重新加载;不在就等下次
+    /// 进来的 `.task`——否则用户没点开今日页也会白扣一次当天的解读。
+    @State private var isOnScreen = false
+
     // S10 补时辰升级闭环(D7 触点 2/3):末尾静默行 + 日柱歧义整拦页 CTA 共用。
     /// 补时辰 sheet VM(nil = 未打开)。
     @State private var addHourVM: AddHourViewModel?
@@ -33,6 +39,16 @@ struct DailyFortuneView: View {
                 // 2026-11-21 今日 tab 试点暖白纸面(仅本 tab,拍板见 DESIGN.md Decisions Log)
                 BaziTheme.todayPaper.ignoresSafeArea()
                 content
+                    // TASK-49.2:顶上一行(看别人「正在看 · 妈妈的命盘 · 换回我的盘」/ 看自己
+                    // 「我自己的命盘」)。用 safeAreaInset 而非 VStack:内容从这一行下面开始,
+                    // 这一行画在内容之上,背景向上铺到状态栏;没有那一行时布局一字不变
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if let currentChart, showsStrip {
+                            ViewedChartStrip(current: currentChart, surface: BaziTheme.todayPaper) {
+                                ViewedChartPersistence.returnToOwn()
+                            }
+                        }
+                    }
             }
             // D2(2026-09-29 拍板):四 tab 统一去系统导航标题,防系统字体与水墨
             // 层打架;导航栏本身保留(合盘「编辑名单」toolbar 已随配置页退役,
@@ -73,6 +89,13 @@ struct DailyFortuneView: View {
             }
             await resolveCurrentChart()
         }
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        // TASK-49.2:换人 / 换回 / 更正后换了 hash / 只改名。顶上那行立刻更新;hash 变了
+        // 才清旧管线,页面在屏幕上才重新加载。resolver 自清时会同步再发本通知,放进 Task。
+        .onReceive(NotificationCenter.default.publisher(for: .viewedChartChanged)) { _ in
+            Task { await handleViewedChartChange() }
+        }
         .onChange(of: hasSeenOnboarding) { _, newValue in
             // 命盘存档增删的两个时刻(onboarding 提交成功 / Profile 重置)都落到这里。
             // 重解析会按 hash 是否变化决定是否强制重载(见 resolveCurrentChart)。
@@ -101,36 +124,33 @@ struct DailyFortuneView: View {
         }
     }
 
-    /// 从 UserSnapshotLink 取当前用户的命盘 hash + zi_hour_rule。
-    /// MVP 单用户 → 取最近一条 link。
+    /// 现在看的是哪张盘(TASK-49.2:经 `CurrentChartResolver`,不再各自取最新 link——
+    /// 看别人时取的是别人的盘)→ hash + zi_hour_rule → 触发链路。
     @MainActor
     private func resolveCurrentChart() async {
-        let ctx = env.modelContainer.mainContext
         do {
-            let links = try ctx.fetch(FetchDescriptor<UserSnapshotLink>(
-                sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-            ))
-            guard let link = links.first else {
+            guard let current = try env.currentChartResolver.resolve() else {
+                // 没有自己的盘(重置命盘 / 老安装):脱离旧盘的任何状态,显示空态
+                currentChart = nil
                 currentChartHash = nil
+                vm?.resetForChartChange()
                 vm?.state = .chartMissing
                 return
             }
+            currentChart = current
             // 取对应 ChartSnapshot 的 ziHourRule
-            // SwiftData #Predicate 不能捕获外部属性,先提取为局部 let
-            let snapshotHash = link.snapshotHash
-            let charts = try ctx.fetch(FetchDescriptor<ChartSnapshot>(
-                predicate: #Predicate { $0.contentHash == snapshotHash }
-            ))
-            if let chart = charts.first {
+            let snapshot = try env.chartSnapshotStore.get(contentHash: current.contentHash)
+            if let chart = snapshot {
                 currentZiHourRule = chart.ziHourRule
             }
-            // 命盘身份变化(onboarding 落地 / 重置后重排换盘)时,必须先脱离旧状态,
-            // 否则 VM.onAppear 的「已 ready 就跳过」守卫会让旧盘数据(或过期
-            // .chartMissing)一直挂在屏幕上。同盘重进则不动,避免切 Tab 闪 loading。
-            let hashChanged = snapshotHash != currentChartHash
-            currentChartHash = snapshotHash
+            // 命盘身份变化(onboarding 落地 / 重置后重排换盘 / 换人看)时,必须先脱离旧状态并
+            // 取消旧盘的在飞管线,否则 VM.onAppear 的「已 ready 就跳过」守卫会让旧盘数据
+            // (或过期 .chartMissing)一直挂在屏幕上,旧解读晚到还会写到新盘上。同盘重进则
+            // 不动,避免切 Tab 闪 loading。
+            let hashChanged = current.contentHash != currentChartHash
+            currentChartHash = current.contentHash
             if hashChanged {
-                vm?.state = .empty
+                vm?.resetForChartChange()
             }
             vm?.onAppear(
                 currentChartHash: currentChartHash,
@@ -142,6 +162,48 @@ struct DailyFortuneView: View {
             )
             // 不静默吞:把失败传给 UI(人话文案,原始 error 已记上方日志)
             vm?.state = .failed(.generic(message: String(localized: "读取命盘存档失败，请重试")))
+        }
+    }
+
+    /// 收到 `viewedChartChanged`(TASK-49.2):顶上那行立刻跟着新记录走;hash 变了才清旧
+    /// 管线(`resetForChartChange`:取消三个在飞任务,旧盘的解读不再落地、也不再扣次数),
+    /// **页面在屏幕上才重新加载**,不在就等下次进来的 `.task`。
+    @MainActor
+    private func handleViewedChartChange() async {
+        let previousHash = currentChartHash
+        do {
+            let resolved = try env.currentChartResolver.resolve()
+            currentChart = resolved
+            guard resolved?.contentHash != previousHash else { return }
+            vm?.resetForChartChange()
+            currentChartHash = nil
+            if isOnScreen {
+                await resolveCurrentChart()
+            }
+        } catch {
+            AppLogger.persistence.error(
+                "op=dailyFortune.viewedChartChanged resolve failed error=\(String(describing: error), privacy: .public)"
+            )
+            // 不知道现在看的是谁:旧管线同样作废,页面上的人由下次取盘决定
+            currentChart = nil
+            vm?.resetForChartChange()
+            currentChartHash = nil
+            if isOnScreen {
+                await resolveCurrentChart()
+            }
+        }
+    }
+
+    /// 顶上一行只在有盘可看的态显示(与深度页 .ready / .chartFailed 同口径;日柱歧义拦截页
+    /// 是深度页 dayAmbiguous 的对应态,也显示——否则看别人时在这一页没有「换回」出口)。
+    /// 排盘等待 / 空态不显示。
+    private var showsStrip: Bool {
+        guard let vm else { return false }
+        switch vm.state {
+        case .ready, .failed, .hourAmbiguousBlocked:
+            return true
+        default:
+            return false
         }
     }
 
@@ -193,10 +255,16 @@ struct DailyFortuneView: View {
                 ErrorStateView(
                     userFacingError: userError,
                     retry: {
-                        vm.onAppear(
-                            currentChartHash: currentChartHash,
-                            ziHourRule: currentZiHourRule,
-                        )
+                        // TASK-49.2:取盘本身失败(hash 还不知道)→ 重跑取盘;直接
+                        // onAppear(nil) 会显示「还没有命盘」
+                        if currentChartHash == nil {
+                            Task { await resolveCurrentChart() }
+                        } else {
+                            vm.onAppear(
+                                currentChartHash: currentChartHash,
+                                ziHourRule: currentZiHourRule,
+                            )
+                        }
                     }
                 )
             }
@@ -229,7 +297,9 @@ struct DailyFortuneView: View {
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
                 linkStore: env.userSnapshotLinkStore,
-                replacement: env.syncManager
+                replacement: env.syncManager,
+                // 正在看别人时标题写那个人的称呼(TASK-49.4;只用于显示,不建 link)
+                titleAlias: currentChart?.contentHash == hash ? currentChart?.otherAlias : nil
             )
         } catch {
             AppLogger.app.error(

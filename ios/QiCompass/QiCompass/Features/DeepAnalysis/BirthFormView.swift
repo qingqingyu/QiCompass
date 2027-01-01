@@ -38,6 +38,9 @@ struct BirthFormView: View {
     /// 就悬空了);非 nil → 时刻弹层里该模式 chip 置灰 + 下方显示这行字,时刻行右侧也不给
     /// 「不知道」。nil = 行为不变。
     var hourUnknownDisabledReason: String?
+    /// 称呼那一行的定制(TASK-49.3「看别人的盘」:标签「怎么称呼」、提示字、快捷小胶囊、
+    /// 20 字边输边截);nil = 排盘表单默认的「命主名」行,行为不变。
+    var aliasField: BirthFormAliasField?
 
     /// 键盘聚焦域(仅别名是真键盘输入框;聚焦下划线转朱红)。
     private enum Field: Hashable {
@@ -117,6 +120,16 @@ struct BirthFormView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             submitBar
         }
+        // 称呼输入限 20 字且不超后端 40 个码位(TASK-49.3,合盘对方表单同款):超出的
+        // 输入直接打不进去,用户在源头就知道;只截上限不去空格,提交时再规范化。
+        // 只在定制了称呼行的表单生效(引导流程的命主名不设上限)
+        .onChange(of: vm.alias) { _, newValue in
+            guard aliasField != nil else { return }
+            let clamped = ViewOtherChartViewModel.clampedWhileTyping(newValue)
+            if clamped != newValue {
+                vm.alias = clamped
+            }
+        }
     }
 
     /// 固定底栏:校验错误 → 主按钮 → 一行小字。错误贴着按钮显示:点下按钮时眼睛就在这里。
@@ -151,16 +164,33 @@ struct BirthFormView: View {
     // MARK: - 命盘别名
 
     private var aliasRow: some View {
-        InkFieldRow(label: L10n.BirthForm.aliasLabel, isFocused: focusedField == .alias) {
-            TextField(
-                L10n.BirthForm.aliasLabel,
-                text: $vm.alias,
-                prompt: Text(L10n.BirthForm.aliasPlaceholder)
-                    .foregroundStyle(BaziTheme.ink.opacity(0.64))
-            )
-            .inkFieldValue()
-            .focused($focusedField, equals: .alias)
-            .submitLabel(.next)
+        VStack(alignment: .leading, spacing: 0) {
+            InkFieldRow(
+                label: aliasField?.label ?? L10n.BirthForm.aliasLabel,
+                isFocused: focusedField == .alias
+            ) {
+                TextField(
+                    aliasField?.label ?? L10n.BirthForm.aliasLabel,
+                    text: $vm.alias,
+                    prompt: Text(aliasField?.placeholder ?? L10n.BirthForm.aliasPlaceholder)
+                        .foregroundStyle(BaziTheme.ink.opacity(0.64))
+                )
+                .inkFieldValue()
+                .focused($focusedField, equals: .alias)
+                .submitLabel(.next)
+            }
+            // 「妈妈」「爸爸」小胶囊(TASK-49.3):点了只是把字填进去,不是选项——
+            // 按内容宽、不撑满(`InkOptionChip` 会撑满,不能直接用)
+            if let picks = aliasField?.quickPicks, !picks.isEmpty {
+                HStack(spacing: 10) {
+                    ForEach(picks, id: \.self) { pick in
+                        AliasQuickPickChip(title: pick, isSelected: vm.alias == pick) {
+                            vm.alias = pick
+                        }
+                    }
+                }
+                .padding(.top, BaziTheme.Spacing.sm)
+            }
         }
     }
 
@@ -727,4 +757,14 @@ private struct SunArcMark: View {
         .frame(width: 46, height: 46)
         .accessibilityHidden(true)
     }
+}
+
+// MARK: - 称呼行定制(TASK-49.3)
+
+/// `BirthFormView.aliasField`:把默认的「命主名」行换成「怎么称呼」(「看别人的盘」弹层)。
+/// - `quickPicks`:输入框下面的小胶囊,点了只是把字填进去(不是选项);空 = 不显示
+struct BirthFormAliasField {
+    let label: String
+    let placeholder: String
+    var quickPicks: [String] = []
 }

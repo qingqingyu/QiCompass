@@ -1042,6 +1042,51 @@ enum L10n {
         /// zh: "修改出生信息";en: "Edit birth details"
         static let editBirthEntry = String(localized: "profile.editBirth.entry")
 
+        // -- 看别人的盘(TASK-49.2)--
+
+        /// 命主块小字:正在看别人的盘(看自己时沿用原「我的命盘 · 命主」)。
+        /// zh: "正在看 · 他人的命盘";en: "Viewing · someone else's chart"
+        static let identityOther = String(localized: "profile.identity.other")
+
+        /// 「修改出生信息」入口行:正在看别人的盘(%@ = 称呼)。
+        /// zh: "修改%@的出生信息";en: "Edit %@'s birth details"
+        static func editBirthEntryOther(_ alias: String) -> String {
+            String(format: String(localized: "profile.editBirth.entryOther"), alias)
+        }
+
+        /// 入口行右侧小字(「修改出生信息」行;「看别人的盘」行的小字另有一键)。
+        /// zh: "填错了，更正";en: "Fix a mistake"
+        static let editBirthHint = String(localized: "profile.editBirth.hint")
+
+        /// 「看别人的盘」入口行(有自己的盘时显示;TASK-49.3)。
+        /// zh: "看别人的盘";en: "View someone else's chart"
+        static let viewOtherEntry = String(localized: "profile.viewOther.entry")
+
+        /// 同一行,正在看别人时的标题。
+        /// zh: "再换一个人看";en: "View another person's chart"
+        static let viewOtherAgain = String(localized: "profile.viewOther.again")
+
+        /// 入口行右侧小字。zh: "命书留在你这里";en: "Your reading stays with you"
+        static let viewOtherHint = String(localized: "profile.viewOther.hint")
+
+        // -- 已购归属行(TASK-49.5)--
+
+        /// zh: "属于：我自己的命盘";en: "For: my own chart"
+        static let purchaseOwnerOwn = String(localized: "profile.purchase.owner.own")
+
+        /// zh: "属于：%@的命盘";en: "For: %@'s chart"
+        static func purchaseOwnerOther(_ alias: String) -> String {
+            String(format: String(localized: "profile.purchase.owner.other"), alias)
+        }
+
+        /// zh: "属于：%@ 出生的命盘";en: "For: chart born %@"
+        static func purchaseOwnerBirthDate(_ date: String) -> String {
+            String(format: String(localized: "profile.purchase.owner.birthDate"), date)
+        }
+
+        /// zh: "不在这台手机上：重新填一次出生信息就能看"
+        static let purchaseOwnerMissing = String(localized: "profile.purchase.owner.missing")
+
         // -- 重置命盘确认弹窗(D2,2026-11-06 从裸中文迁入)--
 
         /// 重置确认弹窗标题。
@@ -2302,6 +2347,56 @@ enum L10n {
         static let close = String(localized: "chartBasis.close")
     }
 
+    // MARK: - 看别人的盘:弹层(TASK-49.3)
+
+    enum ViewOther {
+        /// 弹层标题。zh: "看别人的盘";en: "View someone else's chart"
+        static let title = String(localized: "viewother.sheet.title")
+
+        /// 说明。zh: "只换现在看的盘。买过的命书留在你自己的盘上，随时能换回来。"
+        static let subtitle = String(localized: "viewother.sheet.subtitle")
+
+        /// 第一项标签。zh: "怎么称呼";en: "What do you call them?"
+        static let nameLabel = String(localized: "viewother.name.label")
+
+        /// 提示字。zh: "妈妈 / 爸爸 / 朋友";en: "Mom / Dad / Friend"
+        static let namePlaceholder = String(localized: "viewother.name.placeholder")
+
+        /// 小胶囊。zh: "妈妈";en: "Mom"
+        static let nameMom = String(localized: "viewother.name.mom")
+
+        /// 小胶囊。zh: "爸爸";en: "Dad"
+        static let nameDad = String(localized: "viewother.name.dad")
+
+        /// 称呼空着时的错。zh: "写一个称呼，换过去后好认是谁的盘"
+        static let nameEmpty = String(localized: "viewother.name.empty")
+    }
+
+    // MARK: - 看别人的盘:顶上一行与换回提示(TASK-49.2)
+
+    enum Viewing {
+        /// 顶上一行:正在看别人的盘(%@ = 称呼)。zh: "正在看 · %@的命盘";en: "Viewing · %@'s chart"
+        static func stripOther(_ alias: String) -> String {
+            String(format: String(localized: "viewing.strip.other"), alias)
+        }
+
+        /// 顶上一行:看自己。zh: "我自己的命盘";en: "My own chart"
+        static let stripOwn = String(localized: "viewing.strip.own")
+
+        /// 「换回我的盘」(顶上一行的按钮 / 深度页看出别人时的三个出口 / 「我的」页描边按钮)。
+        /// zh: "换回我的盘";en: "Back to my chart"
+        static let back = String(localized: "viewing.back")
+
+        /// 换回后底部提示。zh: "已换回你自己的盘";en: "You're back on your own chart"
+        static let toastReturned = String(localized: "viewing.toast.returned")
+
+        /// 付费墙标题下的小字(TASK-49.5;看别人时;%@ = 称呼)。
+        /// zh: "这是%@的命书，和你自己那份分开购买";en: "This is %@'s reading, bought separately from yours"
+        static func paywallOwnerOther(_ alias: String) -> String {
+            String(format: String(localized: "paywall.owner.other"), alias)
+        }
+    }
+
     // MARK: - 修改出生信息(TASK-32.8)
 
     enum EditBirth {
@@ -2310,6 +2405,9 @@ enum L10n {
 
         /// 副题(改完重排;旧解读删除;已购内容可转)。
         static let subtitle = String(localized: "editbirth.sheet.subtitle")
+
+        /// 副题,正在更正别人的盘(TASK-49.4):称呼不变。zh: "填错了在这里改。称呼不变。"
+        static let subtitleOther = String(localized: "editbirth.sheet.subtitleOther")
 
         /// 提交 CTA。zh: "保存并重排";en: "Save & recalculate"
         static let cta = String(localized: "editbirth.sheet.cta")
@@ -2337,6 +2435,14 @@ enum L10n {
 
     enum Rebind {
         static let title = String(localized: "rebind.sheet.title")
+        /// 没有购买时的标题(TASK-49.4「确认更正」;合盘修改对方不传,仍用 `title`)。
+        /// zh: "确认更正";en: "Confirm the correction"
+        static let titleNone = String(localized: "rebind.sheet.titleNone")
+        /// 有可转的项时主按钮(TASK-49.4;更正自己的盘)。zh: "是我填错了，转移";en: "My mistake — move it"
+        static let actionCorrect = String(localized: "rebind.sheet.action.correct")
+        /// 「不是填错,我想看别人的盘」描边按钮(TASK-49.4)。
+        /// zh: "不是填错，我想看别人的盘";en: "Not a mistake — I want to view someone else's chart"
+        static let actionViewOther = String(localized: "rebind.sheet.action.viewOther")
         /// 预检在飞 / 本机判定前的占位。zh: "正在核对购买…"
         static let checking = String(localized: "rebind.sheet.checking")
         static let intro = String(localized: "rebind.sheet.intro")
