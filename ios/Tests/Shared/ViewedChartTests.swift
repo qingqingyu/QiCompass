@@ -45,7 +45,7 @@ final class ViewedChartTests: XCTestCase {
         TestCharts.removeIsolatedSuites()
         service = nil
         container = nil
-        try super.tearDown()
+        super.tearDown()
     }
 
     /// tearDown 直接删 key 不走 `clear()`:那会发 viewedChartChanged,测试宿主里
@@ -82,7 +82,8 @@ final class ViewedChartTests: XCTestCase {
         return counter.count
     }
 
-    private final class NotificationCounter {
+    /// 观察者闭包是 @Sendable:计数器按 unchecked Sendable 标注(只在主线程同步回调里写)
+    private final class NotificationCounter: @unchecked Sendable {
         var count = 0
     }
 
@@ -213,7 +214,7 @@ final class ViewedChartTests: XCTestCase {
         try TestCharts.archive(own, in: chartStore)
         _ = try linkStore.upsert(userId: UserIdentity.currentUserId, snapshotHash: own, alias: "我自己")
         // 存档在,但 payload 不是 BaziResponse
-        try context.insert(ChartSnapshot(
+        context.insert(ChartSnapshot(
             contentHash: mom, birthSolarTime: .now, gender: "female", cityLongitude: 116.4,
             ziHourRule: "zi_next_day", calcRuleSnapshot: Data(), payload: Data("garbage".utf8)))
         try context.save()

@@ -246,6 +246,27 @@ final class DailyFortuneViewModel {
         load(chartHash: hash, ziHourRule: ziHourRule, forceRefresh: false)
     }
 
+    // MARK: - 换盘(TASK-49.2)
+
+    /// 换盘(换人 / 换回 / 更正后换了 hash)时脱离旧盘:推进世代号、取消三个在飞任务、
+    /// 清缓存、回 `.empty`,不发请求。三个任务都要取消——现在换盘是 `state = .empty` 后
+    /// 紧接着 `load()`,由 `load()` 取消旧任务;本任务里页面不在屏幕上时不会马上 `load()`,
+    /// 旧盘的管线会继续跑完并自动扣一次解读。只推进世代号也不够:`generateInterpretation`
+    /// 有一条「同一天迟到的成功结果照常展示」的分支,世代对不上照样写到当前盘,除非
+    /// `interpretTask` 已取消——妈妈的运势会出现在自己的页面里。
+    func resetForChartChange() {
+        pipelineGeneration &+= 1
+        determinantTask?.cancel()
+        interpretTask?.cancel()
+        silentRetryTask?.cancel()
+        cachedChartPayload = nil
+        lastInterpretHash = nil
+        silentRetryUsed = false
+        isSilentRetrying = false
+        isOffline = false
+        state = .empty
+    }
+
     // MARK: - 子时换日触发
 
     /// 系统日变更 / 回前台 / Timeline tick 都调这个。

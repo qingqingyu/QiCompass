@@ -54,9 +54,15 @@ final class DailyFortuneHourUnknownGateTests: XCTestCase {
             chartStore: chartStore,
             dailyStore: dailyStore
         )
+        // TASK-49.2:整页用例真的加载 DailyFortuneView,取盘走 UserDefaults.standard 的
+        // 「正在看的别人的盘」记录与名字表——别的用例留下的记录会让本类按别人取盘
+        UserDefaults.standard.removeObject(forKey: ViewedChartPersistence.key)
+        PurchasedChartNames.clear()
     }
 
     override func tearDownWithError() throws {
+        UserDefaults.standard.removeObject(forKey: ViewedChartPersistence.key)
+        PurchasedChartNames.clear()
         vm = nil
         counter = nil
         api = nil

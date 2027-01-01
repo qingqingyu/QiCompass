@@ -95,6 +95,16 @@ struct ProfileView: View {
 
     /// 待编辑 link(命主块「改名」触发 → 弹 AliasEditView)。
     @State private var linkToEdit: UserSnapshotLink?
+    /// 看别人时的改名 sheet(TASK-49.2):别人的盘没有 link,不塞进 `linkToEdit`;
+    /// 保存走 `ViewedChartPersistence.rename`,不 push 云端。
+    @State private var showViewedAliasEdit = false
+
+    // MARK: 看别人的盘(TASK-49.2)
+
+    /// 现在看的是哪张盘(`CurrentChartResolver`)。`@Query` 感知不到 UserDefaults,不能指望
+    /// 它自动更新:在 onAppear / `viewedChartChanged` / `primaryChartReplaced` / link 集合
+    /// 变化时自己刷新。
+    @State private var current: CurrentChart?
 
     /// onboarding flag(RootTabView 用同 key 监听 onboarding sheet 触发)。
     /// 用 @AppStorage 而非 UserDefaults.standard 让 RootTabView 立即响应(避免 1 runloop 同步延迟)。
@@ -122,14 +132,24 @@ struct ProfileView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if let primary = profile {
                             identityBlock(primary)
-                            sectionDivider
+                            if primary.isOther {
+                                // 看别人:描边「换回我的盘」放在原来那条细线的位置(TASK-49.2,
+                                // 任务书 1.1:高 48 / 1pt inkDeep / 圆角 5 / 15pt / 左右 14)
+                                InkOutlinedButton(title: L10n.Viewing.back, trailingChevron: true) {
+                                    ViewedChartPersistence.returnToOwn()
+                                }
+                                .padding(.top, 6)
+                                .padding(.bottom, 10)
+                            } else {
+                                sectionDivider
+                            }
                             if primary.needsHour {
                                 addHourRow(
                                     silenced: primary.isSilenced,
                                     hash: primary.snapshot.contentHash
                                 )
                             }
-                            editBirthRow
+                            editBirthRow(primary)
                         }
                         // S2(2026-09-30 BP 评审 R4/R5):账号信息在命盘之后——
                         // 信息优先级 = 我的命盘 → 账号。F3(2026-10-01):
@@ -205,6 +225,24 @@ struct ProfileView: View {
                 AliasEditView(initialAlias: link.alias) { newAlias in
                     saveAlias(linkId: link.id, newAlias: newAlias)
                 }
+            }
+            // TASK-49.2:看别人时改名——改的是本机记录里的称呼,不动 link、不上云
+            .sheet(isPresented: $showViewedAliasEdit) {
+                AliasEditView(initialAlias: current?.otherAlias ?? "") { newAlias in
+                    saveViewedAlias(newAlias)
+                }
+            }
+            // TASK-49.2:现在看的是谁——`@Query` 感知不到 UserDefaults,四个刷新点自己挂。
+            // resolver 自清时会同步再发 viewedChartChanged,第二次 resolve 已无记录即收敛
+            .onAppear { refreshCurrentChart() }
+            .onReceive(NotificationCenter.default.publisher(for: .viewedChartChanged)) { _ in
+                refreshCurrentChart()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { _ in
+                refreshCurrentChart()
+            }
+            .onChange(of: snapshotLinks.map(\.snapshotHash)) { _, _ in
+                refreshCurrentChart()
             }
             // 双 .alert 修饰符:iOS 17.2+ 原生支持(部署目标满足)。
             // showResetConfirm 与 resetError 不会同时为 true(确认 alert dismiss 后才同步执行 resetAllData)。
@@ -282,8 +320,9 @@ struct ProfileView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         // F1(2026-10-01)tracking 豁免之一:owner kicker 品牌指纹保留字距
-                        //(全页仅此处与 footer KNOWFATE 两处)
-                        Text("我的命盘 · 命主")
+                        //(全页仅此处与 footer KNOWFATE 两处)。看别人时换成「正在看 · 他人的命盘」
+                        //(TASK-49.2:页面要写明正在看的是谁的盘)
+                        Text(primary.isOther ? L10n.Profile.identityOther : "我的命盘 · 命主")
                             .font(BaziFont.caption(size: 10.5))
                             .tracking(3)
                             .foregroundStyle(BaziTheme.inkMutedSecondary)
@@ -312,7 +351,12 @@ struct ProfileView: View {
             // 删除主命盘不做,语义 v2 再说)。与 M2「右上偏挤」教训区分:
             // 单个 10.5pt 弱字,垂直居中尾随,不与 kicker/标题抢第一行。
             Button {
-                linkToEdit = primary.link
+                // 看别人时改的是本机记录里的称呼(TASK-49.2),没有 link 可编辑
+                if let link = primary.link {
+                    linkToEdit = link
+                } else {
+                    showViewedAliasEdit = true
+                }
             } label: {
                 Text("改名")
                     .font(BaziFont.caption(size: 10.5))
@@ -415,9 +459,12 @@ struct ProfileView: View {
 
     /// 命主块信息(首条可解码 link;decode 失败 → nil,身份块整体不展示,
     /// 具体 error 已由 `ChartSnapshotStore.decodeResponse` 内 Logger.error 记录)。
-    private struct PrimaryProfileInfo {
-        /// #9:命主块改名入口需要完整 link(sheet(item:) 用)。
-        let link: UserSnapshotLink
+    /// TASK-49.2:看别人时盘来自本机记录(没有 link),`link` 为 nil、`isOther` 为 true。
+    struct PrimaryProfileInfo {
+        /// #9:命主块改名入口需要完整 link(sheet(item:) 用);看别人时 nil。
+        let link: UserSnapshotLink?
+        /// 正在看别人的盘:小字 / 改名去向 / 「换回我的盘」据此切换。
+        let isOther: Bool
         let alias: String
         let zodiacMode: ZodiacAvatarMode
         let snapshot: ChartSnapshot
@@ -457,17 +504,52 @@ struct ProfileView: View {
         }
     }
 
-    /// body 内单次求值的命主信息(createdAt 倒序首条**可解码** link)。
-    /// 缺 snapshot / decode 失败的 link 跳过取下一条(单人多 link 残留的兜底;
-    /// decode 失败的具体 error 已由 store 内 Logger.error 记录,不在此重复)。
+    /// body 内单次求值的命主信息(见 `primaryInfo` 的规则)。
     private var profileModel: PrimaryProfileInfo? {
+        Self.primaryInfo(
+            current: current,
+            snapshotLinks: snapshotLinks,
+            chartSnapshots: chartSnapshots,
+            decode: { try env.chartSnapshotStore.decodeResponse(from: $0) })
+    }
+
+    /// 命主块信息的判定(纯函数,可单测):
+    /// - 看别人(TASK-49.2):用 `current` 的 hash 去存档里找盘;找不到 / 解不开 → nil
+    ///   (身份块不展示——不能拿自己的盘冒充正在看的人;resolver 取盘时已校验过存在且可解,
+    ///   走到这里说明两次刷新之间存档变了,下次任一刷新点会自清记录回到自己)
+    /// - 看自己:createdAt 倒序首条**可解码** link。缺 snapshot / decode 失败的 link 跳过
+    ///   取下一条(单人多 link 残留的兜底;decode 失败的具体 error 已由 store 内
+    ///   Logger.error 记录,不在此重复)
+    static func primaryInfo(
+        current: CurrentChart?,
+        snapshotLinks: [UserSnapshotLink],
+        chartSnapshots: [ChartSnapshot],
+        decode: (ChartSnapshot) throws -> BaziResponse
+    ) -> PrimaryProfileInfo? {
+        if let current, let alias = current.otherAlias {
+            guard
+                let snap = chartSnapshots.first(where: { $0.contentHash == current.contentHash }),
+                let response = try? decode(snap)
+            else { return nil }
+            return PrimaryProfileInfo(
+                link: nil,
+                isOther: true,
+                alias: alias,
+                zodiacMode: ZodiacAvatarMode.resolve(hasChart: true, zodiac: response.yearBranchZodiac),
+                snapshot: snap,
+                response: response,
+                needsHour: response.hourUnknownGate != .hourKnown,
+                isSilenced: response.isHourSilenced
+            )
+        }
         for link in snapshotLinks {
             guard
                 let snap = chartSnapshots.first(where: { $0.contentHash == link.snapshotHash }),
-                let response = try? env.chartSnapshotStore.decodeResponse(from: snap)
+                let response = try? decode(snap)
             else { continue }
             return PrimaryProfileInfo(
                 link: link,
+                isOther: false,
                 alias: link.alias,
                 zodiacMode: ZodiacAvatarMode.resolve(hasChart: true, zodiac: response.yearBranchZodiac),
                 snapshot: snap,
@@ -479,61 +561,121 @@ struct ProfileView: View {
         return nil
     }
 
+    /// 重新取「现在看的是谁」(TASK-49.2)。SwiftData 出错往上抛不了(视图回调):记 error
+    /// 日志、保留旧值,下次任一刷新点再取——不拿 nil 冒充「在看自己」。
+    private func refreshCurrentChart() {
+        do {
+            current = try env.currentChartResolver.resolve()
+        } catch {
+            AppLogger.persistence.error(
+                "op=profile.refreshCurrentChart failed error=\(String(describing: error), privacy: .public)"
+            )
+        }
+    }
+
     // MARK: - S10 补时辰常驻入口(D7)
 
     /// 命主块下「补充出生时刻」入口行(命盘时辰未知时显示)。
-    /// 静默态如实标注(入口保留;D7:静默是尊重不是惩罚)。
+    /// 静默态如实标注(入口保留;D7:静默是尊重不是惩罚)。字号与另两行入口一致
+    /// (TASK-49.2:13pt 标题 / 10pt 小注),三行才整齐。
     private func addHourRow(silenced: Bool, hash: String) -> some View {
-        Button {
+        entryRow(
+            title: L10n.Profile.addHourEntry,
+            subtitle: silenced ? L10n.Profile.addHourSilentNote : nil,
+            hint: nil,
+            dashed: true
+        ) {
             openAddHourSheet(hash: hash)
-        } label: {
+        }
+    }
+
+    /// 「修改出生信息」入口行(有当前盘时显示;TASK-32.8)。实线细圈——不是临时态,
+    /// 不用补时辰那行的虚线圈。看别人时标题写「修改妈妈的出生信息」(TASK-49.2),
+    /// 右侧小字两态相同。
+    private func editBirthRow(_ primary: PrimaryProfileInfo) -> some View {
+        entryRow(
+            title: primary.isOther
+                ? L10n.Profile.editBirthEntryOther(primary.alias) : L10n.Profile.editBirthEntry,
+            subtitle: nil,
+            hint: L10n.Profile.editBirthHint,
+            dashed: false
+        ) {
+            openEditBirthSheet()
+        }
+    }
+
+    // MARK: - 入口行骨架(TASK-49.2,任务书 1.1)
+
+    /// 入口行:行高至少 44,左边 13pt `inkMuted`,右边 11.5pt `inkMutedSecondary` 小字 + ›。
+    /// 英文放不下时右边小字先缩到 0.85,再不行换到第二行,不截断——SwiftUI 纯布局做不出
+    /// 「先缩再换行」两段(`ViewThatFits` 按理想宽度判断),这里实际是「放得下一行 /
+    /// 放不下换行」,缩放留着兜边缘情况。`dashed` = 补时辰那行的虚线圈(临时态)。
+    private func entryRow(
+        title: String,
+        subtitle: String?,
+        hint: String?,
+        dashed: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
             HStack(spacing: 9) {
                 Circle()
-                    .stroke(BaziTheme.hairlineDashed, style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 2]))
+                    .stroke(
+                        dashed ? BaziTheme.hairlineDashed : BaziTheme.hairline,
+                        style: StrokeStyle(lineWidth: 1.2, dash: dashed ? [2.5, 2] : [])
+                    )
                     .frame(width: 5, height: 5)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.Profile.addHourEntry)
-                        .font(BaziFont.caption(size: 11.5))
-                        .foregroundStyle(BaziTheme.inkMuted)
-                    if silenced {
-                        Text(L10n.Profile.addHourSilentNote)
-                            .font(BaziFont.caption(size: 10))
-                            .foregroundStyle(BaziTheme.inkMutedSecondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        entryTitle(title, subtitle: subtitle)
+                        Spacer(minLength: 0)
+                        entryHint(hint)
+                        entryChevron
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        entryTitle(title, subtitle: subtitle)
+                        HStack(spacing: 6) {
+                            entryHint(hint)
+                            entryChevron
+                        }
                     }
                 }
-                Spacer()
-                Text("›")
-                    .font(BaziFont.caption(size: 12))
-                    .foregroundStyle(BaziTheme.inkMutedSecondary)
             }
-            .padding(.vertical, 10)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    /// 「修改出生信息」入口行(有当前盘时显示;TASK-32.8)。实线细圈——不是临时态,
-    /// 不用补时辰那行的虚线圈。
-    private var editBirthRow: some View {
-        Button {
-            openEditBirthSheet()
-        } label: {
-            HStack(spacing: 9) {
-                Circle()
-                    .stroke(BaziTheme.hairline, style: StrokeStyle(lineWidth: 1.2))
-                    .frame(width: 5, height: 5)
-                Text(L10n.Profile.editBirthEntry)
-                    .font(BaziFont.caption(size: 11.5))
-                    .foregroundStyle(BaziTheme.inkMuted)
-                Spacer()
-                Text("›")
-                    .font(BaziFont.caption(size: 12))
+    private func entryTitle(_ title: String, subtitle: String?) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(BaziFont.body(size: 13))
+                .foregroundStyle(BaziTheme.inkMuted)
+            if let subtitle {
+                Text(subtitle)
+                    .font(BaziFont.body(size: 10))
                     .foregroundStyle(BaziTheme.inkMutedSecondary)
             }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func entryHint(_ hint: String?) -> some View {
+        if let hint {
+            Text(hint)
+                .font(BaziFont.body(size: 11.5))
+                .foregroundStyle(BaziTheme.inkMutedSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.leading)
+        }
+    }
+
+    private var entryChevron: some View {
+        Text("›")
+            .font(BaziFont.body(size: 12))
+            .foregroundStyle(BaziTheme.inkMutedSecondary)
     }
 
     private var accountManagerSignedIn: Bool {
@@ -1073,6 +1215,29 @@ struct ProfileView: View {
         } catch {
             AppLogger.persistence.error(
                 "op=profile.saveAlias failed linkId=\(linkId, privacy: .public) newAlias=\(newAlias, privacy: .public) error=\(String(describing: error), privacy: .public)"
+            )
+        }
+    }
+
+    /// 看别人时改名(TASK-49.2):去首尾空格 + 合盘对方同款 20 字 / 码位上限截断,写回本机
+    /// 记录;名字表里有的话一并改。**不调 `syncManager.push()`**:别人的盘不上云。
+    private func saveViewedAlias(_ raw: String) {
+        let alias = CompatibilityViewModel.clampedPartnerAlias(
+            raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !alias.isEmpty, current?.otherAlias != nil else {
+            // AliasEditView 已拦空;走到这里说明记录已不在(改名 sheet 开着时别人被换掉),
+            // 没有可改的对象——留痕不写
+            AppLogger.app.warning("op=profile.saveViewedAlias skip reason=no_viewed_chart alias_empty=\(alias.isEmpty, privacy: .public)")
+            return
+        }
+        do {
+            try ViewedChartPersistence.rename(to: alias)
+            if let hash = current?.contentHash {
+                PurchasedChartNames.renameIfPresent(alias, for: hash)
+            }
+        } catch {
+            AppLogger.persistence.error(
+                "op=profile.saveViewedAlias failed hash=\(current?.contentHash.prefix(8) ?? "-", privacy: .public) error=\(String(describing: error), privacy: .public)"
             )
         }
     }

@@ -1,5 +1,4 @@
 import SwiftUI
-import SwiftData
 
 /// Tab 1:深度解析(状态机根,方案 §一 + DESIGN.md §Color)。
 ///
@@ -49,11 +48,35 @@ struct DeepAnalysisView: View {
     /// state 离开 .calculating(成功/失败/取消)自动复位,下次提交从全屏等待页起步。
     @State private var isCalcCollapsed = false
 
+    // TASK-49.2:现在看的是哪张盘(`CurrentChartResolver` 给的;nil = 还没取 / 没有自己的盘)。
+    /// 顶上一行、「换回我的盘」、四个回表单出口的去向都看它。
+    @State private var currentChart: CurrentChart?
+    /// 重置命盘联动:任何变化都让下次进页面重新取盘;变 false(重置)时把停在这里的旧盘
+    /// 清掉。此前重置后深度页会停在旧盘上,直到重启。
+    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
+
+    /// 测试注入口:传了 VM 则 `.task` 不再自建(单测要拿同一个 VM 断言状态);生产不传。
+    init(vm: DeepAnalysisViewModel? = nil) {
+        _vm = State(initialValue: vm)
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
                 BaziTheme.paper.ignoresSafeArea()
                 content
+                    // TASK-49.2:顶上一行(看别人「正在看 · 妈妈的命盘 · 换回我的盘」/ 看自己
+                    // 「我自己的命盘」),只在 .ready / .chartFailed 时显示。用 safeAreaInset 而非
+                    // VStack:主页盖状态栏的宣纸 overlay 会盖住 VStack 里的兄弟;这一行画在
+                    // 内容之上,内容从它下面开始,背景向上铺到状态栏。章节阅读页 / 排盘表单 /
+                    // 排盘等待页本就不在 .ready / .chartFailed,自然没有这一行
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if let currentChart, showsStrip {
+                            ViewedChartStrip(current: currentChart, surface: BaziTheme.paper) {
+                                backToOwnOrForm()
+                            }
+                        }
+                    }
             }
             // D2(2026-09-29 拍板):四 tab 统一去系统导航标题,防系统字体与水墨层打架;
             // 栏本身保留。push 出去的章节阅读页自带标题,不受影响。
@@ -67,10 +90,11 @@ struct DeepAnalysisView: View {
                         onShowPaywall: { openPaywall() },
                         onNavigate: { target in path = [target] },
                         // 重新排盘出口(2026-10-08 外评 #7):用户已在深度 tab,
-                        // switchTab 无可见效果——清阅读页导航 + reset 回排盘表单
+                        // switchTab 无可见效果——清阅读页导航 + 回排盘表单;看别人时
+                        // 回到自己的盘(TASK-49.2,出口 1/4)
                         onRecalculateChart: {
                             path = []
-                            vm.reset()
+                            backToOwnOrForm()
                         }
                     )
                 } else {
@@ -118,7 +142,7 @@ struct DeepAnalysisView: View {
                     EmptyView()
                 }
             }
-            // S10:补时辰 sheet(单一入口组件;关闭即重解析最新 link——补时辰换新
+            // S10:补时辰 sheet(单一入口组件;关闭即重新取盘——补时辰换新
             // 盘 → 新 hash 直读 .ready;静默态写穿 → payload 刷新,拦截文案降级)
             .sheet(item: $addHourVM, onDismiss: { refreshAfterAddHour() }) { vm in
                 AddHourSheet(
@@ -131,6 +155,41 @@ struct DeepAnalysisView: View {
             // → 与补时辰 sheet 关闭同款重解析
             .onReceive(NotificationCenter.default.publisher(for: .primaryChartReplaced)) { _ in
                 refreshAfterAddHour()
+            }
+            // TASK-49.2:换人 / 换回 / 更正后换了 hash / 只改名。先只问一次「现在看谁」:
+            // hash 没变(只改名)只更新顶上那行——不重跑 loadArchivedChart,那会触发
+            // hydrate / 自动续链,改个称呼不该让命书在后台接着写、扣当日次数;变了才关
+            // 阅读页与付费墙、重新取盘。放进 Task:resolver 自清时会同步再发本通知。
+            .onReceive(NotificationCenter.default.publisher(for: .viewedChartChanged)) { _ in
+                Task { @MainActor in
+                    let previousHash = currentChart?.contentHash
+                    do {
+                        let resolved = try env.currentChartResolver.resolve()
+                        currentChart = resolved
+                        if resolved?.contentHash == previousHash { return }
+                    } catch {
+                        AppLogger.persistence.error(
+                            "op=deepView.viewedChartChanged resolve_failed error=\(String(describing: error), privacy: .public)"
+                        )
+                        if let vm { failArchiveLoad(vm) }
+                        return
+                    }
+                    hasResolvedArchive = false
+                    await resolveArchivedChart()
+                    if currentChart?.contentHash != previousHash {
+                        path = []
+                        showPaywall = false
+                    }
+                }
+            }
+            // TASK-49.2:onboarding 落地 / 重置命盘:下次进页面重新取盘;重置时清掉停在这里的旧盘
+            .onChange(of: hasSeenOnboarding) { _, newValue in
+                hasResolvedArchive = false
+                guard !newValue else { return }
+                path = []
+                showPaywall = false
+                vm?.reset()
+                currentChart = nil
             }
             .alert(
                 L10n.AddHour.errorAlertTitle,
@@ -201,19 +260,68 @@ struct DeepAnalysisView: View {
             if case .calculating = newState {} else {
                 isCalcCollapsed = false
             }
+            // TASK-49.2:首次排盘后顶上那行才会出现——进入 .ready 的不是当前记录那张盘
+            // (表单新排 / 重试后成功)时重新取一次 currentChart。从存档直读进来的那张
+            // 在 resolve 时已经对上,不会二次取。
+            if case .ready(let response, _) = newState,
+               response.contentHash != currentChart?.contentHash {
+                Task { await refreshCurrentChartIdentity() }
+            }
+        }
+    }
+
+    /// 顶上一行只在有盘可看的态显示(.ready 含日柱歧义拦截页;.chartFailed 也要有
+    /// 「换回」出口)。章节阅读页是 push 出去的另一页,排盘表单 / 排盘等待页不在这些态。
+    private var showsStrip: Bool {
+        guard let vm else { return false }
+        switch vm.state {
+        case .ready, .chartFailed:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// 四个会回到排盘表单的出口收成一个(TASK-49.2):看别人 → 回到自己的盘(清记录,
+    /// 页面经 `viewedChartChanged` 重新取盘);看自己 → 回排盘表单。不收的话,看妈妈时点
+    /// 「返回表单」再排盘,`runCalculation` 会把用户自己的盘顶掉。四处:章节页
+    /// `onRecalculateChart`、日柱不确定页、无请求记录页、`errorView` 的 `onBack`。
+    @MainActor
+    private func backToOwnOrForm() {
+        Self.backToOwnOrForm(vm: vm, currentChart: currentChart)
+    }
+
+    /// 同上,可单测的静态形态。
+    @MainActor
+    static func backToOwnOrForm(vm: DeepAnalysisViewModel?, currentChart: CurrentChart?) {
+        if currentChart?.otherAlias != nil {
+            ViewedChartPersistence.returnToOwn()
+        } else {
+            vm?.reset()
+        }
+    }
+
+    /// 只刷新 `currentChart`(改名 / 首次排盘后),不动 VM。
+    private func refreshCurrentChartIdentity() async {
+        do {
+            currentChart = try env.currentChartResolver.resolve()
+        } catch {
+            AppLogger.persistence.error(
+                "op=deepView.refreshCurrentChart failed error=\(String(describing: error), privacy: .public)"
+            )
         }
     }
 
     /// 从存档直读当前命盘(2026-08-16 改造,落地 2026-08-01 决策 #4 前半句
-    /// 「chart 立即可见」):最新 UserSnapshotLink → ChartSnapshot → decode payload
-    /// → .ready,免去 onboarding 后重复填表。取盘语义与 DailyFortuneView
-    /// .resolveCurrentChart 一致(createdAt 倒序第一条 = 最近一张)。
+    /// 「chart 立即可见」):`CurrentChartResolver` 判定现在看的是谁(TASK-49.2:自己的盘 =
+    /// 最新 link,看别人 = 本机记录;此前这里裸 fetch 最新 link,与今日页各自取盘)
+    /// → ChartSnapshot → decode payload → .ready,免去 onboarding 后重复填表。
     ///
     /// 分支:
-    /// - 无任何 link → 保持 .empty(BirthFormView 兜底;合盘空态 / 今日运势
-    ///   chartMissing CTA 引流都只在无盘时发生,走表单路径不受影响)
-    /// - link 有但 ChartSnapshot 缺失 / payload decode 失败 → .chartFailed 显式
-    ///   报错(错误显式传播,不静默回落表单;现有 UI 带「返回表单」逃生口)
+    /// - 没有自己的盘(resolver 返 nil)→ 表单兜底;页面上若停着旧盘 / 失败态则回表单,
+    ///   正在排盘时不动
+    /// - 盘缺失 / payload decode 失败 / SwiftData 查询出错 → `.chartFailed` 显式报错
+    ///   (错误显式传播,不静默回落表单;现有 UI 带「返回表单 / 换回我的盘」逃生口)
     @MainActor
     private func resolveArchivedChart() async {
         guard !hasResolvedArchive else { return }
@@ -225,28 +333,36 @@ struct DeepAnalysisView: View {
         }
         hasResolvedArchive = true
         archiveLoadFailed = false
-        let ctx = env.modelContainer.mainContext
+        let current: CurrentChart?
         do {
-            // links 取盘刻意与 DailyFortuneView.resolveCurrentChart 同款裸 fetch
-            // (createdAt 倒序第一条),不走 UserSnapshotLinkStore.list(userId:):
-            // 单方面按 userId 过滤会在登录迁移中间态(link.userId 从 userLocalId
-            // 迁到 user_id)与今日运势的取盘语义分叉,两 Tab 判定不一致。
-            let links = try ctx.fetch(FetchDescriptor<UserSnapshotLink>(
-                sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-            ))
-            guard let link = links.first else {
-                AppLogger.app.info("deepView.resolveArchive no_links → 表单兜底")
-                return
+            current = try env.currentChartResolver.resolve()
+        } catch {
+            AppLogger.persistence.error(
+                "op=deepView.resolveArchive resolve_failed error=\(String(describing: error), privacy: .public)"
+            )
+            failArchiveLoad(vm)
+            return
+        }
+        currentChart = current
+        guard let current else {
+            AppLogger.app.info("deepView.resolveArchive no_chart → 表单兜底")
+            switch vm.state {
+            case .ready, .chartFailed:
+                vm.reset()
+            default:
+                break
             }
+            return
+        }
+        do {
             // snapshot 查询走 store 抽象(规则 2 hit/miss 日志 + 与 decodeResponse
             // 同源;不裸写 FetchDescriptor 造成一半 store 一半裸查的割裂)
-            let snapshotHash = link.snapshotHash
+            let snapshotHash = current.contentHash
             guard let snapshot = try env.chartSnapshotStore.get(contentHash: snapshotHash) else {
                 AppLogger.persistence.error(
-                    "op=deepView.resolveArchive snapshot_missing hash=\(snapshotHash, privacy: .public) alias=\(link.alias, privacy: .private)"
+                    "op=deepView.resolveArchive snapshot_missing hash=\(snapshotHash.prefix(8), privacy: .public)"
                 )
-                archiveLoadFailed = true
-                vm.state = .chartFailed(.generic(message: String(localized: "命盘存档读取失败，请重新排盘")))
+                failArchiveLoad(vm)
                 return
             }
             // 直接 decode 进页;存档缺出生信息原料(D4 B1,老快照)由生成链 /
@@ -257,9 +373,17 @@ struct DeepAnalysisView: View {
             AppLogger.persistence.error(
                 "op=deepView.resolveArchive failed error=\(String(describing: error), privacy: .public)"
             )
-            archiveLoadFailed = true
-            vm.state = .chartFailed(.generic(message: String(localized: "命盘存档读取失败，请重新排盘")))
+            failArchiveLoad(vm)
         }
+    }
+
+    /// 存档读取失败的落点(TASK-49.2):**先 `reset()` 再置 `.chartFailed`**。
+    /// `loadArchivedChart` 只在从 `.ready(旧盘)` 过来时清旧章节,从失败态过来不清——
+    /// 不先 reset 的话,从失败态换到另一张盘,下一张盘会显示上一个人的正文。
+    private func failArchiveLoad(_ vm: DeepAnalysisViewModel) {
+        archiveLoadFailed = true
+        vm.reset()
+        vm.state = .chartFailed(.generic(message: String(localized: "命盘存档读取失败，请重新排盘")))
     }
 
     /// 存档读取失败的「重试」:重跑 resolveArchivedChart(而非 vm.retryCalculation —
@@ -320,7 +444,8 @@ struct DeepAnalysisView: View {
         }
     }
 
-    /// sheet 关闭(重算换新盘 / 静默态写穿 / 取消)统一重解析最新 link:
+    /// sheet 关闭(重算换新盘 / 静默态写穿 / 取消)统一重新取盘(TASK-49.2 起经
+    /// `CurrentChartResolver`,看别人时补时辰 = 记录跟到新 hash):
     /// 新盘 → loadArchivedChart 直读 .ready(判据/缓存/付费墙自然翻到新 hash);
     /// 静默态 → payload 重读,拦截文案刷新;取消 → 幂等无副作用。
     @MainActor
@@ -374,8 +499,9 @@ struct DeepAnalysisView: View {
                             silenced: response.isHourSilenced,
                             onAddHour: { openAddHourSheet(hash: response.contentHash) }
                         )
-                        Button(L10n.PaywallGate.backToForm) {
-                            vm.reset()
+                        // 看别人时文字换成「换回我的盘」(TASK-49.2,出口 2)
+                        Button(currentChart?.otherAlias != nil ? L10n.Viewing.back : L10n.PaywallGate.backToForm) {
+                            backToOwnOrForm()
                         }
                         .font(BaziFont.fixed(.caption))
                         .foregroundStyle(BaziTheme.cinnabar)
@@ -405,20 +531,25 @@ struct DeepAnalysisView: View {
                     VStack {
                         Text("数据异常:无请求记录")
                             .foregroundStyle(.red)
-                        Button("返回表单") { vm.reset() }
-                            .foregroundStyle(BaziTheme.cinnabar)
+                        // 看别人时文字换成「换回我的盘」(TASK-49.2,出口 3)
+                        Button(currentChart?.otherAlias != nil ? L10n.Viewing.back : "返回表单") {
+                            backToOwnOrForm()
+                        }
+                        .foregroundStyle(BaziTheme.cinnabar)
                     }
                 }
             case .chartFailed(let userError):
                 // 重试语义按失败来源分派:存档读取失败 → 重跑 resolve;
-                // 排盘(calculate)失败 → 重跑网络计算。返回表单时清残留 flag。
+                // 排盘(calculate)失败 → 重跑网络计算。返回表单时清残留 flag;
+                // 看别人时「返回」= 回到自己的盘(TASK-49.2,出口 4)。
                 errorView(
                     error: userError,
                     retry: archiveLoadFailed ? retryArchiveResolve : vm.retryCalculation,
                     onBack: {
                         archiveLoadFailed = false
-                        vm.reset()
-                    }
+                        backToOwnOrForm()
+                    },
+                    backTitle: currentChart?.otherAlias != nil ? L10n.Viewing.back : "返回表单"
                 )
             }
         } else {
@@ -453,11 +584,12 @@ struct DeepAnalysisView: View {
     private func errorView(
         error: UserFacingError,
         retry: @escaping () -> Void,
-        onBack: @escaping () -> Void
+        onBack: @escaping () -> Void,
+        backTitle: String = "返回表单"
     ) -> some View {
         VStack(spacing: 16) {
             ErrorStateView(error: error, retry: retry)
-            Button("返回表单", action: onBack)
+            Button(backTitle, action: onBack)
                 .font(BaziFont.fixed(.caption))
                 .foregroundStyle(BaziTheme.cinnabar)
                 .padding(.top, 8)

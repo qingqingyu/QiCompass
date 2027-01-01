@@ -1042,6 +1042,22 @@ enum L10n {
         /// zh: "修改出生信息";en: "Edit birth details"
         static let editBirthEntry = String(localized: "profile.editBirth.entry")
 
+        // -- 看别人的盘(TASK-49.2)--
+
+        /// 命主块小字:正在看别人的盘(看自己时沿用原「我的命盘 · 命主」)。
+        /// zh: "正在看 · 他人的命盘";en: "Viewing · someone else's chart"
+        static let identityOther = String(localized: "profile.identity.other")
+
+        /// 「修改出生信息」入口行:正在看别人的盘(%@ = 称呼)。
+        /// zh: "修改%@的出生信息";en: "Edit %@'s birth details"
+        static func editBirthEntryOther(_ alias: String) -> String {
+            String(format: String(localized: "profile.editBirth.entryOther"), alias)
+        }
+
+        /// 入口行右侧小字(「修改出生信息」行;「看别人的盘」行的小字另有一键)。
+        /// zh: "填错了，更正";en: "Fix a mistake"
+        static let editBirthHint = String(localized: "profile.editBirth.hint")
+
         // -- 重置命盘确认弹窗(D2,2026-11-06 从裸中文迁入)--
 
         /// 重置确认弹窗标题。
@@ -2300,6 +2316,25 @@ enum L10n {
 
         /// 关闭按钮。zh: "关闭";zh-Hant: "關閉";en: "Close"
         static let close = String(localized: "chartBasis.close")
+    }
+
+    // MARK: - 看别人的盘:顶上一行与换回提示(TASK-49.2)
+
+    enum Viewing {
+        /// 顶上一行:正在看别人的盘(%@ = 称呼)。zh: "正在看 · %@的命盘";en: "Viewing · %@'s chart"
+        static func stripOther(_ alias: String) -> String {
+            String(format: String(localized: "viewing.strip.other"), alias)
+        }
+
+        /// 顶上一行:看自己。zh: "我自己的命盘";en: "My own chart"
+        static let stripOwn = String(localized: "viewing.strip.own")
+
+        /// 「换回我的盘」(顶上一行的按钮 / 深度页看出别人时的三个出口 / 「我的」页描边按钮)。
+        /// zh: "换回我的盘";en: "Back to my chart"
+        static let back = String(localized: "viewing.back")
+
+        /// 换回后底部提示。zh: "已换回你自己的盘";en: "You're back on your own chart"
+        static let toastReturned = String(localized: "viewing.toast.returned")
     }
 
     // MARK: - 修改出生信息(TASK-32.8)

@@ -120,6 +120,11 @@ struct RootTabView: View {
         .overlay(alignment: .top) {
             ChainDoneToast()
         }
+        // TASK-49.2:「已换回你自己的盘」底部提示(点「换回我的盘」不切页签,
+        // 停在原来那一页,由根视图统一弹)
+        .overlay(alignment: .bottom) {
+            ReturnedToOwnToast()
+        }
         // 冷启动品牌转场(DESIGN.md §Motion 三式:ink-in + stamp,1.6s 内淡出不阻塞)
         .overlay {
             if showSplash {
