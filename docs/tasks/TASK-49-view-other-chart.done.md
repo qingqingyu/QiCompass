@@ -482,3 +482,47 @@ App 文件在 `ios/QiCompass/QiCompass/` 下,测试在 `ios/Tests/` 下。
 | `Tests/Shared/ChartReplacementTestDoubles.swift` | StubReplacementReporting 10 |
 | `Tests/DailyFortune/DailyFortuneHourUnknownGateTests.swift` | 加载整页的用例 354 |
 | `Shared/InkKit.swift` | InkOptionChip 574 |
+
+---
+
+# 实施记录(2027-01-01)
+
+分支 `task49-view-other-chart`(自 `claude/birthdate-modification-limit-m41hno` 的 `65626cea` 开出;未合 main、未开 PR)。六片六个提交,每片编译通过、全量测试全绿,再经双 review(Three Check × code-review-expert 交替到收敛)后提交;最后过一遍总 review。端:iOS,后端 / 服务器 / prompt / 合盘 / 改绑规则一字未动。
+
+| 片 | 提交 | iOS 全量 | 双 review |
+|---|---|---|---|
+| 49.1 存储与判断 | `be2bcd39` | 1178 → 1205 | 1 轮收敛,零必改;采纳 2 条提示(`ChartReplacementService` 头注补 3b、名字表 decode 失败日志只记错误类型——`[String:String]` 的 DecodingError 路径会带出完整 64 位 hash) |
+| 49.2 三页改用判定 + 顶上一行 + 换回 | `71090864` | → 1220 | 3 轮:Three Check 5 修 5 / code-review-expert 4 条 P3 修 1。**抓到的真问题**:深度页收到 `viewedChartChanged` 只改名也重跑 `loadArchivedChart` → hydrate + 自动续链(改个称呼会让命书在后台接着写、扣次数),改成先 resolve 比 hash |
+| 49.3 「看别人的盘」弹层 | `809cfb9d` | → 1229 | 2 轮:Three Check 3 修 3(全在测试:补权益断言、补真的重试路径、去多余 `try`)/ code-review-expert 0 |
+| 49.4 更正出生信息 | `75f66088` | → 1236 | 2 轮:Three Check 3 修 3 / code-review-expert 1 P2 记走查项。**抓到的真问题**:「不是填错」后 450ms 等待窗口里确认框已收起、表单仍可点「保存并重排」→ 孤儿盘;加 `isClosing` 冻结表单(CTA / 取消 / 下滑 / 再提交)修掉;重放路径补「不发 `primaryChartReplaced`」断言 |
+| 49.5 已购归属 + 付费墙一行 | `f1233978` | → 1241 | 3 轮:Three Check 1 修 1 / code-review-expert 1 修 1。**抓到的真问题**:归属行「换过去」写记录失败时 catch 只记日志仍切页,改成失败不切 |
+| 49.6 收尾 | 本提交 | — | 总 review |
+
+`tools/check.py` 每片 PASS(rule-version / songti / pbxproj / sku-sync / commit-format);`build_songti_fonts.py --verify` 两条腿全覆盖(新文案全部走 xcstrings,简体 GBK / 繁体 Big5 本就在子集里,没有重建字体);`check_sku_sync.py` PASS(49.5 动了 `PaywallViewModel`)。
+
+## 与任务书不一致的地方(都有理由,review 时已逐条核对)
+
+1. **顶上一行用 `.safeAreaInset(edge: .top)`,不是任务书写的 `ZStack { 底色; VStack { 顶上一行; content } }`**:`DeepAnalysisHomeView` 有一条「盖住状态栏的宣纸」overlay,在 VStack 里它会盖住上一行的兄弟;`safeAreaInset` 把那一行画在内容之上、内容从它下面开始,背景向上铺到状态栏,效果与任务书一致。没有那一行时布局一字不变。
+2. **入口行右侧小字「先缩到 0.85,再不行换到第二行」**:SwiftUI 纯布局做不出两段(`ViewThatFits` 按理想宽度判断),实现为「放得下一行 / 放不下换行,不截断」+ `minimumScaleFactor(0.85)` 兜边缘。
+3. **今日页顶上一行在 `.hourAmbiguousBlocked` 也显示**(深度页 dayAmbiguous 拦截页的对应态是 `.ready`,本来就显示):不显示就没有「换回」出口。
+4. **`CurrentChartResolver` 依赖两个薄协议** `OwnLinkProviding` / `ArchivedChartProviding`(真实实现 = `UserSnapshotLinkStore` / `ChartSnapshotStore`):SwiftData 查询失败在内存容器里造不出来(实体不在 schema 里只返回空、不抛),要锁「查询出错原样上抛」只能靠替身;任务书写明结构「示意,以能编译为准」。
+5. **测试注入口与静态函数**:`DeepAnalysisView.init(vm:)`(默认 nil,行为不变)、`backToOwnOrForm(vm:currentChart:)`、`ProfileView.primaryInfo(...)` / `purchaseOwner(...)` / `purchaseOwnerAction(...)`——XCTest 里拿不到 SwiftUI 文本的无障碍标签,页面内容靠注入 VM 的状态 / 请求 payload / 静态函数断言,不做像素或标签断言。
+6. **49.5 第 4 条「归属行可点」做了**:`.own` 看别人时 = 换回我的盘;`.named` 名字和盘都在本机、且不是正在看的那张 → 换过去并跳深度页;`.dated` / `.missing` 不可点(没有名字,换过去顶上那行没法称呼)。用户不要就删 `purchaseOwnerAction` 的 `.switchTo` 分支。
+7. **`resolveCurrentChart()` 没有自己的盘那一支也调 `resetForChartChange()`** 再置 `.chartMissing`(原代码只置状态):顺带取消旧盘在飞的任务。
+8. 「修改出生信息」入口行沿用现有 key(任务书 1.9 明说),只有弹层标题变成「更正出生信息」。
+
+## 已知行为(§4 原文保留;下面是实施中新发现的)
+
+- **一次性 `DeepAnalysisViewModel` 的重试观察者**(既有、非本任务引入):「看别人的盘」表单、`EditBirthViewModel.make` 的表单都在 `init` 注册 `.deepModule` 重试观察者,其 `handleRetryDue` 在 `state ≠ .ready` 时会 `GenerationRetryScheduler.shared.clear(.deepModule)`——65 分钟到期通知若恰在这样的弹层打开期间触发,深度页真 VM 刚顺延的下一轮重试会被清掉。窄窗口;修法在 `DeepAnalysisViewModel.handleRetryDue`(只在该 VM 持有排程时才 clear),建议另开任务。
+- **重置命盘后权益本地副本仍在而盘已删**:「已购」归属显示「不在这台手机上:重新填一次出生信息就能看」——字面正确(重填同样出生信息 hash 相同、权益自动匹配),不加兜底。
+- **「我的」页首帧**:`current` 在 onAppear 刷新前为 nil,身份块走 link 路径(自己的盘),看别人时下一帧内切到别人——是否可见闪一帧,留真机走查。
+- 任务书 §5 提到的「重置命盘后欢迎页要重启才出现」没有验证、不在本任务;49.2 只修了深度页停在旧盘的问题。
+- 新增 xcstrings key 追加在文件末尾(文本手术,不做 JSON 重写):文件本就没按 key 排序(相邻两项逆序:任务前 122 处,追加后 136 处),Xcode 下次保存会重排,无功能影响。
+
+## 留给真机走查(§6.2 之外新增)
+
+- 「不是填错」后立刻点取消 / 下滑:应全部无响应,450ms 后自动开「看别人的盘」(视图层冻结单测覆盖不到)。
+- 今日页头部彩色光晕被顶上一行遮挡处有无硬边;375pt 小屏第一屏(§6.2 第 11 条)。
+- 「怎么称呼」行两个小胶囊的间距(10;性别 chip 是 12 / 14),以目验为准。
+- 归属行「换过去」后深度页阅读页关闭 / 付费墙关闭的时序;`.medium` 付费墙下归属行的实际观感(布局测试已量:标题区变高、超出 .medium 仍在滚动区)。
+- Debug 包深度页多一条导航栏,顶上一行位置以 Release 包为准(§6.2 第 10 条)。
