@@ -10213,19 +10213,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit your birth details"
+            "value" : "Correct birth details"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修改出生信息"
+            "value" : "更正出生信息"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修改出生資訊"
+            "value" : "更正出生資訊"
           }
         }
       }
@@ -10236,19 +10236,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your chart is recalculated with the new details. Old readings are removed, and purchases can move to the new chart."
+            "value" : "Fix a mistake here. Any reading you bought moves to the corrected chart."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改完会按新的出生信息重新排盘。原来的解读会删除，已购内容可以转到新盘。"
+            "value" : "填错了在这里改。买过的命书会跟着转到更正后的盘。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改完會按新的出生資訊重新排盤。原來的解讀會刪除，已購內容可以轉到新盤。"
+            "value" : "填錯了在這裡改。買過的命書會跟著轉到更正後的盤。"
           }
         }
       }
@@ -23741,6 +23741,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "命書留在你這裡"
+          }
+        }
+      }
+    },
+    "editbirth.sheet.subtitleOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fix a mistake here. The name stays the same."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填错了在这里改。称呼不变。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填錯了在這裡改。稱呼不變。"
+          }
+        }
+      }
+    },
+    "rebind.sheet.titleNone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the correction"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认更正"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認更正"
+          }
+        }
+      }
+    },
+    "rebind.sheet.action.correct" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My mistake — move it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "是我填错了，转移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "是我填錯了，轉移"
+          }
+        }
+      }
+    },
+    "rebind.sheet.action.viewOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a mistake — I want to view someone else's chart"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是填错，我想看别人的盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是填錯，我想看別人的盤"
           }
         }
       }

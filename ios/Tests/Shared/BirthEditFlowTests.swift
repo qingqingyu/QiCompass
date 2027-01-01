@@ -48,12 +48,15 @@ final class BirthEditFlowTests: XCTestCase {
         CompatibilityRosterPersistence.clear()
         BirthEditJournal.clear()
         UserDefaults.standard.removeObject(forKey: ChartReplacementOutbox.defaultsKey)
+        // TASK-49.4:更正别人的盘收尾经 replaceLocally remap 正在看的记录(走 .standard)
+        clearViewedRecords()
     }
 
     override func tearDownWithError() throws {
         BirthEditJournal.clear()
         UserDefaults.standard.removeObject(forKey: ChartReplacementOutbox.defaultsKey)
         CompatibilityRosterPersistence.clear()
+        clearViewedRecords()
         replacement = nil
         orchestrator = nil
         container = nil
@@ -930,5 +933,181 @@ final class BirthEditFlowTests: XCTestCase {
 
         let events = await client.rebindEvents
         XCTAssertTrue(events.isEmpty)
+    }
+
+    // MARK: - 更正别人的盘(TASK-49.4)
+
+    private func clearViewedRecords() {
+        UserDefaults.standard.removeObject(forKey: ViewedChartPersistence.key)
+        PurchasedChartNames.clear()
+    }
+
+    /// 正在看妈妈(无 link 的盘 + 本机记录);自己的盘是 `old`。
+    private func seedViewedMom() throws {
+        try seedCurrentChart()
+        try TestCharts.archive(mom, in: chartStore)
+        try ViewedChartPersistence.save(.init(contentHash: mom, alias: "妈妈"))
+    }
+    private let mom = "edit_mom_chart"
+    private let momNew = "edit_mom_new_chart"
+
+    private func makeViewedVM(alias: String) throws -> EditBirthViewModel {
+        try EditBirthViewModel.make(
+            snapshotHash: mom, apiClient: client, orchestrator: orchestrator,
+            entitlementStore: entitlementStore, chartStore: chartStore, linkStore: linkStore,
+            interpretStore: interpretStore, dailyStore: dailyStore,
+            compatibilityStore: compatibilityStore, replacement: replacement, rebind: rebind,
+            auth: SyncAuthStub(isLoggedIn: false), defaults: defaults,
+            cityLookup: { _ in nil }, viewedAlias: alias)
+    }
+
+    func testCorrectingAnotherPerson_NeverCreatesALinkAndFollowsTheViewedRecord() async throws {
+        try seedViewedMom()
+        CompatibilityRosterPersistence.saveV2(
+            personAHash: old, context: "general",
+            roster: .init(entries: [.archived(snapshotHash: mom)], selectedEntryID: nil))
+        var replacedNotices = 0
+        let token = NotificationCenter.default.addObserver(
+            forName: .primaryChartReplaced, object: nil, queue: nil
+        ) { _ in replacedNotices += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+        await client.setCalculateResponses([TestCharts.response(contentHash: momNew)])
+
+        let vm = try makeViewedVM(alias: "妈妈")
+        XCTAssertTrue(vm.isViewedOther)
+        XCTAssertNil(vm.oldAlias, "别人的盘 oldAlias 必须是 nil——传了称呼就会给它建 link")
+        XCTAssertEqual(vm.form.alias, "妈妈", "表单称呼用记录里的")
+        changeBirthDate(vm, to: "1991-07-01")
+        await vm.submit()
+        await vm.confirmReplacement()
+        await waitForReport()
+
+        // 没有新 link;自己的 link 不变;记录与称呼跟到新 hash
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: momNew), nil, "别人的盘不建 link")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己", "自己的 link 不变")
+        XCTAssertEqual(
+            ViewedChartPersistence.load(from: .standard),
+            .init(contentHash: momNew, alias: "妈妈"))
+        // 不上报、不发 primaryChartReplaced、不动合盘名单(那不是名单里的人)
+        XCTAssertTrue(replacement.reported.isEmpty, "别人的盘从没上过云,不上报替换")
+        XCTAssertEqual(replacedNotices, 0, "合盘会以为「我」换了——不发")
+        XCTAssertEqual(CompatibilityRosterPersistence.loadV2()?.entries, [.archived(snapshotHash: mom)])
+        XCTAssertNil(vm.confirmation)
+    }
+
+    func testCorrectingAnotherPerson_WithAPurchaseMovesItOnce() async throws {
+        try seedViewedMom()
+        try seedDeepPurchase(contentHash: mom)
+        await client.setCalculateResponses([TestCharts.response(contentHash: momNew)])
+
+        let vm = try makeViewedVM(alias: "妈妈")
+        changeBirthDate(vm, to: "1991-07-01")
+        await vm.submit()
+        await vm.confirmReplacement()
+
+        // 别人的盘买过命书:同样按「转一次」走,权益到新 hash
+        XCTAssertEqual(try entitlementHashes()["deep_tx"], "to_bazi_deep_deep_tx")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: momNew), nil)
+        XCTAssertEqual(
+            ViewedChartPersistence.load(from: .standard)?.contentHash, momNew)
+        XCTAssertNil(try BirthEditJournal.load(from: defaults))
+    }
+
+    func testRecoveryFinishesAnotherPersonsCorrectionAsTheirs() async throws {
+        try seedViewedMom()
+        try seedDeepPurchase(contentHash: mom)
+        var request = TestCharts.request(birthDatetime: "1991-07-01T14:30:00")
+        request.utcOffsetSeconds = 28800
+        try BirthEditJournal.save(
+            PendingBirthEdit(
+                oldHash: mom, newHash: momNew, newRequest: request, isViewedOther: true),
+            to: UserDefaults.standard)
+        await client.setCalculateResponses([TestCharts.response(contentHash: momNew)])
+        let env = AppEnvironment(modelContainer: container, apiClient: client, useMockClient: false)
+        var replacedNotices = 0
+        let token = NotificationCenter.default.addObserver(
+            forName: .primaryChartReplaced, object: nil, queue: nil
+        ) { _ in replacedNotices += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        await EditBirthRecovery.resumePending(environment: env)
+
+        XCTAssertEqual(try entitlementHashes()["deep_tx"], "to_bazi_deep_deep_tx")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: momNew), nil, "重放同样不建 link")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己")
+        XCTAssertEqual(
+            ViewedChartPersistence.load(from: .standard),
+            .init(contentHash: momNew, alias: "妈妈"), "重放收尾正在看的记录跟到新 hash")
+        let events = await client.events
+        XCTAssertTrue(events.isEmpty, "不上报云端替换: \(events)")
+        // 重放收尾同样按「别人」走:不发 primaryChartReplaced(合盘会以为「我」换了)
+        XCTAssertEqual(replacedNotices, 0)
+        XCTAssertNil(try BirthEditJournal.load(from: UserDefaults.standard))
+    }
+
+    func testPendingEditWithoutTheNewFieldStillDecodes() throws {
+        // 49.4 之前写下的记录没有 isViewedOther 键:自动合成的解码不认默认值(缺 key 直接
+        // keyNotFound),字段必须是可选类型——写成 `Bool = false` 老记录就解不开了
+        // (nil 的可选字段编码时本来就省 key;这里故意置 true 让 key 出现,再模拟老版本把它删掉)
+        var json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(
+                PendingBirthEdit(oldHash: old, newHash: new, newRequest: TestCharts.request(),
+                                 isViewedOther: true)))
+                as? [String: Any])
+        XCTAssertNotNil(json.removeValue(forKey: "isViewedOther"), "编码带上了新字段")
+        let data = try JSONSerialization.data(withJSONObject: json)
+        // 老记录必须解得开,且 isViewedOther 为 nil——`EditBirthRecovery` 按 `== true` 判断,
+        // nil 即按「自己」收尾。(字段若写成非可选 + 默认值,这一步 decode 直接 keyNotFound)
+        let decoded = try JSONDecoder().decode(PendingBirthEdit.self, from: data)
+        XCTAssertNil(decoded.isViewedOther)
+        XCTAssertEqual(decoded.oldHash, old)
+    }
+
+    func testNotAMistake_CancelsWithoutCommittingAndKeepsEverythingForTheViewOtherForm() async throws {
+        try seedCurrentChart()
+        try seedDeepPurchase(contentHash: old)
+        await client.setCalculateResponses([TestCharts.response(contentHash: new)])
+        let vm = try makeVM()
+        XCTAssertFalse(vm.isViewedOther)
+        changeBirthDate(vm, to: "1991-07-01")
+        await vm.submit()
+        XCTAssertNotNil(vm.confirmation, "有购买 → 先预检再确认")
+
+        // 「不是填错」= 确认框那头按取消收尾(RebindConfirmSheet 的 onNotAMistake 闭包做的事)
+        await vm.cancelConfirmation()
+
+        let events = await client.rebindEvents
+        XCTAssertFalse(events.contains { if case .rebind(false, _) = $0 { return true }; return false },
+                       "没有发出提交请求")
+        XCTAssertEqual(try entitlementHashes()["deep_tx"], old, "权益不动")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己", "自己的盘不动")
+        XCTAssertNil(try chartStore.get(contentHash: new), "刚排的盘丢掉")
+        XCTAssertNil(try BirthEditJournal.load(from: defaults))
+
+        // 表单带过去(49.3 的预填),称呼留空
+        let form = DeepAnalysisViewModel(orchestrator: orchestrator, entitlementStore: entitlementStore)
+        ViewOtherChartViewModel.prefill(from: vm.form, into: form)
+        _ = ViewOtherChartViewModel(form: form, orchestrator: orchestrator, linkStore: linkStore)
+        XCTAssertEqual(form.alias, "", "称呼留空")
+        XCTAssertEqual(form.birthDate, vm.form.birthDate, "刚填错的出生信息带过去")
+    }
+
+    /// 宿主开始关弹层(`beginClosing`:「不是填错」/ 换盘完成后等确认框收起的 450 毫秒窗口)
+    /// 期间表单冻结:`submit()` 不再排盘、不发请求。
+    func testBeginClosing_FreezesTheFormSoNothingIsSubmittedDuringTheDismissWindow() async throws {
+        try seedCurrentChart()
+        try seedDeepPurchase(contentHash: old)
+        let vm = try makeVM()
+        changeBirthDate(vm, to: "1991-07-01")
+        vm.beginClosing()
+        XCTAssertTrue(vm.isClosing)
+
+        await vm.submit()
+
+        let events = await client.rebindEvents
+        XCTAssertTrue(events.isEmpty, "收起窗口里不排盘、不发任何请求: \(events)")
+        XCTAssertNil(vm.confirmation)
+        XCTAssertNil(try chartStore.get(contentHash: new), "没有排出新盘")
+        XCTAssertEqual(try linkStore.findAlias(snapshotHash: old), "我自己", "自己的盘不动")
     }
 }

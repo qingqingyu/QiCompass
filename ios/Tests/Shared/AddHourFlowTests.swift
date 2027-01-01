@@ -51,10 +51,13 @@ final class AddHourFlowTests: XCTestCase {
         replacement = StubReplacementReporting(context: context)
         // roster 持久化走 UserDefaults.standard(进程级),测试间清干净防串扰
         CompatibilityRosterPersistence.clear()
+        // TASK-49.4:给正在看的别人补时辰,记录经 replaceLocally remap(走 .standard)
+        clearViewedRecords()
     }
 
     override func tearDownWithError() throws {
         CompatibilityRosterPersistence.clear()
+        clearViewedRecords()
         replacement = nil
         orchestrator = nil
         linkStore = nil
@@ -738,6 +741,38 @@ final class AddHourFlowTests: XCTestCase {
                                    _ message: String = "") async throws -> T {
         let value = try await expression()
         return try XCTUnwrap(value, message)
+    }
+
+    // MARK: - 给正在看的别人补时辰(TASK-49.4)
+
+    private func clearViewedRecords() {
+        UserDefaults.standard.removeObject(forKey: ViewedChartPersistence.key)
+        PurchasedChartNames.clear()
+    }
+
+    func testAddHourForTheViewedPerson_UsesTheNameInTheTitleOnlyAndCreatesNoLink() async throws {
+        let old = try archiveOldChart(alias: nil)   // 别人的盘:无 link
+        try ViewedChartPersistence.save(.init(contentHash: old.contentHash, alias: "妈妈"))
+        let vm = try AddHourViewModel.make(
+            snapshotHash: old.contentHash, orchestrator: orchestrator, chartStore: chartStore,
+            linkStore: linkStore, replacement: replacement, titleAlias: "妈妈")
+        XCTAssertEqual(vm.titleAlias, "妈妈")
+        XCTAssertNil(vm.displayAlias, "称呼只用于标题;传给 displayAlias 就会给别人建 link")
+        vm.setShichenHour(10)
+
+        let newResponse = try await XCTUnwrapAsync(await vm.submit())
+
+        XCTAssertNil(try linkStore.findAlias(snapshotHash: newResponse.contentHash), "不建 link")
+        XCTAssertEqual(
+            ViewedChartPersistence.load(from: .standard)?.contentHash, newResponse.contentHash,
+            "正在看的记录跟到新 hash,补完还在看妈妈")
+        // 有 link 的盘:titleAlias 让位给 displayAlias(本来就有称呼)
+        _ = try archiveOldChart(contentHash: "s10_with_link", alias: "我自己")
+        let linked = try AddHourViewModel.make(
+            snapshotHash: "s10_with_link", orchestrator: orchestrator, chartStore: chartStore,
+            linkStore: linkStore, replacement: replacement, titleAlias: "妈妈")
+        XCTAssertEqual(linked.displayAlias, "我自己")
+        XCTAssertNil(linked.titleAlias)
     }
 }
 

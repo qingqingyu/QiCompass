@@ -90,11 +90,16 @@ final class AddHourViewModel {
     /// 老盘 link 的展示别名(sheet 标题「为「妈妈」补充出生时辰」);nil = 老盘无
     /// link(临时人)→ 标题退普通版,且提交后不建 link。
     let displayAlias: String?
+    /// 只用来显示标题的称呼(TASK-49.4:正在看的别人的盘没有 link,`displayAlias` 为 nil,
+    /// 标题仍要写「为「妈妈」补充出生时辰」)。**绝不参与 link / 替换**——把它传给
+    /// `displayAlias` 就会给别人建 link。
+    let titleAlias: String?
 
     private init(
         snapshot: ChartSnapshot,
         placeTimeZone: TimeZone,
         displayAlias: String?,
+        titleAlias: String?,
         hourUnknownAccepted: Bool,
         orchestrator: DeepAnalysisOrchestrator,
         chartStore: ChartSnapshotStore,
@@ -104,6 +109,7 @@ final class AddHourViewModel {
         self.snapshot = snapshot
         self.placeTimeZone = placeTimeZone
         self.displayAlias = displayAlias
+        self.titleAlias = titleAlias
         self.hourUnknownAccepted = hourUnknownAccepted
         self.orchestrator = orchestrator
         self.chartStore = chartStore
@@ -118,7 +124,8 @@ final class AddHourViewModel {
         orchestrator: DeepAnalysisOrchestrator,
         chartStore: ChartSnapshotStore,
         linkStore: UserSnapshotLinkStore,
-        replacement: any ChartReplacementReporting
+        replacement: any ChartReplacementReporting,
+        titleAlias: String? = nil
     ) throws -> AddHourViewModel {
         guard let snapshot = try chartStore.get(contentHash: snapshotHash) else {
             throw AddHourError.targetSnapshotMissing(contentHash: snapshotHash)
@@ -132,6 +139,7 @@ final class AddHourViewModel {
             snapshot: snapshot,
             placeTimeZone: tz,
             displayAlias: alias,
+            titleAlias: alias == nil ? titleAlias : nil,
             hourUnknownAccepted: payload.isHourSilenced,
             orchestrator: orchestrator,
             chartStore: chartStore,
@@ -337,7 +345,9 @@ struct AddHourSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: BaziTheme.Spacing.sm) {
-            Text(vm.displayAlias.map { L10n.AddHour.forAlias($0) } ?? L10n.AddHour.title)
+            Text(vm.displayAlias.map { L10n.AddHour.forAlias($0) }
+                    ?? vm.titleAlias.map { L10n.AddHour.forAlias($0) }
+                    ?? L10n.AddHour.title)
                 .font(BaziFont.display(size: 20))
                 .tracking(2)
                 .foregroundStyle(BaziTheme.ink)

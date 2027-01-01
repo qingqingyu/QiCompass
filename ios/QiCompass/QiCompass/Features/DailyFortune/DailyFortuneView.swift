@@ -297,7 +297,9 @@ struct DailyFortuneView: View {
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
                 linkStore: env.userSnapshotLinkStore,
-                replacement: env.syncManager
+                replacement: env.syncManager,
+                // 正在看别人时标题写那个人的称呼(TASK-49.4;只用于显示,不建 link)
+                titleAlias: currentChart?.contentHash == hash ? currentChart?.otherAlias : nil
             )
         } catch {
             AppLogger.app.error(

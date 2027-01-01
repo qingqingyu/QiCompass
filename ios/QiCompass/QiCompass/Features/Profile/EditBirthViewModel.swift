@@ -24,6 +24,11 @@ enum EditBirthError: Error, LocalizedError {
 /// 换盘的本机收尾(TASK-32.8):权益记录改到新盘 → 替换本机命盘(TASK-32.7 共用例程:
 /// 关联 / 名单 / M4·M5 输入 remap / 删旧解读)→ 通知持有旧盘的页面 → 上报云端。
 /// 前两步任一失败 throw(调用方重试,幂等);上报在后台(失败进待上报队列)。
+///
+/// `isViewedOther`(TASK-49.4):更正的是正在看的别人的盘——权益改到新盘照做(别人的盘买过
+/// 命书,同样按「转一次、可改回一次」走),之后**不**建 link(alias 恒 nil)、**不**动合盘名单
+/// (那不是合盘名单里的人)、**不**发 `primaryChartReplaced`(合盘会以为「我」换了)、**不**上报
+/// 云端(别人的盘从没上过云)。页面刷新靠 `replaceLocally` 里 remapHash 发的 `viewedChartChanged`。
 @MainActor
 enum BirthEditCompletion {
     static func finish(
@@ -32,9 +37,15 @@ enum BirthEditCompletion {
         alias: String?,
         results: [EntitlementRebindItemResult],
         rebind: EntitlementRebindService,
-        replacement: any ChartReplacementReporting
+        replacement: any ChartReplacementReporting,
+        isViewedOther: Bool = false
     ) async throws {
         try rebind.applyLocalHashes(results)
+        if isViewedOther {
+            try replacement.chartReplacement.replaceLocally(
+                oldHash: oldHash, newHash: newHash, alias: nil, remapRoster: false)
+            return
+        }
         try replacement.chartReplacement.replaceLocally(
             oldHash: oldHash, newHash: newHash, alias: alias)
         ChartReplacementNotifier.postReplaced(oldHash: oldHash, newHash: newHash)
@@ -76,12 +87,19 @@ final class EditBirthViewModel {
     let oldHash: String
     /// 当前盘的 link 别名(nil = 无 link:新盘同样不建)。
     let oldAlias: String?
+    /// 正在更正别人的盘(TASK-49.4):称呼来自本机记录,`oldAlias` 恒 nil(传了称呼就会给别人
+    /// 建 link);表单里的称呼用它。nil = 自己的盘。
+    let viewedAlias: String?
     /// 表单(复用排盘表单的字段与校验)。
     let form: DeepAnalysisViewModel
 
     private(set) var phase: Phase = .idle
     /// 非 nil = 确认框在等用户(`RebindConfirmSheet` 挂它)。
     private(set) var confirmation: RebindConfirmationModel?
+    /// 弹层正在收起(TASK-49.4):确认框收起后宿主要等约 450 毫秒再关外层弹层(两层 sheet
+    /// 同一拍关掉会卡住),这段窗口里表单不能再提交——否则新排的盘没人收尾、新确认框被强行
+    /// 关掉。`beginClosing()` 之后 CTA / 取消 / 下滑关闭全部冻结,`submit()` 直接返回。
+    private(set) var isClosing = false
 
     private let apiClient: APIClient
     private let orchestrator: DeepAnalysisOrchestrator
@@ -95,6 +113,9 @@ final class EditBirthViewModel {
     private let rebind: EntitlementRebindService
     private let auth: any SyncAuthentication
     private let defaults: UserDefaults
+
+    /// 正在更正别人的盘(TASK-49.4)。
+    var isViewedOther: Bool { viewedAlias != nil }
 
     /// 当前盘存档里的出生信息请求(`ChartSnapshotStore.birthRequest`,自带服务端当时回的偏移)。
     /// 只用来判断「日期、时间、时区都没改」并沿用那份偏移(TASK-33.2);它的偏移会随新请求
@@ -113,10 +134,15 @@ final class EditBirthViewModel {
     var onUnchanged: (() -> Void)?
     /// 换盘完成回调(确认框已收起;宿主关 sheet、回到新盘)。
     var onReplaced: (() -> Void)?
+    /// 「不是填错,我想看别人的盘」(TASK-49.4):确认框已按取消收尾(清待办记录、丢掉刚排的盘),
+    /// 宿主在这里关外层弹层、打开「看别人的盘」(表单带过去、称呼留空)。nil = 不显示该按钮
+    /// (更正别人的盘时不传——那本身就是「看别人」)。
+    var onNotAMistake: (() async -> Void)?
 
     private init(
         oldHash: String,
         oldAlias: String?,
+        viewedAlias: String?,
         archivedRequest: BaziCalculateRequest,
         hourUnknownDisabledReason: String?,
         form: DeepAnalysisViewModel,
@@ -135,6 +161,7 @@ final class EditBirthViewModel {
     ) {
         self.oldHash = oldHash
         self.oldAlias = oldAlias
+        self.viewedAlias = viewedAlias
         self.archivedRequest = archivedRequest
         self.hourUnknownDisabledReason = hourUnknownDisabledReason
         self.form = form
@@ -155,6 +182,8 @@ final class EditBirthViewModel {
     /// 按当前盘装配:存档缺失 / 缺出生信息原料 → 显式 throw(宿主人话报错,不开空表单)。
     /// - `cityLookup`:按 geonameId 查城市库记录(预填 出生地,让表单显示与当初一致);
     ///   查不到时用存档字段拼一条等价记录,请求字段不变。
+    /// - `viewedAlias`(TASK-49.4):正在更正别人的盘时传那个人的称呼——`oldAlias` 强制 nil
+    ///   (别人的盘没有 link,新盘同样不建),表单称呼用它;nil = 自己的盘,行为不变。
     static func make(
         snapshotHash: String,
         apiClient: APIClient,
@@ -169,7 +198,8 @@ final class EditBirthViewModel {
         rebind: EntitlementRebindService,
         auth: any SyncAuthentication,
         defaults: UserDefaults = .standard,
-        cityLookup: (Int) throws -> CityRecord? = EditBirthViewModel.lookupCity
+        cityLookup: (Int) throws -> CityRecord? = EditBirthViewModel.lookupCity,
+        viewedAlias: String? = nil
     ) throws -> EditBirthViewModel {
         guard try chartStore.get(contentHash: snapshotHash) != nil else {
             throw EditBirthError.snapshotMissing(contentHash: snapshotHash)
@@ -177,13 +207,16 @@ final class EditBirthViewModel {
         guard let request = try chartStore.birthRequest(contentHash: snapshotHash) else {
             throw EditBirthError.birthInfoUnavailable(contentHash: snapshotHash)
         }
-        let alias = try linkStore.findAlias(snapshotHash: snapshotHash)
+        // 别人的盘:alias 强制 nil(哪怕哪天它有了 link,也不能让更正给它续上 / 建上 link)
+        let alias = viewedAlias != nil ? nil : try linkStore.findAlias(snapshotHash: snapshotHash)
         let form = DeepAnalysisViewModel(
             orchestrator: orchestrator, entitlementStore: entitlementStore)
-        try Self.seed(form: form, from: request, alias: alias ?? L10n.BirthForm.aliasDefault,
+        try Self.seed(form: form, from: request,
+                      alias: viewedAlias ?? alias ?? L10n.BirthForm.aliasDefault,
                       contentHash: snapshotHash, cityLookup: cityLookup)
         return EditBirthViewModel(
-            oldHash: snapshotHash, oldAlias: alias, archivedRequest: request,
+            oldHash: snapshotHash, oldAlias: alias, viewedAlias: viewedAlias,
+            archivedRequest: request,
             hourUnknownDisabledReason: Self.hourUnknownHint(snapshotHash: snapshotHash, rebind: rebind),
             form: form,
             apiClient: apiClient, orchestrator: orchestrator,
@@ -289,12 +322,19 @@ final class EditBirthViewModel {
 
     // MARK: - 提交
 
+    /// 宿主决定关弹层(`onReplaced` / `onNotAMistake` 两条路):只置标志,让表单在等待确认框
+    /// 收起的那段窗口里冻结(CTA loading、取消不可点、不许下滑关闭、`submit()` 直接返回)。
+    func beginClosing() {
+        isClosing = true
+    }
+
     /// 表单提交:校验 → 重排新盘 → 同盘直接结束 / 换盘进确认框。
-    /// 在飞(`phase == .submitting`)时再点不重复提交:流程里第一个网络等待之前就置在飞
-    /// 标记(CTA 靠它置灰),等待期间不会有两个 submit 并发。
+    /// 在飞(`phase == .submitting`)或正在收起(`isClosing`)时再点不重复提交:流程里第一个
+    /// 网络等待之前就置在飞标记(CTA 靠它置灰),等待期间不会有两个 submit 并发。
     func submit() async {
-        guard phase != .submitting else {
-            AppLogger.app.info("op=editBirth.submit skip reason=already_submitting")
+        guard phase != .submitting, !isClosing else {
+            let reason = isClosing ? "closing" : "already_submitting"
+            AppLogger.app.info("op=editBirth.submit skip reason=\(reason, privacy: .public)")
             return
         }
         let errors = form.validateForm()
@@ -414,7 +454,9 @@ final class EditBirthViewModel {
             // 下次启动重放
             do {
                 try BirthEditJournal.save(
-                    PendingBirthEdit(oldHash: oldHash, newHash: response.contentHash, newRequest: request),
+                    PendingBirthEdit(
+                        oldHash: oldHash, newHash: response.contentHash, newRequest: request,
+                        isViewedOther: isViewedOther),
                     to: defaults)
             } catch {
                 AppLogger.persistence.error(
@@ -498,7 +540,8 @@ final class EditBirthViewModel {
         do {
             try await BirthEditCompletion.finish(
                 oldHash: oldHash, newHash: response.contentHash, alias: oldAlias,
-                results: results, rebind: rebind, replacement: replacement)
+                results: results, rebind: rebind, replacement: replacement,
+                isViewedOther: isViewedOther)
         } catch {
             // 服务端已定、本机没落地:记录还在(确认路径写过),留在确认框重试
             AppLogger.persistence.error(
@@ -646,7 +689,8 @@ enum EditBirthRecovery {
             try await BirthEditCompletion.finish(
                 oldHash: pending.oldHash, newHash: response.contentHash,
                 alias: try env.userSnapshotLinkStore.findAlias(snapshotHash: pending.oldHash),
-                results: results, rebind: rebind, replacement: env.syncManager)
+                results: results, rebind: rebind, replacement: env.syncManager,
+                isViewedOther: pending.isViewedOther == true)
             BirthEditJournal.clear(defaults)
             AppLogger.app.notice(
                 "op=editBirth.recovery done oldHash=\(pending.oldHash.prefix(8), privacy: .public) rebound=\(results.count)"

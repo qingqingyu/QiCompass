@@ -100,6 +100,10 @@ struct ProfileView: View {
     @State private var showViewedAliasEdit = false
     /// 「看别人的盘」sheet VM(TASK-49.3;nil = 未打开)。
     @State private var viewOtherVM: ViewOtherChartViewModel?
+    /// 「不是填错,我想看别人的盘」(TASK-49.4):确认框已按取消收尾,记下要带过去的表单;
+    /// 外层「更正出生信息」弹层的 onDismiss 据此打开「看别人的盘」。两层弹层同一拍关掉会卡住,
+    /// 所以分两拍走。
+    @State private var viewOtherPrefill: DeepAnalysisViewModel?
 
     // MARK: 看别人的盘(TASK-49.2)
 
@@ -196,7 +200,13 @@ struct ProfileView: View {
                 )
             }
             // TASK-32.8:修改出生信息(排新盘 → 购买转移确认 → 替换当前盘 → 回到新盘)
-            .sheet(item: $editBirthVM) { vm in
+            .sheet(item: $editBirthVM, onDismiss: {
+                // 「不是填错」的第二拍:更正弹层收起后再开「看别人的盘」(表单带过去、称呼留空)
+                if let prefill = viewOtherPrefill {
+                    viewOtherPrefill = nil
+                    openViewOtherSheet(prefillFrom: prefill)
+                }
+            }) { vm in
                 EditBirthSheet(
                     vm: vm,
                     onCancel: { editBirthVM = nil },
@@ -1200,7 +1210,9 @@ struct ProfileView: View {
                 orchestrator: env.deepAnalysisOrchestrator,
                 chartStore: env.chartSnapshotStore,
                 linkStore: env.userSnapshotLinkStore,
-                replacement: env.syncManager
+                replacement: env.syncManager,
+                // 正在看别人时标题写那个人的称呼(TASK-49.4;只用于显示,不建 link)
+                titleAlias: current?.contentHash == hash ? current?.otherAlias : nil
             )
         } catch {
             AppLogger.app.error(
@@ -1226,10 +1238,28 @@ struct ProfileView: View {
                 compatibilityStore: env.compatibilitySnapshotStore,
                 replacement: env.syncManager,
                 rebind: env.entitlementRebindService,
-                auth: env.accountManager
+                auth: env.accountManager,
+                // 正在看别人:更正的是那个人(TASK-49.4)——不建 link、称呼不变、命书不动
+                viewedAlias: primary.isOther ? primary.alias : nil
             )
-            vm.onReplaced = {
-                // 等确认框收起后再关外层 sheet(两层 sheet 同一拍关闭会卡住),然后回到新盘
+            if !primary.isOther {
+                // 「不是填错,我想看别人的盘」只在更正自己的盘时有:这次更正作废(确认框那头已按
+                // 取消收尾),等确认框收起后再关外层弹层;onDismiss 打开「看别人的盘」。
+                // vm 弱捕获(只要它活着就能冻结表单;VM ↔ 闭包不成环),表单按值捕获
+                let form = vm.form
+                vm.onNotAMistake = { [weak vm] in
+                    // 先冻结表单再等:窗口里再点「保存并重排」会排出一张没人收尾的盘
+                    vm?.beginClosing()
+                    viewOtherPrefill = form
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(450))
+                        editBirthVM = nil
+                    }
+                }
+            }
+            vm.onReplaced = { [weak vm] in
+                // 先冻结表单,等确认框收起后再关外层 sheet(两层 sheet 同一拍关闭会卡住),然后回到新盘
+                vm?.beginClosing()
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(450))
                     editBirthVM = nil

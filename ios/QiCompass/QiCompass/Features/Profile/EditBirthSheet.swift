@@ -24,7 +24,7 @@ struct EditBirthSheet: View {
                 showsAlias: false,
                 ctaTitle: L10n.EditBirth.cta,
                 surface: BaziTheme.cardSurface,
-                isLoading: vm.phase == .submitting,
+                isLoading: vm.phase == .submitting || vm.isClosing,
                 // 当前盘有已购内容时「不知道出生时间」置灰(TASK-33.1)
                 hourUnknownDisabledReason: vm.hourUnknownDisabledReason
             )
@@ -40,13 +40,27 @@ struct EditBirthSheet: View {
         .background(BaziTheme.cardSurface)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        // 排盘在飞不许划走(半途离场 = 盘已落档却没人收尾)
-        .interactiveDismissDisabled(vm.phase == .submitting)
+        // 排盘在飞 / 正在收起(TASK-49.4:确认框已收,宿主等 450 毫秒再关外层)不许划走——
+        // 半途离场 = 盘已落档却没人收尾;收起窗口里再提交 = 新盘没人收尾
+        .interactiveDismissDisabled(vm.phase == .submitting || vm.isClosing)
         .sheet(item: confirmationBinding) { model in
             RebindConfirmSheet(
                 model: model,
                 onConfirm: { await vm.confirmReplacement() },
-                onCancel: { await vm.cancelConfirmation() }
+                onCancel: { await vm.cancelConfirmation() },
+                // TASK-49.4:没有购买 →「确认更正」;有能转的 →「是我填错了,转移」
+                titleWhenEmpty: L10n.Rebind.titleNone,
+                confirmTitle: L10n.Rebind.actionCorrect,
+                // 「不是填错」只在更正自己的盘时有:先按取消收尾(清记录、丢新盘),宿主再关外层
+                // 弹层、打开「看别人的盘」。提交请求已发出(commitAttempted)就不该出现——按钮
+                // 那时已隐藏,这里再拦一道
+                onNotAMistake: vm.onNotAMistake.map { handler in
+                    {
+                        guard !model.commitAttempted else { return }
+                        await vm.cancelConfirmation()
+                        await handler()
+                    }
+                }
             )
         }
         .onAppear { vm.onUnchanged = onUnchanged }
@@ -81,12 +95,14 @@ struct EditBirthSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(vm.phase == .submitting)
+                .disabled(vm.phase == .submitting || vm.isClosing)
             }
-            Text(L10n.EditBirth.subtitle)
+            // 说明两态(TASK-49.4):自己的盘——命书会跟着转;别人的盘——称呼不变
+            Text(vm.isViewedOther ? L10n.EditBirth.subtitleOther : L10n.EditBirth.subtitle)
                 .font(BaziFont.caption(size: 11))
                 .tracking(1)
                 .foregroundStyle(BaziTheme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, BaziTheme.Spacing.page)
     }

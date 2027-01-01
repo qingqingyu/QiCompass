@@ -2382,6 +2382,9 @@ enum L10n {
         /// 副题(改完重排;旧解读删除;已购内容可转)。
         static let subtitle = String(localized: "editbirth.sheet.subtitle")
 
+        /// 副题,正在更正别人的盘(TASK-49.4):称呼不变。zh: "填错了在这里改。称呼不变。"
+        static let subtitleOther = String(localized: "editbirth.sheet.subtitleOther")
+
         /// 提交 CTA。zh: "保存并重排";en: "Save & recalculate"
         static let cta = String(localized: "editbirth.sheet.cta")
 
@@ -2408,6 +2411,14 @@ enum L10n {
 
     enum Rebind {
         static let title = String(localized: "rebind.sheet.title")
+        /// 没有购买时的标题(TASK-49.4「确认更正」;合盘修改对方不传,仍用 `title`)。
+        /// zh: "确认更正";en: "Confirm the correction"
+        static let titleNone = String(localized: "rebind.sheet.titleNone")
+        /// 有可转的项时主按钮(TASK-49.4;更正自己的盘)。zh: "是我填错了，转移";en: "My mistake — move it"
+        static let actionCorrect = String(localized: "rebind.sheet.action.correct")
+        /// 「不是填错,我想看别人的盘」描边按钮(TASK-49.4)。
+        /// zh: "不是填错，我想看别人的盘";en: "Not a mistake — I want to view someone else's chart"
+        static let actionViewOther = String(localized: "rebind.sheet.action.viewOther")
         /// 预检在飞 / 本机判定前的占位。zh: "正在核对购买…"
         static let checking = String(localized: "rebind.sheet.checking")
         static let intro = String(localized: "rebind.sheet.intro")
