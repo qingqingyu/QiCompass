@@ -233,7 +233,7 @@ async def test_compatibility_free_no_entitlement_passes(interpret_client):
         "/api/interpret", json=_compat_free_payload())
     assert resp.status_code == 200, resp.json()
     body = resp.json()
-    assert body["prompt_version"] == 9  # v9(2026-12-24 整份重写成平常话;v7 起去 AI 味)
+    assert body["prompt_version"] == 10  # v10(2027-01-02 口头禅与句长两行;v9 整份重写成平常话)
     assert body["interpretation"]
 
 
@@ -267,6 +267,6 @@ async def test_compatibility_paid_with_entitlement_passes(
         "/api/interpret", json=_compat_paid_payload())
     assert resp.status_code == 200, resp.json()
     body = resp.json()
-    assert body["prompt_version"] == 9  # v9(2026-12-24 整份重写成平常话;v7 起去 AI 味)
+    assert body["prompt_version"] == 10  # v10(2027-01-02 口头禅与句长两行;v9 整份重写成平常话)
     assert body["interpretation"]
 

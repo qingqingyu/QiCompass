@@ -209,7 +209,7 @@ def test_compatibility_v4_chapter_title_standalone_rule():
         assert "The whole text is in English, even when a name is written in Chinese" in en, module
 
 
-def test_compatibility_versions_bumped_v9():
+def test_compatibility_versions_bumped_v10():
     """v3→4(2026-09-27):名字化 + 干支接地 + 纯中文 + 标题行;v4→5
     (2026-10-08):COMPATIBILITY_RULE_VERSION 1→2 联动补课;v5→6(2026-11-09):
     COMPATIBILITY_RULE_VERSION 2→3 联动(xiji v2 旺衰公式改变喜忌 → 合盘
@@ -218,9 +218,10 @@ def test_compatibility_versions_bumped_v9():
     第二轮——用户盲评落选(命理味重 / 句长 / 编场景),改「五行为主、十神点到、
     一句一件事、动作写模式不编场景」(docs/去AI味-合盘与问事-plan.md S7 二轮);
     v8→9(2026-12-24):整份重写成平常话(先说人会怎么做,五行每章点到一两句),
-    两个模块同时改用低思考强度(config.MODULE_EFFORTS)。"""
-    assert PROMPT_VERSIONS["compatibility_free"] == 9
-    assert PROMPT_VERSIONS["compatibility_paid"] == 9
+    两个模块同时改用低思考强度(config.MODULE_EFFORTS);v9→10(2027-01-02):删「每句有主语、二三十
+    个字」,「多半 / 容易 / 往往」收到一章最多一次。"""
+    assert PROMPT_VERSIONS["compatibility_free"] == 10
+    assert PROMPT_VERSIONS["compatibility_paid"] == 10
 
 
 def test_compatibility_no_scene_presets_in_chapter_notes():

@@ -41,8 +41,8 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 # + 在 prompts/CHANGELOG.md 对应小节记一条。各版本的历史与动机只在 CHANGELOG 里,
 # 这里每行只留一句当前版本说明。
 PROMPT_VERSIONS: dict[str, int] = {
-    "compatibility_free": 9,    # 合盘免费 2 章;写法与 _paid 同一份;v9 整份重写成平常话(先说人会怎么做,五行点到)
-    "compatibility_paid": 9,    # 合盘付费 4 章;v9 同上,未来三年直接给「谁顺谁费力」
+    "compatibility_free": 10,   # 合盘免费 2 章;写法与 _paid 同一份;v9 重写成平常话;v10 去掉「句句主语、二三十字」,「多半」一章最多一次
+    "compatibility_paid": 10,   # 合盘付费 4 章;v9 未来三年直接给「谁顺谁费力」;v10 同 _free
     "daily_fortune": 8,         # 每日运势 JSON 五段;v8 去 AI 味(主句与各段不写术语);unknown_hour 变体共用此版本号
     "daily_ask": 5,             # 问事(踩盘问答),上下文由端点组装;v5 去 AI 味(写给不懂命理的人,正文不写术语)
     "daily_fortune_image": 3,   # 每日运势插画:无 .md 模板(image_prompt.py 拼装),版本只用于缓存键
