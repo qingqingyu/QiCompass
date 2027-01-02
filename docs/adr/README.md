@@ -16,8 +16,8 @@ QiCompass 的关键架构与算法决策。每条记录"为什么这样定" — 
 | [0006](0006-geju-cut-v1-fuzzy-narrative.md) | 格局判定 v1 砍掉,LLM 模糊叙事 | 2026-07-09 | accepted |
 | [0007](0007-congge-threshold-honest-degradation.md) | 从格检测 = 简单阈值 + 诚实降级(决策 1b / D3) | 2026-07-10 | accepted |
 | [0008](0008-chartsnapshot-content-addressing.md) | ChartSnapshot 内容寻址 + schema/identity 分离(决策 3 / 3b / D1) | 2026-07-10 | accepted |
-| [0009](0009-ai-cache-two-tier.md) | AI 解读缓存 = 客户端 SwiftData + 后端 SQLite 两级(决策 4 / D2) | 2026-07-10 | accepted |
-| [0010](0010-ai-provider-single-no-fallback.md) | AI provider 单选(anthropic \| openai),不自动 fallback | 2026-07-09 | accepted |
+| [0009](0009-ai-cache-two-tier.md) | AI 解读缓存 = 客户端 SwiftData + 后端 SQLite 两级(决策 4 / D2) | 2026-07-10 | accepted, amended 2027-01-02 |
+| [0010](0010-ai-provider-single-no-fallback.md) | AI provider 由部署配置静态决定(可按模块分路),不自动 fallback | 2026-07-09 | accepted, amended 2027-01-02 |
 | [0011](0011-compatibility-qualitative-no-score.md) | 合盘定性不给数字分,4 维评估 + 流年同步标签 | 2026-07-09 | accepted |
 | [0012](0012-daily-fortune-on-demand-24h.md) | 每日运势按需生成 + 24h 缓存,不用 Background Tasks | 2026-07-09 | accepted |
 | [0013](0013-monetization-consumable-iap-per-hash.md) | 付费 = 消耗型 IAP per-content_hash,不做订阅 | 2026-07-18 | accepted |

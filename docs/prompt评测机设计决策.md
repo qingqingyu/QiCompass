@@ -5,7 +5,7 @@
 
 
 Generated on 2026-08-17
-Status: **IMPLEMENTED**(2026-08-18,S01-S06 代码落地,pytest 全绿;首轮真实基线与裁判校准待跑——见文末「实施偏差记录」与 CLAUDE.md「Prompt 回归守护栏」;slice 明细见 `docs/prompt评测机-slices/`)
+Status: **IMPLEMENTED**(2026-08-18,S01-S06 代码落地,pytest 全绿;真实基线已跑并进 git(现状见 CLAUDE.md),裁判校准没有完成记录——见文末「实施偏差记录」与 CLAUDE.md「Prompt 回归守护栏」;slice 明细见 `docs/prompt评测机-slices/`)
 关联文档: `bazi-app-design-doc.md` / `命理引擎设计决策.md` / `DESIGN.md` / `CLAUDE.md`(红线:确定性 / LLM 只润色不判断 / 错误显式传播 / 不擅自加依赖)
 关联 ADR: `docs/adr/0004`(喜忌确定性)/ `0005`(神煞 20 固定清单)/ `0006`(格局砍掉模糊叙事)/ `0007`(从格诚实降级)/ `0009`(AI 两级缓存)/ `0010`(AI provider 单选无 fallback)
 
@@ -224,6 +224,8 @@ JUDGE_API_KEY    默认 = 对应 provider 的 key
 11. **去 AI 味风格检测同目录、不同机**(2026-12-21,规格 `docs/去AI味-合盘与问事-plan.md`):Q2 目录里多了 `checks/style.py`(文风「尺子」)+ `checks/style_words.tsv` + `style_sample.py`(采样)+ `style_fixtures.py`,输出落 `runs/style/`(同样 gitignore)。它只给合盘 / 问事量文风:主 runner 不 import、不进 verdict、不设阈值(只是信号,最终以用户盲评为准),签名也不是 Q1 约束的 `(module, parsed_output, engine_result)`——下面「不做」表里的「老 3 模块接入」指回归判据,仍然不做
 
 遗留真人步骤(代码已就绪):首轮真实基线(160 次调用)前需完成 S05 裁判校准三步 + S06 的 L2 failure 全量人工复核。
+
+> **2027-01-02 更新**:真实基线 2026-10 起已经跑过并重设过几次(`runs/BASELINE`,现值与注意事项见 CLAUDE.md「Prompt 回归守护栏」);S05 裁判校准三步在仓库里没有完成记录。
 
 ---
 
