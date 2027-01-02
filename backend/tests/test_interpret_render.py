@@ -339,7 +339,25 @@ def test_daily_fortune_version_bumped_s09_then_s6():
     解析、候选回落 iOS 确定性表)。"""
     # v7(F2,2026-11-23):en 加显式语言指令;zh/zh-hant 内容不变
     # v8(2026-12-26 去 AI 味):正文不写术语、主句不再用十神定调;JSON 契约不变
-    assert PROMPT_VERSIONS["daily_fortune"] == 8
+    # v9(2027-01-02):只改时辰未知变体的固定收尾句,主模板正文不变
+    assert PROMPT_VERSIONS["daily_fortune"] == 9
+
+
+@pytest.mark.parametrize("language,quotes,banned", [
+    ("zh", "「」", ("喜忌", "时辰", "时柱", "日柱", "流日", "日主", "五行", "十神")),
+    ("zh-hant", "「」", ("喜忌", "時辰", "時柱", "日柱", "流日", "日主", "五行", "十神")),
+    ("en", '""', ("Favorable", "Pillar", "Day Master", "element", "hourly", "—")),
+])
+def test_unknown_hour_fixed_reminder_obeys_its_own_rules(language, quotes, banned):
+    """时辰未知变体的固定收尾句不得用同一份模板自己禁的词。
+    v8 加了「正文不写术语」「不得提及时辰运势」,收尾句却还写着「解锁喜忌与时辰运势」。"""
+    template = _load_template(
+        "daily_fortune_unknown_hour", language, PROMPT_VERSIONS["daily_fortune"])
+    line = next(ln for ln in template.splitlines() if ln.startswith("- reminder"))
+    sentence = line[line.index(quotes[0]) + 1:line.rindex(quotes[1])]
+    assert sentence, f"{language} 取不到固定收尾句:{line}"
+    hits = [w for w in banned if w.lower() in sentence.lower()]
+    assert not hits, f"{language} 固定收尾句用了模板禁的词 {hits}:{sentence}"
 
 
 # ===== validate_context 单元测试 =====
