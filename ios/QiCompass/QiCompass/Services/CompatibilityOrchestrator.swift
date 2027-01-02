@@ -661,6 +661,59 @@ enum ForbiddenWords {
         "will certainly", "without a doubt", "100%",
     ]
 
+    /// 否定写法不算绝对结论(与后端 forbidden_words.NEGATORS 保持一致):紧挨着禁词
+    /// 前面是这些词时不算命中,同一个词在别处不带否定地出现照拦。此前只看字连没连
+    /// 在一起,「未必分歧」命中「必分」,整篇解读被丢掉。
+    static let negators: [String] = [
+        "不", "未", "未必", "没", "没有", "无", "沒", "沒有", "無",
+        "不是", "并非", "並非", "绝非", "絕非",
+        "不代表", "不意味着", "不意味著", "不等于", "不等於", "不见得", "不見得",
+    ]
+    /// 「要不一定会吵」是「否则一定会」,不是否定
+    private static let notANegation = "要不"
+    /// 这几个词否定写法也不放行:宿命腔本身就要拦(「你们不是注定在一起的人」)
+    static let neverExempt: Set<String> = ["注定", "註定", "destined to"]
+
+    /// 英文否定(镜像 backend _EN_NEGATION):紧挨着短语,中间最多两个副词或 be / a。
+    /// 静态正则编译失败理论不可达;失败则一律不放行(偏严)并留痕。
+    private static let englishNegation: NSRegularExpression? = {
+        let pattern = #"(?:(?:\b(?:not|never|cannot)|n['’]t)"#
+            + #"|\b(?:nothing|nobody|none\s+of\s+(?:this|that|it|these)|no\s+[a-z]+)"#
+            + #"(?:\s+(?:here|there))?\s+(?:is|are|was|were))"#
+            + #"(?:\s+(?:necessarily|actually|really|automatically|always|be|a)){0,2}\s+$"#
+        do {
+            return try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+        } catch {
+            AppLogger.app.error("ForbiddenWords.english_negation_compile_failed error=\(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }()
+
+    private static func negatedChinese(_ before: Substring) -> Bool {
+        negators.contains { before.hasSuffix($0) } && !before.hasSuffix(notANegation)
+    }
+
+    private static func negatedEnglish(_ before: Substring) -> Bool {
+        guard let regex = englishNegation else { return false }
+        let text = String(before)
+        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    /// word 在 text 里是否至少有一处不带否定(neverExempt 的词出现即算)。
+    private static func occursUnnegated(
+        _ word: String, in text: String, negations: [(Substring) -> Bool]
+    ) -> Bool {
+        var searchStart = text.startIndex
+        while let found = text.range(of: word, range: searchStart..<text.endIndex) {
+            let before = text[..<found.lowerBound]
+            if neverExempt.contains(word) || !negations.contains(where: { $0(before) }) {
+                return true
+            }
+            searchStart = text.index(after: found.lowerBound)
+        }
+        return false
+    }
+
     /// 英文短语预编译匹配器(镜像 backend 模块级一次编译;静态词表编译失败
     /// 理论不可达,回退字面子串并留痕)。
     private enum EnglishMatcher {
@@ -685,21 +738,30 @@ enum ForbiddenWords {
 
     /// 扫描文本,返回所有命中禁词(去重保序)。
     /// 空列表 = 通过;非空 = 拦截。
-    /// 中文词简单 contains;英文短语(D2)整词匹配(词边界防误杀)。
+    /// 中文词子串匹配,英文短语(D2)整词匹配(词边界防误杀);两者都放过紧挨着
+    /// 否定词的那一处(见 negators)。
     static func scan(_ text: String) -> [String] {
         var hits: [String] = []
-        for word in absoluteConclusions where text.contains(word) {
+        for word in absoluteConclusions
+        where occursUnnegated(word, in: text, negations: [negatedChinese]) {
             if !hits.contains(word) { hits.append(word) }
         }
         let range = NSRange(text.startIndex..., in: text)
         for (phrase, matcher) in englishMatchers where !hits.contains(phrase) {
             switch matcher {
             case .regex(let regex):
-                if regex.firstMatch(in: text, range: range) != nil {
+                let unnegated = regex.matches(in: text, range: range).contains { match in
+                    guard let matched = Range(match.range, in: text) else { return true }
+                    return neverExempt.contains(phrase)
+                        || !negatedEnglish(text[..<matched.lowerBound])
+                }
+                if unnegated {
                     hits.append(phrase)
                 }
             case .literal:
-                if text.contains(phrase) {
+                // "100%" 中英文里都会出现,两套否定词都认
+                if occursUnnegated(
+                    phrase, in: text, negations: [negatedChinese, negatedEnglish]) {
                     hits.append(phrase)
                 }
             }

@@ -5,6 +5,8 @@ US-COMP-04:后端禁词守卫。词表与客户端 ForbiddenWords.absoluteConclu
 
 from __future__ import annotations
 
+import pytest
+
 from app.ai.forbidden_words import ABSOLUTE_CONCLUSIONS, ABSOLUTE_ENGLISH_PHRASES, scan
 
 
@@ -91,3 +93,41 @@ def test_traditional_pass_text_not_overblocked():
     """T9 反例:繁体正常叙事(模糊语气)不误伤。"""
     assert scan("兩人性情較合,傾向互補") == []
     assert scan("此事較難成行,容易生變") == []
+
+
+# ---------- 否定写法(2027-01-02 前只看字连没连在一起) ----------
+# 与 iOS CompatibilityForbiddenWordsTests 同一组例句,改一边要改两边
+
+NEGATED_ALLOWED = [
+    "事情本身未必分歧", "这件事不必分工", "他不一定会同意", "你们不一定不会吵",
+    "努力了也未必成功", "这没有绝对的对错", "這並非絕對", "這也不一定會發生",
+    "这不代表一定会分开", "两者没有必然联系", "他不见得一定会走", "这不是百分之百的事",
+    "This is not guaranteed to last.", "You two are not doomed.",
+    "Nothing here is guaranteed to happen.", "It isn’t necessarily doomed.",
+    "I am not 100% sure.", "It cannot be guaranteed to work.",
+]
+
+STILL_BLOCKED = [
+    ("你们必分手", ["必分"]),
+    ("这事未必分得清,但你们必分手", ["必分"]),
+    ("赶紧说开,要不一定会吵起来", ["一定会"]),
+    ("无论如何一定会分开", ["一定会"]),
+    ("这阵子是非一定会多", ["一定会"]),
+    ("你们不是注定在一起的人", ["注定"]),
+    ("你这人绝对不会改", ["绝对"]),
+    ("Whether you like it or not you will definitely leave.", ["will definitely"]),
+    ("You are not destined to be together.", ["destined to"]),
+    ("No question, this is guaranteed to fail.", ["guaranteed to"]),
+    ("It is not just guaranteed to fail.", ["guaranteed to"]),
+    ("Not everyone agrees. It is doomed.", ["doomed"]),
+]
+
+
+@pytest.mark.parametrize("text", NEGATED_ALLOWED)
+def test_negated_phrasing_is_allowed(text):
+    assert scan(text) == []
+
+
+@pytest.mark.parametrize("text,expected", STILL_BLOCKED)
+def test_absolute_claims_stay_blocked(text, expected):
+    assert scan(text) == expected

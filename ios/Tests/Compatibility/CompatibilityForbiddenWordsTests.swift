@@ -160,3 +160,42 @@ extension CompatibilityForbiddenWordsTests {
         XCTAssertEqual(ForbiddenWords.absoluteEnglishPhrases.count, 7)
     }
 }
+
+// MARK: - 否定写法(2027-01-02 前只看字连没连在一起)
+// 与 backend tests/test_forbidden_words.py 同一组例句,改一边要改两边
+
+extension CompatibilityForbiddenWordsTests {
+    func test扫描_否定写法_放行() {
+        let texts = [
+            "事情本身未必分歧", "这件事不必分工", "他不一定会同意", "你们不一定不会吵",
+            "努力了也未必成功", "这没有绝对的对错", "這並非絕對", "這也不一定會發生",
+            "这不代表一定会分开", "两者没有必然联系", "他不见得一定会走", "这不是百分之百的事",
+            "This is not guaranteed to last.", "You two are not doomed.",
+            "Nothing here is guaranteed to happen.", "It isn’t necessarily doomed.",
+            "I am not 100% sure.", "It cannot be guaranteed to work.",
+        ]
+        for t in texts {
+            XCTAssertEqual(ForbiddenWords.scan(t), [], "否定写法不应命中: \(t)")
+        }
+    }
+
+    func test扫描_绝对结论_照拦() {
+        let cases: [(String, [String])] = [
+            ("你们必分手", ["必分"]),
+            ("这事未必分得清,但你们必分手", ["必分"]),
+            ("赶紧说开,要不一定会吵起来", ["一定会"]),
+            ("无论如何一定会分开", ["一定会"]),
+            ("这阵子是非一定会多", ["一定会"]),
+            ("你们不是注定在一起的人", ["注定"]),
+            ("你这人绝对不会改", ["绝对"]),
+            ("Whether you like it or not you will definitely leave.", ["will definitely"]),
+            ("You are not destined to be together.", ["destined to"]),
+            ("No question, this is guaranteed to fail.", ["guaranteed to"]),
+            ("It is not just guaranteed to fail.", ["guaranteed to"]),
+            ("Not everyone agrees. It is doomed.", ["doomed"]),
+        ]
+        for (text, expected) in cases {
+            XCTAssertEqual(ForbiddenWords.scan(text), expected, text)
+        }
+    }
+}
