@@ -9,7 +9,7 @@
 | 文件 | 内容 | 状态 |
 |---|---|---|
 | `listing-zh.md` | 旧版中国区商店文案 | **已作废**,以 `docs/appstore-metadata.md` 三语版为准 |
-| `iap-listing.md` | 三个内购的三语显示名称 / 描述 + 审核备注 | v0.2(2026-12-28),待用户过目 |
+| `iap-listing.md` | 三个内购的三语显示名称 / 描述 + 审核备注 | v0.3(2027-01-02 合盘价改 $12.99),待用户过目 |
 | `privacy-policy.md` | 隐私政策可发布正文 | v0.5(2026-12-30 第五、六章不再收集输入、分级 9+;生效日期 2026-12-30、联系邮箱 hello@knowfate.app;官网页 `site/src/pages/{en,zh-hant}/privacy.astro` 对称维护;公开 URL 2026-12-18 已上线);**v0.5 待重新部署官网** |
 | `review-compliance.md` | 审核合规要点(话术边界 / 隐私 / IAP / 年龄分级) | v0.4(2026-12-30) |
 | `screenshots-plan.md` | 截图与预览视频规划 | 草稿 v0.1(规划完,图未做) |
@@ -22,7 +22,7 @@
 - [ ] 3. 截图制作(按 `screenshots-plan.md`,可用 promo-site 生成内容 + 模拟器截图)
 - [ ] 4. 重新部署官网,让隐私政策 v0.5 上线(网址 knowfate.app/en/privacy 与 /zh-hant/privacy 已在线)
 - [x] 5. 技术支持 URL:https://knowfate.app/en/support(2026-12-28 实测在线)
-- [ ] 6. IAP 商品配置:深度 $17.99 / 合盘 $11.99 / 问事 15 问 $4.99(消耗型,文案见 `iap-listing.md`)
+- [ ] 6. IAP 商品配置:深度 $17.99 / 合盘 $12.99 / 问事 15 问 $4.99(消耗型,文案见 `iap-listing.md`;合盘价 2027-01-02 按 App Store Connect 实配由 $11.99 更新)
 - [ ] 7. 年龄分级问卷(按 `review-compliance.md` §年龄分级作答)
 - [ ] 8. TestFlight 内测(已有 M6 流程)→ 提交审核
 
