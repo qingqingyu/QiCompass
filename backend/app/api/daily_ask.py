@@ -101,7 +101,11 @@ _REPEAT_NOTES = {
 
 # follow_up_suggestions 契约(与 v6 ask_suggestions 同口径)
 _MAX_FOLLOW_UPS = 3
+# 每条追问的字符上限。英文单独放宽:模板要的 4–10 个英文词本来就有 50–60 个字符,
+# 实测 149 条最长 67,上限 60 让 50 次英文提问里 5 次整条作废(2027-01-02);追问
+# 点选后当问题发回,提问上限 200,放到 120 不会撞线
 _FOLLOW_UP_MAX_LEN = 60
+_FOLLOW_UP_MAX_LEN_EN = 120
 _ANSWER_MAX_LEN = 2000
 
 
@@ -159,7 +163,7 @@ def build_daily_ask_prompt(
     return render_prompt("daily_ask", context, language=language)
 
 
-def _parse_daily_ask_output(text: str) -> dict:
+def _parse_daily_ask_output(text: str, *, language: str) -> dict:
     """校验 LLM 输出契约 {answer, follow_up_suggestions}。
 
     围栏剥离复用 interpret._strip_code_fences(单一算法事实源;服务端是
@@ -182,17 +186,18 @@ def _parse_daily_ask_output(text: str) -> dict:
             "问事回复顶层不是 JSON 对象", reason="bad_response")
     answer = data.get("answer")
     follow_ups = data.get("follow_up_suggestions")
+    max_len = _FOLLOW_UP_MAX_LEN_EN if language == "en" else _FOLLOW_UP_MAX_LEN
     if (not isinstance(answer, str) or not answer.strip()
             or len(answer) > _ANSWER_MAX_LEN):
         raise AIProviderError(
             "问事回复 answer 缺失/非字符串/超长", reason="bad_response")
     if (not isinstance(follow_ups, list) or not follow_ups
             or len(follow_ups) > _MAX_FOLLOW_UPS
-            or not all(isinstance(s, str) and 1 <= len(s) <= _FOLLOW_UP_MAX_LEN
+            or not all(isinstance(s, str) and 1 <= len(s) <= max_len
                        for s in follow_ups)):
         raise AIProviderError(
             f"问事回复 follow_up_suggestions 须为 1-{_MAX_FOLLOW_UPS} 条"
-            "非空字符串(每条 ≤60 字)", reason="bad_response")
+            f"非空字符串(每条 ≤{max_len} 字)", reason="bad_response")
     return {"answer": answer, "follow_up_suggestions": follow_ups}
 
 
@@ -386,7 +391,7 @@ async def daily_ask(
     ai_client = resolve_ai_client(request.app.state.ai_client, "daily_ask")
     try:
         raw = await ai_client.interpret(prompt, module="daily_ask")
-        payload = _parse_daily_ask_output(raw)
+        payload = _parse_daily_ask_output(raw, language=language)
     except AIProviderError:
         await _refund_charge(request, owner=owner, day=day,
                              ip_bucket=ip_bucket, charged_from=charged_from)

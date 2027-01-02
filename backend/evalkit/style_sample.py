@@ -315,7 +315,7 @@ def parsed_text(case: SampleCase, raw: str) -> str:
     if case.module in COMPAT_MODULES:
         name_a, name_b = compat_names(case)
         return _maybe_replace_ab_labels(raw, name_a, name_b, case.language)
-    return _parse_daily_ask_output(raw)["answer"]
+    return _parse_daily_ask_output(raw, language=case.language)["answer"]
 
 
 def lint_names(case: SampleCase) -> tuple[str, ...]:

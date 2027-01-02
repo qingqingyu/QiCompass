@@ -132,7 +132,7 @@ final class ChapterContentTests: XCTestCase {
         guard case .evidenceFold(let notes) = content.nodes[5] else {
             return XCTFail("末节点应为据折叠区，实际:\(content.nodes[5])")
         }
-        XCTAssertEqual(notes.map(\.label), ["主线", "核心循环", "能力来源"])
+        XCTAssertEqual(notes.map(\.label), ["主线", "反复走的圈", "能力来源"])
         XCTAssertTrue(notes[1].text.contains("透出计数"))
     }
 
@@ -369,7 +369,7 @@ final class ChapterContentTests: XCTestCase {
             return title
         }
         XCTAssertEqual(titles, [
-            "它最自然的运行模式是什么?",
+            "它最自然的运转方式是什么?",
             "它最怕什么环境?",
             "它最适合什么类型的生活结构?",
             "它更适合稳定型人生，还是高变量人生?",
@@ -397,7 +397,7 @@ final class ChapterContentTests: XCTestCase {
         guard let content = ChapterContent.parse(json, for: .m3) else {
             return XCTFail("应解析成功")
         }
-        guard case .section("它最自然的运行模式是什么?", let children)? = content.nodes.first,
+        guard case .section("它最自然的运转方式是什么?", let children)? = content.nodes.first,
               case .fields(let fields)? = children.first else {
             return XCTFail("通用回落应为问句门头+键值组，实际:\(content.nodes)")
         }
@@ -490,8 +490,8 @@ final class ChapterContentTests: XCTestCase {
             return title
         }
         XCTAssertEqual(titles, [
-            "我的命局能量循环路径是什么?",
-            "我的优势杠杆在哪里?",
+            "我的能量是怎么转的?",
+            "我的能量用在哪里最值得?",
             "往上走的时候，最容易卡在哪?",
             "我的升级路线是什么?",
         ])
@@ -526,7 +526,7 @@ final class ChapterContentTests: XCTestCase {
         guard let content = ChapterContent.parse(json, for: .m6) else {
             return XCTFail("应解析成功")
         }
-        guard case .section("我的优势杠杆在哪里?", _)? = content.nodes.first else {
+        guard case .section("我的能量用在哪里最值得?", _)? = content.nodes.first else {
             return XCTFail("通用回落应为问句门头,实际:\(content.nodes)")
         }
     }
@@ -633,7 +633,7 @@ final class ChapterContentTests: XCTestCase {
             "我最自然、不费力的能力是什么?",
             "哪种能力是后天环境训练出来的?",
             "哪些能力外人看着像优点，其实在消耗你?",
-            "如果只能保留一项能力当作杠杆，是哪一项?",
+            "如果只能保留一项能力，是哪一项?",
         ])
         guard case .section(_, let innateChildren)? = content.nodes.first,
               case .items(let items)? = innateChildren.first else {
@@ -1023,8 +1023,8 @@ final class ChapterContentTests: XCTestCase {
             ChapterLayer(role: "潜伏", names: ["伤官", "偏财"], termKeys: ["伤官", "偏财"], tied: false),
         ])
 
-        guard case .section("核心循环", let loopChildren) = content.nodes[1] else {
-            return XCTFail("次节点应为「核心循环」")
+        guard case .section("反复走的圈", let loopChildren) = content.nodes[1] else {
+            return XCTFail("次节点应为「反复走的圈」")
         }
         guard case .headline(let loopHeadline)? = loopChildren.first else {
             return XCTFail("循环首子节点应为结论句，实际:\(loopChildren)")
@@ -1070,11 +1070,11 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("末节点应为据折叠，实际:\(content.nodes[4])")
         }
         XCTAssertEqual(notes.count, 5)
-        XCTAssertEqual(notes[0].label, "核心循环")
+        XCTAssertEqual(notes[0].label, "反复走的圈")
         XCTAssertEqual(notes[0].text, "起点 七杀　终点 正印")
         XCTAssertEqual(notes[1].label, "驱动")
         XCTAssertEqual(notes[2].label, "主线", "evidence 段开始")
-        XCTAssertEqual(notes[3].label, "核心循环")
+        XCTAssertEqual(notes[3].label, "反复走的圈")
         XCTAssertEqual(notes[4].label, "能力来源")
     }
 
@@ -1103,8 +1103,8 @@ final class ChapterContentTests: XCTestCase {
             return XCTFail("缺 headline 的 v9 形态(main_axis 有 headline)仍应特化")
         }
         guard content.nodes.count > 1,
-              case .section("核心循环", let loopChildren) = content.nodes[1] else {
-            return XCTFail("核心循环节应在，实际:\(content.nodes)")
+              case .section("反复走的圈", let loopChildren) = content.nodes[1] else {
+            return XCTFail("反复走的圈节应在，实际:\(content.nodes)")
         }
         XCTAssertTrue(loopChildren.contains {
             if case .lead(let s) = $0 { return s.contains("压力被吸收") }

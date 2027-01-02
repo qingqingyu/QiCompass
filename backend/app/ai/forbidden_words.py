@@ -31,6 +31,20 @@ ABSOLUTE_CONCLUSIONS: list[str] = [
     "一定會", "一定不會", "鐵定", "絕對", "必破財", "註定",
 ]
 
+# 否定写法不算绝对结论(2027-01-02)。此前只看字连没连在一起:「未必分歧」命中
+# 「必分」、「不一定会」命中「一定会」,说的明明是「不一定」,整篇却被拦掉。现在
+# 紧挨着禁词前面是下列否定词时不算命中;同一个词在别处不带否定地出现照样拦。
+# 与客户端 ForbiddenWords.negators 保持一致。
+NEGATORS: tuple[str, ...] = (
+    "不", "未", "未必", "没", "没有", "无", "沒", "沒有", "無",
+    "不是", "并非", "並非", "绝非", "絕非",
+    "不代表", "不意味着", "不意味著", "不等于", "不等於", "不见得", "不見得",
+)
+# 「要不一定会吵」是「否则一定会」,不是否定
+_NOT_A_NEGATION = "要不"
+# 这几个词否定写法也不放行:宿命腔本身就要拦(「你们不是注定在一起的人」)
+NEVER_EXEMPT: frozenset[str] = frozenset({"注定", "註定", "destined to"})
+
 # D2(2026-11-22 拍板「上,先测误杀率」):英文绝对结论短语,整词匹配
 # (大小写不敏感,空格弹性 \s+)——中文式子串匹配对英文会误杀("will" 命中
 # "willing")。误杀率已实测:evalkit en 全量输出 + 本地缓存 0 命中 0 误杀。
@@ -57,6 +71,33 @@ _EN_PHRASE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 _EN_SUBSTRING_PHRASES: list[str] = [
     p_ for p_ in ABSOLUTE_ENGLISH_PHRASES if not any(c.isalpha() for c in p_)
 ]
+# 英文同理:not / never / cannot / n't / nothing is … 紧挨着短语(中间最多两个副词
+# 或 be / a)不算命中。隔着逗号或别的词不算,「or not you will definitely」照拦。
+_EN_NEGATION = re.compile(
+    r"(?:(?:\b(?:not|never|cannot)|n['’]t)"
+    r"|\b(?:nothing|nobody|none\s+of\s+(?:this|that|it|these)|no\s+[a-z]+)"
+    r"(?:\s+(?:here|there))?\s+(?:is|are|was|were))"
+    r"(?:\s+(?:necessarily|actually|really|automatically|always|be|a)){0,2}\s+$",
+    re.IGNORECASE,
+)
+
+
+def _negated_chinese(before: str) -> bool:
+    return before.endswith(NEGATORS) and not before.endswith(_NOT_A_NEGATION)
+
+
+def _negated_english(before: str) -> bool:
+    return _EN_NEGATION.search(before) is not None
+
+
+def _occurs_unnegated(text: str, word: str, *negations) -> bool:
+    """word 在 text 里是否至少有一处不带否定(NEVER_EXEMPT 的词出现即算)。"""
+    start = text.find(word)
+    while start != -1:
+        if word in NEVER_EXEMPT or not any(f(text[:start]) for f in negations):
+            return True
+        start = text.find(word, start + 1)
+    return False
 
 
 def scan(text: str) -> list[str]:
@@ -64,20 +105,25 @@ def scan(text: str) -> list[str]:
 
     空列表 = 通过;非空 = 拦截。
 
-    与客户端 ForbiddenWords.scan 逻辑一致:中文词简单 `in` 检查;
-    英文短语(D2)整词正则匹配(词边界防误杀)。
+    与客户端 ForbiddenWords.scan 逻辑一致:中文词子串匹配,英文短语(D2)整词
+    正则匹配(词边界防误杀);两者都放过紧挨着否定词的那一处(见 NEGATORS)。
     """
     hits: list[str] = []
     for word in ABSOLUTE_CONCLUSIONS:
-        if word in text and word not in hits:
+        if word not in hits and _occurs_unnegated(text, word, _negated_chinese):
             hits.append(word)
     # 英文短语:整词匹配(词边界防误杀,"willing" 不命中任何词表项);
     # 纯符号项("100%")无词边界语义,子串匹配。命中返回原词表串。
     for phrase, pattern in _EN_PHRASE_PATTERNS:
-        if phrase not in hits and pattern.search(text):
+        if phrase not in hits and any(
+            phrase in NEVER_EXEMPT or not _negated_english(text[:m.start()])
+            for m in pattern.finditer(text)
+        ):
             hits.append(phrase)
     for phrase in _EN_SUBSTRING_PHRASES:
-        if phrase not in hits and phrase in text:
+        # "100%" 中英文里都会出现,两套否定词都认
+        if phrase not in hits and _occurs_unnegated(
+                text, phrase, _negated_chinese, _negated_english):
             hits.append(phrase)
     return hits
 
