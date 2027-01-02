@@ -6855,19 +6855,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Medical note"
+            "value" : "Reminder"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "医嘱"
+            "value" : "提醒"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "醫囑"
+            "value" : "提醒"
           }
         }
       }

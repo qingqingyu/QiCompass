@@ -869,7 +869,7 @@ final class ChapterContentTests: XCTestCase {
         guard case .note(let label, let text) = content.nodes[1] else {
             return XCTFail("medical_note 应为小字注，实际:\(content.nodes[1])")
         }
-        XCTAssertEqual(label, "医嘱")
+        XCTAssertEqual(label, "提醒")
         XCTAssertTrue(text.contains("就医"))
     }
 
