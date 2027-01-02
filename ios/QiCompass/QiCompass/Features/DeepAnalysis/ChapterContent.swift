@@ -1117,7 +1117,7 @@ struct ChapterContent: Equatable {
         "day": "天",
         "focus": "重点",
         "weekly_maintenance": "每周维护",
-        "medical_note": "医嘱",
+        "medical_note": "提醒",
         // M5 生财之道
         "income_forms": "收入形态",
         "form": "形态",
