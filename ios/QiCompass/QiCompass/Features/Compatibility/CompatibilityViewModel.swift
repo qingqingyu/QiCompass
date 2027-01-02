@@ -183,7 +183,7 @@ final class CompatibilityViewModel {
     }
 
     /// 合盘维度。2026-08-16 决策:维度 picker(通用/婚姻/事业)移除,固定 "general"。
-    /// 原因:context 参与 compatibilityHash,可切换导致同一对人换维度重复付 $11.99;
+    /// 原因:context 参与 compatibilityHash,可切换导致同一对人换维度重复付 $12.99;
     /// 且「婚姻/事业」预设与 08-14「两人磁场」单轨定位矛盾。
     /// 数据层/后端契约保留 context 字段,仅客户端源头固定(历史非 general 快照不再恢复展示)。
     let context = "general"

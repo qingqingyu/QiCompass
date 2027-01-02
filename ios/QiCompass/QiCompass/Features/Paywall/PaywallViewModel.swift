@@ -7,7 +7,7 @@ import StoreKit
 /// - entitlementModule:后端 redeem 的 module 字段(bazi_deep / compatibility,不含 _free/_paid 后缀)
 /// - title:UI 标题(深度命书 / 合盘解读)
 /// - paidChapters:付费章节列表(PaywallView 锁标显示)
-/// - fallbackPrice:Product 加载失败时的兜底价格(MONETIZATION.md §商品 SKU 中国区估)
+/// - fallbackPrice:Product 加载失败时的兜底价格(MONETIZATION.md §商品 SKU 美元基准价)
 enum PaywallModule {
     case deepAnalysis
     case compatibility
@@ -122,11 +122,12 @@ enum PaywallModule {
         }
     }
 
-    /// 价格加载失败 fallback(MONETIZATION.md §商品 SKU 中国区估)
+    /// 价格加载中 / 失败时的 fallback:美元基准价(MONETIZATION.md §商品 SKU;v1 不上中国大陆,
+    /// 不用人民币)。改基准价时同步改这里;各区域真价以 StoreKit displayPrice 为准
     var fallbackPrice: String {
         switch self {
-        case .deepAnalysis: return "¥128"
-        case .compatibility: return "¥88"
+        case .deepAnalysis: return "$17.99"
+        case .compatibility: return "$12.99"
         }
     }
 }

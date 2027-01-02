@@ -230,6 +230,16 @@ final class PaywallHourUnknownGateTests: XCTestCase {
             contentHash: "price_hash",
             purchaseManager: purchaseManager
         )
-        XCTAssertTrue(vm.displayPriceText.contains("¥128"), "价格文案不受拦截改造影响，实际:\(vm.displayPriceText)")
+        XCTAssertTrue(vm.displayPriceText.contains("$17.99"), "价格文案不受拦截改造影响，实际:\(vm.displayPriceText)")
+    }
+
+    /// 兜底价用美元基准价(v1 不上中国大陆,2027-01-02 由人民币估价改来)
+    func testDisplayPriceText_合盘_fallback价格为美元基准价() {
+        let vm = PaywallViewModel(
+            module: .compatibility,
+            contentHash: "price_hash",
+            purchaseManager: purchaseManager
+        )
+        XCTAssertTrue(vm.displayPriceText.contains("$12.99"), "实际:\(vm.displayPriceText)")
     }
 }

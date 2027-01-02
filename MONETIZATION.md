@@ -57,7 +57,7 @@ Status: ACCEPTED（M2a/b/c + M3a/b/c + M4 已实现并合并 main，M5 问事窗
 
 具体 Tier 编号以 App Store Connect 实际配置为准。
 
-**定价变更记录**:2027-01-02(提审前核对)——合盘 `com.qicompass.compatibility.single` 基准价按 App Store Connect 实配更新为 **$12.99**(原定 $11.99);深度 $17.99、问事 15 问 $4.99 不变。**本次只改文档、未改码**:App 内付费墙加载失败时的兜底价(`PaywallViewModel.fallbackPrice`)是按上表「中国区估」写的人民币 `¥128`(深度)/ `¥88`(合盘),`Localizable.xcstrings` 不含价格;上表中国区 / 日区 / 欧区三行的合盘估价仍是 $11.99 口径,未按 ASC 实配重估——`¥88` 是否仍对应 $12.99 的中国区价格点需在 ASC 核对。`docs/adr/0013-*` 与早期 plan 文档里的 $11.99 是当时的决策记录,不改写。
+**定价变更记录**:2027-01-02(提审前核对)——合盘 `com.qicompass.compatibility.single` 基准价按 App Store Connect 实配更新为 **$12.99**(原定 $11.99);深度 $17.99、问事 15 问 $4.99 不变。App 内付费墙加载中 / 加载失败时的兜底价(`PaywallViewModel.fallbackPrice`)同日由人民币估价 `¥128` / `¥88` 改为美元基准价 `$17.99` / `$12.99`(v1 不上中国大陆;问事包本就是 `$4.99`),本地测试配置 `Products.storekit` 的合盘价同步为 12.99——**以后改基准价,这两处要一起改**;`Localizable.xcstrings` 不含价格。上表中国区 / 日区 / 欧区三行的合盘估价仍是 $11.99 口径,未按 ASC 实配重估。`docs/adr/0013-*` 与早期 plan 文档里的 $11.99 是当时的决策记录,不改写。
 
 ## 免费 / 付费内容分界
 
