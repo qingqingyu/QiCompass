@@ -1,8 +1,9 @@
-# 内购商品文案（三语，v0.2，2026-12-28）
+# 内购商品文案（三语，v0.3，2027-01-02）
 
 > 字数上限（App Store Connect）：显示名称 2–30 字符，描述 ≤45 字符，审核备注 ≤4000 字符。下面每条后面括号里是实际字数。
 > 三个商品都是**消耗型**，没有订阅。商品 ID 与基准价以 `MONETIZATION.md` 为准，**ID 一个字都不能改**。
 > v0.2 改动：补问事次数包，补繁体和英文；章节名按 App 现行目录重写（v0.1 的「十神结构、财运、爱情、健康、六亲、晚年」「爱情深度」都已不存在）。
+> v0.3 改动：合盘基准价按 App Store Connect 实配由 $11.99 改为 $12.99（文案不变，定价依据见 `MONETIZATION.md` §商品 SKU 列表的变更记录）。
 > 改章节名或章数时，这里要一起改。
 
 ## 1. 深度命书
@@ -28,7 +29,7 @@ Where to find it: create a chart, open the Chart tab, tap any locked chapter (ch
 
 - 商品 ID：`com.qicompass.compatibility.single`
 - 参考名称：`Compatibility Single`
-- 基准价：$11.99
+- 基准价：$12.99（2027-01-02 按 App Store Connect 实配，见上方 v0.3 改动）
 
 | 语言 | 显示名称 | 描述 |
 |---|---|---|

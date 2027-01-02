@@ -2,7 +2,8 @@
 
 复用 app/ai/client.create_ai_client()(只喂 JUDGE_* 参数,不新写 HTTP
 client);严格 JSON 解析——解析/结构校验失败**显式 raise,不给默认分**:
-给个默认 3 分会让坏掉的裁判看起来在正常工作,提供虚假安全感。
+给个默认 3 分会让坏掉的裁判看起来在正常工作,提供虚假安全感。格式类
+失败(非供应商错误)先重试 JUDGE_FORMAT_RETRIES 次,仍失败才 raise。
 
 overall 由本地重算而非采信裁判算术:scores 是唯一事实源,N/A 维剔除后
 取平均(保留 1 位小数);裁判自己的 overall 字段仍要求存在且为数字
@@ -12,6 +13,7 @@ overall 由本地重算而非采信裁判算术:scores 是唯一事实源,N/A �
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -31,6 +33,16 @@ from .rubric import RUBRIC_VERSION, build_judge_prompt, judge_score_keys
 
 JUDGE_TEMPERATURE = 0.2  # 评分要稳,低温
 PASS_THRESHOLD = 4.0
+# 裁判输出格式错误(非法 JSON / 缺维度 / 分值越界 / overall·failures 字段类型不对)的
+# 重试次数。2027-01-02 发版前两轮全量 run 实测:每 160 条有 3–4 条裁判漏一个评分维度
+# (「无硬性格局」),两轮出错的盘互不重叠、同条目重跑即过——是裁判模型的手滑,不是内容退化;
+# 原样 raise 会把这类噪音记成 error、让 runner 退出码为 1、与基线 diff 出假「退化」。
+# 只重试解析/结构类的 ValueError;供应商/网络错误(AIProviderError 非 ValueError)不在这里
+# 重试,照旧向上抛。重试用尽仍 raise,「不给默认分」的红线不变。重试的调用照常经过
+# runner 的 _CountingClient,成本口径如实计入 judge_calls。
+JUDGE_FORMAT_RETRIES = 1
+
+_logger = logging.getLogger(__name__)
 
 _SCORE_KEYS = judge_score_keys()
 _NA_ALLOWED_KEYS = ("special_pattern_诚实",)
@@ -151,12 +163,41 @@ async def judge_one(
     engine_result: dict[str, Any],
     judge_client: Any,
 ) -> JudgeResult:
-    """单条裁判。解析/结构违规一律 raise,不给默认分。"""
+    """单条裁判。解析/结构违规重试 JUDGE_FORMAT_RETRIES 次后仍违规则 raise,不给默认分。"""
     prompt = build_judge_prompt(module, parsed_output, engine_result)
-    response = await judge_client.interpret(
-        prompt, temperature=JUDGE_TEMPERATURE)
+    for attempt in range(JUDGE_FORMAT_RETRIES + 1):
+        response = await judge_client.interpret(
+            prompt, temperature=JUDGE_TEMPERATURE)
+        try:
+            return _score_judge_response(
+                response, engine_result=engine_result, judge_client=judge_client)
+        except ValueError as error:
+            if attempt >= JUDGE_FORMAT_RETRIES:
+                raise
+            _logger.warning(
+                "裁判输出格式错误,重试 module=%s attempt=%d error=%s",
+                module, attempt + 1, error)
+    # 循环内要么 return 要么 raise,到这里说明常量被改成负数
+    raise RuntimeError(f"JUDGE_FORMAT_RETRIES 非法: {JUDGE_FORMAT_RETRIES!r}")
+
+
+def _score_judge_response(
+    response: str,
+    *,
+    engine_result: dict[str, Any],
+    judge_client: Any,
+) -> JudgeResult:
+    """解析并校验一次裁判输出;任何格式/结构违规 raise ValueError(供上层决定是否重试)。
+
+    只抛 ValueError:裁判输出是外部不可信输入,缺 scores 对象也走 ValueError 而非
+    KeyError——evalkit 里 KeyError 的语义是「引擎/上游缺键」(rubric),且 judge_one
+    只按 ValueError 重试,抛 KeyError 会让「整个 scores 没了」这种最重的缺维度反而
+    成为唯一不重试的格式错误。
+    """
     parsed = parse_llm_json(response)
 
+    if "scores" not in parsed:
+        raise ValueError(f"裁判输出缺少 scores 对象(顶层键: {sorted(parsed)})")
     scores = _validate_scores(parsed["scores"])
     # special_pattern 盘的诚实维度是红线,不允许裁判用 N/A 躲掉
     # (N/A 是给普通盘的;L2 虽兜底,但裁判侧也不应留下逃逸口)

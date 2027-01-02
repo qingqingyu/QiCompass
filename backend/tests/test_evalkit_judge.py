@@ -42,6 +42,15 @@ def _parsed_output():
     return {"structure_fingerprint": "伤官生财", "note": "金有利"}
 
 
+def _special_pattern_engine():
+    """special_pattern 盘的引擎结果:喜忌留空(从格检测 D3 命中)。"""
+    engine = _engine_result()
+    engine["day_master_strength"] = "special_pattern"
+    engine["favorable_elements"] = []
+    engine["unfavorable_elements"] = []
+    return engine
+
+
 class _MockJudge:
     """按预设文本回放的裁判 client。"""
 
@@ -297,11 +306,15 @@ async def test_judge_one_na_on_wrong_dimension_raises():
 
 
 async def test_judge_one_missing_scores_key_raises():
+    """整个 scores 对象缺失 = 最重的缺维度,与其余格式错误同类走 ValueError
+    (不是 KeyError:那会让它成为唯一不重试的格式错误),重试用尽照旧 raise。"""
+    from evalkit.judge import JUDGE_FORMAT_RETRIES
     client = _MockJudge(json.dumps({"overall": 4.0, "failures": []}))
-    with pytest.raises(KeyError, match="scores"):
+    with pytest.raises(ValueError, match="缺少 scores 对象"):
         await judge_one(
             module="m0_structure", parsed_output=_parsed_output(),
             engine_result=_engine_result(), judge_client=client)
+    assert client.calls == JUDGE_FORMAT_RETRIES + 1  # 重试用尽仍缺 → raise
 
 
 # ===== judge_case_modules:并发 + 逐条隔离 =====
@@ -420,6 +433,9 @@ async def test_execute_run_judge_wiring_warn_and_error(tmp_path):
         run_id="run-judge-error",
     )
     assert summary2["error"] == 1
+    # 格式重试的调用照常经过 _CountingClient:成本口径如实计入 judge_calls
+    # (首次非 JSON + 重试一次仍非 JSON = 2 次),不许绕过计数器
+    assert summary2["judge_calls"] == 2
     entry2 = json.loads(
         (tmp_path / "run-judge-error" / "results.jsonl")
         .read_text(encoding="utf-8").splitlines()[0])
@@ -446,15 +462,11 @@ async def test_skip_judge_overrides_injected_client(tmp_path):
 
 async def test_judge_sp_chart_cannot_na_honesty_dimension():
     """special_pattern 盘:裁判给 special_pattern_诚实 = N/A → raise(不许躲)。"""
-    engine = _engine_result()
-    engine["day_master_strength"] = "special_pattern"
-    engine["favorable_elements"] = []
-    engine["unfavorable_elements"] = []
     client = _MockJudge(_valid_judge_json(sp_score="N/A"))
     with pytest.raises(ValueError, match="不适用 N/A"):
         await judge_one(
             module="m1_talent", parsed_output=_parsed_output(),
-            engine_result=engine, judge_client=client)
+            engine_result=_special_pattern_engine(), judge_client=client)
 
 
 async def test_judge_normal_chart_na_honesty_still_ok():
@@ -482,3 +494,125 @@ def test_build_judge_prompt_tongxian_pillar():
                                      "end_year": 1996}
     prompt = build_judge_prompt("m0_structure", _parsed_output(), engine)
     assert "童限过渡" in prompt
+
+
+# ===== judge_one:格式错误重试一次(2027-01-02) =====
+
+
+class _SequencedJudge(_MockJudge):
+    """按顺序回放多条预设文本;用尽仍被调用 → 显式失败(测试写错序列时不静默)。"""
+
+    def __init__(self, responses: list[str]):
+        super().__init__(responses[0] if responses else "")
+        self._responses = list(responses)
+
+    async def interpret(self, prompt: str, *, temperature: float = 0.6,
+                        **kwargs) -> str:
+        self.calls += 1
+        self.last_prompt = prompt
+        if not self._responses:
+            raise AssertionError("裁判 mock 的回放序列已用尽(多调了一次)")
+        return self._responses.pop(0)
+
+
+class _ProviderErrorJudge(_MockJudge):
+    """模拟供应商错误(AIProviderError 不是 ValueError):不该被格式重试吞掉。"""
+
+    def __init__(self):
+        super().__init__("")
+        from app.errors import AIProviderError
+        self._error = AIProviderError("Anthropic API 限流(HTTPStatusError): HTTP 429")
+
+    async def interpret(self, prompt: str, *, temperature: float = 0.6,
+                        **kwargs) -> str:
+        self.calls += 1
+        raise self._error
+
+
+async def test_judge_one_valid_first_try_makes_single_call():
+    """合法输出不多调一次(重试只在格式错误时发生)。"""
+    client = _SequencedJudge([_valid_judge_json()])
+    result = await judge_one(
+        module="m0_structure", parsed_output=_parsed_output(),
+        engine_result=_engine_result(), judge_client=client)
+    assert result.overall == 4.5
+    assert client.calls == 1
+
+
+async def test_judge_one_missing_dimension_retried_once_then_passes():
+    """裁判漏一个评分维度(2027-01-02 两轮 run 各出 2–4 条的手滑)→ 重问一次即出分,
+    条目不再被记成 error。"""
+    bad = _mutated_judge_json(**{"scores.无硬性格局": _DELETE})
+    client = _SequencedJudge([bad, _valid_judge_json()])
+    result = await judge_one(
+        module="m0_structure", parsed_output=_parsed_output(),
+        engine_result=_engine_result(), judge_client=client)
+    assert result.scores["无硬性格局"] == 5
+    assert client.calls == 2
+
+
+async def test_judge_one_non_json_retried_once_then_passes():
+    client = _SequencedJudge(["我觉得这个输出挺好的", _valid_judge_json()])
+    result = await judge_one(
+        module="m0_structure", parsed_output=_parsed_output(),
+        engine_result=_engine_result(), judge_client=client)
+    assert result.passed is True
+    assert client.calls == 2
+
+
+@pytest.mark.parametrize("bad_factory, engine_factory", [
+    pytest.param(lambda: _mutated_judge_json(**{"scores.五行完整": 7}),
+                 _engine_result, id="score-out-of-range"),
+    pytest.param(lambda: _mutated_judge_json(**{"overall": "4.5"}),
+                 _engine_result, id="overall-not-number"),
+    pytest.param(lambda: _mutated_judge_json(**{"failures": "扣分理由"}),
+                 _engine_result, id="failures-not-list"),
+    pytest.param(lambda: _mutated_judge_json(**{"scores.五行完整": "N/A"}),
+                 _engine_result, id="na-on-disallowed-dim"),
+    pytest.param(lambda: _mutated_judge_json(**{"scores.十神配置": _DELETE}),
+                 _engine_result, id="missing-dimension"),
+    pytest.param(lambda: json.dumps({"overall": 4.0, "failures": []}),
+                 _engine_result, id="missing-scores-object"),
+    pytest.param(lambda: _valid_judge_json(sp_score="N/A"),
+                 _special_pattern_engine, id="sp-chart-na-honesty"),
+], )
+async def test_judge_one_every_format_error_class_retried_once(bad_factory,
+                                                               engine_factory):
+    """任务口径列的每一类格式错误都要走重试(锁住 except ValueError 的覆盖面,
+    防止日后收窄异常类型时某一类悄悄退回「不重试直接 error」)。
+    id 用 ASCII(pytest 会把非 ASCII id 转义成 \\uXXXX,失败输出里认不出是哪一类):
+    score-out-of-range=分值越界 / overall-not-number=overall 非数字 /
+    failures-not-list=failures 非 string 列表 / na-on-disallowed-dim=N/A 落在非允许维度 /
+    missing-dimension=缺维度 / missing-scores-object=缺整个 scores 对象 /
+    sp-chart-na-honesty=special_pattern 盘给诚实维度 N/A。
+    第二次回放统一用 sp_score=4:对普通盘与 special_pattern 盘都合法。"""
+    client = _SequencedJudge([bad_factory(), _valid_judge_json(sp_score=4)])
+    result = await judge_one(
+        module="m0_structure", parsed_output=_parsed_output(),
+        engine_result=engine_factory(), judge_client=client)
+    assert result.passed is True
+    assert client.calls == 2
+
+
+async def test_judge_one_format_error_exhausts_retries_then_raises():
+    """重试用尽仍违规 → 照旧 raise(不给默认分的红线不变),且只多调 JUDGE_FORMAT_RETRIES 次。"""
+    from evalkit.judge import JUDGE_FORMAT_RETRIES
+    assert JUDGE_FORMAT_RETRIES == 1, "本用例锁定重试次数;改常量请同步改用例"
+    bad = _mutated_judge_json(**{"scores.十神配置": _DELETE})
+    client = _SequencedJudge([bad, bad])
+    with pytest.raises(ValueError, match="缺维度"):
+        await judge_one(
+            module="m0_structure", parsed_output=_parsed_output(),
+            engine_result=_engine_result(), judge_client=client)
+    assert client.calls == JUDGE_FORMAT_RETRIES + 1
+
+
+async def test_judge_one_provider_error_not_retried():
+    """供应商/网络错误不是格式错误:不重试、原样上抛(重试口径只在 runner/生成侧)。"""
+    from app.errors import AIProviderError
+    client = _ProviderErrorJudge()
+    with pytest.raises(AIProviderError):
+        await judge_one(
+            module="m0_structure", parsed_output=_parsed_output(),
+            engine_result=_engine_result(), judge_client=client)
+    assert client.calls == 1

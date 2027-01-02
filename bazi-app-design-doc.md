@@ -1,11 +1,14 @@
-# Design: 玄机问道 — AI 八字深度解析 / 合盘 / 每日运势
+# Design: KnowFate · 观命 — AI 八字深度解析 / 合盘 / 每日运势
 
 Generated on 2026-07-09 (revised after lunar-python spike; last revised 2026-08-01 after grill-me strategic review)
 Repo: QiCompass (greenfield)
 Status: DRAFT — API 契约已用 lunar-python 实测字段校准
 Mode: Builder
 
-> **2026-08-01 grill-me 决策**：本 doc 已同步战略 review 结论——入口改为今日运势 / B2 强制轻注册 / 深度解析改为 β 点击触发 / 三模块统一 Medium/Medium-deep 短句节奏 voice。详见 §Tab 结构 + 默认 Tab + Onboarding 流 + §Module Specifications 各模块 voice 注记。代码 diff 待办见 `STRATEGIC_DIFF.md`。
+> **2027-01-02 修订**：产品名（原「玄机问道」）、付费模型、AI 写作规则改成现状，§AI Voice 整节重写；已经被推翻的决策在原处标了「已被替代」。本文其余部分是立项设计和当时的决策记录，和下面的事实源不一致时，以事实源为准：
+> 付费 → `MONETIZATION.md`；视觉 → `DESIGN.md`（2026-08-26 起是水墨孤本，文中的「宋瓷」是旧方案）；prompt 正文 → `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS` 指向的模板；AI 供应商与缓存 → `docs/adr/0009`、`0010`；超时与输出上限 → `backend/app/config.py`。
+
+> **2026-08-01 grill-me 决策**：本 doc 已同步战略 review 结论——入口改为今日运势 / B2 强制轻注册 / 深度解析改为 β 点击触发 / 三模块统一 Medium/Medium-deep 短句节奏 voice（voice 这一项已被替代，见 §AI Voice）。详见 §Tab 结构 + 默认 Tab + Onboarding 流 + §Module Specifications 各模块 voice 注记。代码 diff 待办见 `STRATEGIC_DIFF.md`。
 
 > **配套文档**：`命理引擎设计决策.md` 含喜忌/神煞/ChartSnapshot 三项核心命理决策的详细规范。本设计文档与之分工：本文件管"产品形态 + 工程实现"，决策文件管"命理算法"。
 
@@ -98,7 +101,7 @@ Mode: Builder
 
 所有端点在用户已有的代理后。Bearer token 鉴权（构建时注入或 App 内配置）。
 
-AI provider 为部署级全局配置,不允许客户端指定,也不做自动 fallback:
+AI provider 为部署级配置,不允许客户端指定,也不做自动 fallback。下面是默认路由;2026-11-09 起还可以用 `AI_ROUTE_{1..8}_*` 给指定模块配另一家(写法见 `backend/.env.example`,决策见 `docs/adr/0010`):
 
 ```bash
 # 默认 Anthropic
@@ -112,7 +115,7 @@ OPENAI_API_KEY=...
 OPENAI_MODEL=gpt-5.5
 ```
 
-`AI_PROVIDER` 非法时启动失败；所选 provider 缺 key 时非 AI 路由仍可用,`/api/interpret` 返回 503。两种适配器共享 15 秒超时和 1024 输出 token 上限。
+`AI_PROVIDER` 非法时启动失败；所选 provider 缺 key 时非 AI 路由仍可用,`/api/interpret` 返回 503。超时与输出 token 上限以 `backend/app/config.py` 为准（`AI_TIMEOUT_SECONDS` / `AI_MAX_OUTPUT_TOKENS` / `ANTHROPIC_MAX_OUTPUT_TOKENS`；最初的 15 秒 / 1024 早已作废）。
 
 **POST /api/bazi/calculate** — 单人排盘
 ```json
@@ -309,7 +312,7 @@ Response: {
 }
 ```
 
-health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 API 版本，`ai_model` 才是当前解读模型。
+health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 API 版本，`ai_provider` / `ai_model` 是**默认路由**的解读模型（配了分模块路由的模块不在这里体现）。响应另带 `prompt_versions`（各模块现役 prompt 版本）。
 
 ## Module Specifications
 
@@ -329,7 +332,7 @@ health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 A
   - 神煞 chip 列表（决策 2，20 个固定清单）
   - 流年/流日/流时当前状态小卡片
   - **"生成免费解读"按钮**（β 点击触发点）：默认显示，用户点击后跑 2 章免费 AI；点击后变成 disabled + "生成中..." skeleton
-  - AI 命书区：**Medium-deep voice**（2026-08-01 决策）——每章 200-300 字，分 3-5 段，每段 2-3 短句，每段聚焦一个具体洞察（短句节奏 + 研究深度兼得，既不像 CoStar 那样 vague 短箴言，也不像传统命理师长文）。**砍掉旧 "300-500 字 + MVP 压缩 30%"**。7 章总 AI 内容 = 1400-2100 字/命盘（2 免费 400-600 + 5 付费 1000-1500，详见 §AI Voice 规范 表格）
+  - AI 命书区：八章（M0–M7；M0 + M1 免费，M2–M7 付费），每章按固定的小问题分节显示，写作规则见 §AI Voice
   - **不做"再生成"按钮**（2026-08-01 决策）：用户不能换 prompt 风格再跑一次
 - **内容呈现规则**（2026-09-30 BP 内容评审采纳，详见 `docs/BP内容评审-2026-09-30.md` S1/S4/S5）：
   - **喜忌去绝对化**：EN 显示层 `Favored` / `Less supportive`（不用 "Avoid"，其 taboo 语感正是 `CONTEXT.md` 避讳项）；zh 竖注保留"喜/忌"，卡片标签用"喜用 / 忌神"（不用"忌讳"）；喜忌卡常驻一行释义"喜忌指五行对命局平衡的助益方向，不是生活禁忌"
@@ -349,7 +352,7 @@ health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 A
   - 双盘对比：A 盘左、B 盘右，四柱并排
   - 定性卡片（决策 A2）：五行互补、日主关系、生肖匹配、地支合冲——**只给定性描述，不给数字分**。每格三层：标题 / 评估值（保留术语，专业层）/ 一句人话解释（两人视角、说结果，如"一方的日主天然滋养另一方"，承担普通用户理解；2026-09-30 BP 评审采纳，解释字号不小于 12pt、不截断）
   - 流年同步表：未来 3 年定性同步性
-  - AI 合盘解读：**Medium voice**（2026-08-01 决策）——~~同短句节奏（每段 2-3 短句）但比深度解析 Medium-deep 更简洁，每章 200-300 字围绕相处场景 actionable~~（2026-12-21 去 AI 味修订：改为冷静观察者立场——讲两人反复发生的具体互动机制、不教做法、段长随内容、不比喻不对仗、不写段尾金句；每章 200-300 字不变；见 §AI Voice「合盘 + 问事不写指点句」与 `docs/去AI味-合盘与问事-plan.md`）。**砍掉旧 "400-500 字"**
+  - AI 合盘解读：六章（2 免费 + 4 付费），每章三段、200–300 字，只讲两个人怎么相处，不给建议，写作规则见 §AI Voice
 - **持久化**：合盘结果按 `(min(a_hash, b_hash), max(a_hash, b_hash), context)` 内容寻址缓存
 
 ### 3. 每日运势（高频回访入口 / 视觉入口）
@@ -357,12 +360,12 @@ health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 A
 - **角色**：**默认 Tab + 首次注册后落地页**（2026-08-01 决策）。冷启动直接进入今日运势，不进深度解析
 - **前置**：必须先完成 B2 强制轻注册（5 字段表单），生成 `ChartSnapshot` 存档。**不要求**跑深度解析 AI 命书——只要 chart 存在，今日运势就能拿到个性化层（流日对日主关系 + 喜忌层）
 - **触发**：App 打开按需生成 + 24h 缓存（决策 A3，iOS Background Tasks 不可靠）。**瞬时层 + 异步 AI 流式追加**模式（Open Question 10 结论）：流日柱/冲/黄历宜忌 0 延迟显示，AI 总览 3-5s 流式追加
-- **显示**：**Medium voice**（2026-08-01 决策，砍掉旧 150-200 字长段）：
+- **显示**：
   - 顶部：今日日期（农历 + 公历）+ 今日流日柱 + 流日对日主的关系（如"偏官日"）+ 流日冲
-  - 中部：**AI 总览 50-80 字（3-5 短句，直言不绕弯）**——结合命局喜忌写"今日倾向 + 行动建议"，不堆术语
-    - **2026-09-30 BP 评审 S6（已拍板落地，commit 7d1da03）**：散文段改为"今日洞察"五段结构——标题句（≤16 字）/ 事业一句 / 关系一句 / 精力一句 / 收尾提醒（≤20 字），AI 以 JSON 输出，总 90-130 字；另加确定性**今日信号**（流日干支五行对喜忌的命中，如"火 ↑ · 木 ↓"，后端引擎字段 `day_elements` + `day_signal`，0 AI 成本；时辰未知/从格喜忌为空时只列五行不标 ↑↓）。目的：让用户看出"这是按我的八字给的今天"，而不是通用鸡汤。失败降级引擎模板同步拆为同构五段
+  - 中部：**AI 今日解读，五段**——今日主句 / 事业 / 关系 / 精力 / 收尾提醒，合计不超过 120 字，写作规则见 §AI Voice
+    - **2026-09-30 BP 评审 S6（已拍板落地，commit 7d1da03）**：散文段改为上面的五段结构，AI 以 JSON 输出（各段字数以现役模板为准）；另加确定性**今日信号**（流日干支五行对喜忌的命中，如"火 ↑ · 木 ↓"，后端引擎字段 `day_elements` + `day_signal`，0 AI 成本；时辰未知/从格喜忌为空时只列五行不标 ↑↓）。目的：让用户看出"这是按我的八字给的今天"，而不是通用鸡汤。失败降级引擎模板同步拆为同构五段
     - **加载态**：不整屏占位——日期/星期本地先出，其余 hero 位 hairline 骨架，AI 区独立 `.fetching`
-  - **宜/忌主视觉锚点**：每条 2-3 字 actionable bullet（如 "宜 果断 独处 / 忌 犹豫 争论"），东方黄历传统现代化，对应 CoStar 短句 actionable 但不是复制。**数据源待定**（Open implementation question）：候选 a = 后端基于 `favorable_elements` + 流日关系确定性映射到 actionable 词表（如 喜火+偏官日 → "宜 果断"）；候选 b = 由 AI 总览 50-80 字一起生成（但违背"UI 渲染而非 AI 输出"原则）；候选 c = 仍用 `getDayYi/Ji` 但前端做词汇风格转换。**推荐 a**（后端确定性 + iOS 渲染，与 anchor sentence 同源）
+  - **宜/忌主视觉锚点**：每条 2-3 字 actionable bullet（如 "宜 果断 独处 / 忌 犹豫 争论"），东方黄历传统现代化，对应 CoStar 短句 actionable 但不是复制。**数据源待定**（Open implementation question）：候选 a = 后端基于 `favorable_elements` + 流日关系确定性映射到 actionable 词表（如 喜火+偏官日 → "宜 果断"）；候选 b = 由 AI 今日解读一起生成（但违背"UI 渲染而非 AI 输出"原则）；候选 c = 仍用 `getDayYi/Ji` 但前端做词汇风格转换。**推荐 a**（后端确定性 + iOS 渲染，与 anchor sentence 同源）
   - 12 时辰条：默认折叠，展开后显示每个时辰的流时柱 + 关系 + 冲。**当前时辰高亮**，手动下拉刷新（决策 B）
   - 通用黄历宜忌：lunar_python `getDayYi/Ji`（所有人一样，不个性化）
   - 底部：明日预告
@@ -379,7 +382,7 @@ health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 A
 | 顺序 | Tab | 角色 |
 |---|---|---|
 | 1 | **今日运势** | 默认 Tab（冷启动落地），高频回访入口 |
-| 2 | **深度解析** | 第二功能，2 章 free + 5 章 paid |
+| 2 | **深度解析** | 第二功能，八章：M0 + M1 免费，M2–M7 付费 |
 | 3 | **合盘** | 第三功能，half-free |
 | 4 | **我的** | 新增。多命盘管理（`UserSnapshotLink`）/ 已购 entitlements / 设置（zi_hour_rule default / 主题 / 语言）/ 关于。v1.5 起含 Sign in with Apple 账号系统(ProfileView),entitlement + 命盘同步按 apple user 维度。**信息优先级**(2026-09-30 BP 评审采纳):我的命盘 → 数据状态 → 同步/账号——命主块(含日主,"查看完整命盘 ›")置顶,登录盒下移到名册之后且收成一行说明 + 按钮 |
 
@@ -393,7 +396,7 @@ health 响应固定带 `Cache-Control: no-store`；其中 `model` 仍是排盘 A
 首次启动
   ↓
 OnboardingView（4 页 sheet，禁下滑 dismiss）
-  ├─ Page 1: WelcomePage（背景图 + 印章「玄」+ 经文）
+  ├─ Page 1: WelcomePage（背景图 + 印章「观」+ 经文）
   ├─ Page 2: StancePage（"不是算命软件" 留白叙事）
   ├─ Page 3: PrivacyPage（"数据在你设备上" 留白叙事）
   └─ Page 4: StartPage（印章「始」+ CTA "开始排盘")
@@ -543,7 +546,7 @@ class DailyFortuneSnapshot {
 | 触感 | UIImpactFeedbackGenerator |
 | 后端 | Python FastAPI |
 | 八字计算 | **lunar_python 1.4.8+**（已 spike 验证 + 后端排盘核心已实现 + 30 用例对盘通过） |
-| AI | provider-neutral `AIClient`；Anthropic Messages API（默认 `claude-sonnet-4-6`）或 OpenAI Responses API（默认 `gpt-5.5`）经后端代理 |
+| AI | provider-neutral `AIClient`，可按模块分路（`docs/adr/0010`）；Anthropic Messages API（默认 `claude-sonnet-4-6`）或 OpenAI Responses API（默认 `gpt-5.5`）经后端代理 |
 | 部署 | TestFlight → App Store |
 
 ## Visual Design Tokens
@@ -553,57 +556,69 @@ class DailyFortuneSnapshot {
 > iOS SwiftUI 落地 token 见 `ios/QiCompass/QiCompass/App/RootTabView.swift` `enum BaziTheme`，与 DESIGN.md 一一对应。
 > 本节不再维护色板表，所有视觉决策以 `DESIGN.md` 为准。
 
-## AI Voice 规范（2026-08-01 grill-me 决策）
+## AI Voice 规范（2027-01-02 按现役模板重写）
 
-**实施源**：`backend/app/ai/prompts.py` 是 prompt 模板的单一事实源。本节是 voice spec，不复制模板原文（避免双份维护漂移）。
+**以什么为准**：线上实际怎么写，以 `backend/app/ai/prompts.py` 的 `PROMPT_VERSIONS` 指向的三语模板为准（`backend/app/ai/prompts/{zh,zh-hant,en}/`）；每一版为什么改、量出来多少，见同目录 `CHANGELOG.md`。本节只写跨模板的写作意图，不抄模板原文。**改模板的写作规则时，同一次提交里改本节。**
 
-### 通用原则（所有 module 共享）
+**已被替代**（在旧文档里看到这些，一律不作数）：
 
-- **短句节奏**：每段 2-3 句，每句尽量短（避免 50+ 字长句）。~~适用于所有 module~~（2026-12-21 去 AI 味修订：`compatibility` / `daily_ask` 不再套用「每段 2-3 句」——合盘段长随内容走；问事 answer 仍是「80-140 字，1-3 个短段」的字数与段数预算，只是不限定每段几句——见下方「合盘 + 问事不写指点句」；深度 M0–M7 尚未跟进，仍按本条）
-- **直言不绕弯**：不用"传统认为..."、"古人云..."；直接"你是..."（2026-12-21 去 AI 味修订：合盘模板把本条整行删掉——"直接'你们…'"这种为显得直白而伪口语化的写法正是 AI 味来源之一；问事保留本条）
-- ~~**核心术语保留但不主动解释**：日主 / 十神 / 喜忌 / 流日等术语直接用，假设读者基础（对齐目标用户"想认真研究命理"画像）~~
-- **核心术语保留，首次出现附一句白话**（2026-09-30 BP 内容评审修订，已拍板；旧原则"不主动解释"假设读者有基础，但评审反馈普通用户读不懂 "Generating cycle / Hurting Officer"）：日主 / 十神 / 喜忌 / 流日等术语照用，每章首次出现时跟一句白话（"伤官旺——也就是表达欲强、不爱守旧规——"），同一术语后文不重复解释。prompt 层随各模块下一次 bump 落地，不单独为此重跑全量 evalkit（合盘已于 2026-12-21 v7 落地，即「写作方式」末条；此前免费版模板还留着「核心术语保留但不主动解释」，与本次修订冲突，一并删除）
-- **不确定性保留**：用"倾向 / 可能 / 容易"，禁用"必 / 一定 / 肯定"
-- ~~**段落聚焦洞察**：每段聚焦一个具体 actionable 洞察，不泛泛~~（2026-12-21 去 AI 味修订：本条只保留给深度 M0–M7；对合盘它正是「每段一个建议 + 金句收尾」同构的来源）
-- **合盘 + 问事不写指点句**（2026-12-21 去 AI 味修订，适用范围：`compatibility` + `daily_ask`；深度 M0–M7 尚未跟进，规格见 `docs/去AI味-合盘与问事-plan.md`）：合盘是冷静的观察者——讲两人之间会反复发生的具体互动机制，不评判、不教做法（全章至多一句提醒，放章末，可不写）；句子主语是行为或人，天干五行 / 十神放句尾或单独一句，不放段首；不用比喻、四字排比、「不是…而是…」；一段说完就停，不写段尾总结句与金句；段长随内容走，不每段都用「A…；B…」对称开头；平常书面语，不为接地气用俗语。问事给做法是对的（用户来问该不该），只删金句收尾与客服腔，说完就停。AI 文风验收 = 风格检测器（`evalkit/checks/style.py`，只是信号）前后对比 + 用户盲评
+| 旧规则 | 定于 | 现在 |
+|---|---|---|
+| Medium / Medium-deep 短句节奏：每段 2–3 短句，每句尽量短 | 2026-08-01 | 句子该长就长，完整平实；篇幅按下面「各模块」 |
+| 每段聚焦一个 actionable 洞察 | 2026-08-01 | 作废。它正是「每段一个建议 + 金句收尾」的来源 |
+| 核心术语保留，首次出现附一句白话 | 2026-09-30 | AI 正文里作废，改为正文不写术语；界面文案仍按下面「语言层级」 |
+| 今日解读 50–80 字，后改 90–130 字 | 2026-08-01 / 09-30 | 五段合计不超过 120 字 |
+| 命书 7 章（2 免费 + 5 付费），每章 200–300 字 | 2026-08-01 | 八章 M0–M7（2 免费 + 6 付费），按字段定长短，不设每章字数下限 |
 
-### 语言层级（2026-09-30 BP 内容评审采纳，AI 输出与 UI 静态文案共用）
+### 通用原则（AI 正文，所有模块）
 
-产品同时存在三套语言，主次定为：
+- **写给不懂命理的人**。正文讲人、讲事，不讲盘。十神、五行、干支、喜忌用来判断，不写出来；例外只有下面「各模块」列出的几处和从格条款
+- **平实完整的句子**，像跟熟人说话。不打比方，不对仗，不写总结句、警句、祝福和鼓励的话，不用客服腔，也不为了显得亲切用俗语
+- **不用报告里的词**：模式、机制、能量、输出、闭环、杠杆这一类不进正文（各模块的完整清单在模板里）
+- **只写命盘看得出来的**。不知道对方做什么工作、身边有谁，就不提；不编场合、对话和数字
+- **不确定就说「多半 / 容易 / 往往」**，禁用「必 / 一定 / 肯定」
+- **不想让正文出现的东西，不要放进 prompt**。给了再写「不要提」，模型照样会漏；也不在 prompt 里放示范段落，模型会照抄
+
+### 各模块
+
+| 模块 | 篇幅与形式 | 正文里的术语 | 给不给建议 |
+|---|---|---|---|
+| 命书 M0–M7 | 一封写给「你」的信，JSON 按字段分节，每个字段的长短由模板定 | 只写进 `evidence` 这类依据字段。例外：M0 主线可以点出十神名并马上用白话解释；讲时间时可以写「约 X 岁起的那十年（某某运）」 | M0 / M1 只讲清楚，不给建议；M2–M7 给具体做法 |
+| 合盘 | 六章（2 免费 + 4 付费），每章三段、每段两到四句，全章 200–300 字 | 每章一两句提到五行，半句带过；其余术语不写 | **不给**。只讲两个人会怎样，不评对错，不替他们定关系 |
+| 每日运势 | 五段 JSON，合计不超过 120 字；另有三条候选问题，合计不超过 45 字 | 完全不写 | 只在收尾提醒里给一件今天能照着做的事；不预告会发生什么 |
+| 问事 | 80–140 字，1–3 个短段，第一句直接回答 | 完全不写 | **给**。要有一个具体做法，可带时间 |
+
+（篇幅是 2027-01-02 的现役口径，英文按词数另定，以模板为准。）
+
+**看起来互相矛盾、其实是有意区分的**：
+
+- 合盘不教做法，问事要给做法：合盘不知道两个人是什么关系，教了就是瞎指挥；问事的用户就是来问该不该的
+- 命书把术语写进 `evidence`，每日运势和问事完全不写：命书是深读，要让人查得到依据；每日是扫一眼就走
+- 合盘固定三段、每段两到四句，是 2026-12-24 整份重写时有意加回来的（v9，实测见 CHANGELOG），不是旧的「每段 2–3 短句」没删干净
+- 正文禁用的词（如「杠杆」「能量」）可以出现在章节标题和小问题里：那是单独定稿的界面文案，禁词只管 AI 写的正文
+
+**验收**：文风检测器（`backend/evalkit/checks/style.py`、`backend/evalkit/chapter_style.py`）只是信号，不是门禁，用法见 `CLAUDE.md`「prompt 一致性」与「Prompt 回归守护栏」。
+
+### 语言层级（界面文案）
+
+2026-09-30 BP 内容评审采纳；原来 AI 正文也共用，2027-01-02 起只管界面上的固定文案，AI 正文按上面的规则。
 
 | 层 | 例 | 目标占比 | 用在哪 |
 |---|---|---|---|
-| **普通语言**（主语言） | "一方的日主天然滋养另一方" / "How you run best" | ~60% | 解释句、副标题、正文主体、引导句 |
-| **命理术语**（专业底层） | 日主 / 伤官 / 七杀 / 相生 / 喜忌 | ~30% | 评估值、四柱标注、章名索引层；出现即配白话（点按释义或首次随文解释） |
+| **普通语言**（主语言） | "一方的日主天然滋养另一方" / "How you run best" | ~60% | 解释句、副标题、引导句 |
+| **命理术语**（专业底层） | 日主 / 伤官 / 七杀 / 相生 / 喜忌 | ~30% | 评估值、四柱标注、章名索引层；出现即配白话（点按释义） |
 | **产品叙事**（少量包装） | 命书 / 钤印 / 章成点亮 | ~10% | 仅品牌位与仪式位；首次出现须有一句交代它是什么（如"命书 = 按章节生成的完整命盘解读"） |
 
-- 比例是方向不是机检指标；evalkit 仅可加"术语密度 ≤30%"软检
+- 比例是方向，不是机检指标
 - **绝对化用语禁用于喜忌**：EN 不用 "Avoid"，用 "Less supportive"；喜忌处常驻"不是生活禁忌"释义
 - 信任三条（同一组生辰同一张盘 / 规则决定、AI 润色 / 边界情况如实标注）是产品人格的锚，新文案不得与之冲突（如不得把 AI 润色写成"大师解读"）
 
-### Module-specific voice
-
-| Module | 篇幅 | 段落结构 | Voice |
-|---|---|---|---|
-| `bazi_deep_free`（2 章免费：性格底色 / 事业） | 200-300 字/章 × 2 = **400-600 字总** | 每章 3-5 段 × 2-3 短句 | **Medium-deep**：每段聚焦"日主本质 / 事业倾向"的一个具体 actionable 洞察 |
-| `bazi_deep_paid`（5 章付费：财运 / 爱情 / 健康 / 六亲 / 晚年） | 200-300 字/章 × 5 = **1000-1500 字总** | 每章 3-5 段 × 2-3 短句 | **Medium-deep**：每章聚焦该领域的具体倾向 + 流年时间窗口 |
-| `compatibility` | 200-300 字/章 × 6 章（2 免费 + 4 付费，详见 `MONETIZATION.md` §合盘）= **1200-1800 字总** | ~~每章 3-5 段 × 2-3 短句~~（2026-12-21 去 AI 味起不再限定段数与句数，段长随内容） | **Medium**：合盘特化，围绕相处模式 + 互补/冲突具体场景。免费章节给基础相处总览，付费章节给五行共振/合作/财运/流年同步（第一章原「爱情」2026-08-14 换成「五行共振」，见 `MONETIZATION.md` §合盘；本表 2026-12-22 更正） |
-| `daily_fortune` | **90-130 字**（2026-09-30 拍板，修订 2026-08-01 Medium voice 50-80 字；JSON 五段 v4 已落地） | JSON 五段：headline / work / relationships / energy / reminder，每段一句 | **Medium**：今日倾向 + 行动建议，直言 actionable。**砍掉旧 150-200 字 + 12 时辰点评**。理由：分领域短句仍是 CoStar 节奏，但给出"为什么是我今天"的具体感 |
-
-**为什么 Medium-deep 而不是 CoStar 式极短**（2026-08-01 决策）：
-
-- 今日页 = 高频回访入口 → 50-80 字短句匹配 CoStar 节奏
-- 深度解析章节 = 低频深读场景 + 付费内容载体 → 200-300 字保留研究深度，但用短句节奏避免长文迂回感
-- 全栈一致 CoStar 化会让 $18 = 5 章 × 80 字 = 400 字总，价值感薄
-- 短句 ≠ 必须短文——一段 200 字如果用短句分段写，仍然有 CoStar 的节奏感
-
 ### 禁止事项（所有 module 共享）
 
-- 不堆 5+ 字术语链（"伤官见官" 需拆开或换说法）
-- 不写"必成 / 必分 / 必破财 / 必有大灾"等绝对结论
-- 不自创格局硬分类（"正官格 / 偏印格" 禁用，用"命局呈现××倾向"模糊叙事）
+- 不写"必成 / 必分 / 必破财 / 必有大灾"等绝对结论；对婚姻、生死、疾病不下断言
+- 不自创格局硬分类（"正官格 / 偏印格" 禁用）
 - **喜忌不得自行推断或修改**——严格按后端 `favorable_elements` / `unfavorable_elements`
-- **从格诚实降级**：`day_master_strength == "special_pattern"` 时只叙事不下硬性喜忌结论（对齐 CLAUDE.md "从格检测…LLM 诚实告知"）
+- **从格诚实降级**：`day_master_strength == "special_pattern"` 时不下喜忌结论，并按模板的从格条款如实告诉用户（对齐 CLAUDE.md "从格检测…LLM 诚实告知"）
 
 ### B2 触发约束（2026-08-01 决策）
 
@@ -614,8 +629,8 @@ class DailyFortuneSnapshot {
 ## Open Questions
 
 **已拍板（参考 `命理引擎设计决策.md`）**：
-1. **产品名**：保留"玄机问道"（决策 B，MVP 跑通后再决定）
-2. **付费模型**：MVP 全免费（决策 B）
+1. **产品名**：KnowFate · 观命（2026-11-24 拍板，见 `docs/App改名KnowFate设计决策.md`；内部工程名仍是 QiCompass）。**已被替代**：~~保留"玄机问道"（决策 B，MVP 跑通后再决定）~~
+2. **付费模型**：消耗型内购，不做订阅（2026-07-18 起，见 `MONETIZATION.md`）。命书 M0 + M1 免费、M2–M7 付费；合盘 2 章免费、4 章付费；问事送 3 次，之后按次数包。**已被替代**：~~MVP 全免费（决策 B）~~
 
 **P0 已锁定（plan-eng-review 2026-07-10）**：
 3. **Schema 演化策略**：D1 → B+C 融合（决策 3b）
@@ -628,16 +643,16 @@ class DailyFortuneSnapshot {
 8. **对盘 ground truth 数据源**：**lunar_python 测试套件（主）+ 问真八字 App 抽样 5-10 个（辅）**。库的 `test/` 目录有 22 个测试文件，`LunarTest.py` 含完整 `toFullString` 断言（自带四柱/纳音/方位/冲煞全字段答案），可信度极高
 
 **2026-08-01 grill-me 战略 review 锁定**：
-9. **视觉层不动**：DESIGN.md "宋瓷气质，不取 CoStar 纯黑白" 决策保持。CoStar 启发只取表层 copy 腔调，不动 IA / 视觉 token / 色板
-10. **CoStar 腔调 = 宜/忌传统现代化**（不是复制 CoStar）：短句 actionable + 直言不绕弯 + 每段聚焦一个具体洞察。深度 + 短句 可共存（不推翻"研究型用户"画像）
+9. **视觉层不动**（**已被替代**：2026-08-26 换轨水墨孤本，见 `DESIGN.md`）：DESIGN.md "宋瓷气质，不取 CoStar 纯黑白" 决策保持。CoStar 启发只取表层 copy 腔调，不动 IA / 视觉 token / 色板
+10. **CoStar 腔调 = 宜/忌传统现代化**（不是复制 CoStar；其中 AI 正文的写法**已被替代**，见 §AI Voice）：短句 actionable + 直言不绕弯 + 每段聚焦一个具体洞察。深度 + 短句 可共存（不推翻"研究型用户"画像）
 11. **入口 = 今日运势**（默认 Tab）：旧"深度解析为基础"叙事改为"今日运势为视觉入口，深度解析为可选功能"
 12. **B2 强制轻注册**：首次打开必须填出生信息（5 字段）→ chart 创建（deterministic, instant）→ 落地今日运势（已个性化）。**不**立刻跑深度解析 AI
 13. **深度解析 Tab = β 点击触发**：用户切 Tab → chart 可见 + deterministic anchor sentence → 点"生成免费解读"按钮 → 跑免费 2 章。**不**自动跑（cost control + 显式 intent 匹配研究型用户心理）
-14. **三模块统一 Medium / Medium-deep voice**：今日页 AI 总览 50-80 字 / 深度章节 200-300 字 × 7 章 / 合盘 200-300 字 × 6 章。**砍掉旧 300-500 字 / 400-500 字 / 150-200 字**
+14. **三模块统一 Medium / Medium-deep voice**（**已被替代**，见 §AI Voice）：今日页 AI 总览 50-80 字 / 深度章节 200-300 字 × 7 章 / 合盘 200-300 字 × 6 章。**砍掉旧 300-500 字 / 400-500 字 / 150-200 字**
 15. **不做"再生成"按钮**：任何模块都不放。用户不能换 prompt 风格重跑同一命盘
-16. **每日一问出 v1**：移到 v2 backlog（详见 `MONETIZATION.md` 标记 + §Next Steps 调整）
+16. **每日一问出 v1**（**已被替代**：2026-10-25 改名「问事」重新进 v1，已做进今日页，见 `MONETIZATION.md` §问事窗）：移到 v2 backlog（详见 `MONETIZATION.md` 标记 + §Next Steps 调整）
 17. **Tab 结构 4 个**：今日运势 / 深度解析 / 合盘 / 我的（新增"我的"含多命盘管理 / entitlements / 设置 / 关于）
-18. **Onboarding 保留现有 4 页设计**：WelcomePage（背景图 + 印章「玄」+ 经文）/ StancePage / PrivacyPage / StartPage。`hasSeenOnboarding` 已实现首启动 flag
+18. **Onboarding 保留现有 4 页设计**：WelcomePage（背景图 + 印章「观」+ 经文）/ StancePage / PrivacyPage / StartPage。`hasSeenOnboarding` 已实现首启动 flag
 
 **P1/P2 未决（不阻塞开工）**：
 21. **喜忌规则引擎权重**：得令/得地/得势的权重值需要标定（spike 阶段跑 50 个真实命盘）
@@ -661,7 +676,7 @@ class DailyFortuneSnapshot {
 - **对盘验证（双重 ground truth）**：
   - **lunar_python 测试套件**（30-50 个用例自带答案）：我们的封装输出 = 测试套件期望答案，四柱/十神/纳音/大运 100% 一致
   - **问真八字 App 抽样**（5-10 个真实命盘）：与行业标杆 100% 一致（注意 `sect=1` 默认值）
-- AI 命书：包含五行分析、十神配置、神煞提示、大运流年走势、后端给出的喜忌，无硬性格局结论
+- AI 命书：喜忌只用后端给出的，无硬性格局结论，写法符合 §AI Voice（2027-01-02 更新：旧标准要求正文写出五行、十神、神煞，与现行写法相反）
 - 首次使用（B2 流）到落地今日运势：瞬时层（流日柱/冲/黄历）< 1 秒，AI 总览流式完成 < 5 秒（2026-08-01 决策更新：不再测 "首次到出深度解析"，深度解析改为 β 点击触发）
 - 深度解析 β 点击触发后：免费 2 章 < 15 秒（~10s AI + 渲染）
 
@@ -729,9 +744,9 @@ class DailyFortuneSnapshot {
 9. ~~2026-08-01 grill-me 战略 review~~ ✅ 完成（详见 §Open Questions §2026-08-01 锁定段）
 10. **B2 onboarding 重构**（中等）：RootTabView 改 default Tab = `.dailyFortune` + 加 `.profile`（我的）Tab + onboarding CTA 后接 BirthFormView 强制轻注册 + 表单提交后落地今日运势（不跑深度解析 AI）。代码 diff 见 `STRATEGIC_DIFF.md`
 11. **深度解析 β 点击触发重构**（中等）：DeepAnalysisView / ViewModel 从 auto-generate 改为 click-to-generate（"生成免费解读"按钮），加 chart 顶部 deterministic anchor sentence
-12. **三模块 prompt voice 重写**（中等）：`backend/app/ai/prompts.py` 5 个模板按 §AI Voice 规范 重写。bump `PROMPT_VERSIONS` 让老缓存自动失效。**必须用真实命盘 spike 验证**：跑 20 个盘看输出 voice 是否落地 Medium / Medium-deep，长句占比 < 20%
-13. **今日页 UI Medium 重排**（小）：DailyFortuneView 重排——AI 总览压到 50-80 字 / 宜/忌升为主视觉锚点 / 12 时辰保持默认折叠。参 §Module Specifications §3
-14. **合盘页 UI Medium 重排**（小）：CompatibilityView 同 Medium 节奏调整
+12. **三模块 prompt voice 重写**（中等；**已完成，写法后来又被替代**，见 §AI Voice）：`backend/app/ai/prompts.py` 5 个模板按 §AI Voice 规范 重写。bump `PROMPT_VERSIONS` 让老缓存自动失效。**必须用真实命盘 spike 验证**：跑 20 个盘看输出 voice 是否落地 Medium / Medium-deep，长句占比 < 20%
+13. **今日页 UI Medium 重排**（小；篇幅**已被替代**，见 §AI Voice）：DailyFortuneView 重排——AI 总览压到 50-80 字 / 宜/忌升为主视觉锚点 / 12 时辰保持默认折叠。参 §Module Specifications §3
+14. **合盘页 UI Medium 重排**（小；篇幅**已被替代**，见 §AI Voice）：CompatibilityView 同 Medium 节奏调整
 15. **MVP 视觉打磨**（3-5 天）
 16. **TestFlight 内测**（流程见 §Distribution Plan）
 17. **根据真实命书质量迭代 prompt**
@@ -744,10 +759,10 @@ class DailyFortuneSnapshot {
 21. **S2 我的页重排**（小，P1）：命主块 meta 加日主 + "查看完整命盘 ›"；登录盒下移到名册后并减重
 22. **S6 今日页结构化今日洞察**（中，P0，✅ 已拍板落地 2026-09-30，篇幅 90-130 字）：后端 `day_elements` / `day_signal` 确定性字段 + `daily_fortune` v4 JSON 五段 + iOS 结构化渲染 + 降级模板同构 + 加载态骨架。守护栏：`check_prompt_sync.py`
 23. **S5 术语释义层**（中，P1）：`BaziTermNotes` 三语静态词表，挂四柱十神/旺衰/合盘十神点按释义，今日页十神小注并入
-24. **S7 prompt 层语言比例**（随下一次模板 bump）：首次术语附白话，按 Prompt 回归守护栏跑 evalkit
+24. **S7 prompt 层语言比例**（**已被替代**：AI 正文改为不写术语，见 §AI Voice）：首次术语附白话，按 Prompt 回归守护栏跑 evalkit
 
 **移到 v2 backlog**（2026-08-01 决策）：
-- 每日一问（详见 `MONETIZATION.md` Slice M5 标记）
+- ~~每日一问~~（**已被替代**：2026-10-25 以「问事」重新进 v1，见 `MONETIZATION.md` §问事窗）
 
 **预先存在的 doc drift 待清理**（不在本次 grill 范围）：
 - §Visual Design Tokens + §V1 Minimum Viable Aesthetic 还是旧黑金色板，与 DESIGN.md 决策矛盾。下次视觉相关 slice 起手时清理
