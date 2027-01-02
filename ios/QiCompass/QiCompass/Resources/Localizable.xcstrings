@@ -5659,19 +5659,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Core loop"
+            "value" : "The loop you repeat"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "核心循环"
+            "value" : "反复走的圈"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "核心循環"
+            "value" : "反覆走的圈"
           }
         }
       }
@@ -5935,19 +5935,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Energy path"
+            "value" : "How your energy turns"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "能量路径"
+            "value" : "能量怎么转"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "能量路徑"
+            "value" : "能量怎麼轉"
           }
         }
       }
@@ -6648,19 +6648,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leverage"
+            "value" : "Where it pays off"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "杠杆点"
+            "value" : "最值得的地方"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "槓桿點"
+            "value" : "最值得的地方"
           }
         }
       }
@@ -6970,19 +6970,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The one leverage"
+            "value" : "The one to keep"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "唯一杠杆"
+            "value" : "只留一样"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "唯一槓桿"
+            "value" : "只留一樣"
           }
         }
       }
@@ -7016,19 +7016,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Operating mode"
+            "value" : "How it runs"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "运行模式"
+            "value" : "运转方式"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "運行模式"
+            "value" : "運轉方式"
           }
         }
       }
@@ -7338,19 +7338,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What's my chart's energy loop?"
+            "value" : "How does my energy turn?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我的命局能量循环路径是什么?"
+            "value" : "我的能量是怎么转的?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我的命局能量循環路徑是什麼?"
+            "value" : "我的能量是怎麼轉的?"
           }
         }
       }
@@ -7545,19 +7545,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where's my leverage?"
+            "value" : "Where is my energy best spent?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我的优势杠杆在哪里?"
+            "value" : "我的能量用在哪里最值得?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我的優勢槓桿在哪裡?"
+            "value" : "我的能量用在哪裡最值得?"
           }
         }
       }
@@ -7637,19 +7637,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If you could keep only one ability as leverage, which would it be?"
+            "value" : "If you could keep only one ability, which would it be?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果只能保留一项能力当作杠杆，是哪一项?"
+            "value" : "如果只能保留一项能力，是哪一项?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果只能保留一項能力當作槓桿，是哪一項?"
+            "value" : "如果只能保留一項能力，是哪一項?"
           }
         }
       }
@@ -7660,19 +7660,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What's its most natural way of running?"
+            "value" : "How does it run most naturally?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它最自然的运行模式是什么?"
+            "value" : "它最自然的运转方式是什么?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它最自然的運行模式是什麼?"
+            "value" : "它最自然的運轉方式是什麼?"
           }
         }
       }
@@ -8028,19 +8028,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recovery levers"
+            "value" : "Ways to recover"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "恢复杠杆"
+            "value" : "缓过来的办法"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "恢復槓桿"
+            "value" : "緩過來的辦法"
           }
         }
       }
@@ -8465,19 +8465,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "True leverage"
+            "value" : "The real strength"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "真正的杠杆"
+            "value" : "真正的本事"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "真正的槓桿"
+            "value" : "真正的本事"
           }
         }
       }
@@ -13552,19 +13552,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Built on your core loop: %1$@ → %2$@"
+            "value" : "Built on the loop you repeat: %1$@ → %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "据 · 核心循环 %1$@ → %2$@"
+            "value" : "据 · 反复走的圈 %1$@ → %2$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "據 · 核心循環 %1$@ → %2$@"
+            "value" : "據 · 反覆走的圈 %1$@ → %2$@"
           }
         }
       }

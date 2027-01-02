@@ -1044,7 +1044,7 @@ struct ChapterContent: Equatable {
         "dominant": "主导",
         "secondary": "次要",
         "latent": "潜伏",
-        "core_loop": "核心循环",
+        "core_loop": "反复走的圈",
         "from": "起点",
         "to": "终点",
         "flow": "流向",
@@ -1062,7 +1062,7 @@ struct ChapterContent: Equatable {
         "trained_by": "怎么练出来的",
         "looks_like": "别人眼里的你",
         "actual_cost": "你付出的",
-        "one_leverage": "唯一杠杆",
+        "one_leverage": "只留一样",
         // M2 高配 vs 低配
         "high_config": "高配版",
         "low_config": "低配版",
@@ -1082,7 +1082,7 @@ struct ChapterContent: Equatable {
         "early_warnings": "低配早期信号",
         "switch_actions": "切回高配的动作",
         // M3 使用说明
-        "operating_mode": "运行模式",
+        "operating_mode": "运转方式",
         "input": "什么让你来劲",
         "processing": "接手以后",
         "output": "做成什么样",
@@ -1110,7 +1110,7 @@ struct ChapterContent: Equatable {
         "system": "身体系统",
         "trigger": "什么时候容易出现",
         "early_sign": "最早的感觉",
-        "recovery_levers": "恢复杠杆",
+        "recovery_levers": "缓过来的办法",
         "action": "怎么做",
         "why_it_works_for_you": "为什么对你管用",
         "cost": "费不费力",
@@ -1139,10 +1139,10 @@ struct ChapterContent: Equatable {
         "likely_blocker": "容易卡在哪",
         "disclaimer": "免责",
         // M6 升级路线
-        "energy_path": "能量路径",
+        "energy_path": "能量怎么转",
         "stage": "阶段",
         "gain_or_loss": "这一步",
-        "leverage": "杠杆点",
+        "leverage": "最值得的地方",
         "point": "哪件事",
         "why": "为什么",
         "vulnerability": "易损点",
@@ -1154,7 +1154,7 @@ struct ChapterContent: Equatable {
         "work": "做什么",
         "done_signal": "做到什么算完成",
         // M7 落地手册
-        "true_leverage": "真正的杠杆",
+        "true_leverage": "真正的本事",
         "use_cases": "使用场景",
         "next_90_days": "未来九十天",
         "falsification_signals": "推翻信号",
@@ -1178,7 +1178,7 @@ struct ChapterContent: Equatable {
         "innate": "我最自然、不费力的能力是什么?",
         "trained": "哪种能力是后天环境训练出来的?",
         "defensive": "哪些能力外人看着像优点，其实在消耗你?",
-        "one_leverage": "如果只能保留一项能力当作杠杆，是哪一项?",
+        "one_leverage": "如果只能保留一项能力，是哪一项?",
         // M2(2026-11-10 叁章拍板,docs/命书叁章标题推敲.md):素材问1-3 原句
         // + 模板问4/5 转问句(剪「3 个」——门头焊死数字,模型条目数一漂移就撒谎)。
         "high_config": "我的命局走高配版会表现成什么样?",
@@ -1189,7 +1189,7 @@ struct ChapterContent: Equatable {
         // M3(2026-11-12 肆章拍板,docs/命书肆章标题推敲.md):素材第四阶段问
         // 1-4 原句 + 模板问5 转问句(剪「5 个判断题」防数字漂移)。「它」=
         // 你这台机器,由章名「使用说明」的设备比喻接住。
-        "operating_mode": "它最自然的运行模式是什么?",
+        "operating_mode": "它最自然的运转方式是什么?",
         "failure_environments": "它最怕什么环境?",
         "ideal_life_structure": "它最适合什么类型的生活结构?",
         "stability_vs_volatility": "它更适合稳定型人生，还是高变量人生?",
@@ -1209,8 +1209,8 @@ struct ChapterContent: Equatable {
         "asset_ideas": "我能攒下什么家底，让它替我挣钱?",
         // M6(2026-11-23 柒章拍板,docs/命书柒章标题推敲.md):素材高阶原句×3+
         // 融合句(「往上走」错开短处话题);「折→卡」随副题口径。
-        "energy_path": "我的命局能量循环路径是什么?",
-        "leverage": "我的优势杠杆在哪里?",
+        "energy_path": "我的能量是怎么转的?",
+        "leverage": "我的能量用在哪里最值得?",
         "vulnerability": "往上走的时候，最容易卡在哪?",
         "upgrade_path": "我的升级路线是什么?",
         // M7(2026-11-24 捌章拍板,docs/命书捌章标题推敲.md):行动第一两问结构;
