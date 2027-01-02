@@ -746,7 +746,7 @@ async def test_api_calls_counts_only_rows_that_reached_the_provider(tmp_path):
 
 async def test_cached_row_that_fails_later_says_so(tmp_path, monkeypatch):
     """缓存命中后解析失败(解析口径变了):error 行点明「来自缓存、重跑不自愈」,不重烧。"""
-    def stricter(text: str) -> dict:
+    def stricter(text: str, *, language: str) -> dict:
         raise AIProviderError("口径变了", reason="bad_response")
 
     router = _fake_router()

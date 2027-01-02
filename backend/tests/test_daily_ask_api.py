@@ -12,15 +12,17 @@ state,teardown 恢复)——不动共享 conftest,避免影响其他测试。
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+import json
+from datetime import date, datetime, timezone
 
 import pytest
 
 from app.ai.prompts import PROMPT_VERSIONS
-from app.api.daily_ask import _utc_day
+from app.api.daily_ask import _parse_daily_ask_output, _utc_day
 from app.ask.service import AskGrantService
 from app.ask.store import AskCreditsStore
 from app.entitlement.protocol import AppleTransactionInfo
+from app.errors import AIProviderError
 from tests.fixtures.mock_ai import FailingAIClient, MockAIClient
 
 # ---------- 测试素材 ----------
@@ -333,6 +335,48 @@ class TestRefunds:
             question="第二问？"))
         assert resp.status_code == 503
         assert _ip_ask_count() == 1          # 拒绝即零写零退
+
+
+class TestFollowUpLength:
+    """追问建议的长度上限:英文 120,中文仍是 60(2027-01-02)。"""
+
+    @staticmethod
+    def _raw(length: int) -> str:
+        return json.dumps({
+            "answer": "ok", "follow_up_suggestions": ["a" * (length - 1) + "?"]})
+
+    @pytest.mark.parametrize("language,length", [
+        ("en", 61), ("en", 120), ("zh", 60), ("zh-hant", 60)])
+    def test_within_limit(self, language, length):
+        payload = _parse_daily_ask_output(self._raw(length), language=language)
+        assert len(payload["follow_up_suggestions"][0]) == length
+
+    @pytest.mark.parametrize("language,length", [
+        ("en", 121), ("zh", 61), ("zh-hant", 61)])
+    def test_over_limit(self, language, length):
+        with pytest.raises(AIProviderError, match="follow_up_suggestions"):
+            _parse_daily_ask_output(self._raw(length), language=language)
+
+    async def test_english_request_keeps_a_long_suggestion(self, ask_client):
+        """实测让整条作废的那条追问(61 字符),走端点现在要能出答案。"""
+        ac, _, ai, _, _ = ask_client
+        question = "Is there a reason tonight feels like the moment to reach out?"
+        assert len(question) == 61
+        ai.set_response(json.dumps({
+            "answer": "Leave it for tonight.", "follow_up_suggestions": [question]}))
+        # 夹具上下文是手写中文串,英文翻译表不认;这里用引擎真实产出的上下文
+        from app.context_assembler import compute_chart, daily_context
+        from app.models.bazi import BaziCalculateRequest
+        context = daily_context(
+            result=compute_chart(BaziCalculateRequest(
+                birth_datetime="1990-01-01T10:00:00", timezone="America/New_York",
+                longitude=-74.0, gender="female")),
+            target_date=date(2026, 10, 25))
+        resp = await ac.post(
+            "/api/bazi/daily-ask", json=_body(context=context),
+            headers={"X-QiCompass-Lang": "en"})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["follow_up_suggestions"] == [question]
 
 
 class TestForbiddenWords:
